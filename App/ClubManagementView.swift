@@ -102,23 +102,28 @@ struct ClubManagementView: View {
                     // Mini-program club/join-requests: title, the 「N 条待审 · 可直接通过或拒绝」 line, then the cards.
                     Section {
                         if snapshot.requests.isEmpty {
-                            // MP join-requests wxml:20: the title only (暂无待审申请).
-                            CYEmptyState(systemImage: "person.badge.clock", "club.management.empty")
+                            if joinRequestsOnly {
+                                // vf 12-11 (MP join-requests wxml:20 cy-empty fill lg, no kind): the title only, section
+                                // title 36 rpx 600, centred in the space under the page title. No glyph.
+                                Text("club.management.empty")
+                                    .cyText(.sectionTitle, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: ClubMP.rpx(640))
+                                    .padding(.horizontal, CYDS.Space.x4)
+                                    .accessibilityAddTraits(.isStaticText)
+                            } else {
+                                // MP join-requests wxml:20: the title only (暂无待审申请).
+                                CYEmptyState(systemImage: "person.badge.clock", "club.management.empty")
+                            }
                         }
                         ForEach(snapshot.requests) { request in
-                            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                                Button { selection = .request(request.id) } label: {
-                                    requestRow(request)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("club.management.request.\(request.id)")
-                                // CLB-join-requests-02 (parity r2), MC-21: visible 拒绝 / 通过 on the row; the swipe stays.
-                                if snapshot.allows(.approve, memberID: request.id) {
-                                    requestRowActions(request)
-                                }
-                                if let failure = rowFailure(request.id) { rowFailureBlock(failure, request: request) }
-                            }
-                            .padding(.vertical, CYDS.Space.x1)
+                            // vf 12-11 (MP join-requests wxml:26-47, wxss:13-22): one `request-card` per request — avatar,
+                            // name / 申请于, 拒绝 · 通过 on the same line; the quoted message full width under it.
+                            requestCard(request, actions: snapshot.allows(.approve, memberID: request.id))
+                            .listRowInsets(joinRequestsOnly ? EdgeInsets(top: CYDS.Space.x1, leading: 0, bottom: CYDS.Space.x1, trailing: 0) : nil)
+                            .listRowSeparator(joinRequestsOnly ? .hidden : .automatic)
                             // HANDOFF-R1 MC-21: approve / reject also work by swipe; both still open the review sheet.
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 if snapshot.allows(.approve, memberID: request.id) {
@@ -142,6 +147,7 @@ struct ClubManagementView: View {
                                 Text("club.management.requests")
                                     .accessibilityAddTraits(.isHeader)
                             }
+                            // vf 12-11 (MP join-requests wxss:7 `.intro`): the 「N 条待审」 line sits 24 rpx above the first card.
                             if !snapshot.requests.isEmpty,
                                let pendingText = ClubJoinRequestsPageReady.pendingCountText(
                                 visibility: .init(reviewCapabilityPresent: contextMatches, canGovern: snapshot.club.isOwner || snapshot.club.viewerIsAdmin, playerFirstEntry: false),
@@ -151,7 +157,9 @@ struct ClubManagementView: View {
                             }
                         }
                     }
-                    .listRowBackground(CYDS.Tone.card)
+                    // vf 12-11 (MP join-requests wxss:13-15): on the requests-only page each request is its own
+                    // `request-card` on the black page, 16 rpx apart, instead of rows in one grouped card.
+                    .listRowBackground(joinRequestsOnly ? Color.clear : CYDS.Tone.card)
                     if snapshot.club.isOwner, !joinRequestsOnly {
                         Section {
                             if snapshot.members.isEmpty {
@@ -193,12 +201,16 @@ struct ClubManagementView: View {
         .overlay(alignment: .top) {
             // MP join-requests wxml: the float is only while refreshing a ready list. First load stays 正在加载入会申请.
             if joinRequestsOnly, loading, snapshot != nil, contextMatches {
-                ProgressView {
-                    Text(verbatim: appLocalized("club.management.refreshing", locale: locale))
-                }
-                .accessibilityIdentifier("club.joinRequests.refreshing")
-                .padding(8)
-                .cyGlass(in: Capsule())
+                // vf 12-11 (MP join-requests wxss:9 `.refreshing` + cy-refresh-float): a text pill, 8/24 rpx padding,
+                // `--cy-bg-elevated`, caption 22 rpx in `--cy-text-secondary`; no spinner, no glass.
+                Text(verbatim: appLocalized("club.management.refreshing", locale: locale))
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .background(CYDS.Tone.card, in: Capsule())
+                    .accessibilityAddTraits(.updatesFrequently)
+                    .accessibilityIdentifier("club.joinRequests.refreshing")
             }
         }
         .refreshable { await refresh() }
@@ -342,62 +354,125 @@ struct ClubManagementView: View {
     private func rowFailureBlock(_ failure: ClubActionResponseFailure, request: ClubManagementRequest) -> some View {
         let attachment = reviewOwner.attachment, source = reviewContext
         let busy = loading || state == .checking || state == .awaitingConfirmation || state == .submitting
-        return VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text("clubR8b.join.rowFailed").font(.body.weight(.semibold)).foregroundStyle(CYColor.dangerText)
-            if let message = failure.message { Text(verbatim: message).font(.footnote).foregroundStyle(.secondary) }
+        // vf 12-11 (MP cy-inline-error kind error, components/cy/inline-error wxss): danger-soft box, radius 24 rpx,
+        // 16/24 rpx padding, warning glyph, title body 600, the reason caption under it, 重试 pill on the right.
+        return HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            Image(systemName: "exclamationmark.triangle")
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.danger)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text("clubR8b.join.rowFailed").cyText(.bodyMedium).foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let message = failure.message {
+                    Text(verbatim: message).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
             if let row = failedRow {
-                Button("clubR8b.retry") { Task { await prepare(row.action, memberID: request.id, attachment: attachment, source: source) } }
-                    .buttonStyle(.cy(.secondary, fullWidth: false))
-                    .disabled(busy)
-                    .accessibilityIdentifier("club.management.row.retry.\(request.id)")
+                Button { Task { await prepare(row.action, memberID: request.id, attachment: attachment, source: source) } } label: {
+                    Text("clubR8b.retry")
+                        .cyText(.label, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .frame(minWidth: ClubMP.rpx(144), minHeight: ClubMP.rpx(88))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.cyPressable)
+                .disabled(busy)
+                .opacity(busy ? 0.4 : 1)
+                .accessibilityIdentifier("club.management.row.retry.\(request.id)")
             }
         }
+        .padding(.vertical, CYDS.Space.x2)
+        .padding(.horizontal, CYDS.Space.x3)
+        .frame(minHeight: ClubMP.rpx(88))
+        .background(CYDS.Tone.danger.opacity(0.14), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("club.management.row.failed.\(request.id)")
     }
-    /// MC-21 row buttons: 拒绝 (raised) and 通过 (stroked secondary), equal-width capsule pair; the white primary lives on
-    /// the detail page and the confirmation sheet.
+    /// vf 12-11 (MP join-requests wxml:34-41, wxss:27-34): 拒绝 (neutral outline) then 通过 (solid), 12 rpx apart, sized by
+    /// their words; 正在拒绝… / 正在通过… while that request is being sent.
     private func requestRowActions(_ request: ClubManagementRequest) -> some View {
         let attachment = reviewOwner.attachment, source = reviewContext
         let busy = loading || state == .checking || state == .awaitingConfirmation || state == .submitting
-        return HStack(spacing: CYDS.Space.x3) {
+        return HStack(spacing: ClubMP.rpx(12)) {
             Button {
                 Task { await prepare(.reject, memberID: request.id, attachment: attachment, source: source) }
-            } label: { Text(verbatim: clubR1("request.reject", locale)) }
-            // One white primary per screen: a list of requests shows no per-row primaries (std-common §5).
-            .buttonStyle(.cyLiquid(.raised))
+            } label: { ClubOpsJoinRequestRowButtonLabel(title: rowActionTitle(.reject, memberID: request.id), solid: false, disabled: busy) }
+            .buttonStyle(.cyPressable)
             .accessibilityIdentifier("club.management.row.reject.\(request.id)")
             Button {
                 Task { await prepare(.approve, memberID: request.id, attachment: attachment, source: source) }
-            } label: { Text(verbatim: clubR1("request.approve", locale)) }
-            .buttonStyle(.cyLiquid(.secondary))
+            } label: { ClubOpsJoinRequestRowButtonLabel(title: rowActionTitle(.approve, memberID: request.id), solid: true, disabled: busy) }
+            .buttonStyle(.cyPressable)
             .accessibilityIdentifier("club.management.row.approve.\(request.id)")
         }
+        .fixedSize()
         .disabled(busy)
     }
+    private func rowActionTitle(_ action: ClubManagementAction, memberID: Int) -> Text {
+        if let key = progressKey(action, memberID: memberID) { return Text(LocalizedStringKey(key), tableName: "ClubOpsJoinNotify") }
+        return Text(verbatim: clubR1(action == .approve ? "request.approve" : "request.reject", locale))
+    }
+    /// vf 12-11 (MP join-requests wxml:26-47, wxss:13-22): one `request-card` — 24 rpx padding, card radius,
+    /// `--cy-color-bg-elevated` — on the requests-only page; a plain row in the combined management list.
+    private func requestCard(_ request: ClubManagementRequest, actions: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: ClubMP.rpx(20)) {
+                    requestIdentityButton(request)
+                    // CLB-join-requests-02 (parity r2), MC-21: visible 拒绝 / 通过 on the row; the swipe stays.
+                    if actions { requestRowActions(request) }
+                }
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    requestIdentityButton(request)
+                    if actions { requestRowActions(request) }
+                }
+            }
+            // CLB-join-requests-03 (parity r2): the applicant's join message once, under the row.
+            ClubOpsJoinRequestMessage(request: request)
+                .padding(.top, CYDS.Space.x2)
+            if let failure = rowFailure(request.id) {
+                rowFailureBlock(failure, request: request).padding(.top, CYDS.Space.x2)
+            }
+        }
+        .padding(joinRequestsOnly ? CYDS.Space.x3 : 0)
+        .padding(.vertical, joinRequestsOnly ? 0 : CYDS.Space.x1)
+        .background {
+            if joinRequestsOnly {
+                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous).fill(CYDS.Tone.card)
+            }
+        }
+    }
+    /// The avatar + name / 申请于 part of a request card; a tap opens the request detail.
+    private func requestIdentityButton(_ request: ClubManagementRequest) -> some View {
+        Button { selection = .request(request.id) } label: {
+            requestRow(request)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("club.management.request.\(request.id)")
+    }
+    /// vf 12-11 (MP join-requests wxss:16-21): 88 rpx avatar, 20 rpx gap, name body 28 rpx 600 in the title colour, then
+    /// 申请于 … caption 22 rpx in `--cy-text-secondary` 8 rpx under it. No chevron (the MP card has none).
     private func requestRow(_ request: ClubManagementRequest) -> some View {
-        HStack(alignment: .center, spacing: CYSpacing.md) {
+        HStack(alignment: .center, spacing: ClubMP.rpx(20)) {
             personAvatar(raw: request.avatar, fallback: ClubOpsJoinRequestPresentation.displayName(request.nickname) ?? "\(request.id)")
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 ClubOpsJoinRequestRowText(request: request)
-                    .font(.headline)
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(CYDS.Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
                 Group {
                     if let time = request.requestTimeText { Text("club.management.requestedAt \(LocaleDisplay.civil(time, locale: locale))") }
                     else { Text("club.management.timeUnknown") }
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text3)
                 .fixedSize(horizontal: false, vertical: true)
-                // CLB-join-requests-03 (parity r2): the applicant's join message on the row (MP wxml:43), shown once
-                // (pp2: it was drawn twice, quoted under the name and raw here), after 申请于.
-                ClubOpsJoinRequestMessage(request: request)
             }
-            Spacer(minLength: CYSpacing.sm)
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
+            Spacer(minLength: 0)
         }
         .frame(minHeight: CYSpacing.minTouchTarget)
         .contentShape(Rectangle())

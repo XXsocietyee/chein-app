@@ -5,14 +5,24 @@ import SwiftUI
 struct ClubOpsNotifyAudienceRows: View {
     let rows: [ClubOpsNotifyAudienceRow]
     var body: some View {
-        ForEach(rows) { row in
-            HStack {
-                Text(LocalizedStringKey("club.gov.choice." + row.id))
-                Spacer()
-                if let count = row.count {
-                    ClubOpsJoinNotifyCopy.people(count).monospacedDigit().foregroundStyle(CYColor.textTertiary)
+        // vf 12-11 (MP notify .row): body title, `.row-count` caption tertiary, 26rpx rows split by a hairline.
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                if index > 0 { Divider() }
+                HStack(spacing: ClubMP.rpx(20)) {
+                    Text(LocalizedStringKey("club.gov.choice." + row.id))
+                        .cyText(.body)
+                        .foregroundStyle(CYColor.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let count = row.count {
+                        ClubOpsJoinNotifyCopy.people(count)
+                            .cyText(.caption, monospacedDigit: true)
+                            .foregroundStyle(CYColor.textTertiary)
+                    }
                 }
-            }.accessibilityIdentifier("clubOpsJN.notify.audience." + row.id)
+                .padding(.vertical, ClubMP.rpx(26))
+                .accessibilityIdentifier("clubOpsJN.notify.audience." + row.id)
+            }
         }
     }
 }
@@ -23,19 +33,21 @@ struct ClubOpsNotifyContentFields: View {
     @Binding var title: String
     @Binding var content: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        // vf 12-11 (MP notify .field-label / .field-input / .field-textarea): label 12rpx over the field; fields are
+        // 84rpx (input) / 240rpx (textarea) high, 20rpx padding, 1rpx border-card, radius-sm, bg-subtle; error space-1 under.
+        VStack(alignment: .leading, spacing: ClubMP.rpx(12)) {
             label("clubOpsJN.notify.field.title")
             TextField(text: $title) { Text("clubOpsJN.notify.placeholder.title", tableName: "ClubOpsJoinNotify") }
                 .submitLabel(.next)
-                .modifier(ClubPP2FieldChrome())
+                .modifier(ClubMPFieldChrome.notify(multiline: false))
                 .accessibilityIdentifier("club.gov.input.title")
             if showsIssue(.title) { issue("clubOpsJN.notify.issue.title") }
         }
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: ClubMP.rpx(12)) {
             label("clubOpsJN.notify.field.content")
             TextField(text: $content, axis: .vertical) { Text("clubOpsJN.notify.placeholder.content", tableName: "ClubOpsJoinNotify") }
-                .lineLimit(3...8)
-                .modifier(ClubPP2FieldChrome(multiline: true))
+                .lineLimit(5...8)
+                .modifier(ClubMPFieldChrome.notify(multiline: true))
                 .accessibilityIdentifier("club.gov.input.content")
             if showsIssue(.content) { issue("clubOpsJN.notify.issue.content") }
         }
@@ -53,16 +65,17 @@ struct ClubOpsNotifyContentFields: View {
         }
     }
     private func issue(_ key: String) -> some View {
-        ClubOpsJoinNotifyCopy.text(key).font(.footnote).foregroundStyle(CYColor.dangerText)
+        ClubOpsJoinNotifyCopy.text(key).cyText(.caption).foregroundStyle(CYColor.dangerText)
             .accessibilityIdentifier(key)
     }
     private func label(_ key: String) -> some View {
-        HStack(spacing: 2) {
+        // MP .field-label: label size 600, `--cy-text-secondary` (= tertiary); `.form-required` * danger, space-1 apart.
+        HStack(spacing: CYDS.Space.x1) {
             ClubOpsJoinNotifyCopy.text(key)
             Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityHidden(true)
         }
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .cyText(.label, weight: .semibold)
+        .foregroundStyle(CYColor.textTertiary)
     }
 }
 
@@ -84,33 +97,69 @@ struct ClubPP2FieldChrome: ViewModifier {
     }
 }
 
+/// vf 12-11: mini-program input chrome for the club ops pages that draw their own `<input>` / `<textarea>` (customer
+/// detail `.cd-input` / `.cd-textarea`, notify `.field-input` / `.field-textarea`). Fixed fill, no focus ring (the MP
+/// fields have none); the optional hairline is the MP 1rpx `border-card`. The system `TextField` stays the input.
+struct ClubMPFieldChrome: ViewModifier {
+    let minHeight: CGFloat
+    let horizontal: CGFloat
+    let vertical: CGFloat
+    let radius: CGFloat
+    let fill: Color
+    var border: Color? = nil
+    var multiline = false
+    func body(content: Content) -> some View {
+        content
+            .textFieldStyle(.plain)
+            .cyText(.body)
+            .foregroundStyle(CYColor.textPrimary)
+            .padding(.horizontal, horizontal)
+            .padding(.vertical, vertical)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: multiline ? .topLeading : .leading)
+            .background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay {
+                if let border {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(border, lineWidth: max(CYDS.Size.hairline, ClubMP.rpx(1)))
+                }
+            }
+    }
+    /// MP notify `.field-input` (84rpx) / `.field-textarea` (240rpx): 20rpx padding, radius-sm, `--cy-bg-subtle`, border-card.
+    static func notify(multiline: Bool) -> ClubMPFieldChrome {
+        ClubMPFieldChrome(minHeight: ClubMP.rpx(multiline ? 240 : 84), horizontal: ClubMP.rpx(20),
+                          vertical: multiline ? ClubMP.rpx(20) : 0, radius: ClubMP.rpx(16),
+                          fill: CYColor.textPrimary.opacity(0.04), border: CYColor.borderSubtle, multiline: multiline)
+    }
+}
+
 /// Preview card (wxml preview-card): `N 人`, and 该分群暂无成员 beside a literal 0. No second title.
 struct ClubOpsNotifyPreviewSummary: View {
     let value: ClubGovernanceValue
     var body: some View {
         let recipient = ClubNotifyPage.previewRecipient(value)
-        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+        // vf 12-11 (MP .preview-card): 20rpx padding, 12rpx gap, radius-sm, `--cy-bg-subtle`; `.preview-count` card-title
+        // (32rpx) 900 brand; `.preview-note` caption, `--cy-text-secondary` (= tertiary).
+        HStack(alignment: .center, spacing: ClubMP.rpx(12)) {
             if let count = recipient.literal {
                 ClubOpsJoinNotifyCopy.people(count)
-                    .cyText(.numericTitle, weight: .black)
+                    .cyText(.cardTitle, weight: .black, monospacedDigit: true)
                     .foregroundStyle(CYColor.brand)
                 if count == 0 {
                     ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.preview.empty")
                         .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .foregroundStyle(CYColor.textTertiary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
                 Text(verbatim: recipient.displayText)
-                    .cyText(.numericTitle, weight: .black)
-                    .monospacedDigit()
+                    .cyText(.cardTitle, weight: .black, monospacedDigit: true)
                     .foregroundStyle(CYColor.brand)
                     .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
             }
         }
-        .padding(CYDS.Space.x3)
+        .padding(ClubMP.rpx(20))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .background(CYColor.textPrimary.opacity(0.04), in: RoundedRectangle(cornerRadius: ClubMP.rpx(16), style: .continuous))
         .accessibilityIdentifier("clubOpsJN.notify.preview")
     }
 }
@@ -124,25 +173,53 @@ struct ClubOpsNotifyCampaignRows: View {
     /// Page projection. A known literal wins. A missing count falls through to the campaign number, which is 0.
     var delivery: ClubNotifyDeliveryPage? = nil
     var body: some View {
-        if let key = outcomeKey { ClubOpsJoinNotifyCopy.text(key).font(.headline).accessibilityIdentifier("clubOpsJN.notify.outcome") }
-        LabeledContent {
-            ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.phase." + campaign.phase.rawValue)
-                .foregroundStyle(CYColor.textTertiary)
-        } label: { ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.status.label") }
-            .accessibilityIdentifier("clubOpsJN.notify.phase")
-        row("clubOpsJN.notify.total", campaign.totalCount, projected: delivery?.total, tint: CYColor.textPrimary)
-        row("clubOpsJN.notify.success", campaign.successCount, projected: delivery?.success, tint: CYColor.successText)
-        LabeledContent {
-            Text(delivery?.pending?.literal ?? campaign.pendingCount, format: .number)
-                .monospacedDigit()
-                .foregroundStyle(CYColor.textTertiary)
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.pending")
-                if campaign.processing { ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.processing").font(.footnote).foregroundStyle(.secondary) }
-            }
-        }.accessibilityIdentifier("clubOpsJN.notify.pending")
-        row("clubOpsJN.notify.failed", campaign.failedCount, projected: delivery?.failed, tint: CYColor.dangerText)
+        if let key = outcomeKey {
+            ClubOpsJoinNotifyCopy.text(key).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                .accessibilityIdentifier("clubOpsJN.notify.outcome")
+        }
+        // vf 12-11 (MP notify 投递状态 .ds-card): five `.row`s, 26rpx vertical padding, hairline between rows;
+        // `.row-title` body primary, `.row-value` label (tertiary / primary / success / danger).
+        VStack(alignment: .leading, spacing: 0) {
+            line {
+                ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.phase." + campaign.phase.rawValue)
+                    .cyText(.label, weight: .regular)
+                    .foregroundStyle(CYColor.textTertiary)
+            } label: { ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.status.label") }
+                .accessibilityIdentifier("clubOpsJN.notify.phase")
+            Divider()
+            row("clubOpsJN.notify.total", campaign.totalCount, projected: delivery?.total, tint: CYColor.textPrimary)
+            Divider()
+            row("clubOpsJN.notify.success", campaign.successCount, projected: delivery?.success, tint: CYColor.successText)
+            Divider()
+            line {
+                Text(delivery?.pending?.literal ?? campaign.pendingCount, format: .number)
+                    .cyText(.label, weight: .regular, monospacedDigit: true)
+                    .foregroundStyle(CYColor.textTertiary)
+            } label: {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.pending")
+                    if campaign.processing {
+                        ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.processing")
+                            .cyText(.caption)
+                            .foregroundStyle(CYColor.textTertiary)
+                    }
+                }
+            }.accessibilityIdentifier("clubOpsJN.notify.pending")
+            Divider()
+            row("clubOpsJN.notify.failed", campaign.failedCount, projected: delivery?.failed, tint: CYColor.dangerText)
+        }
+    }
+    /// MP `.row`: title column (`.row-text`, flex 1) and the value pinned to the trailing edge, 20rpx apart.
+    private func line<Value: View, Title: View>(@ViewBuilder _ value: () -> Value, @ViewBuilder label: () -> Title) -> some View {
+        HStack(alignment: .center, spacing: ClubMP.rpx(20)) {
+            label()
+                .cyText(.body)
+                .foregroundStyle(CYColor.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            value()
+        }
+        .padding(.vertical, ClubMP.rpx(26))
+        .accessibilityElement(children: .combine)
     }
     private var outcomeKey: String? {
         switch outcome {
@@ -157,8 +234,10 @@ struct ClubOpsNotifyCampaignRows: View {
         }
     }
     @ViewBuilder private func row(_ key: String, _ value: Int, projected: ClubNotifyCount? = nil, tint: Color) -> some View {
-        LabeledContent {
-            Text(projected?.literal ?? value, format: .number).monospacedDigit().foregroundStyle(tint)
+        line {
+            Text(projected?.literal ?? value, format: .number)
+                .cyText(.label, weight: .regular, monospacedDigit: true)
+                .foregroundStyle(tint)
         } label: { ClubOpsJoinNotifyCopy.text(key) }
             .accessibilityIdentifier(key)
     }

@@ -189,6 +189,8 @@ struct ClubOperationsWorkspaceView: View {
         }
     }
     private var title: LocalizedStringKey { target == .create ? "club.ops.create" : "club.ops.manage" }
+    /// MP `--cy-color-status-danger-soft` (danger at 14 %) behind the 危险操作 card.
+    private static let dangerSoft = CYDS.Tone.danger.opacity(0.14)
     static func makeCreateToManageFlow(
         access: any ClubOperationsAccess,
         snapshot: ClubOperationsSnapshot?,
@@ -244,6 +246,19 @@ struct ClubOperationsWorkspaceView: View {
     }
     var body: some View {
         Form {
+            // vf 12-11 (MP edit wxml:7 cy-page-title 「编辑资料」): the edit page opens on its own L1 title (58 rpx, 800)
+            // under the bare nav bar; the create wizard's nav bar carries no title (MP create wxml:6-10).
+            if target != .create {
+                Section {
+                    Text(title)
+                        .cyText(.pageTitle, weight: .heavy)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.top, ClubMP.rpx(40))
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                }
+            }
             // MP create wxml:13-16: 正在确认创建资格 while the check runs. 正在前往主理人申请 once it is sending a non-host to apply.
             if loading || (target == .create && hostRedirecting) {
                 if target == .create, hostRedirecting {
@@ -340,7 +355,11 @@ struct ClubOperationsWorkspaceView: View {
             status
         }
         .scrollContentBackground(.hidden)
-        .socialLiquidCanvas()
+        // vf 12-11 (MP create wxss:5 / club-apply-form): flat --cy-bg-page ground, 32 rpx page gutter and 104 rpx form
+        // rows (.frow); no ambient glow the mini-program lacks.
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .contentMargins(.horizontal, ClubMP.rpx(32), for: .scrollContent)
+        .environment(\.defaultMinListRowHeight, ClubMP.rpx(104))
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if target == .create, createStepBar.step != nil, snapshot?.canCreate == true, !createSucceeded {
                 ClubCreateStepBarView(bar: createStepBar, submitting: loading, submitPhase: submitPhase)
@@ -348,13 +367,22 @@ struct ClubOperationsWorkspaceView: View {
             } else if target != .create, let value = snapshot, value.profile != nil {
                 // CLB-edit-01 / CLB-edit-05 (fix-r8-club): MP scene-club-edit pins 保存修改 in the bottom bar
                 // (wxml:161-170); a failed save replaces it with 保存失败 + 重新保存 / 继续编辑.
+                // vf 12-11 (MP club-apply-form .bottom): 16 rpx over / 24 rpx under the button, page gutter, and the
+                // page ground fading in over the top 30 % so the last card scrolls out under it.
                 editSaveBar(value)
-                    .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.vertical, CYDS.Space.x3)
+                    .padding(.horizontal, ClubMP.rpx(32))
+                    .padding(.top, ClubMP.rpx(16))
+                    .padding(.bottom, ClubMP.rpx(24))
                     .frame(maxWidth: .infinity)
+                    .background {
+                        LinearGradient(stops: [.init(color: CYDS.Tone.bg.opacity(0), location: 0), .init(color: CYDS.Tone.bg, location: 0.3)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .ignoresSafeArea(edges: .bottom)
+                    }
             }
         }
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        .modifier(ClubOpsHiddenNavigationTitle())
         .animation(reduceMotion ? nil : CYMotion.fade, value: loading)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -508,15 +536,33 @@ struct ClubOperationsWorkspaceView: View {
                 // pq-club (MP scene-club-edit wxml:146-156 + 207-234, danger-actions `club.dissolve`): 解散俱乐部 opens the
                 // dissolve pop-up over the edit page — the 解散前待处理 blocker list with the three-part confirm — instead
                 // of pushing a page. 改为转让主理人 (the confirm's lighter alternative) still opens 成员治理 inside it.
-                Button(role: .destructive) { dissolveSheetShown = true } label: {
-                    Label("club.ops.dissolve", systemImage: "trash").foregroundStyle(CYColor.dangerText)
-                }
+                // vf 12-11 (MP .danger-card, Figma 28:68): danger-soft card (radius 32 rpx, 28 rpx padding, 16 rpx gaps) with
+                // the red 32 rpx / 600 title, the consequence in text-body and a full-width outlined danger pill (88 rpx).
+                VStack(alignment: .leading, spacing: ClubMP.rpx(16)) {
+                    Text("club.ops.dissolve").cyText(.cardTitle, weight: .semibold).foregroundStyle(CYDS.Tone.danger)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("club.ops.dissolve.consequence").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(role: .destructive) { dissolveSheetShown = true } label: {
+                        Text("club.ops.dissolve")
+                            .cyText(.label, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.danger)
+                            .frame(maxWidth: .infinity, minHeight: ClubMP.rpx(88))
+                            .overlay { Capsule().strokeBorder(CYDS.Tone.danger, lineWidth: ClubMP.rpx(2)) }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.cyPressable)
                     .disabled(loading || state.locksForm)
+                    .opacity(loading || state.locksForm ? 0.4 : 1)
                     .accessibilityIdentifier("club.ops.dissolve")
+                }
+                .padding(ClubMP.rpx(28))
+                .listRowBackground(Self.dangerSoft)
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             } header: {
                 // CLB-edit-02 (parity r2): MP 危险操作 section with its consequence beside the button.
-                Text("club.ops.danger")
-            } footer: { Text("club.ops.dissolve.consequence") }
+                ClubEditSectionLabel(key: "club.ops.danger", danger: true)
+            }
             .cyLayeredSheet(isPresented: $dissolveSheetShown, detents: [.medium, .large]) {
                 NavigationStack {
                     ClubGovernanceReadView(operation: .dissolutionBlockers, scope: .init(clubID: profile.club.id), identity: identity,
@@ -693,25 +739,36 @@ struct ClubOperationsWorkspaceView: View {
         // CLB-create-02 (MP create wxml:29-31): 俱乐部已创建, then 名称 · 城市; semantic type, no raw headline.
         // CLB-create-02 (MP create wxml:30, js:415): a resubmission (status 0) reads 已重新提交，等待审核.
         // pp2 (MP create wxml:29 cy-empty kind="success"): a confirmed create leads with the success mark over its title.
+        // vf 12-11 (MP cy-empty size lg, kind success): a 64 rpx check glyph in text-secondary (240 × 180 rpx box), the
+        // title at 36 rpx / 600, 名称 · 城市 at 28 rpx under it, then the auto-width solid 进入俱乐部管理 — all centred on
+        // the page ground, not in a card.
         if createSucceeded, flow.canEnterManagement {
-            Image(systemName: "checkmark.circle.fill")
+            Image(systemName: "checkmark")
                 .font(.largeTitle)
-                .foregroundStyle(CYColor.successText)
-                .frame(maxWidth: .infinity)
+                .foregroundStyle(CYDS.Tone.text3)
+                .frame(maxWidth: .infinity, minHeight: ClubMP.rpx(180))
+                .padding(.top, ClubMP.rpx(160))
                 .accessibilityHidden(true)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
         }
         Text(LocalizedStringKey(flow.blockReason == nil && createPendingReview ? "club.ops.createdStatus.resubmitted" : Self.createStatusKey(flow.blockReason)))
-            .font(flow.canEnterManagement ? .headline : .body)
-            .foregroundStyle(flow.canEnterManagement ? .primary : .secondary)
+            .cyText(createSucceeded ? .sectionTitle : (flow.canEnterManagement ? .cardTitle : .body))
+            .foregroundStyle(flow.canEnterManagement ? CYDS.Tone.text : CYDS.Tone.text2)
             .frame(maxWidth: createSucceeded ? .infinity : nil, alignment: createSucceeded ? .center : .leading)
             .multilineTextAlignment(createSucceeded ? .center : .leading)
             .accessibilityIdentifier("clubCreateManage.status")
+            .listRowBackground(createSucceeded ? Color.clear : nil)
+            .listRowSeparator(createSucceeded ? .hidden : .automatic)
         let createdFacts = (createReceiptFacts.isEmpty ? [draft.name, draft.city] : createReceiptFacts).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         if flow.canEnterManagement, !createdFacts.isEmpty {
             Text(verbatim: createdFacts.joined(separator: " · "))
-                .font(.subheadline).foregroundStyle(.secondary)
+                .cyText(createSucceeded ? .body : .bodyCompact).foregroundStyle(CYDS.Tone.text3)
                 .frame(maxWidth: createSucceeded ? .infinity : nil, alignment: createSucceeded ? .center : .leading)
+                .multilineTextAlignment(createSucceeded ? .center : .leading)
                 .accessibilityIdentifier("clubCreateManage.facts")
+                .listRowBackground(createSucceeded ? Color.clear : nil)
+                .listRowSeparator(createSucceeded ? .hidden : .automatic)
         }
         Button {
             if let destination = Self.performEnterClubManagement(
@@ -731,9 +788,13 @@ struct ClubOperationsWorkspaceView: View {
             Text(flow.validatedTab == .manage || !flow.canEnterManagement ? "club.ops.enterManagement" : "club.ops.enterDetail")
         }
         // pp2 (MP create wxml:31 cta 进入俱乐部管理): the success state's one primary; the wizard bar is gone by then.
-        .buttonStyle(.cy(createSucceeded ? .primary : .secondary))
+        // vf 12-11 (MP .cy-empty-cta): auto width, centred, 24 rpx under the facts.
+        .buttonStyle(.cy(createSucceeded ? .primary : .secondary, fullWidth: !createSucceeded))
+        .frame(maxWidth: .infinity)
         .disabled(loading || !flow.canEnterManagement)
         .accessibilityIdentifier("clubCreateManage.enterManagement")
+        .listRowBackground(createSucceeded ? Color.clear : nil)
+        .listRowSeparator(createSucceeded ? .hidden : .automatic)
         if let destination = enteredManageDestination,
            flow.canEnterManagement,
            destination.accountId == identity?.accountID {
@@ -1174,8 +1235,6 @@ private struct ClubOperationsProfileForm: View {
     /// Stepped create only: the cover / logo section, shown on step 3 between the step header and the name (MP order).
     var stepMedia: AnyView? = nil
     @Environment(\.locale) private var formLocale
-    /// Direction row icon keeps pace with the row title at large Dynamic Type sizes.
-    @ScaledMetric(relativeTo: .body) private var checkRowIconSide: CGFloat = 22
     @QuestifyReduceMotion private var reduceMotion
     @State private var createStep = 0
     @State private var createChecking = false
@@ -1228,42 +1287,53 @@ private struct ClubOperationsProfileForm: View {
     @ViewBuilder private var steppedCreateSections: some View {
         if createStep == 0 {
             Section {
+                // vf 12-11 (MP wizard-intro .intro__title): 58 rpx / 800 page title sitting low on the page, right above
+                // the pinned 开始创建 (the intro's content is bottom-aligned in the mini-program).
                 Text(verbatim: ClubPlayerCopy.createIntroTitle(formLocale))
-                    .font(.title2.bold())
+                    .cyText(.pageTitle, weight: .heavy)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, ClubMP.rpx(28))
+                    .containerRelativeFrame(.vertical, alignment: .bottomLeading) { length, _ in length * 0.6 }
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("club.player.create.intro")
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     // A Section's own onAppear does not fire inside a List; the row's does.
                     .onAppear { publishCreateBar() }
             }
             // mp-club r3 pass 12 (OWNER RULE, MP create wxml:34-37): the intro is the title and 开始创建 only; the
             // step checklist was a reference-app addition, so it is gone. 开始创建 stays on the pinned step bar.
         } else {
-            // verify-r1 2.2 / N-08: the step header is a system progress bar, the step eyebrow and the step title,
-            // and on step 2 the 已选 n / 3 count at the trailing end.
+            // verify-r1 2.2 / N-08: the step header is the progress track and the step question (vf 12-11: the MP
+            // segment track replaces the shared ring header; 已选 n / 3 moved under the step 2 pills, MP wxml:75).
             Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    // design-r2-play P4: the shared step header (MP 第n步，共4步 as its title, "n / 4 done" + ring)
-                    // replaces the bare progress bar; the step title and the 已选 n / 3 count below are unchanged.
-                    CYStepProgressHeader(Text(verbatim: ClubPlayerCopy.progressLabel(createStep, locale: formLocale)),
-                                         systemImage: "person.3.fill", done: min(max(createStep - 1, 0), 4), total: 4,
-                                         identifier: "club.player.create.progress")
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(verbatim: ClubPlayerCopy.createTitle(step: createStep, locale: formLocale))
-                            .font(.title2.bold())
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("club.player.create.stepTitle")
-                        if createStep == 2 {
-                            Text(verbatim: ClubPlayerCopy.directionCount(draft.activityPrefs.count, locale: formLocale))
-                                .font(.subheadline)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .contentTransition(.numericText())
-                                .accessibilityIdentifier("club.player.create.directionCount")
+                VStack(alignment: .leading, spacing: 0) {
+                    // vf 12-11 (MP create wxml:45-49 + wxss .cc-progress / .cc-seg): four 8 rpx pill segments 12 rpx
+                    // apart, done and current white, the rest the secondary-action fill; 32 rpx over, 40 rpx under.
+                    HStack(spacing: ClubMP.rpx(12)) {
+                        ForEach(1...4, id: \.self) { index in
+                            Capsule()
+                                .fill(index <= createStep ? CYDS.Tone.text : Self.segmentIdle)
+                                .frame(height: ClubMP.rpx(8))
                         }
                     }
+                    .padding(.top, ClubMP.rpx(32))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: ClubPlayerCopy.progressLabel(createStep, locale: formLocale)))
+                    .accessibilityIdentifier("club.player.create.progress")
+                    // MP .cc-q.cy-h1: the step question at 58 rpx / 800, line height 1.25.
+                    Text(verbatim: ClubPlayerCopy.createTitle(step: createStep, locale: formLocale))
+                        .cyText(.pageTitle, weight: .heavy)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, ClubMP.rpx(40))
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("club.player.create.stepTitle")
                 }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 .onAppear { publishCreateBar() }
             }
         }
@@ -1316,17 +1386,20 @@ private struct ClubOperationsProfileForm: View {
             }
     }
     @ViewBuilder private var createTypeSection: some View {
-        // HANDOFF-R1 MC-10: a Settings-style single-choice list with a checkmark on the chosen type.
+        // vf 12-11 (MP create wxml:52-62 + wxss .cc-opt): one glass card per type (40 rpx × 32 rpx padding, radius 24 rpx,
+        // 24 rpx apart, 1 rpx subtle border); the chosen card turns white with black text and an inverted radio dot.
         Section {
             ForEach(Array(ClubOperationsCatalog.types.enumerated()), id: \.element) { index, value in
                 // CLB-r7-C-04 MP-first: create/index.js:40 + wxml:68 show the type name only.
-                checkRow(title: Text(LocalizedStringKey("club.ops.value." + value)),
-                         icon: Image(systemName: ClubR1CreateSymbols.type(index)),
-                         isSelected: draft.clubType == value) {
+                typeOption(title: Text(LocalizedStringKey("club.ops.value." + value)),
+                           isSelected: draft.clubType == value) {
                     draft.clubType = draft.clubType == value ? "" : value
                     createTypeError = nil
                 }
                 .accessibilityIdentifier(index == 0 ? "club.ops.clubType" : "club.player.create.type.\(index)")
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: ClubMP.rpx(24), trailing: 0))
             }
             if !draft.clubType.isEmpty, !ClubOperationsCatalog.types.contains(draft.clubType) {
                 Text(verbatim: draft.clubType)
@@ -1341,23 +1414,38 @@ private struct ClubOperationsProfileForm: View {
         .sensoryFeedback(.selection, trigger: draft.clubType)
     }
     @ViewBuilder private var createDirectionSection: some View {
-        // HANDOFF-R1 MC-10: a multi-choice checkmark list (at most 3); a fourth tap only shows the limit note.
+        // vf 12-11 (MP create wxml:65-74 + wxss .cc-chips / .cc-chip): wrapping glass pills (88 rpx tall, 32 rpx side
+        // padding, 24 rpx apart) with the tag icon; a chosen pill turns white with black text. At most 3; a fourth tap
+        // only shows the limit note. 已选 n / 3 sits 32 rpx under the pills (MP .cc-count).
         Section {
-            ForEach(Array(ClubOperationsCatalog.directions.enumerated()), id: \.element) { index, value in
-                let selected = draft.activityPrefs.contains(value)
-                checkRow(title: Text(LocalizedStringKey("club.ops.value." + value)), icon: ClubDirectionIcon.image(for: value), isSelected: selected) {
-                    if selected {
-                        draft.activityPrefs.removeAll { $0 == value }
-                        createDirectionNote = nil
-                    } else if draft.activityPrefs.count >= 3 {
-                        createDirectionNote = ClubPlayerCopy.directionLimit(formLocale)
-                    } else {
-                        draft.activityPrefs.append(value)
-                        createDirectionNote = nil
+            VStack(alignment: .leading, spacing: 0) {
+                TemplateChipFlow(spacing: ClubMP.rpx(24)) {
+                    ForEach(Array(ClubOperationsCatalog.directions.enumerated()), id: \.element) { index, value in
+                        let selected = draft.activityPrefs.contains(value)
+                        directionChip(value: value, isSelected: selected) {
+                            if selected {
+                                draft.activityPrefs.removeAll { $0 == value }
+                                createDirectionNote = nil
+                            } else if draft.activityPrefs.count >= 3 {
+                                createDirectionNote = ClubPlayerCopy.directionLimit(formLocale)
+                            } else {
+                                draft.activityPrefs.append(value)
+                                createDirectionNote = nil
+                            }
+                        }
+                        .accessibilityIdentifier("club.player.create.direction.\(index)")
                     }
                 }
-                .accessibilityIdentifier("club.player.create.direction.\(index)")
+                Text(verbatim: ClubPlayerCopy.directionCount(draft.activityPrefs.count, locale: formLocale))
+                    .cyText(.label)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .contentTransition(.numericText())
+                    .padding(.top, ClubMP.rpx(32))
+                    .accessibilityIdentifier("club.player.create.directionCount")
             }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
         } footer: {
             // CLB-r10-nat-create-01: the 最多选 3 个 note is the Section footer.
             if let createDirectionNote {
@@ -1367,58 +1455,147 @@ private struct ClubOperationsProfileForm: View {
         }
         .sensoryFeedback(.selection, trigger: draft.activityPrefs)
     }
-    /// Settings-style choice row: the option's icon and name, and a trailing checkmark when chosen.
-    private func checkRow(title: Text, icon: Image?, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Label {
-                    title.foregroundStyle(.primary)
-                } icon: {
-                    if let icon { icon.resizable().renderingMode(.template).scaledToFit().frame(width: checkRowIconSide, height: checkRowIconSide) }
+    /// MP `.cc-seg` idle fill (`--cy-color-action-secondary-bg`, white 8 %).
+    private static let segmentIdle = CYDS.Tone.text.opacity(0.08)
+    /// MP `--cy-bg-glass` (`rgba(28,28,30,.82)`) behind an unchosen type card / direction pill.
+    private static let optionGlass = CYDS.Tone.card.opacity(0.82)
+    /// MP `.cc-opt` / `.cc-radio`: the type name (28 rpx / 600) and a 40 rpx radio; chosen = white card, black text,
+    /// black ring with a 16 rpx dot.
+    private func typeOption(title: Text, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        let shape = RoundedRectangle(cornerRadius: ClubMP.rpx(24), style: .continuous)
+        return Button(action: action) {
+            HStack(spacing: ClubMP.rpx(16)) {
+                title
+                    .cyText(.body, weight: .semibold)
+                    .foregroundStyle(isSelected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                ZStack {
+                    Circle().fill(isSelected ? Color.clear : Self.segmentIdle)
+                    Circle().strokeBorder(isSelected ? CYDS.Tone.onAccent : CYDS.Tone.hairline, lineWidth: ClubMP.rpx(2))
+                    if isSelected {
+                        Circle().fill(CYDS.Tone.onAccent).frame(width: ClubMP.rpx(16), height: ClubMP.rpx(16))
+                    }
                 }
-                Spacer(minLength: 8)
-                if isSelected {
-                    Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(.tint).accessibilityHidden(true)
-                }
+                .frame(width: ClubMP.rpx(40), height: ClubMP.rpx(40))
+                .accessibilityHidden(true)
             }
-            .contentShape(Rectangle())
+            .padding(.vertical, ClubMP.rpx(40))
+            .padding(.horizontal, ClubMP.rpx(32))
+            .background(isSelected ? CYDS.Tone.accent : Self.optionGlass, in: shape)
+            .overlay { shape.strokeBorder(isSelected ? CYDS.Tone.accent : CYDS.Tone.hairline, lineWidth: ClubMP.rpx(1)) }
+            .contentShape(shape)
         }
+        .buttonStyle(.cyPressable)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
-    /// Inline validation under a field, in the system red.
+    /// MP `.cc-chip`: 32 rpx tag icon + name (28 rpx), text-body on glass; chosen = white pill, black text.
+    private func directionChip(value: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: ClubMP.rpx(8)) {
+                if let icon = ClubDirectionIcon.image(for: value) {
+                    icon.resizable().renderingMode(.template).scaledToFit()
+                        .frame(width: ClubMP.rpx(32), height: ClubMP.rpx(32))
+                        .accessibilityHidden(true)
+                }
+                Text(LocalizedStringKey("club.ops.value." + value))
+                    .cyText(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(isSelected ? CYDS.Tone.onAccent : CYDS.Tone.text2)
+            .padding(.horizontal, ClubMP.rpx(32))
+            .padding(.vertical, ClubMP.rpx(20))
+            .frame(minHeight: ClubMP.rpx(88))
+            .background(isSelected ? CYDS.Tone.accent : Self.optionGlass, in: Capsule())
+            .overlay { Capsule().strokeBorder(isSelected ? CYDS.Tone.accent : CYDS.Tone.hairline, lineWidth: ClubMP.rpx(1)) }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.cyPressable)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+    /// Inline validation under a field (MP `.cc-field-err`: label size, danger red, 12 rpx under the input).
     private func fieldError(_ text: String) -> some View {
         Label(text, systemImage: "exclamationmark.circle.fill")
-            .font(.footnote)
+            .cyText(.label)
             .foregroundStyle(CYColor.dangerText)
             .accessibilityElement(children: .combine)
     }
+    /// vf 12-11 (MP create wxml:96-107 + wxss .cc-field): 俱乐部名称* and 一句话介绍（选填）as top-labelled raised inputs;
+    /// the name check error sits right under the name (MP .cc-field-err).
     @ViewBuilder private var createProfileSection: some View {
         Section {
-            field("name", text: $draft.name, focus: $createNameFocused)
-            field("description", label: "club.ops.createDescription", text: $draft.description, axis: .vertical)
-            if let createNameError {
-                Text(verbatim: createNameError).font(.footnote).foregroundStyle(CYColor.dangerText)
-                    .accessibilityIdentifier("club.player.create.nameError")
+            createField("name", required: true, text: $draft.name, focus: $createNameFocused) {
+                if let createNameError {
+                    fieldError(createNameError)
+                        .accessibilityIdentifier("club.player.create.nameError")
+                }
             }
-        } footer: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("club.ops.nameRequired")
-                counterLabel("description", draft.description)
+            createField("description", label: "club.ops.createDescription", text: $draft.description, axis: .vertical) {
+                HStack {
+                    Spacer(minLength: 0)
+                    counterLabel("description", draft.description)
+                        .cyText(.caption)
+                        .monospacedDigit()
+                }
             }
         }
     }
+    /// vf 12-11 (MP create wxml:110-125): 城市*, 核心关键词（选填）and 风格/调性（选填）, 40 rpx apart.
     @ViewBuilder private var createCitySection: some View {
         Section {
-            // HANDOFF-R1 MC-10: 城市 is a row that opens the city picker sheet, not a typed field.
-            ClubCreateCityRow(city: $draft.city, currentCity: nil, hasError: createCityError != nil)
-                .accessibilityIdentifier("club.player.create.city")
-            if let createCityError {
-                fieldError(createCityError)
-                    .accessibilityIdentifier("club.player.create.cityError")
+            // HANDOFF-R1 MC-10: 城市 is a row that opens the city picker sheet, not a typed field. vf 12-11: drawn as an
+            // MP input (96 rpx, radius 24 rpx, empty / filled fills).
+            VStack(alignment: .leading, spacing: ClubMP.rpx(12)) {
+                ClubCreateCityRow(city: $draft.city, currentCity: nil, hasError: createCityError != nil)
+                    .cyText(.body)
+                    .padding(.horizontal, ClubMP.rpx(28))
+                    .frame(maxWidth: .infinity, minHeight: ClubMP.rpx(96))
+                    .background(draft.city.isEmpty ? CYDS.Tone.card : CYDS.Tone.fieldFocused,
+                                in: RoundedRectangle(cornerRadius: ClubMP.rpx(24), style: .continuous))
+                    .accessibilityIdentifier("club.player.create.city")
+                if let createCityError {
+                    fieldError(createCityError)
+                        .accessibilityIdentifier("club.player.create.cityError")
+                }
             }
-            field("keywords", text: $draft.keywords)
-            field("style", text: $draft.style)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: ClubMP.rpx(40), trailing: 0))
+            createField("keywords", text: $draft.keywords) { EmptyView() }
+            createField("style", text: $draft.style) { EmptyView() }
         }
+    }
+    /// MP `.cc-field`: label (24 rpx, text-secondary, red `*` when required) 12 rpx over a 96 rpx input (180 rpx for the
+    /// text area), radius 24 rpx, 28 rpx side padding, `--cy-color-input-bg-empty` until typed, then `-filled`.
+    private func createField<Below: View>(_ key: String, label: String? = nil, required: Bool = false, text: Binding<String>,
+                                          axis: Axis = .horizontal, focus: FocusState<Bool>.Binding? = nil,
+                                          @ViewBuilder below: () -> Below) -> some View {
+        let labelKey = LocalizedStringKey(label ?? ("club.ops." + key))
+        let multiline = axis == .vertical
+        let input = TextField(labelKey, text: text, prompt: Text(LocalizedStringKey("club.ops.placeholder." + key)), axis: axis)
+            .cyText(.body)
+            .foregroundStyle(CYDS.Tone.text)
+            .accessibilityLabel(Text(labelKey))
+            .accessibilityHint(required ? Text("club.host.requiredHint") : Text(verbatim: ""))
+            .accessibilityIdentifier("club.ops.field." + key)
+        let requiredMark: Text = required ? Text(verbatim: "*").foregroundStyle(CYDS.Tone.danger) : Text(verbatim: "")
+        return VStack(alignment: .leading, spacing: ClubMP.rpx(12)) {
+            (Text(labelKey) + requiredMark)
+                .cyText(.label)
+                .foregroundStyle(CYDS.Tone.text3)
+                .accessibilityHidden(true)
+            Group {
+                if let focus { input.focused(focus) } else { input }
+            }
+            .padding(.horizontal, ClubMP.rpx(28))
+            .padding(.vertical, multiline ? ClubMP.rpx(24) : 0)
+            .frame(maxWidth: .infinity, minHeight: ClubMP.rpx(multiline ? 180 : 96), alignment: multiline ? .topLeading : .leading)
+            .background(text.wrappedValue.isEmpty ? CYDS.Tone.card : CYDS.Tone.fieldFocused,
+                        in: RoundedRectangle(cornerRadius: ClubMP.rpx(24), style: .continuous))
+            below()
+        }
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: ClubMP.rpx(40), trailing: 0))
     }
     private var createAdvanceButton: some View {
         Button(action: advanceCreate) {
@@ -1507,60 +1684,84 @@ private struct ClubOperationsProfileForm: View {
         }
     }
     /// Mini-program cy-scene-club-edit order: 基础信息 → 俱乐部介绍 → 定位 → 会员经营配置.
+    /// vf 12-11 (MP scene-club-edit + club-apply-form.wxss): sec-label headers (24 rpx, text-secondary) over #1C1C1E cards
+    /// (radius 32 rpx, 32 rpx side padding) of 104 rpx rows: label 32 rpx / 500 at the leading edge, the value 28 rpx in
+    /// text-body at the trailing edge, red `*` on required labels (no footer note).
     @ViewBuilder private var editSections: some View {
         Section {
             // Round 4 copy (MP scene-club-edit wxml:50-72): the edit page has its own labels and placeholders
             // (名称* / 城市* / 关键词 / 风格, 俱乐部名称 / 所在城市 / 如：城市探索、解谜（选填）…), not the create wizard's.
-            field("name", text: $draft.name, editCopy: true)
-            field("city", text: $draft.city, editCopy: true)
-            field("keywords", text: $draft.keywords, editCopy: true)
-            field("style", text: $draft.style, editCopy: true)
-        } header: { Text("club.ops.basics") } footer: { Text("club.ops.requiredFooter") }
+            field("name", text: $draft.name, editCopy: true).modifier(ClubEditCardRow())
+            field("city", text: $draft.city, editCopy: true).modifier(ClubEditCardRow())
+            field("keywords", text: $draft.keywords, editCopy: true).modifier(ClubEditCardRow())
+            field("style", text: $draft.style, editCopy: true).modifier(ClubEditCardRow())
+        } header: { ClubEditSectionLabel(key: "club.ops.basics") }
         Section {
-            field("description", text: $draft.description, axis: .vertical, editCopy: true)
-        } header: { Text("club.ops.introduction") } footer: { counterLabel("description", draft.description) }
-        Section("club.ops.positioning") {
+            field("description", text: $draft.description, axis: .vertical, editCopy: true).modifier(ClubEditCardRow())
+            // MP wxml:79 .ta-count: 「n / 200」 inside the card, under the text area.
+            HStack {
+                Spacer(minLength: 0)
+                counterLabel("description", draft.description).cyText(.label).monospacedDigit()
+            }
+            .modifier(ClubEditCardRow())
+            .listRowSeparator(.hidden)
+        } header: { ClubEditSectionLabel(key: "club.ops.introduction") }
+        Section {
             ClubProfileChoiceControl(kind: .type, draft: $draft, context: choiceContext, isCurrent: choiceIsCurrent, controller: choiceController)
+                .modifier(ClubEditCardRow())
             ClubProfileChoiceControl(kind: .directions, draft: $draft, context: choiceContext, isCurrent: choiceIsCurrent, controller: choiceController)
-        }
+                .modifier(ClubEditCardRow())
+        } header: { ClubEditSectionLabel(key: "club.ops.positioning") }
         if !isOwner {
             // Locked card instead of disabled toggles, echoing the current owner-only values.
-            Section("club.ops.signupSettings") {
+            Section {
                 // mp-club r3 pass 18 (MP scene-club-edit wxml:121-128): the locked card alone explains the admin
                 // limit (title → 仅主理人可设置 → 当前：…); the old top-of-form admin note is not on the MP page.
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("club.ops.locked.title").cyText(.bodyMedium)
-                    Text("club.ops.locked.sub").cyText(.meta).foregroundStyle(.secondary)
+                // vf 12-11 (MP .op-locked): title 28 rpx / 600 text-body, sub 22 rpx tertiary, 当前 22 rpx text-body,
+                // 12 rpx apart, 24 × 28 rpx padding.
+                VStack(alignment: .leading, spacing: ClubMP.rpx(12)) {
+                    VStack(alignment: .leading, spacing: ClubMP.rpx(12)) {
+                        Text("club.ops.locked.title").cyText(.body, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
+                        Text("club.ops.locked.sub").cyText(.caption).foregroundStyle(CYDS.Tone.text3)
+                    }
+                    .accessibilityElement(children: .combine)
+                    lockedCurrent.cyText(.caption).foregroundStyle(CYDS.Tone.text2).accessibilityIdentifier("club.ops.locked.current")
                 }
-                .accessibilityElement(children: .combine)
-                lockedCurrent.cyText(.meta).accessibilityIdentifier("club.ops.locked.current")
-            }
+                .padding(.vertical, ClubMP.rpx(24))
+                .padding(.horizontal, ClubMP.rpx(28))
+                .listRowBackground(CYDS.Tone.card)
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+            } header: { ClubEditSectionLabel(key: "club.ops.signupSettings") }
         } else {
-            Section("club.ops.signupSettings") {
-                // HANDOFF-R1 MC-13: one neutral switch tint (owner Q-B) and one explanation line per switch.
+            Section {
+                // HANDOFF-R1 MC-13: one neutral switch tint (owner Q-B). vf 12-11 (MP wxml:131-145): the switch rows carry
+                // only their label (成员优先报名 / 入会需要审批), as the mini-program does.
                 Toggle(isOn: $draft.prioritySignupEnabled) {
-                    Text("club.ops.prioritySignup")
-                    Text(verbatim: clubR1("switch.prioritySignup", formLocale))
+                    Text("club.ops.prioritySignup").cyText(.cardTitle, weight: .medium).foregroundStyle(CYDS.Tone.text)
                 }
                 .accessibilityIdentifier("club.ops.prioritySignup")
+                .modifier(ClubEditCardRow())
                 if joinPolicySupported {
                     Toggle(isOn: Binding(get: { draft.joinPolicy == 1 }, set: { draft.joinPolicy = $0 ? 1 : 0 })) {
-                        Text("club.ops.joinReview")
-                        Text(verbatim: clubR1("switch.joinReview", formLocale))
+                        Text("club.ops.joinReview").cyText(.cardTitle, weight: .medium).foregroundStyle(CYDS.Tone.text)
                     }
                     .accessibilityIdentifier("club.ops.joinPolicy")
+                    .modifier(ClubEditCardRow())
                 }
                 LabeledContent {
-                    // CLB-edit-08 (MP edit wxml:138): the quota reads with its unit 「个」.
-                    HStack(spacing: 4) {
+                    // CLB-edit-08 (MP edit wxml:138): the quota reads with its unit 「个」. MP .operation-input: a 180 rpx
+                    // right-aligned input, 10 rpx before the unit in text-body.
+                    HStack(spacing: ClubMP.rpx(10)) {
                         field("quota", text: $draft.memberReservedQuota).keyboardType(.numberPad)
-                            .multilineTextAlignment(.trailing).frame(maxWidth: 96)
-                        Text("club.ops.quotaUnit").foregroundStyle(.secondary)
+                            .multilineTextAlignment(.trailing).frame(maxWidth: ClubMP.rpx(180))
+                        Text("club.ops.quotaUnit").cyText(.body).foregroundStyle(CYDS.Tone.text2)
                     }
                 } label: {
-                    Text("club.ops.quota").accessibilityIdentifier("clubQuota.visibleLabel")
+                    Text("club.ops.quota").cyText(.cardTitle, weight: .medium).foregroundStyle(CYDS.Tone.text)
+                        .accessibilityIdentifier("clubQuota.visibleLabel")
                 }
-            }
+                .modifier(ClubEditCardRow())
+            } header: { ClubEditSectionLabel(key: "club.ops.signupSettings") }
         }
     }
     @ViewBuilder private var directionToggles: some View {
@@ -1602,6 +1803,9 @@ private struct ClubOperationsProfileForm: View {
         let input = TextField(labelKey, text: text,
                               prompt: Self.placeholderKeys.contains(key) ? Text(LocalizedStringKey(promptKey)) : nil,
                               axis: axis)
+            // vf 12-11 (MP .fi): the value is 28 rpx in text-body, one step below the label.
+            .cyText(.body)
+            .foregroundStyle(editCopy ? CYDS.Tone.text2 : CYDS.Tone.text)
             .accessibilityLabel(Text(labelKey))
             .accessibilityIdentifier("club.ops.field." + key)
         // CLB-r10-nat-create-05: one-line fields are system-labelled rows (label leading, field trailing); the MP `*`
@@ -1611,11 +1815,20 @@ private struct ClubOperationsProfileForm: View {
                 LabeledContent {
                     if let focus { input.focused(focus) } else { input }
                 } label: {
-                    Text(labelKey).accessibilityHidden(true)
+                    // vf 12-11 (MP .fl + .req): 32 rpx / 500 label, red `*` on 名称 / 城市.
+                    if editCopy {
+                        (Text(labelKey) + (key == "name" || key == "city" ? Text(verbatim: "*").foregroundStyle(CYDS.Tone.danger) : Text(verbatim: "")))
+                            .cyText(.cardTitle, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .accessibilityHidden(true)
+                    } else {
+                        Text(labelKey).accessibilityHidden(true)
+                    }
                 }
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     // The edit page's 俱乐部介绍 is the section header (MP sec-label), so its field carries no second label.
+                    // vf 12-11: its text area is ~150 pt tall like the MP textarea (wx default height).
                     if !(editCopy && key == "description") {
                         Text(labelKey)
                             .font(.footnote)
@@ -1624,8 +1837,36 @@ private struct ClubOperationsProfileForm: View {
                     }
                     if let focus { input.focused(focus) } else { input }
                 }
+                .frame(minHeight: editCopy && key == "description" ? ClubMP.rpx(300) : nil, alignment: .topLeading)
             }
         }
+    }
+}
+
+/// vf 12-11 (MP club-apply-form .card / .frow): a row of an edit card — #1C1C1E ground, 32 rpx side padding, 1 rpx
+/// subtle separators.
+private struct ClubEditCardRow: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .listRowBackground(CYDS.Tone.card)
+            .listRowInsets(EdgeInsets(top: ClubMP.rpx(4), leading: ClubMP.rpx(32), bottom: ClubMP.rpx(4), trailing: ClubMP.rpx(32)))
+            .listRowSeparatorTint(CYDS.Tone.hairline)
+    }
+}
+
+/// vf 12-11 (MP club-apply-form .sec-label): 24 rpx text-secondary label, 8 rpx in from the card edge, 14 rpx above it;
+/// the 危险操作 label is danger red (MP .danger-label).
+private struct ClubEditSectionLabel: View {
+    let key: LocalizedStringKey
+    var danger = false
+    var body: some View {
+        Text(key)
+            .cyText(.label)
+            .foregroundStyle(danger ? CYDS.Tone.danger : CYDS.Tone.text3)
+            .textCase(nil)
+            .padding(.leading, ClubMP.rpx(8))
+            .padding(.bottom, ClubMP.rpx(14))
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
     }
 }
 
@@ -1864,9 +2105,24 @@ struct ClubCreateStepBarView: View {
                 primary.accessibilityIdentifier("club.player.create.next")
             }
         }
-        .padding(.horizontal, CYDS.Space.pageX)
-        .padding(.vertical, CYDS.Space.x3)
+        // vf 12-11 (MP create wxss .cc-bottom): 20 rpx over / 24 rpx under the button, page gutter, on the card ground.
+        .padding(.horizontal, ClubMP.rpx(32))
+        .padding(.top, ClubMP.rpx(20))
+        .padding(.bottom, ClubMP.rpx(24))
         .frame(maxWidth: .infinity)
+        .background(CYDS.Tone.bg.ignoresSafeArea(edges: .bottom))
+    }
+}
+
+/// vf 12-11 (MP create / edit `cy-nav-bar` without a title): the bar keeps only back and the step count; the edit
+/// page's 编辑资料 is its in-page L1 title. iOS 17 keeps the inline title.
+private struct ClubOpsHiddenNavigationTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            content.toolbar(removing: .title)
+        } else {
+            content
+        }
     }
 }
 
