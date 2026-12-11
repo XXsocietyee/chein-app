@@ -145784,60 +145784,6 @@
         }
       }
     },
-    "vfm2.gameNode.fact.awaiting": {
-      "comment": "Merchant game node hero: player-status fact for a READY station that is not yet playable (MP game-node wxml:50)",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not open yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "待开场"
-          }
-        }
-      }
-    },
-    "vfm2.gameNode.receipts.replayed": {
-      "comment": "Merchant game node recent actions: under an action whose request was already processed (MP game-node wxml:184)",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Already handled"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已处理过"
-          }
-        }
-      }
-    },
-    "vfm2.gameNode.recap.completed": {
-      "comment": "Merchant game node station recap row label (MP game-node wxml:197)",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Normal / fallback completions"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正常完成 / 保底完成"
-          }
-        }
-      }
-    },
     "vfm2.customers.search": {
       "comment": "Merchant customer list: placeholder of the search pill (MP customer/index.wxml cy-search).",
       "extractionState": "manual",

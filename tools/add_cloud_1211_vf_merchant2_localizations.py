@@ -26,9 +26,6 @@ S = {
     "vfm2.team.inviteCount %lld": ({"one": "%lld invite", "other": "%lld invites"}, "%lld 条", "Merchant team page: count beside the Pending invitations card title (MP team/index 「N 条」)."),
     "vfm2.decor.cityNode": ("Become a city node", "成为城市节点", "Brand center (merchant decor home): row that opens the city-node hub, MP 成为城市节点"),
     "vfm2.perks.pickDate": ("Pick a date", "请选择日期", "Add standing perk form: empty validity box placeholder, MP cy-date-field 请选择日期"),
-    "vfm2.gameNode.fact.awaiting": ("Not open yet", "待开场", "Merchant game node hero: player-status fact for a READY station that is not yet playable (MP game-node wxml:50)"),
-    "vfm2.gameNode.receipts.replayed": ("Already handled", "已处理过", "Merchant game node recent actions: under an action whose request was already processed (MP game-node wxml:184)"),
-    "vfm2.gameNode.recap.completed": ("Normal / fallback completions", "正常完成 / 保底完成", "Merchant game node station recap row label (MP game-node wxml:197)"),
 }
 
 # Optional extra fragments: JSON files {key: [en, zh, comment]} in the directory named by VFM2_L10N_FRAGMENTS.
