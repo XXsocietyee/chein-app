@@ -392,7 +392,7 @@ extension EnvironmentValues {
             .accessibilityLabel(Text("更多"))
             .accessibilityIdentifier("myProject.more.\(project.id)")
             .cyLayeredSheet(isPresented: $showsOps, detents: [.height(MyProjectOpsSheet.height(for: rows))],
-                            onDismiss: runPendingAction) {
+                            onDismiss: { runPendingAction() }) {
                 MyProjectOpsSheet(items: rows) { item in
                     pendingAction = item.action
                     showsOps = false

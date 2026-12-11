@@ -131,7 +131,7 @@ import SwiftUI
                     .foregroundStyle(CYColor.textTertiary)
                     .padding(.top, VFTP.rpx(12))
                     if let reason = state.marketReason {
-                        Text("vfTP.templateMine.marketReason \(reason)")
+                        (Text("vfTP.templateMine.marketPrefix") + Text(verbatim: reason))
                             .cyText(.label, weight: .regular).foregroundStyle(CYColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
