@@ -283205,6 +283205,186 @@
         }
       }
     },
+    "vfTP.myProject.op.cancelTopic": {
+      "comment": "我的项目 card ··· ops sheet row for a topic (MP subpackageA/pages/myproject/index.wxml opsSheet canCancel, biz topic)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel topic and refund"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消主题并退款"
+          }
+        }
+      }
+    },
+    "vfTP.myProject.op.cancelActivity": {
+      "comment": "我的项目 card ··· ops sheet row for an activity (MP subpackageA/pages/myproject/index.wxml opsSheet canCancel, biz activity)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel activity"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消活动"
+          }
+        }
+      }
+    },
+    "vfTP.templateMine.marketPrefix": {
+      "comment": "我的项目 模板 tab card, prefix of the Square review note under the title; the server note follows (MP subpackageA/pages/myproject/index.wxml mp-stats 广场：{{item.marketReason}})",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Square: "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "广场："
+          }
+        }
+      }
+    },
+    "vfTP.fabu.chapters": {
+      "comment": "Section title above the chapter cards on the topic editor's first page (MP pages/publish/fabu/index.wxml .slopes-section-tit)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "章节"
+          }
+        }
+      }
+    },
+    "vfTP.fabu.createNode": {
+      "comment": "Primary small button at the foot of a chapter card that adds a stop (MP pages/publish/fabu/index.wxml .slopes-chapter-actions)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建节点"
+          }
+        }
+      }
+    },
+    "vfTP.templateEditor.removeGameplay.a11y": {
+      "comment": "VoiceOver label of the 「移除」 link beside the 玩法 section title in the template editor (MP pages/publish/temp/index.wxml:85 aria-label)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the game module"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除玩法模块"
+          }
+        }
+      }
+    },
+    "vfTP.templateEditor.participation.a11y": {
+      "comment": "VoiceOver label of the 参与方式 field in the template editor (MP pages/publish/temp/index.wxml:110 aria-label)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose how players join"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择参与方式"
+          }
+        }
+      }
+    },
+    "vfTP.templateEditor.join.direct": {
+      "comment": "参与方式 option: start without scanning or arriving (MP pages/publish/temp/r5-editor.js PARTICIPATION)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join directly"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直接参与"
+          }
+        }
+      }
+    },
+    "vfTP.templateEditor.join.gps": {
+      "comment": "参与方式 option: starts once the player reaches the stop (MP pages/publish/temp/r5-editor.js PARTICIPATION)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrive at the spot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定位到达"
+          }
+        }
+      }
+    },
+    "vfTP.templateEditor.saveAsMine": {
+      "comment": "Last row of the 模板信息 card in the template editor (MP pages/publish/temp/index.wxml:1387 .cg-sq-name)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to my games first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先保存为我的玩法"
+          }
+        }
+      }
+    },
     "playx.phase.paused": {
       "localizations": {
         "en": {
