@@ -2979,7 +2979,7 @@ private struct PlayLeadWaitHint: View {
                 }
             }
             // MP wxss:274 `rgba(8,8,8,.96)`.
-            .background(Color(white: 8.0 / 255).opacity(0.96).ignoresSafeArea())
+            .background(Color.black.opacity(0.96).ignoresSafeArea())
         }
         .preferredColorScheme(.dark)
         .accessibilityIdentifier("playx.lead.curtain")
@@ -3420,13 +3420,13 @@ fileprivate enum PlayExperienceMP {
         let w = scenes.first.map { min($0.screen.bounds.width, $0.screen.bounds.height) } ?? 375
         return (w > 0 ? w : 375) / 750 } }
     /// MP index.wxss:28 inside `.play`: `--cy-color-bg-glass` = `--cy-color-play-surface` rgba(10,10,10,.92).
-    static let playGlass = Color(white: 10.0 / 255).opacity(0.92)
+    static let playGlass = CYColor.bgSurface.opacity(0.92)
     /// MP `--cy-color-play-elevated`, white 24/255 (`--cy-color-bg-elevated` inside `.play`).
-    static let playElevated = Color(white: 24.0 / 255)
+    static let playElevated = CYColor.bgSurfaceSubtle
     /// MP `--play-narr-surface`, white 26/255.
-    static let narrSurface = Color(white: 26.0 / 255)
+    static let narrSurface = CYColor.bgSurfaceSubtle
     /// MP `--play-narr-text-dim`, white 153/255.
-    static let narrTextDim = Color(white: 153.0 / 255)
+    static let narrTextDim = CYDS.Tone.text2
     /// MP `--cy-color-border-subtle` rgba(255,255,255,.08) / `--cy-color-border-strong` .16 / `--cy-color-play-accent-soft` .14.
     static let borderSubtle = Color.white.opacity(0.08)
     static let borderStrong = Color.white.opacity(0.16)

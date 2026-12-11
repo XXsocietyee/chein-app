@@ -1619,7 +1619,7 @@ struct MerchantInfoPartyRow: View {
             Text(verbatim: String(name.prefix(1)))
                 .cyText(.bodyCompact, weight: .semibold)
                 .frame(width: 40, height: 40)
-                .background(Color(uiColor: .tertiarySystemFill), in: Circle())
+                .background(CYColor.bgSurfaceSubtle, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {

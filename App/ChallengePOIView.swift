@@ -580,9 +580,9 @@ fileprivate enum POIMP {
     /// `--gk-tile` (no look): rgba(255,255,255,.09).
     static let tile = Color.white.opacity(0.09)
     /// `--gk-on` hex 0B0B0F, ink on the white selected row / white pill.
-    static let optionOnInk = Color(white: 0.045)
+    static let optionOnInk = CYDS.Tone.onAccent
     /// `--cy-color-play-elevated` hex 181818.
-    static let elevated = Color(white: 0.094)
+    static let elevated = CYColor.bgSurfaceSubtle
     /// `--gk-tr` 31 rpx.
     static var optionRadius: CGFloat { rpx(31) }
 }

@@ -865,19 +865,19 @@ fileprivate enum SDMP {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let w = scenes.first.map { min($0.screen.bounds.width, $0.screen.bounds.height) } ?? 375
         return (w > 0 ? w : 375) / 750 } }
-    /// `.mp` page floor hex 0D0E12.
-    static let page = Color(white: 0.055)
+    /// `.mp` page floor hex 0D0E12 → nearest token, the surface floor (no CYDS token carries the MP tint).
+    static let page = CYColor.bgSurface
     /// `.mp-hero` fill under the cover hex 1A1D24.
-    static let heroFill = Color(white: 0.11)
+    static let heroFill = CYColor.bgElevated
     /// `--cy-color-play-surface-solid` hex 101010 (cards, ghost keys, sheets).
-    static let surface = Color(white: 0.063)
+    static let surface = CYColor.bgSurface
     /// `--cy-color-play-line` rgba(255,255,255,.22).
     static let line = Color.white.opacity(0.22)
     /// `.mp-cta__main` label hex 101828 on white.
-    static let mainInk = Color(white: 0.09)
+    static let mainInk = CYDS.Tone.onAccent
     /// `.mp-cta__main.is-dead` hex 1A1C22 fill and hex 5C636E label.
-    static let deadFill = Color(white: 0.105)
-    static let deadInk = Color(white: 0.39)
+    static let deadFill = CYColor.bgElevated
+    static let deadInk = CYDS.Tone.text3
     /// `--cy-radius-lg` 32 rpx / `--cy-radius-md` 24 rpx / option + input 18 rpx.
     static var radiusLG: CGFloat { rpx(32) }
     static var radiusMD: CGFloat { rpx(24) }

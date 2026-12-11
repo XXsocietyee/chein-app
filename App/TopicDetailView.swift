@@ -872,7 +872,7 @@ struct TopicDetailView: View {
             }
             .padding(.vertical, TopicDetailMP.rpx(20))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(white: 0.063))
+            .background(CYColor.bgSurface)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("topic.statBar")
         }
