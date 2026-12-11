@@ -40,7 +40,7 @@
   /* ======================= journey-landing ======================= */
   const tilesHtml = (sel) => `<div class="§mtiles" data-pickgroup>${[['people', '一起玩', '同一张地图，分头找线索', 1], ['route', '各玩各的', '各自一条路线，终点会合', 1], ['flag', '竞速', '人数不足 3 人', 0]].map(([ic, n, s, ok], i) => `<div class="§mtile${i === sel ? ' on' : ''}${ok ? '' : ' off'}" style="animation-delay:${i * 0.09 + 0.12}s" data-rjact="mode" data-i="${i}">${I(ic, 22)}<b>${n}</b><span>${s}</span></div>`).join('')}</div>`;
   const RULES = [[['同一张地图', 1], ['线索共享', 1], ['分数合计', 1]], [['各自路线', 1], ['终点会合', 1], ['分数各算', 0]]];
-  RJ.act('mode', (t) => { const g = t.closest('[data-pickgroup]'); g.querySelectorAll('[data-rjact="mode"]').forEach((x) => x.classList.toggle('on', x === t)); const r = t.closest('.screen').querySelector('[data-h="rules"]'); if (r) r.innerHTML = X(RULES[+t.dataset.i].map(([k, on], i) => `<div class="§rule §rise" style="animation-delay:${i * 0.06}s"><i class="${on ? 'on' : ''}"></i>${k}<span>${on ? '开' : '关'}</span></div>`).join('')); });
+  RJ.act('mode', (t) => { if (t.classList.contains('off')) return; const g = t.closest('[data-pickgroup]'); g.querySelectorAll('[data-rjact="mode"]').forEach((x) => x.classList.toggle('on', x === t)); const r = t.closest('.screen').querySelector('[data-h="rules"]'); if (r) r.innerHTML = X((RULES[+t.dataset.i] || []).map(([k, on], i) => `<div class="§rule §rise" style="animation-delay:${i * 0.06}s"><i class="${on ? 'on' : ''}"></i>${k}<span>${on ? '开' : '关'}</span></div>`).join('')); });
   RJ.page({
     id: 'journey-landing', title: '同行邀请', area: AREA, route: '/subpackageJourney/pages/landing/index',
     states: ['normal', 'claimed', 'gift', 'gift-claimed', 'loading', 'missing-param', 'error', 'expired'],
