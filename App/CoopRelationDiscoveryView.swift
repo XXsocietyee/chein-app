@@ -61,6 +61,15 @@ extension EnvironmentValues {
             }
         }.cyAdaptiveSegmented().accessibilityIdentifier("cooprelation.tabs")
     }
+    /// vf 12-11 (relation/index.wxss): list rows sit on the flat page, 32 rpx in from the edges (.body / .rel-tabs),
+    /// 24 rpx apart (.rel-list gap), with no row background or separator.
+    private func pageRow<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .listRowInsets(EdgeInsets(top: MerchantMP.rpx(12), leading: MerchantMP.Metric.pageX,
+                                      bottom: MerchantMP.rpx(12), trailing: MerchantMP.Metric.pageX))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+    }
     @StateObject private var presentation: CoopRelationPresentationOwner
     @State private var loadedKey: LoadKey?
     private struct LoadKey: Equatable {
@@ -81,89 +90,85 @@ extension EnvironmentValues {
     var body: some View {
         if section == .posts, let postFeed {
             // The feed owns its own List, loading, empty and retry states; the picker stays pinned above it.
+            // vf 12-11 (relation/index.wxml:6-13): the centred 发现 bar title (tab page, no back), then the full-width
+            // fill tabs 32 rpx in from the edges, on the flat page colour.
             VStack(spacing: 0) {
-                CYHeroHeader("coopflow.discovery")
-                    .padding(.horizontal, CYSpacing.pageHorizontal)
-                    .padding(.top, CYSpacing.lg)
                 sectionPicker
-                    .padding(.horizontal, CYSpacing.pageHorizontal)
-                    .padding(.vertical, CYSpacing.sm)
+                    .padding(.horizontal, MerchantMP.Metric.pageX)
+                    .padding(.vertical, MerchantMP.rpx(16))
                 if reader.session == nil {
                     // pp5: MP guestLogin covers both tabs — 登录后查看发现 · 登录 replaces the feed too.
                     MerchantCoopSignInState(title: "cooprelation.login", identifier: "cooprelation.signIn")
-                        .padding(.horizontal, CYSpacing.pageHorizontal)
+                        .padding(.horizontal, MerchantMP.Metric.pageX)
                     Spacer(minLength: 0)
                 } else {
                     postFeed().accessibilityIdentifier("cooprelation.postFeed")
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .cyDomainPageBackground()
+            .background(MerchantMP.Palette.page.ignoresSafeArea())
             .themeDomain(.merchant)
-            .cyHeroScreen()
+            .cyPageTitle("coopflow.discovery")
             .cyHaptic(.selection, trigger: section)
         } else { relationList }
     }
     private var relationList: some View {
         List {
-            Section {
-                CYHeroHeader("coopflow.discovery")
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-            }
             // Parity relation P1: no stray author-delete section or lone "—" on the relation list.
             CoopRelationContextLabel(context: displayContext)
-            Section { sectionPicker.padding(.vertical, CYSpacing.xs) }
+            // vf 12-11 (relation/index.wxml:13): the fill tabs on the page, no card behind them.
+            Section { pageRow { sectionPicker } }
             if reader.session == nil {
                 // Parity relation P1: MP copy 登录后查看发现 (not 协作邀请). MC8-28-4: plus the MP 登录 button.
                 MerchantCoopSignInState(title: "cooprelation.login", identifier: "cooprelation.signIn")
                     .listRowBackground(Color.clear)
             }
             else if loadedKey == key && model.failed {
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    Image(systemName: "exclamationmark.triangle")
-                        .cyText(.sectionTitle)
-                        .foregroundStyle(CYColor.warningText)
-                        .accessibilityHidden(true)
-                    Text("cooprelation.loadFailed") // MP relation/index.wxml:57
-                        .cyText(.body)
-                        .foregroundStyle(CYColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("cooprelation.failed")
-                    // Parity relation P1: the error offers its own way back (source index.wxml:61-68 重新加载).
-                    CYPillButton("cooprelation.reload", style: .secondary, fullWidth: false) { Task { await reload() } }
-                        .disabled(model.isLoading)
-                        .accessibilityIdentifier("cooprelation.reload")
+                // vf 12-11 (relation/index.wxml:56-57): MP cy-inline-error kind="data" 合作数据加载失败 · 重新加载 on the page.
+                pageRow {
+                    CYSectionFailure {
+                        Text("cooprelation.loadFailed")
+                            .accessibilityIdentifier("cooprelation.failed")
+                    } actions: {
+                        // Parity relation P1: the error offers its own way back (source index.wxml:61-68 重新加载).
+                        Button("cooprelation.reload") { Task { await reload() } }
+                            .disabled(model.isLoading)
+                            .accessibilityIdentifier("cooprelation.reload")
+                    }
                 }
-                .padding(.vertical, CYSpacing.sm)
             }
             else if loadedKey == key, model.isCurrent(reader: reader), let value = model.value {
                 Section {
                     if value.hasInvalidRows(tab) {
-                        Text("cooprelation.partial")
-                            .cyText(.meta)
-                            .foregroundStyle(CYColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("cooprelation.partial")
-                        // MC7-28-5: the partial notice offers 重新加载 (relation/index.wxml:67-68).
-                        Button { Task { await reload() } } label: {
-                            Label("cooprelation.reload", systemImage: "arrow.clockwise").frame(minHeight: CYSpacing.minTouchTarget)
+                        // vf 12-11 (relation/index.wxml:67-68): MP cy-inline-error 部分俱乐部资料暂不可用 · 重新加载.
+                        pageRow {
+                            CYSectionFailure {
+                                Text("cooprelation.partial")
+                                    .accessibilityIdentifier("cooprelation.partial")
+                            } actions: {
+                                // MC7-28-5: the partial notice offers 重新加载 (relation/index.wxml:67-68).
+                                Button("cooprelation.reload") { Task { await reload() } }
+                                    .disabled(model.isLoading)
+                                    .accessibilityIdentifier("cooprelation.partial.reload")
+                            }
                         }
-                        .disabled(model.isLoading)
-                        .accessibilityIdentifier("cooprelation.partial.reload")
                     }
                     if value.rows(tab).isEmpty && !value.hasInvalidRows(tab) {
-                        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                            // Image parity: MP relation cy-empty kind="empty" → the shared MP empty art (MPAsset.EmptyState).
-                            CYEmptyIllustration(kind: .generic, size: 72)
-                            Text(tab == .merchants ? "cooprelation.emptyMerchants" : "cooprelation.emptyClubs")
-                                .cyText(.body)
-                                .foregroundStyle(CYColor.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("cooprelation.empty")
+                        // vf 12-11 (relation/index.wxml:75): MP cy-empty kind="empty" — the art over the centred title.
+                        pageRow {
+                            VStack(spacing: MerchantMP.rpx(24)) {
+                                // Image parity: MP relation cy-empty kind="empty" → the shared MP empty art (MPAsset.EmptyState).
+                                CYEmptyIllustration(kind: .generic, size: 72)
+                                Text(tab == .merchants ? "cooprelation.emptyMerchants" : "cooprelation.emptyClubs")
+                                    .cyText(.bodyCompact)
+                                    .foregroundStyle(MerchantMP.Palette.text3)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("cooprelation.empty")
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, MerchantMP.rpx(96))
                         }
-                        .padding(.vertical, CYSpacing.sm)
                     }
                     ForEach(value.rows(tab)) { row in
                         if let profiles, let choice = model.selection(row: row, reader: reader, scope: profiles.scope, context: displayContext), canOpen(choice) {
@@ -179,6 +184,7 @@ extension EnvironmentValues {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .pageRowInsets()
                             .accessibilityLabel(Text(verbatim: relationLabel(row)))
                             .accessibilityValue(row.kind == .merchants ? (CoopRelationCardDetails.accessibilitySummary(row) ?? Text(verbatim: "")) : Text(verbatim: ""))
                             .accessibilityIdentifier("cooprelation.open.\(row.kind.rawValue).\(row.id)")
@@ -187,22 +193,25 @@ extension EnvironmentValues {
                                 card(row)
                                 Text("cooprelation.unavailable")
                                     .cyText(.meta)
-                                    .foregroundStyle(CYColor.textSecondary)
+                                    .foregroundStyle(MerchantMP.Palette.text3)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
+                            .pageRowInsets()
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("cooprelation.unavailable.\(row.kind.rawValue).\(row.id)")
                         }
                     }
                 }
             } else {
-                CYSkeleton()
-                    .padding(.vertical, CYSpacing.sm)
-                    .accessibilityLabel(Text("cooperation.loading"))
+                // MP cy-skeleton type="card" count 3, on the page.
+                pageRow {
+                    CYSkeleton()
+                        .accessibilityLabel(Text("cooperation.loading"))
+                }
             }
         }
-        .cyGroupedSurface()
-        .cyHeroScreen()
+        .merchantMPPage()
+        .cyPageTitle("coopflow.discovery")
         .themeDomain(.merchant)
         .cyHaptic(.selection, trigger: section)
         .toolbar {
@@ -307,7 +316,8 @@ extension EnvironmentValues {
             if row.kind == .merchants { CoopRelationCardDetails(row: row) }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, CYSpacing.sm)
+        // vf 12-11 (relation/index.wxss .rel-item): each relation is a white 32 rpx-radius card straight on the page.
+        .merchantMPCard()
     }
 }
 private struct CoopRelationContextLabel: View {
@@ -428,5 +438,16 @@ extension AppSession {
     }
     func clubMembers(id: Int, isCurrent: @escaping () -> Bool) async throws -> ClubMemberDirectory {
         try await clubReader.clubMembers(id: id, isCurrent: isCurrent)
+    }
+}
+
+private extension View {
+    /// vf 12-11 (relation/index.wxss .body / .rel-list): a relation card row on the flat page — 32 rpx side inset,
+    /// 24 rpx between cards, no row background or separator.
+    func pageRowInsets() -> some View {
+        listRowInsets(EdgeInsets(top: MerchantMP.rpx(12), leading: MerchantMP.Metric.pageX,
+                                 bottom: MerchantMP.rpx(12), trailing: MerchantMP.Metric.pageX))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
 }

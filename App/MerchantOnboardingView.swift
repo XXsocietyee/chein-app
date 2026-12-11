@@ -209,6 +209,7 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                     refreshButton
                 }
             }
+            .merchantMPPage()
         case .loaded(let snapshot):
             if model.coordinator.submission.isLocked && model.coordinator.submission != .awaitingConfirmation {
                 Form {
@@ -219,6 +220,7 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                     else { Section { CYEmptyState("merchant.onboarding.noApplicationReadback") } }
                     Section { refreshButton }
                 }
+                .merchantMPPage()
             } else if case .application(let application) = snapshot, (!model.isEditing || !application.canReapply) {
                 // pp4 (apply/index.wxml:61-109): status mode = 主理人身份处理 (when clubs are owned), the status card,
                 // the timeline and one action: 重新申请 / 进入经营台 / 返回. No wizard head.
@@ -239,7 +241,10 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                         }
                         refreshButton
                     }
+                    // MP .bottom: the status action floats on the page, not in a white card.
+                    .listRowBackground(Color.clear)
                 }
+                .merchantMPPage()
             } else if snapshot == .none, !introDismissed, ownedClubs.isEmpty, model.step == 1, !model.isBusy {
                 introScreen
             } else { applicationForm }
@@ -247,59 +252,94 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
     }
     /// MC8-02-4 (apply/index.wxml:22-31): 把你的店放进玩家的路线里 + 开始入驻, and below it 认领已有门店
     /// (G2-wp-money: the claim sheet, MP components/merchant-claim-sheet).
+    /// vf 12-11 (apply/index.wxss .intro--merchant): full-bleed merchant_coop_banner photo under a top/bottom scrim,
+    /// the 58 rpx / 800 white title at the top (180 rpx below the safe area), the white-on-black-text 开始入驻 and the
+    /// underlined 86 % white claim link at the bottom (48 rpx above the safe area). The navigation bar overlays it.
     private var introScreen: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.xl) {
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 0) {
             Text("merchantR8.onboarding.introTitle")
-                .cyText(.pageTitle).foregroundStyle(CYColor.textPrimary)
+                .cyText(.pageTitle, weight: .heavy).foregroundStyle(CYDS.Tone.onMedia)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, MerchantMP.rpx(180) - MerchantMP.rpx(88))
                 .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: MerchantMP.rpx(64))
             CYPillButton("merchantR8.onboarding.start") { introDismissed = true }
                 .accessibilityIdentifier("merchant.onboarding.intro.start")
             Button { showsClaim = true } label: {
-                Text("merchantClaim.entry").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                Text("merchantClaim.entry").underline()
+                    .cyText(.meta).foregroundStyle(CYDS.Tone.onMedia2)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .padding(.top, MerchantMP.rpx(24) - MerchantMP.rpx(16))
             .accessibilityIdentifier("merchant.onboarding.intro.claim")
         }
         .cySheet(isPresented: $showsClaim) {
             MerchantClaimSheet(model: model, openMerchant: openMerchant)
+                .environment(\.colorScheme, .light)
         }
-        .padding(.horizontal, CYSpacing.pageHorizontal)
-        .padding(.bottom, CYSpacing.xxl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .padding(.horizontal, MerchantMP.Metric.pageX)
+        .padding(.bottom, MerchantMP.rpx(48))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            ZStack {
+                MPAsset.BannerCover.merchantCoopBanner
+                    .resizable()
+                    .scaledToFill()
+                LinearGradient(stops: [
+                    .init(color: Color.black.opacity(0.46), location: 0),
+                    .init(color: Color.black.opacity(0.06), location: 0.28),
+                    .init(color: Color.black.opacity(0), location: 0.62),
+                    .init(color: Color.black.opacity(0.68), location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+            }
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+        }
+        // The CTA on the photo is the white primary (MP .intro-cta: bg-surface / text-primary); the dark scheme draws it.
+        .environment(\.colorScheme, .dark)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .accessibilityIdentifier("merchant.onboarding.intro")
     }
     private var onboardingHero: some View {
         Section {
-            VStack(alignment: .leading, spacing: CYSpacing.md) {
+            VStack(alignment: .leading, spacing: 0) {
                 // pp4 (apply/index.wxml:7-21): wizard head = 商家入驻 · n / N, the segment bar, then the step headline.
+                // vf 12-11 (apply/index.wxss .wizard-head): meta 22 rpx text-secondary (min 48 rpx), bar 16 rpx below,
+                // the 56 rpx / 750 headline 16 rpx below the bar, the legend 24 rpx below it; 64 rpx under the head.
                 HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
                     Text("merchant.onboarding.wizardMeta")
                     Spacer(minLength: CYSpacing.sm)
                     Text("merchant.onboarding.stepCount \(min(model.step, MerchantOnboardingSteps.count)) \(MerchantOnboardingSteps.count)")
                         .monospacedDigit()
                 }
-                .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
+                .cyText(.caption)
+                .foregroundStyle(MerchantMP.Palette.text3)
+                .frame(minHeight: MerchantMP.rpx(48))
                 .accessibilityHidden(true)
                 // Figma 182:7693: a five-segment bar; the current and earlier segments are filled.
                 MerchantOnboardingProgressBar(step: model.step, count: MerchantOnboardingSteps.count)
+                    .padding(.top, MerchantMP.rpx(16))
                 Text(heroSubtitle)
-                    .cyText(.sectionTitle)
-                    .foregroundStyle(CYColor.textPrimary)
+                    .cyText(.pageTitle, weight: .heavy)
+                    .foregroundStyle(MerchantMP.Palette.text)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, MerchantMP.rpx(16))
                     .accessibilityAddTraits(.isHeader)
                 // pq-merchant 12-10 (apply/index.wxml:18): 标 * 的是必填 under the headline on steps 1-3.
                 if model.step < MerchantOnboardingSteps.review {
                     Text("pqm.apply.requiredLegend")
                         .cyText(.meta)
-                        .foregroundStyle(CYColor.textSecondary)
+                        .foregroundStyle(MerchantMP.Palette.text3)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, MerchantMP.rpx(24))
                         .accessibilityIdentifier("merchant.onboarding.requiredLegend")
                 }
             }
-            .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.pageHorizontal, bottom: CYSpacing.sm, trailing: CYSpacing.pageHorizontal))
+            .listRowInsets(EdgeInsets(top: 0, leading: MerchantMP.Metric.pageX, bottom: MerchantMP.rpx(64) - MerchantMP.rpx(24), trailing: MerchantMP.Metric.pageX))
             .listRowBackground(Color.clear)
         }
     }
@@ -316,14 +356,17 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
     @ViewBuilder private var ownedClubSection: some View {
         if !ownedClubs.isEmpty {
             Section {
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text("merchantApply.club.title").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                    Text("merchantApply.club.sub").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                // vf 12-11 (apply/index.wxss .club-transfer-*): 28 rpx / 600 title, 24 rpx text-secondary sub 16 rpx below.
+                VStack(alignment: .leading, spacing: MerchantMP.rpx(16)) {
+                    Text("merchantApply.club.title").cyText(.bodyCompact, weight: .semibold).foregroundStyle(MerchantMP.Palette.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("merchantApply.club.sub").cyText(.meta).foregroundStyle(MerchantMP.Palette.text3)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(ownedClubs) { club in
                     HStack(alignment: .center, spacing: CYSpacing.sm) {
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                            if club.name.isEmpty { Text("merchantApply.club.unnamed").cyText(.body) } else { Text(verbatim: club.name).cyText(.body) }
+                            if club.name.isEmpty { Text("merchantApply.club.unnamed").cyText(.bodyCompact) } else { Text(verbatim: club.name).cyText(.bodyCompact) }
                             CYStatusChip(LocalizedStringKey(club.statusText), tone: club.canTransfer ? .warning : .neutral)
                         }
                         Spacer(minLength: CYSpacing.sm)
@@ -333,7 +376,8 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                         }
                     }
                 }
-            } header: { Text("merchantApply.club.header") }
+            } header: { MerchantApplySectionLabel(title: "merchantApply.club.header") }
+            .listRowBackground(MerchantMP.Palette.surface)
             .accessibilityIdentifier("merchant.onboarding.ownedClubs")
         }
     }
@@ -364,6 +408,7 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
             }
         }
         .disabled(model.isBusy)
+        .merchantMPPage()
         .scrollDismissesKeyboard(.interactively)
         // Source wizard: one pinned primary action, 继续 on steps 1-3 and 提交申请 on step 4.
         .questifyBottomAction {
@@ -427,25 +472,70 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
             primary()
         }
     }
+    /// vf 12-11 (apply/index.wxml:113-133): one white card, no section title; each field is the 24 rpx / 600 label
+    /// with the red * and a 92 rpx surface-subtle input under it (placeholders 品牌名称 / 11位手机号).
     private var basicSection: some View {
-        Section("merchant.onboarding.step.1") {
-            TextField("merchant.onboarding.name", text: $model.draft.name).accessibilityIdentifier("merchant.onboarding.name")
+        Section {
+            merchantApplyField("merchant.onboarding.name") {
+                TextField("vfMerchant.apply.namePlaceholder", text: $model.draft.name)
+                    .merchantApplyFieldBox()
+                    .accessibilityLabel(Text("merchant.onboarding.name"))
+                    .accessibilityIdentifier("merchant.onboarding.name")
+            }
             // Parity apply P0 (M-16): 行业类型 picked from the MERCHANT catalog, 1–5, sent as categoryIds.
             MerchantOnboardingCategoryRow(model: model)
-            TextField("merchant.onboarding.phone", text: $model.draft.phone).keyboardType(.phonePad)
-                .accessibilityIdentifier("merchant.onboarding.phone")
+                .merchantApplyRowInsets()
+            merchantApplyField("merchant.onboarding.phone") {
+                TextField("vfMerchant.apply.phonePlaceholder", text: $model.draft.phone).keyboardType(.phonePad)
+                    .merchantApplyFieldBox()
+                    .accessibilityLabel(Text("merchant.onboarding.phone"))
+                    .accessibilityIdentifier("merchant.onboarding.phone")
+            }
         }
+        .listRowBackground(MerchantMP.Palette.surface)
+    }
+    /// One MP `.frow--field`: label, then the field 12 rpx below it.
+    private func merchantApplyField<Field: View>(_ title: LocalizedStringKey, required: Bool = true,
+                                                 @ViewBuilder field: () -> Field) -> some View {
+        VStack(alignment: .leading, spacing: MerchantMP.rpx(12)) {
+            MerchantApplyFieldLabel(title: title, required: required)
+            field()
+        }
+        .merchantApplyRowInsets()
+    }
+    /// The MP `.field-control`: a tappable surface-subtle slot with the value (or the placeholder) and a chevron.
+    private func merchantApplyPickerControl(placeholder: LocalizedStringKey, value: String?) -> some View {
+        HStack(spacing: MerchantMP.rpx(8)) {
+            if let value, !value.isEmpty {
+                Text(verbatim: value).foregroundStyle(MerchantMP.Palette.text)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(placeholder).foregroundStyle(MerchantMP.Palette.text3)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .cyText(.label)
+                .foregroundStyle(MerchantMP.Palette.text3)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, MerchantMP.rpx(12))
+        .merchantApplyFieldBox()
     }
     @ViewBuilder private var businessSection: some View {
-        Section("merchant.onboarding.step.2") {
+        // vf 12-11 (apply/index.wxml:138-150): address + hours in one white card, no section title.
+        Section {
             // MC8-02-1 (apply/index.js:509-540, index.wxml:140-142): the address is picked on the map, not typed.
             Button { showsAddressPicker = true } label: {
-                LabeledContent("merchant.onboarding.address") {
-                    if model.draft.address.isEmpty { Text("merchantR8.onboarding.pickAddress").foregroundStyle(CYColor.textTertiary) }
-                    else { Text(verbatim: model.draft.address).foregroundStyle(CYColor.textPrimary).multilineTextAlignment(.trailing) }
+                VStack(alignment: .leading, spacing: MerchantMP.rpx(12)) {
+                    MerchantApplyFieldLabel(title: "merchant.onboarding.address")
+                    merchantApplyPickerControl(placeholder: "merchantR8.onboarding.pickAddress", value: model.draft.address)
                 }
                 .frame(minHeight: CYSpacing.minTouchTarget)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .merchantApplyRowInsets()
             .disabled(model.isBusy || model.coordinator.submission.isLocked)
             .accessibilityIdentifier("merchant.onboarding.address")
             .cySheet(isPresented: $showsAddressPicker) {
@@ -462,34 +552,85 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                 hoursEditor = MerchantOnboardingHoursSession(model: model)
                 showHours = hoursEditor != nil
             } label: {
-                LabeledContent("merchant.onboarding.hours") {
-                    if model.draft.businessTime.isEmpty { Text("merchant.onboarding.hoursPlaceholder").foregroundStyle(CYColor.textTertiary) }
-                    else { Text(verbatim: displayHours(model.draft.businessTime)).foregroundStyle(CYColor.textPrimary).multilineTextAlignment(.trailing) }
+                // MP label 经营时间 (apply/index.wxml:145); the review row keeps 营业时间 (index.wxml:203).
+                VStack(alignment: .leading, spacing: MerchantMP.rpx(12)) {
+                    MerchantApplyFieldLabel(title: "vfMerchant.apply.businessTime")
+                    merchantApplyPickerControl(placeholder: "merchant.onboarding.hoursPlaceholder",
+                                               value: model.draft.businessTime.isEmpty ? nil : displayHours(model.draft.businessTime))
                 }
                 .frame(minHeight: CYSpacing.minTouchTarget)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .merchantApplyRowInsets()
             .disabled(model.isBusy || model.coordinator.submission.isLocked)
             .accessibilityIdentifier("merchant.onboarding.hours")
         }
+        .listRowBackground(MerchantMP.Palette.surface)
         // pp4 (apply/index.wxml:151-158): 店铺介绍 sits in its own card under the address/hours card.
-        Section("merchant.onboarding.description") {
-            TextField("merchant.onboarding.descriptionPlaceholder", text: $model.draft.description, axis: .vertical).lineLimit(3...8)
-                .onChange(of: model.draft.description) { old, new in
-                    // Only user edits are clamped; a loaded reapplication is never rewritten on display.
-                    if new.count > MerchantOnboardingDescriptionLimit.maximum, old.count <= MerchantOnboardingDescriptionLimit.maximum {
-                        model.draft.description = MerchantOnboardingDescriptionLimit.clamped(new)
-                    }
+        // vf 12-11 (apply/index.wxss .text-area-block): label, then a 16 rpx-radius surface-subtle block holding the
+        // 220 rpx text area and the 24 rpx n / 200 count at its bottom right.
+        Section {
+            VStack(alignment: .leading, spacing: MerchantMP.rpx(12)) {
+                MerchantApplyFieldLabel(title: "merchant.onboarding.description", required: false)
+                VStack(alignment: .trailing, spacing: MerchantMP.rpx(8)) {
+                    TextField("merchant.onboarding.descriptionPlaceholder", text: $model.draft.description, axis: .vertical).lineLimit(3...8)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(MerchantMP.Palette.text)
+                        .frame(maxWidth: .infinity, minHeight: MerchantMP.rpx(220) - MerchantMP.rpx(64), alignment: .topLeading)
+                        .onChange(of: model.draft.description) { old, new in
+                            // Only user edits are clamped; a loaded reapplication is never rewritten on display.
+                            if new.count > MerchantOnboardingDescriptionLimit.maximum, old.count <= MerchantOnboardingDescriptionLimit.maximum {
+                                model.draft.description = MerchantOnboardingDescriptionLimit.clamped(new)
+                            }
+                        }
+                    Text("merchant.onboarding.descriptionCount \(model.draft.description.count) \(MerchantOnboardingDescriptionLimit.maximum)")
+                        .cyText(.label, monospacedDigit: true)
+                        .foregroundStyle(MerchantMP.Palette.text3)
+                        .accessibilityIdentifier("merchant.onboarding.descriptionCount")
                 }
-            Text("merchant.onboarding.descriptionCount \(model.draft.description.count) \(MerchantOnboardingDescriptionLimit.maximum)")
-                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                .accessibilityIdentifier("merchant.onboarding.descriptionCount")
+                .padding(.horizontal, MerchantMP.rpx(24))
+                .padding(.top, MerchantMP.rpx(24))
+                .padding(.bottom, MerchantMP.rpx(16))
+                .background(MerchantMP.Palette.subtle, in: RoundedRectangle(cornerRadius: MerchantMP.Metric.smallRadius, style: .continuous))
+            }
+            .merchantApplyRowInsets()
         }
+        .listRowBackground(MerchantMP.Palette.surface)
     }
     private var licenseSection: some View {
         // pq-merchant 12-10: the MP asks for the identity status only on step 4 (apply/index.js ensureIdentityStatus),
         // so step 3 is 营业执照 + 品牌形象图（选填） only.
         Group {
-            Section("merchant.onboarding.step.3") {
+            // vf 12-11 (apply/index.wxml:162-180): one white card holding the surface-subtle `.up-row` — 营业执照 * on the
+            // left, the 160 rpx white upload box with the plus (or the picked photo) on the right. No section title.
+            Section {
+                HStack(alignment: .top, spacing: MerchantMP.rpx(24)) {
+                    MerchantApplyFieldLabel(title: "vfMerchant.apply.license")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button { showPhotos = true } label: {
+                        let box = RoundedRectangle(cornerRadius: MerchantMP.Metric.innerRadius, style: .continuous)
+                        ZStack {
+                            box.fill(MerchantMP.Palette.surface)
+                            if let selectedImage = model.selectedImage, let preview = UIImage(data: selectedImage.data) {
+                                Image(uiImage: preview).resizable().scaledToFill()
+                            } else {
+                                Image(systemName: "plus")
+                                    .cyText(.sectionTitle)
+                                    .foregroundStyle(MerchantMP.Palette.text3)
+                            }
+                        }
+                        .frame(width: MerchantMP.rpx(160), height: MerchantMP.rpx(160))
+                        .clipShape(box)
+                        .contentShape(box)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("merchant.onboarding.chooseLicense"))
+                    .accessibilityIdentifier("merchant.onboarding.chooseLicense")
+                }
+                .padding(MerchantMP.rpx(24))
+                .background(MerchantMP.Palette.subtle, in: RoundedRectangle(cornerRadius: MerchantMP.Metric.innerRadius, style: .continuous))
+                .merchantApplyRowInsets()
                 if model.draft.license != nil {
                     Label("merchant.onboarding.licenseUploaded", systemImage: "checkmark.circle")
                         .accessibilityIdentifier("merchant.onboarding.licenseUploaded")
@@ -498,18 +639,17 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                     }.disabled(!model.canRemoveLicense)
                         .accessibilityIdentifier("merchant.onboarding.license.remove")
                 }
-                if let selectedImage = model.selectedImage {
-                    if let preview = UIImage(data: selectedImage.data) {
-                        Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 200)
-                            .accessibilityLabel("merchant.onboarding.licensePreview")
-                    }
-                    Text("merchant.onboarding.licenseSelected").accessibilityIdentifier("merchant.onboarding.licenseSelected")
+                if model.selectedImage != nil {
+                    Text("merchant.onboarding.licenseSelected")
+                        .cyText(.meta)
+                        .foregroundStyle(MerchantMP.Palette.text3)
+                        .accessibilityLabel(Text("merchant.onboarding.licensePreview"))
+                        .accessibilityIdentifier("merchant.onboarding.licenseSelected")
                     Button("merchant.onboarding.uploadLicense") { showUploadConfirmation = true }
                     Button("merchant.onboarding.discardPhoto", role: .destructive) { model.selectedImage = nil }
                 }
-                Button("merchant.onboarding.chooseLicense") { showPhotos = true }
-                    .accessibilityIdentifier("merchant.onboarding.chooseLicense")
             }
+            .listRowBackground(MerchantMP.Palette.surface)
             MerchantOnboardingBrandImagesEditor(model: model, pickerPresented: $showBrandPhotos,
                 uploadConfirmationPresented: $showBrandUploadConfirmation)
         }
@@ -525,11 +665,13 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                           : model.draft.categoryNames.joined(separator: " · "))
                 reviewRow("merchant.onboarding.phone", model.draft.phone)
             } header: { reviewHeader(group: 1) }
+            .listRowBackground(MerchantMP.Palette.surface)
             Section {
                 reviewRow("merchant.onboarding.address", model.draft.address)
                 reviewRow("merchant.onboarding.hours", displayHours(model.draft.businessTime))
                 reviewRow("merchant.onboarding.description", model.draft.description)
             } header: { reviewHeader(group: 2) }
+            .listRowBackground(MerchantMP.Palette.surface)
             Section {
                 if model.draft.license != nil {
                     Label("merchant.onboarding.licenseUploaded", systemImage: "doc.badge.checkmark")
@@ -582,8 +724,10 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
         return model.draft.identityBlocker() ?? model.draft.consentBlocker()
     }
     private func reviewRow(_ key: String, _ value: String) -> some View {
-        // polish-d-r1: plain rows inside the grouped section — one card with dividers, not a card per row.
-        CYListRow(LocalizedStringKey(key), trailing: .value(value.isEmpty ? "—" : value))
+        // vf 12-11 (apply/index.wxss .preview-kv): 28 rpx text-secondary key (min 140 rpx) then the 28 rpx / 500 value,
+        // left-aligned beside it, 24 rpx padding, no divider.
+        MerchantApplyKeyValue(key: LocalizedStringKey(key), value: value)
+            .merchantApplyRowInsets()
     }
     @ViewBuilder private var identitySection: some View {
         switch model.coordinator.identityGate {
@@ -606,7 +750,7 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                 if model.coordinator.identityGate == .required {
                     // Parity apply P0: the identity entered here is registered first when the application is submitted.
                     Text("merchant.onboarding.identity.registerOnSubmit").accessibilityIdentifier("merchant.onboarding.identityGate")
-                    Text("merchant.onboarding.identity.regionalGate").font(.footnote).foregroundStyle(.secondary)
+                    Text("merchant.onboarding.identity.regionalGate").cyText(.meta).foregroundStyle(MerchantMP.Palette.text3)
                 } else {
                     Text("merchant.onboarding.identity.unavailable")
                     Button("merchant.onboarding.identity.recheck") { Task { await model.checkIdentity() } }
@@ -625,28 +769,43 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
         case .acknowledged:
             // MC7-02-5 (apply/index.wxml:253-300): 你的申请已提交, the receipt, the four-step timeline and 返回首页.
             Section {
-                VStack(spacing: CYSpacing.sm) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(.largeTitle))
-                        .foregroundStyle(CYColor.successText)
+                // vf 12-11 (apply/index.wxss .success): the 120 rpx success-green disc with the white check, 28 rpx above
+                // the 58 rpx / 800 你的申请已提交, on the page (not in a card); 64 rpx above, 32 rpx below.
+                VStack(spacing: MerchantMP.rpx(28)) {
+                    Image(systemName: "checkmark")
+                        .cyText(.sectionTitle, weight: .bold)
+                        .foregroundStyle(MerchantMP.Palette.onPrimary)
+                        .frame(width: MerchantMP.rpx(120), height: MerchantMP.rpx(120))
+                        .background(MerchantMP.Palette.success, in: Circle())
                         .accessibilityHidden(true)
                     Text("merchant.apply.submitted.title")
-                        .cyText(.sectionTitle)
-                        .foregroundStyle(CYColor.textPrimary)
+                        .cyText(.pageTitle, weight: .heavy)
+                        .foregroundStyle(MerchantMP.Palette.text)
+                        .multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, CYSpacing.sm)
+                .padding(.top, MerchantMP.rpx(64))
+                .padding(.bottom, MerchantMP.rpx(32))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("merchant.onboarding.submitted")
-                LabeledContent("merchant.onboarding.name", value: model.draft.name.isEmpty ? "—" : model.draft.name)
-                LabeledContent("merchant.onboarding.phone", value: model.draft.phone.isEmpty ? "—" : model.draft.phone)
             }
+            Section {
+                MerchantApplyKeyValue(key: "merchant.onboarding.name", value: model.draft.name)
+                    .merchantApplyRowInsets()
+                MerchantApplyKeyValue(key: "merchant.onboarding.phone", value: model.draft.phone)
+                    .merchantApplyRowInsets()
+            }
+            .listRowBackground(MerchantMP.Palette.surface)
             MerchantApplyTimelineSection(steps: MerchantApplyTimelineStep.submitted)
             Section {
-                Button("merchant.apply.submitted.home") { dismiss() }
-                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                // MP .bottom .done-home: the one full-width primary 返回首页.
+                CYPillButton("merchant.apply.submitted.home") { dismiss() }
                     .accessibilityIdentifier("merchant.onboarding.submitted.home")
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
             }
         case .outcomeUnknown:
             Section { Text("merchant.onboarding.outcomeUnknown").accessibilityIdentifier("merchant.onboarding.outcomeUnknown") }
@@ -663,17 +822,36 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
         }
     }
     @ViewBuilder private func statusSection(_ application: MerchantOnboardingApplication) -> some View {
-        Section("merchant.onboarding.serverStatus") {
+        // vf 12-11 (apply/index.wxml:84-96): sec-label 商家入驻申请, then one white card — the status badge, the 28 rpx
+        // status line, and the preview-kv rows (店铺名称 / 联系电话 / 店铺地址).
+        Section {
             CYStatusChip(LocalizedStringKey(application.statusKey), tone: application.accountStatus == 2 || application.status == 2 ? .danger : application.status == 1 ? .success : .warning)
                 .accessibilityIdentifier("merchant.onboarding.status")
+                .merchantApplyRowInsets()
             Text(LocalizedStringKey(application.explanationKey))
-            if let reason = application.displayedReason { Text(reason) }
-            if !application.name.isEmpty { LabeledContent("merchant.onboarding.name", value: application.name) }
-            if !application.createTime.isEmpty { LabeledContent("merchant.onboarding.submittedAt", value: application.createTime) }
+                .cyText(.bodyCompact)
+                .foregroundStyle(MerchantMP.Palette.text2)
+                .fixedSize(horizontal: false, vertical: true)
+                .merchantApplyRowInsets()
+            if let reason = application.displayedReason {
+                Text(reason)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(MerchantMP.Palette.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .merchantApplyRowInsets()
+            }
+            MerchantApplyKeyValue(key: "merchant.onboarding.name", value: application.name)
+                .merchantApplyRowInsets()
+            if !application.createTime.isEmpty {
+                MerchantApplyKeyValue(key: "merchant.onboarding.submittedAt", value: application.createTime)
+                    .merchantApplyRowInsets()
+            }
             // MC7-02-5 / MC7-02-6: 联系电话 and a tappable 店铺地址 (opens Maps), as the MP status card shows.
-            LabeledContent("merchant.onboarding.phone", value: application.phone.isEmpty ? "—" : application.phone)
+            MerchantApplyKeyValue(key: "merchant.onboarding.phone", value: application.phone)
+                .merchantApplyRowInsets()
             MerchantApplyAddressRow(name: application.name, address: application.address)
-        }
+        } header: { MerchantApplySectionLabel(title: "vfMerchant.apply.statusHeader") }
+        .listRowBackground(MerchantMP.Palette.surface)
         MerchantApplyTimelineSection(steps: MerchantApplyTimelineStep.status(application))
     }
     private var refreshButton: some View {
@@ -713,8 +891,13 @@ struct MerchantOnboardingIdentitySection: View {
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                TextField("merchant.onboarding.identity.realName", text: $model.draft.realName)
+            // vf 12-11 (apply/index.wxml:225-243, .identity-bare): no white card — the labelled fields sit on the grey page
+            // with the deeper bg-raised input fill (placeholders 与身份证一致 / 18 位).
+            VStack(alignment: .leading, spacing: MerchantMP.rpx(12)) {
+                MerchantApplyFieldLabel(title: "merchant.onboarding.identity.realName")
+                TextField("vfMerchant.apply.realNamePlaceholder", text: $model.draft.realName)
+                    .merchantApplyFieldBox(fill: MerchantMP.Palette.raised)
+                    .accessibilityLabel(Text("merchant.onboarding.identity.realName"))
                     .textContentType(.name)
                     .autocorrectionDisabled()
                     .submitLabel(.next)
@@ -723,7 +906,10 @@ struct MerchantOnboardingIdentitySection: View {
                     .accessibilityIdentifier("merchant.onboarding.identity.realName")
                 fieldError(nameError, id: "realName")
             }
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            .merchantApplyRowInsets()
+            .listRowBackground(Color.clear)
+            VStack(alignment: .leading, spacing: MerchantMP.rpx(12)) {
+                MerchantApplyFieldLabel(title: "merchant.onboarding.identity.idCard")
                 // While masked, the raw field is not in the view tree at all, so neither VoiceOver nor UI tooling can
                 // read the number; tapping the masked row brings the field back and focuses it.
                 ZStack(alignment: .leading) {
@@ -738,6 +924,7 @@ struct MerchantOnboardingIdentitySection: View {
                             }
                             .frame(minHeight: CYSpacing.minTouchTarget)
                             .contentShape(Rectangle())
+                            .merchantApplyFieldBox(fill: MerchantMP.Palette.raised)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text("merchant.onboarding.identity.idCard"))
@@ -745,12 +932,14 @@ struct MerchantOnboardingIdentitySection: View {
                         .accessibilityHint(Text("merchant.onboarding.identity.idCardEditHint"))
                         .accessibilityIdentifier("merchant.onboarding.identity.idCardMasked")
                     } else {
-                        TextField("merchant.onboarding.identity.idCard", text: idBinding)
+                        TextField("vfMerchant.apply.idCardPlaceholder", text: idBinding)
                             .textContentType(nil)
                             .keyboardType(.asciiCapable)
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .cyText(.numericBody)
+                            .merchantApplyFieldBox(fill: MerchantMP.Palette.raised)
+                            .accessibilityLabel(Text("merchant.onboarding.identity.idCard"))
                             .focused($focus, equals: .idCard)
                             .onAppear { if editingID { focus = .idCard } }
                             .accessibilityIdentifier("merchant.onboarding.identity.idCard")
@@ -759,9 +948,11 @@ struct MerchantOnboardingIdentitySection: View {
                 .privacySensitive()
                 fieldError(idError, id: "idCard")
             }
+            .merchantApplyRowInsets()
+            .listRowBackground(Color.clear)
         } header: {
             // MP sec-label 经营者实名 (apply/index.wxml:220).
-            Text("merchant.onboarding.headline.identity")
+            MerchantApplySectionLabel(title: "merchant.onboarding.headline.identity")
         } footer: {
             Label { Text("merchant.onboarding.identity.privacy") } icon: { Image(systemName: "lock.fill") }
                 .cyText(.meta)
@@ -797,7 +988,7 @@ struct MerchantOnboardingIdentitySection: View {
         Section {
             HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
                 Image(systemName: model.draft.identityConsent ? "checkmark.square.fill" : "square")
-                    .font(.title3)
+                    .cyText(.sectionTitle)
                     .foregroundStyle(model.draft.identityConsent ? palette.textPrimary : palette.textSecondary)
                     .contentTransition(.symbolEffect(.replace))
                 Text(consentText)
@@ -870,17 +1061,96 @@ struct MerchantOnboardingProgressBar: View {
     @QuestifyReduceMotion private var reduceMotion
 
     var body: some View {
-        HStack(spacing: CYSpacing.xs) {
+        // vf 12-11 (apply/index.wxss .progress-segment): 6 rpx pill segments, 8 rpx gap, text-primary / border-subtle.
+        HStack(spacing: MerchantMP.rpx(8)) {
             ForEach(1...max(count, 1), id: \.self) { index in
                 Capsule(style: .continuous)
-                    .fill(index <= step ? palette.textPrimary : palette.borderSubtle)
-                    .frame(height: 4)
+                    .fill(index <= step ? MerchantMP.Palette.text : MerchantMP.Palette.border)
+                    .frame(height: MerchantMP.rpx(6))
             }
         }
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: step)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("merchant.onboarding.progress \(min(step, count)) \(count)"))
         .accessibilityIdentifier("merchant.onboarding.progress")
+    }
+}
+
+// MARK: - vf 12-11 mini-program apply styling (pages/merchant/apply/index.wxss)
+
+/// MP `.fl`: 24 rpx / 600 text-primary field label; required fields end in the red `*` (hidden from VoiceOver — the
+/// field's own label carries it).
+struct MerchantApplyFieldLabel: View {
+    let title: LocalizedStringKey
+    var required: Bool = true
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: MerchantMP.rpx(8)) {
+            Text(title)
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(MerchantMP.Palette.text)
+            if required {
+                Text(verbatim: "*")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(MerchantMP.Palette.danger)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/// MP `.sec-label`: 24 rpx text-secondary over a card, 8 rpx in from the card edge.
+struct MerchantApplySectionLabel: View {
+    let title: LocalizedStringKey
+
+    var body: some View {
+        Text(title)
+            .cyText(.meta)
+            .foregroundStyle(MerchantMP.Palette.text3)
+            .textCase(nil)
+            .padding(.leading, MerchantMP.rpx(8))
+    }
+}
+
+/// MP `.preview-kv`: the 28 rpx text-secondary key (at least 140 rpx wide) and the 28 rpx / 500 value beside it.
+struct MerchantApplyKeyValue: View {
+    let key: LocalizedStringKey
+    let value: String
+
+    var body: some View {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        HStack(alignment: .firstTextBaseline, spacing: MerchantMP.rpx(16)) {
+            Text(key)
+                .cyText(.bodyCompact)
+                .foregroundStyle(MerchantMP.Palette.text3)
+                .frame(minWidth: MerchantMP.rpx(140), alignment: .leading)
+            Text(verbatim: trimmed.isEmpty ? "—" : trimmed)
+                .cyText(.bodyCompact, weight: .medium)
+                .foregroundStyle(MerchantMP.Palette.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private extension View {
+    /// MP `.fi` / `.field-control`: 92 rpx tall, 20 rpx side padding, 16 rpx radius, 28 rpx text-primary.
+    func merchantApplyFieldBox(fill: Color = MerchantMP.Palette.subtle) -> some View {
+        self
+            .cyText(.bodyCompact)
+            .foregroundStyle(MerchantMP.Palette.text)
+            .padding(.horizontal, MerchantMP.rpx(20))
+            .frame(maxWidth: .infinity, minHeight: MerchantMP.rpx(92), alignment: .leading)
+            .background(fill, in: RoundedRectangle(cornerRadius: MerchantMP.Metric.smallRadius, style: .continuous))
+    }
+
+    /// Rows of an MP `apply-card` (28 rpx card padding, 32 rpx between fields, no dividers).
+    func merchantApplyRowInsets() -> some View {
+        self
+            .listRowInsets(EdgeInsets(top: MerchantMP.rpx(16), leading: MerchantMP.rpx(28),
+                                      bottom: MerchantMP.rpx(16), trailing: MerchantMP.rpx(28)))
+            .listRowSeparator(.hidden)
     }
 }
 
