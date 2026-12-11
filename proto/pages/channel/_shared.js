@@ -577,6 +577,7 @@
     const d = document.createElement('div');
     d.className = 'channel-row channel-recv-in';
     d.dataset.typing = who;
+    if (S.c.kind === 'channel') { d.className = 'dc-typing channel-recv-in'; d.innerHTML = `<span class="dc-dots" aria-hidden="true"><i></i><i></i><i></i></span><span><b>${esc(person(who).name)}</b> 正在输入…</span>`; box.appendChild(d); scrollBottom(S.root, true); return; }
     d.innerHTML = `${CH.avatarHtml(who)}<div class="channel-col">${S.c.kind === 'channel' ? `<div class="channel-who"><b>${esc(person(who).name)}</b> 正在输入…</div>` : ''}<div class="channel-typing" aria-label="对方正在输入"><i></i><i></i><i></i></div></div>`;
     box.appendChild(d);
     const hero = S.root.querySelector('.channel-hero small');
@@ -921,49 +922,17 @@
     def.bind = function (root, ctx) { if (orig) orig(root, ctx); try { extra(root, ctx); } catch (e) { console.error(e); } };
   }
   CH.wrapCore = () => {
-    wrapBind('channel', (root, ctx) => {
-      if (ctx.state !== 'normal') return;
-      const first = root.querySelector('.lrow[data-push="channel-chat"]');
-      if (!first) return;
-      const tpl = (c) => `<div class="lrow channel-insert" data-push="channel-chat" data-params='${esc(JSON.stringify({ id: c.id }))}'><span style="width:46px;height:46px;border-radius:14px;background:${c.color};display:grid;place-items:center;font:700 18px var(--sysd);flex:0 0 auto">${esc(c.letter)}</span><div class="tx"><div class="between"><b>${esc(c.name)}</b><span class="tiny faint">${esc(c.time)}</span></div><div class="between"><span class="s"></span><span class="badge"></span></div></div></div>`;
-      Object.values(CH.convs).filter((c) => c.kind === 'channel' && c.created && !c.left).reverse().forEach((c) => first.insertAdjacentHTML('beforebegin', tpl(c)));
-      root.querySelectorAll('.lrow[data-push="channel-chat"]').forEach((row) => {
-        let p = {}; try { p = JSON.parse(row.dataset.params || '{}'); } catch (_) { /* ignore */ }
-        const c = p.id ? CH.convs[p.id] : CH.channelByName(p.name);
-        if (!c) return;
-        if (c.left) { row.remove(); return; }
-        row.dataset.params = JSON.stringify({ id: c.id });
-        const s = row.querySelector('.s'); if (s) s.dataset.chanPreview = c.id;
-        let b = row.querySelector('.badge');
-        if (!b) { b = document.createElement('span'); b.className = 'badge'; s.parentNode.appendChild(b); }
-        b.dataset.chanBadge = c.id;
-        const tm = row.querySelector('.tiny.faint'); if (tm) tm.textContent = c.time;
-        if (c.muted) { const nm = row.querySelector('b'); if (nm && !nm.querySelector('svg')) nm.insertAdjacentHTML('beforeend', ` <span class="faint" aria-label="已免打扰">${I('bell-slash', 13)}</span>`); }
-      });
-      CH.syncBadges(root);
-      const inp = root.querySelector('.searchf input');
-      if (inp) inp.addEventListener('input', () => {
-        const q = inp.value.trim().toLowerCase(); let n = 0;
-        root.querySelectorAll('.lrow').forEach((r) => { const hit = !q || r.textContent.toLowerCase().includes(q); r.hidden = !hit; if (hit) n++; });
-        let none = root.querySelector('[data-chan-none]');
-        if (!none) { none = document.createElement('div'); none.dataset.chanNone = ''; none.innerHTML = ui.empty({ icon: 'search', title: '没有找到相关频道', detail: '换个关键词试试' }); root.appendChild(none); }
-        none.hidden = n > 0;
-      });
-    });
-    // 俱乐部 root: freshly published post lands at the top of 帖文 with an insert animation; posts without media drop the empty media block.
-    wrapBind('clubs', (root, ctx) => {
+    // 频道 root is owned by pages/channel/discord.js (Discord-style server rail + channel list); live badges re-render there.
+    // 帖文 feed (post-feed, split out of the 俱乐部 root): freshly published post lands at the top with an insert animation;
+    // posts without media drop the empty media block.
+    wrapBind('post-feed', (root) => {
       root.querySelectorAll('[data-push="post-detail"]').forEach((card) => {
         let p = {}; try { p = JSON.parse(card.dataset.params || '{}'); } catch (_) { /* ignore */ }
         const post = P.data.posts.find((x) => x.id === p.id);
         if (post && !post.img) { const m = card.querySelector('.pcard'); if (m) m.remove(); }
         if (post && post.mine) { const a = card.querySelector('img.avatar'); if (a) a.src = P.data.me.avatar; }
-        if (post && post.id === CH.justPosted) card.classList.add('channel-insert');
+        if (post && post.id === CH.justPosted) { card.classList.add('channel-insert'); CH.justPosted = null; }
       });
-      if (CH.justPosted && ctx.state === 'normal') {
-        CH.justPosted = null;
-        const b = root.querySelector('[data-seg] button[data-p="0"]');
-        if (b) b.click();
-      }
     });
   };
   // run after every page module registered (manifest loads files sequentially; Proto.start runs last)

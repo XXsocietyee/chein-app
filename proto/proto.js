@@ -83,7 +83,26 @@
   P.ui.signedOut = (o) => stateBox('person', (o && o.title) || '登录后查看', (o && o.detail) || '登录城印，同步你的票夹、俱乐部和城市印记', { label: '登录', on: { push: 'login' } });
   P.ui.noPermission = (o) => stateBox('lock', (o && o.title) || '暂无权限', (o && o.detail) || '这个页面只对成员开放', (o && o.action) || { label: '返回', on: { back: '' } });
   P.ui.offline = () => `<div class="banner err">${P.icon('wifioff', 16)}网络未连接，显示的是上次缓存的内容</div>`;
-  P.ui.seg = (items, sel, pane) => `<div class="seg" data-seg${pane ? ` data-pane="${pane}"` : ''}><span class="thumb"></span>${items.map((t, i) => `<button class="${i === (sel || 0) ? 'sel' : ''}" data-p="${i}">${esc(t)}</button>`).join('')}</div>`;
+  /* Tabs follow the mini-program's cy-tabs, not the native segmented control (owner review 12-11).
+     variant: 'fill' (equal-width, short 36px bar — default when the tabs switch panes), 'wide' (full-width bar),
+     'plain' (big label, colour-only, roam), 'icon' (3D icon over label + short bar, template 主题/玩法),
+     'segmented' (pill with inverse selection — default for form choices without panes).
+     Items: strings, or {t, icon} for the icon variant. Markup keeps data-seg / .thumb / button[data-p] / .sel. */
+  P.ui.seg = (items, sel, pane, opts) => {
+    const o = typeof opts === 'string' ? { variant: opts } : (opts || {});
+    const v = o.variant || (pane ? 'fill' : 'segmented');
+    return `<div class="seg cyt cyt-${v}" role="tablist" data-seg${pane ? ` data-pane="${pane}"` : ''}><span class="thumb"></span>${items.map((it, i) => {
+      const t = typeof it === 'string' ? it : it.t;
+      const ic = typeof it === 'object' && it.icon ? `<img class="ti-ic" src="${esc(it.icon)}" alt="">` : '';
+      return `<button role="tab" class="${i === (sel || 0) ? 'sel' : ''}" data-p="${i}">${ic}<span class="lb">${esc(t)}</span></button>`;
+    }).join('')}</div>`;
+  };
+  P.ui.placeThumb = (seg, b) => {
+    const thumb = seg.querySelector('.thumb'); if (!b || !thumb) return;
+    const v = (seg.className.match(/cyt-(\w+)/) || [])[1];
+    if (v === 'fill' || v === 'icon') { const w = v === 'icon' ? 24 : 36; thumb.style.left = (b.offsetLeft + b.offsetWidth / 2 - w / 2) + 'px'; thumb.style.width = w + 'px'; }
+    else { thumb.style.left = b.offsetLeft + 'px'; thumb.style.width = b.offsetWidth + 'px'; }
+  };
   P.ui.pane = (pane, i, html, sel) => `<div data-pane-for="${pane}" data-p="${i}"${i === (sel || 0) ? '' : ' hidden'}>${html}</div>`;
   P.ui.chips = (items, sel) => `<div class="chips">${items.map((t, i) => `<button class="${i === (sel || 0) ? 'sel' : ''}">${esc(t)}</button>`).join('')}</div>`;
   P.ui.cell = (o) => `<div class="cell${o.icon ? ' icon' : ''}${o.destructive ? ' destructive' : ''}"${attrs(o.on)}>${o.icon ? `<span class="ic"${o.tint ? ` style="background:${o.tint}"` : ''}>${P.icon(o.icon, 18)}</span>` : ''}<div class="tx"><b>${esc(o.title)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>${o.value != null ? `<span class="val">${esc(o.value)}</span>` : ''}${o.toggle != null ? `<button class="toggle${o.toggle ? ' on' : ''}" data-toggle aria-label="${esc(o.title)}"></button>` : ''}${o.chev === false || o.toggle != null ? '' : P.icon('chev', 14).replace('<svg', '<svg class="chev"')}</div>`;
@@ -117,7 +136,45 @@
     const backBtn = !isRoot && n.back !== false ? `<button class="glass-btn" data-back aria-label="返回">${P.icon('back', 21)}</button>` : '';
     const leftHtml = n.left ? n.left : backBtn;
     const rightHtml = (n.right || []).map((b) => typeof b === 'string' ? b : `<button class="glass-btn" aria-label="${esc(b.label || b.icon)}"${attrs(b.on)}>${b.icon ? P.icon(b.icon, 21) : ''}${b.text ? esc(b.text) : ''}</button>`).join('');
-    return `<div class="nav${n.clear ? ' clear' : ''}"><div class="side">${leftHtml}</div>${n.title !== undefined ? `<span class="t">${esc(n.title)}</span>` : (def.title ? `<span class="t">${esc(def.title)}</span>` : '')}<div class="side r">${rightHtml}</div></div>`;
+    const t = n.title !== undefined ? n.title : (def.title || '');
+    return `<div class="nav${n.clear ? ' clear' : ''}"><div class="side">${leftHtml}</div><span class="t">${esc(t)}</span><div class="side r">${rightHtml}</div></div>`;
+  }
+  /* Large title (owner review 12-11): every page title starts big at the top-left and glides into the centred
+     nav title as the page scrolls up. Pages opt out with large:false; hero pages (nav.clear) and nav:false skip it. */
+  function wantsLarge(def, ctx) {
+    if (def.large === false) return false;
+    const nav = typeof def.nav === 'function' ? def.nav(ctx) : def.nav;
+    if (nav === false || (nav && nav.clear)) return false;
+    return true;
+  }
+  function ambient(def, ctx) {
+    const bg = typeof def.bg === 'function' ? def.bg(ctx) : def.bg;
+    if (bg && bg.indexOf('map:') === 0) return `<div class="amb" aria-hidden="true"><i class="map"><b style="background-image:url(${bg.slice(4)})"></b></i></div>`;
+    return `<div class="amb" aria-hidden="true"><i class="${bg ? 'img' : ''}">${bg ? `<b style="background-image:url(${bg})"></b>` : ''}</i></div>`;
+  }
+  function bindLargeTitle(el) {
+    const navEl = el.querySelector(':scope > .nav');
+    const lt = el.querySelector(':scope > .lt') || el.querySelector('.lt');
+    const t = navEl && navEl.querySelector('.t');
+    const onScroll = () => {
+      const s = el.scrollTop;
+      el.classList.toggle('scrolled', s > 4);
+      if (!lt || !t) return;
+      const D = 56; const p = Math.min(1, Math.max(0, s / D));
+      const w = lt.offsetWidth; const h = lt.offsetHeight;
+      const dx = (el.clientWidth / 2 - (lt.offsetLeft + w / 2)) * p;
+      const yAtEnd = lt.offsetTop + h / 2 - D; // where its centre would sit at p = 1 without help
+      const dy = (80 - yAtEnd) * p; // 80 = centre of the nav title line
+      lt.style.transform = `translate(${dx}px,${dy}px) scale(${1 - 0.5 * p})`;
+      lt.style.opacity = p < 0.92 ? '1' : String(Math.max(0, (1 - p) / 0.08));
+      t.style.opacity = p < 0.92 ? '0' : '1';
+    };
+    if (lt && t) {
+      el.classList.add('has-lt');
+      if (!t.textContent.trim()) t.textContent = lt.textContent.trim();
+      t.style.opacity = '0';
+    }
+    el.addEventListener('scroll', onScroll, { passive: true });
   }
   function render(entry, isRoot) {
     const def = P.pages[entry.id];
@@ -128,7 +185,23 @@
     el.dataset.page = entry.id;
     let body;
     try { body = def.render(ctx); } catch (e) { body = `<div class="state-box"><b>渲染出错</b><p>${esc(e.message)}</p></div>`; console.error(e); }
-    el.innerHTML = navBar(def, ctx, isRoot) + body;
+    let lead = '';
+    if (wantsLarge(def, ctx) && !/class="lt[ "]/.test(body)) {
+      const nav = (typeof def.nav === 'function' ? def.nav(ctx) : def.nav) || {};
+      const tt = nav.title !== undefined ? nav.title : def.title;
+      if (tt) lead = `<div class="lt">${esc(tt)}</div>`;
+    }
+    el.innerHTML = ambient(def, ctx) + navBar(def, ctx, isRoot) + lead + body;
+    let lastY = 0;
+    el.addEventListener('scroll', () => {
+      const y = el.scrollTop; const d = y - lastY;
+      if (stack[stack.length - 1] && stack[stack.length - 1].el === el) {
+        if (d > 6 && y > 60) { tabbar.classList.add('mini'); if (expanded) setExpanded(false); }
+        else if (d < -6 || y < 20) tabbar.classList.remove('mini');
+      }
+      lastY = y;
+    }, { passive: true });
+    if (wantsLarge(def, ctx)) bindLargeTitle(el); else el.addEventListener('scroll', () => el.classList.toggle('scrolled', el.scrollTop > 4), { passive: true });
     initControls(el);
     if (def.bind) { try { def.bind(el, ctx); } catch (e) { console.error(e); } }
     return el;
@@ -137,7 +210,7 @@
     root.querySelectorAll('[data-seg]').forEach((seg) => {
       const thumb = seg.querySelector('.thumb');
       const btns = [...seg.querySelectorAll('button')];
-      const place = (b) => { if (!b || !thumb) return; thumb.style.left = b.offsetLeft + 'px'; thumb.style.width = b.offsetWidth + 'px'; };
+      const place = (b) => { if (!b || !thumb) return; P.ui.placeThumb(seg, b); };
       btns.forEach((b) => b.addEventListener('click', () => {
         btns.forEach((x) => x.classList.toggle('sel', x === b));
         place(b);
@@ -156,6 +229,7 @@
   function hashFor(entry) { return '#/' + entry.id + (entry.state && entry.state !== 'normal' ? '?state=' + entry.state : ''); }
   function syncHash() { const top = stack[stack.length - 1]; if (top) history.replaceState(null, '', hashFor(top)); refreshPanel(); }
   function updateTabbar() {
+    tabbar.classList.remove('mini');
     const top = stack[stack.length - 1];
     const def = top && P.pages[top.id];
     const hide = stack.length > 1 && !(def && def.tabbar);
@@ -163,7 +237,7 @@
     document.querySelectorAll('.ti').forEach((b) => b.classList.toggle('sel', b.dataset.tab === currentTab));
     avatar.classList.toggle('sel', currentTab === 'me');
   }
-  function setExpanded(v) { expanded = v; right.classList.toggle('expanded', v); left.classList.toggle('compact', v); avatar.setAttribute('aria-expanded', String(v)); }
+  function setExpanded(v) { expanded = v; tabbar.classList.toggle('expanded', v); avatar.setAttribute('aria-expanded', String(v)); if (v) tabbar.classList.remove('mini'); }
   function switchTab(tab, opts) {
     const id = ROOTS[tab] || tab;
     currentTab = Object.keys(ROOTS).find((k) => ROOTS[k] === id) || tab;
@@ -270,6 +344,29 @@
   document.querySelectorAll('.ti').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   avatar.addEventListener('click', () => { if (!expanded) setExpanded(true); else switchTab('me'); });
 
+  /* mini player (the game you were last playing) + online/offline */
+  const mp = document.getElementById('miniplayer');
+  const mpPlay = document.getElementById('mp-play');
+  const PLAY = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/></svg>';
+  const PAUSE = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.5 4.5h4v15h-4zm7 0h4v15h-4z"/></svg>';
+  let playing = false;
+  mp.addEventListener('click', (e) => {
+    if (e.target.closest('#mp-play')) { playing = !playing; mpPlay.innerHTML = playing ? PAUSE : PLAY; toast(playing ? '已继续：外滩夜行计划' : '已暂停计时'); return; }
+    if (e.target.closest('#mp-next')) { toast('前往下一站：外白渡桥'); return; }
+    push('play-session');
+  });
+  P.setOnline = (on) => {
+    phone.classList.toggle('offline', !on);
+    avatar.querySelector('.presence').setAttribute('aria-label', on ? '在线' : '离线');
+    document.querySelectorAll('#pp-net [data-net]').forEach((b) => b.classList.toggle('sel', (b.dataset.net === 'on') === on));
+    toast(on ? '已恢复网络连接' : '网络已断开');
+  };
+  document.getElementById('pp-net').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.net) P.setOnline(b.dataset.net === 'on');
+    if (b.dataset.mp) { const off = tabbar.classList.toggle('no-mp'); b.textContent = off ? '显示继续游戏' : '隐藏继续游戏'; }
+  });
+
   /* ---------------- review panel ---------------- */
   const panelTitle = document.getElementById('pp-title');
   const panelRoute = document.getElementById('pp-route');
@@ -305,6 +402,10 @@
 
   /* ---------------- boot ---------------- */
   P.start = function () {
+    if (/[?&]phone\b/.test(location.search)) document.body.classList.add('phone-only');
+    if (/[?&]offline\b/.test(location.search)) setTimeout(() => P.setOnline(false), 300);
+    if (/[?&]expand\b/.test(location.search)) setTimeout(() => setExpanded(true), 300);
+    const sc = location.search.match(/[?&]scroll=(\d+)/); if (sc) setTimeout(() => { const t = stack[stack.length - 1]; if (t) t.el.scrollTop = +sc[1]; }, 600);
     document.getElementById('pp-count').textContent = `${P.order.length} 个页面 · ${P.order.reduce((n, id) => n + P.pages[id].states.length, 0)} 个状态`;
     const m = location.hash.match(/^#\/([\w-]+)(?:\?state=([\w-]+))?/);
     const id = m && P.pages[m[1]] ? m[1] : 'home';

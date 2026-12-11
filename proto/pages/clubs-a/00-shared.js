@@ -75,7 +75,7 @@
     scope.querySelectorAll('[data-seg]').forEach((seg) => {
       if (seg.dataset.caInit) return; seg.dataset.caInit = '1';
       const thumb = seg.querySelector('.thumb'); const btns = [...seg.querySelectorAll('button')];
-      const place = (b) => { if (b && thumb) { thumb.style.left = b.offsetLeft + 'px'; thumb.style.width = b.offsetWidth + 'px'; } };
+      const place = (b) => { if (b && thumb) P.ui.placeThumb(seg, b); };
       btns.forEach((b) => b.addEventListener('click', () => { btns.forEach((x) => x.classList.toggle('sel', x === b)); place(b); }));
       requestAnimationFrame(() => place(seg.querySelector('.sel') || btns[0]));
     });

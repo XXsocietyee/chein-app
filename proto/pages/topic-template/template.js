@@ -277,7 +277,7 @@
     .topic-template-sh-glow{position:absolute;left:0;right:0;top:0;height:420px;pointer-events:none;background:radial-gradient(120% 70% at 50% 0%,var(--glow,rgba(0,0,0,0)),rgba(0,0,0,0) 70%);transition:background .4s}
     .topic-template-sh>*:not(.topic-template-sh-glow){position:relative}
     .topic-template-sh-top{display:flex;align-items:center;gap:12px;padding:4px 16px 0}
-    .topic-template-sh-top .seg{margin:0;flex:0 0 132px}
+    .topic-template-sh-top .seg{margin:0;flex:0 0 auto}
     .topic-template-sh-search{flex:1;min-width:0;height:${px(68)}px;border-radius:100px;background:rgba(118,118,128,.24);display:flex;align-items:center;gap:8px;padding:0 13px;color:var(--ph);font-size:13px;cursor:pointer;border:0}
     .topic-template-sh-rail{display:flex;gap:11px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;scrollbar-width:none;padding:13px 16px 4px}
     .topic-template-sh-rail::-webkit-scrollbar{display:none}
@@ -765,7 +765,7 @@
         LIVE.shelf.tab = 1; LIVE.shelf.gf = hit ? hit.key : 'all';
       }
       const tab = LIVE.shelf.tab;
-      const top = `<div class="topic-template-sh-top">${P.ui.seg(['主题', '玩法'], tab, 'shx')}<button class="topic-template-sh-search" data-push="search">${I('search', 15)}搜索主题与玩法</button></div>`;
+      const top = `<div class="topic-template-sh-top">${P.ui.seg([{ t: '主题', icon: 'assets/core/tpl-tab-topic.svg' }, { t: '玩法', icon: 'assets/core/tpl-tab-game.svg' }], tab, 'shx', 'icon')}<button class="topic-template-sh-search" data-push="search">${I('search', 15)}搜索主题与玩法</button></div>`;
       const glow = tab === 0 ? THEMES.find((t) => t.key === FEATURED_TOPICS[LIVE.shelf.feat]).glow : 'rgba(0,0,0,0)';
       if (state === 'loading') return `<div class="topic-template-sh">${top}<div style="height:12px"></div>${P.ui.skeleton('list')}</div>`;
       if (state === 'error') return `<div class="topic-template-sh">${top}${P.ui.error({ title: tab === 0 ? '主题加载失败' : '玩法加载失败', detail: '网络开小差了，请稍后重试' })}</div>`;
