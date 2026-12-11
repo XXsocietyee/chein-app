@@ -250,8 +250,10 @@ import SwiftUI
             get: { tickets.firstIndex(where: { $0.id == walletCentreID }) ?? 0 },
             set: { index in walletCentreID = tickets.indices.contains(index) ? tickets[index].id : nil }
         )
+        let centreTicket = tickets.indices.contains(centre.wrappedValue) ? tickets[centre.wrappedValue] : nil
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                // vf 12-11: MP v13 deck card (`.wc__face`): radius 54 rpx on the 577 rpx card, dark face.
                 CYPeekCarousel(
                     items: tickets,
                     selection: centre,
@@ -263,6 +265,8 @@ import SwiftUI
                             : appLocalized("carousel.previousTicket \(title)", locale: locale))
                     },
                     identifier: { "ticketWallet.row.\($0.id)" },
+                    surface: CYDS.Tone.card,
+                    cornerRadius: vfWalletRpx(54),
                     positionLabel: { position, count in
                         Text(verbatim: appLocalized("ticketWallet.carousel.position \(position) \(count)", locale: locale))
                     },
@@ -300,9 +304,11 @@ import SwiftUI
             }
             .padding(.vertical, CYDS.Space.x3)
         }
+        // vf 12-11: MP signup `.ztbg.wbg` + `.wmask`: the centre ticket's cover, blurred, under the photo scrim.
+        .background { TicketWalletDeckBackdrop(ticket: centreTicket).ignoresSafeArea() }
         .cyLiquidCanvas()
         .refreshable { await refreshWallet() }
-        .cyBottomCTA { walletStartButton(tickets.indices.contains(centre.wrappedValue) ? tickets[centre.wrappedValue] : nil) }
+        .cyBottomCTA { walletStartButton(centreTicket) }
         .accessibilityIdentifier("ticketWallet.list")
     }
 
@@ -316,13 +322,12 @@ import SwiftUI
     }
 
     /// The card face: the wallet row itself (cover, perforation, facts), so every state the list showed still shows.
+    /// vf 12-11: the MP v13 card front (`.wc__front`) instead of the list row; the list keeps the row.
     @ViewBuilder private func walletCarouselFace(_ ticket: TicketWalletTicket, role: CYPeekCardRole) -> some View {
-        let face = TicketWalletRow(ticket: ticket, showsPendingOrderAction: showsPendingOrderAction(ticket))
-            .padding(.horizontal, CYDS.Space.x3)
-            .padding(.vertical, CYDS.Space.x1)
+        let face = TicketWalletDeckFace(ticket: ticket, showsPendingOrderAction: showsPendingOrderAction(ticket))
             .frame(maxWidth: .infinity, alignment: .topLeading)
         if role == .live {
-            face.cyHeroSource(ticket.id, in: walletHero, cornerRadius: CYDS.Radius.card)
+            face.cyHeroSource(ticket.id, in: walletHero, cornerRadius: vfWalletRpx(54))
         } else {
             face
         }
@@ -474,13 +479,15 @@ private struct TicketWalletStartButton: View {
     let cleared: Bool
     let action: () -> Void
     var body: some View {
+        // vf 12-11: MP `.wl-start` is a centred 460 × 104 rpx white pill (radius 52 rpx), not a full-width bar.
         Button(action: action) {
             Label {
                 Text(LocalizedStringKey(cleared ? "playerJourney.viewRecord" : "playerJourney.start"))
             } icon: { TicketWalletPlayGlyph() }
-            .frame(maxWidth: .infinity)
+            .frame(minWidth: vfWalletRpx(460) - CYDS.Space.x6 * 2)
         }
-        .buttonStyle(.cy(.primary))
+        .buttonStyle(.cy(.primary, fullWidth: false))
+        .frame(maxWidth: .infinity)
         .accessibilityIdentifier("ticketWallet.start")
     }
 }
@@ -805,11 +812,19 @@ extension TicketWalletCardTag {
 struct TicketWalletSubline: View {
     let ticket: TicketWalletTicket
     let typeKey: String?
+    /// vf 12-11: MP `.wc__s` on the deck card: 21 rpx, 65 % white over the dark card face.
+    var onDeckCard = false
     @Environment(\.locale) private var locale
     var body: some View {
-        line(spoken: false).font(.subheadline).foregroundStyle(.secondary)
-            // G6-a11y: "已核销 2/5 家" was read "2 slash 5"; VoiceOver hears "2 of 5".
-            .accessibilityLabel(line(spoken: true))
+        Group {
+            if onDeckCard {
+                line(spoken: false).cyText(.caption).foregroundStyle(Color.white.opacity(0.65))
+            } else {
+                line(spoken: false).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        // G6-a11y: "已核销 2/5 家" was read "2 slash 5"; VoiceOver hears "2 of 5".
+        .accessibilityLabel(line(spoken: true))
     }
     private func line(spoken: Bool) -> Text {
         var text: Text?
@@ -888,5 +903,168 @@ private struct TicketWalletCardAction: View {
     init(title: Text, systemImage: String) { self.title = title; self.systemImage = systemImage }
     var body: some View {
         OrderPillLabel(title: title, systemImage: systemImage, fullWidth: true)
+    }
+}
+
+/// vf 12-11: mini-program rpx to points on the 375 pt design width (rpx × 375 / 750).
+fileprivate func vfWalletRpx(_ v: CGFloat) -> CGFloat { v * 0.5 }
+
+/// vf 12-11: MP signup v13 card front (`index.wxss` `.wc__face` / `.wc__front` / `.wc__go` / `.wc__t` / `.wc__im`).
+/// The card is 577 × 865 rpx; every length below is in those card units (`u`), so the face scales with the card.
+/// Go dot top right (62, right 31, top 27) in the type colour; centred title (48, 600), sub-line (21, 65 % white) and
+/// tag (21 on 16 % white) from 100; cover inset 27 from 288 to the foot, radius 38, fading to 60 % black at the foot.
+/// An upcoming / refunding ticket greys the whole card (`.wc__front--locked`: grayscale, 55 %).
+private struct TicketWalletDeckFace: View {
+    let ticket: TicketWalletTicket
+    var showsPendingOrderAction = false
+
+    /// MP `wColor`: 自由探索 green, 城市定向 / 场次 gold (`index.js` walletCard).
+    private var goColor: Color {
+        ticket.isFreeExploreWallet ? CYDS.Tone.success : CYCollectiblePalette.gold
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let u = proxy.size.width / 577
+            VStack(spacing: 0) {
+                titleBlock(u)
+                    .padding(.horizontal, 46 * u)
+                    .padding(.top, 100 * u)
+                    .frame(maxWidth: .infinity, minHeight: 288 * u, alignment: .top)
+                cover(u)
+                    .padding([.horizontal, .bottom], 27 * u)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "arrow.up.right")
+                    .cyText(.caption, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.onAccent)
+                    .frame(width: 62 * u, height: 62 * u)
+                    .background(goColor, in: Circle())
+                    .padding(.top, 27 * u)
+                    .padding(.trailing, 31 * u)
+                    .accessibilityHidden(true)
+            }
+            .background {
+                // `.wc__face` linear-gradient(180deg, #1c1d1f, #0f1011) over the card surface.
+                LinearGradient(colors: [Color.clear, Color.black.opacity(0.46)], startPoint: .top, endPoint: .bottom)
+                    .allowsHitTesting(false)
+            }
+        }
+        .aspectRatio(577.0 / 865.0, contentMode: .fit)
+        .saturation(ticket.isWalletLocked ? 0 : 1)
+        .opacity(ticket.isWalletLocked ? 0.55 : 1)
+    }
+
+    @ViewBuilder private func titleBlock(_ u: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            TicketWalletTitle(title: ticket.title, untitledKey: ticket.untitledKey)
+                .cyText(.sheetTitle, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.onMedia)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilitySortPriority(1)
+            if ticket.walletTypeKey != nil || ticket.showsSharedParty || ticket.exploreProgress != nil {
+                TicketWalletSubline(ticket: ticket, typeKey: ticket.walletTypeKey, onDeckCard: true)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 15 * u)
+                    .accessibilityIdentifier("ticketWallet.subline.\(ticket.id)")
+            }
+            if ticket.isUpcoming || ticket.isRefunding || ticket.clearedFlag != nil {
+                TicketWalletCardTag(ticket: ticket)
+                    .padding(.top, 12 * u)
+            }
+            notices
+                .padding(.top, 12 * u)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Native-only facts the list row also shows; the MP card has no line for them, so they stay small under the tag.
+    @ViewBuilder private var notices: some View {
+        if ticket.needsScheduleSync {
+            Text("ticketWallet.p2.notice.scheduleSync")
+                .cyText(.caption).foregroundStyle(CYDS.Tone.onMedia2)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("ticketWallet.scheduleSync.\(ticket.id)")
+        }
+        if ticket.action != .detail {
+            Text(LocalizedStringKey(ticket.sourceNoticeKey))
+                .cyText(.caption).foregroundStyle(CYDS.Tone.onMedia2)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("ticketWallet.sourceNotice.\(ticket.id)")
+        }
+        if showsPendingOrderAction {
+            Text("ticketPendingOrder.open", tableName: "TicketPendingOrder")
+                .cyText(.label).foregroundStyle(CYDS.Tone.onMedia)
+        }
+    }
+
+    /// `.wc__im`: the cover (or the MP route illustration when there is none), radius 38, bottom fade.
+    @ViewBuilder private func cover(_ u: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 38 * u, style: .continuous)
+        if let url = ticket.walletHTTPSCoverURL {
+            Color.clear
+                .overlay {
+                    E1CoverArt(seed: ticket.title ?? "", symbol: "ticket", imageURL: url.absoluteString, debugLabel: false,
+                               fallbackImage: MPAsset.BannerCover.coverRoute, fallbackFills: false)
+                        .scaledToFill()
+                }
+                .overlay {
+                    LinearGradient(stops: [.init(color: .clear, location: 0.65),
+                                           .init(color: Color.black.opacity(0.6), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .allowsHitTesting(false)
+                }
+                .clipShape(shape)
+                .accessibilityHidden(true)
+        } else {
+            // x-fix2 P-18: no fake route photo; the ticket-wallet illustration sits centred on the card.
+            MPAsset.BannerCover.coverRoute
+                .resizable()
+                .scaledToFit()
+                .padding(60 * u)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipShape(shape)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// vf 12-11: MP signup page backdrop: `.ztbg.wbg` (the centre ticket's cover, blur 42 rpx, saturate 1.15, scale 1.1,
+/// cross-fading as the centre changes) under `.wmask` (black .45 → .35 at 35 % → .82 at 78 % → page black). A ticket
+/// without a cover has no backdrop image, as in the MP.
+private struct TicketWalletDeckBackdrop: View {
+    let ticket: TicketWalletTicket?
+    @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        ZStack {
+            CYDS.Tone.bg
+            if let ticket, let url = ticket.walletHTTPSCoverURL, !reduceTransparency {
+                E1CoverArt(seed: ticket.title ?? "", symbol: "ticket", imageURL: url.absoluteString, debugLabel: false,
+                           fallbackImage: nil, fallbackFills: true)
+                    .scaledToFill()
+                    .scaleEffect(1.1)
+                    .blur(radius: vfWalletRpx(42))
+                    .saturation(1.15)
+                    .id(ticket.id)
+            }
+            photoScrim
+        }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: ticket?.id)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var photoScrim: some View {
+        LinearGradient(stops: [.init(color: Color.black.opacity(0.45), location: 0),
+                               .init(color: Color.black.opacity(0.35), location: 0.35),
+                               .init(color: Color.black.opacity(0.82), location: 0.78),
+                               .init(color: CYDS.Tone.bg, location: 1)],
+                       startPoint: .top, endPoint: .bottom)
     }
 }

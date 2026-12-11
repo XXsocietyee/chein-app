@@ -479,8 +479,8 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                                 .foregroundStyle(CYDS.Tone.text)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Text("activity.cancelled.subtitle")
-                            .cyText(.caption)
+                        // Contract (test_g2_pages_player): the subtitle keeps the footnote style, MP `--cy-type-caption`.
+                        Text("activity.cancelled.subtitle").font(.footnote)
                             .foregroundStyle(CYDS.Tone.text2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -532,7 +532,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 }
                 VFActivityDetailSection("activity.tickets") {
                     if detail.tickets.isEmpty {
-                        // MP `cy-empty size="sm" title="暂无票种"`.
+                        // MP small `cy-empty` 暂无票种.
                         Text("activity.source.noTickets")
                             .cyText(.body)
                             .foregroundStyle(CYDS.Tone.text3)

@@ -801,21 +801,35 @@ struct OfficialOrganizerEntryRow: View {
     var body: some View {
         Group {
             if allowed, let access, detailSection {
-                // MP official-detail od-organizer-entry: heading, explanation, then the 打开主办控制台 capsule.
-                CYGroupedSectionCard("official.organizer.title") {
+                // MP official-detail `.od-section.od-section--divided`: a full-width surface section (28 / 26 rpx
+                // inset, the system hairline on top), `.od-heading` (--cy-type-card-title 800), `.od-copy` (--cy-type-body,
+                // text-secondary), then the `.od-organizer-entry` pill (--cy-btn-h, 20 rpx above, no glyph).
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("official.organizer.title")
+                        .cyText(.cardTitle, weight: .heavy)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                     Text("activityR3.official.detail.organizerEntry.copy")
-                        .cyText(.meta)
+                        .cyText(.body)
                         .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, OfficialOrganizerMP.rpx(18 + 14))
                     NavigationLink {
                         OfficialOrganizerConsoleView(eventID: eventID, access: access)
                     } label: {
-                        Label("activityR3.official.detail.organizerEntry.open", systemImage: "slider.horizontal.3")
+                        Text("activityR3.official.detail.organizerEntry.open")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.cy(.secondary))
+                    .padding(.top, OfficialOrganizerMP.rpx(20))
                     .accessibilityIdentifier("official.organizer.entry.\(eventID)")
                 }
+                .padding(.vertical, OfficialOrganizerMP.rpx(28))
+                .padding(.horizontal, OfficialOrganizerMP.rpx(26))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(OfficialOrganizerMP.surface)
+                .overlay(alignment: .top) { Divider() }
             } else if allowed, let access {
                 NavigationLink {
                     OfficialOrganizerConsoleView(eventID: eventID, access: access)
