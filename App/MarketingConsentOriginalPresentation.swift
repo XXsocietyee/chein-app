@@ -84,10 +84,14 @@ struct MarketingConsentOriginalPresentation {
         return trimmed.isEmpty ? "—" : trimmed
     }
 
+    /// vf 12-11: the MP marketing page has no receipt; its facts read as the page's own cy-cell rows
+    /// (transparent on the page, --cy-comp-cell-min-h, 1px --cy-color-border-subtle hairline), not as cards.
     private func factRow(_ sentence: String, systemImage: String) -> some View {
-        CYListRow(resolved(sentence), trailing: .none, card: true) {
+        CYListRow(resolved(sentence), trailing: .none, card: false) {
             CYRowIcon(systemImage: systemImage)
         }
+        .frame(minHeight: ProfileSettingsMP.cellMinHeight)
+        .overlay(alignment: .bottom) { ProfileSettingsMPHairline() }
     }
 
     private func reference(_ key: String, value: String) -> some View {
@@ -99,8 +103,8 @@ struct MarketingConsentOriginalPresentation {
                 .textSelection(.enabled)
                 .accessibilityLabel(PageTemplateVoiceOver.spoken(shown(value), locale: locale))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cyDomainCard(radius: CYRadius.md, padding: CYSpacing.lg)
+        .frame(maxWidth: .infinity, minHeight: ProfileSettingsMP.cellMinHeight, alignment: .leading)
+        .overlay(alignment: .bottom) { ProfileSettingsMPHairline() }
         .accessibilityElement(children: .combine)
     }
 }

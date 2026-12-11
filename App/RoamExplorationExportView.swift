@@ -356,12 +356,14 @@ private struct RoamExportFileSaveLink: View {
             (typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
                 : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
-                Text(verbatim: "\(model.percent)%").cyText(.pageTitle).monospacedDigit()
+                // vf 12-11: MP .ex-pct (77rpx 900 italic) and .ex-n (--cy-type-label, white .80).
+                Text(verbatim: "\(model.percent)%").cyText(.dataXL, weight: .black).italic().monospacedDigit()
                 if !typeSize.isAccessibilitySize { Spacer() }
-                Text("roam.export.readCount \(model.read) \(model.expected)").cyText(.meta).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
+                Text("roam.export.readCount \(model.read) \(model.expected)").cyText(.meta).foregroundStyle(ProfileSettingsMP.toolTextSecondary).monospacedDigit()
                     .accessibilityLabel(Text("roam.export.readCount.a11y \(model.read) \(model.expected)"))
             }.accessibilityElement(children: .combine).accessibilityIdentifier("roam.export.progress")
-            ProgressView(value: Double(model.percent), total: 100).accessibilityLabel(Text("roam.export.title"))
+            // MP .tu-bar: white fill.
+            ProgressView(value: Double(model.percent), total: 100).tint(CYDS.Tone.text).accessibilityLabel(Text("roam.export.title"))
         }
         if model.phase == .complete && model.expected == 0 {
             Section { CYEmptyState(systemImage: "doc", "roam.export.noRecords").accessibilityIdentifier("roam.export.noRecords") }
@@ -377,7 +379,17 @@ private struct RoamExportFileSaveLink: View {
                             Text(verbatim: file.fileName).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                                 .lineLimit(1).truncationMode(.middle)
                         }
-                    } icon: { Text(verbatim: "JSONL").cyText(.caption, weight: .bold).accessibilityHidden(true) }
+                    } icon: {
+                        // vf 12-11: MP .ex-file__ic — a 92×108rpx white tile (--cy-radius-sm) reading 探索记录 in micro 800 ink.
+                        Text("mp.export.fileTitle").cyText(.micro, weight: .heavy)
+                            .foregroundStyle(CYDS.Tone.onAccent)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, ProfileSettingsMP.rpx(6))
+                            .frame(minWidth: ProfileSettingsMP.rpx(92), minHeight: ProfileSettingsMP.rpx(108))
+                            .background(CYDS.Tone.text, in: RoundedRectangle(cornerRadius: ProfileSettingsMP.rpx(16), style: .continuous))
+                            .accessibilityHidden(true)
+                    }
                 }.accessibilityIdentifier("roam.export.file")
                 CYPillButton("roam.export.share") {
                     if owner.active, let lease = model.deliveryLease, model.fileForDelivery(foreground: scenePhase == .active) != nil {
@@ -416,7 +428,8 @@ private struct RoamExportFileSaveLink: View {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("roam.export.readNext")
             }
-            CYPillButton("roam.export.restart", style: .tertiary) { saveTicket = nil; shareOffer = nil; saveResult = nil; owner.restart() }
+            // MP .tu-btn--s 重新选择范围: the dark hex 3A3A3C pill (secondary), not a text button.
+            CYPillButton("roam.export.restart", style: .secondary) { saveTicket = nil; shareOffer = nil; saveResult = nil; owner.restart() }
                 .listRowBackground(Color.clear)
                 .disabled(!owner.active || model.isBusy).accessibilityIdentifier("roam.export.restart")
         }
