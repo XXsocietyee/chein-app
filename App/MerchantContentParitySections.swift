@@ -1044,6 +1044,23 @@ enum MerchantInfoPageMetrics {
     @MainActor static var pageX: CGFloat { MIParityMP.rpx(32) }
     /// `.page-pad` + spacing under the last section.
     @MainActor static var footPad: CGFloat { MIParityMP.rpx(48) }
+    /// `.card-cover` 296rpx.
+    @MainActor static var assignedCoverHeight: CGFloat { MIParityMP.rpx(296) }
+    /// `.card-hr` / `.prep-hint` 20rpx gaps.
+    @MainActor static var hairlineGap: CGFloat { MIParityMP.rpx(20) }
+    /// `.game-img` 160rpx.
+    @MainActor static var playImage: CGFloat { MIParityMP.rpx(160) }
+    /// `.reward` / `.creator` 20rpx padding and gap.
+    @MainActor static var rewardGap: CGFloat { MIParityMP.rpx(20) }
+    /// `.todo-box` 36rpx, `--cy-radius-sm` corner.
+    @MainActor static var todoBox: CGFloat { MIParityMP.rpx(36) }
+    @MainActor static var todoRadius: CGFloat { MIParityMP.rpx(8) }
+    /// `.contact-host` 96rpx pill.
+    @MainActor static var contactHeight: CGFloat { MIParityMP.rpx(96) }
+    /// `.bottom-bar` bottom padding (`--cy-space-3` over the safe area).
+    @MainActor static var barBottom: CGFloat { MIParityMP.rpx(24) }
+    /// `.rules` min height 88rpx.
+    @MainActor static var rulesHeight: CGFloat { MIParityMP.rpx(88) }
 }
 
 /// Three-up MP `.metrics` / `.cs-sum` figures (number over label).
@@ -1068,7 +1085,8 @@ struct MerchantInfoMetricRow: View {
 
 // MARK: - Join view sections (MP components/project-join)
 
-/// Upper half of the join view: head, rejection notice, quick actions, 核销, 承接的章节, 这一站玩什么, 主题, 进度.
+/// Upper half of the join view: hero, head, rejection notice, quick actions, 核销, 承接的章节, 这一站玩什么, 主题, 进度.
+/// vf 12-11: MP `.sec` blocks on the flat page (titles outside white cards), not list sections.
 @MainActor struct MerchantInfoJoinSections: View {
     let service: any MerchantContentServing
     @ObservedObject var workspace: MerchantInfoWorkspace
@@ -1076,34 +1094,44 @@ struct MerchantInfoMetricRow: View {
     let topicID: Int?
     let readOnly: Bool
     @Environment(\.locale) private var locale
+    @Environment(\.cyPalette) private var palette
 
     private var facts: MerchantInfoJoinFacts { MerchantInfoJoinFacts(home: value, detail: workspace.joinDetail) }
     private var routeTopicID: Int? { topicID ?? value["topic"]["id"].integer }
+    private var ledgerAction: (() -> Void)? { readOnly ? nil : { workspace.open(.ledger) } }
+    private var ledgerTitle: LocalizedStringKey? { readOnly ? nil : "pqm.merchantinfo.ledger" }
 
     var body: some View {
         let facts = self.facts
-        Section {
-            MerchantInfoHero(imageURL: facts.coverURL, statusKey: facts.stateKey, tone: facts.stateTone, badgeURL: facts.badgeURL)
-        }
-        .task(id: facts.registrationID) {
-            if let id = facts.registrationID { await workspace.loadJoinDetail(service: service, registrationID: id) }
-        }
-        Section { head(facts) }
+        MerchantInfoHero(imageURL: facts.coverURL, statusKey: facts.stateKey, tone: facts.stateTone, badgeURL: facts.badgeURL)
+            .task(id: facts.registrationID) {
+                if let id = facts.registrationID { await workspace.loadJoinDetail(service: service, registrationID: id) }
+            }
+        head(facts)
         if workspace.joinDetailFailed, let id = facts.registrationID {
-            Section {
-                Text("pqm.merchantinfo.join.detailFailed").cyText(.meta)
+            MerchantInfoSec {
+                Text("pqm.merchantinfo.join.detailFailed").cyText(.caption).foregroundStyle(palette.textTertiary)
                 Button("action.retry") { Task { await workspace.loadJoinDetail(service: service, registrationID: id) } }
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("pqm.merchantinfo.join.retry")
             }
         }
         if facts.state == .rejected {
-            Section {
-                facts.reasonText.cyText(.body).fixedSize(horizontal: false, vertical: true)
-            } header: { Text("pqm.merchantinfo.join.rejectTitle") }
+            // MP `.reject`: danger-soft strip, 24rpx bold danger title over 28rpx title-colour reason.
+            MerchantInfoSec(carded: false) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text("pqm.merchantinfo.join.rejectTitle").cyText(.caption, weight: .bold).foregroundStyle(palette.danger)
+                    facts.reasonText.cyText(.bodyCompact).foregroundStyle(palette.textPrimary).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CYDS.Space.x3)
+                .background(palette.dangerSoft, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("pqm.merchantinfo.join.reject")
         }
         if !readOnly, !facts.quickActions.isEmpty {
-            Section { MerchantInfoQuickActionGrid(items: facts.quickActions) { workspace.tap($0) } }
+            MerchantInfoQuickActionGrid(items: facts.quickActions) { workspace.tap($0) }
         }
         if !facts.coopOnly {
             if facts.state == .running || facts.state == .ended { fulfillment(facts) }
@@ -1112,91 +1140,123 @@ struct MerchantInfoMetricRow: View {
             topicSection(facts)
             let steps = facts.progress(locale: locale)
             if !steps.isEmpty {
-                Section {
-                    MerchantInfoTimeline(items: steps, actionsEnabled: !readOnly) { workspace.open($0) }
-                } header: { Text("pqm.merchantinfo.progress") }
+                MerchantInfoSec("pqm.merchantinfo.progress", carded: false) {
+                    MerchantInfoProgressCard(items: steps, actionsEnabled: !readOnly) { workspace.open($0) }
+                }
             }
         }
     }
 
     @ViewBuilder private func head(_ facts: MerchantInfoJoinFacts) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+        let chips: [Text] = facts.total > 0 ? [Text("pqm.merchantinfo.join.headcount \(facts.total)")] : []
+        MerchantInfoHeadLayout(hasBadge: facts.badgeURL != nil, chips: chips) {
             Group {
                 if let name = facts.name { Text(verbatim: name) } else { Text("pp7.merchantInfo.unnamedRoute") }
             }
-            .cyText(.cardTitle)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("merchant.content.field.name"))
             .accessibilityValue(facts.name.map { Text(verbatim: $0) } ?? Text("pp7.merchantInfo.unnamedRoute"))
             .accessibilityIdentifier("merchant.content.readField.name")
-            Label {
-                if let start = facts.startDate, let end = facts.endDate {
-                    Text(verbatim: appLocalized("pp7.merchantInfo.schedule \(LocaleDisplay.monthDay(start, locale: locale, timeZone: MerchantInfoDates.zone)) \(LocaleDisplay.monthDay(end, locale: locale, timeZone: MerchantInfoDates.zone))", locale: locale))
-                } else { Text("pp7.merchantInfo.scheduleTBD") }
-            } icon: { Image(systemName: "calendar").accessibilityHidden(true) }
-                .cyText(.meta).foregroundStyle(.secondary)
+        } meta: {
+            MerchantInfoMetaLabel(systemImage: "calendar", text: scheduleText(facts))
             if facts.state != .rejected, let sub = facts.stateSub {
-                Label { sub } icon: { Image(systemName: "clock").accessibilityHidden(true) }
-                    .cyText(.meta).foregroundStyle(.secondary)
-            }
-            if facts.total > 0 {
-                Text("pqm.merchantinfo.join.headcount \(facts.total)").cyText(.meta).foregroundStyle(.secondary)
+                MerchantInfoMetaLabel(systemImage: "clock", text: sub)
             }
         }
+    }
+
+    private func scheduleText(_ facts: MerchantInfoJoinFacts) -> Text {
+        guard let start = facts.startDate, let end = facts.endDate else { return Text("pp7.merchantInfo.scheduleTBD") }
+        return Text(verbatim: appLocalized("pp7.merchantInfo.schedule \(LocaleDisplay.monthDay(start, locale: locale, timeZone: MerchantInfoDates.zone)) \(LocaleDisplay.monthDay(end, locale: locale, timeZone: MerchantInfoDates.zone))", locale: locale))
     }
 
     @ViewBuilder private func fulfillment(_ facts: MerchantInfoJoinFacts) -> some View {
-        Section {
-            MerchantInfoMetricRow(cells: [
-                (id: "pending", title: "pqm.merchantinfo.join.metric.pending", value: LocaleDisplay.number(max(0, facts.total - facts.verified), locale: locale)),
-                (id: "verified", title: "pqm.merchantinfo.join.metric.verified", value: LocaleDisplay.number(facts.verified, locale: locale)),
-                (id: "total", title: "pqm.merchantinfo.join.metric.total", value: LocaleDisplay.number(facts.total, locale: locale)),
-            ])
-            if facts.nodeID != nil, facts.state == .running, !readOnly {
-                Text("pqm.merchantinfo.qr.stationDesc").cyText(.meta).foregroundStyle(.secondary)
-                Button("pqm.merchantinfo.join.showQr") { workspace.open(.qr) }
-                    .accessibilityIdentifier("pqm.merchantinfo.join.showQr")
+        MerchantInfoSec("pp7.merchantInfo.verify", actionTitle: ledgerTitle, action: ledgerAction, carded: false) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                MerchantInfoMetricCells(cells: [
+                    .init(id: "pending", title: "pqm.merchantinfo.join.metric.pending",
+                          value: LocaleDisplay.number(max(0, facts.total - facts.verified), locale: locale), tint: palette.danger),
+                    .init(id: "verified", title: "pqm.merchantinfo.join.metric.verified",
+                          value: LocaleDisplay.number(facts.verified, locale: locale), tint: palette.success),
+                    .init(id: "total", title: "pqm.merchantinfo.join.metric.total", value: LocaleDisplay.number(facts.total, locale: locale)),
+                ])
+                // MP `.checkin-actions`: hint, then the QR button (the page's one primary stays in the bottom bar).
+                if facts.nodeID != nil, facts.state == .running, !readOnly {
+                    Text("pqm.merchantinfo.qr.stationDesc").cyText(.caption).foregroundStyle(palette.textTertiary)
+                    Button("pqm.merchantinfo.join.showQr") { workspace.open(.qr) }
+                        .buttonStyle(.cy(.secondary))
+                        .accessibilityIdentifier("pqm.merchantinfo.join.showQr")
+                }
             }
-        } header: {
-            if readOnly { Text("pp7.merchantInfo.verify") }
-            else { MerchantInfoSectionHeader(title: "pp7.merchantInfo.verify", actionTitle: "pqm.merchantinfo.ledger", action: { workspace.open(.ledger) }) }
         }
     }
 
+    /// MP `.card--flush` 我承接的: 296rpx chapter cover with a bottom scrim, then eyebrow / 36rpx bold value / node,
+    /// a hairline, and the 分润比例 · 已分润 tail.
     @ViewBuilder private func assigned(_ facts: MerchantInfoJoinFacts) -> some View {
         let chapter = facts.detail["chapterName"].text ?? ""
         let node = facts.detail["nodeName"].text ?? ""
         let value = chapter.isEmpty ? node : chapter
-        Section {
-            HStack(alignment: .top, spacing: CYDS.Space.x3) {
-                MerchantTopicRemoteImage(url: facts.chapterImageURL)
-                    .frame(width: 64, height: 64)
-                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
-                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    (!chapter.isEmpty && !node.isEmpty ? Text("pqm.merchantinfo.join.currentChapter") : Text("pqm.merchantinfo.join.currentNode"))
-                        .cyText(.meta).foregroundStyle(.secondary)
-                    if value.isEmpty { Text("pqm.merchantinfo.join.unassigned").cyText(.cardTitle) }
-                    else { Text(verbatim: value).cyText(.cardTitle) }
-                    if !chapter.isEmpty, !node.isEmpty { Text(verbatim: node).cyText(.bodyCompact) }
-                    shareLine(facts).cyText(.meta).foregroundStyle(.secondary)
+        let header: LocalizedStringKey = chapter.isEmpty ? "pqm.merchantinfo.join.assignedNode" : "pqm.merchantinfo.join.assignedChapter"
+        MerchantInfoSec(header, carded: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                if let cover = facts.chapterImageURL {
+                    MerchantTopicRemoteImage(url: cover)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: MerchantInfoPageMetrics.assignedCoverHeight)
+                        .clipped()
+                        .overlay {
+                            LinearGradient(stops: [
+                                .init(color: Color.clear, location: 0.4),
+                                .init(color: CYDS.Tone.mediaScrim, location: 1),
+                            ], startPoint: .top, endPoint: .bottom)
+                            .accessibilityHidden(true)
+                        }
                 }
+                VStack(alignment: .leading, spacing: 0) {
+                    Group {
+                        (!chapter.isEmpty && !node.isEmpty ? Text("pqm.merchantinfo.join.currentChapter") : Text("pqm.merchantinfo.join.currentNode"))
+                            .cyText(.caption, weight: .medium).foregroundStyle(palette.textPlaceholder)
+                        Group {
+                            if value.isEmpty { Text("pqm.merchantinfo.join.unassigned") } else { Text(verbatim: value) }
+                        }
+                        .cyText(.sectionTitle, weight: .bold)
+                        .foregroundStyle(palette.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, CYDS.Space.x1)
+                        if !chapter.isEmpty, !node.isEmpty {
+                            Text(verbatim: node).cyText(.caption, weight: .medium).foregroundStyle(palette.textSecondary)
+                                .padding(.top, CYDS.Space.x1)
+                        }
+                        Divider().overlay(palette.borderSubtle).padding(.vertical, MerchantInfoPageMetrics.hairlineGap)
+                        shareLine(facts).cyText(.caption).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                    if facts.state == .confirmed, !readOnly {
+                        Button("pqm.merchantinfo.join.startHosting") { workspace.open(.scan) }
+                            .buttonStyle(.cy(.secondary))
+                            .padding(.top, CYDS.Space.x3)
+                            .accessibilityIdentifier("pqm.merchantinfo.join.startHosting")
+                    }
+                }
+                .padding(CYDS.Space.x3)
             }
-            .accessibilityElement(children: .combine)
-            if facts.state == .confirmed, !readOnly {
-                Button("pqm.merchantinfo.join.startHosting") { workspace.open(.scan) }
-                    .accessibilityIdentifier("pqm.merchantinfo.join.startHosting")
-            }
-        } header: { chapter.isEmpty ? Text("pqm.merchantinfo.join.assignedNode") : Text("pqm.merchantinfo.join.assignedChapter") }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.bgElevated)
+            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        }
     }
 
+    /// MP `.fact-tail`: secondary keys, title-colour semibold values.
     private func shareLine(_ facts: MerchantInfoJoinFacts) -> Text {
+        let key = palette.textTertiary, strong = palette.textPrimary
         let rate = facts.detail["sharingRate"].display.flatMap { Double($0) }
-        var line = Text("pqm.merchantinfo.join.shareRate") + Text(verbatim: " ")
-        if let rate, rate > 0 { line = line + Text(verbatim: LocaleDisplay.percent(rate / 100, locale: locale)) }
-        else { line = line + Text("pqm.merchantinfo.join.tbdShort") }
+        var line = Text("pqm.merchantinfo.join.shareRate").foregroundStyle(key) + Text(verbatim: " ")
+        if let rate, rate > 0 { line = line + Text(verbatim: LocaleDisplay.percent(rate / 100, locale: locale)).foregroundStyle(strong).fontWeight(.semibold) }
+        else { line = line + Text("pqm.merchantinfo.join.tbdShort").foregroundStyle(strong).fontWeight(.semibold) }
         if let amount = facts.detail["sharingAmount"].display, let number = Double(amount), number > 0 {
-            line = line + Text(verbatim: " · ") + Text("pqm.merchantinfo.join.shared") + Text(verbatim: " ")
-                + Text(verbatim: LocaleDisplay.money(text: amount, locale: locale))
+            line = line + Text(verbatim: " · ").foregroundStyle(key) + Text("pqm.merchantinfo.join.shared").foregroundStyle(key) + Text(verbatim: " ")
+                + Text(verbatim: LocaleDisplay.money(text: amount, locale: locale)).foregroundStyle(strong).fontWeight(.semibold)
         }
         return line
     }
@@ -1204,38 +1264,42 @@ struct MerchantInfoMetricRow: View {
     @ViewBuilder private func play(_ facts: MerchantInfoJoinFacts) -> some View {
         let template = facts.detail["templateDetail"]
         let templateReady = (facts.detail["templateId"].integer ?? 0) > 0 || facts.detail["templateId"].text?.isEmpty == false
-        Section {
+        MerchantInfoSec("pqm.merchantinfo.play.title") {
             if template.object != nil {
                 MerchantInfoPlayCard(template: template, fallbackName: facts.detail["templateName"].text,
                                      isCreator: template["memberId"].display != nil && template["memberId"].display == facts.detail["memberId"].display)
             } else if !templateReady {
-                Text("pqm.merchantinfo.play.notConfigured").cyText(.body).foregroundStyle(.secondary)
+                // MP `.sec-empty--todo`: danger, semibold.
+                Text("pqm.merchantinfo.play.notConfigured").cyText(.caption, weight: .semibold).foregroundStyle(palette.danger)
             } else if let name = facts.detail["templateName"].text, !name.isEmpty {
-                Text(verbatim: name).cyText(.body)
+                Text(verbatim: name).cyText(.caption).foregroundStyle(palette.textTertiary)
             } else {
-                Text("pqm.merchantinfo.play.unnamedTemplate").cyText(.body).foregroundStyle(.secondary)
+                Text("pqm.merchantinfo.play.unnamedTemplate").cyText(.caption).foregroundStyle(palette.textTertiary)
             }
-        } header: { Text("pqm.merchantinfo.play.title") }
+        }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("pqm.merchantinfo.play")
     }
 
     @ViewBuilder private func topicSection(_ facts: MerchantInfoJoinFacts) -> some View {
-        Section {
+        MerchantInfoSec("pqm.merchantinfo.topic", carded: false) {
             let card = MerchantInfoTopicCard(name: facts.name, structure: nil, imageURL: facts.coverURL)
             if let id = routeTopicID, id > 0 {
                 NavigationLink { MerchantContentDocumentView(service: service, query: .chapters(topicID: id)) } label: { card }
+                    .buttonStyle(CYLiquidPressStyle())
                     .accessibilityIdentifier("pqm.merchantinfo.topicCard")
             } else { card }
-        } header: { Text("pqm.merchantinfo.topic") }
+        }
     }
 }
 
-/// MP `.game` card: template photo, name, chips, how the shop verifies, the answer (only when the server sent it),
-/// 玩家可获得, and the creator note.
+/// MP `.game` card: 160rpx template photo, 28rpx semibold name, small chips, how the shop verifies, the answer box
+/// (only when the server sent it), the 玩家可获得 strip and the creator note.
 struct MerchantInfoPlayCard: View {
     let template: MerchantContentValue
     let fallbackName: String?
     let isCreator: Bool
+    @Environment(\.cyPalette) private var palette
 
     private var verifyKey: LocalizedStringKey? {
         switch template["validationMethod"].integer {
@@ -1258,53 +1322,83 @@ struct MerchantInfoPlayCard: View {
         }
     }
 
+    private var chips: [Text] {
+        var chips: [Text] = []
+        if let players = template["players"].display, !players.isEmpty { chips.append(Text(verbatim: players)) }
+        if let minutes = template["duration"].integer, minutes > 0 { chips.append(Text("merchant.wire2.template.minutes \(minutes)")) }
+        if let difficulty = template["difficulty"].display, !difficulty.isEmpty { chips.append(Text("pqm.merchantinfo.play.difficulty \(difficulty)")) }
+        return chips
+    }
+
     var body: some View {
+        let inner = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             HStack(alignment: .top, spacing: CYDS.Space.x3) {
                 MerchantTopicRemoteImage(url: MerchantInfoFacts.firstImage(template["imgUrl"]))
-                    .frame(width: 72, height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
-                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    if let name = template["title"].text ?? fallbackName, !name.isEmpty { Text(verbatim: name).cyText(.cardTitle) }
-                    else { Text("pqm.merchantinfo.play.unnamedTemplate").cyText(.cardTitle) }
-                    HStack(spacing: CYDS.Space.x2) {
-                        if let players = template["players"].display, !players.isEmpty { Text(verbatim: players) }
-                        if let minutes = template["duration"].integer, minutes > 0 { Text("merchant.wire2.template.minutes \(minutes)") }
-                        if let difficulty = template["difficulty"].display, !difficulty.isEmpty { Text("pqm.merchantinfo.play.difficulty \(difficulty)") }
+                    .frame(width: MerchantInfoPageMetrics.playImage, height: MerchantInfoPageMetrics.playImage)
+                    .clipShape(inner)
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Group {
+                        if let name = template["title"].text ?? fallbackName, !name.isEmpty { Text(verbatim: name) }
+                        else { Text("pqm.merchantinfo.play.unnamedTemplate") }
                     }
-                    .cyText(.meta).foregroundStyle(.secondary)
-                    if let verifyKey { Text(verifyKey).cyText(.meta) }
+                    .cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(palette.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    let chips = self.chips
+                    if !chips.isEmpty {
+                        HStack(spacing: CYDS.Space.x2) {
+                            ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in MerchantInfoChip(text: chip, small: true) }
+                        }
+                    }
+                    if let verifyKey { Text(verifyKey).cyText(.caption).foregroundStyle(palette.textTertiary).fixedSize(horizontal: false, vertical: true) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let answer {
+                // MP `.game-answer`: subtle box, 24rpx placeholder label, 28rpx semibold value.
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    if let question = template["questionName"].text, !question.isEmpty { Text(verbatim: question).cyText(.meta).foregroundStyle(.secondary) }
-                    HStack(spacing: CYDS.Space.x2) {
-                        Text("pqm.merchantinfo.play.answer").cyText(.meta, weight: .medium)
-                        Text(verbatim: answer).cyText(.body, weight: .semibold).textSelection(.enabled)
+                    if let question = template["questionName"].text, !question.isEmpty {
+                        Text(verbatim: question).cyText(.caption).foregroundStyle(palette.textTertiary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                        Text("pqm.merchantinfo.play.answer").cyText(.caption).foregroundStyle(palette.textPlaceholder)
+                        Text(verbatim: answer).cyText(.bodyCompact, weight: .semibold).foregroundStyle(palette.textPrimary).textSelection(.enabled)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CYDS.Space.x3)
+                .background(palette.bgPage, in: inner)
                 .accessibilityElement(children: .combine)
             }
             let medal = template["medalName"].text ?? ""
             let xp = template["xpValue"].integer ?? 0
             if !medal.isEmpty || xp > 0 {
-                HStack(alignment: .top, spacing: CYDS.Space.x3) {
-                    Image(systemName: "rosette").cyText(.sectionTitle).foregroundStyle(CYDS.Tone.link).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                        Text("pqm.merchantinfo.play.reward").cyText(.bodyCompact, weight: .medium)
-                        HStack(spacing: CYDS.Space.x2) {
-                            if !medal.isEmpty { Text(verbatim: medal) }
-                            if xp > 0 { Text("pqm.merchantinfo.play.xp \(xp)") }
+                // MP `.reward`: card-2 strip, medal glyph, 24rpx semibold title over the medal · 探索值 line.
+                HStack(alignment: .center, spacing: MerchantInfoPageMetrics.rewardGap) {
+                    Image(systemName: "rosette").cyText(.sectionTitle).foregroundStyle(palette.textPrimary).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1 / 2) {
+                        Text("pqm.merchantinfo.play.reward").cyText(.caption, weight: .semibold).foregroundStyle(palette.textPrimary)
+                        HStack(spacing: CYDS.Space.x3) {
+                            if !medal.isEmpty { Text(verbatim: medal).foregroundStyle(palette.textSecondary) }
+                            if xp > 0 { Text("pqm.merchantinfo.play.xp \(xp)").foregroundStyle(palette.textTertiary) }
                         }
-                        .cyText(.meta).foregroundStyle(.secondary)
+                        .cyText(.caption)
                     }
+                    Spacer(minLength: 0)
                 }
+                .padding(.vertical, MerchantInfoPageMetrics.rewardGap)
+                .padding(.horizontal, CYDS.Space.x3)
+                .background(palette.bgSurfaceSubtle, in: inner)
                 .accessibilityElement(children: .combine)
             }
             if isCreator {
                 Label { Text("pqm.merchantinfo.play.creator") } icon: { Image(systemName: "sparkles").accessibilityHidden(true) }
-                    .cyText(.meta, weight: .medium)
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(palette.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(MerchantInfoPageMetrics.rewardGap)
+                    .background(palette.bgSurfaceSubtle, in: inner)
             }
         }
     }
@@ -1314,6 +1408,7 @@ struct MerchantInfoPlayCard: View {
 @MainActor struct MerchantInfoJoinPrepSections: View {
     @ObservedObject var workspace: MerchantInfoWorkspace
     let value: MerchantContentValue
+    @Environment(\.cyPalette) private var palette
 
     var body: some View {
         let facts = MerchantInfoJoinFacts(home: value, detail: workspace.joinDetail)
@@ -1323,42 +1418,66 @@ struct MerchantInfoPlayCard: View {
             let hasTemplate = !(detail["templateName"].text ?? "").isEmpty || (detail["templateId"].integer ?? 0) > 0
             let hasPerk = (detail["validationMethod"].integer ?? 0) > 0 || (detail["couponId"].integer ?? 0) > 0
             let hasImage = !(detail["picUrl"].text ?? "").isEmpty || !(detail["nodeImgUrl"].text ?? "").isEmpty
-            Section {
+            MerchantInfoSec("pqm.merchantinfo.prep.title") {
                 if let materials = template["requiredMaterials"].text, !materials.isEmpty {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                        Text("pqm.merchantinfo.prep.materials").cyText(.meta).foregroundStyle(.secondary)
-                        Text(verbatim: materials).cyText(.body).fixedSize(horizontal: false, vertical: true)
-                    }
+                    prepField("pqm.merchantinfo.prep.materials", Text(verbatim: materials))
+                    Divider().overlay(palette.borderSubtle)
                 }
-                todo(hasTemplate, done: "pqm.merchantinfo.prep.templateDone", missing: "pqm.merchantinfo.prep.templateMissing")
-                todo(hasPerk, done: "pqm.merchantinfo.prep.perkDone", missing: "pqm.merchantinfo.prep.perkMissing")
-                todo(hasImage, done: "pqm.merchantinfo.prep.imageDone", missing: "pqm.merchantinfo.prep.imageMissing")
-                Text("pqm.merchantinfo.prep.hint").cyText(.meta).foregroundStyle(.secondary)
-            } header: { Text("pqm.merchantinfo.prep.title") }
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    todo(hasTemplate, done: "pqm.merchantinfo.prep.templateDone", missing: "pqm.merchantinfo.prep.templateMissing")
+                    todo(hasPerk, done: "pqm.merchantinfo.prep.perkDone", missing: "pqm.merchantinfo.prep.perkMissing")
+                    todo(hasImage, done: "pqm.merchantinfo.prep.imageDone", missing: "pqm.merchantinfo.prep.imageMissing")
+                }
+                Divider().overlay(palette.borderSubtle)
+                Text("pqm.merchantinfo.prep.hint").cyText(.caption).foregroundStyle(palette.textTertiary).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("pqm.merchantinfo.prep")
         }
         if facts.coopOnly {
-            Section {
+            MerchantInfoSec("pqm.merchantinfo.coop.title") {
                 if let terms = facts.coopInvite["terms"].text, !terms.isEmpty {
-                    LabeledContent("pqm.merchantinfo.coop.terms") { Text(verbatim: terms) }
+                    prepField("pqm.merchantinfo.coop.terms", Text(verbatim: terms))
                 }
                 if let accepted = facts.coopInvite["handleTime"].text, !accepted.isEmpty {
-                    LabeledContent("pqm.merchantinfo.coop.accepted") { Text(verbatim: accepted) }
+                    prepField("pqm.merchantinfo.coop.accepted", Text(verbatim: accepted))
                 }
-            } header: { Text("pqm.merchantinfo.coop.title") }
+            }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("pqm.merchantinfo.coop")
         }
     }
 
-    private func todo(_ done: Bool, done doneKey: LocalizedStringKey, missing: LocalizedStringKey) -> some View {
-        Label {
-            Text(done ? doneKey : missing).foregroundStyle(done ? Color.secondary : Color.primary)
-        } icon: {
-            Image(systemName: done ? "checkmark.square.fill" : "square")
-                .foregroundStyle(done ? CYDS.Tone.link : CYColor.dangerText)
-                .accessibilityHidden(true)
+    /// MP `.prep-label` (24rpx secondary) over `.prep-text` (28rpx title colour).
+    private func prepField(_ label: LocalizedStringKey, _ text: Text) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            Text(label).cyText(.caption).foregroundStyle(palette.textTertiary)
+            text.cyText(.bodyCompact).foregroundStyle(palette.textPrimary).fixedSize(horizontal: false, vertical: true)
         }
-        .cyText(.bodyCompact)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// MP `.todo`: 36rpx box (title-colour fill + tick when done), danger text when missing, struck placeholder when done.
+    private func todo(_ done: Bool, done doneKey: LocalizedStringKey, missing: LocalizedStringKey) -> some View {
+        let box = RoundedRectangle(cornerRadius: MerchantInfoPageMetrics.todoRadius, style: .continuous)
+        return HStack(alignment: .center, spacing: CYDS.Space.x2) {
+            ZStack {
+                if done {
+                    box.fill(palette.textPrimary)
+                    Image(systemName: "checkmark").cyText(.caption, weight: .bold).imageScale(.small).foregroundStyle(palette.textInverse)
+                } else {
+                    box.strokeBorder(palette.borderStrong, lineWidth: 1)
+                }
+            }
+            .frame(width: MerchantInfoPageMetrics.todoBox, height: MerchantInfoPageMetrics.todoBox)
+            .accessibilityHidden(true)
+            Text(done ? doneKey : missing)
+                .cyText(.caption)
+                .strikethrough(done)
+                .foregroundStyle(done ? palette.textPlaceholder : palette.danger)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -1368,6 +1487,7 @@ struct MerchantInfoPlayCard: View {
     let service: any MerchantContentServing
     @ObservedObject var workspace: MerchantInfoWorkspace
     let value: MerchantContentValue
+    @Environment(\.cyPalette) private var palette
 
     var body: some View {
         if value["host"].object != nil {
@@ -1384,31 +1504,34 @@ struct MerchantInfoPlayCard: View {
         }
     }
 
+    /// MP `.bottom-bar`: opaque page-colour strip (no blur), `.rules` line (88rpx, 24rpx secondary, info glyph,
+    /// arrow while collapsed) right above the one primary.
     @ViewBuilder private func bar(primary: MerchantInfoPrimary, rulesShort: LocalizedStringKey?, rulesFull: LocalizedStringKey?) -> some View {
-        VStack(spacing: CYDS.Space.x2) {
+        VStack(spacing: 0) {
             if let rulesShort, let rulesFull {
                 Button { workspace.rulesOpen.toggle() } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                    HStack(alignment: .center, spacing: CYDS.Space.x1) {
                         Image(systemName: "info.circle").accessibilityHidden(true)
                         Text(workspace.rulesOpen ? rulesFull : rulesShort)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
-                        if !workspace.rulesOpen { Image(systemName: "chevron.right").accessibilityHidden(true) }
+                        if !workspace.rulesOpen { Image(systemName: "arrow.right").imageScale(.small).accessibilityHidden(true) }
                     }
-                    .cyText(.meta)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .cyText(.caption)
+                    .foregroundStyle(palette.textTertiary)
+                    .frame(maxWidth: .infinity, minHeight: max(CYDS.Size.touch, MerchantInfoPageMetrics.rulesHeight))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CYLiquidPressStyle())
                 .accessibilityValue(workspace.rulesOpen ? Text("pqm.merchantinfo.rules.expanded") : Text("pqm.merchantinfo.rules.collapsed"))
                 .accessibilityIdentifier("pqm.merchantinfo.rules")
             }
             primaryButton(primary)
         }
-        .padding(.horizontal, CYSpacing.pageHorizontal)
-        .padding(.vertical, CYDS.Space.x2)
-        .background(.bar)
+        .padding(.horizontal, MerchantInfoPageMetrics.pageX)
+        .padding(.top, rulesShort == nil ? CYDS.Space.x3 : 0)
+        .padding(.bottom, MerchantInfoPageMetrics.barBottom)
+        .background(palette.bgPage.ignoresSafeArea(edges: .bottom))
     }
 
     @ViewBuilder private func primaryButton(_ primary: MerchantInfoPrimary) -> some View {

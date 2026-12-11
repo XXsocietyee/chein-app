@@ -124,19 +124,9 @@ struct MerchantContentBoundary: View {
         return nil
     }
     var body: some View {
-        // R10-PC-B-N9: a system inset-grouped List (was ScrollView + LazyVStack). Each block is its own row or Section.
-        List {
-            if !model.projectPresentationIsCurrent { Text("merchant.projectWorkspace.changed") }
-            else {
-            Section { MerchantContentStatus(model: model, allowsRecovery: !readOnlyProject) }
-            if c.isCurrent, let snapshot = c.snapshot {
-                if query == .recruiting, let focusedMerchantID, snapshot.access.merchantID != focusedMerchantID {
-                    Text("merchantMarketing.stale").accessibilityIdentifier("merchant.insightNavigation.storeChanged")
-                } else { content(snapshot) }
-            } else if c.busy { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("merchant.loading")) }
-            }
+        Group {
+            if case .project = query { projectPage } else { listPage }
         }
-        .listStyle(.insetGrouped)
         .appNavigationTitle(key: "merchant.content." + query.key).navigationBarTitleDisplayMode(.inline)
         .task(id: service.scope) { await model.load() }
         .refreshable {
@@ -157,6 +147,58 @@ struct MerchantContentBoundary: View {
                 MerchantInfoBottomBar(service: service, workspace: workspace, value: projectValue)
             }
         }
+    }
+    /// R10-PC-B-N9: every non-project query is a system inset-grouped List; each block is its own row or Section.
+    private var listPage: some View {
+        List {
+            if !model.projectPresentationIsCurrent { Text("merchant.projectWorkspace.changed") }
+            else {
+            Section { MerchantContentStatus(model: model, allowsRecovery: !readOnlyProject) }
+            if c.isCurrent, let snapshot = c.snapshot {
+                if query == .recruiting, let focusedMerchantID, snapshot.access.merchantID != focusedMerchantID {
+                    Text("merchantMarketing.stale").accessibilityIdentifier("merchant.insightNavigation.storeChanged")
+                } else { content(snapshot) }
+            } else if c.busy { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("merchant.loading")) }
+            }
+        }
+        .listStyle(.insetGrouped)
+    }
+    /// vf 12-11: MP merchantinfo (project-host / project-join) is a flat `--cy-bg-page` page — hero cover under an
+    /// overlay nav bar with no title, then `.sec` blocks of white cards — so the project workspace scrolls a stack.
+    private var projectPage: some View {
+        let heroFirst = projectValue != nil
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if !model.projectPresentationIsCurrent {
+                    Text("merchant.projectWorkspace.changed")
+                        .cyText(.bodyCompact)
+                        .padding(.horizontal, MerchantInfoPageMetrics.pageX)
+                        .padding(.top, CYDS.Space.x4)
+                } else {
+                    // The hero owns the top edge; recovery / retry controls follow the page instead.
+                    if !heroFirst { projectStatus }
+                    if c.isCurrent, let snapshot = c.snapshot { content(snapshot) }
+                    else if c.busy { ProgressView().frame(maxWidth: .infinity).accessibilityLabel(Text("merchant.loading")) }
+                    if heroFirst { projectStatus }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, MerchantInfoPageMetrics.footPad)
+        }
+        .ignoresSafeArea(edges: heroFirst ? .top : [])
+        .cyDomainPageBackground()
+        .toolbarBackground(heroFirst ? .hidden : .automatic, for: .navigationBar)
+        .modifier(MerchantInfoHiddenBarTitle())
+    }
+    /// `MerchantContentStatus` outside a List: the MP grey secondary capsule for its recovery / retry buttons.
+    private var projectStatus: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            MerchantContentStatus(model: model, allowsRecovery: !readOnlyProject)
+        }
+        .buttonStyle(.cy(.secondary))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, MerchantInfoPageMetrics.pageX)
+        .padding(.top, CYDS.Space.x4)
     }
     @ViewBuilder private func content(_ s: MerchantContentSnapshot) -> some View {
         switch query {
@@ -525,76 +567,84 @@ enum MerchantContentEnumCopy {
     @Environment(\.merchantGameNodeDestination) private var gameNodeDestination
     var participantsDestination: (() -> AnyView)? = nil
     @Environment(\.locale) private var locale
+    @Environment(\.cyPalette) private var palette
     private var facts: MerchantInfoFacts { MerchantInfoFacts(value: value) }
     private var routeTopicID: Int? { topicID ?? value["topic"]["id"].integer }
+    private var financeAction: (() -> Void)? { readOnly ? nil : { workspace.open(.finance) } }
+    private var ledgerAction: (() -> Void)? { readOnly ? nil : { workspace.open(.ledger) } }
+    private var settleTitle: LocalizedStringKey? { readOnly ? nil : "pqm.merchantinfo.sales.settle" }
+    private var ledgerTitle: LocalizedStringKey? { readOnly ? nil : "pqm.merchantinfo.ledger" }
     var body: some View {
-        // R10-PC-B-N9 / N10: system Sections and rows (no custom row-link style); each NavigationLink gets the list disclosure.
         // pq-merchant 12-10: sections follow MP merchantinfo — project-host (hero → head → 关系入口 → 售卖 → 核销 → 主题 →
         // 30天供给复核 → 进度) or project-join (pages in MerchantContentParitySections.swift); drawers and the bottom bar
         // are presented by the document (MerchantInfoDrawerHost / MerchantInfoBottomBar).
-        Group {
+        // vf 12-11: MP `.sec` blocks (title outside, white `.card` / `.metric` / `.tcard` / `.pg` inside) on the flat page.
+        VStack(alignment: .leading, spacing: 0) {
         // Host and participant are independent source projections; both can be present.
         if value["host"].object != nil {
-            Section { MerchantInfoHero(imageURL: facts.coverURL, statusKey: hostStatusKey, tone: hostStatusTone) }
+            MerchantInfoHero(imageURL: facts.coverURL, statusKey: hostStatusKey, tone: hostStatusTone)
             // pp7: MP project-host order — head (name · 开放时间 · 主办 · 已售), relation entries, 售卖, 核销, 30天供给复核.
-            Section { hostHead }
+            hostHead
             if readOnly {
                 if let participantsDestination {
-                    Section {
-                        NavigationLink("merchant.content.players") { participantsDestination() }
+                    MerchantInfoSec("merchant.content.hosting") {
+                        NavigationLink { participantsDestination() } label: { MerchantInfoCardLink { Text("merchant.content.players") } }
+                            .buttonStyle(CYLiquidPressStyle())
                             .accessibilityIdentifier("merchant.project.participants.read")
-                    } header: { Text("merchant.content.hosting") }
+                    }
                 }
             } else {
                 // MP `.qa`: 俱乐部 / 商家 / 客户 / 二维码 / 更多 open the drawers; the old relation links live in 招商 / 客户.
-                Section { MerchantInfoQuickActionGrid(items: facts.hostQuickActions) { workspace.tap($0) } }
+                MerchantInfoQuickActionGrid(items: facts.hostQuickActions) { workspace.tap($0) }
             }
-            Section {
-            hostSalesRows
-            recruitRows(value["host"]["recruit"])
-            hostClubRow
-            } header: {
-                if readOnly { Text("pp7.merchantInfo.sales") }
-                else { MerchantInfoSectionHeader(title: "pp7.merchantInfo.sales", actionTitle: "pqm.merchantinfo.sales.settle", action: { workspace.open(.finance) }) }
+            // MP 售卖 `.metrics`: 已售份数 · 已招节点 · 合作俱乐部 (merchant host only).
+            MerchantInfoSec("pp7.merchantInfo.sales", actionTitle: settleTitle, action: financeAction, carded: false) {
+                MerchantInfoMetricCells(cells: salesCells)
             }
             // MP showVerify: 核销 (待核销 / 已核销) once the topic is on sale (lifecycle 3–6).
             if let lifecycle = value["topic"]["lifecycle"].integer, (3...6).contains(lifecycle) {
-                Section {
-                    hostMetric("pp7.merchantInfo.verify.pending", max(0, hostPaidCount - hostArrivedCount))
-                    hostMetric("pp7.merchantInfo.verify.done", hostArrivedCount)
-                } header: {
-                    if readOnly { Text("pp7.merchantInfo.verify") }
-                    else { MerchantInfoSectionHeader(title: "pp7.merchantInfo.verify", actionTitle: "pqm.merchantinfo.ledger", action: { workspace.open(.ledger) }) }
+                MerchantInfoSec("pp7.merchantInfo.verify", actionTitle: ledgerTitle, action: ledgerAction, carded: false) {
+                    MerchantInfoMetricCells(cells: [
+                        .init(id: "verifyPending", title: "pp7.merchantInfo.verify.pending", value: number(max(0, hostPaidCount - hostArrivedCount))),
+                        .init(id: "verifyDone", title: "pp7.merchantInfo.verify.done", value: number(hostArrivedCount)),
+                    ])
                 }
             }
-            // MP 主题 card: cover, name, structure, 打开剧情与玩法 (the existing topic guide read).
-            Section {
+            // MP 主题 `.tcard`: cover, name, structure, 打开剧情与玩法 (the existing topic guide read).
+            MerchantInfoSec("pqm.merchantinfo.topic", carded: false) {
                 let card = MerchantInfoTopicCard(name: value["topic"]["name"].text, structure: topicStructure, imageURL: facts.coverURL)
                 if let id = routeTopicID, id > 0 {
                     NavigationLink { MerchantContentDocumentView(service: service, query: .chapters(topicID: id)) } label: { card }
+                        .buttonStyle(CYLiquidPressStyle())
                         .accessibilityIdentifier("pqm.merchantinfo.topicCard")
                 } else { card }
-            } header: { Text("pqm.merchantinfo.topic") }
+            }
             if !(value["topic"]["circleThemeCode"].text ?? "").isEmpty {
-                Section {
-                    MerchantContentFields(value: value["topic"], names: ["circleReviewedAt"])
-                    Text("pp7.merchantInfo.circleReview.note").cyText(.meta).foregroundStyle(.secondary)
-                    if !readOnly, let topicID {
-                        Button("parityB.circle.pick") { workspace.open(.circle) }
-                            .accessibilityIdentifier("pqm.merchantinfo.circle.pick")
-                        Button("merchant.content.reviewCircle") { model.prepare(.reviewCircle(topicID: topicID, scope: "MERCHANT")) }
+                // MP 30天供给复核: `.sec-action` review time, `.sec-empty` note, then two secondary buttons (no card).
+                MerchantInfoSec("parityB.circle.review", trailing: value["topic"]["circleReviewedAt"].display.map { Text(verbatim: $0) }, carded: false) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        Text("pp7.merchantInfo.circleReview.note")
+                            .cyText(.caption)
+                            .foregroundStyle(palette.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !readOnly, let topicID {
+                            Button("parityB.circle.pick") { workspace.open(.circle) }
+                                .buttonStyle(.cy(.secondary))
+                                .accessibilityIdentifier("pqm.merchantinfo.circle.pick")
+                            Button("pqm.merchantinfo.circle.confirmReviewed") { model.prepare(.reviewCircle(topicID: topicID, scope: "MERCHANT")) }
+                                .buttonStyle(.cy(.secondary))
+                        }
                     }
-                } header: { Text("parityB.circle.review") }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("merchant.content.readField.circleReviewedAt")
+                }
             }
             // MP 进度 (走查 v2 R04/R16): done / current / to-do steps; each current sub-item opens its drawer.
             let steps = facts.hostSteps
             if !steps.isEmpty {
-                Section {
-                    MerchantInfoTimeline(items: steps, actionsEnabled: !readOnly) { workspace.open($0) }
-                } header: {
-                    MerchantInfoSectionHeader(title: "pqm.merchantinfo.progress",
-                                              trailing: Text(facts.kindKey) + Text(verbatim: " · ") + Text("myProject.role.host"))
-                }
+                MerchantInfoProgressCard(title: "pqm.merchantinfo.progress",
+                                         trailing: Text(facts.kindKey) + Text(verbatim: " · ") + Text("myProject.role.host"),
+                                         items: steps, actionsEnabled: !readOnly, standalone: true) { workspace.open($0) }
             }
         }
         if value["join"].object != nil {
@@ -603,36 +653,71 @@ enum MerchantContentEnumCopy {
             if value["host"].object == nil {
                 MerchantInfoJoinSections(service: service, workspace: workspace, value: value, topicID: topicID, readOnly: readOnly)
             }
-            Section {
             // R7-PC-B2-2, MP merchantinfo.js:3092-3104: 联系主办 = `coop/contact {id: hostInviteId}` → the returned chat. It goes
             // through the reviewed coop preview (`coopFlowPreviewWrite` + `coopConversationDestination`), never a raw write.
-            // pq-merchant: first in this section so it sits right under 进度, as in MP project-join.
+            // MP `.contact-host`: a 96rpx white pill right under 进度.
             if !readOnly, let inviteID = value["join"]["hostInviteId"].integer ?? value["join"]["coopInvite"]["inviteId"].integer, inviteID > 0 {
                 NavigationLink { CoopFlowRequestPreview(operation: .contact(inviteID: inviteID)) } label: {
                     Label("merchant.content.contactHost", systemImage: "message")
+                        .cyText(.bodyCompact, weight: .semibold)
+                        .foregroundStyle(palette.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: MerchantInfoPageMetrics.contactHeight)
+                        .background(palette.bgElevated, in: Capsule(style: .continuous))
+                        .contentShape(Capsule(style: .continuous))
                 }
+                .buttonStyle(CYLiquidPressStyle())
                 .accessibilityIdentifier("merchant.content.contactHost")
+                .padding(.horizontal, MerchantInfoPageMetrics.pageX)
+                .padding(.top, CYDS.Space.x3)
             }
-            MerchantContentFields(value: value["join"]["registration"], names: ["addressName", "status", "auditStatus"], registrationStatus: true)
-            if !readOnly { NavigationLink("merchant.content.registrations") { MerchantContentDocumentView(service: service, query: .registrations(filter: 0)) } }
-            // Source merchantinfo 更多 rows (这一站怎么接待 / 暂停接待) open game-node through the topic's sessions. With the MP
-            // 更多 drawer on the page they live there; a host-and-join account (no join quick actions) keeps them here.
-            if !readOnly, value["host"].object != nil, let topicID, let gameNodeDestination {
-                NavigationLink { gameNodeDestination(service, .entries(topicID: topicID, focusPause: false)) } label: { MerchantGameNodeCopy.text("merchantGameNode.title") }
+            MerchantInfoSec("merchant.content.joining") {
+                MerchantContentFields(value: value["join"]["registration"], names: ["addressName", "status", "auditStatus"], registrationStatus: true)
+                if !readOnly {
+                    NavigationLink { MerchantContentDocumentView(service: service, query: .registrations(filter: 0)) } label: {
+                        MerchantInfoCardLink { Text("merchant.content.registrations") }
+                    }
+                    .buttonStyle(CYLiquidPressStyle())
+                }
+                // Source merchantinfo 更多 rows (这一站怎么接待 / 暂停接待) open game-node through the topic's sessions. With the MP
+                // 更多 drawer on the page they live there; a host-and-join account (no join quick actions) keeps them here.
+                if !readOnly, value["host"].object != nil, let topicID, let gameNodeDestination {
+                    NavigationLink { gameNodeDestination(service, .entries(topicID: topicID, focusPause: false)) } label: {
+                        MerchantInfoCardLink { MerchantGameNodeCopy.text("merchantGameNode.title") }
+                    }
+                    .buttonStyle(CYLiquidPressStyle())
                     .accessibilityIdentifier("merchant.content.gameNode.entries")
-                NavigationLink { gameNodeDestination(service, .entries(topicID: topicID, focusPause: true)) } label: { MerchantGameNodeCopy.text("merchantGameNode.run.pause") }
+                    NavigationLink { gameNodeDestination(service, .entries(topicID: topicID, focusPause: true)) } label: {
+                        MerchantInfoCardLink { MerchantGameNodeCopy.text("merchantGameNode.run.pause") }
+                    }
+                    .buttonStyle(CYLiquidPressStyle())
                     .accessibilityIdentifier("merchant.content.gameNode.pause")
+                }
             }
-            } header: { Text("merchant.content.joining") }
             if value["host"].object == nil {
                 MerchantInfoJoinPrepSections(workspace: workspace, value: value)
             }
         }
         if value["host"].object == nil && value["join"].object == nil {
-            Section { MerchantContentFields(value: value["topic"], names: ["name", "title", "city"]) }
+            MerchantInfoSec { MerchantContentFields(value: value["topic"], names: ["name", "title", "city"]) }
             CYEmptyState(systemImage: "tray", "merchant.content.noWorkspace")
+                .padding(.horizontal, MerchantInfoPageMetrics.pageX)
+                .padding(.top, CYDS.Space.x6)
         }
         }
+    }
+    private func number(_ count: Int) -> String { LocaleDisplay.number(count, locale: locale) }
+    /// MP project-host 售卖 metrics in MP order: 已售份数, 已招节点, then 合作俱乐部 for a merchant host.
+    private var salesCells: [MerchantInfoMetricCell] {
+        var cells: [MerchantInfoMetricCell] = [
+            .init(id: "sold", title: "pp7.merchantInfo.sold", value: number(hostPaidCount)),
+            .init(id: "nodeFilled", title: "pqm.merchantinfo.sales.nodesFilled",
+                  value: number(max(0, value["host"]["recruit"]["nodeFilled"].integer ?? 0)),
+                  identifier: "merchant.content.readField.nodeFilled"),
+        ]
+        if value["host"]["ownerType"].text != "club" {
+            cells.append(.init(id: "clubs", title: "publisherPricing.partnerClub", value: number(value["host"]["clubs"].array?.count ?? 0)))
+        }
+        return cells
     }
     /// MP `topicStructure`: 城市定向 / 自由探索 · N 站.
     private var topicStructure: Text {
@@ -642,49 +727,34 @@ enum MerchantContentEnumCopy {
     }
     private var hostPaidCount: Int { value["host"]["players"]["paidCount"].integer ?? 0 }
     private var hostArrivedCount: Int { value["host"]["players"]["arrivedCount"].integer ?? 0 }
-    /// pp7 (MP project-host head): route name, its status, 开放时间 (start – end or 开放时间待定), the 主办 role and 已售 N 份.
+    /// pp7 (MP project-host `.head`): route name, 开放时间 (start – end or 开放时间待定) with the 主办 chip at the end of
+    /// the line, then 已售 N 份. The status word sits on the hero (MP `.hero-status`); the name keeps the read-field id.
     @ViewBuilder private var hostHead: some View {
         let topic = value["topic"]
         let name = (topic["name"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            // pq-merchant 12-10: the status word moved onto the hero (MP `.hero-status`); the name keeps the read-field id.
+        let chips: [Text] = hostPaidCount > 0 ? [Text("pp7.merchantInfo.soldCount \(hostPaidCount)")] : []
+        MerchantInfoHeadLayout(chips: chips) {
             Group {
                 if name.isEmpty { Text("pp7.merchantInfo.unnamedRoute") } else { Text(verbatim: name) }
             }
-            .cyText(.cardTitle)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("merchant.content.field.name"))
             .accessibilityValue(name.isEmpty ? Text("pp7.merchantInfo.unnamedRoute") : Text(verbatim: name))
             .accessibilityIdentifier("merchant.content.readField.name")
-            HStack(spacing: CYDS.Space.x2) {
-                Label {
-                    if let schedule = hostSchedule { Text(verbatim: schedule) } else { Text("pp7.merchantInfo.scheduleTBD") }
-                } icon: { Image(systemName: "calendar").accessibilityHidden(true) }
-                    .cyText(.meta)
-                    .foregroundStyle(.secondary)
-                CYStatusChip("myProject.role.host", tone: .info)
+        } meta: {
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                MerchantInfoMetaLabel(systemImage: "calendar",
+                                      text: hostSchedule.map { Text(verbatim: $0) } ?? Text("pp7.merchantInfo.scheduleTBD"))
+                Spacer(minLength: 0)
+                MerchantInfoChip(text: Text("myProject.role.host"))
             }
+            .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("merchant.project.host.head")
-            if hostPaidCount > 0 {
-                Text("pp7.merchantInfo.soldCount \(hostPaidCount)")
-                    .cyText(.meta)
-                    .foregroundStyle(.secondary)
-            }
         }
     }
-    /// MP project-host 售卖 metrics in MP order: 已售份数, 已招节点 (`recruitRows`), then 合作俱乐部 for a merchant host.
-    @ViewBuilder private var hostSalesRows: some View {
-        hostMetric("pp7.merchantInfo.sold", hostPaidCount)
-    }
-    @ViewBuilder private var hostClubRow: some View {
-        if value["host"]["ownerType"].text != "club" {
-            hostMetric("publisherPricing.partnerClub", value["host"]["clubs"].array?.count ?? 0)
-        }
-    }
-    private func hostMetric(_ title: LocalizedStringKey, _ count: Int) -> some View {
-        LabeledContent(title) { Text(verbatim: LocaleDisplay.number(count, locale: locale)).monospacedDigit() }
-    }
+    private var hostPaidCount: Int { value["host"]["players"]["paidCount"].integer ?? 0 }
+    private var hostArrivedCount: Int { value["host"]["players"]["arrivedCount"].integer ?? 0 }
     /// MP formatShortDate over topic startDate / endDate; nil when either is missing.
     private var hostSchedule: String? {
         guard let start = Self.chinaDay(value["topic"]["startDate"].text), let end = Self.chinaDay(value["topic"]["endDate"].text) else { return nil }
@@ -724,27 +794,6 @@ enum MerchantContentEnumCopy {
         case "pp7.merchantInfo.status.pending", "pp7.merchantInfo.status.lifecycle7", "pp7.merchantInfo.status.unknown": return .warning
         case "pp7.merchantInfo.status.lifecycle3", "pp7.merchantInfo.status.lifecycle4": return .success
         default: return .neutral
-        }
-    }
-    /// R7-PC-B2-5 (MP pages/topic/components/project-host/index.wxml:18, 64; merchantinfo.js:2516-2545): 已招满 filled/total
-    /// with a system progress bar, and 待审 only when something waits.
-    @ViewBuilder private func recruitRows(_ recruit: MerchantContentValue) -> some View {
-        let filled = recruit["nodeFilled"].integer ?? 0
-        if let total = recruit["nodeTotal"].integer, total > 0 {
-            LabeledContent("merchant.content.recruitFilled") {
-                Text(verbatim: String(filled) + "/" + String(total)).monospacedDigit()
-                    .accessibilityLabel(Text("a11y.value.ofTotal \(filled) \(total)"))
-            }
-            .accessibilityIdentifier("merchant.content.readField.nodeFilled")
-            ProgressView(value: Double(min(max(filled, 0), total)), total: Double(total))
-                .accessibilityLabel(Text("merchant.content.recruitFilled"))
-        } else if recruit["nodeFilled"].integer != nil {
-            LabeledContent("merchant.content.recruitFilled") { Text(verbatim: String(filled)).monospacedDigit() }
-                .accessibilityIdentifier("merchant.content.readField.nodeFilled")
-        }
-        if let pending = recruit["pendingCount"].integer, pending > 0 {
-            LabeledContent("merchant.content.recruitPending") { Text(verbatim: String(pending)).monospacedDigit() }
-                .accessibilityIdentifier("merchant.content.readField.pendingCount")
         }
     }
 }

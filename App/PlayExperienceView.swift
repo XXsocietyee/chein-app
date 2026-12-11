@@ -3165,7 +3165,7 @@ private struct PlayNightHintOverlay: ViewModifier {
         content
             .overlay(alignment: .top) {
                 if shown {
-                    // vf 12-11 (MP index.wxss:106-109 `.nighthint`): caption on the elevated #181818 pill with the strong
+                    // vf 12-11 (MP index.wxss:106-109 `.nighthint`): caption on the elevated play pill (white 24/255) with the strong
                     // hairline, 8 / 16 pt padding, up to 300 pt wide, 380 pt from the top (under the fly score).
                     Text("playx.nightHint")
                         .cyText(.caption)
@@ -3263,7 +3263,7 @@ private struct PlayCouponToastOverlay: ViewModifier {
                         openWallet = true
                     } label: {
                         // vf 12-11 (MP index.wxml:158-162, wxss:218-220, 258, 2255): the 券 mark, 已放入卡券包 over the
-                        // dim detail line, an accent arrow; #1A1A1A card, accent-soft hairline, 16 pt radius, deep shadow.
+                        // dim detail line, an accent arrow; narrative-surface card (white 26/255), accent-soft hairline, 16 pt radius, deep shadow.
                         HStack(spacing: PlayExperienceMP.rpx(24)) {
                             Text("playx.coupon.mark")
                                 .cyText(.bodyCompact, weight: .heavy)
@@ -3421,11 +3421,11 @@ fileprivate enum PlayExperienceMP {
         return (w > 0 ? w : 375) / 750 } }
     /// MP index.wxss:28 inside `.play`: `--cy-color-bg-glass` = `--cy-color-play-surface` rgba(10,10,10,.92).
     static let playGlass = Color(white: 10.0 / 255).opacity(0.92)
-    /// MP `--cy-color-play-elevated` #181818 (`--cy-color-bg-elevated` inside `.play`).
+    /// MP `--cy-color-play-elevated`, white 24/255 (`--cy-color-bg-elevated` inside `.play`).
     static let playElevated = Color(white: 24.0 / 255)
-    /// MP `--play-narr-surface` #1A1A1A.
+    /// MP `--play-narr-surface`, white 26/255.
     static let narrSurface = Color(white: 26.0 / 255)
-    /// MP `--play-narr-text-dim` #999999.
+    /// MP `--play-narr-text-dim`, white 153/255.
     static let narrTextDim = Color(white: 153.0 / 255)
     /// MP `--cy-color-border-subtle` rgba(255,255,255,.08) / `--cy-color-border-strong` .16 / `--cy-color-play-accent-soft` .14.
     static let borderSubtle = Color.white.opacity(0.08)
