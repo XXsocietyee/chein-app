@@ -195,21 +195,26 @@ import SwiftUI
             }
     }
     /// MP roles `row` + `row-pick` + slide-arrow: title left, the pick (or 未选择) right.
+    /// vf 12-11 (MP roles wxss:21-24, 39-41): 26 rpx above and below, 20 rpx gaps; title body 28 rpx in the title colour;
+    /// the pick label 24 rpx and the 28 rpx arrow in `--cy-text-secondary` (= text tertiary), 8 rpx apart.
     private func pickRow(_ title: Text, value: String?, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: CYSpacing.sm) {
-                title.foregroundStyle(CYDS.Tone.text)
-                Spacer(minLength: CYSpacing.sm)
-                Group {
-                    if let value { Text(verbatim: value) } else { Text("club.rolePicker.unselected") }
+            HStack(spacing: ClubMP.rpx(20)) {
+                title.cyText(.body).foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: 0)
+                HStack(spacing: CYDS.Space.x1) {
+                    Group {
+                        if let value { Text(verbatim: value) } else { Text("club.rolePicker.unselected") }
+                    }
+                    .cyText(.meta)
+                    .multilineTextAlignment(.trailing)
+                    Image(systemName: "chevron.right")
+                        .cyText(.caption, weight: .semibold)
+                        .accessibilityHidden(true)
                 }
-                .foregroundStyle(CYDS.Tone.text2)
-                .multilineTextAlignment(.trailing)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+                .foregroundStyle(CYDS.Tone.text3)
             }
+            .padding(.vertical, ClubMP.rpx(26))
             .frame(minHeight: CYSpacing.minTouchTarget)
             .contentShape(Rectangle())
         }
