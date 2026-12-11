@@ -12,10 +12,12 @@ struct SquareXcxPostCard: View {
     @ScaledMetric(relativeTo: .headline) private var verifiedSize: CGFloat = 12
     @Environment(\.locale) private var locale
     /// MP post-card: 44 pt head avatar on text/image posts, 40 pt on compact (roam/template) posts.
-    @ScaledMetric(relativeTo: .headline) private var avatarSide: CGFloat = 44
+    /// vf 12-11 (MP components/cy/post-card wxss `--pc-avatar`): 72 rpx today on every kind.
+    @ScaledMetric(relativeTo: .headline) private var avatarSide: CGFloat = SquarePostsMP.rpx(72)
     private var facts: SquarePostCardFacts { SquarePostCardFacts(post) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        // vf 12-11 (MP `.post-card { --pc-gap: --cy-space-2 }`): blocks 16 rpx apart.
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             if let repostedByName = post.repostedByName {
                 Text("club.community.repostedBy \(repostedByName.isEmpty ? appLocalized("square.xcx.defaultName", locale: locale) : repostedByName)")
                     .font(.caption).foregroundStyle(.secondary)
@@ -29,7 +31,9 @@ struct SquareXcxPostCard: View {
                     .accessibilityIdentifier("square.card.lifecycle")
             }
             if !(post.contents ?? "").isEmpty || post.linkText != nil {
+                // MP `.post-card__text`: 28 rpx primary.
                 Text(verbatim: (post.contents ?? "") + (post.linkText ?? "")).lineLimit(6)
+                    .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)
                 if facts.bodyExpandable { Text("square.xcx.expand").font(.caption).foregroundStyle(.tint) }
             }
             stravaSection
@@ -45,12 +49,13 @@ struct SquareXcxPostCard: View {
     }
     /// Name line carries the nickname, verified mark, level and both badges. The next line is `club · time`.
     private var head: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: CYDS.Space.x3) {
             SquareAuthorAvatar(source: post.avatar, size: headAvatarSide)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    if let name = post.nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { Text(verbatim: name).font(.headline) }
-                    else { Text("square.xcx.defaultName").font(.headline) }
+                    // MP `.post-card__nick`: 28 rpx semibold primary.
+                    if let name = post.nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { Text(verbatim: name).cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYDS.Tone.text) }
+                    else { Text("square.xcx.defaultName").cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYDS.Tone.text) }
                     if post.verified {
                         MPAsset.FeatureIcon.iconRz.resizable().scaledToFit().frame(width: verifiedSize, height: verifiedSize)
                             .accessibilityLabel(Text("square.verified"))
@@ -60,20 +65,21 @@ struct SquareXcxPostCard: View {
                     if let notice = post.noticeBadge { Text(verbatim: notice).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
                 }
                 if post.clubName != nil || !post.createTime.isEmpty {
+                    // MP `.post-card__meta`: 24 rpx tertiary.
                     HStack(spacing: 0) {
-                        if let club = post.clubName { Text(verbatim: club).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
-                        if post.clubName != nil && !post.createTime.isEmpty { Text(verbatim: " · ").font(.caption).foregroundStyle(.secondary) }
+                        if let club = post.clubName { Text(verbatim: club).lineLimit(1) }
+                        if post.clubName != nil && !post.createTime.isEmpty { Text(verbatim: " · ") }
                         if !post.createTime.isEmpty {
-                            SquareXcxRelativeTime(createTime: post.createTime, now: now).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            SquareXcxRelativeTime(createTime: post.createTime, now: now).lineLimit(1)
                         }
                     }
+                    .cyText(.meta).foregroundStyle(CYDS.Tone.text3)
                 }
             }
         }
     }
     private var headAvatarSide: CGFloat {
-        let base: CGFloat = facts.isCompletionShare || facts.hasPlayCover ? avatarSide * 40 / 44 : avatarSide
-        return min(base, 64)
+        min(avatarSide, 64)
     }
     @ViewBuilder private var playCard: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -136,7 +142,7 @@ struct SquareXcxPostCard: View {
     private var counters: some View {
         HStack(spacing: 24) {
             Label { Text(verbatim: SquareCountDisplay.listText(post.likeCount)) } icon: { Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart") }
-                .foregroundStyle(post.isLiked == 1 ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                .foregroundStyle(post.isLiked == 1 ? AnyShapeStyle(CYDS.Tone.danger) : AnyShapeStyle(CYDS.Tone.text2))
                 .accessibilityLabel(Text(verbatim: SquareListCountSpeech.like(liked: post.isLiked == 1, count: post.likeCount)))
             Label { Text(verbatim: SquareCountDisplay.listText(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
                 .accessibilityLabel(Text(verbatim: SquareListCountSpeech.comment(count: post.commentCount)))
@@ -150,7 +156,9 @@ struct SquareXcxPostCard: View {
                 .accessibilityValue(Text(verbatim: post.nickname ?? "")) // a11y-dt: names whose post, so the feed's share buttons differ
                 .accessibilityIdentifier("square.card.share")
             }
-        }.font(.caption).monospacedDigit().foregroundStyle(.secondary)
+        }
+        // MP `.post-card__action-text`: 24 rpx, `--cy-color-text-secondary`.
+        .cyText(.meta).monospacedDigit().foregroundStyle(CYDS.Tone.text2)
     }
 }
 
