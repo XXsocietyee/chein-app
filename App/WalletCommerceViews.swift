@@ -261,12 +261,15 @@ enum WalletPayoutCapability {
                     }
                 }
                 .frame(maxWidth: .infinity)
+                // vf 12-11 (MP .ae-hero padding-top space-8 + .ae-card padding space-4): the balance sits 128 rpx under the title.
+                .padding(.top, VFTP.rpx(96))
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("wallet.earnings.overview")
             }
             if balanceShown { quickActions }
             // MP scene-asset-earnings: the 还没有收益 empty (去发布路线) sits under the action row, not inside the hero.
-            if showsZeroBalanceOnly { CYGroupedCard { WalletEarningsEmptyNote() } }
+            // vf 12-11 (MP cy-empty fill): the empty state lies on the page, not in a card.
+            if showsZeroBalanceOnly { WalletEarningsEmptyNote() }
             if !showsZeroBalanceOnly {
                 if visibility.income { monthIncomeSection }
                 if visibility.assets { assetsSection }
@@ -314,12 +317,17 @@ enum WalletPayoutCapability {
                 }
                 WalletQuickAction(title: appLocalized("wallet.more", locale: locale), icon: "ellipsis", id: "wallet.more.open") { showsMore = true }
             }.frame(maxWidth: .infinity)
+            // vf 12-11 (MP .ae-actions margin-top space-6, .ae-hero padding-bottom space-8): 64 rpx above the circles,
+            // 96 rpx below them before 本月收入明细 (the scroll adds 48 rpx on each side).
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, CYDS.Space.x6)
         }
     }
     private var quickActionLayout: AnyLayout {
+        // vf 12-11 (MP .ae-actions): the circles sit centred, 60 rpx apart (not spread across the width).
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: VFTP.rpx(60)))
     }
     private var quickItems: [WalletQuickAction] {
         var out: [WalletQuickAction] = []
@@ -357,42 +365,61 @@ enum WalletPayoutCapability {
     }
     /// 本月收入明细: this month's income rows, or the empty card. "All" opens the full income detail.
     private var monthIncomeSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            WalletGroupHeading(Text("wallet.monthIncome.title")) {
+        // vf 12-11 (MP earnings-overview .eo-sec / .eo-card): section-title 700 heading with the tertiary
+        // 「{月} 全部 ›」 link, then one surface card (radius-xl, 32 rpx sides) of hairline-separated rows.
+        VStack(alignment: .leading, spacing: 0) {
+            WalletEarningsVFHeading(title: Text("wallet.monthIncome.title")) {
                 NavigationLink { incomeDestination } label: {
-                    Text(verbatim: monthTitle + " ") + Text("wallet.all")
-                }.buttonStyle(.cy(.link)).accessibilityIdentifier("wallet.month.all")
+                    HStack(spacing: 0) {
+                        Text(verbatim: monthTitle + " ") + Text("wallet.all")
+                        Image(systemName: "chevron.forward").imageScale(.small).accessibilityHidden(true)
+                    }
+                    .cyText(.label)
+                    .foregroundStyle(CYColor.textTertiary)
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+                }.buttonStyle(.cyPressable).accessibilityIdentifier("wallet.month.all")
             }
-            CYGroupedCard {
+            VStack(alignment: .leading, spacing: 0) {
             if monthModel.pager.hasLoadedPage, monthModel.pager.loadedScope == reader.scope {
                 if monthRows.isEmpty {
-                    CYEmptyState(systemImage: "chart.line.uptrend.xyaxis", "wallet.monthIncome.empty")
+                    // MP .eo-none 这个月还没有收入: one centred tertiary line, 72 rpx above and below.
+                    WalletEarningsVFNone(text: Text("wallet.monthIncome.empty"))
                         .accessibilityIdentifier("wallet.month.empty")
                 } else {
-                    // Liquid Dark: rows are separated by spacing, never a divider inside the card.
-                    VStack(spacing: 8) {
-                        ForEach(monthRows.prefix(3)) { row in
+                    // MP .eo-row: 48 rpx vertical padding, a 1 rpx --cy-color-border-subtle line between rows.
+                    VStack(spacing: 0) {
+                        ForEach(Array(monthRows.prefix(3).enumerated()), id: \.element.id) { index, row in
                             // pp8 (MP earnings-overview eo-row): source icon, title, then 「来源 · 日期」, amount right.
                             let source = WalletEarningsMonthSource(row)
-                            HStack(alignment: .center, spacing: 12) {
+                            if index > 0 { Divider().overlay(CYColor.borderSubtle) }
+                            HStack(alignment: .center, spacing: VFTP.rpx(28)) {
                                 Image(systemName: source.icon)
                                     .font(.body.weight(.medium))
-                                    .frame(width: CYDS.Liquid.rowIcon, height: CYDS.Liquid.rowIcon)
-                                    .background(CYDS.Liquid.iconCircle, in: Circle())
+                                    .foregroundStyle(CYColor.textPrimary)
+                                    .frame(width: VFTP.rpx(80), height: VFTP.rpx(80))
+                                    .background(CYColor.actionSecondary, in: Circle())
                                     .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                                     Text(verbatim: row.changeReason ?? appLocalized(String.LocalizationValue(stringLiteral: source.titleKey), locale: locale))
+                                        .cyText(.body).foregroundStyle(CYColor.textPrimary)
                                         .fixedSize(horizontal: false, vertical: true)
-                                    HStack(spacing: 6) {
+                                    HStack(spacing: CYDS.Space.x2) {
+                                        // MP .eo-row__tag: 2 × 14 rpx padding, 10 rpx radius, secondary action fill.
                                         Text(LocalizedStringKey(source.titleKey))
+                                            .padding(.horizontal, VFTP.rpx(14))
+                                            .padding(.vertical, VFTP.rpx(2))
+                                            .background(CYColor.actionSecondary, in: RoundedRectangle(cornerRadius: VFTP.rpx(10), style: .continuous))
                                         if let day = WalletIncomeDay.make(row.createTime) { WalletIncomeDayText(day: day) }
                                     }
-                                    .font(.subheadline).foregroundStyle(.secondary)
+                                    .cyText(.caption).foregroundStyle(CYColor.textTertiary)
                                 }
                                 Spacer(minLength: 8)
                                 Text(verbatim: format.signed(row, points: false, income: true) + " " + (row.currency.flatMap { WalletCurrencySymbol.symbol($0, locale: format.locale) } ?? ""))
-                                    .monospacedDigit().privacySensitive()
-                            }.padding(.vertical, 8)
+                                    .cyText(.body, weight: .semibold, monospacedDigit: true)
+                                    .foregroundStyle(CYColor.successText)
+                                    .privacySensitive()
+                            }.padding(.vertical, CYDS.Space.x6)
                                 .accessibilityElement(children: .combine)
                         }
                     }.accessibilityIdentifier("wallet.month.rows")
@@ -400,14 +427,17 @@ enum WalletPayoutCapability {
             } else if monthModel.pager.isLoading {
                 CYSkeleton(variant: .row, label: "wallet.monthIncome.loading")  // P42
             } else if monthModel.pager.failed {
-                // MP earnings-overview eo-none: 没加载出来，点这里重试 (retryMonth).
-                Button("wallet.monthIncome.retry") { monthModel.reset(); Task { await loadMonth() } }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                // MP earnings-overview eo-none: 没加载出来，点这里重试 (retryMonth) — the same tertiary line, tappable.
+                Button { monthModel.reset(); Task { await loadMonth() } } label: {
+                    WalletEarningsVFNone(text: Text("wallet.monthIncome.retry"))
+                }
+                    .buttonStyle(.cyPressable)
                     .accessibilityIdentifier("wallet.monthIncome.retry")
             } else {
                 Text(verbatim: WalletIncomeDetailPageModel.unknownMoney).foregroundStyle(.secondary).frame(maxWidth: .infinity)
             }
             }
+            .modifier(WalletEarningsVFCard())
         }
     }
     /// 我的资产: icon rows with trailing amounts. Known rows open the existing assets screen.
@@ -415,21 +445,25 @@ enum WalletPayoutCapability {
     /// amountsKnown false draws 可提现 / 待结算 as 金额待确认, never an em dash and never 0.
     private var assetsSection: some View {
         let phase = WalletFundsStageClassifier.phase(WalletFundsStageClassifier.input(reader: reader, funds: funds))
-        return VStack(alignment: .leading, spacing: 8) {
-            WalletGroupHeading(Text("wallet.assets"))
-            CYGroupedCard {
+        // vf 12-11 (MP .eo-sec--gap): 96 rpx above 我的资产 (the scroll gives 48 rpx), then the same heading and card.
+        return VStack(alignment: .leading, spacing: 0) {
+            WalletEarningsVFHeading(title: Text("wallet.assets")) { EmptyView() }
+            VStack(alignment: .leading, spacing: 0) {
             if phase == .unknown {
-                VStack(spacing: 8) {
+                VStack(spacing: 0) {
                     assetRow("creditcard", "wallet.assets.withdrawableLabel", nil)
+                    Divider().overlay(CYColor.borderSubtle)
                     assetRow("clock.arrow.circlepath", "wallet.pendingSettlement", nil)
                 }
                 .accessibilityIdentifier("wallet.assets.unknown")
             } else if WalletFundsStageClassifier.showsAmounts(phase), let stages = funds.value {
             NavigationLink { WalletAssetsView(reader: reader) } label: {
-                VStack(spacing: 8) {
+                VStack(spacing: 0) {
                     assetRow("creditcard", "wallet.assets.withdrawableLabel", assetAmount(stages.withdrawable, stages.currency))
+                    Divider().overlay(CYColor.borderSubtle)
                     assetRow("clock.arrow.circlepath", "wallet.pendingSettlement", pendingAmountText(stages))
                     if stages.disputed.value > 0 {
+                        Divider().overlay(CYColor.borderSubtle)
                         assetRow("exclamationmark.bubble", "wallet.disputed", assetAmount(stages.disputed, stages.currency))
                     }
                 }
@@ -439,14 +473,18 @@ enum WalletPayoutCapability {
             .accessibilityIdentifier("wallet.assets.open")
             } else if phase == .failed {
                 // MP earnings-overview assets error is the same tappable line as the month row.
-                Button("wallet.monthIncome.retry") { Task { await loadFunds() } }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                Button { Task { await loadFunds() } } label: {
+                    WalletEarningsVFNone(text: Text("wallet.monthIncome.retry"))
+                }
+                    .buttonStyle(.cyPressable)
                     .accessibilityIdentifier("wallet.assets.retry")
             } else {
                 WalletFundsStagesInline(reader: reader, funds: funds) { Task { await loadFunds() } }
             }
             }
+            .modifier(WalletEarningsVFCard())
         }
+        .padding(.top, CYDS.Space.x6)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("wallet.earnings.stages.home")
     }
@@ -466,17 +504,27 @@ enum WalletPayoutCapability {
         return assetAmount(WalletAmount(total), stages.currency)
     }
     private func assetRow(_ icon: String, _ title: LocalizedStringKey, _ value: String?) -> some View {
+        // vf 12-11 (MP .eo-row--asset): 44 rpx vertical padding, 80 rpx icon circle, body label, 600 tabular amount.
         LabeledContent {
             // MP earnings-overview/index.wxml:25 item.unknown paints 金额待确认, not — and not 0.
             Group {
                 if let value { Text(verbatim: value) }
                 else { Text("wallet.assets.amountUnconfirmed") }
             }
-            .monospacedDigit().privacySensitive()
+            .cyText(.body, weight: .semibold, monospacedDigit: true).privacySensitive()
+            .foregroundStyle(CYColor.textPrimary)
         } label: {
-            Label(title, systemImage: icon)
+            HStack(spacing: VFTP.rpx(28)) {
+                Image(systemName: icon)
+                    .font(.body.weight(.medium))
+                    .frame(width: VFTP.rpx(80), height: VFTP.rpx(80))
+                    .background(CYColor.actionSecondary, in: Circle())
+                    .accessibilityHidden(true)
+                Text(title).cyText(.body)
+            }
+            .foregroundStyle(CYColor.textPrimary)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, VFTP.rpx(44))
     }
     /// 更多: the navigation rows that are not quick actions (destinations and gates unchanged).
     /// pp8 (MP scene-asset-earnings 更多 cy-sheet, index.wxml:28-39): the menu has no title; rows in MP order
@@ -756,14 +804,16 @@ extension EnvironmentValues {
                             CYGroupedCard { ForEach(group.rows) { row in ledgerRowButton(row) } }
                         }
                     }
-                } else {
-                    ForEach(WalletIncomeDay.group(filtered)) { group in
-                        VStack(alignment: .leading, spacing: 8) {
-                            WalletGroupHeading(Text(verbatim: group.headerText(isEnglish: locale.language.languageCode?.identifier == "en")))
-                                .accessibilityIdentifier("wallet.ledger.dateGroup.\(group.id)")
-                            CYGroupedCard { ForEach(group.rows) { row in ledgerRowButton(row) } }
-                        }
+                } else if !filtered.isEmpty {
+                    // vf 12-11 (MP scene-asset-income-detail .id-list): one flat card — 16 rpx padding, radius-lg,
+                    // the surface-strong fill, rows 8 rpx apart — and each row carries its own date (no day headings).
+                    VStack(spacing: CYDS.Space.x1) {
+                        ForEach(filtered) { row in ledgerRowButton(row) }
                     }
+                    .padding(CYDS.Space.x2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(CYColor.bgSurfaceStrong, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .accessibilityIdentifier("wallet.ledger.incomeList")
                 }
                 // FIN-18-8: 已经到底了 only once the list was paged (more than one page of 20), as MP `paged`.
                 if points && filtered.count > Self.pointsPageSize && !hasLocalMore && !model.pager.hasMore && !model.pager.isLoading && !model.pager.failed {
@@ -807,7 +857,8 @@ extension EnvironmentValues {
                 guard historyWaitsForZoom, !historyArrived else { return }
                 withAnimation(CYMotion.enter.delay(CYMotion.Delay.afterEnter)) { historyArrived = true }
             }
-            .appNavigationTitle(key: income ? "wallet.income" : points ? "wallet.pointsLedger" : "wallet.balanceLedger").navigationBarTitleDisplayMode(.inline)
+            // vf 12-11: embedded in 收益明细 the host's large title stands (automatic); standalone ledgers stay inline.
+            .appNavigationTitle(key: income ? "wallet.income" : points ? "wallet.pointsLedger" : "wallet.balanceLedger").navigationBarTitleDisplayMode(embedded ? .automatic : .inline)
             .cyHideTabBar()
             .task(id: reader.scope) { model.reset(); await model.load(reader, kind: kind) }
             .onDisappear { if incomeDetail == nil { model.cancel() } }
@@ -897,8 +948,14 @@ extension EnvironmentValues {
             HStack {
                 ledgerRow(row)
                 Spacer()
-                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                // vf 12-11 (MP .id-item): income rows have no chevron.
+                if !income {
+                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
             }
+            // vf 12-11 (MP .id-item): 152 rpx rows, 24 rpx sides.
+            .padding(.horizontal, income ? CYDS.Space.x3 : 0)
+            .frame(minHeight: income ? VFTP.rpx(152) : nil)
             .contentShape(Rectangle())
         }
         .foregroundStyle(.primary)
@@ -909,28 +966,47 @@ extension EnvironmentValues {
     @ViewBuilder private func ledgerRow(_ row: WalletLedgerRow) -> some View {
         let direction = income ? row.incomeDirection : row.assetDirection
         let stacked = dynamicTypeSize.isAccessibilitySize
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        // vf 12-11 (MP .id-item): income rows centre the 80 rpx badge, 32 rpx before the text.
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: income ? .center : .firstTextBaseline, spacing: income ? CYDS.Space.x4 : 12))
         let pointsChange = points ? pointsDelta(row) : nil
         let isIn = points ? (pointsChange ?? 0) >= 0 : direction.rawValue == "income"
+        // MP .id-item-amount--in / --out: income green, expense red, an unknown direction stays the neutral text.
+        let incomeTint: Color = direction == .income ? CYColor.successText : (direction == .expense ? CYColor.dangerText : CYColor.textPrimary)
         let painted = layout {
             if !stacked {
+                if income {
+                    incomeBadge(row)
+                } else {
                 Image(systemName: isIn ? "arrow.down.left.circle.fill" : "arrow.up.right.circle.fill")
                     .font(.title2)
                     .foregroundStyle(isIn ? CYColor.successText : Color.secondary)
                     .accessibilityHidden(true)
+                }
             }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: income ? CYDS.Space.x2 : 4) {
                 HStack(spacing: 6) {
-                    if income, let badge = WalletReadFailurePresentation.incomeSourceBadge(for: row) {
+                    if income, stacked, let badge = WalletReadFailurePresentation.incomeSourceBadge(for: row) {
                         Text(LocalizedStringKey(badge))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("wallet.income.badge.\(row.id)")
                     }
                     Text(verbatim: points ? pointsReason(row) : (row.changeReason ?? appLocalized("wallet.entry", locale: locale)))
+                        // MP .id-item-title: body 600, primary.
+                        .fontWeight(income ? .semibold : nil)
                 }
-                if income { Text(LocalizedStringKey(row.incomeEventKey)).font(.subheadline).foregroundStyle(.secondary) }
-                if income, let day = WalletIncomeDay.make(row.createTime) { WalletIncomeDayText(day: day).font(.footnote).foregroundStyle(.secondary) }
+                if income {
+                    // MP .id-item-meta: 「日期 · 收入 / 支出」 in the label size, 500, --cy-text-secondary.
+                    HStack(spacing: CYDS.Space.x2) {
+                        if let day = WalletIncomeDay.make(row.createTime) { WalletIncomeDayText(day: day) } else { Text(verbatim: "—") }
+                        Circle().fill(CYColor.bgSurfaceSubtle).frame(width: VFTP.rpx(4), height: VFTP.rpx(4)).accessibilityHidden(true)
+                        if direction == .unknown { Text(verbatim: "—") }
+                        else { Text(LocalizedStringKey("wallet.direction." + direction.rawValue)) }
+                    }
+                    .cyText(.label, weight: .medium)
+                    .foregroundStyle(CYColor.textTertiary)
+                }
                 else if let date = row.createTime {
                     // FIN-18-6: MP rows.js shortTimeText (10月27日 10:30); the month is already the group title.
                     Text(verbatim: points ? WalletPointsShortTime.text(date, locale: locale) : LocaleDisplay.civil(date, locale: locale))
@@ -955,10 +1031,11 @@ extension EnvironmentValues {
                         }
                     }
                 }
-                .font(.body.weight(.medium)).monospacedDigit()
+                .font(.body.weight(income ? .semibold : .medium)).monospacedDigit()
                 // FIN-18-8: MP `.is-income` uses the brand colour on 积分明细 (the system accent).
-                .foregroundStyle(isIn ? (points ? CYColor.brand : Color.green) : Color.primary)
-                if !points, let balance = row.afterBalance {
+                .foregroundStyle(income ? incomeTint : (isIn ? (points ? CYColor.brand : Color.green) : Color.primary))
+                // vf 12-11 (MP .id-item-right): the income row shows the amount only, no running balance.
+                if !points, !income, let balance = row.afterBalance {
                     Text(verbatim: format.symbolMoney(WalletNumberLocalization.money(balance.text, locale: locale), currency: row.currency) ?? format.amount(balance, currency: row.currency)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                 }
                 // rows.js afterText is "余额 N" only when afterPoints is a number. A missing balance is omitted, not — and not 金额待确认.
@@ -977,6 +1054,23 @@ extension EnvironmentValues {
         } else {
             painted.accessibilityValue(Text(LocalizedStringKey("wallet.direction." + direction.rawValue)))
         }
+    }
+    /// vf 12-11 (MP .id-item-badge): 80 rpx --cy-bg-elevated circle with one body-700 character — 创 (creation),
+    /// 品 (brand), else the reason's first character, else ¥ (scene-asset-income-detail/index.js badgeText).
+    private func incomeBadge(_ row: WalletLedgerRow) -> some View {
+        let key = WalletReadFailurePresentation.incomeSourceBadge(for: row)
+        let reason = row.changeReason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let yen = (WalletCurrencySymbol.symbol("CNY", locale: locale)?.last).map { String($0) } ?? "" // ¥ (CN¥ in some locales)
+        let word = key.map { appLocalized(String.LocalizationValue(stringLiteral: $0), locale: locale) } ?? (reason.isEmpty ? yen : reason)
+        return Text(verbatim: word.first.map { String($0) } ?? yen)
+            .cyText(.body, weight: .bold)
+            .foregroundStyle(CYColor.textPrimary)
+            .frame(width: VFTP.rpx(80), height: VFTP.rpx(80))
+            .background(CYColor.bgElevated, in: Circle())
+            .accessibilityLabel(Text(verbatim: word))
+            // Only 创 / 品 carry meaning beyond the title; a reason's first character would repeat it.
+            .accessibilityHidden(key == nil)
+            .accessibilityIdentifier("wallet.income.badge.\(row.id)")
     }
     /// rows.js normalizeRow: changeType 2 is a spend of the absolute value; otherwise the number itself, truncated.
     private func pointsDelta(_ row: WalletLedgerRow) -> Int? {
@@ -1078,7 +1172,8 @@ enum WalletIncomeSegment: Hashable {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .walletLiquidCanvas() // merchant chrome (MP theme=merchant) keeps its light page
-        .appNavigationTitle("wallet.income").navigationBarTitleDisplayMode(.inline).themeDomain(merchantView ? .merchant : .player).cyHideTabBar()
+        // vf 12-11 (MP income-detail cy-page-title 收益明细): the large left page title, not a small bar title.
+        .cyLargePageTitle("wallet.income").themeDomain(merchantView ? .merchant : .player).cyHideTabBar()
             .onChange(of: scenePhase) { _, phase in
                 guard financeAccess != nil else { return }
                 if phase != .active { hold.background() } else { hold.foreground() }
@@ -1607,7 +1702,8 @@ private struct WalletQuickAction: View {
     var isPrimary = false
     var destination: (() -> AnyView)?
     var action: (() -> Void)?
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = CYDS.Liquid.buttonHeight
+    /// vf 12-11 (MP .ae-action__ic): 112 rpx circles.
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = VFTP.rpx(112)
     init(title: LocalizedStringKey, icon: String, id: String, destination: @escaping () -> AnyView) {
         self.title = title; self.icon = icon; self.id = id; self.destination = destination
     }
@@ -1619,19 +1715,19 @@ private struct WalletQuickAction: View {
         VStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.title3.weight(.medium))
-                .foregroundStyle(isPrimary ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                .foregroundStyle(isPrimary ? CYColor.actionPrimaryFg : CYColor.textPrimary)
                 .frame(width: side, height: side)
-                .background(isPrimary ? CYDS.Tone.accent : CYDS.Liquid.circleFill, in: Circle())
-                .overlay {
-                    if !isPrimary { Circle().strokeBorder(CYDS.Liquid.stroke, lineWidth: CYDS.Size.hairline) }
-                }
+                // vf 12-11 (MP .ae-action__ic / --primary): primary fill for 提现, the secondary action fill
+                // (no outline) for the rest.
+                .background(isPrimary ? CYColor.actionPrimaryBg : CYColor.actionSecondary, in: Circle())
                 .accessibilityHidden(true)
-            Text(title).font(.footnote.weight(.medium))
-                .foregroundStyle(CYDS.Tone.text)
+            // MP .ae-action: caption, primary text, 16 rpx under the circle.
+            Text(title).cyText(.caption)
+                .foregroundStyle(CYColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity)
+        .frame(minWidth: side)
         .contentShape(Rectangle())
     }
     @ViewBuilder private var control: some View {
@@ -1739,8 +1835,9 @@ private struct WalletEarningsHero: View {
     let number: String
     let symbol: String?
     var body: some View {
-        VStack(spacing: 4) {
-            Text(label).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        // vf 12-11 (MP .ae-card): label 500 tertiary, 16 rpx above the amount, the pair 32 rpx inside.
+        VStack(spacing: CYDS.Space.x2) {
+            Text(label).cyText(.label, weight: .medium).foregroundStyle(CYColor.textTertiary).multilineTextAlignment(.center)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 if let symbol {
                     Text(symbol).font(.title.bold())
@@ -1750,9 +1847,10 @@ private struct WalletEarningsHero: View {
                 }
                 Text(number).cyText(.data2XL, monospacedDigit: true)
             }
+            .foregroundStyle(CYColor.textPrimary)
             .multilineTextAlignment(.center)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, CYDS.Space.x4)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
@@ -1824,5 +1922,46 @@ extension EnvironmentValues {
         } catch {
             phase = .failed
         }
+    }
+}
+
+/// vf 12-11 (MP earnings-overview .eo-sec): section-title 700 heading, a trailing link, 8 rpx sides, 24 rpx under it.
+private struct WalletEarningsVFHeading<Trailing: View>: View {
+    let title: Text
+    @ViewBuilder var trailing: () -> Trailing
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            title.cyText(.sectionTitle, weight: .bold)
+                .foregroundStyle(CYColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: CYDS.Space.x2)
+            trailing()
+        }
+        .padding(.horizontal, CYDS.Space.x1)
+        .padding(.bottom, CYDS.Space.x3)
+    }
+}
+
+/// vf 12-11 (MP earnings-overview .eo-card): --cy-color-bg-surface, --cy-radius-xl (40 rpx), 32 rpx sides.
+private struct WalletEarningsVFCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, CYDS.Space.x4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous))
+    }
+}
+
+/// vf 12-11 (MP earnings-overview .eo-none): one centred label line in the tertiary text, 72 rpx above and below.
+private struct WalletEarningsVFNone: View {
+    let text: Text
+    var body: some View {
+        text.cyText(.label)
+            .foregroundStyle(CYColor.textTertiary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, VFTP.rpx(72))
+            .contentShape(Rectangle())
     }
 }

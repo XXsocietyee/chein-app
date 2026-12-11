@@ -41,11 +41,13 @@ private enum SocialGuideCopy {
         // rows → 现成玩法 → 玩法文档. Not a lazy List: the docs read sits below the fold and a lazy row never ran its
         // refresh (ProfileGuideListReader.refresh bumps the revision; the docs SocialReadScreen re-reads on it).
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x6) {
+            // vf 12-11 (MP infomation.wxss .gl-sec margin 64rpx 0 24rpx): 64 rpx between blocks, 24 rpx title → content.
+            VStack(alignment: .leading, spacing: CYDS.Space.x8) {
                 // Mini-program order: the three mode cards right under 城瘾玩法 (no hero line, no section title).
-                CYGroupedCard {
+                // vf 12-11 (MP .gl-modes / .gl-mode): three separate cards, 24 rpx apart — not one grouped card.
+                VStack(spacing: CYDS.Space.x3) {
                     ForEach(SocialGuideMode.allCases) { mode in
-                        SocialGuideXcxModeRow(mode: mode, onOpen: onOpenDestination)
+                        SocialGuideVFModeCard(mode: mode, onOpen: onOpenDestination)
                     }
                 }
                 SocialGuideTemplateSection(reader: templateReader)
@@ -71,22 +73,28 @@ private enum SocialGuideCopy {
                             CYLiquidEmptyState(systemImage: "tray", title: "guideXcx.docsEmpty", titleIdentifier: "social.guide.docsEmpty")
                         } else {
                             // MP `gl-docs`: one card of cy-cell rows (title + description, arrow). No thumbnail.
-                            CYGroupedCard {
+                            // vf 12-11: the card is --cy-bg-card + 1 rpx --cy-border-card, radius-md, no inner padding.
+                            VStack(alignment: .leading, spacing: 0) {
                                 ForEach(rows) { row in
                                     let title = row.title.trimmingCharacters(in: .whitespacesAndNewlines)
                                     CYGroupedRow(verbatim: title.isEmpty ? "—" : row.title, subtitle: row.summary) { openedDoc = row }
                                         .accessibilityIdentifier("social.information.\(row.id)")
                                 }
                             }
+                            .modifier(SocialGuideVFCardSurface())
                         }
                     }
                 }
             }
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, CYDS.Space.x3)
+            // vf 12-11: cy-page-title margin-bottom space-2 above the modes; .gl-bottom-pad space-6 at the end.
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        // vf 12-11 (MP infomation.wxss page/.info-shell): flat --cy-bg-page, no ambient glow.
         .socialLiquidCanvas()
-        .cyPageTitle("social.guide.title") // PC-D-2-3
+        // PC-D-2-3 · vf 12-11: MP cy-page-title 城瘾玩法 is the large left title (58 rpx), not a small bar title.
+        .cyLargePageTitle("social.guide.title")
         .accessibilityIdentifier("social.guide")
         .cySheet(item: $openedDoc) { row in
             NavigationStack {
@@ -108,6 +116,58 @@ private enum SocialGuideCopy {
         }
     }
 }
+/// vf 12-11 (MP infomation.wxml .gl-mode): icon circle (72 rpx, --cy-bg-elevated, 1 rpx --cy-border-line) + mode name
+/// (card-title 700) on the left, the short primary 去看看 on the right, in one row of a separate card.
+private struct SocialGuideVFModeCard: View {
+    let mode: SocialGuideMode
+    var onOpen: ((SocialGuideDestination) -> Void)?
+    @State private var tap = 0
+    var body: some View {
+        HStack(spacing: CYDS.Space.x3) {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: mode.xcxIcon)
+                    .cyText(.sheetTitle, weight: .regular)
+                    .foregroundStyle(CYColor.textPrimary)
+                    .frame(width: VFTP.rpx(72), height: VFTP.rpx(72))
+                    .background(CYColor.bgElevated, in: Circle())
+                    .overlay(Circle().strokeBorder(CYColor.borderStrong, lineWidth: VFTP.rpx(1)))
+                    .accessibilityHidden(true)
+                Text(mode.titleKey)
+                    .cyText(.cardTitle, weight: .bold)
+                    .foregroundStyle(CYColor.textPrimary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let onOpen {
+                Button {
+                    tap += 1; onOpen(mode.destination)
+                } label: {
+                    Text("guideXcx.go")
+                }
+                .buttonStyle(.cy(.primary, fullWidth: false))
+                .cyHaptic(.selection, trigger: tap)
+                .accessibilityLabel(Text(mode.titleKey))
+                .accessibilityIdentifier("social.guide.\(mode.rawValue)")
+            }
+        }
+        .padding(.vertical, CYDS.Space.x3)
+        .padding(.horizontal, CYDS.Space.x4)
+        .modifier(SocialGuideVFCardSurface())
+        .themeDomain(.player)
+    }
+}
+
+/// vf 12-11 (MP infomation.wxss .gl-mode / .gl-docs): --cy-bg-card fill, 1 rpx --cy-border-card, --cy-radius-md.
+private struct SocialGuideVFCardSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+        return content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYColor.bgSurface, in: shape)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(CYColor.borderSubtle, lineWidth: VFTP.rpx(1)))
+    }
+}
+
 @MainActor struct SocialInformationView: View {
     let id: Int
     let reader: any SocialAccountReading
@@ -204,9 +264,13 @@ private enum SocialGuideCopy {
                         EmptyView()
                     }
                 }
+                // vf 12-11 (MP infomationdetail.wxss .container): every state and the article lie flat on the page —
+                // no row cards, no row separators (the modifiers reach each row the read screen yields).
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
         }
-        // pp8: the article sits on the Liquid canvas (black + ambient glow) like the list that opens it.
+        // vf 12-11 (MP infomationdetail.wxss page/.container): flat --cy-bg-page, no ambient glow.
         .socialLiquidCanvas()
         .modifier(SocialInformationTitle(articleTitle: inSceneSheet ? nil : articleTitle))
         .toolbar {
@@ -260,14 +324,26 @@ struct SocialInformationCover: View {
     let title: String
     let created: String?
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: title).font(.title2.bold())
+        // vf 12-11 (MP infomationdetail.wxss): .detail-title section-title bold primary, 20 rpx to .detail-meta;
+        // .detail-meta carries the create time (label, --cy-text-secondary), 20 rpx padding, a 1 rpx --cy-border-line
+        // underline and 32 rpx to the content. .detail-content starts 48 rpx under the page title.
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: title)
+                .cyText(.sectionTitle, weight: .bold)
+                .foregroundStyle(CYColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, VFTP.rpx(20))
             if let created {
-                Text(verbatim: created).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                Text(verbatim: created).cyText(.label, monospacedDigit: true).foregroundStyle(CYColor.textTertiary)
                     .accessibilityIdentifier("social.information.createTime")
             }
+            Divider().overlay(CYColor.borderStrong)
+                .padding(.top, VFTP.rpx(20))
+                .accessibilityHidden(true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, CYDS.Space.x6)
+        .padding(.bottom, CYDS.Space.x4)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
         // R7-PC-D3-5 MP-first: infomationdetail.wxml:30-41 is title + createTime, then the content; no disclaimer row.
     }

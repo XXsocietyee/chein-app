@@ -559,7 +559,8 @@ extension EnvironmentValues {
         }, service: { (makeCoverService ?? environmentCover?.makeService)?() })
         ScrollViewReader { proxy in
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            // vf 12-11 (MP temp/index.wxss:1296 `.cg-sec` margin-top 44rpx): sections stand 44rpx apart.
+            LazyVStack(alignment: .leading, spacing: VFTP.rpx(44)) {
                 if model.coordinator.session == nil {
                     TemplateGlassModuleCard {
                         ContentUnavailableView {
@@ -668,7 +669,7 @@ extension EnvironmentValues {
                 }
             }
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.top, CYDS.Space.x3)
+            .padding(.top, VFTP.rpx(44))
             .padding(.bottom, CYDS.Space.x8)
         }
         .background(CYDS.Tone.bg.ignoresSafeArea())
@@ -698,9 +699,9 @@ extension EnvironmentValues {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.coordinator.session != nil, step == .edit {
+                // vf 12-11 (MP temp/index.wxss:1311 `.cg-bottombar`): three equal buttons float on the page — no bar
+                // fill, no hairline; only a page-colour fade (transparent → page at 58 %) behind them.
                 VStack(spacing: 0) {
-                    Divider()
-                        .overlay(CYDS.Tone.hairline.opacity(0.45))
                     HStack(spacing: CYDS.Space.x2) {
                         // C-T5 (MP temp wxml:1479): 保存草稿 is hidden for citynode/fabu.
                         // pp6 (MP cg-bottombar order): 保存草稿 → 查看预览 → 发布.
@@ -720,20 +721,11 @@ extension EnvironmentValues {
                                 if external.game != nil { externalTryPlay = true } else { openGameplayCard(.importing()) }
                             } else if model.draft.publishIssues.isEmpty { preview = true } else { previewMissing = true }
                         } label: {
-                            HStack(spacing: CYDS.Space.x1) {
-                                Image(systemName: "play.circle")
-                                    .cyText(.bodyMedium)
-                                Text(verbatim: locale.pick("查看预览", "Preview"))
-                                    .cyText(.bodyCompact, weight: .semibold)
-                                    .lineLimit(1)
-                            }
-                            .fixedSize(horizontal: true, vertical: false)
-                            .foregroundStyle(CYDS.Tone.text)
-                            .padding(.horizontal, CYDS.Space.x3)
-                            .frame(minHeight: CYDS.Size.button)
-                            .background(CYDS.Tone.raised, in: Capsule())
+                            // MP `<cy-btn variant="secondary">查看预览</cy-btn>`: same secondary button as 保存草稿, no icon.
+                            Text("templateAuthor.r1209.preview")
+                                .lineLimit(1)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cy(.secondary, .l))
                         .disabled(!model.canEdit || model.draft.validationMethod == .preference)
                         .accessibilityIdentifier("templateAuthor.preview")
 
@@ -752,11 +744,22 @@ extension EnvironmentValues {
                             .accessibilityIdentifier("templateAuthor.reviewPublish")
                         }
                     }
-                    .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.top, CYDS.Space.x2)
-                    .padding(.bottom, CYDS.Space.x2)
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .padding(.top, CYDS.Space.x8)
+                    .padding(.bottom, CYDS.Space.x3)
                 }
-                .background(CYDS.Tone.card)
+                .background {
+                    LinearGradient(
+                        stops: [
+                            .init(color: CYDS.Tone.bg.opacity(0), location: 0),
+                            .init(color: CYDS.Tone.bg, location: 0.58)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+                }
             }
         }
         .onChange(of: pendingJump) { _, jumpNow in
@@ -949,6 +952,14 @@ extension EnvironmentValues {
         case scan = "templateAuthor.participation.scan"
         case gps = "templateAuthor.participation.gps"
         var id: String { rawValue }
+        /// MP r5-editor.js PARTICIPATION labels (直接参与 / 定位到达 / 扫码参与), shown in the 参与方式 field.
+        var mpLabel: LocalizedStringKey {
+            switch self {
+            case .direct: return "vfTP.templateEditor.join.direct"
+            case .scan: return "templateAuthor.r1209.join.scan"
+            case .gps: return "vfTP.templateEditor.join.gps"
+            }
+        }
         var subtitle: String {
             switch self {
             case .direct: return "templateAuthor.participation.direct.subtitle"
@@ -1052,7 +1063,8 @@ extension EnvironmentValues {
             gameplayModulesSection(activeCatalog: activeCatalog)
                 .id(EditorOutlineSection.gameplay.anchor)
 
-            // 2. `| 玩法规则` White Card
+            // 2. 玩法规则 card + 3. the cover + title card 24rpx under it (MP `.cg-hero` margin-top --cy-space-3).
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             ruleStepsCard
                 .id(EditorOutlineSection.rules.anchor)
 
@@ -1083,6 +1095,7 @@ extension EnvironmentValues {
                 }
             }
             .id(EditorOutlineSection.info.anchor)
+            }
 
             // 4. `| 模板信息` White Card (MP temp/index.wxml:84 `wx:if="{{from !== 'fabu'}}"`)
             if from != "fabu" {
@@ -1135,27 +1148,29 @@ extension EnvironmentValues {
             get: { model.draft.description },
             set: { model.draft.description = EditorCounter.clamp($0, limit: 30) }
         )
-        return TemplateGlassModuleCard {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                TemplateSectionTitle(title: locale.pick("模板信息", "Template info"))
-
-                // 玩法看点 * + 0/30 counter + light-gray rounded multi-line textarea
+        let fieldShape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+        // vf 12-11 (MP temp/index.wxml:1349-1400): 「模板信息」 outside the card; inside, 20rpx-padded fields split by
+        // hairlines in MP order — 玩法看点 → 商铺类型 → 玩法类别 → 「先保存为我的玩法」. 所需材料 moved to 高级设置.
+        return TemplateEditorSectionVF(titleKey: "templateAuthor.r1209.templateInfo") {
+        TemplateGlassModuleCard {
+            VStack(alignment: .leading, spacing: 0) {
+                // 玩法看点 * + 0/30 counter + 128rpx textarea (MP `.cg-textarea.sm`)
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     HStack(alignment: .firstTextBaseline) {
                         HStack(spacing: CYDS.Space.x1) {
-                            Text(verbatim: locale.pick("玩法看点", "Highlights"))
-                                .cyText(.bodyMedium, weight: .semibold)
+                            Text("templateAuthor.r1209.highlights")
+                                .cyText(.body, weight: .semibold)
                                 .foregroundStyle(CYDS.Tone.text)
                             Text(verbatim: "*")
-                                .cyText(.bodyMedium, weight: .semibold)
+                                .cyText(.body, weight: .semibold)
                                 .foregroundStyle(CYDS.Tone.danger)
                                 .accessibilityHidden(true)
                         }
                         Spacer(minLength: 0)
                         Text(verbatim: "\(model.draft.description.count)/30")
-                            .cyText(.caption)
+                            .cyText(.label)
                             .monospacedDigit()
-                            .foregroundStyle(CYDS.Tone.text2)
+                            .foregroundStyle(CYDS.Tone.text3)
                     }
 
                     TextField(
@@ -1168,9 +1183,11 @@ extension EnvironmentValues {
                     .cyText(.body)
                     .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(3...5)
-                    .padding(CYDS.Space.x3)
-                    .frame(minHeight: 84, alignment: .topLeading)
-                    .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    .padding(.horizontal, VFTP.rpx(26))
+                    .padding(.vertical, VFTP.rpx(22))
+                    .frame(minHeight: VFTP.rpx(128), alignment: .topLeading)
+                    .background(CYDS.Tone.raised, in: fieldShape)
+                    .overlay(fieldShape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
                     .accessibilityIdentifier("templateAuthor.field.description")
 
                     if model.draft.publishIssues.contains("templateAuthor.validation.descriptionLength") {
@@ -1179,127 +1196,122 @@ extension EnvironmentValues {
                             .foregroundStyle(CYDS.Tone.danger)
                     }
                 }
+                .padding(.vertical, VFTP.rpx(20))
 
                 Divider()
-                    .overlay(CYDS.Tone.hairline.opacity(0.35))
 
-                // 2-column row: 所需材料 + 商铺类型
-                HStack(alignment: .top, spacing: CYDS.Space.x3) {
-                    // 外部游戏 keeps 所需材料 in 工具与高级设置.
-                    if model.draft.externalGame == nil {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        Text(verbatim: locale.pick("所需材料", "Materials"))
-                            .cyText(.bodyMedium, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.text)
-                        TextField(
-                            text: model.optional(\.requiredMaterials),
-                            prompt: Text("templateAuthor.prompt.requiredMaterials").foregroundStyle(CYDS.Tone.text3)
-                        ) {
-                            Text("templateAuthor.field.requiredMaterials")
-                        }
-                        .cyText(.bodyCompact)
+                // 商铺类型 (MP `.cg-pick`: 88rpx, radius md, caret down)
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text("templateAuthor.r1209.venueType")
+                        .cyText(.body, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text)
-                        .padding(.horizontal, CYDS.Space.x3)
-                        .frame(minHeight: CYDS.Size.control)
-                        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                        .accessibilityIdentifier("templateAuthor.field.requiredMaterials")
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-
-                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        Text(verbatim: locale.pick("商铺类型", "Venue type"))
-                            .cyText(.bodyMedium, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.text)
-                        Button { venueSheet = true } label: {
-                            HStack(spacing: CYDS.Space.x1) {
-                                Text(verbatim: venueDisplayText)
-                                    .cyText(.bodyCompact)
-                                    .foregroundStyle((model.draft.usageLocation?.isEmpty == false) ? CYDS.Tone.text : CYDS.Tone.text3)
-                                    .lineLimit(1)
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.down")
-                                    .cyText(.micro, weight: .semibold)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .accessibilityHidden(true)
-                            }
-                            .padding(.horizontal, CYDS.Space.x3)
-                            .frame(minHeight: CYDS.Size.control)
-                            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    Button { venueSheet = true } label: {
+                        HStack(spacing: CYDS.Space.x1) {
+                            Text(verbatim: venueDisplayText)
+                                .cyText(.body)
+                                .foregroundStyle((model.draft.usageLocation?.isEmpty == false) ? CYDS.Tone.text : CYDS.Tone.text3)
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.down")
+                                .cyText(.label, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .accessibilityHidden(true)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(!model.canEdit || model.busy || model.coordinator.review != nil)
-                        .accessibilityIdentifier("templateVenue.open")
+                        .padding(.horizontal, VFTP.rpx(28))
+                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
+                        .background(CYDS.Tone.raised, in: fieldShape)
+                        .overlay(fieldShape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+                        .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .buttonStyle(.plain)
+                    .disabled(!model.canEdit || model.busy || model.coordinator.review != nil)
+                    .accessibilityIdentifier("templateVenue.open")
                 }
+                .padding(.vertical, VFTP.rpx(20))
 
                 Divider()
-                    .overlay(CYDS.Tone.hairline.opacity(0.35))
 
-                // 玩法类别 * chips + `+ 添加类别`
+                // 玩法类别 * — wrapping 48rpx solid chips (caption 600, no border) + dashed 「＋ 添加类别」 (MP `.cg-cat-chips`)
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     HStack(spacing: CYDS.Space.x1) {
-                        Text(verbatim: locale.pick("玩法类别", "Categories"))
-                            .cyText(.bodyMedium, weight: .semibold)
+                        Text("templateAuthor.r1209.categories")
+                            .cyText(.body, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text)
                         Text(verbatim: "*")
-                            .cyText(.bodyMedium, weight: .semibold)
+                            .cyText(.body, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.danger)
                             .accessibilityHidden(true)
                     }
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: CYDS.Space.x2) {
-                            ForEach(selectedCategoryIDs, id: \.self) { id in
-                                HStack(spacing: CYDS.Space.x1) {
-                                    Text(verbatim: categoryNames[id] ?? locale.pick("类别 #\(id)", "Category #\(id)"))
-                                        .cyText(.caption, weight: .medium)
-                                        .foregroundStyle(CYDS.Tone.text)
-                                    Button { removeCategoryID(id) } label: {
-                                        Image(systemName: "xmark")
-                                            .cyText(.micro, weight: .bold)
-                                            .foregroundStyle(CYDS.Tone.text2)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(Text(verbatim: locale.pick("删除类别", "Remove category")))
-                                }
-                                .padding(.horizontal, CYDS.Space.x3)
-                                .frame(minHeight: CYDS.Size.chip)
-                                .background(CYDS.Tone.raised, in: Capsule())
-                            }
-
-                            Button { categorySheet = true } label: {
-                                HStack(spacing: CYDS.Space.x1) {
-                                    Image(systemName: "plus")
-                                        .cyText(.micro, weight: .semibold)
-                                    Text(verbatim: locale.pick("添加类别", "Add category"))
+                    TemplateChipFlow(spacing: VFTP.rpx(12)) {
+                        ForEach(selectedCategoryIDs, id: \.self) { id in
+                            HStack(spacing: CYDS.Space.x1) {
+                                if let name = categoryNames[id] {
+                                    Text(verbatim: name)
                                         .cyText(.caption, weight: .semibold)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                } else {
+                                    Text("templateAuthor.r1209.categoryNumber \(id)")
+                                        .cyText(.caption, weight: .semibold)
+                                        .foregroundStyle(CYDS.Tone.text)
                                 }
-                                .foregroundStyle(CYDS.Tone.text)
-                                .padding(.horizontal, CYDS.Space.x3)
-                                .frame(minHeight: CYDS.Size.chip)
-                                .background(CYDS.Tone.bg, in: Capsule())
-                                .overlay(
-                                    Capsule().strokeBorder(CYDS.Tone.hairline.opacity(0.6), lineWidth: CYDS.Size.hairline)
-                                )
+                                Button { removeCategoryID(id) } label: {
+                                    Image(systemName: "xmark")
+                                        .cyText(.micro, weight: .bold)
+                                        .foregroundStyle(CYDS.Tone.text3)
+                                        .frame(width: VFTP.rpx(28), height: VFTP.rpx(28))
+                                        .contentShape(Rectangle().inset(by: -VFTP.rpx(20)))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(Text("templateAuthor.r1209.removeCategory"))
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("templateMetadata.open.categories")
+                            .padding(.leading, VFTP.rpx(20))
+                            .padding(.trailing, CYDS.Space.x1)
+                            .frame(minHeight: VFTP.rpx(48))
+                            .background(CYDS.Tone.raised, in: Capsule())
                         }
+
+                        Button { categorySheet = true } label: {
+                            HStack(spacing: CYDS.Space.x1) {
+                                Image(systemName: "plus")
+                                    .cyText(.label, weight: .semibold)
+                                Text("templateAuthor.r1209.addCategory")
+                                    .cyText(.label, weight: .semibold)
+                            }
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .frame(minHeight: CYDS.Size.button)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: VFTP.rpx(22), style: .continuous)
+                                    .strokeBorder(CYDS.Tone.text3.opacity(0.5), style: StrokeStyle(lineWidth: VFTP.rpx(3), dash: [VFTP.rpx(8), VFTP.rpx(6)]))
+                            )
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("templateMetadata.open.categories")
                     }
                 }
+                .padding(.vertical, VFTP.rpx(20))
+
+                // MP `.cg-sq-row`: a 2rpx line, 24rpx in, then 「先保存为我的玩法」 (body 700).
+                Divider()
+                    .padding(.top, VFTP.rpx(12))
+                Text("vfTP.templateEditor.saveAsMine")
+                    .cyText(.body, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .padding(.top, CYDS.Space.x3)
             }
+        }
         }
     }
 
     // MARK: - 3. 玩法规则 White Card
 
     private var ruleStepsCard: some View {
+        // vf 12-11 (MP temp/index.wxml:1299): 「玩法规则*」 is the section title outside the card.
+        TemplateEditorSectionVF(titleKey: "templateAuthor.r1209.gameRules", required: true) {
         TemplateGlassModuleCard {
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                TemplateSectionTitle(title: locale.pick("玩法规则", "Game rules"))
-
+            VStack(alignment: .leading, spacing: 0) {
                 if !model.ruleSteps.isEditable {
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                         Text("templateRules.historical")
@@ -1314,19 +1326,21 @@ extension EnvironmentValues {
                     }
                 } else {
                     let count = model.ruleSteps.rows.count
-                    VStack(spacing: CYDS.Space.x2) {
+                    // MP `.cg-steps` / `.cg-step` (temp/index.wxss:1019-1064): 20rpx between steps; a 44rpx number dot
+                    // outside the field (23rpx bold, 22rpx down); the field is a 16rpx-radius box with a 2rpx line.
+                    VStack(spacing: VFTP.rpx(20)) {
                         ForEach(Array(model.ruleSteps.rows.enumerated()), id: \.element.id) { index, row in
-                            HStack(alignment: .top, spacing: CYDS.Space.x2) {
+                            HStack(alignment: .top, spacing: VFTP.rpx(20)) {
                                 Text(verbatim: "\(index + 1)")
-                                    .cyText(.caption, weight: .bold)
+                                    .cyText(.micro, weight: .bold)
                                     .monospacedDigit()
                                     .foregroundStyle(CYDS.Tone.onAccent)
-                                    .frame(width: 24, height: 24)
+                                    .frame(width: VFTP.rpx(44), height: VFTP.rpx(44))
                                     .background(CYDS.Tone.accent, in: Circle())
-                                    .padding(.top, CYDS.Space.x2)
+                                    .padding(.top, VFTP.rpx(22))
                                     .accessibilityHidden(true)
 
-                                HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                                HStack(alignment: .top, spacing: CYDS.Space.x2) {
                                     TextField(
                                         text: model.ruleStep(row.id),
                                         prompt: Text("templateRules.stepPrompt \(index + 1)").foregroundStyle(CYDS.Tone.text3),
@@ -1343,46 +1357,50 @@ extension EnvironmentValues {
                                     if model.ruleSteps.canRemove {
                                         Button { model.removeRuleStep(row.id) } label: {
                                             Image(systemName: "xmark")
-                                                .cyText(.micro, weight: .semibold)
-                                                .foregroundStyle(CYDS.Tone.text2)
-                                                .frame(width: 28, height: 28)
+                                                .cyText(.label, weight: .semibold)
+                                                .foregroundStyle(CYDS.Tone.text3)
+                                                .frame(width: VFTP.rpx(44), height: VFTP.rpx(44))
+                                                // 44pt hit area without growing the field (MP: 44px hot zone).
+                                                .contentShape(Rectangle().inset(by: -VFTP.rpx(22)))
                                         }
                                         .buttonStyle(.plain)
                                         .accessibilityIdentifier("templateRules.remove.\(index)")
                                         .accessibilityLabel(Text("templateRules.removeNumber \(index + 1)"))
                                     }
                                 }
-                                .padding(.horizontal, CYDS.Space.x3)
-                                .padding(.vertical, CYDS.Space.x2)
-                                .frame(minHeight: CYDS.Size.control)
-                                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                                .padding(.horizontal, VFTP.rpx(22))
+                                .padding(.vertical, VFTP.rpx(20))
+                                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: VFTP.rpx(16), style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: VFTP.rpx(16), style: .continuous)
+                                        .strokeBorder(CYDS.Tone.hairline, lineWidth: VFTP.rpx(2))
+                                )
                             }
                             .editorReorderAccessibility(index: index, count: count) { model.ruleStepAction($0, at: index) }
                         }
                     }
 
+                    // MP `.cg-step-add`: 「＋ 添加一步」 centred in a dashed 16rpx box, 20rpx below, 64rpx in from the left
+                    // (lined up with the fields), 22rpx padding, 27rpx secondary text.
                     Button { model.addRuleStep() } label: {
                         HStack(spacing: CYDS.Space.x1) {
                             Image(systemName: "plus")
-                                .cyText(.caption, weight: .semibold)
+                                .cyText(.label, weight: .semibold)
                             Text("templateRules.add")
-                                .cyText(.bodyCompact, weight: .medium)
-                            Spacer(minLength: 0)
-                            Text(verbatim: "\(count)/\(TemplateAuthoringRuleSteps.maximumRows)")
-                                .cyText(.caption)
-                                .monospacedDigit()
-                                .foregroundStyle(CYDS.Tone.text2)
+                                .cyText(.body)
                         }
-                        .foregroundStyle(CYDS.Tone.text)
-                        .padding(.horizontal, CYDS.Space.x3)
-                        .frame(minHeight: CYDS.Size.control)
-                        .background(CYDS.Tone.bg, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .frame(maxWidth: .infinity)
+                        .padding(VFTP.rpx(22))
                         .overlay(
-                            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                                .strokeBorder(CYDS.Tone.hairline.opacity(0.55), lineWidth: CYDS.Size.hairline)
+                            RoundedRectangle(cornerRadius: VFTP.rpx(16), style: .continuous)
+                                .strokeBorder(CYDS.Tone.text3.opacity(0.5), style: StrokeStyle(lineWidth: VFTP.rpx(2), dash: [VFTP.rpx(8), VFTP.rpx(6)]))
                         )
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .padding(.top, VFTP.rpx(20))
+                    .padding(.leading, VFTP.rpx(64))
                     .disabled(!model.ruleSteps.canAdd || count >= TemplateAuthoringRuleSteps.maximumRows)
                     .accessibilityIdentifier("templateRules.add")
                 }
@@ -1391,9 +1409,11 @@ extension EnvironmentValues {
                     Text(LocalizedStringKey(key))
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.danger)
+                        .padding(.top, VFTP.rpx(12))
                         .accessibilityIdentifier("templateRules.issue")
                 }
             }
+        }
         }
     }
 
@@ -1412,11 +1432,14 @@ extension EnvironmentValues {
     private var addModuleSheetContent: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                // vf 12-11 (MP `.cg-sheet-list`): module cards 20rpx apart; 「全部模块已添加」 centred, secondary.
+                VStack(alignment: .leading, spacing: VFTP.rpx(20)) {
                     if model.draft.finishEnabled && model.draft.rewardEnabled {
-                        Text(verbatim: locale.pick("全部模块已添加", "Every module is already added"))
+                        Text("templateAuthor.r1209.allModulesAdded")
                             .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text2)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, CYDS.Space.x6)
                     }
                     if !model.draft.finishEnabled {
                         addModuleCard(title: appLocalized("templateAuthor.finish", locale: locale), detail: "") { model.draft.finishEnabled = true }
@@ -1434,11 +1457,11 @@ extension EnvironmentValues {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { addModuleSheet = false } label: { Text(verbatim: locale.pick("退出", "Leave")) }
+                    Button { addModuleSheet = false } label: { Text("templateAuthor.r1209.leave") }
                         .accessibilityLabel(Text("templateAuthor.addModule.leave.a11y"))
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { addModuleSheet = false } label: { Text(verbatim: locale.pick("完成", "Done")) }
+                    Button { addModuleSheet = false } label: { Text("templateAuthor.r1209.done") }
                         .accessibilityLabel(Text("templateAuthor.addModule.done.a11y"))
                 }
             }
@@ -1448,25 +1471,29 @@ extension EnvironmentValues {
 
     private func addModuleCard(title: String, detail: String, add: @escaping () -> Void) -> some View {
         Button(action: add) {
-            HStack(spacing: CYDS.Space.x3) {
-                VStack(alignment: .leading, spacing: 2) {
+            // MP `.cg-sheet-card`: 28rpx padding, radius lg, card fill + hairline; name body 700, description label
+            // secondary 6rpx under it; a secondary ＋ at the right.
+            HStack(spacing: VFTP.rpx(26)) {
+                VStack(alignment: .leading, spacing: VFTP.rpx(6)) {
                     Text(verbatim: title)
-                        .cyText(.bodyMedium, weight: .semibold)
+                        .cyText(.body, weight: .bold)
                         .foregroundStyle(CYDS.Tone.text)
                     if !detail.isEmpty {
                         Text(verbatim: detail)
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text2)
+                            .cyText(.label)
+                            .foregroundStyle(CYDS.Tone.text3)
                     }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "plus")
-                    .cyText(.bodyMedium, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text)
+                    .cyText(.cardTitle, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text3)
                     .accessibilityHidden(true)
             }
-            .padding(CYDS.Space.x4)
+            .padding(VFTP.rpx(28))
             .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous).strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
@@ -1474,74 +1501,44 @@ extension EnvironmentValues {
 
     @ViewBuilder
     private func gameplayModulesSection(activeCatalog: TemplateGameplayPickerSheet.CatalogItem) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            Text(verbatim: locale.pick("玩法模块", "Gameplay modules"))
-                .cyText(.cardTitle, weight: .bold)
-                .foregroundStyle(CYDS.Tone.text)
-                .padding(.top, CYDS.Space.x1)
-                .accessibilityAddTraits(.isHeader)
-
+        // vf 12-11 (MP temp/index.wxml:85-125): no 「玩法模块」 heading; 玩法 and 参与方式 are section titles outside
+        // their cards (`.cg-sec`), shown while the 玩法 module is on; 「移除」 sits at the right of 玩法.
+        VStack(alignment: .leading, spacing: VFTP.rpx(44)) {
             if model.draft.advanced.enabled("barter") || model.draft.advanced.enabled("mixer") {
                 TemplateBarterMixerCard(model: model)
             }
 
-            // 4a. Core Gameplay White Card (pp6: MP 玩法 comes first, then 参与方式) (`玩法 核心` + selected game + inline config)
+            if model.draft.finishEnabled {
+            // 4a. Core Gameplay White Card (pp6: MP 玩法 comes first, then 参与方式) (selected game + inline config)
+            TemplateEditorSectionVF(
+                titleKey: "templateAuthor.r1209.gameplay",
+                actionKey: "club.channel.remove",
+                actionLabel: "vfTP.templateEditor.removeGameplay.a11y",
+                action: { if model.canEdit { model.draft.finishEnabled = false } }
+            ) {
             TemplateGlassModuleCard {
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                    HStack(spacing: CYDS.Space.x2) {
-                        Image(systemName: "gamecontroller.fill")
-                            .cyText(.bodyMedium, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.onAccent)
-                            .frame(width: 32, height: 32)
-                            .background(CYDS.Tone.accent, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                            .accessibilityHidden(true)
-
-                        Text(verbatim: locale.pick("玩法", "Gameplay"))
-                            .cyText(.cardTitle, weight: .bold)
-                            .foregroundStyle(CYDS.Tone.text)
-
-                        Text(verbatim: locale.pick("核心", "Core"))
-                            .cyText(.micro, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .padding(.horizontal, CYDS.Space.x2)
-                            .padding(.vertical, 3)
-                            .background(CYDS.Tone.raised, in: Capsule())
-
-                        Spacer(minLength: 0)
-
-                        Toggle("templateAuthor.moduleEnabled", isOn: $model.draft.finishEnabled)
-                            .labelsHidden()
-                    }
-
                     if model.draft.finishEnabled {
-                        Divider()
-                            .overlay(CYDS.Tone.hairline.opacity(0.35))
-
-                        HStack(spacing: CYDS.Space.x3) {
+                        // MP `.cg-r5-row`: 76rpx icon tile (radius md) · game name (body 600) · 「更换」 pill (64rpx).
+                        HStack(spacing: VFTP.rpx(20)) {
                             Group {
                                 if bingoSelected { Image(systemName: "square.grid.3x3") } else { Image(systemName: activeCatalog.systemImage) }
                             }
-                                .cyText(.bodyMedium, weight: .semibold)
+                                .cyText(.cardTitle, weight: .medium)
                                 .foregroundStyle(CYDS.Tone.text)
-                                .frame(width: 36, height: 36)
+                                .frame(width: VFTP.rpx(76), height: VFTP.rpx(76))
                                 .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                                 .accessibilityHidden(true)
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(LocalizedStringKey(bingoSelected ? "templateAuthor.bingo.title" : activeCatalog.title))
-                                    .cyText(.bodyMedium, weight: .semibold)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                Text(LocalizedStringKey(bingoSelected ? "templateAuthor.bingo.summary" : activeCatalog.summary))
-                                    .cyText(.caption)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .lineLimit(2)
-                            }
+                            Text(LocalizedStringKey(bingoSelected ? "templateAuthor.bingo.title" : activeCatalog.title))
+                                .cyText(.body, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text)
 
                             Spacer(minLength: CYDS.Space.x2)
 
                             Button { openGameplayCard(.picker(selection: bingoSelected ? "bingo" : activeCatalog.id)) } label: {
-                                Text(verbatim: locale.pick("更换", "Change"))
-                                    .cyText(.caption, weight: .semibold)
+                                Text("templateAuthor.r1209.change")
+                                    .cyText(.label, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
                                     .padding(.horizontal, CYDS.Space.x3)
                                     .frame(minHeight: CYDS.Size.chip)
@@ -1592,44 +1589,36 @@ extension EnvironmentValues {
                     }
                 }
             }
+            }
 
-            // 4b. Participation White Card (`玩家怎么参与`)
+            // 4b. 参与方式 (MP temp/index.wxml:107-125): section title outside, the card holds one `.cg-pick` field
+            // (88rpx, radius md, caret down) showing the chosen way; 扫码参与 adds its reply settings below.
+            TemplateEditorSectionVF(titleKey: "fixr9.ap.template.participation") {
             TemplateGlassModuleCard {
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     Button { participationSheet = true } label: {
-                        HStack(spacing: CYDS.Space.x3) {
-                            Image(systemName: activeParticipationMode.systemImage)
-                                .cyText(.bodyMedium, weight: .semibold)
+                        HStack(spacing: CYDS.Space.x2) {
+                            Text(activeParticipationMode.mpLabel)
+                                .cyText(.body)
                                 .foregroundStyle(CYDS.Tone.text)
-                                .frame(width: 36, height: 36)
-                                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                                .accessibilityHidden(true)
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: locale.pick("玩家怎么参与", "How players join"))
-                                    .cyText(.bodyMedium, weight: .semibold)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                Text(LocalizedStringKey(activeParticipationMode.rawValue))
-                                    .cyText(.caption)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                            }
-
                             Spacer(minLength: CYDS.Space.x2)
-
-                            HStack(spacing: CYDS.Space.x1) {
-                                Text(verbatim: locale.pick("选择", "Choose"))
-                                    .cyText(.caption, weight: .semibold)
-                                Image(systemName: "chevron.right")
-                                    .cyText(.micro, weight: .semibold)
-                            }
-                            .foregroundStyle(CYDS.Tone.text)
-                            .padding(.horizontal, CYDS.Space.x3)
-                            .frame(minHeight: CYDS.Size.chip)
-                            .background(CYDS.Tone.raised, in: Capsule())
+                            Image(systemName: "chevron.down")
+                                .cyText(.label, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .accessibilityHidden(true)
                         }
+                        .padding(.horizontal, VFTP.rpx(28))
+                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
+                        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+                        )
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text("vfTP.templateEditor.participation.a11y"))
+                    .accessibilityValue(Text(activeParticipationMode.mpLabel))
                     .accessibilityIdentifier("templateAuthor.participation")
 
                     if activeParticipationMode == .scan {
@@ -1639,8 +1628,12 @@ extension EnvironmentValues {
                     }
                 }
             }
+            }
+            }
 
             // pp6: 结果反馈 follows 玩法 / 参与方式 in the MP order, ahead of 玩法规则 (it is not in 高级设置).
+            // vf 12-11 (MP temp/index.wxml:1177): 「结果反馈」 is a section title outside the card.
+            TemplateEditorSectionVF(titleKey: "templateAuthor.r1209.module.feedback") {
             TemplateGlassModuleCard {
                 optionalModuleRow(
                     sheet: .feedback,
@@ -1648,6 +1641,7 @@ extension EnvironmentValues {
                     title: OptionalModuleSheet.feedback.title,
                     isOn: hasOutcomeFeedbackConfigured
                 )
+            }
             }
         }
     }
@@ -1657,7 +1651,6 @@ extension EnvironmentValues {
     private var pp6AdvancedGroup: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             TemplateAuthoringAdvancedGroupHeader(isExpanded: $advancedOpen)
-                .padding(.top, CYDS.Space.x1)
             if advancedOpen {
                 // pq-publish (MP temp/index.wxml:1404-1420, owner 2026-11-19): the group opens on its own fields —
                 // 作答规则 then 提示 — inline, not behind the 工具与高级设置 row. The error jump scrolls to the hint anchor
@@ -1700,6 +1693,29 @@ extension EnvironmentValues {
                     }
                 }
                 .id(EditorOutlineSection.tools.anchor)
+                // vf 12-11 (MP temp/index.wxml:1555-1560): 所需材料 is the last field of 高级设置 — a label (24rpx 600)
+                // over an 88rpx input. 外部游戏 keeps it in its own settings above.
+                if model.draft.externalGame == nil {
+                    TemplateGlassModuleCard {
+                        VStack(alignment: .leading, spacing: VFTP.rpx(14)) {
+                            Text("templateAuthor.r1209.materials")
+                                .cyText(.label, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text2)
+                            TextField(
+                                text: model.optional(\.requiredMaterials),
+                                prompt: Text("templateAuthor.prompt.requiredMaterials").foregroundStyle(CYDS.Tone.text3)
+                            ) {
+                                Text("templateAuthor.field.requiredMaterials")
+                            }
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .padding(.horizontal, VFTP.rpx(26))
+                            .frame(minHeight: CYDS.Size.button)
+                            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                            .accessibilityIdentifier("templateAuthor.field.requiredMaterials")
+                        }
+                    }
+                }
             }
         }
     }
@@ -1709,50 +1725,68 @@ extension EnvironmentValues {
     @ViewBuilder private var pp6AddModuleFooter: some View {
         if gameplayModulesEmpty {
             TemplateGlassModuleCard {
-                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                    Text(verbatim: locale.pick("还没有添加玩法模块", "No gameplay module yet"))
+                // MP `<cy-empty title="还没有添加玩法模块" cta="添加模块">` in a card: centred title over its button.
+                VStack(spacing: CYDS.Space.x3) {
+                    Text("templateAuthor.modules.empty")
                         .cyText(.body)
-                        .foregroundStyle(CYDS.Tone.text)
-                    Button { addModuleSheet = true } label: { Text(verbatim: locale.pick("添加模块", "Add a module")) }
-                        .buttonStyle(.cy(.secondary))
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .multilineTextAlignment(.center)
+                    Button { addModuleSheet = true } label: { Text("templateAuthor.modules.add") }
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("templateAuthor.emptyModules")
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CYDS.Space.x6)
             }
         } else if !model.draft.finishEnabled || !model.draft.rewardEnabled {
+            // vf 12-11 (MP `.cg-addmod`, temp/index.wxss:450): card-coloured row with a 3rpx dashed line, radius lg,
+            // 28rpx padding, 「＋ 添加模块」 centred in the info blue, body 700.
+            let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
             Button { addModuleSheet = true } label: {
                 Label("templateModules.add", systemImage: "plus")
+                    .cyText(.body, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.info)
                     .frame(maxWidth: .infinity)
+                    .padding(VFTP.rpx(28))
+                    .background(CYDS.Tone.card, in: shape)
+                    .overlay(shape.strokeBorder(CYDS.Tone.text3.opacity(0.5), style: StrokeStyle(lineWidth: VFTP.rpx(3), dash: [VFTP.rpx(8), VFTP.rpx(6)])))
+                    .contentShape(shape)
             }
-            .buttonStyle(.cy(.secondary, .l))
+            .buttonStyle(.plain)
             .accessibilityIdentifier("templateAuthor.addModule")
         }
     }
 
     private func optionalModuleRow(sheet: OptionalModuleSheet, icon: String, title: String, isOn: Bool) -> some View {
+        // vf 12-11 (MP `.cg-r5-row`, temp/index.wxss:1133-1143): title (body 600) over a one-line summary (label,
+        // secondary), then a 「配置 ›」 pill (64rpx, surface-subtle); 88rpx row with 16rpx vertical padding.
         Button { activeModuleSheet = sheet } label: {
-            HStack(spacing: CYDS.Space.x3) {
-                Image(systemName: icon)
-                    .cyText(.bodyMedium)
-                    .foregroundStyle(isOn ? CYDS.Tone.text : CYDS.Tone.text2)
-                    .frame(width: 24)
-                    .accessibilityHidden(true)
-
-                Text(LocalizedStringKey(title))
-                    .cyText(.bodyMedium, weight: .medium)
-                    .foregroundStyle(CYDS.Tone.text)
+            HStack(spacing: VFTP.rpx(20)) {
+                VStack(alignment: .leading, spacing: VFTP.rpx(4)) {
+                    Text(LocalizedStringKey(title))
+                        .cyText(.body, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Text(LocalizedStringKey(isOn ? "templateAuthor.r1209.on" : "templateAuthor.r1209.off"))
+                        .cyText(.label)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
 
                 Spacer(minLength: CYDS.Space.x2)
 
-                Text(verbatim: isOn ? locale.pick("已开启", "On") : locale.pick("未开启", "Off"))
-                    .cyText(.caption, weight: isOn ? .semibold : .regular)
-                    .foregroundStyle(isOn ? CYDS.Tone.success : CYDS.Tone.text2)
-
-                Image(systemName: "chevron.right")
-                    .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text3)
-                    .accessibilityHidden(true)
+                HStack(spacing: VFTP.rpx(4)) {
+                    Text("mpPublish.bingo.configure")
+                        .cyText(.label, weight: .semibold)
+                    Image(systemName: "chevron.right")
+                        .cyText(.micro, weight: .semibold)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(CYDS.Tone.text)
+                .padding(.horizontal, CYDS.Space.x3)
+                .frame(minHeight: CYDS.Size.chip)
+                .background(CYDS.Tone.raised, in: Capsule())
             }
-            .frame(minHeight: CYDS.Size.row)
+            .padding(.vertical, CYDS.Space.x2)
+            .frame(minHeight: CYDS.Size.button)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1779,7 +1813,7 @@ extension EnvironmentValues {
                                     .frame(width: 40, height: 40)
                                     .background(selected ? CYDS.Tone.accent : CYDS.Tone.raised, in: Circle())
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(LocalizedStringKey(mode.rawValue))
+                                    Text(mode.mpLabel)
                                         .cyText(.bodyMedium, weight: .semibold)
                                         .foregroundStyle(CYDS.Tone.text)
                                     Text(LocalizedStringKey(mode.subtitle))
@@ -1959,19 +1993,84 @@ extension EnvironmentValues {
 
 }
 
-/// Section header with a vertical black accent bar matching MP `cg-card-head` (`| 模板信息` / `| 玩法规则`).
+/// MP `.cg-sec` section title (temp/index.wxss:1184/1296, owner 2026-10-22): sits outside the card, no bar in front;
+/// `--cy-font-subtitle` (32rpx) 700 primary text, a red `*` for required sections, an optional 「移除」 link at the right
+/// (`.cg-sec__act`: body size, secondary text, 88rpx tall). Inset 2rpx more than the card (26 + 8 rpx vs 32 rpx page edge).
 private struct TemplateSectionTitle: View {
-    let title: String
+    let title: LocalizedStringKey
+    var required: Bool = false
+    var actionKey: LocalizedStringKey? = nil
+    var actionLabel: LocalizedStringKey? = nil
+    var action: (() -> Void)? = nil
     var body: some View {
         HStack(spacing: CYDS.Space.x2) {
-            Capsule()
-                .fill(CYDS.Tone.accent)
-                .frame(width: 4, height: 16)
-                .accessibilityHidden(true)
-            Text(verbatim: title)
-                .cyText(.cardTitle, weight: .bold)
-                .foregroundStyle(CYDS.Tone.text)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 0) {
+                Text(title)
+                    .cyText(.cardTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
+                if required {
+                    Text(verbatim: "*")
+                        .cyText(.cardTitle, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.danger)
+                        .accessibilityHidden(true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            if let actionKey, let action {
+                Spacer(minLength: CYDS.Space.x2)
+                Button(action: action) {
+                    Text(actionKey)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .frame(minHeight: CYDS.Size.button)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(actionLabel ?? actionKey))
+                .accessibilityIdentifier("templateAuthor.removeGameplay")  // the one section action (玩法 「移除」)
+            }
+        }
+        .padding(.horizontal, VFTP.rpx(2))
+    }
+}
+
+/// MP `.cg-sec` + `.cg-card` pair: the section title outside, then its card 20rpx below (`.cg-sec + .cg-card`
+/// margin-top `--cy-space-2-5`, temp/index.wxss:1297).
+private struct TemplateEditorSectionVF<Content: View>: View {
+    let titleKey: LocalizedStringKey
+    var required: Bool
+    var actionKey: LocalizedStringKey?
+    var actionLabel: LocalizedStringKey?
+    var action: (() -> Void)?
+    let content: () -> Content
+
+    init(
+        titleKey: LocalizedStringKey,
+        required: Bool = false,
+        actionKey: LocalizedStringKey? = nil,
+        actionLabel: LocalizedStringKey? = nil,
+        action: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.titleKey = titleKey
+        self.required = required
+        self.actionKey = actionKey
+        self.actionLabel = actionLabel
+        self.action = action
+        self.content = content
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: VFTP.rpx(20)) {
+            TemplateSectionTitle(
+                title: titleKey,
+                required: required,
+                actionKey: actionKey,
+                actionLabel: actionLabel,
+                action: action
+            )
+            content()
         }
     }
 }
@@ -2489,17 +2588,21 @@ struct TemplateAuthoringAdvancedGroupHeader: View {
         Button {
             withAnimation(reduceMotion ? nil : CYMotion.smooth) { isExpanded.toggle() }
         } label: {
+            // vf 12-11 (MP `.cg-sec--fold`): same look as the other section titles (32rpx 700), 88rpx tall,
+            // secondary chevron turning 90° when open.
             HStack {
                 Text("templateAuthor.advancedGroup")
-                    .cyText(.bodyMedium, weight: .semibold)
+                    .cyText(.cardTitle, weight: .bold)
                     .foregroundStyle(CYDS.Tone.text)
-                Spacer(minLength: 8)
+                Spacer(minLength: CYDS.Space.x2)
                 Image(systemName: "chevron.right")
-                    .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text2)
+                    .cyText(.label, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
                     .accessibilityHidden(true)
             }
+            .padding(.horizontal, VFTP.rpx(2))
+            .frame(minHeight: CYDS.Size.button)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -22,17 +22,22 @@ import Accessibility
         WalletCardScroll {
             // PC-D-6-3: the page title is drawn once, by the bar (no in-content hero header).
             // pp8 (MP analysis wxml): the 收入 / 提现 `an-seg` sits under the title, above every state.
-            if reader.isConfigured {
-                if dynamicTypeSize.isAccessibilitySize { modePicker.pickerStyle(.menu) }
-                else { modePicker.cyAdaptiveSegmented() }
-            }
+            // vf 12-11 (MP analysis.wxss .an-seg): two 64 rpx pills, 16 rpx apart — the selected one is the solid
+            // primary (600), the other the secondary fill — not a system segmented control.
+            if reader.isConfigured { modePicker }
             if !reader.isConfigured { text("unavailable") }
             else if reader.scope == nil || model.requiresLogin {
-                text("login")
-                if let onSignIn {
-                    Button(action: onSignIn) { Text("mp.common.signIn") }
-                        .buttonStyle(.cy(.primary))
-                        .accessibilityIdentifier("wallet.analysis.signIn")
+                // vf 12-11 (MP cy-empty kind="no-permission" size="lg"): the page state look, title 登录后查看 + cta 登录.
+                ContentUnavailableView {
+                    Label { text("login") } icon: { Image(systemName: "lock") }
+                } actions: {
+                    if let onSignIn {
+                        CYStateActions {
+                            Button(action: onSignIn) { Text("mp.common.signIn") }
+                                .buttonStyle(.cy(.primary))
+                                .accessibilityIdentifier("wallet.analysis.signIn")
+                        }
+                    }
                 }
             }
             else if model.loading {
@@ -58,9 +63,10 @@ import Accessibility
                     .accessibilityIdentifier("wallet.analysis.loading")
             }
         }
+        // vf 12-11 (MP analysis.wxss .an): flat --cy-color-bg-page.
         .walletLiquidCanvas()
-        .navigationTitle(Text("wallet.analysis.title", tableName: "WalletIncomeAnalysis"))
-        .navigationBarTitleDisplayMode(.inline)
+        // vf 12-11 (MP cy-page-title 分析): the large left page title, not a small bar title.
+        .cyLargePageTitle("wallet.analysis.title")
         .cyHideTabBar()
         .themeDomain(domain)
         .privacySensitive()
@@ -123,17 +129,17 @@ import Accessibility
         if slice.rows.isEmpty, slice.isPartial {
             readText("noVerifiedRecords")
         } else if let drawnCurrency {
-            VStack(alignment: .leading, spacing: 8) {
-            WalletGroupHeading(text("months"))
-            CYGroupedCard {
+            // vf 12-11 (MP .an-card): no heading above the card; the card is --cy-color-bg-surface, radius-xl,
+            // 48 rpx × 32 rpx padding: key (label, tertiary), the 64 rpx amount, then the six bars 64 rpx below.
+            VStack(alignment: .leading, spacing: 0) {
                 if let current = summary.months.last {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                         // MP an-card__k: 「{月}收入」 / 「{月}提现」 (was the raw yyyy-MM id).
                         Group {
                             if mode == .income { Text("mp.analysis.monthIncome \(monthLabel(current.id))") }
                             else { Text("mp.analysis.monthWithdraw \(monthLabel(current.id))") }
                         }
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .cyText(.label).foregroundStyle(CYColor.textTertiary)
                         if summary.unknownCount > 0, current.count == 0 {
                             monthAmount(current, summary: summary, currency: drawnCurrency)
                                 .cyText(.dataXL)
@@ -143,12 +149,12 @@ import Accessibility
                             Text(verbatim: WalletIncomeAnalysisPresentation.text(current.amount, currency: drawnCurrency, locale: locale))
                                 .cyText(.dataXL).contentTransition(.numericText())
                         }
-                        if summary.unknownCount > 0 { text("knownSubtotal").font(.footnote).foregroundStyle(.secondary) }
+                        if summary.unknownCount > 0 { text("knownSubtotal").cyText(.label).foregroundStyle(CYColor.textTertiary) }
                     }
                 }
                 if !dynamicTypeSize.isAccessibilitySize {
-                    // R7-PC-D6-2: VoiceOver reads the month values from the chart itself (Audio Graph + data table),
-                    // without opening the disclosure below.
+                    // R7-PC-D6-2: VoiceOver reads the month values from the chart itself (Audio Graph + data table).
+                    // vf 12-11: the MP card has no month-row disclosure under the bars; it is gone.
                     monthChart(summary)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(text("months"))
@@ -156,24 +162,50 @@ import Accessibility
                             months: summary.months.map { (label: $0.id, value: NSDecimalNumber(decimal: $0.amount).doubleValue,
                                                           spoken: WalletIncomeAnalysisPresentation.text($0.amount, currency: drawnCurrency, locale: locale)) },
                             title: String(localized: LocalizedStringResource("wallet.analysis.months", table: "WalletIncomeAnalysis", locale: locale))))
-                    DisclosureGroup { monthRows(summary, currency: drawnCurrency) } label: { text("months") }
+                        .padding(.top, CYDS.Space.x8)
                 } else { monthRows(summary, currency: drawnCurrency) }
             }
-            }
+            .modifier(WalletAnalysisVFCard())
             if mode == .income {
-                VStack(alignment: .leading, spacing: 8) {
-                WalletGroupHeading(text("sources"))
-                CYGroupedCard {
-                    if summary.sources.isEmpty { text("noSources") }
+                // vf 12-11 (MP .an-card + .an-sec): 收入来源 is the card's own title (card-title 700), then one
+                // .an-src per source — body label, 600 tabular amount, a 12 rpx pill track with the success fill.
+                VStack(alignment: .leading, spacing: 0) {
+                    text("sources")
+                        .cyText(.cardTitle, weight: .bold)
+                        .foregroundStyle(CYColor.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.bottom, CYDS.Space.x2)
                     ForEach(summary.sources) { source in
-                        VStack(alignment: .leading, spacing: 6) {
-                            LabeledContent { Text(verbatim: WalletIncomeAnalysisPresentation.text(source.amount, currency: drawnCurrency, locale: locale)).monospacedDigit() } label: { text("source." + source.id) }
-                            ProgressView(value: sourceFraction(source, summary: summary))
-                                .tint(.green).accessibilityHidden(true)
-                        }.accessibilityElement(children: .combine)
+                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                            LabeledContent { Text(verbatim: WalletIncomeAnalysisPresentation.text(source.amount, currency: drawnCurrency, locale: locale)).cyText(.body, weight: .semibold, monospacedDigit: true) } label: { text("source." + source.id).cyText(.body) }
+                                .foregroundStyle(CYColor.textPrimary)
+                            Capsule()
+                                .fill(CYColor.actionSecondary)
+                                .frame(height: VFTP.rpx(12))
+                                .overlay(alignment: .leading) {
+                                    GeometryReader { proxy in
+                                        Capsule()
+                                            .fill(CYColor.successText)
+                                            .frame(width: proxy.size.width * sourceFraction(source, summary: summary))
+                                    }
+                                }
+                                .clipShape(Capsule())
+                                .accessibilityHidden(true)
+                        }
+                        .padding(.vertical, CYDS.Space.x4)
+                        .accessibilityElement(children: .combine)
+                    }
+                    if summary.sources.isEmpty {
+                        // MP .an-none: centred label, tertiary, 64 rpx above / 16 rpx below.
+                        text("noSources")
+                            .cyText(.label).foregroundStyle(CYColor.textTertiary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, CYDS.Space.x8)
+                            .padding(.bottom, CYDS.Space.x2)
                     }
                 }
-                }
+                .modifier(WalletAnalysisVFCard())
             }
         } else { text("currencyUnknown") }
     }
@@ -193,20 +225,28 @@ import Accessibility
     }
     private func monthChart(_ summary: WalletIncomeAnalysisPresentation) -> some View {
         // Swift Charts bar chart (system); unverified months plot as zero, the current month is tinted.
-        Chart(summary.months) { month in
+        // vf 12-11 (MP .an-bars): 52 rpx bars (radius-sm) on a 240 rpx track, 24 rpx apart; the current month is
+        // --cy-color-text-primary, the others the secondary action fill; month labels caption tertiary (current 600 primary).
+        let currentID = summary.months.last?.id
+        return Chart(summary.months) { month in
             BarMark(x: .value(month.id, month.id),
-                    y: .value(month.id, (summary.unknownCount == 0 || month.count > 0) ? summary.fraction(month.amount) : 0))
-                .foregroundStyle(month.id == summary.months.last?.id ? CYColor.brand : Color.secondary.opacity(0.4))
+                    y: .value(month.id, (summary.unknownCount == 0 || month.count > 0) ? summary.fraction(month.amount) : 0),
+                    width: .fixed(VFTP.rpx(52)))
+                .cornerRadius(VFTP.rpx(16))
+                .foregroundStyle(month.id == currentID ? CYColor.textPrimary : CYColor.actionSecondary)
         }
         .chartYAxis(.hidden)
         .chartXAxis {
             AxisMarks { value in
                 AxisValueLabel {
-                    Text(verbatim: String((value.as(String.self) ?? "").suffix(2)))
+                    let id = value.as(String.self) ?? ""
+                    Text(verbatim: monthLabel(id))
+                        .cyText(.caption, weight: id == currentID ? .semibold : nil)
+                        .foregroundStyle(id == currentID ? CYColor.textPrimary : CYColor.textTertiary)
                 }
             }
         }
-        .frame(height: 120)
+        .frame(height: VFTP.rpx(240))
     }
     private func sourceFraction(_ source: WalletIncomeAnalysisPresentation.Source,
                                 summary: WalletIncomeAnalysisPresentation) -> Double {
@@ -215,10 +255,28 @@ import Accessibility
         return fraction.isFinite ? min(1, max(0, fraction)) : 0
     }
     private var modePicker: some View {
-        Picker(selection: $mode) {
-            text("income").tag(WalletIncomeAnalysisPresentation.Mode.income)
-            text("withdrawal").tag(WalletIncomeAnalysisPresentation.Mode.withdrawal)
-        } label: { text("mode") }
+        HStack(spacing: CYDS.Space.x2) {
+            modePill(text("income"), value: .income)
+            modePill(text("withdrawal"), value: .withdrawal)
+        }
+        .padding(.bottom, CYDS.Space.x2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(text("mode"))
+    }
+    /// MP `.an-seg__b` (`.on`): 64 rpx pill, 48 rpx sides, label size; on = primary fill 600, off = secondary fill.
+    private func modePill(_ title: Text, value: WalletIncomeAnalysisPresentation.Mode) -> some View {
+        let on = mode == value
+        return Button { mode = value } label: {
+            title
+                .cyText(.label, weight: on ? .semibold : .regular)
+                .foregroundStyle(on ? CYColor.actionPrimaryFg : CYColor.textSecondary)
+                .padding(.horizontal, CYDS.Space.x6)
+                .frame(minHeight: VFTP.rpx(64))
+                .background(on ? CYColor.actionPrimaryBg : CYColor.actionSecondary, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.cyPressable)
+        .accessibilityAddTraits(on ? [.isSelected] : [])
     }
     private func load() async {
         guard visible, phase == .active, !Task.isCancelled else { return }
@@ -242,5 +300,16 @@ private struct WalletIncomeMonthChartDescriptor: AXChartDescriptorRepresentable 
         let series = AXDataSeriesDescriptor(name: title, isContinuous: false,
                                             dataPoints: months.map { AXDataPoint(x: $0.label, y: $0.value) })
         return AXChartDescriptor(title: title, summary: nil, xAxis: x, yAxis: y, additionalAxes: [], series: [series])
+    }
+}
+
+/// vf 12-11 (MP analysis.wxss .an-card): --cy-color-bg-surface, --cy-radius-xl (40 rpx), padding space-5 × space-4.
+private struct WalletAnalysisVFCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.vertical, CYDS.Space.x6)
+            .padding(.horizontal, CYDS.Space.x4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous))
     }
 }

@@ -27,6 +27,15 @@ fileprivate enum CreatorProjectStateTone {
         default: return .neutral
         }
     }
+    /// vf 12-11: MP `.mp-st--{variant}` is a coloured word (caption 600), not a tag: success / gold (`--cy-gold` =
+    /// `--cy-color-rare`) / info / danger, else `--cy-text-secondary` (tertiary grey).
+    static func textStyle(_ state: String?) -> AnyShapeStyle {
+        switch tone(state) {
+        case .neutral: return AnyShapeStyle(CYColor.textTertiary)
+        case .warning: return CYStatusChip.systemStyle(for: .rare)
+        case let other: return CYStatusChip.systemStyle(for: other)
+        }
+    }
 }
 struct CreatorContentLoadKey: Hashable {
     let scope: UUID
@@ -132,7 +141,8 @@ private struct CreatorContentIssueView: View {
                 // tabs (shown in every state, as the MP draws `mp-tabs` above its auth gate), then exactly one state
                 // or the project cards, then 仅显示最近 200 条.
                 ScrollView {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    // vf 12-11: MP `.mp-list` cards sit 24 rpx apart (`.mp-card` margin-top), page gutter 32 rpx.
+                    VStack(alignment: .leading, spacing: VFTP.rpx(24)) {
                         if reader.isOfflineExample { Label("creatorContent.offlineExample", systemImage: "testtube.2").foregroundStyle(CYColor.warningText) }
                         // Mini-program myproject: three tabs 主题 / 活动 / 模板, no owner or state filters.
                         typeTabs
@@ -147,12 +157,15 @@ private struct CreatorContentIssueView: View {
                             else if model.state.isLoading, let kept = model.stale,
                                     MyProjectSyncPort.keepsStaleRows(isLoading: true, previousQuery: kept.query, currentQuery: query,
                                                                     previousScope: kept.scope, currentScope: key.scope) {
-                                // MP `mp-refreshing` 正在同步最新项目… over the rows it already has.
-                                Text("myProject.syncing").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                // MP `mp-refreshing` 正在同步最新项目… over the rows it already has: a pill on
+                                // `--cy-color-bg-elevated`, padding 8 / 24 rpx (vf 12-11).
+                                Text("myProject.syncing").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                                    .padding(.vertical, VFTP.rpx(8)).padding(.horizontal, VFTP.rpx(24))
+                                    .background(CYColor.bgElevated, in: Capsule())
                                     .frame(maxWidth: .infinity)
                                     .accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("myProject.syncing")
                                 ForEach(MyProjectListPresentation.sorted(kept.value.rows)) { project in
-                                    CYGroupedCard { card(project) }.allowsHitTesting(false)
+                                    card(project).modifier(CreatorProjectCardSurface()).allowsHitTesting(false)
                                 }
                             }
                             else if model.state.isLoading || model.state.loadedScope != key.scope {
@@ -169,7 +182,7 @@ private struct CreatorContentIssueView: View {
                                 // PC-D-1-5: no 发布单场活动 row above a non-empty list (MP owner ruling m693; the empty state keeps it).
                                 ForEach(MyProjectListPresentation.sorted(page.rows)) { project in
                                     // MP `mp-card`: one card per project; 审核记录 / 另存为模板 are rows of its ··· ops menu.
-                                    CYGroupedCard {
+                                    Group {
                                         if let destination = project.destination {
                                             Button {
                                                 guard model.state.loadedScope == rowScope, reader.scope == rowScope, reader.isAuthenticated,
@@ -179,23 +192,32 @@ private struct CreatorContentIssueView: View {
                                                 .buttonStyle(CYGroupedRowPressStyle())
                                                 .accessibilityIdentifier("creatorContent.project.\(project.id)")
                                                 .contextMenu { MyProjectRowOperationsMenu(project: project) }
-                                                .overlay(alignment: .topTrailing) { MyProjectRowMoreButton(project: project) }
+                                                // MP `.mp-card-more`: 88 rpx hit box centred on the 40 rpx head row
+                                                // (card pad 32 rpx), pulled 16 rpx into the card's right padding.
+                                                .overlay(alignment: .topTrailing) {
+                                                    MyProjectRowMoreButton(project: project)
+                                                        .padding(.top, VFTP.rpx(8)).padding(.trailing, VFTP.rpx(16))
+                                                }
                                         } else {
                                             card(project)
                                         }
                                     }
+                                    .modifier(CreatorProjectCardSurface())
                                     .modifier(MyProjectCardOpsHost(project: project) { Task { await refresh() } })
                                 }
                                 // MP myproject mp-more: 仅显示最近 200 条 closes the list (below the rows).
                                 if page.isTruncated {
-                                    Text("creatorContent.truncated").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                    // MP `.mp-more`: centred caption in `--cy-text-secondary`, 32 rpx padding.
+                                    Text("creatorContent.truncated").cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                                        .padding(VFTP.rpx(32))
                                         .frame(maxWidth: .infinity).accessibilityIdentifier("creatorContent.truncated")
                                 }
                             }
                         }
                     }
-                    .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.vertical, CYDS.Space.x3)
+                    .padding(.horizontal, VFTP.rpx(32))
+                    .padding(.top, VFTP.rpx(8))
+                    .padding(.bottom, VFTP.rpx(32))
                 }
             }
         }
@@ -235,44 +257,64 @@ private struct CreatorContentIssueView: View {
                                 onLogin: rootSignIn.signedOutAction(fallback: rootTabSwitch),
                                 deniedTitleKey: "myProject.accessDenied", failureTitleKey: "myProject.loadFailed") { Task { await refresh() } }
     }
-    /// Mini-program myproject `mp-card` (r2-create, "like 我的订单"): cover | head row (pending dot, 档期, state chip;
+    /// Mini-program myproject `mp-card` (r2-create, "like 我的订单"): cover | head row (pending dot, 档期, state word;
     /// the ··· sits over the top-right corner) / title / address, then the footer (待核销 / 承接 / N 报名 · N 浏览).
-    /// Liquid Dark: spacing separates the footer, no hairline; no 主办 / 承办 or owner tag (MP de13d8e3).
+    /// No 主办 / 承办 or owner tag (MP de13d8e3).
+    /// vf 12-11 (myproject/index.wxss): card pad 32 rpx (bottom 0); cover 176 rpx, radius 24 rpx on `--cy-bg-card-2`,
+    /// 24 rpx to the body; head row 40 rpx, gap 16 rpx, 档期 caption tertiary, state caption 600 coloured; title 16 rpx
+    /// below, 36 rpx bold, one line; main block 24 rpx bottom pad; footer 88 rpx under a 2 rpx `--cy-border-card` line,
+    /// label 24 rpx in `--cy-text-body`.
     private func card(_ project: CreatorContentProject) -> some View {
-        VStack(alignment: .leading, spacing: CYSpacing.md) {
-            HStack(alignment: .top, spacing: CYSpacing.md) {
-                let title = project.title.trimmingCharacters(in: .whitespacesAndNewlines)
-                Color.clear.frame(width: 92, height: 92)
+        let title = project.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: VFTP.rpx(24)) {
+                Color.clear.frame(width: VFTP.rpx(176), height: VFTP.rpx(176))
                     .overlay { E1CoverArt(seed: title, symbol: "map", imageURL: project.cover, debugLabel: false,
                                               fallbackImage: MPAsset.BannerCover.subpackageAImagesRouteFreeCover) } // MP myproject.wxml:38
-                    .clipShape(.rect(cornerRadius: CYRadius.md, style: .continuous)) // image crop only
+                    .background(CYColor.bgSurfaceSubtle)
+                    .clipShape(.rect(cornerRadius: VFTP.rpx(24), style: .continuous)) // image crop only
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .center, spacing: VFTP.rpx(16)) {
                         MyProjectCardHeadLine(project: project, chinese: locale.language.languageCode?.identifier == "zh")
-                        Spacer(minLength: CYSpacing.xs)
+                        Spacer(minLength: 0)
                         if let state = project.stateText {
-                            CYStatusChip(verbatim: state, tone: CreatorProjectStateTone.tone(project.state))
+                            Text(verbatim: state)
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(CreatorProjectStateTone.textStyle(project.state))
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     }
-                    .padding(.trailing, CYSpacing.minTouchTarget - CYDS.Space.x2) // room for the ··· corner button
-                    if let type = project.projectTypeText { Text(verbatim: type).cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
-                    if title.isEmpty { Text("creatorContent.untitled").cyText(.cardTitle).fixedSize(horizontal: false, vertical: true) }
-                    else { Text(verbatim: title).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).fixedSize(horizontal: false, vertical: true) }
+                    .frame(minHeight: VFTP.rpx(40))
+                    .padding(.trailing, VFTP.rpx(88)) // room for the ··· corner button (MP `.mp-card-more` sits in this row)
+                    Group {
+                        if title.isEmpty { Text("creatorContent.untitled") }
+                        else { Text(verbatim: title) }
+                    }
+                    .cyText(.sectionTitle, weight: .bold)
+                    .foregroundStyle(CYColor.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .padding(.top, VFTP.rpx(16))
                     MyProjectCardMeta(project: project, chinese: locale.language.languageCode?.identifier == "zh", includesHead: false)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            // Mini-program myproject footer: co-host acceptance text, otherwise always "N 报名 · N 浏览".
+            .padding(.bottom, VFTP.rpx(24))
+            // MP `.mp-bot`: border-top 2 rpx `--cy-border-card`, min-height 88 rpx, one stat line.
+            Divider().overlay(CYDS.Tone.hairline)
             Group {
                 if let pending = project.pendingVerifyCount { Text("myProject.pendingVerify \(pending)") }
                 else if let acceptance = MyProjectListPresentation.acceptanceText(project) { Text(verbatim: acceptance) }
                 // Missing counts read "—", never 0 (U03-03: unknown is not a default).
                 else { Text("list.stats \(project.signupCountFact.displayText) \(project.viewCountFact.displayText)", tableName: PublishClarityText.table) }
             }
-            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            .cyText(.label, weight: .regular, monospacedDigit: true)
+            .foregroundStyle(CYColor.textSecondary)
+            .frame(maxWidth: .infinity, minHeight: VFTP.rpx(88), alignment: .leading)
         }
-        .padding(.horizontal, CYDS.Space.x4)
-        .padding(.vertical, CYDS.Space.x2)
+        .padding(.top, VFTP.rpx(32))
+        .padding(.horizontal, VFTP.rpx(32))
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -287,6 +329,16 @@ private struct CreatorContentIssueView: View {
             }
             return try await reader.projects(query: captured)
         }
+    }
+}
+
+/// vf 12-11: MP `.mp-card` surface — `--cy-bg-card` (`--cy-color-bg-surface`), no border, radius `--cy-radius-xl`
+/// (40 rpx). Replaces the Liquid `CYGroupedCard` (elevated fill, 32 rpx radius, extra 8 pt vertical padding).
+private struct CreatorProjectCardSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous))
     }
 }
 
