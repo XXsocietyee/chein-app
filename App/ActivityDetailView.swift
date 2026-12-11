@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import UIKit
 
 @MainActor
 struct ActivityDetailView: View {
