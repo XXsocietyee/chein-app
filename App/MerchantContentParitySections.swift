@@ -478,135 +478,376 @@ struct MerchantInfoJoinFacts {
 
 // MARK: - Page pieces
 
-/// MP `.hero`: route cover, status pill, and (join) the shop's own photo in the corner.
+/// Mini-program rpx → pt (screen width / 750; 375 pt board fallback).
+/// vf 12-11: every MP merchantinfo metric below (project-host / project-join wxss) goes through this.
+fileprivate enum MIParityMP {
+    static func rpx(_ v: CGFloat) -> CGFloat { v * scale }
+    static var scale: CGFloat { MainActor.assumeIsolated { () -> CGFloat in
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let w = scenes.first.map { min($0.screen.bounds.width, $0.screen.bounds.height) } ?? 375
+        return (w > 0 ? w : 375) / 750 } }
+    /// `--cy-radius-md` 24rpx.
+    static var radiusMd: CGFloat { rpx(24) }
+    /// `--cy-radius-lg` 32rpx (`.card`, `.tcard`, `.dcard`).
+    static var radiusLg: CGFloat { rpx(32) }
+    /// `--cy-radius-xl` 40rpx (`.pg` progress card).
+    static var radiusXl: CGFloat { rpx(40) }
+    /// `.pg-ask` amber tag radius 12rpx.
+    static var radiusTag: CGFloat { rpx(12) }
+    /// `.hero` height 480rpx.
+    static var heroHeight: CGFloat { rpx(480) }
+}
+
+/// MP `.hero`: full-bleed route cover (480rpx), top/bottom scrim, the status pill bottom-right and (join) the shop's
+/// own photo overlapping the lower-left edge (`.ident`).
 struct MerchantInfoHero: View {
     let imageURL: URL?
     let statusKey: String
     let tone: CYStatusTone
     var badgeURL: URL? = nil
+    @Environment(\.cyPalette) private var palette
 
+    /// MP `.hero-status-dot` state colours.
     private var dot: Color {
         switch tone {
-        case .success: return CYColor.successText
-        case .danger: return CYColor.dangerText
-        case .warning: return CYColor.warningText
-        case .info, .rare: return CYDS.Tone.link
-        case .neutral: return CYDS.Tone.text2
+        case .success: return palette.success
+        case .danger: return palette.danger
+        case .warning: return palette.warning
+        case .info, .rare: return palette.info
+        case .neutral: return CYDS.Tone.onMedia
         }
     }
 
     var body: some View {
-        CYPhotoCard(aspectRatio: 16 / 9) {
+        ZStack(alignment: .bottomTrailing) {
             MerchantTopicRemoteImage(url: imageURL)
-        } caption: {
-            HStack(spacing: CYDS.Space.x2) {
-                Circle().fill(dot).frame(width: 8, height: 8).accessibilityHidden(true)
-                Text(LocalizedStringKey(statusKey)).cyText(.meta, weight: .semibold)
-            }
+                .frame(maxWidth: .infinity)
+                .frame(height: MIParityMP.heroHeight)
+                .clipped()
+            heroScrim
+            statusPill
         }
-        .overlay(alignment: .topTrailing) {
-            if let badgeURL {
-                MerchantTopicRemoteImage(url: badgeURL)
-                    .frame(width: 64, height: 64)
-                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
-                    .padding(CYDS.Space.x4)
-            }
-        }
-        .listRowInsets(EdgeInsets())
+        .frame(height: MIParityMP.heroHeight)
+        .overlay(alignment: .bottomLeading) { badge }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("pqm.merchantinfo.hero")
     }
+
+    private var statusPill: some View {
+        HStack(spacing: MIParityMP.rpx(12)) {
+            Circle().fill(dot).frame(width: MIParityMP.rpx(12), height: MIParityMP.rpx(12)).accessibilityHidden(true)
+            Text(LocalizedStringKey(statusKey)).cyText(.caption, weight: .medium).foregroundStyle(CYDS.Tone.onMedia)
+        }
+        .padding(.vertical, MIParityMP.rpx(10))
+        .padding(.horizontal, MIParityMP.rpx(24))
+        .background(CYDS.Tone.scrim, in: Capsule(style: .continuous))
+        .padding(.trailing, MIParityMP.rpx(24))
+        .padding(.bottom, MIParityMP.rpx(76))
+    }
+
+    @ViewBuilder private var badge: some View {
+        if let badgeURL {
+            let shape = RoundedRectangle(cornerRadius: MIParityMP.radiusMd, style: .continuous)
+            MerchantTopicRemoteImage(url: badgeURL)
+                .frame(width: MIParityMP.rpx(128), height: MIParityMP.rpx(128))
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(palette.bgPage, lineWidth: MIParityMP.rpx(4)) }
+                .padding(.leading, MIParityMP.rpx(24))
+                .offset(y: MIParityMP.rpx(32))
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// MP `.hero-scrim`: rgba(0,0,0,.24) → 0 at 42% → rgba(0,0,0,.62).
+    private var heroScrim: some View {
+        LinearGradient(stops: [
+            .init(color: CYDS.Tone.mediaScrim.opacity(0.4), location: 0),
+            .init(color: Color.clear, location: 0.42),
+            .init(color: CYDS.Tone.mediaScrim, location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
 }
 
-/// MP `.qa`: the relation-entry grid. Gated cells stay visible and explain themselves.
+/// MP `.head`: page-title name, the meta line (calendar · clock, trailing role chip) and the `.chip` row.
+struct MerchantInfoHeadLayout<Title: View, Meta: View>: View {
+    let hasBadge: Bool
+    let chips: [Text]
+    let title: Title
+    let meta: Meta
+    @Environment(\.cyPalette) private var palette
+
+    init(hasBadge: Bool = true, chips: [Text] = [], @ViewBuilder title: () -> Title, @ViewBuilder meta: () -> Meta) {
+        self.hasBadge = hasBadge
+        self.chips = chips
+        self.title = title()
+        self.meta = meta()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            title
+                .cyText(.pageTitle)
+                .foregroundStyle(palette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .center, spacing: MIParityMP.rpx(24)) { meta }
+                .padding(.top, MIParityMP.rpx(16))
+            if !chips.isEmpty {
+                HStack(spacing: MIParityMP.rpx(12)) {
+                    ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in MerchantInfoChip(text: chip) }
+                }
+                .padding(.top, MIParityMP.rpx(20))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, MIParityMP.rpx(32))
+        // `.head` 68rpx clears the `.ident` badge; `.head--no-badge` 32rpx.
+        .padding(.top, hasBadge ? MIParityMP.rpx(68) : MIParityMP.rpx(32))
+    }
+}
+
+/// MP `.meta-chip`: icon + 24rpx secondary text.
+struct MerchantInfoMetaLabel: View {
+    let systemImage: String
+    let text: Text
+    @Environment(\.cyPalette) private var palette
+
+    var body: some View {
+        HStack(spacing: MIParityMP.rpx(8)) {
+            Image(systemName: systemImage).accessibilityHidden(true)
+            text.fixedSize(horizontal: false, vertical: true)
+        }
+        .cyText(.caption)
+        .foregroundStyle(palette.textTertiary)
+    }
+}
+
+/// MP `.chip` (pill on `--cy-bg-accent-weak`, 24rpx medium body text); `small` = `.chip--sm`.
+struct MerchantInfoChip: View {
+    let text: Text
+    var small = false
+    @Environment(\.cyPalette) private var palette
+
+    var body: some View {
+        text
+            .cyText(.caption, weight: small ? .regular : .medium)
+            .foregroundStyle(palette.textSecondary)
+            .padding(.vertical, small ? MIParityMP.rpx(6) : MIParityMP.rpx(8))
+            .padding(.horizontal, small ? MIParityMP.rpx(16) : MIParityMP.rpx(20))
+            .background(palette.brandSoft, in: Capsule(style: .continuous))
+    }
+}
+
+/// MP `.qa`: the relation-entry row — 104rpx white circles, 40rpx glyph, 24rpx medium label. Gated cells stay
+/// visible at `.qa-btn--off` opacity and explain themselves.
 struct MerchantInfoQuickActionGrid: View {
     let items: [MerchantInfoQuickAction]
     let onTap: (MerchantInfoQuickAction) -> Void
+    @Environment(\.cyPalette) private var palette
 
     var body: some View {
-        HStack(alignment: .top, spacing: CYDS.Space.x2) {
+        HStack(alignment: .top, spacing: 0) {
             ForEach(items) { item in
                 Button { onTap(item) } label: {
-                    VStack(spacing: CYDS.Space.x2) {
+                    VStack(spacing: MIParityMP.rpx(12)) {
                         Image(systemName: item.systemImage)
-                            .cyText(.sectionTitle, weight: .medium)
-                            .frame(width: 52, height: 52)
-                            .background(Color(uiColor: .tertiarySystemFill), in: Circle())
+                            .cyText(.sectionTitle, weight: .regular)
+                            .foregroundStyle(palette.textPrimary)
+                            .frame(width: MIParityMP.rpx(104), height: MIParityMP.rpx(104))
+                            .background(palette.bgElevated, in: Circle())
                             .accessibilityHidden(true)
                         Text(item.title)
                             .cyText(.caption, weight: .medium)
+                            .foregroundStyle(palette.textPrimary)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
-                    .opacity(item.disabledReason == nil ? 1 : 0.45)
+                    .opacity(item.disabledReason == nil ? 1 : 0.35)
                 }
                 .buttonStyle(CYLiquidPressStyle())
                 .accessibilityHint(item.disabledReason.map { Text(LocalizedStringKey($0)) } ?? Text(""))
                 .accessibilityIdentifier("pqm.merchantinfo.qa." + item.id)
             }
         }
-        .padding(.vertical, CYDS.Space.x2)
+        .padding(.horizontal, MIParityMP.rpx(32))
+        .padding(.top, MIParityMP.rpx(32))
+        .padding(.bottom, MIParityMP.rpx(8))
     }
 }
 
-/// Section header with the MP `sec-action` on the right (结算 / 台账 / 主办 line).
+/// MP `.sec-head`: 32rpx bold title outside the card, `.sec-action` (24rpx medium secondary + arrow) on the right.
 struct MerchantInfoSectionHeader: View {
     let title: LocalizedStringKey
     var trailing: Text? = nil
     var actionTitle: LocalizedStringKey? = nil
     var action: (() -> Void)? = nil
+    @Environment(\.cyPalette) private var palette
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+        HStack(alignment: .center, spacing: MIParityMP.rpx(16)) {
             Text(title)
-            Spacer(minLength: CYDS.Space.x2)
-            if let trailing { trailing.foregroundStyle(.secondary) }
+                .cyText(.cardTitle, weight: .bold)
+                .foregroundStyle(palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: MIParityMP.rpx(16))
+            if let trailing { trailing.cyText(.caption, weight: .medium).foregroundStyle(palette.textTertiary) }
             if let actionTitle, let action {
                 Button(action: action) {
-                    HStack(spacing: CYDS.Space.x1) {
+                    HStack(spacing: MIParityMP.rpx(8)) {
                         Text(actionTitle)
-                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                        Image(systemName: "arrow.right").imageScale(.small).accessibilityHidden(true)
                     }
-                    .foregroundStyle(CYDS.Tone.link)
-                    .frame(minHeight: 44)
+                    .cyText(.caption, weight: .medium)
+                    .foregroundStyle(palette.textTertiary)
+                    .frame(minHeight: CYDS.Size.touch)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CYLiquidPressStyle())
             }
         }
     }
 }
 
-/// MP `.tcard` 主题: cover, route name, structure line, 打开剧情与玩法.
+/// MP `.sec`: padding 32rpx page-x / 32rpx top, `.sec-head` (margin-bottom 20rpx), then the content — in a white
+/// `.card` (24rpx padding, 32rpx radius) unless `carded` is false (metrics, tcard and the progress card draw their own).
+struct MerchantInfoSec<Content: View>: View {
+    let title: LocalizedStringKey?
+    let trailing: Text?
+    let actionTitle: LocalizedStringKey?
+    let action: (() -> Void)?
+    let carded: Bool
+    let content: Content
+    @Environment(\.cyPalette) private var palette
+
+    init(_ title: LocalizedStringKey? = nil, trailing: Text? = nil, actionTitle: LocalizedStringKey? = nil,
+         action: (() -> Void)? = nil, carded: Bool = true, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.trailing = trailing
+        self.actionTitle = actionTitle
+        self.action = action
+        self.carded = carded
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let title {
+                MerchantInfoSectionHeader(title: title, trailing: trailing, actionTitle: actionTitle, action: action)
+                    .padding(.bottom, MIParityMP.rpx(20))
+            }
+            if carded {
+                VStack(alignment: .leading, spacing: MIParityMP.rpx(20)) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(MIParityMP.rpx(24))
+                    .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: MIParityMP.radiusLg, style: .continuous))
+            } else {
+                content
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, MIParityMP.rpx(32))
+        .padding(.top, MIParityMP.rpx(32))
+    }
+}
+
+/// One MP `.metric` cell.
+struct MerchantInfoMetricCell: Identifiable {
+    let id: String
+    let title: LocalizedStringKey
+    let value: String
+    /// `.metric-n--pending` (danger) / `--done` (success); nil = title colour.
+    var tint: Color? = nil
+    var identifier: String? = nil
+}
+
+/// MP `.metrics`: one white `.metric` card per figure (24rpx radius, 60rpx medium number over a 22rpx label), 16rpx gap.
+struct MerchantInfoMetricCells: View {
+    let cells: [MerchantInfoMetricCell]
+    @Environment(\.cyPalette) private var palette
+
+    var body: some View {
+        HStack(alignment: .top, spacing: MIParityMP.rpx(16)) {
+            ForEach(cells) { cell in
+                VStack(spacing: MIParityMP.rpx(8)) {
+                    Text(verbatim: cell.value)
+                        .cyText(.pageTitle, weight: .medium, monospacedDigit: true)
+                        .foregroundStyle(cell.tint ?? palette.textPrimary)
+                    Text(cell.title)
+                        .cyText(.caption)
+                        .foregroundStyle(palette.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.vertical, MIParityMP.rpx(24))
+                .padding(.horizontal, MIParityMP.rpx(8))
+                .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: MIParityMP.radiusMd, style: .continuous))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier(cell.identifier ?? "pqm.merchantinfo.metric." + cell.id)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// MP `.tcard` 主题: 192rpx cover (only when there is one), 32rpx bold name, structure line, 打开剧情与玩法 →.
 struct MerchantInfoTopicCard: View {
     let name: String?
     let structure: Text?
     let imageURL: URL?
+    @Environment(\.cyPalette) private var palette
 
     var body: some View {
-        HStack(spacing: CYDS.Space.x3) {
-            MerchantTopicRemoteImage(url: imageURL)
-                .frame(width: 64, height: 64)
-                .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                if let name, !name.isEmpty { Text(verbatim: name).cyText(.cardTitle) }
-                else { Text("pp7.merchantInfo.unnamedRoute").cyText(.cardTitle) }
-                if let structure { structure.cyText(.meta).foregroundStyle(.secondary) }
-                Text("pqm.merchantinfo.topic.open").cyText(.meta, weight: .medium).foregroundStyle(CYDS.Tone.link)
+        let shape = RoundedRectangle(cornerRadius: MIParityMP.radiusLg, style: .continuous)
+        HStack(alignment: .top, spacing: MIParityMP.rpx(24)) {
+            if let imageURL {
+                MerchantTopicRemoteImage(url: imageURL)
+                    .frame(width: MIParityMP.rpx(192), height: MIParityMP.rpx(192))
+                    .clipShape(RoundedRectangle(cornerRadius: MIParityMP.radiusMd, style: .continuous))
             }
+            VStack(alignment: .leading, spacing: MIParityMP.rpx(12)) {
+                Group {
+                    if let name, !name.isEmpty { Text(verbatim: name) } else { Text("pp7.merchantInfo.unnamedRoute") }
+                }
+                .cyText(.cardTitle, weight: .bold)
+                .foregroundStyle(palette.textPrimary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                if let structure { structure.cyText(.caption).foregroundStyle(palette.textTertiary) }
+                HStack(spacing: MIParityMP.rpx(8)) {
+                    Text("pqm.merchantinfo.topic.open")
+                    Image(systemName: "arrow.right").imageScale(.small).accessibilityHidden(true)
+                }
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(palette.textPrimary)
+            }
+            .frame(maxWidth: .infinity, minHeight: MIParityMP.rpx(152), alignment: .topLeading)
+            .padding(.top, MIParityMP.rpx(4))
         }
+        .padding(.vertical, MIParityMP.rpx(20))
+        .padding(.leading, MIParityMP.rpx(20))
+        .padding(.trailing, MIParityMP.rpx(24))
+        .background(palette.bgElevated, in: shape)
+        .contentShape(shape)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// MP `.pg` 进度: a dot on a rail per step, the current step's blue status, and its "still missing" sub-items with
-/// the inline link that opens the matching drawer.
+/// MP `.pg` 进度 rows: a 36rpx dot on a 4rpx rail per step (done = filled magenta with a white tick, current = magenta
+/// ring with a soft halo, to-do = white, locked = blue ring + lock), the label, the current step's blue status or the
+/// amber lock tag, and its "still missing" sub-items with the blue inline link that opens the matching drawer.
 struct MerchantInfoTimeline: View {
     let items: [MerchantInfoTimelineItem]
     var actionsEnabled = true
     let onAction: (MerchantInfoAction) -> Void
+    @Environment(\.cyPalette) private var palette
+
+    /// MP `#E5338F` progress magenta (owner reference video). No semantic token carries it; the nearest palette
+    /// colour is the sticker play-kit pink.
+    private var magenta: Color { palette.playkitSticker }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -614,78 +855,195 @@ struct MerchantInfoTimeline: View {
                 row(item, isLast: index == items.count - 1)
             }
         }
-        .padding(.vertical, CYDS.Space.x2)
     }
 
-    private func symbol(_ mark: MerchantInfoTimelineItem.Mark) -> String {
-        switch mark {
-        case .done: return "checkmark.circle.fill"
-        case .now: return "smallcircle.filled.circle"
-        case .wait: return "circle"
-        case .bad: return "xmark.circle.fill"
-        }
-    }
-
-    private func tint(_ mark: MerchantInfoTimelineItem.Mark) -> Color {
-        switch mark {
-        case .done, .now: return CYDS.Tone.link
-        case .wait: return CYDS.Tone.text2
-        case .bad: return CYColor.dangerText
-        }
-    }
-
-    @ViewBuilder private func row(_ item: MerchantInfoTimelineItem, isLast: Bool) -> some View {
-        HStack(alignment: .top, spacing: CYDS.Space.x3) {
-            VStack(spacing: 0) {
-                Image(systemName: item.lock != nil ? "lock.circle" : symbol(item.mark))
-                    .cyText(.body, weight: .medium)
-                    .foregroundStyle(tint(item.mark))
-                    .accessibilityHidden(true)
-                if !isLast {
-                    Rectangle()
-                        .fill(item.mark == .done ? CYDS.Tone.link : CYDS.Tone.hairline)
-                        .frame(width: 1)
-                        .frame(maxHeight: .infinity)
+    @ViewBuilder private func dot(_ item: MerchantInfoTimelineItem) -> some View {
+        let size = MIParityMP.rpx(36)
+        ZStack {
+            if item.lock != nil && item.mark == .wait {
+                Circle().fill(palette.bgElevated)
+                Circle().strokeBorder(CYDS.Tone.link, lineWidth: MIParityMP.rpx(3))
+                Image(systemName: "lock.fill").cyText(.caption, weight: .bold).imageScale(.small).foregroundStyle(CYDS.Tone.link)
+            } else {
+                switch item.mark {
+                case .done:
+                    Circle().fill(magenta)
+                    Image(systemName: "checkmark").cyText(.caption, weight: .bold).imageScale(.small).foregroundStyle(CYDS.Tone.onMedia)
+                case .now:
+                    Circle().fill(magenta.opacity(0.14)).frame(width: size + MIParityMP.rpx(16), height: size + MIParityMP.rpx(16))
+                    Circle().fill(palette.bgElevated).frame(width: size, height: size)
+                    Circle().strokeBorder(magenta, lineWidth: MIParityMP.rpx(4)).frame(width: size, height: size)
+                case .wait:
+                    Circle().fill(palette.bgElevated)
+                    Circle().strokeBorder(palette.borderSubtle, lineWidth: MIParityMP.rpx(2))
+                case .bad:
+                    Circle().fill(palette.danger)
+                    Image(systemName: "xmark").cyText(.caption, weight: .bold).imageScale(.small).foregroundStyle(CYDS.Tone.onMedia)
                 }
             }
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
-                    Text(item.title).cyText(.body, weight: item.mark == .now ? Font.Weight.semibold : Font.Weight.regular)
-                    if let time = item.time { time.cyText(.meta, monospacedDigit: true).foregroundStyle(.secondary) }
-                    Spacer(minLength: CYDS.Space.x2)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+
+    private func titleWeight(_ item: MerchantInfoTimelineItem) -> Font.Weight {
+        if item.lock != nil { return .semibold }
+        switch item.mark {
+        case .now, .bad: return .semibold
+        case .done, .wait: return .medium
+        }
+    }
+
+    private func titleColor(_ item: MerchantInfoTimelineItem) -> Color {
+        if item.lock != nil { return palette.textPrimary }
+        switch item.mark {
+        case .now, .bad: return palette.textPrimary
+        case .done, .wait: return palette.textTertiary
+        }
+    }
+
+    private func row(_ item: MerchantInfoTimelineItem, isLast: Bool) -> some View {
+        HStack(alignment: .top, spacing: MIParityMP.rpx(24)) {
+            dot(item)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .center, spacing: MIParityMP.rpx(16)) {
+                    Text(item.title).cyText(.bodyCompact, weight: titleWeight(item)).foregroundStyle(titleColor(item))
+                    if let time = item.time { time.cyText(.caption, monospacedDigit: true).foregroundStyle(palette.textTertiary) }
+                    Spacer(minLength: MIParityMP.rpx(16))
                     if let status = item.status {
-                        Text(status).cyText(.meta, weight: .medium).foregroundStyle(item.mark == .bad ? CYColor.dangerText : CYDS.Tone.link)
+                        Text(status).cyText(.caption, weight: .semibold).foregroundStyle(item.mark == .bad ? palette.danger : CYDS.Tone.link)
                     } else if let lock = item.lock {
-                        Text(lock).cyText(.meta).foregroundStyle(.secondary)
+                        Text(lock)
+                            .cyText(.caption, weight: .semibold)
+                            .foregroundStyle(palette.warning)
+                            .padding(.vertical, MIParityMP.rpx(4))
+                            .padding(.horizontal, MIParityMP.rpx(18))
+                            .background(palette.warningSoft, in: RoundedRectangle(cornerRadius: MIParityMP.radiusTag, style: .continuous))
                     }
                 }
+                .frame(minHeight: MIParityMP.rpx(36))
                 if let detail = item.detail {
-                    detail.cyText(.meta).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    detail.cyText(.caption).foregroundStyle(palette.textTertiary).fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, MIParityMP.rpx(8))
                 }
-                ForEach(item.subs) { sub in
-                    HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
-                        Image(systemName: sub.ok ? "checkmark" : "circle.fill")
-                            .cyText(.caption)
-                            .foregroundStyle(sub.ok ? CYDS.Tone.link : CYDS.Tone.text2)
-                            .accessibilityHidden(true)
-                        sub.text.cyText(.meta).fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: CYDS.Space.x2)
-                        if actionsEnabled, let action = sub.action, let title = sub.actionTitle {
-                            Button { onAction(action) } label: {
-                                Text(title).cyText(.meta, weight: .medium).foregroundStyle(CYDS.Tone.link)
-                                    .frame(minHeight: 44).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("pqm.merchantinfo.progress." + sub.id)
-                        }
+                if !item.subs.isEmpty {
+                    VStack(alignment: .leading, spacing: MIParityMP.rpx(16)) {
+                        ForEach(item.subs) { sub in subRow(sub) }
                     }
+                    .padding(.top, MIParityMP.rpx(16))
                 }
             }
-            .padding(.bottom, isLast ? 0 : CYDS.Space.x4)
+            .padding(.bottom, isLast ? 0 : MIParityMP.rpx(48))
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        // `.pg-line`: 4rpx rail from under the dot to the next row, magenta once the step is done.
+        .background(alignment: .topLeading) {
+            if !isLast {
+                Rectangle()
+                    .fill(item.mark == .done ? magenta : palette.bgSurfaceSubtle)
+                    .frame(width: MIParityMP.rpx(4))
+                    .padding(.top, MIParityMP.rpx(40))
+                    .padding(.leading, MIParityMP.rpx(16))
+                    .accessibilityHidden(true)
+            }
         }
         .accessibilityElement(children: .contain)
     }
+
+    private func subRow(_ sub: MerchantInfoTimelineSub) -> some View {
+        HStack(alignment: .center, spacing: MIParityMP.rpx(16)) {
+            Circle()
+                .fill(sub.ok ? CYDS.Tone.disabledFill : magenta)
+                .frame(width: MIParityMP.rpx(10), height: MIParityMP.rpx(10))
+                .accessibilityHidden(true)
+            sub.text
+                .cyText(.caption)
+                .foregroundStyle(sub.ok ? palette.textTertiary : palette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if actionsEnabled, let action = sub.action, let title = sub.actionTitle {
+                Button { onAction(action) } label: {
+                    HStack(spacing: MIParityMP.rpx(4)) {
+                        Text(title)
+                        Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true)
+                    }
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.link)
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(CYLiquidPressStyle())
+                .accessibilityIdentifier("pqm.merchantinfo.progress." + sub.id)
+            }
+        }
+    }
+}
+
+/// MP `.pg` card: white, 40rpx radius, padding 32 / 32 / 8rpx. Host puts its `.pg-h` (36rpx bold 进度 + 22rpx
+/// `.pg-hr`) inside the card and sits it 48rpx below the last section; join titles it with a `.sec-head` outside.
+struct MerchantInfoProgressCard: View {
+    var title: LocalizedStringKey? = nil
+    var trailing: Text? = nil
+    let items: [MerchantInfoTimelineItem]
+    var actionsEnabled = true
+    /// Host `.pg` margin: 48rpx top, page-x sides, 64rpx bottom.
+    var standalone = false
+    let onAction: (MerchantInfoAction) -> Void
+    @Environment(\.cyPalette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let title {
+                HStack(alignment: .firstTextBaseline, spacing: MIParityMP.rpx(16)) {
+                    Text(title).cyText(.sectionTitle, weight: .bold).foregroundStyle(palette.textPrimary).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: MIParityMP.rpx(16))
+                    if let trailing { trailing.cyText(.caption).foregroundStyle(palette.textTertiary) }
+                }
+                .padding(.bottom, MIParityMP.rpx(24))
+            }
+            MerchantInfoTimeline(items: items, actionsEnabled: actionsEnabled, onAction: onAction)
+        }
+        .padding(.top, MIParityMP.rpx(32))
+        .padding(.horizontal, MIParityMP.rpx(32))
+        .padding(.bottom, MIParityMP.rpx(8))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.bgElevated, in: RoundedRectangle(cornerRadius: MIParityMP.radiusXl, style: .continuous))
+        .padding(.horizontal, standalone ? MIParityMP.rpx(32) : 0)
+        .padding(.top, standalone ? MIParityMP.rpx(48) : 0)
+        .padding(.bottom, standalone ? MIParityMP.rpx(64) : 0)
+    }
+}
+
+/// A navigation row inside an MP white `.card` (label + chevron, 44pt tap target), for the native-only links the MP
+/// page reaches through its drawers.
+struct MerchantInfoCardLink<RowLabel: View>: View {
+    let label: RowLabel
+    @Environment(\.cyPalette) private var palette
+
+    init(@ViewBuilder label: () -> RowLabel) { self.label = label() }
+
+    var body: some View {
+        HStack(spacing: MIParityMP.rpx(16)) {
+            label
+                .cyText(.bodyCompact, weight: .medium)
+                .foregroundStyle(palette.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right")
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(palette.textTertiary)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: CYDS.Size.touch)
+        .contentShape(Rectangle())
+    }
+}
+
+/// MP `.bottom-bar` content padding / `.foot-space`, exposed for the document's scroll page.
+enum MerchantInfoPageMetrics {
+    /// `--cy-page-x` 32rpx.
+    @MainActor static var pageX: CGFloat { MIParityMP.rpx(32) }
+    /// `.page-pad` + spacing under the last section.
+    @MainActor static var footPad: CGFloat { MIParityMP.rpx(48) }
 }
 
 /// Three-up MP `.metrics` / `.cs-sum` figures (number over label).

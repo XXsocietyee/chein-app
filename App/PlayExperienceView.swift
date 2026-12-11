@@ -180,7 +180,8 @@ struct PlayThemeMusicKey: Equatable {
                     // design-r2-play P10: the first frame says what is happening. One loading indicator (P42): the
                     // page's own words sit in the skeleton's spinner label, never a second line above it.
                     // G8 tools_popups #26 (MP pages/play/index.wxml:1682): the skeleton reads 正在加载路线.
-                    CYSkeleton(label: "topic.loading")
+                    // vf 12-11 (MP index.wxml:1663-1667 `.play-loading`): the detail skeleton.
+                    CYSkeleton(variant: .detail, label: "topic.loading")
                         .padding(CYSpacing.lg)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -190,11 +191,19 @@ struct PlayThemeMusicKey: Equatable {
                         if model.available, let pass = PlayEmptyKind.failure(model.issue) {
                             PlayEmptyStateCard(kind: pass, topicID: { if case .topic(let id) = model.scope { return id }; return nil }())
                         } else if model.available {
-                            CYEmptyState(systemImage: "exclamationmark.triangle", "playx.error.mp", actionTitle: "action.reload") {
-                                if model.phase != .submitting { Task { await model.load() } }
+                            // vf 12-11 (MP index.wxss:255-256 `.play-empty-card`): the failure sits in one 280 pt elevated
+                            // card (32 / 24 pt padding, 16 pt radius), 重新加载 over 返回活动详情.
+                            VStack(spacing: CYSpacing.md) {
+                                CYEmptyState(systemImage: "exclamationmark.triangle", "playx.error.mp", actionTitle: "action.reload") {
+                                    if model.phase != .submitting { Task { await model.load() } }
+                                }
+                                if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
+                                PlayBackToDetailButton()
                             }
-                            if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
-                            PlayBackToDetailButton()
+                            .padding(.vertical, PlayExperienceMP.rpx(64))
+                            .padding(.horizontal, PlayExperienceMP.rpx(48))
+                            .frame(maxWidth: PlayExperienceMP.rpx(560))
+                            .background(PlayExperienceMP.playElevated, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                         } else {
                             CYEmptyState(systemImage: "gamecontroller", "playx.disabled.title")
                             Text("playx.disabled").font(CYTypography.bodyCompact).foregroundStyle(CYColor.textSecondary)
@@ -886,16 +895,32 @@ struct PlayThemeMusicKey: Equatable {
             let lit = snapshot.visibleNodes.filter { snapshot.isDone($0) }.count
             let shopDay = snapshot.result.mode == 2
             Section {
+                // vf 12-11 (MP index.wxml:1099-1102, wxss:97-101 `.banner`): a centred glass card (play glass, subtle
+                // hairline, 22 pt radius, 17 pt padding, deep shadow): the caption line over the section-title claim.
                 Button { finishScreen = true } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            (shopDay ? Text("playx.finish.banner.shopDay") : Text("playx.finish.banner.lit \(lit)"))
-                                .font(.footnote).foregroundStyle(.secondary)
-                                .cyNumericRoll(Double(lit))
-                            Text(LocalizedStringKey(shopDay ? "playx.finish.banner.shopDay.claim" : "playx.finish.banner.claim")).font(.headline)
-                        }
-                    } icon: { Image(systemName: "rosette") }
+                    VStack(spacing: PlayExperienceMP.rpx(6)) {
+                        (shopDay ? Text("playx.finish.banner.shopDay") : Text("playx.finish.banner.lit \(lit)"))
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .cyNumericRoll(Double(lit))
+                        Text(LocalizedStringKey(shopDay ? "playx.finish.banner.shopDay.claim" : "playx.finish.banner.claim"))
+                            .cyText(.sectionTitle, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(PlayExperienceMP.rpx(34))
+                    .background(PlayExperienceMP.playGlass, in: RoundedRectangle(cornerRadius: PlayExperienceMP.rpx(44), style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: PlayExperienceMP.rpx(44), style: .continuous)
+                            .strokeBorder(PlayExperienceMP.borderSubtle, lineWidth: CYDS.Size.hairline)
+                    }
+                    .shadow(color: Color.black.opacity(0.5), radius: PlayExperienceMP.rpx(40), y: PlayExperienceMP.rpx(36))
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(CYPressableStyle())
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
                 .accessibilityIdentifier("medalScreen.open")
             }
         }
@@ -2134,34 +2159,48 @@ struct PlayThemeMusicKey: Equatable {
         if PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node) == .answer {
             Section("playx.answer") {
                 if let options = node.options, node.validationMethod == 3 {
-                    // N-PLAY-MAP (r10): keyed options (A / B / C) as plain List rows with a checkmark
-                    // (MP pages/play/index.wxml answer options); one row per option inside the Section.
+                    // vf 12-11 (MP index.wxml:1274-1283, wxss:547-553 `.gp2__opt`): each option is its own 52 pt raised
+                    // row (11.5 pt radius, 7.5 pt apart), the bold key then the value; the chosen row turns white with dark
+                    // text.
                     ForEach(options.keys.sorted(), id: \.self) { key in
                         let on = answer == key
                         Button { answer = key } label: {
-                            HStack(spacing: CYSpacing.md) {
-                                Text(verbatim: key).font(.headline).foregroundStyle(.secondary)
+                            HStack(spacing: PlayExperienceMP.rpx(23)) {
+                                Text(verbatim: key)
+                                    .cyText(.cardTitle, weight: .bold)
+                                    .foregroundStyle(on ? CYDS.Tone.onAccent : CYDS.Tone.text3)
                                 Text(verbatim: options[key] ?? key)
-                                    .foregroundStyle(Color.primary)
+                                    .cyText(.bodyCompact)
+                                    .foregroundStyle(on ? CYDS.Tone.onAccent : CYDS.Tone.text)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
-                                if on {
-                                    Image(systemName: "checkmark").foregroundStyle(CYColor.brand)
-                                        .cySuccessBounce(trigger: on)
-                                        .accessibilityHidden(true)
-                                }
                             }
+                            .padding(.horizontal, PlayExperienceMP.rpx(31))
+                            .padding(.vertical, CYSpacing.sm)
+                            .frame(maxWidth: .infinity, minHeight: PlayExperienceMP.rpx(104), alignment: .leading)
+                            .background(on ? CYDS.Tone.accent : CYDS.Tone.card,
+                                        in: RoundedRectangle(cornerRadius: PlayExperienceMP.rpx(23), style: .continuous))
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(CYPressableStyle())
                         .cyHaptic(.selection, trigger: on, where: CYHapticTransition.turnedOn)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: PlayExperienceMP.rpx(7.5), leading: 0, bottom: PlayExperienceMP.rpx(7.5), trailing: 0))
                         .accessibilityAddTraits(on ? .isSelected : [])
                         .accessibilityIdentifier("playx.answer.option." + key)
                     }
                 } else {
-                    // MP index.wxml:1290.
+                    // MP index.wxml:1266, wxss:545-546 `.gp2__input`: a 52 pt raised field, 11.5 pt radius, 15.5 pt inset.
                     TextField("playx.answer.placeholder.find", text: $answer, axis: .vertical)
+                        .cyText(.bodyCompact)
                         .foregroundStyle(palette.textPrimary)
+                        .padding(.horizontal, PlayExperienceMP.rpx(31))
+                        .padding(.vertical, CYSpacing.sm)
+                        .frame(maxWidth: .infinity, minHeight: PlayExperienceMP.rpx(104), alignment: .leading)
+                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: PlayExperienceMP.rpx(23), style: .continuous))
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: PlayExperienceMP.rpx(7.5), leading: 0, bottom: PlayExperienceMP.rpx(7.5), trailing: 0))
                         .accessibilityIdentifier("playx.answer.field")
                 }
                 // F-05: a done, locked or not-yet-ready stop says why and keeps its submit disabled.
@@ -2783,31 +2822,99 @@ private struct PlayRewardMoments: ViewModifier {
 /// avatars, then 已签到 for me and 等队长开始行程… for members. Shared by the lead section and the gathering curtain.
 struct PlayLeadGatherBlock: View {
     let lead: PlayLeadProgress
+    /// 已签到 / 等队长开始行程… under the block. The curtain turns it off and lays them out after its buttons (MP order).
+    var showsStatus = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        VStack(spacing: CYSpacing.xs) {
-            // MP P-13 `lg-wait`: three dots breathing in turn while the team gathers; still under Reduce Motion.
-            Image(systemName: "ellipsis")
-                .font(.title2)
-                .foregroundStyle(.secondary)
-                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
-                .accessibilityHidden(true)
-            Text("playx.lead.gathering").font(.subheadline).foregroundStyle(.secondary)
-            (Text(verbatim: "\(lead.arrived ?? 0)").cyText(.dataXL)
-                + Text(verbatim: "/\(lead.total ?? lead.members.count)").font(.title3).foregroundStyle(.secondary))
+        // vf 12-11 (MP index.wxss:276-291 `.lg-*`): three breathing dots, mono 队伍集合中 eyebrow, the big light mono
+        // arrived count over /total, 已到集合点, then the ringed avatars.
+        VStack(spacing: 0) {
+            PlayLeadGatherDots(still: reduceMotion)
+                .padding(.bottom, PlayExperienceMP.rpx(32))
+            Text("playx.lead.gathering")
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle(CYDS.Tone.text3)
+            (Text(verbatim: "\(lead.arrived ?? 0)")
+                .font(.system(.largeTitle, design: .monospaced, weight: .light))
+                .foregroundStyle(CYDS.Tone.text)
+                + Text(verbatim: "/\(lead.total ?? lead.members.count)")
+                .font(.system(.title2, design: .monospaced, weight: .light))
+                .foregroundStyle(CYDS.Tone.text3))
+                .monospacedDigit()
                 .cyNumericRoll(Double(lead.arrived ?? 0))
-            Text("playerGap.lead.arrived").font(.footnote).foregroundStyle(.secondary)
+                .padding(.top, PlayExperienceMP.rpx(24))
+            Text("playerGap.lead.arrived")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text3)
+                .padding(.top, PlayExperienceMP.rpx(12))
             PlayLeadGatherAvatars(members: lead.members)
-            if lead.meArrived {
-                Label("playx.lead.checkedIn", systemImage: "checkmark").font(.subheadline.weight(.semibold))
-                    .foregroundStyle(CYColor.successText)
+            if showsStatus {
+                if lead.meArrived { PlayLeadCheckedInStatus() }
+                if !lead.isLeader { PlayLeadWaitHint() }
             }
-            if !lead.isLeader { Text("playx.lead.waitLeader").font(.footnote).foregroundStyle(.secondary) }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, CYSpacing.sm)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("playx.lead.gather")
+    }
+}
+
+/// MP `.lg-wait` (index.wxss:288-292): three 7 pt dots fading in turn (`fade` .9 s alternate, .3 s apart); still at .6
+/// under Reduce Motion.
+private struct PlayLeadGatherDots: View {
+    let still: Bool
+    var body: some View {
+        if still {
+            dots([0.6, 0.6, 0.6])
+        } else {
+            TimelineView(.animation) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                dots([0.0, 0.3, 0.6].map { Self.fade(t - $0) })
+            }
+        }
+    }
+    private func dots(_ opacities: [Double]) -> some View {
+        HStack(spacing: PlayExperienceMP.rpx(18)) {
+            ForEach(Array(opacities.enumerated()), id: \.offset) { _, opacity in
+                Circle()
+                    .fill(CYDS.Tone.text3)
+                    .frame(width: PlayExperienceMP.rpx(14), height: PlayExperienceMP.rpx(14))
+                    .opacity(opacity)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+    /// 0 → 1 over .9 s, ease-in-out, then back (CSS `alternate`).
+    private static func fade(_ t: Double) -> Double {
+        let cycle = (t / 0.9).truncatingRemainder(dividingBy: 2)
+        let p = cycle < 0 ? cycle + 2 : cycle
+        let linear = p <= 1 ? p : 2 - p
+        return 0.5 - 0.5 * cos(linear * Double.pi)
+    }
+}
+
+/// MP `.lg-status` (index.wxss:283-285): 已签到 with a check, accent text on the secondary fill, button height.
+private struct PlayLeadCheckedInStatus: View {
+    var body: some View {
+        Label("playx.lead.checkedIn", systemImage: "checkmark")
+            .cyText(.button, weight: .bold)
+            .foregroundStyle(CYDS.Tone.accent)
+            .frame(maxWidth: .infinity, minHeight: PlayExperienceMP.rpx(88))
+            .background(PlayExperienceMP.secondaryFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            .frame(maxWidth: PlayExperienceMP.rpx(560))
+            .padding(.top, PlayExperienceMP.rpx(64))
+    }
+}
+
+/// MP `.lg-hint` (index.wxss:286): 等队长开始行程… in the label size, tertiary.
+private struct PlayLeadWaitHint: View {
+    var body: some View {
+        Text("playx.lead.waitLeader")
+            .cyText(.caption)
+            .foregroundStyle(CYDS.Tone.text3)
+            .multilineTextAlignment(.center)
+            .padding(.top, PlayExperienceMP.rpx(28))
     }
 }
 
@@ -2823,33 +2930,46 @@ struct PlayLeadGatherBlock: View {
     @Environment(\.locale) private var locale
     var body: some View {
         NavigationStack {
+            GeometryReader { proxy in
             ScrollView {
                 if let lead = model.lead {
-                    VStack(spacing: CYSpacing.lg) {
-                        PlayLeadGatherBlock(lead: lead)
+                    // vf 12-11 (MP index.wxml:1066-1081, wxss:274-286): one centred column on the curtain — the gather
+                    // block, 我到了 (or 已签到), then 开始行程 for the leader (or 等队长开始行程…); buttons up to 280 pt wide.
+                    VStack(spacing: 0) {
+                        PlayLeadGatherBlock(lead: lead, showsStatus: false)
                         if !lead.meArrived {
-                            if gapService != nil, case .activity(let activityID) = model.scope {
-                                LeadMemberActionsSection(activityID: activityID, meArrived: false, showsBroadcast: false,
-                                                         reload: { Task { await model.loadLead(context: model.interactionContext) } })
-                            } else {
-                                // A leader who has not arrived sees 开始 as the one primary; 我已到达 is then secondary.
-                                Button("playx.lead.arrive") { context = model.interactionContext; pending = .arrive }
-                                    .buttonStyle(CYPillButtonStyle(style: lead.isLeader ? .secondary : .primary, fullWidth: true))
-                                    .disabled(!model.canWrite || model.leaderOutcomeUnknown)
-                                    .accessibilityIdentifier("playx.lead.curtain.arrive")
+                            Group {
+                                if gapService != nil, case .activity(let activityID) = model.scope {
+                                    LeadMemberActionsSection(activityID: activityID, meArrived: false, showsBroadcast: false,
+                                                             reload: { Task { await model.loadLead(context: model.interactionContext) } })
+                                } else {
+                                    // A leader who has not arrived sees 开始 as the one primary; 我已到达 is then secondary.
+                                    Button("playx.lead.arrive") { context = model.interactionContext; pending = .arrive }
+                                        .buttonStyle(CYPillButtonStyle(style: lead.isLeader ? .secondary : .primary, fullWidth: true))
+                                        .disabled(!model.canWrite || model.leaderOutcomeUnknown)
+                                        .accessibilityIdentifier("playx.lead.curtain.arrive")
+                                }
                             }
+                            .frame(maxWidth: PlayExperienceMP.rpx(560))
+                            .padding(.top, PlayExperienceMP.rpx(64))
+                        } else {
+                            PlayLeadCheckedInStatus()
                         }
                         if lead.isLeader {
                             Button("playx.lead.start") { context = model.interactionContext; pending = .start }
                                 .buttonStyle(CYPillButtonStyle(style: .primary, fullWidth: true))
                                 .disabled(!model.canWrite || model.leaderOutcomeUnknown)
                                 .accessibilityIdentifier("playx.lead.curtain.start")
+                                .frame(maxWidth: PlayExperienceMP.rpx(560))
+                                .padding(.top, PlayExperienceMP.rpx(20))
+                        } else {
+                            PlayLeadWaitHint()
                         }
                     }
-                    .frame(maxWidth: 420)
-                    .padding(CYSpacing.lg)
-                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, PlayExperienceMP.rpx(64))
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
                 }
+            }
             }
             .refreshable { await model.loadLead(context: model.interactionContext) }
             .toolbar {
@@ -2858,8 +2978,8 @@ struct PlayLeadGatherBlock: View {
                         .accessibilityIdentifier("playx.lead.curtain.close")
                 }
             }
-            // MP wxss:281 `rgba(8,8,8,.96)`.
-            .background(Color.black.opacity(0.96).ignoresSafeArea())
+            // MP wxss:274 `rgba(8,8,8,.96)`.
+            .background(Color(white: 8.0 / 255).opacity(0.96).ignoresSafeArea())
         }
         .preferredColorScheme(.dark)
         .accessibilityIdentifier("playx.lead.curtain")
@@ -3045,13 +3165,19 @@ private struct PlayNightHintOverlay: ViewModifier {
         content
             .overlay(alignment: .top) {
                 if shown {
+                    // vf 12-11 (MP index.wxss:106-109 `.nighthint`): caption on the elevated #181818 pill with the strong
+                    // hairline, 8 / 16 pt padding, up to 300 pt wide, 380 pt from the top (under the fly score).
                     Text("playx.nightHint")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .cyGlass(in: Capsule())
-                        .padding(.top, 12)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, PlayExperienceMP.rpx(32))
+                        .padding(.vertical, PlayExperienceMP.rpx(16))
+                        .background(PlayExperienceMP.playElevated, in: Capsule())
+                        .overlay { Capsule().strokeBorder(PlayExperienceMP.borderStrong, lineWidth: CYDS.Size.hairline) }
+                        .frame(maxWidth: PlayExperienceMP.rpx(600))
+                        .padding(.top, PlayExperienceMP.rpx(760))
+                        .ignoresSafeArea(edges: .top)
                         .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                         .allowsHitTesting(false)
                         .accessibilityIdentifier("playx.nightHint")
@@ -3087,15 +3213,17 @@ struct PlayFlyScoreOverlay: ViewModifier {
     func body(content: Content) -> some View {
         let accent = look?.colors.a.swiftUIColor ?? CYColor.brand
         return content
-            .overlay {
+            .overlay(alignment: .top) {
                 if let points {
+                    // vf 12-11 (MP index.wxss:103-104 `.flyscore`): 34 pt medium in the play accent, a soft white text
+                    // glow (0 2 16 pt, .5), 300 pt from the top.
                     Text("playx.flyScore \(points)")
                         .font(.largeTitle.weight(.medium))
                         .monospacedDigit()
                         .foregroundStyle(accent)
-                        .shadow(color: accent.opacity(0.45), radius: 10)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
+                        .shadow(color: Color.white.opacity(0.5), radius: PlayExperienceMP.rpx(16), y: PlayExperienceMP.rpx(4))
+                        .padding(.top, PlayExperienceMP.rpx(600))
+                        .ignoresSafeArea(edges: .top)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         .allowsHitTesting(false)
                         .accessibilityIdentifier("playx.flyScore")
@@ -3134,27 +3262,36 @@ private struct PlayCouponToastOverlay: ViewModifier {
                         shown = false
                         openWallet = true
                     } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "ticket.fill")
-                                .font(.title3)
-                                .foregroundStyle(.tint)
+                        // vf 12-11 (MP index.wxml:158-162, wxss:218-220, 258, 2255): the 券 mark, 已放入卡券包 over the
+                        // dim detail line, an accent arrow; #1A1A1A card, accent-soft hairline, 16 pt radius, deep shadow.
+                        HStack(spacing: PlayExperienceMP.rpx(24)) {
+                            Text("playx.coupon.mark")
+                                .cyText(.bodyCompact, weight: .heavy)
+                                .foregroundStyle(CYDS.Tone.text)
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("playx.coupon.title").font(.headline)
-                                Text("playx.coupon.detail").font(.footnote).foregroundStyle(.secondary)
+                                Text("playx.coupon.title").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)
+                                Text("playx.coupon.detail").cyText(.caption).foregroundStyle(PlayExperienceMP.narrTextDim)
                             }
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
+                            Image(systemName: "arrow.right")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(CYDS.Tone.accent)
+                                .padding(.leading, PlayExperienceMP.rpx(12))
                                 .accessibilityHidden(true)
                         }
-                        .padding(12)
+                        .padding(.vertical, PlayExperienceMP.rpx(26))
+                        .padding(.horizontal, PlayExperienceMP.rpx(30))
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .background(PlayExperienceMP.narrSurface, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                                .strokeBorder(PlayExperienceMP.accentSoft, lineWidth: CYDS.Size.hairline)
+                        }
+                        .shadow(color: Color.black.opacity(0.5), radius: PlayExperienceMP.rpx(30), y: PlayExperienceMP.rpx(24))
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(CYPressableStyle())
                     .padding(.horizontal)
                     .padding(.top, 8)
                     .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
@@ -3190,24 +3327,39 @@ private struct PlayTaskRightSection: View {
     var reveal: String? = nil
 
     var body: some View {
+        // vf 12-11 (MP index.wxml:1351-1355, wxss:571-576 `.gp2__right`): the green check line (16 pt bold), the reveal in
+        // reading size, then 碎片 in a raised 11.5 pt box (caption key over the value).
         Section {
-            Label {
-                if let passText, !passText.isEmpty { Text(verbatim: passText) } else { Text("playx.right.default") }
-            } icon: {
-                CYSuccessCheck()
-            }
-            .font(.headline)
-            if let reveal = reveal?.trimmingCharacters(in: .whitespacesAndNewlines), !reveal.isEmpty {
-                Text(verbatim: reveal).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("playx.right.reveal")
-            }
-            if let fragment, !fragment.isEmpty {
-                LabeledContent {
-                    Text(verbatim: fragment).multilineTextAlignment(.trailing)
-                } label: {
-                    Text("playx.right.fragment")
+            VStack(alignment: .leading, spacing: PlayExperienceMP.rpx(15)) {
+                HStack(spacing: PlayExperienceMP.rpx(12)) {
+                    CYSuccessCheck()
+                    Group {
+                        if let passText, !passText.isEmpty { Text(verbatim: passText) } else { Text("playx.right.default") }
+                    }
+                    .cyText(.cardTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.success)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                if let reveal = reveal?.trimmingCharacters(in: .whitespacesAndNewlines), !reveal.isEmpty {
+                    Text(verbatim: reveal).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("playx.right.reveal")
+                }
+                if let fragment, !fragment.isEmpty {
+                    VStack(alignment: .leading, spacing: PlayExperienceMP.rpx(6)) {
+                        Text("playx.right.fragment").cyText(.caption).foregroundStyle(CYDS.Tone.text3)
+                        Text(verbatim: fragment).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, PlayExperienceMP.rpx(20))
+                    .padding(.horizontal, PlayExperienceMP.rpx(23))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: PlayExperienceMP.rpx(23), style: .continuous))
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("playx.right")
@@ -3235,20 +3387,50 @@ private struct PlayClockHaptics: ViewModifier {
 /// Decorative (the arrived count above carries the meaning), so hidden from VoiceOver.
 struct PlayLeadGatherAvatars: View {
     let members: [PlayLeadProgress.Member]
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 32
+    /// MP `.lg-ava` 72rpx.
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 36
 
     var body: some View {
         let shown = members.filter { $0.avatar != nil }
         if !shown.isEmpty {
-            HStack(spacing: CYSpacing.xs) {
+            // vf 12-11 (MP index.wxss:280-282): 6 pt gap, wrapping centred, 24 pt under 已到集合点; a 1.5 pt accent ring,
+            // dimmed to .45 on the strong hairline until the member arrives.
+            HStack(spacing: PlayExperienceMP.rpx(12)) {
                 ForEach(shown) { member in
                     SquareAuthorAvatar(source: member.avatar, size: size)
-                        .opacity(member.arrived ? 1 : 0.4)
+                        .overlay {
+                            Circle().strokeBorder(member.arrived ? CYDS.Tone.accent : PlayExperienceMP.borderStrong,
+                                                  lineWidth: PlayExperienceMP.rpx(3))
+                        }
+                        .opacity(member.arrived ? 1 : 0.45)
                 }
             }
-            .padding(.top, CYSpacing.xs)
+            .padding(.top, PlayExperienceMP.rpx(48))
             .accessibilityHidden(true)
             .accessibilityIdentifier("playx.lead.gather.avatars")
         }
     }
+}
+
+/// Mini-program rpx → pt (screen width / 750; 375 pt board fallback). vf 12-11: MP literals no token carries.
+fileprivate enum PlayExperienceMP {
+    static func rpx(_ v: CGFloat) -> CGFloat { v * scale }
+    static var scale: CGFloat { MainActor.assumeIsolated { () -> CGFloat in
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let w = scenes.first.map { min($0.screen.bounds.width, $0.screen.bounds.height) } ?? 375
+        return (w > 0 ? w : 375) / 750 } }
+    /// MP index.wxss:28 inside `.play`: `--cy-color-bg-glass` = `--cy-color-play-surface` rgba(10,10,10,.92).
+    static let playGlass = Color(white: 10.0 / 255).opacity(0.92)
+    /// MP `--cy-color-play-elevated` #181818 (`--cy-color-bg-elevated` inside `.play`).
+    static let playElevated = Color(white: 24.0 / 255)
+    /// MP `--play-narr-surface` #1A1A1A.
+    static let narrSurface = Color(white: 26.0 / 255)
+    /// MP `--play-narr-text-dim` #999999.
+    static let narrTextDim = Color(white: 153.0 / 255)
+    /// MP `--cy-color-border-subtle` rgba(255,255,255,.08) / `--cy-color-border-strong` .16 / `--cy-color-play-accent-soft` .14.
+    static let borderSubtle = Color.white.opacity(0.08)
+    static let borderStrong = Color.white.opacity(0.16)
+    static let accentSoft = Color.white.opacity(0.14)
+    /// MP `--cy-color-action-secondary-bg` rgba(255,255,255,.08).
+    static let secondaryFill = Color.white.opacity(0.08)
 }
