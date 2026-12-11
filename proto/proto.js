@@ -437,7 +437,7 @@
       if (d.tab) return switchTab(d.tab, { state: d.state });
       if (d.push) return push(d.push, parse(d.params) || {}, d.pstate || 'normal');
       if (d.sheet) return openSheet(d.sheet, 'full' in d, 'cover' in d);
-      if (d.asheet) return openActionSheet(parse(d.asheet));
+      if (d.asheet) return P.openActionSheet(parse(d.asheet));
       if (d.dialog) return setTimeout(() => openDialog(parse(d.dialog)), inOverlay ? 320 : 0);
       if (d.state) return setState(d.state);
       if (d.toast) return toast(d.toast);

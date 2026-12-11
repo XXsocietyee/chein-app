@@ -389,13 +389,15 @@
     render: ({ state, params }) => {
       const c = srv(params); const evs = state === 'empty' ? [] : DC.eventsOf(c.id);
       const days = {}; evs.forEach((e) => (e.series && e.series.length ? e.series : [e.day]).forEach((d) => { if (!(e.skip || []).includes(d)) (days[d] = days[d] || []).push(e); }));
-      const first = new Date(2026, 11, 1).getDay(); const cells = [];
-      for (let i = 0; i < first; i++) cells.push(`<button class="o" disabled>${30 - first + i + 1}</button>`);
-      for (let d = 1; d <= 31; d++) cells.push(`<button class="${d === 11 ? 'today' : ''}${d === 12 ? ' sel' : ''}" data-day="${d}" aria-label="12月${d}日${days[d] ? '，有活动' : ''}">${d}${days[d] ? '<i></i>' : ''}</button>`);
-      while (cells.length % 7) cells.push(`<button class="o" disabled>${cells.length - first - 30}</button>`);
-      DC.calDays = days; DC.calSid = c.id;
+      const mo = DC.calMonth == null ? 11 : DC.calMonth; const Y = 2026 + Math.floor(mo / 12); const M = ((mo % 12) + 12) % 12;
+      const isDec = Y === 2026 && M === 11; const mdays = isDec ? days : {};
+      const first = new Date(Y, M, 1).getDay(); const dim = new Date(Y, M + 1, 0).getDate(); const prevDim = new Date(Y, M, 0).getDate(); const cells = [];
+      for (let i = 0; i < first; i++) cells.push(`<button class="o" disabled>${prevDim - first + i + 1}</button>`);
+      for (let d = 1; d <= dim; d++) cells.push(`<button class="${isDec && d === 11 ? 'today' : ''}${d === (isDec ? 12 : 1) ? ' sel' : ''}" data-day="${d}" aria-label="${M + 1}月${d}日${mdays[d] ? '，有活动' : ''}">${d}${mdays[d] ? '<i></i>' : ''}</button>`);
+      let nx = 1; while (cells.length % 7) cells.push(`<button class="o" disabled>${nx++}</button>`);
+      DC.calDays = mdays; DC.calSid = c.id; DC.calLabel = `${Y}年${M + 1}月`; DC.calM = M;
       return `<div class="subtitle">${esc(c.name)}</div>
-        <div class="dcal"><div class="hd"><button data-toast="11月没有活动" aria-label="上个月">${I('back', 16)}</button><b>2026年12月</b><button data-toast="1月的活动还没发布" aria-label="下个月">${I('chev', 16)}</button></div>
+        <div class="dcal"><div class="hd"><button data-dcm="-1" aria-label="上个月">${I('back', 16)}</button><b>${DC.calLabel}</b><button data-dcm="1" aria-label="下个月">${I('chev', 16)}</button></div>
         <div class="wk">${WD.map((w) => `<span>${w}</span>`).join('')}</div><div class="gd">${cells.join('')}</div></div>
         <div data-dcal-list></div>`;
     },
@@ -407,7 +409,8 @@
         list.querySelectorAll('.dce').forEach((n, i) => { n.classList.add('rise'); n.style.animationDelay = i * 0.05 + 's'; });
       };
       root.querySelectorAll('.gd button[data-day]').forEach((b) => b.addEventListener('click', () => { root.querySelectorAll('.gd button').forEach((x) => x.classList.toggle('sel', x === b)); show(+b.dataset.day); }));
-      show(12);
+      root.querySelectorAll('[data-dcm]').forEach((b) => b.addEventListener('click', () => { DC.calMonth = (DC.calMonth == null ? 11 : DC.calMonth) + +b.dataset.dcm; P.nav.setState((location.hash.match(/state=([\w-]+)/) || [0, 'normal'])[1]); }));
+      show(DC.calM === 11 ? 12 : 1);
     },
   });
 
@@ -645,12 +648,12 @@
   P.page({
     id: 'dc-roles', title: '频道和身份组', area: AREA, route: null,
     states: ['normal'],
-    nav: { right: [{ icon: 'plus', label: '新建身份组', on: { toast: '新建身份组' } }] },
+    nav: ({ params }) => ({ right: [{ icon: 'plus', label: '新建身份组', on: { push: 'dc-role-edit', params: JSON.stringify({ id: srv(params).id, role: '' }) } }] }),
     render: ({ params }) => {
       const c = srv(params);
       const roles = [['群主', '#FFB340', 1, '全部权限'], ['管理员', '#64A8FF', 2, '管理频道、置顶消息、禁言'], ['领队', '#30D158', 3, '创建活动、在 #公告 发言'], ['成员', '#C7C7C7', (c.members || []).length, '查看与发言']];
-      return `<div class="subtitle">${esc(c.name)}</div><div class="group">${roles.map(([n, col, k, d]) => `<div class="dcx-role" data-toast="编辑身份组「${n}」" role="button"><i style="background:${col}"></i><b style="color:${col}">${n}<div class="tiny faint" style="font-weight:400">${d}</div></b><span>${k} 人</span>${I('chev', 13)}</div>`).join('')}</div>
-        <div class="group-title">频道权限</div><div class="group">${CH.subsFor(c).map((g) => ui.cell({ icon: 'tray', title: g.cat, sub: g.items.map((i) => (i.type === 'voice' ? '🔊' : '#') + i.name).join(' · '), on: { toast: '编辑分类权限' } })).join('')}</div>`;
+      return `<div class="subtitle">${esc(c.name)}</div><div class="group">${roles.map(([n, col, k, d]) => `<div class="dcx-role" data-push="dc-role-edit" data-params='${J({ id: c.id, role: n })}' role="button" aria-label="编辑身份组 ${n}，${k} 人"><i style="background:${col}"></i><b style="color:${col}">${n}<div class="tiny faint" style="font-weight:400">${d}</div></b><span>${k} 人</span>${I('chev', 13)}</div>`).join('')}</div>
+        <div class="group-title">频道权限</div><div class="group">${CH.subsFor(c).map((g) => ui.cell({ icon: 'tray', title: g.cat, sub: g.items.map((i) => (i.type === 'voice' ? '🔊' : '#') + i.name).join(' · '), on: { push: 'dc-role-edit', params: JSON.stringify({ id: c.id, role: '成员', cat: g.cat }) } })).join('')}</div>`;
     },
   });
   P.page({

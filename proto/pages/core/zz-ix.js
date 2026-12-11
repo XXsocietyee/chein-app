@@ -193,6 +193,34 @@
   });
   ctx.addEventListener('click', (e) => { const b = e.target.closest('[data-fan-i]'); if (b) { const on = FAN[+b.dataset.fanI][2]; closeCtx(); P.nav.push(on.push, on.params || {}); } });
 
+  /* ---------------- 5. Accessibility controls (Dynamic Type-like text size, Reduce Motion, Increase Contrast) ---------------- */
+  const a11y = document.getElementById('pp-a11y');
+  if (a11y) a11y.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ts) { document.documentElement.style.setProperty('--ts', b.dataset.ts); a11y.querySelectorAll('[data-ts]').forEach((x) => x.classList.toggle('sel', x === b)); phone.classList.toggle('ts-big', +b.dataset.ts > 1); P.toast('文字大小：' + b.textContent); }
+    if (b.dataset.a11y === 'motion') { const on = phone.classList.toggle('reduce-motion'); b.classList.toggle('sel', on); P.toast(on ? '已减弱动态效果' : '已恢复动态效果'); }
+    if (b.dataset.a11y === 'contrast') { const on = phone.classList.toggle('hi-contrast'); b.classList.toggle('sel', on); P.toast(on ? '已增强对比度' : '已恢复'); }
+  });
+
+  /* ---------------- 6. Menus grow out of the button that opened them (iOS 26 / Telegram) ---------------- */
+  const _asheet = P.openActionSheet;
+  P.openActionSheet = function (cfg) {
+    const src = P._lastTap && P._lastTap.closest && P._lastTap.closest('.nav .glass-btn,.nav button,.th-meta .more,[data-pop]');
+    if (!src || !src.isConnected) return _asheet(cfg);
+    const r = rel(src); const items = (cfg.items || []).map((it) => (typeof it === 'string' ? { t: it, toast: it } : it));
+    const W = 240; const left = Math.max(12, Math.min(phone.offsetWidth - W - 12, r.x + r.w - W)); const top = r.y + r.h + 8;
+    ctx.innerHTML = `<div class="ctx-bg pop" data-ctx-close></div><div class="ctx-menu pop" style="left:${left}px;top:${top}px;width:${W}px;transform-origin:${r.x + r.w / 2 - left}px -10px">${cfg.title ? `<div class="pop-h">${esc(cfg.title)}</div>` : ''}${items.map((it, i) => `<button class="${it.destructive ? 'danger' : ''}" data-pop-i="${i}"><span>${esc(it.t)}</span></button>`).join('')}</div>`;
+    ctx.classList.add('on');
+    ctx._pop = items;
+  };
+  ctx.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pop-i]'); if (!b) return;
+    const it = ctx._pop[+b.dataset.popI]; closeCtx();
+    const d = Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k)).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
+    const tmp = document.createElement('button'); Object.entries(d).forEach(([k, v]) => { tmp.dataset[k] = v; }); tmp.style.display = 'none'; phone.appendChild(tmp); tmp.click(); tmp.remove();
+  }, true);
+  phone.addEventListener('pointerdown', (e) => { P._lastTap = e.target; }, true);
+
   /* hook new screens */
   new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1 && n.classList.contains('screen')) setTimeout(() => swipeable(n), 120); })))
     .observe(document.getElementById('stack'), { childList: true });

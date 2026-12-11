@@ -136,7 +136,7 @@
     const arr = EV.filter((e) => (tab === 3 ? e.mine : e.tab === tab) && (!kw || (e.title + e.sub + e.city).toLowerCase().includes(kw.toLowerCase())));
     const sum = arr.length ? `共 ${arr.length} 场${['进行中', '即将上线', '已结束', '我参与的'][tab]}活动` : '';
     const body = arr.length ? arr.map(oe).join('') : P.ui.empty({ icon: tab === 1 ? 'clock' : 'calendar', title: kw ? '没有找到相关活动' : EMPTY[tab], detail: kw ? `换个关键词试试，当前：「${kw}」` : '' });
-    return `<div class="${K}sum"><span>${sum}</span><button data-push="official-inbox" aria-label="邀约">邀约 ${I('chev', 12)}</button></div>${body}`;
+    return `<div class="${K}sum"><span>${sum}</span></div>${body}`;
   };
   P.page({
     id: 'activity-list', title: '官方活动', area: '首页', route: '/pages/activity/list/index',

@@ -595,3 +595,16 @@ html{--fit:1}
 .fan button.x{transform:none;background:rgba(255,255,255,.2);color:#fff;animation:none}
 @keyframes fanOut{from{transform:translateY(0) scale(.4);opacity:0}}
 .island.di-expanded .di-c,.island.di-has-banner .di-c{position:relative}
+
+/* ---------- accessibility ---------- */
+html{--ts:1}
+.phone.ts-big .screen{zoom:var(--ts);width:calc(100% / var(--ts));height:calc(100% / var(--ts));inset:auto;left:0;top:0}
+.phone.reduce-motion *,.phone.reduce-motion *::before,.phone.reduce-motion *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-property:opacity!important;transition-duration:.2s!important}
+.phone.hi-contrast{--ink2:#E6E6E6;--ink3:#CFCFCF;--line:rgba(255,255,255,.28)}
+.phone.hi-contrast .glass-btn,.phone.hi-contrast .capsule,.phone.hi-contrast .miniplayer{border-color:rgba(255,255,255,.55)}
+.phone.hi-contrast .pcard::after{background:linear-gradient(180deg,rgba(0,0,0,.1) 30%,rgba(0,0,0,.85))}
+/* ---------- popover menus from their button ---------- */
+.ctx-bg.pop{background:rgba(0,0,0,.08);backdrop-filter:none;-webkit-backdrop-filter:none}
+.ctx-menu.pop{animation:popIn .3s cubic-bezier(.3,1.2,.5,1)}
+.pop-h{padding:10px 16px 8px;font-size:12.5px;color:rgba(255,255,255,.55);border-bottom:.5px solid rgba(255,255,255,.1)}
+@keyframes popIn{0%{transform:scale(.3);opacity:0;filter:blur(10px)}70%{filter:blur(0)}100%{transform:none;opacity:1}}

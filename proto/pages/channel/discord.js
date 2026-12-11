@@ -323,7 +323,8 @@
     title: '频道', area: '核心', route: null, large: false, nav: false,
     states: ['normal', 'dm', 'muted', 'offline', 'loading', 'empty', 'signed-out'],
     refs: {},
-    render: ({ state }) => {
+    render: ({ state, params }) => {
+      if (params && params.sel && P.chan.convs[params.sel]) DC.sel = params.sel;
       DC.state = state;
       if (state === 'signed-out') return `<div style="padding-top:70px">${ui.signedOut({ detail: '登录后查看俱乐部服务器、频道和私信' })}</div>`;
       return `<div class="dc" data-dc>${inner(state)}</div>`;

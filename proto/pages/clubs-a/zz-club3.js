@@ -1,0 +1,92 @@
+/* Club ↔ channel and club lifecycle (gap #22): 进入频道 on club detail, join-request queue, owner transfer, dissolved state,
+   club poster. Patches club-detail at boot; new pages club-join-requests / club-transfer. */
+(function (P) {
+  'use strict';
+  const { ui, esc } = P;
+  const I = P.icon;
+  const J = (o) => esc(JSON.stringify(o));
+  const chanFor = (clubId) => { const cv = P.chan && P.chan.convs; if (!cv) return 'c1'; const hit = Object.values(cv).find((c) => c.kind === 'channel' && c.club === clubId); return hit ? hit.id : 'c1'; };
+
+  const REQS = [
+    { n: '小满', a: 'assets/member/memoji-2.webp', note: '想拍外滩夜景，周五晚上都有空', when: '10 分钟前', mutual: '阿柚 等 2 位成员是好友' },
+    { n: 'Kiki', a: 'assets/member/memoji-1.webp', note: '苏州河摄影社的，想一起走夜行线', when: '1 小时前', mutual: '' },
+    { n: '阿北', a: 'assets/avatar.jpg', note: '', when: '昨天', mutual: '杭州 · 第一次来上海' },
+  ];
+  P.page({
+    id: 'club-join-requests', title: '入会申请', area: '俱乐部', route: '/pages/club/detail/index (设置 › 入会审核)',
+    states: ['normal', 'empty', 'all-done'],
+    render: ({ state }) => {
+      const list = state === 'normal' ? REQS : [];
+      if (!list.length) return ui.empty({ icon: 'people', title: state === 'all-done' ? '都处理完了' : '没有待处理的申请', detail: '新的入会申请会出现在这里，也会在频道 #公告 提醒管理员' });
+      return `<div class="between" style="margin:0 16px 8px"><span class="small muted" data-jr-n>${list.length} 条待处理</span><button class="link small" data-jr-all>全部通过</button></div>
+        <div class="group">${list.map((r, i) => `<div class="cell jr-row" data-jr="${i}" role="group" aria-label="${esc(r.n)} 的入会申请"><img class="avatar" src="${r.a}" width="44" height="44" alt=""><div class="tx"><b>${esc(r.n)} <span class="tiny faint" style="display:inline">${esc(r.when)}</span></b><span style="white-space:normal">${r.note ? '“' + esc(r.note) + '”' : '没有留言'}</span>${r.mutual ? `<span class="tiny">${esc(r.mutual)}</span>` : ''}</div><div class="jr-acts"><button class="btn secondary small" data-jr-no aria-label="拒绝 ${esc(r.n)}">拒绝</button><button class="btn small" style="background:#0A84FF;color:#fff" data-jr-ok aria-label="通过 ${esc(r.n)}">通过</button></div></div>`).join('')}</div>
+        <div class="group-foot">通过后对方会收到通知，并自动加入俱乐部频道。拒绝时可以选择理由。</div>`;
+    },
+    bind: (root) => {
+      const left = () => root.querySelectorAll('.jr-row:not(.gone)').length;
+      const done = (row, ok) => { row.classList.add('gone', ok ? 'ok' : 'no'); setTimeout(() => { row.remove(); const n = left(); const el = root.querySelector('[data-jr-n]'); if (el) el.textContent = n + ' 条待处理'; if (!n) P.nav.setState('all-done'); }, 360); };
+      root.addEventListener('click', (e) => {
+        const row = e.target.closest('.jr-row');
+        if (e.target.closest('[data-jr-ok]')) { done(row, true); P.toast('已通过'); }
+        if (e.target.closest('[data-jr-no]')) P.openActionSheet({ title: '拒绝理由（会告诉对方）', items: ['名额已满', '和俱乐部方向不符', '信息不完整', '不说明理由'].map((t) => ({ t, toast: '已拒绝' })) }), done(row, false);
+        if (e.target.closest('[data-jr-all]')) { root.querySelectorAll('.jr-row').forEach((r) => done(r, true)); P.toast('已全部通过'); }
+      });
+    },
+  });
+
+  P.page({
+    id: 'club-transfer', title: '转让主理人', area: '俱乐部', route: null,
+    states: ['normal', 'confirm', 'done'],
+    render: ({ state }) => {
+      if (state === 'done') return `<div class="state-box">${I('check', 26)}<b>已发起转让</b><p>阿柚确认后生效，48 小时内未确认会自动取消。</p><button class="btn primary" data-back>完成</button></div>`;
+      const cands = [['阿柚', '管理员 · 带队 34 次', 'assets/member/memoji-2.webp'], ['林野', '领队 · 带队 12 次', 'assets/member/memoji-1.webp'], ['老周', '成员 · 加入 1 年', 'assets/member/memoji-3.webp']];
+      return `<div class="banner" role="note">${I('warn', 16)}<span>转让后你会变成管理员，俱乐部收入和结算账户也会交给新主理人。</span></div>
+        <div class="group-title">选择新主理人</div><div class="group">${cands.map(([n, d, a], i) => `<label class="cell"><img class="avatar" src="${a}" width="36" height="36" alt=""><div class="tx"><b>${n}</b><span>${d}</span></div><input type="radio" name="ct"${i === 0 ? ' checked' : ''} aria-label="选择 ${n}"></label>`).join('')}</div>
+        <div class="group-foot">只能转让给已加入 30 天以上的成员。对方需要完成实名认证。</div>
+        <div class="cta"><button class="btn danger" data-dialog='${J({ title: '把俱乐部转让给阿柚？', msg: '对方确认后立即生效，不能撤回。', ok: '确认转让', danger: true, then: { state: 'done' } })}'>转让</button></div>`;
+    },
+  });
+
+  const start = P.start;
+  P.start = function () {
+    const cd = P.pages['club-detail'];
+    if (cd && !cd._z3) {
+      cd._z3 = true;
+      if (!cd.states.includes('dissolved')) cd.states.push('dissolved');
+      const r0 = cd.render; const b0 = cd.bind;
+      cd.render = (ctx) => {
+        if (ctx.state === 'dissolved') return `<div class="clubs-a-cover" style="background-image:url(assets/club_apply_hero.jpg);filter:grayscale(1) brightness(.6)" role="img" aria-label="俱乐部封面（已解散）"></div>
+          <div class="state-box" style="margin-top:-40px;position:relative">${I('info', 26)}<b data-hero-title>外滩夜行俱乐部 已解散</b><p>主理人在 12 月 8 日解散了这个俱乐部。历史帖文和活动记录仍可查看，频道已变为只读。</p>
+          <button class="btn secondary" data-push="channel-chat" data-params='${J({ id: 'c1' })}'>查看只读频道</button><button class="link" data-tab="clubs" style="margin-top:6px">发现其他俱乐部</button></div>`;
+        return r0(ctx);
+      };
+      cd.bind = (root, ctx) => {
+        if (b0) b0(root, ctx);
+        if (ctx.state === 'dissolved') return;
+        const share = root.querySelector('.clubs-a-id .glass-btn[data-sheet="share"]');
+        const clubId = (ctx.params && ctx.params.id) || 'c1';
+        const name = (root.querySelector('.clubs-a-name') || {}).textContent || '俱乐部';
+        if (share) {
+          share.insertAdjacentHTML('beforebegin', `<button class="glass-btn cz-chan" data-push="channel" data-params='${J({ sel: chanFor(clubId) })}' aria-label="进入${esc(name)}频道">${I('bubble', 18)}<span>频道</span></button>`);
+          share.removeAttribute('data-sheet');
+          share.addEventListener('click', () => P.poster && P.poster({ kind: 'club', title: name, sub: (root.querySelector('.clubs-a-meta span') || {}).textContent || '', img: (root.querySelector('.clubs-a-cover') || {}).dataset ? root.querySelector('.clubs-a-cover').dataset.img : '', stats: [['26', '成员'], ['4', '近期活动'], ['3', '条路线']] }));
+        }
+        const manageable = ['owner', 'admin'].includes(ctx.state);
+        if (manageable) {
+          const feed = root.querySelector('.clubs-a-feed');
+          if (feed) feed.insertAdjacentHTML('beforebegin', `<div class="cz-mgr" role="group" aria-label="管理"><button data-push="club-join-requests">${I('person-plus', 18)}<span>入会申请</span><em>3</em></button><button data-push="channel" data-params='${J({ sel: chanFor(clubId) })}'>${I('hash', 18)}<span>频道管理</span></button>${ctx.state === 'owner' ? `<button data-push="club-transfer">${I('door', 18)}<span>转让</span></button>` : ''}</div>`);
+        }
+      };
+    }
+    return start.apply(this, arguments);
+  };
+  const css = `.cz-chan{gap:4px;font-size:13px;padding:0 12px;margin-right:8px}
+.cz-mgr{display:flex;gap:8px;margin:6px 16px 10px}
+.cz-mgr button{flex:1;min-height:52px;border:0;border-radius:16px;background:rgba(255,255,255,.08);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12.5px var(--sys);cursor:pointer;position:relative}
+.cz-mgr em{position:absolute;top:6px;right:12px;min-width:18px;height:18px;border-radius:9px;background:#FF453A;color:#fff;font:600 11px var(--sys);font-style:normal;display:grid;place-items:center;padding:0 5px}
+.jr-row{align-items:flex-start;transition:transform .35s var(--ease),opacity .3s}
+.jr-row .tx span{white-space:normal}
+.jr-acts{display:flex;flex-direction:column;gap:6px}
+.jr-row.gone.ok{transform:translateX(40px);opacity:0}.jr-row.gone.no{transform:translateX(-40px);opacity:0}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+})(window.Proto);

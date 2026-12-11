@@ -183,7 +183,7 @@
         <div class="stat" style="margin:0 16px 18px"><div data-push="follow-list" style="cursor:pointer"><b>${m.following}</b><span>关注</span></div><div data-push="follow-list" data-params='{"tab":1}' style="cursor:pointer"><b>${m.fans}</b><span>粉丝</span></div></div>
         <div class="pad" style="margin-bottom:18px"><button class="btn primary" data-push="ticket-wallet">${P.icon('ticket', 18)}票夹</button></div>
         ${ui.seg(['我的', '成就', '关于'], 0, 'mes')}
-        ${ui.pane('mes', 0, mine)}
+        ${ui.pane('mes', 0, (P.meExtras ? P.meExtras({ state, P, ui, data }) : '') + mine)}
         ${ui.pane('mes', 1, `<div style="height:16px"></div><div class="group">${ui.cell({ icon: 'medal', title: '城市点亮 12%', sub: '上海 · 已点亮 38 个街区', on: { push: 'roam-passport' } })}${ui.cell({ icon: 'star', title: '徽章墙', sub: '已获得 6 枚', on: { push: 'badges' } })}${ui.cell({ icon: 'sparkle', title: '成长中心', sub: 'Lv.1 · 再 120 经验升级', on: { push: 'growth' } })}</div>`)}
         ${ui.pane('mes', 2, `<div style="height:16px"></div><div class="group">${ui.cell({ title: '个人简介', sub: '喜欢在城市里慢慢走的人。', on: { push: 'profile-edit' } })}${ui.cell({ title: '常驻城市', value: '上海', on: { push: 'city-picker' } })}</div>`)}`;
     },

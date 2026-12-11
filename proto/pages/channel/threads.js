@@ -64,6 +64,16 @@
 .th2-tx .tg{color:#4F9DFF}
 .th2-media{display:flex;gap:6px;overflow-x:auto;margin:9px -16px 0 0;padding-right:16px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-left:0}
 .th2-media::-webkit-scrollbar{display:none}
+.th2-play{margin:10px 0 2px;border-radius:14px;border:.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);overflow:hidden}
+.th2-play-hd{display:flex;gap:10px;padding:10px;cursor:pointer}
+.th2-play-hd img{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:0 0 auto}
+.th2-play-hd small{display:block;font:600 11px var(--sys);color:#0A84FF;letter-spacing:.04em}
+.th2-play-hd b{display:block;font:600 15px/1.3 var(--sysd)}
+.th2-play-hd span{display:block;font-size:12.5px;color:var(--ink3);margin-top:1px}
+.th2-play-acts{display:flex;border-top:.5px solid rgba(255,255,255,.1)}
+.th2-play-acts button{flex:1;min-height:44px;border:0;background:none;color:var(--ink);font:600 14px var(--sys);cursor:pointer}
+.th2-play-acts button+button{border-left:.5px solid rgba(255,255,255,.1)}
+.th2-play-acts button.p{color:#0A84FF}
 .th2-media img{height:236px;width:177px;object-fit:cover;border-radius:8px;flex:0 0 auto;scroll-snap-align:start;cursor:pointer;border:.5px solid rgba(255,255,255,.08);background:#1a1a1c;transition:transform .2s}
 .th2-media img:active{transform:scale(.98)}
 .th2-media.one img{width:calc(100% - 16px);height:auto;max-height:340px;aspect-ratio:4/3}
@@ -180,9 +190,9 @@
   T.seed = [
     { id: 'th-a', who: 'chein.official', ver: true, topic: '城市夜行', when: '23小时', face: 'assets/member/logo.webp', text: '外滩夜行本周更新：第 3 站换到老码头，夜里江面的灯最好看。你还记得第一次走这条线是哪天吗？', imgs: ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', cov('topic-old-movie')], likes: 2935, comments: 50, reposts: 136, shares: 476 },
     { id: 'th-b', who: 'ayou.film', topic: '苏州河胶片计划', when: '17小时', face: FACES[1], text: 'The morning after', imgs: ['assets/city-camera.jpg'], likes: 1483, comments: 15, reposts: 31, shares: 19 },
-    { id: 'th-c', who: 'lin.walks', when: '4小时', face: FACES[2], text: '研究了半个小时终于把「异常事务局」第二关解开了！提示：看路牌的背面。', imgs: [], likes: 1197, comments: 45, reposts: 3, shares: 18 },
+    { id: 'th-c', who: 'lin.walks', when: '4小时', play: { kind: 'topic', title: '异常事务局：不存在的坐标', sub: '城市定向 · 3 章 · 约 3 小时', img: cov('topic-anomaly-coordinate'), id: 't5' }, face: FACES[2], text: '研究了半个小时终于把「异常事务局」第二关解开了！提示：看路牌的背面。', imgs: [], likes: 1197, comments: 45, reposts: 3, shares: 18 },
     { id: 'th-d', who: 'chein.market', ver: true, when: '赞助内容', ad: true, face: 'assets/member/logo.webp', text: '城市通行证上线：一张卡解锁 130+ 条城市路线和限定印章。', link: { img: cov('topic-treasure-hunter'), host: '打开应用', title: '城印通行证 · 130+ 路线' }, likes: 20, comments: 0, reposts: 0, shares: 0 },
-    { id: 'th-e', who: 'mo.hunts', topic: '街头寻味猎人', when: '1天', face: FACES[0], text: '南翔小笼窗口排了 20 分钟，值。下一站去吃葱油拌面 🍜', imgs: ['assets/flavor-tour.jpg', cov('game-signature-dish'), cov('topic-fe-tea')], likes: 4843, comments: 31, reposts: 325, shares: 240 },
+    { id: 'th-e', who: 'mo.hunts', topic: '街头寻味猎人', when: '1天', play: { kind: 'template', title: '招牌菜猜猜看', sub: '玩法模板 · 拍照 + 答题 · 已被改编 38 次', img: cov('game-signature-dish'), id: 'g-dish' }, face: FACES[0], text: '南翔小笼窗口排了 20 分钟，值。下一站去吃葱油拌面 🍜', imgs: ['assets/flavor-tour.jpg', cov('game-signature-dish'), cov('topic-fe-tea')], likes: 4843, comments: 31, reposts: 325, shares: 240 },
   ];
   T.recs = [
     { name: '老周', bio: '外滩夜行俱乐部主理人 · 带队 120 次', img: 'assets/member/memoji-3.webp' },
@@ -213,7 +223,7 @@
       <div class="th2-body">
         <div class="th2-hd"><b ${prof}>${esc(p.who)}</b>${p.ver ? `<span class="ver">${sv('ver', 15)}</span>` : ''}${p.topic ? `<span class="sep">${sv('chev', 13)}</span><b class="tp">${esc(p.topic)}</b>` : ''}${p.notice ? '<span class="tag">公告</span>' : ''}<time>${esc(p.when)}</time><span class="sp"></span>${o.reply ? '' : `<button class="mk" data-t2="more" aria-label="更多">${sv(o.club ? 'dots' : 'mark', 17)}</button>`}</div>
         <div class="th2-tx${o.clamp ? ' clamp' : ''}"${o.textAttr ? ' ' + o.textAttr : ''}>${hashify(p.text || '')}</div>
-        ${media}${link}${o.caption ? `<div class="th2-cap">${esc(o.caption)}</div>` : ''}
+        ${media}${link}${p.play ? T.playCard(p.play) : ''}${o.caption ? `<div class="th2-cap">${esc(o.caption)}</div>` : ''}
         <div class="th2-acts">
           <button class="lk${p.liked ? ' on' : ''}" data-t2="like" data-n="${p.likes || 0}" aria-label="赞">${sv(p.liked ? 'heartF' : 'heart')}<span>${fmt(p.likes)}</span></button>
           <button ${reply} aria-label="回复">${sv('reply')}<span>${fmt(p.comments) || ''}</span></button>
@@ -224,6 +234,10 @@
       </div>
     </article>`;
   };
+  // play-reference card under a post (mini-program components/cy/feed-play-card): 试玩 / 看看模板 / 改编
+  T.playCard = (g) => `<div class="th2-play" role="group" aria-label="${esc((g.kind === 'topic' ? '主题' : '玩法模板') + '：' + g.title)}">
+    <div class="th2-play-hd" ${at({ push: g.kind === 'topic' ? 'topic-detail' : 'template-detail', params: { id: g.id } })}><img src="${g.img}" alt=""><div><small>${g.kind === 'topic' ? '主题' : '玩法模板'}</small><b>${esc(g.title)}</b><span>${esc(g.sub)}</span></div></div>
+    <div class="th2-play-acts"><button ${at({ push: g.kind === 'topic' ? 'topic-detail' : 'template-detail', params: { id: g.id } })}>试玩</button><button ${at({ push: 'template-detail', params: { id: g.id } })}>看看模板</button><button class="p" ${at({ push: 'publish-topic', params: { from: g.id } })}>改编</button></div></div>`;
   T.recsHtml = () => `<section class="th2-rec"><div class="th2-rec-hd">为你推荐</div><div class="th2-rec-row">${T.recs.map((r) => `<div class="th2-card" ${at({ push: 'friend-profile', params: { name: r.name } })}><button class="x" data-t2="rec-x" aria-label="不感兴趣">${sv('x')}</button><img src="${r.img}" alt=""><b>${esc(r.name)}</b><p>${esc(r.bio)}</p><button class="fb" data-t2="rec-follow">关注</button></div>`).join('')}</div></section>`;
   T.composeRow = (o) => `<div class="th2-compose" ${at({ push: 'post-compose', params: o || {} })} role="button" aria-label="发布帖文"><img src="${P.data.me.avatar}" alt=""><div><b>${esc(P.data.me.name)}</b><span>有什么新鲜事？</span></div></div>`;
 
