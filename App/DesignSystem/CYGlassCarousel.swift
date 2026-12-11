@@ -330,12 +330,8 @@ struct CYGlassSliver: View {
         let shape = RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous)
         if reduceTransparency {
             shape.fill(Color.black.opacity(0.55))
-        } else if #available(iOS 26.0, *) {
-            Color.clear.glassEffect(.regular.tint(.white.opacity(0.06)), in: shape)
         } else {
-            shape.fill(.ultraThinMaterial)
-                .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.18), .clear], startPoint: .leading, endPoint: .trailing)))
-                .overlay(shape.strokeBorder(.white.opacity(0.14), lineWidth: 1))
+            CYMPGlassFill(shape: shape)
         }
     }
 }

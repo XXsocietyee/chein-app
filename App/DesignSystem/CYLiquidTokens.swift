@@ -2,7 +2,7 @@ import SwiftUI
 
 // Liquid Dark (owner references 12-10, docs/cloud-1209/std-refs.md; design system v3 §11).
 //
-// Black OLED canvas with one soft ambient light pooled low and centre. Everything is a soft capsule or a big-radius
+// Flat black mini-program canvas (owner 12-11: the ambient light is retired; values are the MP tokens, v3 §12). Everything is a soft capsule or a big-radius
 // card floating on it: no hairline-boxed rows, no dividers inside cards, no default iOS Form. Depth comes from blur,
 // glow and springs, never from colour. Colour is only for status, links and the active theme tint.
 //
@@ -11,102 +11,103 @@ import SwiftUI
 // components live in CYLiquidControls.swift, CYLiquidSurfaces.swift and CYLiquidPopups.swift.
 
 extension CYDS {
-    /// Liquid Dark tokens (§11). Where they differ from the v3 tokens above, these win for Liquid components.
+    /// Liquid component tokens. Since the owner's 12-11 mini-program parity order every value is the MP token
+    /// (`CYMP`, v3 §12); the names stay for the call sites.
     enum Liquid {
         // MARK: Colour (dark player values; the merchant pair keeps the light palette)
 
-        /// Card fill: `#1C1C1E`.
+        /// Card fill: `--cy-comp-card-bg` #1C1C1E.
         static let card = CYDS.Tone.card
-        /// Field fill at rest: `#1C1C1E`.
-        static let field = CYDS.Tone.card
-        /// Focused field: the fill brightens to `#3A3A3C` (focus is shown by fill, never by a border).
+        /// Field fill at rest: `--cy-comp-field-idle-bg` #1C1C1E.
+        static let field = pair(dark: CYMP.Color.compFieldIdleBg, light: 0xFFFFFF)
+        /// Filled / focused field: `--cy-comp-field-filled-bg` #3B3B3D (the MP marks focus with a 2 pt ring).
         static let fieldFocused = CYDS.Tone.fieldFocused
-        /// Error field fill: red 25 % over black, `#3B1414`.
-        static let fieldError = pair(dark: 0x3B1414, light: 0xFDECEC)
-        /// Error helper text and glyph: `#FF6961`.
-        static let errorInk = pair(dark: 0xFF6961, light: 0xD70015)
-        /// Row icon circle and pressed-row highlight: `#2C2C2E`.
+        /// Error field fill: `--cy-color-status-danger-soft` rgba(229,72,77,.14).
+        static let fieldError = CYDS.Tone.fieldError
+        /// Error helper text and glyph: `--cy-color-status-danger` #E5484D.
+        static let errorInk = CYDS.Tone.danger
+        /// Row icon circle: `--cy-color-bg-raised` #2A2A2C.
         static let iconCircle = CYDS.Tone.raised
-        /// Round chrome button fill: `#1C1C1E`.
-        static let circleFill = CYDS.Tone.card
-        /// Round chrome button and secondary capsule stroke: white 8 % (`#FFFFFF14`).
-        static let stroke = CYColor.dynamic(light: CYRGB(hex: 0x000000, alpha: 0.08), dark: CYRGB(hex: 0xFFFFFF, alpha: 0.08))
-        /// Disabled primary fill: `#3A3A3C`.
-        static let disabledFill = pair(dark: 0x3A3A3C, light: 0xD1D1D6)
-        /// Disabled primary label: white 35 % (`#FFFFFF59`).
-        static let disabledLabel = CYColor.dynamic(light: CYRGB(hex: 0x000000, alpha: 0.35), dark: CYRGB(hex: 0xFFFFFF, alpha: 0.35))
-        /// Inline link inside a subtitle or an info card (`1709`): `#5E8BFF`. Text-link buttons keep `Tone.link`.
-        static let inlineLink = pair(dark: 0x5E8BFF, light: 0x007AFF)
-        /// The ambient light pooled low on the canvas: warm grey `#2B2926`.
-        static let glow = pair(dark: 0x2B2926, light: 0xE5E2DC)
-        /// The page behind an inset sheet or a floating dialog dims to about 45 %.
-        static let dim: Double = 0.45
+        /// Round chrome button fill: `--cy-color-bg-glass` rgba(28,28,30,.82).
+        static let circleFill = CYColor.dynamic(light: CYRGB(hex: 0xFFFFFF, alpha: 0.78), dark: CYMP.Color.colorBgGlass)
+        /// Round chrome button and secondary capsule stroke: `--cy-color-border-subtle` rgba(255,255,255,.08).
+        static let stroke = CYColor.dynamic(light: CYRGB(hex: 0x000000, alpha: 0.08), dark: CYMP.Color.colorBorderSubtle)
+        /// Disabled primary fill: `.btn--disabled` = `--cy-bg-subtle` rgba(255,255,255,.04).
+        static let disabledFill = CYDS.Tone.disabledFill
+        /// Disabled primary label: `--cy-text-placeholder` #9E9E9E.
+        static let disabledLabel = CYDS.Tone.disabledText
+        /// Inline link inside a subtitle or an info card: `--cy-color-status-info` #4C86FF.
+        static let inlineLink = CYDS.Tone.link
+        /// Retired ambient light (owner 12-11): the page colour, so a reader draws nothing visible.
+        static let glow = CYDS.Tone.bg
+        /// The page behind a sheet or a dialog dims by `--cy-comp-sheet-player-overlay` (.50).
+        static var dim: Double { CYMP.Color.compSheetPlayerOverlay.a }
 
         // MARK: Radius
 
-        /// One-time-code cell.
-        static let codeCellRadius: CGFloat = 16
-        /// Grouped card, info card (the contract value, `CYLiquid.cardRadius`).
-        static let cardRadius: CGFloat = CYLiquid.cardRadius
-        /// Capsule action card (multi-line section, `1682`).
-        static let actionCardRadius: CGFloat = 28
-        /// Tile, empty-state card.
-        static let tileRadius: CGFloat = 32
-        /// Floating dialog.
-        static let dialogRadius: CGFloat = 36
-        /// Full-height search sheet (`CYLiquid.sheetRadius`).
-        static let searchSheetRadius: CGFloat = CYLiquid.sheetRadius
-        /// Inset (compact) sheet.
-        static let insetSheetRadius: CGFloat = 40
-        /// Pressed or selected row highlight inside a grouped card.
-        static let rowHighlightRadius: CGFloat = 16
+        /// One-time-code cell: `--cy-radius-md` 24 rpx.
+        static var codeCellRadius: CGFloat { CYMP.Length.radiusMd }
+        /// Grouped card, info card: `--cy-comp-card-radius` 32 rpx.
+        static var cardRadius: CGFloat { CYLiquid.cardRadius }
+        /// Action card: `--cy-comp-card-radius` 32 rpx.
+        static var actionCardRadius: CGFloat { CYMP.Length.compCardRadius }
+        /// Tile, empty-state card: `--cy-comp-card-radius` 32 rpx.
+        static var tileRadius: CGFloat { CYMP.Length.compCardRadius }
+        /// Floating dialog: `--cy-comp-result-fail-panel-radius` 28 px (the MP centred panel).
+        static var dialogRadius: CGFloat { CYMP.Length.compResultFailPanelRadius }
+        /// Full-height search sheet: `--cy-comp-sheet-radius` 24 px.
+        static var searchSheetRadius: CGFloat { CYLiquid.sheetRadius }
+        /// Inset (floating) sheet: `--cy-comp-sheet-float-radius-top` 48 rpx.
+        static var insetSheetRadius: CGFloat { CYMP.Length.compSheetFloatRadiusTop }
+        /// Pressed or selected row highlight inside a grouped card: `--cy-radius-md` 24 rpx.
+        static var rowHighlightRadius: CGFloat { CYMP.Length.radiusMd }
 
         // MARK: Size
 
-        /// Pill field height (a minimum: Dynamic Type grows it).
-        static let fieldHeight: CGFloat = 58
-        /// Primary / secondary capsule height (a minimum).
-        static let buttonHeight: CGFloat = 56
-        /// Round chrome button.
-        static let circleButton: CGFloat = 48
-        /// Search pill height.
-        static let searchHeight: CGFloat = 48
-        /// Grouped row minimum height (`CYLiquid.rowHeight`).
-        static let rowHeight: CGFloat = CYLiquid.rowHeight
-        /// Leading icon circle in a grouped row.
-        static let rowIcon: CGFloat = 44
+        /// Field height (a minimum: Dynamic Type grows it): `.fd__control` 88 rpx.
+        static var fieldHeight: CGFloat { CYMP.Length.btnH }
+        /// Primary / secondary button height (a minimum): `--cy-btn-h` 88 rpx.
+        static var buttonHeight: CGFloat { CYMP.Length.btnH }
+        /// Round chrome button: `--cy-comp-icon-pair-standard-circle` 88 rpx.
+        static var circleButton: CGFloat { CYMP.Length.compIconPairStandardCircle }
+        /// Search pill height: `--cy-btn-h` 88 rpx.
+        static var searchHeight: CGFloat { CYMP.Length.btnH }
+        /// Grouped row minimum height: `--cy-comp-cell-min-h` 96 rpx.
+        static var rowHeight: CGFloat { CYLiquid.rowHeight }
+        /// Leading icon circle in a grouped row: `--cy-comp-icon-pair-compact-circle` 64 rpx.
+        static var rowIcon: CGFloat { CYMP.Length.compIconPairCompactCircle }
         /// Timeline node.
         static let timelineNode: CGFloat = 40
-        /// One-time-code cell height.
-        static let codeCellHeight: CGFloat = 56
+        /// One-time-code cell height: `--cy-btn-h` 88 rpx.
+        static var codeCellHeight: CGFloat { CYMP.Length.btnH }
         /// Tile minimum height.
         static let tileHeight: CGFloat = 116
 
         // MARK: Space
 
-        /// Screen edge to card, and chrome buttons from the screen edge.
-        static let margin: CGFloat = 16
-        /// Inner card padding.
-        static let cardPadding: CGFloat = 20
-        /// Gap between stacked fields.
-        static let fieldGap: CGFloat = 16
-        /// Gap between field groups.
-        static let groupGap: CGFloat = 24
-        /// Floating dialog inset from the screen edges.
-        static let dialogInset: CGFloat = 20
-        /// Inset sheet margin from the sides and the bottom.
-        static let sheetInset: CGFloat = 16
+        /// Screen edge to card, and chrome buttons from the screen edge: `--cy-page-x` 32 rpx.
+        static var margin: CGFloat { CYMP.Length.pageX }
+        /// Inner card padding: `--cy-comp-card-pad` 32 rpx.
+        static var cardPadding: CGFloat { CYMP.Length.compCardPad }
+        /// Gap between stacked fields: `--cy-space-4` 32 rpx.
+        static var fieldGap: CGFloat { CYMP.Length.space4 }
+        /// Gap between field groups: `--cy-space-5` 48 rpx.
+        static var groupGap: CGFloat { CYMP.Length.space5 }
+        /// Floating dialog inset from the screen edges: `--cy-page-x` 32 rpx.
+        static var dialogInset: CGFloat { CYMP.Length.pageX }
+        /// Inset sheet margin from the sides and the bottom: `--cy-comp-sheet-float-inset` 24 rpx.
+        static var sheetInset: CGFloat { CYMP.Length.compSheetFloatInset }
 
         // MARK: Motion
 
-        /// Focus fill brighten.
-        static let focusDuration: Double = 0.2
+        /// Focus fill change: `--cy-motion-fast` 140 ms.
+        static var focusDuration: Double { CYMP.Duration.motionFast }
         /// Dialog and sheet entrance: scale from, blur from.
         static let entranceScale: CGFloat = 0.92
         static let entranceBlur: CGFloat = 12
 
-        private static func pair(dark: UInt32, light: UInt32) -> Color {
-            CYColor.dynamic(light: CYRGB(hex: light), dark: CYRGB(hex: dark))
+        private static func pair(dark: CYRGB, light: UInt32) -> Color {
+            CYColor.dynamic(light: CYRGB(hex: light), dark: dark)
         }
     }
 }

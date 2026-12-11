@@ -50,7 +50,7 @@ struct CYFoilMedal<Face: View>: View {
                     .frame(width: size, height: size)
                 Image(systemName: "lock.fill").font(.system(size: size * 0.2, weight: .semibold))
                     .foregroundStyle(CYColor.textSecondary)
-                    .padding(10).background(.ultraThinMaterial, in: Circle())
+                    .padding(10).background { CYMPGlassFill(shape: Circle()) }
                     .offset(x: size * 0.34, y: size * 0.34)
             }
         }

@@ -11,7 +11,7 @@ public enum CYFieldState: Equatable, Sendable {
     case disabled
 }
 
-/// Single-line or multiline input field (native r2: the system `TextField`).
+/// Single-line or multiline input field (the mini-program `cy-field`, owner 12-11).
 /// Supports automatic state detection from text/focus/error/help AND explicit `forcedState` previews.
 public struct CYField: View {
     private let label: String
@@ -27,6 +27,8 @@ public struct CYField: View {
     private let forcedState: CYFieldState?
 
     @FocusState private var isFocused: Bool
+    @Environment(\.cyPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
 
     public init(
         label: String,
@@ -151,19 +153,35 @@ public struct CYField: View {
         }
     }
 
-    /// Native r2: the system text field (`.roundedBorder`; multiline is the vertical-axis `TextField`) with the label
-    /// as plain `.subheadline` secondary text above it and validation / help as a `.footnote` below (red for errors).
-    /// No box, border, placeholder colour or counter drawn by us. `maxLength` is still enforced.
+    /// Mini-program `cy-field` (owner 12-11, v3 §12): label `--cy-type-label` in text-secondary above; a borderless
+    /// control `.fd__control` 88 rpx high, `--cy-radius-md`, filled by `--cy-comp-field-idle-bg` (empty) /
+    /// `--cy-comp-field-filled-bg` (filled); focus is a 2 pt text-primary ring, an error a 1 pt danger ring; help and
+    /// error text `--cy-type-caption` below. `maxLength` is still enforced.
     public var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+        let state = resolvedState
+        let look = Self.tokens(for: state, hasText: !text.isEmpty, colorScheme: colorScheme, in: palette)
+        let shape = RoundedRectangle(cornerRadius: CYMP.Length.radiusMd, style: .continuous)
+        return VStack(alignment: .leading, spacing: CYMP.Length.space2) {
             Text(verbatim: isRequired ? label + " *" : label)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .cyText(.label, weight: .regular)
+                .foregroundStyle(palette.textSecondary)
             input
+                .foregroundStyle(look.textForeground)
+                .padding(.horizontal, CYMP.Length.space3)
+                .padding(.vertical, multiline ? CYMP.Length.space3 : 0)
+                .frame(maxWidth: .infinity, minHeight: multiline ? CYMP.rpx(200) : CYMP.Length.btnH, alignment: multiline ? .topLeading : .leading)
+                .background(look.background, in: shape)
+                .overlay {
+                    if look.borderWidth > 0 {
+                        shape.strokeBorder(look.borderColor, lineWidth: look.borderWidth)
+                    }
+                }
+                .contentShape(shape)
+                .onTapGesture { isFocused = true }
             if let footer = footerMessage {
                 Text(verbatim: footer.text)
-                    .font(.footnote)
-                    .foregroundStyle(footer.isError ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(.secondary))
+                    .cyText(.caption)
+                    .foregroundStyle(footer.isError ? palette.danger : palette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -173,14 +191,16 @@ public struct CYField: View {
     @ViewBuilder
     private var input: some View {
         if multiline {
-            TextField(label, text: boundedBinding, prompt: Text(verbatim: placeholder), axis: .vertical)
+            TextField(label, text: boundedBinding, prompt: Text(verbatim: placeholder).foregroundStyle(palette.textPlaceholder), axis: .vertical)
                 .lineLimit(3...8)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
+                .cyText(.body)
                 .focused($isFocused)
                 .disabled(resolvedState == .disabled)
         } else {
-            TextField(label, text: boundedBinding, prompt: Text(verbatim: placeholder))
-                .textFieldStyle(.roundedBorder)
+            TextField(label, text: boundedBinding, prompt: Text(verbatim: placeholder).foregroundStyle(palette.textPlaceholder))
+                .textFieldStyle(.plain)
+                .cyText(.body)
                 .focused($isFocused)
                 .disabled(resolvedState == .disabled)
         }

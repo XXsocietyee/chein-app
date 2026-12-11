@@ -7,11 +7,11 @@ private struct CYNightGlassModifier<S: InsettableShape>: ViewModifier {
     let shape: S
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    /// Native r2: no glass, material, gradient edge or shadow. A plain system secondary background in the shape,
-    /// so controls over a map stay legible.
+    /// Mini-program parity (owner 12-11): the MP glass (`--cy-color-bg-glass` rgba(28,28,30,.82) over the backdrop
+    /// blur), so controls over a map or photo stay legible. No gradient edge or shadow.
     func body(content: Content) -> some View {
         content
-            .background(Color(uiColor: .secondarySystemBackground), in: shape)
+            .background { CYMPGlassFill(shape: shape) }
     }
 }
 
