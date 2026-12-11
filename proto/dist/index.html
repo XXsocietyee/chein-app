@@ -495,6 +495,14 @@ html{--fit:1}
 .ct-sw button.sel{transform:scale(1.28);border-color:#fff}
 
 .screen[data-page="roam"] .roam-tabs .seg{margin:0}
+/* review 6: nav row = status + 44pt; large title tucked right under it; opaque-enough glass so nothing ghosts behind titles */
+.nav{height:100px;padding-top:54px}
+.nav .t{line-height:46px}
+.lt{margin:-10px 16px 14px}
+.screen.hero-past>.nav.clear::before,.screen.scrolled>.nav::before{background:linear-gradient(rgba(20,20,24,.78),rgba(20,20,24,.5) 70%,rgba(20,20,24,0))}
+/* chat headers sit over moving content: keep the glass dense so nothing ghosts through the title */
+.screen[data-page="channel-chat"]>.nav::before,.screen[data-page="im-chat"]>.nav::before{background:rgba(18,18,22,.9)!important;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);-webkit-mask-image:none;mask-image:none;bottom:0}
+.screen.hero-past>.nav.clear::before{background:rgba(18,18,22,.86)!important;-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
 
 </style>
 
@@ -1204,6 +1212,14 @@ html{--fit:1}
     if (/[?&]offline\b/.test(location.search)) setTimeout(() => P.setOnline(false), 300);
     if (/[?&]expand\b/.test(location.search)) setTimeout(() => setExpanded(true), 300);
     const sh = location.search.match(/[?&]sheet=([\w-]+)/); if (sh) setTimeout(() => openSheet(sh[1], false, /[?&]cover\b/.test(location.search)), 700);
+    // review tour: ?tour=id[:state][@scroll],… cycles pages every 4.5s (used for screenshot QA)
+    const tour = location.search.match(/[?&]tour=([^&]+)/);
+    if (tour) { const list = decodeURIComponent(tour[1]).split(','); let k = 0;
+      const step = () => { const [idst0, sc2] = list[k].split('@'); const [idst, pq] = idst0.split('~'); const [id, st] = idst.split(':'); const prm = pq ? Object.fromEntries([pq.split('=').map((v, j) => (j ? (isNaN(+v) ? v : +v) : v))]) : {}; closeOverlays();
+        const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === id); if (tab) switchTab(tab, { state: st }); else { switchTab('home'); push(id, prm, st || 'normal'); }
+        if (sc2) setTimeout(() => { stack[stack.length - 1].el.scrollTop = +sc2; }, 700); k++; if (k < list.length) setTimeout(step, 4500); };
+      setTimeout(step, 800); }
+    window.addEventListener('hashchange', () => { const m2 = location.hash.match(/^#\/([\w-]+)/); if (m2 && P.pages[m2[1]] && (!stack.length || stack[stack.length - 1].id !== m2[1])) { const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === m2[1]); if (tab) switchTab(tab); else push(m2[1]); } });
     const sc = location.search.match(/[?&]scroll=(\d+)/); if (sc) setTimeout(() => { const t = stack[stack.length - 1]; if (t) t.el.scrollTop = +sc[1]; }, 600);
     document.getElementById('pp-count').textContent = `${P.order.length} 个页面 · ${P.order.reduce((n, id) => n + P.pages[id].states.length, 0)} 个状态`;
     const m = location.hash.match(/^#\/([\w-]+)(?:\?state=([\w-]+))?/);
@@ -5205,12 +5221,15 @@ body .sheet .ios-sh .ios-x svg,body .sheet .ios-sh .ios-ok svg{width:16px;height
     if (state === 'loading') return ui.skeleton('list');
     const head = c.owner ? `<div class="clubs-a-sechead"><i></i><button data-sheet="publish" aria-label="发布主题">发布${I('plus', 14)}</button></div>` : '';
     if (state === 'events-empty' || c.club.topics === 0) return head + ui.empty({ icon: 'calendar', title: '暂时俱乐部还没有活动', action: c.owner ? { label: '发布主题', on: { sheet: 'publish' } } : null });
-    return head + A.events.map((e, i) => `<div class="clubs-a-ev" style="animation-delay:${i * 80}ms" ${at({ push: 'activity-detail', params: { id: e.id, clubId: c.club.id } })} role="button" aria-label="${esc(e.name)}">
-      <div class="cv" style="background-image:url(${e.img})"><span class="chip st ${e.tone === 'live' ? 'green' : ''}">${esc(e.tag)}</span></div>
-      <div class="bd"><div class="nm">${esc(e.name)}</div><div class="tm">${esc(e.addr)} · ${esc(e.cat)}</div>
-        <div class="stats">${e.signup ? `<div><b>${e.signup}</b><span>已报名</span></div>` : ''}${e.stations ? `<div><b>${e.stations}</b><span>节点</span></div>` : ''}${e.km ? `<div><b>${e.km}</b><span>路线</span></div>` : ''}</div>
-        <div class="acts">${c.manage ? `<button class="clubs-a-mini" ${at({ push: 'club-group-code', params: { clubId: c.club.id, activityId: e.id, name: e.name }, pstate: 'ready' })}>出示团码</button>` : ''}
-        ${c.joined && !c.owner ? `<button class="clubs-a-mini" aria-label="${esc(e.name)} 更多操作" ${at({ asheet: { title: e.name, items: [{ t: '举报活动', push: 'report', params: { kind: 'activity', id: e.id } }] } })}>${I('ellipsis', 16)}</button>` : ''}</div></div></div>`).join('');
+    return head + A.events.map((e, i) => `<div class="clubs-a-ev ev2" style="animation-delay:${i * 80}ms" ${at({ push: 'activity-detail', params: { id: e.id, clubId: c.club.id } })} role="button" aria-label="${esc(e.name)}">
+      <div class="cv" style="background-image:url(${e.img})">
+        <span class="st ${e.tone === 'live' ? 'live' : ''}"><i></i>${esc(e.tag)}</span>
+        ${c.joined && !c.owner ? `<button class="more" aria-label="${esc(e.name)} 更多操作" ${at({ asheet: { title: e.name, items: [{ t: '举报活动', push: 'report', params: { kind: 'activity', id: e.id } }] } })}>${I('ellipsis', 16)}</button>` : ''}
+        <i class="pb" aria-hidden="true"><i></i><i></i><i></i><i></i></i>
+        <div class="cap"><div class="nm">${esc(e.name)}</div><div class="tm">${I('pin', 12)} ${esc(e.addr)} · ${esc(e.cat)}</div></div>
+      </div>
+      <div class="meta">${e.signup ? `<span><b>${e.signup}</b> 已报名</span>` : ''}${e.stations ? `<span><b>${e.stations}</b> 个节点</span>` : ''}${e.km ? `<span>路线 <b>${e.km}</b></span>` : ''}
+        ${c.manage ? `<button class="clubs-a-mini" ${at({ push: 'club-group-code', params: { clubId: c.club.id, activityId: e.id, name: e.name }, pstate: 'ready' })}>出示团码</button>` : ''}</div></div>`).join('');
   }
 
   /* ---------------- overview ---------------- */
@@ -5308,7 +5327,7 @@ body .sheet .ios-sh .ios-x svg,body .sheet .ios-sh .ios-ok svg{width:16px;height
       if (state === 'error') return ui.error({ title: '俱乐部没能打开', detail: '网络开小差了，请稍后重试', label: '返回', on: { back: '' } });
       if (state === 'signed-out') return ui.signedOut({ title: '登录后查看俱乐部', detail: '' });
       if (state === 'gone') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>分享链接已失效</b><p>俱乐部已解散或分享已过期</p><button class="btn primary" data-back>返回</button></div>`;
-      const defTab = c.joined || c.role === 'pending' ? (c.manage ? 3 : 0) : 2;
+      const defTab = params && params.tab != null ? +params.tab : c.joined || c.role === 'pending' ? (c.manage ? 3 : 0) : 2;
       const tabs = ['帖文', '活动', '概览'].concat(c.manage ? ['管理'] : []);
       const policyText = cl.joinPolicy === 1 ? '需审核' : '公开';
       const joinFloat = c.joined ? '' : `<div class="clubs-a-joinfloat${defTab === 2 ? '' : ' hide'}" data-joinfloat>${c.role === 'pending'
@@ -6123,6 +6142,29 @@ body .sheet .ios-sh .ios-x svg,body .sheet .ios-sh .ios-ok svg{width:16px;height
     },
   });
 })(window.Proto);
+
+;
+/* pages/clubs-a/zz-ev2.js */
+/* club 活动 cards v2 (owner review 6): title on the photo over a progressive blur, legible status pill, one meta row. */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `
+.clubs-a-ev.ev2{background:rgba(28,28,32,.6);border:.5px solid rgba(255,255,255,.08)}
+.clubs-a-ev.ev2 .cv{height:210px;isolation:isolate;overflow:hidden}
+.clubs-a-ev.ev2 .cv::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.5));z-index:0}
+.clubs-a-ev.ev2 .st{position:absolute;left:12px;top:12px;z-index:2;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:14px;background:rgba(20,20,24,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;font:600 12.5px var(--sys)}
+.clubs-a-ev.ev2 .st i{width:7px;height:7px;border-radius:50%;background:#8E8E93}
+.clubs-a-ev.ev2 .st.live i{background:#30D158;box-shadow:0 0 0 3px rgba(48,209,88,.25)}
+.clubs-a-ev.ev2 .more{position:absolute;right:12px;top:12px;z-index:2;width:32px;height:32px;border-radius:16px;border:0;display:grid;place-items:center;color:#fff;background:rgba(20,20,24,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer}
+.clubs-a-ev.ev2 .cap{position:absolute;left:14px;right:14px;bottom:12px;z-index:2}
+.clubs-a-ev.ev2 .nm{font:700 19px/1.25 var(--sysd);color:#fff}
+.clubs-a-ev.ev2 .tm{color:rgba(255,255,255,.82);font-size:13px;margin-top:3px;display:flex;align-items:center;gap:3px}
+.clubs-a-ev.ev2 .meta{display:flex;align-items:center;gap:16px;padding:12px 14px;color:var(--ink2);font-size:13px;flex-wrap:wrap}
+.clubs-a-ev.ev2 .meta b{color:var(--ink);font:700 15px var(--sysd);font-variant-numeric:tabular-nums}
+.clubs-a-ev.ev2 .meta .clubs-a-mini{margin-left:auto}
+`;
+  document.head.appendChild(st);
+})();
 
 ;
 /* pages/clubs-b/00-shared.js */
@@ -9188,7 +9230,7 @@ textarea.gameplay-input{height:96px;padding:12px 14px;resize:none}
     id: 'home-feed', title: '首页', area: '首页', route: '/pages/index/index', tabbar: true,
     states: ['normal', 'loading', 'error', 'empty', 'refreshing', 'load-more-error', 'locate', 'offline', 'splash', 'promo'],
     refs: { normal: 'A01-index-normal', loading: 'A02-index-skeleton', error: 'A03-index-error' },
-    nav: (ctx) => (['splash'].includes(ctx.state) ? false : { clear: true, title: '', right: [navCity(), { icon: 'search', label: '搜索', on: { push: 'search' } }, `<button class="glass-btn" data-push="notifications" aria-label="通知" style="position:relative">${I('bell', 21)}<span class="badge" style="position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;font-size:11px">3</span></button>`] }),
+    nav: (ctx) => (['splash'].includes(ctx.state) ? false : { clear: true, title: '', right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }, `<button class="glass-btn" data-push="notifications" aria-label="通知" style="position:relative">${I('bell', 21)}<span class="badge" style="position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;font-size:11px">3</span></button>`] }),
     render: ({ state }) => {
       const loading = state === 'loading'; const error = state === 'error'; const empty = state === 'empty'; const refreshing = state === 'refreshing';
       const chev = `<button class="${K}chev glass-btn" data-hsfeed="next" aria-label="下一屏" style="width:44px">${I('down', 20)}</button>`;

@@ -72,12 +72,15 @@
     if (state === 'loading') return ui.skeleton('list');
     const head = c.owner ? `<div class="clubs-a-sechead"><i></i><button data-sheet="publish" aria-label="发布主题">发布${I('plus', 14)}</button></div>` : '';
     if (state === 'events-empty' || c.club.topics === 0) return head + ui.empty({ icon: 'calendar', title: '暂时俱乐部还没有活动', action: c.owner ? { label: '发布主题', on: { sheet: 'publish' } } : null });
-    return head + A.events.map((e, i) => `<div class="clubs-a-ev" style="animation-delay:${i * 80}ms" ${at({ push: 'activity-detail', params: { id: e.id, clubId: c.club.id } })} role="button" aria-label="${esc(e.name)}">
-      <div class="cv" style="background-image:url(${e.img})"><span class="chip st ${e.tone === 'live' ? 'green' : ''}">${esc(e.tag)}</span></div>
-      <div class="bd"><div class="nm">${esc(e.name)}</div><div class="tm">${esc(e.addr)} · ${esc(e.cat)}</div>
-        <div class="stats">${e.signup ? `<div><b>${e.signup}</b><span>已报名</span></div>` : ''}${e.stations ? `<div><b>${e.stations}</b><span>节点</span></div>` : ''}${e.km ? `<div><b>${e.km}</b><span>路线</span></div>` : ''}</div>
-        <div class="acts">${c.manage ? `<button class="clubs-a-mini" ${at({ push: 'club-group-code', params: { clubId: c.club.id, activityId: e.id, name: e.name }, pstate: 'ready' })}>出示团码</button>` : ''}
-        ${c.joined && !c.owner ? `<button class="clubs-a-mini" aria-label="${esc(e.name)} 更多操作" ${at({ asheet: { title: e.name, items: [{ t: '举报活动', push: 'report', params: { kind: 'activity', id: e.id } }] } })}>${I('ellipsis', 16)}</button>` : ''}</div></div></div>`).join('');
+    return head + A.events.map((e, i) => `<div class="clubs-a-ev ev2" style="animation-delay:${i * 80}ms" ${at({ push: 'activity-detail', params: { id: e.id, clubId: c.club.id } })} role="button" aria-label="${esc(e.name)}">
+      <div class="cv" style="background-image:url(${e.img})">
+        <span class="st ${e.tone === 'live' ? 'live' : ''}"><i></i>${esc(e.tag)}</span>
+        ${c.joined && !c.owner ? `<button class="more" aria-label="${esc(e.name)} 更多操作" ${at({ asheet: { title: e.name, items: [{ t: '举报活动', push: 'report', params: { kind: 'activity', id: e.id } }] } })}>${I('ellipsis', 16)}</button>` : ''}
+        <i class="pb" aria-hidden="true"><i></i><i></i><i></i><i></i></i>
+        <div class="cap"><div class="nm">${esc(e.name)}</div><div class="tm">${I('pin', 12)} ${esc(e.addr)} · ${esc(e.cat)}</div></div>
+      </div>
+      <div class="meta">${e.signup ? `<span><b>${e.signup}</b> 已报名</span>` : ''}${e.stations ? `<span><b>${e.stations}</b> 个节点</span>` : ''}${e.km ? `<span>路线 <b>${e.km}</b></span>` : ''}
+        ${c.manage ? `<button class="clubs-a-mini" ${at({ push: 'club-group-code', params: { clubId: c.club.id, activityId: e.id, name: e.name }, pstate: 'ready' })}>出示团码</button>` : ''}</div></div>`).join('');
   }
 
   /* ---------------- overview ---------------- */
@@ -175,7 +178,7 @@
       if (state === 'error') return ui.error({ title: '俱乐部没能打开', detail: '网络开小差了，请稍后重试', label: '返回', on: { back: '' } });
       if (state === 'signed-out') return ui.signedOut({ title: '登录后查看俱乐部', detail: '' });
       if (state === 'gone') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>分享链接已失效</b><p>俱乐部已解散或分享已过期</p><button class="btn primary" data-back>返回</button></div>`;
-      const defTab = c.joined || c.role === 'pending' ? (c.manage ? 3 : 0) : 2;
+      const defTab = params && params.tab != null ? +params.tab : c.joined || c.role === 'pending' ? (c.manage ? 3 : 0) : 2;
       const tabs = ['帖文', '活动', '概览'].concat(c.manage ? ['管理'] : []);
       const policyText = cl.joinPolicy === 1 ? '需审核' : '公开';
       const joinFloat = c.joined ? '' : `<div class="clubs-a-joinfloat${defTab === 2 ? '' : ' hide'}" data-joinfloat>${c.role === 'pending'

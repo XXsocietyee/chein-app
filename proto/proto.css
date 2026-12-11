@@ -492,3 +492,11 @@ html{--fit:1}
 .ct-sw button.sel{transform:scale(1.28);border-color:#fff}
 
 .screen[data-page="roam"] .roam-tabs .seg{margin:0}
+/* review 6: nav row = status + 44pt; large title tucked right under it; opaque-enough glass so nothing ghosts behind titles */
+.nav{height:100px;padding-top:54px}
+.nav .t{line-height:46px}
+.lt{margin:-10px 16px 14px}
+.screen.hero-past>.nav.clear::before,.screen.scrolled>.nav::before{background:linear-gradient(rgba(20,20,24,.78),rgba(20,20,24,.5) 70%,rgba(20,20,24,0))}
+/* chat headers sit over moving content: keep the glass dense so nothing ghosts through the title */
+.screen[data-page="channel-chat"]>.nav::before,.screen[data-page="im-chat"]>.nav::before{background:rgba(18,18,22,.9)!important;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);-webkit-mask-image:none;mask-image:none;bottom:0}
+.screen.hero-past>.nav.clear::before{background:rgba(18,18,22,.86)!important;-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}

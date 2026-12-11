@@ -10,7 +10,7 @@
     id: 'home-feed', title: '首页', area: '首页', route: '/pages/index/index', tabbar: true,
     states: ['normal', 'loading', 'error', 'empty', 'refreshing', 'load-more-error', 'locate', 'offline', 'splash', 'promo'],
     refs: { normal: 'A01-index-normal', loading: 'A02-index-skeleton', error: 'A03-index-error' },
-    nav: (ctx) => (['splash'].includes(ctx.state) ? false : { clear: true, title: '', right: [navCity(), { icon: 'search', label: '搜索', on: { push: 'search' } }, `<button class="glass-btn" data-push="notifications" aria-label="通知" style="position:relative">${I('bell', 21)}<span class="badge" style="position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;font-size:11px">3</span></button>`] }),
+    nav: (ctx) => (['splash'].includes(ctx.state) ? false : { clear: true, title: '', right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }, `<button class="glass-btn" data-push="notifications" aria-label="通知" style="position:relative">${I('bell', 21)}<span class="badge" style="position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;font-size:11px">3</span></button>`] }),
     render: ({ state }) => {
       const loading = state === 'loading'; const error = state === 'error'; const empty = state === 'empty'; const refreshing = state === 'refreshing';
       const chev = `<button class="${K}chev glass-btn" data-hsfeed="next" aria-label="下一屏" style="width:44px">${I('down', 20)}</button>`;

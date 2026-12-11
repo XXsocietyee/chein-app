@@ -637,6 +637,14 @@
     if (/[?&]offline\b/.test(location.search)) setTimeout(() => P.setOnline(false), 300);
     if (/[?&]expand\b/.test(location.search)) setTimeout(() => setExpanded(true), 300);
     const sh = location.search.match(/[?&]sheet=([\w-]+)/); if (sh) setTimeout(() => openSheet(sh[1], false, /[?&]cover\b/.test(location.search)), 700);
+    // review tour: ?tour=id[:state][@scroll],… cycles pages every 4.5s (used for screenshot QA)
+    const tour = location.search.match(/[?&]tour=([^&]+)/);
+    if (tour) { const list = decodeURIComponent(tour[1]).split(','); let k = 0;
+      const step = () => { const [idst0, sc2] = list[k].split('@'); const [idst, pq] = idst0.split('~'); const [id, st] = idst.split(':'); const prm = pq ? Object.fromEntries([pq.split('=').map((v, j) => (j ? (isNaN(+v) ? v : +v) : v))]) : {}; closeOverlays();
+        const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === id); if (tab) switchTab(tab, { state: st }); else { switchTab('home'); push(id, prm, st || 'normal'); }
+        if (sc2) setTimeout(() => { stack[stack.length - 1].el.scrollTop = +sc2; }, 700); k++; if (k < list.length) setTimeout(step, 4500); };
+      setTimeout(step, 800); }
+    window.addEventListener('hashchange', () => { const m2 = location.hash.match(/^#\/([\w-]+)/); if (m2 && P.pages[m2[1]] && (!stack.length || stack[stack.length - 1].id !== m2[1])) { const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === m2[1]); if (tab) switchTab(tab); else push(m2[1]); } });
     const sc = location.search.match(/[?&]scroll=(\d+)/); if (sc) setTimeout(() => { const t = stack[stack.length - 1]; if (t) t.el.scrollTop = +sc[1]; }, 600);
     document.getElementById('pp-count').textContent = `${P.order.length} 个页面 · ${P.order.reduce((n, id) => n + P.pages[id].states.length, 0)} 个状态`;
     const m = location.hash.match(/^#\/([\w-]+)(?:\?state=([\w-]+))?/);
