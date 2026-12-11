@@ -300,11 +300,10 @@
     if (origin && !reduce() && el.animate) {
       const o = originRect(origin); entry.origin = origin;
       el.animate([
-        { clipPath: `inset(${o.t}px ${o.r}px ${o.b}px ${o.l}px round 20px)`, transform: 'scale(1)', opacity: 0.6 },
-        { clipPath: 'inset(-2% -2% -2% -2% round 56px)', transform: 'scale(1.015,0.99)', opacity: 1, offset: 0.62 },
-        { clipPath: 'inset(0px 0px 0px 0px round 56px)', transform: 'scale(0.997,1.004)', offset: 0.82 },
-        { clipPath: 'inset(0px 0px 0px 0px round 0px)', transform: 'none', opacity: 1 },
-      ], { duration: 620, easing: 'cubic-bezier(.2,.9,.25,1)' });
+        { clipPath: `inset(${o.t}px ${o.r}px ${o.b}px ${o.l}px round 20px)` },
+        { clipPath: 'inset(0px 0px 0px 0px round 0px)' },
+      ], { duration: 400, easing: 'cubic-bezier(.22,.8,.2,1)' });
+      [...el.children].forEach((ch) => { if (!ch.classList.contains('amb')) ch.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: 560, easing: 'ease-out' }); });
       if (prev) prev.el.animate([{ transform: 'none', filter: 'brightness(1)' }, { transform: 'scale(.94)', filter: 'brightness(.55)' }], { duration: 520, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' }).onfinish = function () { this.cancel(); prev.el.classList.add('under', 'zoomed'); };
     } else {
       el.classList.add('enter');
@@ -321,11 +320,14 @@
       prev.el.classList.remove('under', 'zoomed');
       prev.el.animate([{ transform: 'scale(.94)', filter: 'brightness(.55)' }, { transform: 'none', filter: 'brightness(1)' }], { duration: 480, easing: 'cubic-bezier(.2,.9,.25,1)' });
       top.el.style.overflow = 'hidden';
+      [...top.el.children].forEach((ch) => { if (!ch.classList.contains('amb')) ch.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 60, fill: 'forwards' }); });
+      const dip = o.h * 0.04;
       top.el.animate([
-        { clipPath: `inset(${top.el.scrollTop ? 0 : 0}px 0px 0px 0px round 0px)`, opacity: 1 },
-        { clipPath: `inset(${o.t - 6}px ${o.r - 4}px ${o.b - 6}px ${o.l - 4}px round 22px)`, opacity: 1, offset: 0.72 },
+        { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 },
+        { clipPath: `inset(${o.t}px ${o.r}px ${o.b + dip}px ${o.l}px round 20px)`, opacity: 1, offset: 0.62 },
+        { clipPath: `inset(${o.t}px ${o.r}px ${o.b}px ${o.l}px round 20px)`, opacity: 1, offset: 0.85 },
         { clipPath: `inset(${o.t}px ${o.r}px ${o.b}px ${o.l}px round 20px)`, opacity: 0 },
-      ], { duration: 460, easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'forwards' }).onfinish = () => top.el.remove();
+      ], { duration: 420, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' }).onfinish = () => top.el.remove();
       top.origin.animate([{ transform: 'scale(.96)' }, { transform: 'scale(1.03)' }, { transform: 'none' }], { duration: 520, delay: 300, easing: 'cubic-bezier(.3,1.4,.5,1)' });
     } else {
       top.el.classList.add('leave'); prev.el.classList.remove('under', 'zoomed');
@@ -458,7 +460,7 @@
     const t = e.target.closest('[data-push],[data-tab],[data-back],[data-sheet],[data-asheet],[data-dialog],[data-toast],[data-state],[data-busy]');
     if (!t || t.classList.contains('ti')) return;
     e.preventDefault();
-    if (t.dataset.push) P.setOrigin(t);
+    if (t.dataset.push) { P.setOrigin(t); t.classList.add('tap-hl'); setTimeout(() => t.classList.remove('tap-hl'), 260); setTimeout(() => run(t.dataset, t), 90); return; }
     run(t.dataset, t);
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOverlays(); });
@@ -472,8 +474,11 @@
     const sel = left.querySelector('.ti.sel');
     if (!sel || sel.offsetWidth === 0) { lens.style.opacity = '0'; return; }
     const x = sel.offsetLeft; const w = sel.offsetWidth;
-    lens.style.opacity = '1'; lens.style.width = w + 'px';
-    if (animate && lensX != null && Math.abs(lensX - x) > 2) { lens.classList.add('moving'); clearTimeout(lens._t); lens._t = setTimeout(() => lens.classList.remove('moving'), 380); }
+    lens.style.opacity = '1'; lens.style.setProperty('--lw', w + 'px');
+    if (animate && lensX != null && Math.abs(lensX - x) > 2) {
+      lens.classList.add('moving'); left.classList.add('swell'); clearTimeout(lens._t);
+      lens._t = setTimeout(() => { lens.classList.remove('moving'); left.classList.remove('swell'); sel.classList.add('land'); setTimeout(() => sel.classList.remove('land'), 360); }, 250);
+    }
     lens.style.transform = `translateX(${x}px)`; lensX = x;
   }
   P.placeLens = placeLens;
