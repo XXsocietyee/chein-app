@@ -29,7 +29,8 @@ extension EnvironmentValues {
         if model.isVisible {
             // CLB-r10-nat-checkin-02 (MP checkin-detail refund): system text styles; the review is a
             // NavigationStack { List } sheet with toolbar cancel / destructive confirm. Refund stays money-gated.
-            VStack(alignment: .leading, spacing: 12) {
+            // vf 12-11 (MP checkin-detail wxss:69 `.ckd-refund` margin-top space-3): 24 rpx between the inline error and the button.
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 // MP checkin-detail wxml:79-88: the footer is the button 清退并退款 / 正在退款…, not a 清退退款 heading.
                 if let coordinator, coordinator.identity == identity {
                     // mp-club K50 (MP checkin-detail wxml:80-83): an unconfirmed refund is titled 退款结果待确认,

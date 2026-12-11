@@ -1748,17 +1748,26 @@ struct ClubGovernanceReadView: View {
             } else if value["accountRole"] == .string("club") {
                 // pp1 (MP apply wxml:170-182 done card): the 已生效 status word, 主理人, 可建俱乐部 in one card; the
                 // 创建我的俱乐部 primary is the pinned bottom CTA (`hostStatusFooter`, MP wxml:185-187 `.bottom`).
+                // vf 12-11 (MP apply wxss:121-129 `.st-badge.ok` / `.st-kv`): a 16 rpx-radius success-soft badge (body 700),
+                // then hairline-topped body rows (key text2, value text 500) with 16 rpx vertical padding.
                 CYGroupedSectionCard {
-                    CYStatusChip("club.host.done.active", tone: .success, systemImage: "checkmark.circle.fill")
-                        .accessibilityIdentifier("club.host.done.status")
-                    // CLB-apply-11 (MP apply wxml:177): 主理人 <leaderName> when the status read carries it.
-                    if let leader = value["leaderName"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !leader.isEmpty {
-                        LabeledContent("club.host.done.leaderLabel") { Text(verbatim: leader) }
-                            .accessibilityIdentifier("club.host.done.leader")
-                    }
-                    LabeledContent("club.host.done.limitLabel") {
-                        Text(verbatim: ClubHostApplyPageModel(loading: false, snapshot: snapshot, capabilityGranted: access.isConfigured,
-                                                              allowance: value["allowance"]).allowance.displayText)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("club.host.done.active")
+                            .cyText(.body, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.success)
+                            .padding(.vertical, ClubMP.rpx(10))
+                            .padding(.horizontal, ClubMP.rpx(26))
+                            .background(CYDS.Tone.success.opacity(0.14), in: RoundedRectangle(cornerRadius: ClubMP.rpx(16), style: .continuous))
+                            .padding(.bottom, CYDS.Space.x2)
+                            .accessibilityIdentifier("club.host.done.status")
+                        // CLB-apply-11 (MP apply wxml:177): 主理人 <leaderName> when the status read carries it.
+                        if let leader = value["leaderName"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !leader.isEmpty {
+                            hostDoneRow("club.host.done.leaderLabel", leader)
+                                .accessibilityIdentifier("club.host.done.leader")
+                        }
+                        hostDoneRow("club.host.done.limitLabel",
+                                    ClubHostApplyPageModel(loading: false, snapshot: snapshot, capabilityGranted: access.isConfigured,
+                                                           allowance: value["allowance"]).allowance.displayText)
                     }
                 }
             } else if access.viewerRole == "club" {
@@ -1769,8 +1778,9 @@ struct ClubGovernanceReadView: View {
             } else {
                 // pp1 (MP apply wxml:36-47 intro): one large two-line title; 成为主理人 is the pinned bottom CTA
                 // (`hostStatusFooter`). The MP hero photo (`club_apply_hero.jpg`) is not an app asset yet.
+                // vf 12-11 (MP wizard-intro.wxss:20-23 `.intro__title`): page-title size, weight 800.
                 Text("club.host.intro.title")
-                    .cyText(.display)
+                    .cyText(.pageTitle, weight: .heavy)
                     .foregroundStyle(CYDS.Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1779,6 +1789,19 @@ struct ClubGovernanceReadView: View {
                     .padding(.top, CYDS.Space.x8)
             }
         
+    }
+
+    /// vf 12-11 (MP apply wxss:127-129 `.st-kv`): key left (body, text2), value right (body 500, text), hairline on top.
+    private func hostDoneRow(_ title: LocalizedStringKey, _ shown: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+            Text(title).cyText(.body).foregroundStyle(CYDS.Tone.text2)
+            Spacer(minLength: CYDS.Space.x2)
+            Text(verbatim: shown).cyText(.body, weight: .medium).foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, CYDS.Space.x2)
+        .overlay(alignment: .top) { Divider().overlay(CYDS.Tone.hairline) }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private func contentRoster(_ snapshot: ClubGovernanceSnapshot) -> some View {
@@ -1871,7 +1894,8 @@ struct ClubGovernanceReadView: View {
                 (value["imgUrl"].string?.split(separator: ",").first.map(String.init)) ?? value["cover"].string ?? value["coverUrl"].string)
             let logoURL = QuestifyCardArtwork.safeURL(value["merchantLogo"].string)
             if let coverURL {
-                CYFullBleedHero(height: 300, blurStart: 0.42) {
+                // vf 12-11 (MP topic-detail wxss:11 `--ctd-cover-h` 480 rpx).
+                CYFullBleedHero(height: ClubMP.rpx(480), blurStart: 0.42) {
                     CYAsyncImage(url: coverURL) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() } else { CYCoverArt(seed: value["name"].string ?? "topic", showsDebugLabel: false) }
                     }
@@ -1880,44 +1904,55 @@ struct ClubGovernanceReadView: View {
                         CYAsyncImage(url: logoURL) { phase in
                             if let image = phase.image { image.resizable().scaledToFill() } else { CYDS.Tone.raised }
                         }
-                        .frame(width: 44, height: 44)
-                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        .frame(width: ClubMP.rpx(128), height: ClubMP.rpx(128))
+                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous).strokeBorder(CYDS.Tone.bg, lineWidth: ClubMP.rpx(6)))
                         .accessibilityLabel(Text("club.topic.merchantLogo"))
                     }
                     Text(verbatim: value["name"].string ?? value["title"].string ?? "—")
                         .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value["name"].string ?? value["title"].string))
-                        .cyText(.pageTitle)
+                        .cyText(.sheetTitle) // vf 12-11 (MP wxss:12 `--ctd-type-hero` 44 rpx 700)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                 }
             }
-            CYGroupedSectionCard {
+            // vf 12-11 (MP topic-detail wxml:28-61, wxss:46-88): the status pill, name, meta and chips sit on the page
+            // (no card), at the space-4 page margin.
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     if coverURL == nil {
                         if let logoURL {
                             CYAsyncImage(url: logoURL) { phase in
                                 if let image = phase.image { image.resizable().scaledToFill() } else { CYDS.Tone.raised }
                             }
-                            .frame(width: 44, height: 44)
-                            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                            .frame(width: ClubMP.rpx(128), height: ClubMP.rpx(128))
+                            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous).strokeBorder(CYDS.Tone.bg, lineWidth: ClubMP.rpx(6)))
                             .accessibilityLabel(Text("club.topic.merchantLogo"))
                         }
                         Text(verbatim: value["name"].string ?? value["title"].string ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value["name"].string ?? value["title"].string))
-                            .cyText(.pageTitle)
+                            .cyText(.sheetTitle)
                             .foregroundStyle(CYDS.Tone.text)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                     }
                     HStack(spacing: CYDS.Space.x2) {
                         let chipState = topicDisplay.state == .selfrun ? ClubTopicDetailPort.State.running : topicDisplay.state
-                        Label {
+                        // vf 12-11 (MP wxss:58-70 `.ctd-head__status`): a 56 rpx pill on a 60 % black plate, a 12 rpx dot
+                        // (running green, rejected red, reviewing amber, else text3) and the label 500 text.
+                        HStack(spacing: ClubMP.rpx(10)) {
+                            Circle()
+                                .fill(chipState == .rejected ? CYDS.Tone.danger : (chipState == .running ? CYDS.Tone.success : (chipState == .reviewing ? CYDS.Tone.warning : CYDS.Tone.text3)))
+                                .frame(width: ClubMP.rpx(12), height: ClubMP.rpx(12))
+                                .accessibilityHidden(true)
                             Text(LocalizedStringKey(topicDisplay.cancelled ? "club.topic.status.cancelled" : "club.topic.status." + chipState.rawValue))
-                        } icon: {
-                            Image(systemName: chipState == .rejected ? "xmark.circle.fill" : "circle.fill")
-                                .imageScale(.small)
-                                .foregroundStyle(chipState == .rejected ? CYColor.dangerText : (chipState == .running ? CYColor.successText : CYDS.Tone.text2))
+                                .cyText(.label)
+                                .foregroundStyle(CYDS.Tone.text)
                         }
-                        .cyText(.meta)
+                        .padding(.horizontal, ClubMP.rpx(20))
+                        .frame(minHeight: ClubMP.rpx(56))
+                        .background(CYDS.Tone.mediaScrim, in: Capsule())
+                        .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("club.topic.status")
                         if let notOnSale = ClubTopicDetailPort.notOnSaleKey(lifecycle: value["lifecycle"].int) {
                             Text(LocalizedStringKey(notOnSale)).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
@@ -1926,16 +1961,16 @@ struct ClubGovernanceReadView: View {
                     let dateRange = [value["startDate"].text, value["endDate"].text].compactMap { $0?.isEmpty == false ? $0 : nil }
                     if !dateRange.isEmpty {
                         Label { Text(verbatim: dateRange.joined(separator: " ~ ")) } icon: { Image(systemName: "calendar") }
-                            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                            .cyText(.meta).foregroundStyle(CYDS.Tone.text3)
                             // G6-a11y: VoiceOver reads "from … to …", not the tilde.
                             .accessibilityLabel(dateRange.count == 2 ? Text("official.w206.window.range.spoken \(dateRange[0]) \(dateRange[1])") : Text(verbatim: dateRange.joined(separator: " ~ ")))
                     }
                     if let verifyMode = value["verifyModeText"].text, !verifyMode.isEmpty {
                         Label { Text(verbatim: verifyMode) } icon: { Image(systemName: "clock") }
-                            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                            .cyText(.meta).foregroundStyle(CYDS.Tone.text3)
                     } else if logoURL != nil {
                         Label { Text("club.topic.verifyAtStore") } icon: { Image(systemName: "clock") }
-                            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                            .cyText(.meta).foregroundStyle(CYDS.Tone.text3)
                     }
                 }.accessibilityElement(children: .combine)
                 // CLB-topic-detail-08 residual (MP wxml:57-59, js:740-747 buildChips): playModeText, then 本场 N 人 only when
@@ -1943,15 +1978,18 @@ struct ClubGovernanceReadView: View {
                 let headcount = stats["sessionHeadcount"].int ?? 0
                 let playMode = value["playModeText"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 if !playMode.isEmpty || (scope.activityID != nil && headcount > 0) {
-                    HStack(spacing: CYDS.Space.x3) {
-                        if !playMode.isEmpty { Text(verbatim: playMode) }
-                        if scope.activityID != nil, headcount > 0 { Text("club.topic.chip.sessionHeadcount \(headcount)") }
+                    // vf 12-11 (MP wxss:80-86 `.ctd-chip`): 52 rpx outline capsules, label text3, 8 rpx apart.
+                    HStack(spacing: CYDS.Space.x1) {
+                        if !playMode.isEmpty { Text(verbatim: playMode).modifier(ClubTopicHeadChip()) }
+                        if scope.activityID != nil, headcount > 0 { Text("club.topic.chip.sessionHeadcount \(headcount)").modifier(ClubTopicHeadChip()) }
                     }
-                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("club.topic.chips")
                 }
                 if topicStatsFailed { ClubTopicStatsRetryRow(retry: retryTopicStats) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CYDS.Space.pageX)
             .task(id: ClubTopicStatsLoadKey(generation: snapshotGeneration, attempt: topicStatsAttempt)) {
                 guard scope.clubID != nil, scope.topicID != nil else { topicStats = nil; topicStatsFailed = false; return }
                 let expected = readContext
@@ -1967,8 +2005,9 @@ struct ClubGovernanceReadView: View {
     @ViewBuilder private func contentTopicQuick(value: ClubGovernanceValue, stats: ClubGovernanceValue, canDirect: Bool) -> some View {
             // CLB-topic-detail-05 (MP wxml:63-80): 商家 · 报名参与者 · 团码 · 更多 as round actions that open half sheets.
             // 商家 goes to the merchantinfo recruit layer when the stats grant canReviewChapterApplications (MP ROUND4).
+            // vf 12-11 (MP topic-detail wxss:92-100 `.ctd-qa`): 104 rpx interactive circles in 180 rpx columns, label under.
             Section {
-                ClubTopicQuickActionRow(items: [
+                ClubTopicMPQuickRow(items: [
                     .init(id: "merchant", titleKey: "club.gov.recruit", systemImage: "storefront") {
                         if PlayerLaunch.merchantCenterEnabled, let topicID = scope.topicID, stats["canReviewChapterApplications"] == .bool(true) { // Lane G
                             topicMoreRoute = .init(page: "pages/topic/merchantinfo/merchantinfo", query: ["topicId": String(topicID), "scope": "CLUB", "open": "merchant"])
@@ -2109,7 +2148,18 @@ struct ClubGovernanceReadView: View {
             // the counts come from topic-manage-stats. Missing counts render as an em dash.
             // mp-club r3 (MP topic-detail wxml:86-109): 未通过原因 comes before 核销 + 台账.
             if let reason = value["rejectReason"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !reason.isEmpty {
-                Section("club.topic.rejectReason") { Text(verbatim: reason).foregroundStyle(CYColor.dangerText) }
+                // vf 12-11 (MP topic-detail wxml:86-90, wxss:101-108 `.ctd-reject`): a danger-soft card (radius-xl, 38 rpx),
+                // 未通过原因 in 30 rpx 700 danger, the reason in 26 rpx text at 16 rpx below.
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text("club.topic.rejectReason").cyText(.bodyMedium, weight: .bold).foregroundStyle(CYDS.Tone.danger)
+                    Text(verbatim: reason).cyText(.label).foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(ClubMP.rpx(38))
+                .background(CYDS.Tone.danger.opacity(0.14), in: RoundedRectangle(cornerRadius: ClubMP.rpx(40), style: .continuous))
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityElement(children: .combine)
             }
             // MP topic-detail wxml:92 (C-11, Figma D9): once the director has ended the topic the page is a review;
             // the in-progress blocks (核销 / 主题 / 接下来) are not drawn.
@@ -2122,25 +2172,50 @@ struct ClubGovernanceReadView: View {
             }
             // CLB-r8-topic-detail-01 (MP wxml:106-125): the 主题 card (cover when present, name, 「N 章 · N 站 · 玩法」, the
             // 剧情已写 chip, 打开剧情与玩法) is the story entry.
-            Section {
+            // vf 12-11 (MP topic-detail wxml:112-131): 主题 section head (section title 700) at the page margin, then the card.
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                ClubTopicSectionHead(title: "club.topic.card.title") { EmptyView() }
                 NavigationLink { ClubGovernanceStoryView(snapshot: $snapshot, snapshotContext: $snapshotContext, snapshotGeneration: $snapshotGeneration, loading: $loading, failure: $failure, context: readContext, identity: identity, access: access, coordinator: coordinator, reload: { await load() }) } label: {
+                    // MP wxss:121-126 `.ctd-topic`: elevated card, radius-lg, padding 20 / 24 / 20 / 20 rpx.
                     ClubTopicStoryCard(value: value, nodeCount: stats["nodeCount"].int)
-                }.accessibilityIdentifier("club.gov.openStory")
-            } header: { Text("club.topic.card.title") }
+                        .padding(.vertical, ClubMP.rpx(20))
+                        .padding(.leading, ClubMP.rpx(20))
+                        .padding(.trailing, CYDS.Space.x3)
+                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("club.gov.openStory")
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
             // mp-club r3 (MP topic-detail wxml:134): 接下来 appears only when there are sessions (no empty placeholder).
             // pp3 (MP topic-detail wxml:133): 接下来 is drawn only when the topic has sessions; with none, the bottom
             // primary becomes 去开场 and the 暂无场次 note sits above the bar (sessionHint, below).
             if !(value["activityList"].array ?? []).isEmpty {
-            Section {
+            // vf 12-11 (MP topic-detail wxml:133-155, wxss:132-149): 接下来 head with the trailing 管理场次 link (text3 26 rpx +
+            // arrow), then one elevated radius-xl card, 32 rpx vertical padding; each row has a 16 rpx white dot, the when
+            // (30 rpx 700), who (26 rpx text3) and eta (label placeholder) lines; rows 44 rpx apart.
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 let sessions = value["activityList"].array ?? []
                 let groupCodePage = ClubGroupCodePage.project(value: value, scope: scope, capability: .init(permissions: snapshot.permissions, scope: scope))
-                // CLB-topic-detail-07: 接下来 links to event ops (MP 管理场次 → pages/club/event-ops), only when the
-                // manage stats grant `canManageSessions` (MP wxml:684-700).
-                if scope.clubID != nil, stats["canManageSessions"] == .bool(true) {
-                    NavigationLink { ClubOpsEventView(scope: .init(clubID: scope.clubID, topicID: scope.topicID), identity: identity, access: access, coordinator: coordinator) } label: {
-                        Label("club.topic.manageSessions", systemImage: "calendar.badge.plus")
-                    }.accessibilityIdentifier("club.topic.manageSessions")
+                ClubTopicSectionHead(title: "club.topic.upcoming") {
+                    // CLB-topic-detail-07: 接下来 links to event ops (MP 管理场次 → pages/club/event-ops), only when the
+                    // manage stats grant `canManageSessions` (MP wxml:684-700).
+                    if scope.clubID != nil, stats["canManageSessions"] == .bool(true) {
+                        NavigationLink { ClubOpsEventView(scope: .init(clubID: scope.clubID, topicID: scope.topicID), identity: identity, access: access, coordinator: coordinator) } label: {
+                            HStack(spacing: ClubMP.rpx(6)) {
+                                Text("club.topic.manageSessions").cyText(.label)
+                                Image(systemName: "chevron.right").cyText(.caption).accessibilityHidden(true)
+                            }
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .frame(minHeight: CYDS.Size.touch)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("club.topic.manageSessions")
+                    }
                 }
+                VStack(alignment: .leading, spacing: ClubMP.rpx(44)) {
                 ForEach(Array(sessions.enumerated()), id: \.offset) { _, row in
                     if let id = row["id"].int {
                         let target = ClubGovernanceScope(clubID: scope.clubID, topicID: scope.topicID, activityID: id)
@@ -2150,28 +2225,48 @@ struct ClubGovernanceReadView: View {
                             // CLB-topic-detail-15 (MP wxml:134-152): when over who, the headcount as a trailing chip.
                             let when = ClubGroupCodePort.formatStart(date: row["startDate"].string, time: row["startTime"].string)
                             let who = row["name"].string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                            HStack(alignment: .center, spacing: 8) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    if !when.isEmpty { Text(verbatim: when).monospacedDigit() }
-                                    if !who.isEmpty { Text(verbatim: who).font(when.isEmpty ? .body : .subheadline).foregroundStyle(when.isEmpty ? Color.primary : Color.secondary) }
+                            HStack(alignment: .top, spacing: CYDS.Space.x6) {
+                                Circle().fill(CYDS.Tone.text).frame(width: ClubMP.rpx(16), height: ClubMP.rpx(16))
+                                    .padding(.top, ClubMP.rpx(14))
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: ClubMP.rpx(12)) {
+                                    if !when.isEmpty { Text(verbatim: when).cyText(.bodyMedium, weight: .bold).foregroundStyle(CYDS.Tone.text).monospacedDigit() }
+                                    if !who.isEmpty {
+                                        Text(verbatim: who).cyText(when.isEmpty ? CYTextStyle.bodyMedium : CYTextStyle.label)
+                                            .foregroundStyle(when.isEmpty ? CYDS.Tone.text : CYDS.Tone.text3)
+                                    }
                                     // CLB-r8-topic-detail-02 (MP wxml:142-148, js:783-785): the eta line is the session's addressName;
                                     // the kind chip stays out because the server sends no session kind (MP kindText '').
                                     if let eta = row["addressName"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !eta.isEmpty {
-                                        Text(verbatim: eta).font(.subheadline).foregroundStyle(.secondary)
+                                        Text(verbatim: eta).cyText(.meta).foregroundStyle(CYDS.Tone.text3)
                                     }
-                                    if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id.description)") }
+                                    if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id.description)").cyText(.bodyMedium).foregroundStyle(CYDS.Tone.text) }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                if let issued { Text(verbatim: issued.headcount.displayText).foregroundStyle(.secondary).monospacedDigit() }
+                                if let issued {
+                                    // MP wxss:140-147 `.ctd-next__kind`: 48 rpx interactive capsule, text primary.
+                                    Text(verbatim: issued.headcount.displayText).cyText(.caption).foregroundStyle(CYDS.Tone.text).monospacedDigit()
+                                        .padding(.horizontal, ClubMP.rpx(20))
+                                        .frame(minHeight: ClubMP.rpx(48))
+                                        .background(CYDS.Tone.raised, in: Capsule())
+                                }
                             }
+                            .padding(.horizontal, CYDS.Space.x4)
+                            .contentShape(Rectangle())
                             .accessibilityElement(children: .combine)
                         }
+                        .buttonStyle(.plain)
                         // mp-club r3 (MP topic-detail wxml:142-152): 接下来 rows carry only when / who / eta. 团码 is the round
                         // action (wxml:63-80), 集合时间 is one row in the director block (wxml:190-200), and the shared-run
                         // control lives on the director page (ROUTE), so no per-session rows here.
                     }
                 }
-            } header: { Text("club.topic.upcoming") }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, CYDS.Space.x4)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: ClubMP.rpx(40), style: .continuous))
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
             }
             }
             ClubTerminalSessionEntry(snapshot: snapshot, context: terminalContext, snapshotGeneration: terminalGeneration,
@@ -2280,9 +2375,28 @@ struct ClubGovernanceReadView: View {
                     guard let clubID = scope.clubID, let registrationID = scope.registrationID else { return false }
                     return (try? ClubOwnerRefundTarget(clubID: clubID, registrationID: registrationID)) != nil
                 }()
-                if page.showsContent {
-                    // pp1 (MP checkin-detail wxml:20-76): the customer head, the voucher (topic, six rows) and the
-                    // fulfilment rail sit in one Liquid card on the canvas; the refund foot follows below it.
+                if page.showsContent, !isErrorPhase {
+                    // vf 12-11 (MP checkin-detail wxml:20-76, wxss:11-50): the customer head sits on the canvas; the voucher
+                    // (topic, divider, six rows, divider, rail) is one raised card (`--cy-color-bg-raised`, radius-lg,
+                    // space-4 padding); the refund foot follows below it.
+                    ClubCheckinDetailRows(value: checkinRowsValue(value, page), showsVoucher: false)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, CYDS.Space.x3)
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        ClubCheckinDetailRows(value: checkinRowsValue(value, page), showsHead: false)
+                        if railShown {
+                            Divider().overlay(CYDS.Tone.hairline)
+                                .padding(.vertical, CYDS.Space.x3)
+                                .accessibilityHidden(true)
+                            ClubCheckinRailView(rail: .init(railStep: value["railStep"], statusCode: value["statusCode"]), stateKind: checkinKind,
+                                                onReload: { Task { await load() } }, reason: failure?.message)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CYDS.Space.x4)
+                    .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .padding(.horizontal, CYDS.Space.pageX)
+                } else if page.showsContent {
                     CYGroupedSectionCard {
                         if !isErrorPhase { ClubCheckinDetailRows(value: checkinRowsValue(value, page)) }
                         if railShown {
@@ -2383,6 +2497,7 @@ struct ClubGovernanceReadView: View {
                 // pp1 (MP checkin-detail wxml:79-90 `.ckd-foot`): the refund foot is on the canvas at the page margin, not in a card.
                 ClubOwnerRefundPanel(target: target, identity: identity, sourceCanRefund: checkinPage.showsRefundAction && value["canRefund"] == .bool(true), onReadback: { Task { await load() } })
                     .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x2) // vf 12-11 (MP wxss:68 `.ckd-foot` margin-top space-5 = stack gap + 16 rpx)
             }
             if operation == .registrations { enrollmentLink(focusTopicID: scope.topicID) }
             if operation == .seriesDetail, seriesUpdateReturn.conflictNotice == readContext { ClubOpsEventSeriesConflictNotice() }
@@ -2433,11 +2548,13 @@ struct ClubGovernanceReadView: View {
             if accountRole == .string("club") {
                 ClubCreateMyClubLink(identity: identity)
                     .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.vertical, CYDS.Space.x2)
+                    .padding(.top, CYDS.Space.x2)
+                    .padding(.bottom, CYDS.Space.x3) // vf 12-11 (MP club-apply-form.wxss:32-35 `.bottom` 16/24 rpx)
             } else if accountRole != .string("merchant"), access.viewerRole != "club" {
                 edit(.hostApply, role: .primary, titleOverride: "club.player.applyStart")
                     .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.vertical, CYDS.Space.x2)
+                    .padding(.top, CYDS.Space.x2)
+                    .padding(.bottom, CYDS.Space.x3) // vf 12-11 (MP club-apply-form.wxss:32-35 `.bottom` 16/24 rpx)
             }
         }
     }
@@ -3000,8 +3117,8 @@ struct ClubGovernanceEventView: View {
                 // MP topic-story wxml:117 (CU-C-152): the sheet title is just 答案; the play name is a wrapping sub line.
                 if let name = answerSheetName, !name.isEmpty {
                     Text(verbatim: name)
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .cyText(.caption) // vf 12-11 (MP topic-story wxss:296-302 `.ans__node` caption text3)
+                        .foregroundStyle(CYDS.Tone.text3)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("club.story.answer.nodeName")
@@ -3019,8 +3136,8 @@ struct ClubGovernanceEventView: View {
             CYSheet(verbatim: appLocalized("club.story.answerTitle", locale: locale), detents: [.half, .full]) {
                 if let name = target.name, !name.isEmpty {
                     Text(verbatim: name)
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .cyText(.caption) // vf 12-11 (MP topic-story wxss:296-302 `.ans__node` caption text3)
+                        .foregroundStyle(CYDS.Tone.text3)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("club.story.answer.nodeName")
@@ -3058,7 +3175,7 @@ struct ClubGovernanceEventView: View {
     }
     private func chapterChips(_ chapters: [ClubStoryChapter]) -> some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 8) {
+            HStack(spacing: CYDS.Space.x2) {
                 ForEach(chapters) { chapter in
                     let selected = selectedChapter == chapter.id
                     Button {
@@ -3067,17 +3184,15 @@ struct ClubGovernanceEventView: View {
                         guard presentation?.chapters.contains(chapter) == true else { return }
                         selectedChapter = chapter.id; invalidateSelection()
                     } label: {
-                        HStack(spacing: CYDS.Space.x1) {
-                            Image(systemName: "book.pages")
-                                .accessibilityHidden(true)
-                            ClubStoryChapterTitle(chapter: chapter)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .cyText(.label, weight: .semibold)
-                        .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
-                        .padding(.horizontal, CYDS.Space.x3)
-                        .frame(minHeight: CYDS.Size.chip)
-                        .background(selected ? CYDS.Tone.accent : CYDS.Tone.raised, in: Capsule())
+                        // vf 12-11 (MP topic-story wxss:162-178 `.story-chip`): text only, label 400 (on: 500), 16 / 24 rpx
+                        // padding, interactive fill (on: the primary white with dark text).
+                        ClubStoryChapterTitle(chapter: chapter)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .cyText(.label, weight: selected ? .medium : .regular)
+                            .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .padding(.vertical, CYDS.Space.x2)
+                            .background(selected ? CYDS.Tone.accent : CYDS.Tone.raised, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -3088,51 +3203,69 @@ struct ClubGovernanceEventView: View {
         .cyHaptic(.selection, trigger: selectedChapter)
     }
     @ViewBuilder private func playContent(_ chapter: ClubStoryChapter) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text("club.story.chapterStory").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
-                ClubStoryChapterTitle(chapter: chapter).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+        // vf 12-11 (MP topic-story wxml:69-80, wxss:180-226): 本章剧情 (card-title 700) with the chapter title as the
+        // trailing caption text3, 20 rpx above a raised radius-md card (28 rpx padding, 20 rpx gap): the story in body
+        // text2 clamped to 4 lines, then 展开全文 ▾ / 收起 ▴ in label 500 text.
+        VStack(alignment: .leading, spacing: ClubMP.rpx(20)) {
+            HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                Text("club.story.chapterStory").cyText(.cardTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                ClubStoryChapterTitle(chapter: chapter).cyText(.caption).foregroundStyle(CYDS.Tone.text3)
             }
-            .padding(.horizontal, CYDS.Space.pageX)
-            CYGroupedSectionCard {
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: ClubMP.rpx(20)) {
                 if let story = chapter.description {
                     Text(verbatim: story)
                         .cyText(.body)
-                        .foregroundStyle(CYDS.Tone.text)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .lineLimit(typeSize.isAccessibilitySize || storyExpanded ? nil : 4)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("club.story.description")
-                    Button(LocalizedStringKey(storyExpanded ? "club.story.collapse" : "club.story.expand")) { storyExpanded.toggle() }
-                        .buttonStyle(.cy(.text, fullWidth: false))
+                    Button { storyExpanded.toggle() } label: {
+                        Text(LocalizedStringKey(storyExpanded ? "club.story.collapse" : "club.story.expand"))
+                            .cyText(.label, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .frame(minHeight: CYDS.Size.touch, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                        .buttonStyle(.cyPressable)
                         .accessibilityIdentifier("club.story.expand")
                         // MP aria-label 收起本章剧情 / 展开本章剧情全文 (the visible arrows are not read).
                         .accessibilityLabel(Text(LocalizedStringKey(storyExpanded ? "club.story.collapse.a11y" : "club.story.expand.a11y")))
-                } else { Text("club.story.noStory").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                } else { Text("club.story.noStory").cyText(.body).foregroundStyle(CYDS.Tone.text3) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(ClubMP.rpx(28))
+            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
         }
+        .padding(.horizontal, CYDS.Space.pageX)
         // MP topic-story wxml:85-88: the title 本章玩法 with the count 「N 个」 on the trailing side; pp3: like 本章剧情,
         // the section head sits above its card, not inside it.
-        HStack {
-            Text("club.story.chapterPlaysTitle")
-            Spacer(minLength: 0)
-            Text("club.story.playCount \(chapter.gameplay.count)")
+        // vf 12-11 (MP topic-story wxml:85-88, wxss:180-199 `.story-sec--play`): same head as 本章剧情 (card-title 700 +
+        // trailing caption text3 count), 44 rpx above; each play is its own radius-lg card on surface-strong, 24 rpx apart,
+        // with equal-width 88 rpx capsules (看看模板 ghost when there is an answer, 查看答案 solid).
+        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+            Text("club.story.chapterPlaysTitle").cyText(.cardTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("club.story.playCount \(chapter.gameplay.count)").cyText(.caption).foregroundStyle(CYDS.Tone.text3)
         }
-        .cyText(.meta, weight: .semibold)
-        .foregroundStyle(CYDS.Tone.text2)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .padding(.horizontal, CYDS.Space.pageX)
-        CYGroupedSectionCard {
+        .padding(.top, ClubMP.rpx(44) - CYDS.Space.x4)
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             if chapter.gameplay.isEmpty {
                 ClubStoryEmptyState(title: "club.story.noPlays", detail: "club.story.awaitingPlays")
             }
             ForEach(chapter.gameplay) { play in
-                VStack(alignment: .leading, spacing: 12) {
+                let hasAnswer = answerRoute(play) != nil || hostAnswerTarget(play) != nil
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     ClubStoryGameplayCard(play: play, imageReader: templates.imageReader,
                                           order: (chapter.gameplay.firstIndex(of: play) ?? 0) + 1)
-                    // CLB-topic-story-02 (MP wxml:97-104): one row of borderless actions; 查看答案 opens one sheet.
-                    HStack(spacing: 16) {
+                    // CLB-topic-story-02 (MP wxml:97-104): one row of actions; 查看答案 opens one sheet.
+                    HStack(spacing: ClubMP.rpx(20)) {
                         if let selection = templateSelection(play) {
                             Button("club.story.viewTemplate") {
                                 guard selectedTemplate == nil, selectedAnswer == nil, sourceIsCurrent,
@@ -3140,6 +3273,7 @@ struct ClubGovernanceEventView: View {
                                           snapshotGeneration: snapshotGeneration, templates: templates) else { return }
                                 selectedTemplate = selection
                             }
+                            .buttonStyle(.cy(hasAnswer ? CYButtonVariant.secondary : CYButtonVariant.primary))
                             .accessibilityIdentifier("club.story.template.\(play.id)")
                         } else {
                             Text("club.story.templateUnavailable").font(.subheadline).foregroundStyle(.secondary)
@@ -3167,10 +3301,14 @@ struct ClubGovernanceEventView: View {
                             .accessibilityIdentifier("club.story.answer.\(play.id)")
                         }
                     }
-                    .buttonStyle(.cy(.text, fullWidth: false))
-                }.id("\(mediaScope).play.\(play.id)")
+                    .buttonStyle(.cy(.primary))
+                }
+                .padding(ClubMP.rpx(28))
+                .background(CYDS.Tone.fieldFocused, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .id("\(mediaScope).play.\(play.id)")
             }
         }
+        .padding(.horizontal, CYDS.Space.pageX)
     }
     private func templateSelection(_ play: ClubStoryGameplay) -> ClubStoryTemplateSelection? {
         guard sourceIsCurrent, let snapshot else { return nil }
@@ -3238,6 +3376,72 @@ struct ClubGovernanceFactRows: View {
 }
 
 private enum ClubGovActionRole { case primary, secondary, destructive, inlineDestructive, inlineLink }
+
+/// vf 12-11 (MP topic-detail wxml:63-80, wxss:92-100 `.ctd-qa`): the four round actions — a 104 rpx circle on the
+/// interactive fill (24 pt icon, text) with its 25 rpx label 18 rpx under it, each in a 180 rpx column from the left edge.
+private struct ClubTopicMPQuickRow: View {
+    let items: [ClubTopicQuickActionRow.Item]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+        layout {
+            ForEach(items) { item in
+                Button(action: item.action) {
+                    VStack(spacing: ClubMP.rpx(18)) {
+                        Image(systemName: item.systemImage)
+                            .font(.title2)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .frame(width: ClubMP.rpx(104), height: ClubMP.rpx(104))
+                            .background(CYDS.Tone.raised, in: Circle())
+                            .accessibilityHidden(true)
+                        Text(item.titleKey)
+                            .cyText(.label)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, ClubMP.rpx(20))
+                    .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : ClubMP.rpx(180))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.cyPressable)
+                .accessibilityIdentifier("club.topic.quick." + item.id)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// vf 12-11 (MP topic-detail wxss:80-86 `.ctd-chip`): 52 rpx outline capsule, 24 rpx padding, label text3.
+private struct ClubTopicHeadChip: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .cyText(.label)
+            .foregroundStyle(CYDS.Tone.text3)
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: ClubMP.rpx(52))
+            .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: 1))
+    }
+}
+
+/// vf 12-11 (MP topic-detail wxss:96-99 `.ctd-sec__head` / `.ctd-sec__tit`): section title (36–38 rpx 700) at the page
+/// margin with an optional trailing text3 link and chevron.
+private struct ClubTopicSectionHead<Trailing: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder var trailing: () -> Trailing
+    var body: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+            Text(title)
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            trailing()
+        }
+    }
+}
 
 /// One prominent action per screen. Other commands are plain Settings-style row buttons; dissolve keeps the
 /// destructive role (red, set on the Button itself).
