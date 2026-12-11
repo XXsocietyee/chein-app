@@ -1,0 +1,277 @@
+/* clubs-b · club host tools I: workbench shell, checkin detail, customers, customer detail, settlement, payout receiver.
+   Sources: chengyinhub-xcx/pages/club/{workbench,checkin-detail,customers,customer-detail,settlement,payout-receiver}. */
+(function (P) {
+  'use strict';
+  const B = P.clubsB;
+  const { ui } = P;
+  const esc = P.esc;
+  const I = P.icon;
+
+  /* ======================= club-workbench (legacy redirect shell) ======================= */
+  P.page({
+    id: 'club-workbench', title: '俱乐部管理', area: '俱乐部 · 主理人', route: '/pages/club/workbench/index',
+    states: ['normal', 'error'],
+    nav: { title: '' },
+    render: ({ state }) => {
+      if (state === 'error') {
+        return `${B.pt('俱乐部管理')}${ui.error({ title: '没能进入俱乐部管理', detail: '暂时无法进入俱乐部管理，请重试或返回俱乐部', label: '重试进入', on: { busy: '', 'busy-then': { push: 'club-detail', params: { id: 'c1', tab: 'manage' } } } })}
+          <div style="display:flex;justify-content:center"><button class="btn secondary small" data-back aria-label="返回俱乐部">${I('back', 16)}返回俱乐部</button></div>`;
+      }
+      return `${B.pt('俱乐部管理')}${ui.skeleton('list')}<div class="clubs-b-hint" role="status">正在进入俱乐部管理…（站内管理已统一进俱乐部详情）</div>
+        <div class="pad" style="margin-top:16px"><button class="btn secondary" data-push="club-detail" data-params='{"id":"c1","tab":"manage"}'>立即进入俱乐部详情 · 管理</button></div>`;
+    },
+    bind: (root, { state }) => {
+      if (state !== 'normal') return;
+      // the mini-program redirects straight to the club detail "manage" tab
+      setTimeout(() => { if (root.isConnected && B.top().id === 'club-workbench' && B.top().state === 'normal' && P.pages['club-detail']) P.nav.push('club-detail', { id: 'c1', tab: 'manage' }); }, 1600);
+    },
+  });
+
+  /* ======================= club-checkin (核销详情) ======================= */
+  const RAIL = [['已报名', 'ok'], ['已接洽', 'warn'], ['已核销', 'ok'], ['已评价', 'ok']];
+  const CK = {
+    normal: { code: 'VERIFIED', text: '已核销', time: '14:08', step: 2, verify: '08-31 14:08', refund: false },
+    pending: { code: 'PENDING', text: '待核销', time: '', step: 0, verify: '未核销', refund: true },
+    contacted: { code: 'CONTACTED', text: '已接洽', time: '08-30 18:20', step: 1, verify: '未核销', refund: true },
+    refunded: { code: 'REFUNDED', text: '已退款', time: '08-30 21:02', step: -1, verify: '—', refund: false },
+    reviewed: { code: 'REVIEWED', text: '已评价', time: '09-01 10:12', step: 3, verify: '08-31 14:08', refund: false },
+  };
+  P.page({
+    id: 'club-checkin', title: '核销详情', area: '俱乐部 · 主理人', route: '/pages/club/checkin-detail/index',
+    states: ['normal', 'pending', 'contacted', 'refunded', 'reviewed', 'refunding', 'refund-failed', 'refund-unknown', 'loading', 'no-permission', 'expired', 'error'],
+    refs: { normal: 'F60-club-checkin-verified', refunded: 'F61-club-checkin-refunded', 'no-permission': 'F62-club-checkin-denied' },
+    nav: { title: '', right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '查看客户', push: 'club-customer-detail', params: { memberId: 41 } }, { t: '复制单号', toast: '单号已复制' }] } } }] },
+    sheets: {
+      refund: () => B.dangerSheet({ title: '取消「林夏」的报名？', rows: [['ticket', '原路退还 ¥128.00，对方从本团名册移出。此操作不可撤销。']], confirm: '退款并清退', on: { state: 'refunding' } }),
+    },
+    render: ({ state }) => {
+      const head = B.pt('核销详情');
+      if (state === 'loading') return head + B.loading('正在加载核销详情', 'cards');
+      if (state === 'no-permission') return head + ui.noPermission({ title: '核销记录不可见', detail: '当前身份不能查看核销记录' });
+      if (state === 'expired') return head + ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
+      if (state === 'error') return head + ui.error({ title: '核销凭证加载失败', detail: '网络不稳定，请检查连接后重试', label: '重新加载' });
+      const base = ['refunding', 'refund-failed', 'refund-unknown'].includes(state) ? 'pending' : state;
+      const d = CK[base];
+      const refunded = d.code === 'REFUNDED';
+      const phoneMasked = refunded;
+      const kv = [['票种', '标准单人票 ×1'], ['下单时间', '08-28 20:16'], ['实付', '¥128.00', refunded ? 'muted' : 'amount'], ['核销时间', d.verify, d.code === 'VERIFIED' || d.code === 'REVIEWED' ? 'ok' : ''], ['核销门店', '巷屿咖啡 · 老城店'], ['操作人', d.step >= 2 ? '阿沐' : '—']];
+      const tone = { VERIFIED: 'var(--green)', REVIEWED: 'var(--green)', PENDING: 'var(--orange)', CONTACTED: 'var(--orange)', REFUNDED: 'var(--red)' }[d.code];
+      const rail = RAIL.map(([l, t], i) => { const lit = d.step >= 0 && i <= d.step; const c = lit ? (t === 'ok' ? 'var(--green)' : 'var(--orange)') : 'rgba(255,255,255,.25)'; return `<div style="flex:1;text-align:center;position:relative;z-index:1"><div style="width:10px;height:10px;border-radius:50%;margin:0 auto 8px;background:${c};box-shadow:0 0 0 4px var(--elev)${lit && i === d.step ? `,0 0 0 7px ${c}33` : ''}"></div><span class="tiny" style="color:${lit ? c : 'var(--ink3)'};${lit && i === d.step ? 'font-weight:600' : ''}">${l}</span></div>`; }).join('');
+      let foot = '';
+      if (d.refund) {
+        const busy = state === 'refunding';
+        const err = state === 'refund-unknown'
+          ? B.inlineErr({ net: true, title: '退款结果待确认', sub: '退款结果仍未确认，请稍后刷新，请勿重复提交', action: '重新查询', on: { busy: '', 'busy-then': { state: 'refunded' } } })
+          : state === 'refund-failed' ? B.inlineErr({ title: '退款没有完成', sub: '退款没有完成，请重试', action: '重试', on: { sheet: 'refund' } }) : '';
+        foot = `<div style="margin-top:26px">${err}<div class="pad" style="margin-top:12px"><button class="btn danger${busy ? ' busy' : ''}"${state === 'refund-unknown' || busy ? ' disabled' : ' data-sheet="refund"'} aria-label="清退并退款给 林夏">${busy ? '正在退款…' : '清退并退款'}</button></div></div>`;
+      }
+      return `${head}
+        <div class="row" style="margin:0 16px 16px;align-items:flex-start;gap:12px">
+          <img class="avatar" src="${B.AV[0]}" width="52" height="52" alt="林夏">
+          <div style="flex:1;min-width:0"><b style="font:600 16px var(--sysd)">林夏</b><div class="small faint">2026-08-31 14:00</div>
+            <div class="row" style="gap:8px;margin-top:2px"><span class="small ${phoneMasked ? 'faint' : 'muted'}">${phoneMasked ? '已退款订单不展示号码' : '138****5621'}</span>${phoneMasked ? '' : `<button class="clubs-b-call"${B.at({ asheet: B.phoneSheet('林夏', '138****5621') })} aria-label="拨打 林夏 的电话">${I('handset', 17)}</button>`}</div></div>
+          <div style="text-align:right"><b class="small" style="color:${tone}">${d.text}</b>${d.time ? `<div class="tiny faint">${d.time}</div>` : ''}</div>
+        </div>
+        <div class="clubs-b-card raised" style="padding:16px">
+          <div class="row" style="gap:14px;align-items:flex-start;cursor:pointer" data-push="club-topic-detail" data-params='{"topicId":"9"}' role="button" aria-label="查看活动">
+            <img src="assets/fe-night.jpg" alt="" style="width:125px;height:86px;border-radius:12px;object-fit:cover">
+            <div class="gap8" style="gap:4px"><span class="tiny faint">2026-08-31 14:00</span><b style="font:600 15px var(--sysd)">外滩夜行 · 霓虹拾光</b><span class="tiny faint">单号 CY083101</span></div>
+          </div>
+          <div style="border-top:.5px solid var(--line);margin:14px 0 6px"></div>
+          ${kv.map(([k, v, c]) => `<div class="clubs-b-kv"><span>${k}</span><span style="${c === 'ok' ? 'color:var(--green)' : c === 'muted' ? 'color:var(--ink3);text-decoration:line-through' : c === 'amount' ? 'font-weight:700' : ''}">${esc(v)}</span></div>`).join('')}
+          <div style="border-top:.5px solid var(--line);margin:8px 0 18px"></div>
+          <div style="display:flex;position:relative" role="list" aria-label="履约轨迹"><div style="position:absolute;left:12%;right:12%;top:4px;border-top:1px dashed rgba(255,255,255,.18)"></div>${rail}</div>
+        </div>${foot}<div class="spacer"></div>`;
+    },
+    bind: (root, { state }) => {
+      if (state === 'refunding') setTimeout(() => { if (root.isConnected) { P.nav.setState('refunded'); P.toast('清退请求已受理 · 请查看订单确认取消及退款进度'); } }, 1300);
+    },
+  });
+
+  /* ======================= club-customers (客户) ======================= */
+  const CU = { filter: 0, kw: '' };
+  const FILTERS = ['全部', '回头客', '新客', '有备注'];
+  const custList = (f) => B.customers.filter((c) => {
+    const CU = f;
+    if (CU.filter === 1 && c.verified < 2) return false;
+    if (CU.filter === 2 && !c.isNew) return false;
+    if (CU.filter === 3 && !c.remark) return false;
+    if (CU.kw && !(c.name + c.remark + c.last).includes(CU.kw)) return false;
+    return true;
+  });
+  const custRows = (list) => list.map((c, i) => `<div class="clubs-b-member clubs-b-ins" style="padding:12px 16px;cursor:pointer;animation-delay:${i * 40}ms" data-push="club-customer-detail" data-params='{"memberId":${c.id}}' role="button" aria-label="查看客户 ${esc(c.name)}">
+      ${B.mark(c.name, c.avatar, 43)}<div class="tx"><b>${esc(c.name)}${c.remark ? ' <span class="clubs-b-badge" style="display:inline;margin-left:4px;font-size:10.5px">备注</span>' : ''}</b><span>${esc(B.custMeta(c))}</span><span>${esc(c.remark || c.phone)}</span></div>${B.chev()}</div>`).join('');
+  P.page({
+    id: 'club-customers', title: '客户', area: '俱乐部 · 主理人', route: '/pages/club/customers/index',
+    states: ['normal', 'loading', 'empty', 'no-match', 'error', 'offline', 'no-permission', 'missing-param'],
+    nav: { title: '' },
+    render: ({ state }) => {
+      const head = B.pt('客户');
+      if (state === 'loading') return head + B.loading('正在加载客户名单');
+      if (state === 'missing-param') return head + B.missing('缺少俱乐部信息');
+      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能查看客户', detail: '请联系主理人调整角色权限' });
+      if (state === 'error') return head + ui.error({ title: '客户名单加载失败', detail: '客户名单暂时不可用', label: '重试加载' });
+      if (state === 'offline') return head + ui.offline() + ui.error({ icon: 'wifioff', title: '客户名单加载失败', detail: '检查网络后重新加载客户名单', label: '重试加载' });
+      const F = state === 'no-match' ? { filter: 3, kw: '不存在的人' } : CU;
+      const empty = state === 'empty';
+      const list = empty ? [] : custList(F);
+      const total = empty ? 0 : B.customers.length;
+      const top = `<div class="clubs-b-count">${total} 位 · 本月新增 ${empty ? 0 : 2}</div>
+        <div class="chips" role="tablist" aria-label="筛选客户">${FILTERS.map((f, i) => `<button class="${i === F.filter ? 'sel' : ''}" role="tab" aria-selected="${i === F.filter}"${B.cb('cuFilter', i)} aria-label="按 ${f} 筛选客户">${f}</button>`).join('')}</div>
+        <div class="searchf" style="margin:10px 16px 6px">${I('search', 16)}<input id="clubs-b-cu-kw" placeholder="搜索" value="${esc(F.kw)}" aria-label="搜索客户" enterkeyhint="search">${F.kw ? `<button class="link" style="color:var(--ink3)"${B.cb('cuClear')} aria-label="清除">${I('xmark', 14)}</button>` : ''}</div>`;
+      let body;
+      if (empty && !F.kw && !F.filter) body = ui.empty({ icon: 'people', title: '还没有客户', detail: '有人在你的俱乐部报名后，会按人汇总在这里' });
+      else if (!list.length) body = ui.empty({ icon: 'search', title: '没有符合条件的客户', action: { label: '查看全部客户', on: {} } }).replace('<button class="btn primary"', `<button class="btn primary"${B.cb('cuClear')}`);
+      else body = `<div id="clubs-b-cu-list" style="margin-top:6px">${custRows(list)}</div><div class="clubs-b-hint">没有更多了</div>`;
+      return head + top + body + '<div class="spacer"></div>';
+    },
+    bind: (root) => {
+      const kw = root.querySelector('#clubs-b-cu-kw');
+      if (!kw) return;
+      let tm;
+      kw.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { CU.kw = kw.value.trim(); B.rr(B.top().state === 'no-match' ? 'normal' : undefined); const k2 = document.getElementById('clubs-b-cu-kw'); if (k2) { k2.focus(); k2.setSelectionRange(k2.value.length, k2.value.length); } }, 300); });
+    },
+  });
+  B.fn.cuFilter = (i) => { CU.filter = i; B.rr(B.top().state === 'no-match' ? 'normal' : undefined); };
+  B.fn.cuClear = () => { CU.filter = 0; CU.kw = ''; B.rr(B.top().state === 'no-match' || B.top().state === 'empty' ? 'normal' : undefined); };
+
+  /* ======================= club-customer-detail ======================= */
+  const CD = { editing: false, tags: null, remark: null, draftTags: [], draftRemark: '', err: '' };
+  const cdCustomer = (params) => B.customers.find((c) => String(c.id) === String(params.memberId)) || B.customers[0];
+  P.page({
+    id: 'club-customer-detail', title: '客户', area: '俱乐部 · 主理人', route: '/pages/club/customer-detail/index',
+    states: ['normal', 'no-amount', 'no-records', 'editing', 'save-failed', 'loading', 'no-permission', 'refused', 'error'],
+    nav: { title: '客户' },
+    render: ({ state, params }) => {
+      if (state === 'loading') return B.loading('正在加载客户详情', 'profile');
+      if (state === 'no-permission') return ui.noPermission({ title: '当前身份不能查看客户', detail: '请联系主理人调整角色权限，或返回客户列表' });
+      if (state === 'refused') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
+      if (state === 'error') return ui.error({ title: '客户详情加载失败', detail: '网络异常，稍后再试一次', label: '重试加载' });
+      const c = cdCustomer(params);
+      if (CD.id !== c.id) { CD.id = c.id; CD.tags = c.tags.slice(); CD.remark = c.remark; CD.editing = false; }
+      if (state === 'editing' || state === 'save-failed') { if (!CD.editing) { CD.editing = true; CD.draftTags = CD.tags.slice(); CD.draftRemark = CD.remark; } }
+      CD.err = state === 'save-failed' ? '标签与备注没保存成功，请重试' : CD.err;
+      const amountLocked = state === 'no-amount';
+      const records = state === 'no-records' ? [] : [
+        { d: '31', m: '8月', t: '外滩夜行 · 霓虹拾光', s: '已核销', tone: 'var(--green)' },
+        { d: '12', m: '8月', t: '苏州河夜航', s: '已退款', tone: 'var(--red)' },
+        { d: '28', m: '7月', t: '外滩建筑线索', s: '待核销', tone: 'var(--orange)' },
+      ];
+      const tagChip = (t, i, edit) => `<span class="chip" style="height:28px;padding:0 11px;font-size:13px${edit ? ';cursor:pointer' : ''}"${edit ? `${B.cb('cdRemoveTag', i)} role="button" aria-label="移除标签 ${esc(t)}"` : ''}>${esc(t)}${edit ? ' <b style="opacity:.6">×</b>' : ''}</span>`;
+      const view = !CD.editing
+        ? `<div class="clubs-b-card" style="padding:14px 16px">${CD.tags.length ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${CD.tags.map((t, i) => tagChip(t, i)).join('')}</div>` : ''}
+            <div class="between"><span class="small ${CD.remark ? 'muted' : 'faint'}">${CD.remark ? '备注：' + esc(CD.remark) : '还没有备注'}</span><button class="clubs-b-mini"${B.cb('cdEdit')} aria-label="编辑标签与备注">编辑</button></div></div>`
+        : `<div class="clubs-b-card clubs-b-ins" style="padding:14px 0 16px">${CD.draftTags.length ? `<div class="row pad" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${CD.draftTags.map((t, i) => tagChip(t, i, true)).join('')}</div>` : ''}
+            <div class="row pad" style="gap:8px"><input id="clubs-b-cd-tag" class="clubs-b-input" style="margin:0;flex:1;background:var(--raised)" maxlength="12" placeholder="加个标签，例如：常客" aria-label="新标签"><button class="clubs-b-mini pri" style="height:44px;padding:0 18px"${B.cb('cdAddTag')}>添加</button></div>
+            <textarea id="clubs-b-cd-remark" class="clubs-b-ta" style="background:var(--raised)" maxlength="200" placeholder="备注：口味偏好、常带谁、下次要留意什么" aria-label="备注">${esc(CD.draftRemark)}</textarea>
+            <div class="pad tiny faint" style="text-align:right;margin-top:4px"><span id="clubs-b-cd-n">${CD.draftRemark.length}</span>/200</div>
+            ${CD.err ? B.inlineErr({ title: '标签与备注没保存成功', sub: CD.err, action: '重试保存', on: { busy: '', 'busy-then': { state: 'normal', toast: '已保存' } } }) : ''}
+            <div class="pad" style="margin-top:14px"><button class="btn primary" id="clubs-b-cd-save"${B.cb('cdSave')}>保存</button></div></div>`;
+      return `<div class="between" style="margin:4px 16px 2px"><div class="clubs-b-pt" style="margin:0">${esc(c.name)}</div>${B.mark(c.name, c.avatar, 60)}</div>
+        <div class="pad small faint">最近互动 ${c.day.replace('-', '月')}日${CD.remark ? ' · ' + esc(CD.remark) : ''}</div>
+        <div class="pad" style="margin-top:18px"><div class="tiny faint">累计实付</div><div style="font:800 30px var(--sysd);${amountLocked ? 'color:var(--ink3);font-size:20px;font-weight:600' : ''}">${amountLocked ? '无查看权限' : '¥1,280.00'}</div></div>
+        <div class="row pad" style="margin-top:6px"><span class="small muted">${esc(c.phone)}</span>${c.phone.includes('*') ? `<button class="clubs-b-call"${B.at({ asheet: B.phoneSheet(c.name, c.phone) })} aria-label="拨打 ${esc(c.name)} 的电话">${I('handset', 17)}</button>` : ''}</div>
+        ${B.sec('客户概览')}
+        <div class="clubs-b-stat3">${[[c.verified, '到店次数'], [c.pending, '待核销'], [1, '已退款']].map(([n, l]) => `<div role="button" tabindex="0" data-toast="${l} ${n}"><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+        ${B.sec('参与记录')}
+        ${records.length ? `<div class="gap8 pad">${records.map((r) => `<div class="clubs-b-card" style="margin:0;display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer" data-push="topic-detail" data-params='{"id":"t1"}' role="button" aria-label="查看活动 ${esc(r.t)}"><div style="width:48px;text-align:center"><b style="font:700 22px var(--sysd);display:block">${r.d}</b><span class="tiny faint">${r.m}</span></div><div style="flex:1;min-width:0"><b style="font:500 15px var(--sys)">${esc(r.t)}</b><div class="small"><span style="color:${r.tone}">${r.s}</span><span class="faint"> · 查看活动</span></div></div>${I('chev', 14)}</div>`).join('')}</div>` : `<div class="clubs-b-card" style="padding:22px;text-align:center"><span class="muted small">暂无参与记录</span></div>`}
+        <div class="clubs-b-sec"><span>${CD.editing ? '编辑标签与备注' : '标签与备注'}</span>${CD.editing ? `<button class="link" style="font:500 15px var(--sys)"${B.cb('cdCancel')} aria-label="取消编辑标签与备注">取消</button>` : ''}</div>
+        ${view}<div class="spacer"></div>`;
+    },
+    bind: (root) => {
+      const ta = root.querySelector('#clubs-b-cd-remark');
+      if (ta) ta.addEventListener('input', () => { CD.draftRemark = ta.value; const n = root.querySelector('#clubs-b-cd-n'); if (n) n.textContent = ta.value.length; });
+      const ti = root.querySelector('#clubs-b-cd-tag');
+      if (ti) ti.addEventListener('keydown', (e) => { if (e.key === 'Enter') B.fn.cdAddTag(); });
+    },
+  });
+  B.fn.cdEdit = () => { CD.editing = true; CD.draftTags = CD.tags.slice(); CD.draftRemark = CD.remark; CD.err = ''; B.rr('editing'); };
+  B.fn.cdCancel = () => { CD.editing = false; CD.err = ''; B.rr('normal'); };
+  B.fn.cdRemoveTag = (i) => { CD.draftTags.splice(i, 1); B.rr(); };
+  B.fn.cdAddTag = () => {
+    const el = document.getElementById('clubs-b-cd-tag'); const v = el ? el.value.trim() : '';
+    if (!v) { P.toast('先输入标签'); return; }
+    if (v.length > 12) { P.toast('单个标签最多 12 字'); return; }
+    if (CD.draftTags.length >= 8) { P.toast('标签最多 8 个'); return; }
+    if (!CD.draftTags.includes(v)) CD.draftTags.push(v);
+    B.rr();
+    setTimeout(() => { const n = document.getElementById('clubs-b-cd-tag'); if (n) n.focus(); }, 30);
+  };
+  B.fn.cdSave = (_, el) => {
+    if (CD.draftRemark.length > 200) { P.toast('备注最多 200 字'); return; }
+    el.classList.add('busy'); el.textContent = '';
+    setTimeout(() => { CD.tags = CD.draftTags.slice(); CD.remark = CD.draftRemark.trim(); CD.editing = false; CD.err = ''; B.rr('normal'); P.toast('已保存'); }, 900);
+  };
+
+  /* ======================= club-settlement (俱乐部结算) ======================= */
+  const topicsS = [
+    { name: '外滩建筑线索', amount: '¥6,240.00', lines: ['原始应结 ¥6,500.00', '已执行调整 -¥260.00', '核算净额 ¥6,240.00', '已到账 8月28日'], paid: '实付 ¥7,800.00', chip: '已入账', ok: true },
+    { name: '苏州河夜航', amount: '¥6,240.00', lines: ['原始应结 ¥6,240.00', '已执行调整 ¥0.00', '核算净额 ¥6,240.00', '结算中'], paid: '实付 ¥7,800.00', chip: '待入账', ok: false, showPaid: true },
+  ];
+  const sessionsS = [{ name: '外滩夜行 · 霓虹拾光 · 8月31日场', net: '¥2,816.00', date: '8月31日 14:00', gross: '¥3,072.00', fee: '平台服务费 6%', feeText: '¥184.32', merchant: '¥71.68', payee: '收款人 · 主理人本人' }];
+  P.page({
+    id: 'club-settlement', title: '俱乐部结算', area: '俱乐部 · 主理人', route: '/pages/club/settlement/index',
+    states: ['normal', 'admin', 'zero-balance', 'empty', 'clubs', 'loading', 'error', 'offline', 'missing-param'],
+    refs: { normal: 'F58-club-settlement-ready' },
+    nav: { title: '' },
+    sheets: {
+      topic: () => `<h4>${esc(topicsS[0].name)} · 主题结算</h4><div class="pad">${[...topicsS[0].lines, topicsS[0].paid, '平台服务费 6%', '入账单号 ST-20260828-0142'].map((l) => `<div class="clubs-b-kv"><span>${esc(l.split(' ')[0])}</span><span>${esc(l.split(' ').slice(1).join(' ') || '—')}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn secondary" data-toast="对账单已复制">复制对账单</button></div>`,
+      session: () => `<h4>本场结算明细</h4><div class="pad">${[['日期', sessionsS[0].date], ['销售额', sessionsS[0].gross], [sessionsS[0].fee, sessionsS[0].feeText], ['商家核销费', sessionsS[0].merchant], ['本场净入', sessionsS[0].net], ['收款', '主理人本人 · 微信']].map(([k, v]) => `<div class="clubs-b-kv"><span>${k}</span><span>${v}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn secondary" data-push="club-topic-detail" data-params='{"topicId":"9"}'>查看这场活动</button></div>`,
+      ledger: () => `<h4>核销 #20831</h4><div class="pad">${[['记录编号', 'CL-0831-07'], ['凭证', 'CY083101'], ['金额', '¥45.00'], ['状态', '已计酬']].map(([k, v]) => `<div class="clubs-b-kv"><span>${k}</span><span>${v}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn secondary" data-toast="已为你接通客服">有疑问请联系客服</button></div>`,
+      stage: () => `<h4>资金阶段</h4><div class="pad small muted gap8"><span>待结算（活动未结束）：活动结束后进入客诉期。</span><span>客诉处理中：客诉期内的金额暂不可提现。</span><span>可提现：可以联系平台客服发起提现。</span></div><div class="pad" style="margin-top:14px"><button class="btn secondary" data-close>知道了</button></div>`,
+    },
+    render: ({ state }) => {
+      const head = B.pt('俱乐部结算');
+      if (state === 'loading') return head + B.loading('正在加载结算数据');
+      if (state === 'missing-param') return head + B.missing('缺少俱乐部信息');
+      if (state === 'error') return head + ui.error({ title: '结算数据暂不可用', detail: '结算数据需要重新加载', label: '重新加载' });
+      if (state === 'offline') return head + ui.offline() + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
+      if (state === 'clubs') return head + `<div class="group-title" style="margin-top:0">选择要查看结算的俱乐部</div><div class="clubs-b-card">${P.data.clubs.map((c) => B.row({ title: c.name, on: { state: 'normal' } })).join('')}</div>`;
+      const owner = state !== 'admin';
+      const withdraw = state === 'zero-balance' ? 'zero' : state === 'admin' ? 'unknown' : 'positive';
+      const ledger = owner ? `${B.sec('俱乐部直接付款')}<div class="clubs-b-card">${[['核销 #20831', '记录编号 CL-0831-07 · 凭证 CY083101', '¥45.00'], ['核销 #20817', '记录编号 CL-0830-02 · 凭证 CY083044', '¥45.00']].map(([t, s, v]) => B.row({ title: t, sub: s, value: v, on: { sheet: 'ledger' } })).join('')}</div><div class="clubs-b-note">有疑问请联系客服 <button class="link small" data-toast="已为你接通客服">联系客服</button></div>` : '';
+      const stages = owner ? `${B.sec('资金', '<button class="link" data-sheet="stage">说明 ' + I('info', 14) + '</button>')}<div class="clubs-b-stat3">${[['¥3,072', '待结算（活动未结束）'], ['¥1,280', '客诉处理中'], [withdraw === 'zero' ? '¥0' : '¥8,128', '可提现']].map(([n, l]) => `<div data-sheet="stage" role="button" tabindex="0"><b style="font-size:20px">${n}</b><span>${l}</span></div>`).join('')}</div>` : '';
+      const payout = owner ? `<div style="margin-top:12px">${`<div class="clubs-b-card">${B.row({ title: '个人收款', value: '已绑定', tone: 'ok', on: { push: 'club-payout', params: { clubId: '42' }, pstate: 'bound' } })}</div>`}</div>` : '';
+      if (state === 'empty') return head + ledger + stages + payout + ui.empty({ icon: 'tray', title: '还没有平台分润记录', detail: '主题有报名并完成结算后，分润会出现在这里' });
+      const hint = withdraw === 'zero' ? '<div class="clubs-b-hint">客诉期结束后可提现</div>' : withdraw === 'unknown' ? '<div class="clubs-b-hint">仅主理人可发起提现</div>' : '';
+      const reason = withdraw === 'zero' ? '客诉期结束后可提现' : '仅主理人可发起提现';
+      return `${head}${ledger}${stages}${payout}
+        <div style="margin-top:14px" class="clubs-b-card"><div style="padding:16px"><div class="small faint">已入账分润</div><div style="font:800 32px var(--sysd);margin-top:10px;font-variant-numeric:tabular-nums">¥12,480.00</div></div></div>
+        <div class="pad" style="margin-top:12px"><button class="btn ${withdraw === 'positive' ? 'primary' : 'secondary'}" style="${withdraw === 'positive' ? '' : 'opacity:.45'}" ${withdraw === 'positive' ? `data-dialog='${esc(JSON.stringify({ title: '联系平台客服提现', msg: '可提现 ¥8,128.00。客服会核对收款信息后为你发起提现。', ok: '联系客服', then: { toast: '已为你接通客服' } }))}'` : `data-toast="${reason}"`} aria-label="联系平台客服提现${withdraw === 'zero' ? '，当前可提现为 0' : withdraw === 'unknown' ? '，可提现余额待确认' : ''}">联系平台客服提现</button></div>${hint}
+        ${owner ? `${B.sec('各场次结算')}<div class="clubs-b-card">${sessionsS.map((s) => `<div class="clubs-b-row" data-sheet="session" role="button" tabindex="0" style="align-items:flex-start"><div class="tx"><div class="between"><b style="font:600 16px var(--sysd)">${esc(s.name)}</b><b style="font:700 16px var(--sysd)">${s.net}</b></div><span>${s.date}</span><span>销售额 ${s.gross}</span><span>${s.fee} ${s.feeText}</span><span>商家核销费 ${s.merchant}</span><span>${s.payee}</span></div></div>`).join('')}</div>` : ''}
+        ${B.sec('各主题结算')}<div class="gap12">${topicsS.map((t) => `<div class="clubs-b-card" style="padding:16px;cursor:pointer" data-sheet="topic" role="button" aria-label="${esc(t.name)} 主题结算"><div class="between"><b style="font:700 17px var(--sysd)">${esc(t.name)}</b><b style="font:700 16px var(--sysd)">${t.amount}</b></div><div class="between" style="align-items:flex-end;margin-top:8px"><div class="small faint gap8" style="gap:3px">${t.lines.map((l) => `<span>${esc(l)}</span>`).join('')}${t.showPaid ? `<span>${t.paid}</span>` : ''}</div><span class="row small"><span class="clubs-b-badge ${t.ok ? 'ok' : 'warn'}">${t.chip}</span>${I('chev', 13)}</span></div></div>`).join('')}</div>
+        <div class="clubs-b-hint" style="margin:16px 16px 0">金额以平台入账记录为准，前端不做计算</div><div class="spacer"></div>`;
+    },
+  });
+
+  /* ======================= club-payout (个人收款) ======================= */
+  P.page({
+    id: 'club-payout', title: '个人收款', area: '俱乐部 · 主理人', route: '/pages/club/payout-receiver/index',
+    states: ['normal', 'bound', 'paused', 'binding', 'loading', 'error', 'missing-param', 'no-club'],
+    refs: { 'missing-param': 'F315-club-payout-receiver-missing-param' },
+    nav: { title: '' },
+    sheets: {
+      unbind: () => B.dangerSheet({ title: '解除个人收款绑定？', rows: [['info', '解除后新的收入不再分账到你本人的微信'], ['ticket', '已经入账的收入不受影响'], ['warn', '需要时可以重新绑定']], confirm: '解除绑定', on: { busy: '', 'busy-then': { state: 'normal', toast: '已解除绑定' } } }),
+    },
+    render: ({ state }) => {
+      const head = B.pt('个人收款');
+      if (state === 'loading') return head + B.loading('正在加载个人收款');
+      if (state === 'error') return head + ui.error({ title: '个人收款加载失败', detail: '网络异常，请重试', label: '重新加载' });
+      if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '没有找到这个俱乐部', action: { label: '返回', primary: false, on: { back: '' } } });
+      if (state === 'no-club') return head + ui.empty({ icon: 'people', title: '还没有自己的俱乐部', action: { label: '创建俱乐部', on: { push: 'club-create' } } });
+      const s = state === 'bound' ? { t: '已绑定', c: 'ok' } : state === 'paused' ? { t: '已暂停', c: 'warn' } : { t: '未绑定', c: '' };
+      const rows = [B.row({ title: '状态', value: s.t, tone: s.c })];
+      if (state === 'paused') rows.push(B.row({ title: '原因', value: '绑定尚未确认' }));
+      rows.push(B.row({ title: '收款', value: '平台开通后开始' }));
+      const busy = state === 'binding';
+      const bindDlg = { title: '绑定个人收款', msg: '收入将分账到你本人的微信，绑定后可随时解除。', ok: '同意并绑定', then: { state: 'binding' } };
+      const act = state === 'bound' ? '' : `<button class="btn primary${busy ? ' busy' : ''}"${busy ? ' disabled' : ` data-dialog='${esc(JSON.stringify(bindDlg))}'`}>${busy ? '' : state === 'paused' ? '重新绑定' : '同意并绑定'}</button>`;
+      const unbind = state === 'bound' || state === 'paused' ? '<button class="btn secondary" data-sheet="unbind">解除绑定</button>' : '';
+      return `${head}<div class="clubs-b-card">${rows.join('')}</div><div class="clubs-b-cta">${act}${unbind}</div>
+        <div class="clubs-b-note" style="margin-top:14px">只认服务端给的绑定状态，不在端上推断资金结果。</div>`;
+    },
+    bind: (root, { state }) => {
+      if (state === 'binding') setTimeout(() => { if (root.isConnected) { P.nav.setState('bound'); P.toast('已绑定'); } }, 1100);
+    },
+  });
+})(window.Proto);
