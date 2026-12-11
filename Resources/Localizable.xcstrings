@@ -163164,6 +163164,24 @@
         }
       }
     },
+    "club.settings.open.loading": {
+      "comment": "Club settings sheet, 开放设置: skeleton label while the switches load.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading openness settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取开放设置"
+          }
+        }
+      }
+    },
     "merchant.predict.unnamedNode": {
       "extractionState": "manual",
       "localizations": {

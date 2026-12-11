@@ -46,8 +46,7 @@ import SwiftUI
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("club.settings.open.retryRead")
             } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                CYSkeleton(variant: .row, label: "club.settings.open.loading")
             }
         } header: {
             // The header is the one view that stays mounted across loading → loaded, so the read hangs off it.

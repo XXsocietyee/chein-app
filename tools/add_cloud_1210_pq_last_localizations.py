@@ -19,6 +19,7 @@ ANCHOR = '\n    "merchant.predict.unnamedNode"'
 # key: (en, zh-Hans, comment) — en may be a (one, other) tuple for a plural %lld key.
 S = {
     # pages/club/detail — 俱乐部设置 sheet · 开放设置 (MP wxml:815-863)
+    'club.settings.open.loading': ('Loading openness settings', '正在读取开放设置', 'Club settings sheet, 开放设置: skeleton label while the switches load.'),
     'club.settings.open.saving': ('Saving…', '保存中…', 'Club settings sheet, 开放设置: under a switch while its change is being saved (MP 「保存中…」).'),
     'club.settings.open.saveFailed': ("The switch didn't save", '开关没有保存成功', 'Club settings sheet, 开放设置: inline error title under a switch whose save failed (MP cy-inline-error title).'),
     'club.settings.open.retry': ('Retry', '重试', 'Club settings sheet, 开放设置: link that resends the failed switch change (MP cy-inline-error action 重试).'),
