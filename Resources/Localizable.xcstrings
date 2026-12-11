@@ -145874,6 +145874,198 @@
         }
       }
     },
+    "vfm2.decor.cityNode": {
+      "comment": "Brand center (merchant decor home): row that opens the city-node hub, MP 成为城市节点",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Become a city node"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成为城市节点"
+          }
+        }
+      }
+    },
+    "vfm2.perks.pickDate": {
+      "comment": "Add standing perk form: empty validity box placeholder, MP cy-date-field 请选择日期",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择日期"
+          }
+        }
+      }
+    },
+    "vfm2.customers.search": {
+      "comment": "Merchant customer list: placeholder of the search pill (MP customer/index.wxml cy-search).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索"
+          }
+        }
+      }
+    },
+    "vfm2.customers.source": {
+      "comment": "Merchant customer filter sheet: group title for the customer source chips.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "客户来源"
+          }
+        }
+      }
+    },
+    "vfm2.customers.sourceTime": {
+      "comment": "Merchant customer filter sheet: group title for the source date range.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source dates"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来源时间"
+          }
+        }
+      }
+    },
+    "vfm2.customers.allTags": {
+      "comment": "Merchant customer filter sheet: tag chip that clears the tag filter.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All tags"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部标签"
+          }
+        }
+      }
+    },
+    "vfm2.customers.viewResults": {
+      "comment": "Merchant customer filter sheet: primary button that applies the filters and closes the sheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show results"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看结果"
+          }
+        }
+      }
+    },
+    "vfm2.customerDetail.note %@": {
+      "comment": "Merchant customer detail, tags and notes card: the latest follow-up note.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备注：%@"
+          }
+        }
+      }
+    },
+    "vfm2.team.myRole": {
+      "comment": "Merchant team page, first card: label for the signed-in operator's role.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My role"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的岗位"
+          }
+        }
+      }
+    },
+    "vfm2.team.inviteCount %lld": {
+      "comment": "Merchant team page: count beside the Pending invitations card title (MP team/index 「N 条」).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld invite"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld invites"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条"
+          }
+        }
+      }
+    },
     "merchant.discover.approvedOnly": {
       "extractionState": "manual",
       "localizations": {

@@ -63,6 +63,7 @@ ROWS = {
  'fact.playerState': ('Player status', '玩家状态'),
  'fact.playable': ('Open', '可接待'),
  'fact.notPlayable': ('Not open', '不可接待'),
+ 'fact.awaiting': ('Not open yet', '待开场'),  # vf 12-11: READY but not playable, MP game-node wxml:50
  'status.INVITED': ('Invitation pending', '待接受邀请'),
  'status.ACCEPTED': ('Accepted · preparing', '已接受 · 待准备'),
  'status.READY': ('Ready', '准备完成'),
@@ -139,8 +140,7 @@ ROWS = {
  'receipts.title': ('Recent actions', '最近操作'),
  'receipts.sub': ('Only actions that are confirmed complete', '这里只展示已经确认完成的操作'),
  'receipts.empty': ('No confirmed actions since opening this page', '本次进入页面后还没有已确认操作'),
- 'receipts.revision': ('Version %lld', '第 %lld 版'),
- 'receipts.replayed': (' · Request already processed; no need to repeat', ' · 本次请求已处理，无需重复操作'),
+ 'receipts.replayed': ('Already handled', '已处理过'),  # vf 12-11: MP game-node wxml:184
  'action.STATION_ACCEPT': ('Accept invitation', '接受邀请'),
  'action.STATION_DECLINE': ('Decline invitation', '拒绝邀请'),
  'action.STATION_READY': ('Ready', '准备完成'),
@@ -157,10 +157,9 @@ ROWS = {
  'recap.submissions': ('Task submissions', '任务提交'),
  'recap.verified': ('Approved / rejected', '核验通过 / 驳回'),
  'recap.recorded': ('Evidence recorded', '证据已记录'),
- 'recap.completed': ('Normal / fallback completions', '正常完成 / 兜底完成'),
+ 'recap.completed': ('Normal / fallback completions', '正常完成 / 保底完成'),  # vf 12-11: MP game-node wxml:197
  'recap.pauses': ('Pause events', '暂停事件'),
  'recap.authorized': ('Publicly authorised content', '公开授权内容'),
- 'recap.policy': ('Safe aggregates for this station only; no player content is shown.', '仅显示本站安全聚合，不公开玩家内容。'),
  'recap.pending': ('Recap data to be confirmed', '复盘数据待确认'),
  # Decline sheet
  'decline.title': ('Decline station invitation', '拒绝站点邀请'),

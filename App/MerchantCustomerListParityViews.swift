@@ -8,26 +8,36 @@ struct MerchantCustomerRowLabel: View {
     /// MC7-14-11 (customer/index.wxml:71): 44 pt avatar, MP default-avatar fallback.
     var avatarURL: URL? = nil
     var body: some View {
-        HStack(alignment: .top, spacing: CYSpacing.sm) {
+        // vf 12-11 (customer/index.wxss `.cu-row`): 88 rpx avatar, 24 rpx gap, 24 rpx above and below, 186 rpx tall;
+        // name 30 rpx 700, the status badge and the grey 备注 tag beside it (16 rpx apart); the action line label size
+        // in the secondary colour 8 rpx below; the latest note label size in the body colour.
+        HStack(alignment: .top, spacing: VFM2CL.rpx(24)) {
         // Round 2 MP asset: no avatar → /images/d_profile.png (customer/index.wxml:71).
-        MerchantMPAvatar(url: avatarURL, size: 44)
-        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            HStack(spacing: CYSpacing.s1_5) {
+        MerchantMPAvatar(url: avatarURL, size: VFM2CL.rpx(88))
+        VStack(alignment: .leading, spacing: VFM2CL.rpx(8)) {
+            HStack(alignment: .firstTextBaseline, spacing: VFM2CL.rpx(16)) {
                 Text(verbatim: row.name ?? MerchantOpsCopy.text("merchantOps.customer.unnamed"))
-                    .cyText(.cardTitle)
+                    .cyText(.bodyCompact, weight: .bold)
                     .foregroundStyle(CYColor.textPrimary)
                 if let tier = row.tierKey {
                     CYStatusChip(verbatim: MerchantOpsCopy.text(tier), tone: row.tierUrgent ? .warning : .neutral)
                 }
                 if row.latestNote != nil {
-                    CYStatusChip(verbatim: MerchantOpsCopy.text("merchantOps.customer.noteBadge"), tone: .neutral)
+                    // MP `.cu-tier`: 2/12 rpx padding, radius-sm, `--cy-bg-card-2`, micro text in the secondary colour.
+                    Text(verbatim: MerchantOpsCopy.text("merchantOps.customer.noteBadge"))
+                        .cyText(.micro)
+                        .foregroundStyle(CYColor.textTertiary)
+                        .padding(.vertical, VFM2CL.rpx(2))
+                        .padding(.horizontal, VFM2CL.rpx(12))
+                        .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                 }
             }
             let action = [row.lastAction, row.relative.map(Self.relative)].compactMap { $0 }.joined(separator: " · ")
-            if !action.isEmpty { Text(verbatim: action).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-            if let note = row.latestNote { Text(verbatim: note).cyText(.meta).foregroundStyle(CYColor.textSecondary).lineLimit(2) }
+            if !action.isEmpty { Text(verbatim: action).cyText(.caption).foregroundStyle(CYColor.textTertiary) }
+            if let note = row.latestNote { Text(verbatim: note).cyText(.caption).foregroundStyle(CYColor.textSecondary).lineLimit(2) }
         }
         }
+        .padding(.vertical, VFM2CL.rpx(24) - CYSpacing.sm)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
@@ -52,16 +62,16 @@ struct MerchantCustomerListHero: View {
             case .total(let total): Text(verbatim: MerchantOpsCopy.text("merchantOps.customer.summary.total %lld", total))
             case nil: Text(verbatim: MerchantOpsCopy.text("merchantOps.customer.summary.unavailable"))
             }
-        }.cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("merchantOps.customer.summary")
+        }.cyText(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary).accessibilityIdentifier("merchantOps.customer.summary") // vf 12-11: `.cu-hero-sub` 24 rpx secondary
     }
 }
 struct MerchantCustomerListFooter: View {
     let total: Int
     var body: some View {
         Text(verbatim: MerchantOpsCopy.text("merchantOps.customer.footer %lld", total))
-            .cyText(.meta)
+            .cyText(.caption) // vf 12-11: `.cu-foot-txt` caption, secondary colour
             .monospacedDigit()
-            .foregroundStyle(CYColor.textSecondary)
+            .foregroundStyle(CYColor.textTertiary)
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("merchantOps.customer.footer")
     }
@@ -82,7 +92,7 @@ struct MerchantCustomerIdentityLine: View {
             if let day = MerchantCustomerListParity.identityDay(lastInteraction) {
                 Text(verbatim: MerchantOpsCopy.text("merchantOps.customer.identity.recent %lld %lld", day.month, day.day))
             } else { Text(verbatim: MerchantOpsCopy.text("merchantOps.customer.identity.none")) }
-        }.cyText(.meta).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("merchantOps.customer.identity")
+        }.cyText(.meta).foregroundStyle(CYColor.textTertiary).accessibilityIdentifier("merchantOps.customer.identity") // vf 12-11: `.cd-identity-line` 26 rpx secondary
     }
 }
 
@@ -107,4 +117,9 @@ struct MerchantCustomerNoteEditorAccessory: View {
             }
         }
     }
+}
+
+/// vf 12-11: mini-program literals for the customer list rows (customer/index.wxss), rpx at a 390 pt width.
+private enum VFM2CL {
+    static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 }
 }

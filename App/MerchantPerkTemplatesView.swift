@@ -109,9 +109,13 @@ import SwiftUI
                     .listRowBackground(Color.clear)
                 }
                 // pp5: MP `dp-card` — facts wrap whole, 删除 is a visible link on each card.
+                // vf-merchant2 12-11: each perk is its own white 20pt card on the page, 8pt apart (MP `margin-bottom`).
                 ForEach(model.rows) { row in
                     PP5PerkCard(row: row, typeKey: typeKey(row.typeIndex), writesEnabled: writesEnabled,
                                 deleteDisabled: model.isBusy) { pendingDelete = row }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: VFM2BDecor.rpx(16), trailing: 0))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                         .accessibilityActions {
                             if writesEnabled {
                                 Button("merchant.perks.delete") { pendingDelete = row }
@@ -191,10 +195,12 @@ import SwiftUI
 
     private var formSheet: some View {
         NavigationStack {
-            Form {
-                // pp5: MP form order — 权益类型 · 权益名称 · 零售价/成本价 · 可接待份数/有效期 · status · 保存权益.
-                let invalid = invalidFields
-                Section {
+            // vf-merchant2 12-11: MP `dp-form` — top-labelled subtle input boxes, 23rpx apart, the money and
+            // quota / validity fields paired side by side, then the inline error and 保存权益 at the end.
+            ScrollView {
+                VStack(alignment: .leading, spacing: VFM2BDecor.rpx(23)) {
+                    // pp5: MP form order — 权益类型 · 权益名称 · 零售价/成本价 · 可接待份数/有效期 · status · 保存权益.
+                    let invalid = invalidFields
                     PP5PerkFormField(label: "merchant.perks.form.type", required: true) {
                         Picker("merchant.perks.form.type", selection: $draft.typeIndex) {
                             Text("merchant.perks.type.gift").tag(0)
@@ -203,46 +209,80 @@ import SwiftUI
                         }
                         .labelsHidden()
                         .pickerStyle(.menu)
+                        .tint(CYColor.textPrimary)
+                        .pp5PerkInput()
                     }
                     // MC7-21-5: each invalid field shows its own hint right under it.
                     PP5PerkFormField(label: "merchant.perks.form.label.name", required: true) {
                         TextField("merchant.perks.form.label.name", text: $draft.name, prompt: Text("merchant.perks.form.placeholder.name"))
+                            .pp5PerkInput()
                         fieldHint(.name, invalid)
                     }
-                }
-                Section {
-                    PP5PerkFormField(label: "merchant.perks.form.retail", required: true) {
-                        TextField("merchant.perks.form.retail", text: $draft.retailValue, prompt: Text("merchant.perks.form.placeholder.amount"))
-                            .keyboardType(.decimalPad)
-                        fieldHint(.retailValue, invalid)
-                    }
-                    PP5PerkFormField(label: "merchant.perks.form.label.cost") {
-                        TextField("merchant.perks.form.label.cost", text: $draft.unitCost, prompt: Text("merchant.perks.form.placeholder.amount"))
-                            .keyboardType(.decimalPad)
-                        fieldHint(.unitCost, invalid)
-                    }
-                }
-                Section {
-                    PP5PerkFormField(label: "merchant.perks.form.quota", required: true) {
-                        TextField("merchant.perks.form.quota", text: $draft.quota, prompt: Text("merchant.perks.form.placeholder.quota"))
-                            .keyboardType(.numberPad)
-                        fieldHint(.quota, invalid)
-                    }
-                    PP5PerkFormField(label: "merchant.perks.form.label.validity") {
-                        Toggle("merchant.perks.form.hasValidity", isOn: $validEndEnabled)
-                        if validEndEnabled {
-                            DatePicker("merchant.perks.form.validEnd", selection: $validEndDate, in: MerchantPerkValidityDraft.minimum(now: Date())..., displayedComponents: .date)
-                                .environment(\.timeZone, MerchantPerkValidityDraft.timeZone).environment(\.calendar, MerchantPerkValidityDraft.calendar)
-                            fieldHint(.validEnd, invalid)
+                    HStack(alignment: .top, spacing: VFM2BDecor.rpx(23)) {
+                        PP5PerkFormField(label: "merchant.perks.form.retail", required: true) {
+                            TextField("merchant.perks.form.retail", text: $draft.retailValue, prompt: Text("merchant.perks.form.placeholder.amount"))
+                                .keyboardType(.decimalPad)
+                                .pp5PerkInput()
+                            fieldHint(.retailValue, invalid)
+                        }
+                        PP5PerkFormField(label: "merchant.perks.form.label.cost") {
+                            TextField("merchant.perks.form.label.cost", text: $draft.unitCost, prompt: Text("merchant.perks.form.placeholder.amount"))
+                                .keyboardType(.decimalPad)
+                                .pp5PerkInput()
+                            fieldHint(.unitCost, invalid)
                         }
                     }
+                    // A picked date (compact picker + clear) needs the full width, so the pair stacks then.
+                    let quotaPair = validEndEnabled
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: VFM2BDecor.rpx(23)))
+                        : AnyLayout(HStackLayout(alignment: .top, spacing: VFM2BDecor.rpx(23)))
+                    quotaPair {
+                        PP5PerkFormField(label: "merchant.perks.form.quota", required: true) {
+                            TextField("merchant.perks.form.quota", text: $draft.quota, prompt: Text("merchant.perks.form.placeholder.quota"))
+                                .keyboardType(.numberPad)
+                                .pp5PerkInput()
+                            fieldHint(.quota, invalid)
+                        }
+                        PP5PerkFormField(label: "merchant.perks.form.label.validity") {
+                            // MP cy-date-field: an empty 请选择日期 box until a date is picked; the date can be cleared.
+                            if validEndEnabled {
+                                HStack(spacing: CYSpacing.xs) {
+                                    DatePicker("merchant.perks.form.validEnd", selection: $validEndDate, in: MerchantPerkValidityDraft.minimum(now: Date())..., displayedComponents: .date)
+                                        .labelsHidden()
+                                        .environment(\.timeZone, MerchantPerkValidityDraft.timeZone).environment(\.calendar, MerchantPerkValidityDraft.calendar)
+                                    Spacer(minLength: 0)
+                                    Button { validEndEnabled = false } label: {
+                                        Image(systemName: "xmark.circle.fill").foregroundStyle(CYColor.textTertiary)
+                                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(Text("liquid.field.clear"))
+                                }
+                                .pp5PerkInput()
+                                fieldHint(.validEnd, invalid)
+                            } else {
+                                Button { validEndEnabled = true } label: {
+                                    Text("vfm2.perks.pickDate").foregroundStyle(CYColor.textTertiary).pp5PerkInput()
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityHint(Text("merchant.perks.form.hasValidity"))
+                            }
+                        }
+                    }
+                    // MC7-21-2: save progress and failures stay inside the open form.
+                    formStatus
+                    if !model.canWrite(.deleteTemplate(id: 1)) {
+                        Text("merchant.perks.notAvailable").cyText(.bodyCompact).foregroundStyle(.secondary)
+                    }
+                    // pp5: MP bottom primary 保存权益 (was a toolbar confirmation button); MP keeps it at the form's end.
+                    CYPillButton("merchant.perks.form.save", style: .primary) { submit() }
+                        .disabled(!formReady || model.isBusy)
+                        .accessibilityIdentifier("merchant.perks.form.save")
                 }
-                // MC7-21-2: save progress and failures stay inside the open form.
-                formStatus
-                if !model.canWrite(.deleteTemplate(id: 1)) {
-                    Text("merchant.perks.notAvailable").cyText(.bodyCompact).foregroundStyle(.secondary)
-                }
+                .padding(.horizontal, VFM2BDecor.pageX)
+                .padding(.vertical, VFM2BDecor.rpx(31))
             }
+            .scrollDismissesKeyboard(.interactively)
             .cyPageTitle("merchant.perks.form.title")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -250,15 +290,6 @@ import SwiftUI
                         if MerchantPerkTemplateFormPort.isDirty(draft, validEndEnabled: validEndEnabled) { confirmingDiscard = true } else { showingForm = false }
                     }
                 }
-            }
-            // pp5: MP bottom primary 保存权益 (was a toolbar confirmation button).
-            .safeAreaInset(edge: .bottom) {
-                CYPillButton("merchant.perks.form.save", style: .primary) { submit() }
-                    .disabled(!formReady || model.isBusy)
-                    .accessibilityIdentifier("merchant.perks.form.save")
-                    .padding(.horizontal, CYSpacing.pageHorizontal)
-                    .padding(.vertical, CYSpacing.sm)
-                    .background(.bar)
             }
         }
         .interactiveDismissDisabled(model.isBusy || MerchantPerkTemplateFormPort.isDirty(draft, validEndEnabled: validEndEnabled))

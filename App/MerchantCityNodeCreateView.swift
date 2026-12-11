@@ -43,6 +43,8 @@ import MapKit
         _model = StateObject(wrappedValue: MerchantContentViewModel(service: service, query: .cityPlacement))
     }
     private var c: MerchantContentCoordinator { model.coordinator }
+    /// vf 12-11: the merchant domain is light (MP `merchant-light.wxss`): white cards on the page grey.
+    private var palette: CYDomainPalette { CYDomainPalette(.merchant) }
     private var submitting: Bool { c.busy || confirming || readback == .reading }
     private var fields: [String: String] {
         guard let picked else { return [:] }
@@ -52,8 +54,11 @@ import MapKit
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) { content }.padding()
+            // MP `.cnc-card` margin 16rpx, `--cy-page-x` 32rpx, `.cnc-pad` 48rpx.
+            VStack(alignment: .leading, spacing: VFM2.rpx(16)) { content }
+                .padding(.horizontal, VFM2.rpx(32)).padding(.top, VFM2.rpx(16)).padding(.bottom, VFM2.rpx(48))
         }
+        .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom, spacing: 0) { if c.isCurrent, c.snapshot != nil || submittedID != nil { submitBar } }
         .cyDomainScreen(.merchant)
         .cyHideTabBar(true)
@@ -116,48 +121,69 @@ import MapKit
         if c.isCurrent, let snapshot = c.snapshot { ready(snapshot) }
         else if c.isCurrent, submittedID != nil { ready(nil) }
         else if c.busy || c.loadedScope != service.scope {
-            HStack(spacing: 10) { ProgressView(); MerchantCityNodeCopy.text("merchantCityNode.create.accessLoading") }
-                .frame(maxWidth: .infinity).padding(.vertical, 40).accessibilityIdentifier("cityNodeCreate.loading")
+            // MP `.cnc-state`: the words alone, centred, secondary colour.
+            MerchantCityNodeCopy.text("merchantCityNode.create.accessLoading").cyText(.bodyCompact).foregroundStyle(palette.textTertiary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity).padding(.vertical, VFM2.rpx(240)).accessibilityIdentifier("cityNodeCreate.loading")
         } else if c.issue == "merchant.content.signedOut" || !service.isAuthenticated {
-            VStack(spacing: 12) {
+            VStack(spacing: 0) {
                 stateView(title: "merchantCityNode.create.login", sub: nil, identifier: "cityNodeCreate.login", retry: false)
                 Button {
                     if let openSignIn { openSignIn() }
                     else if rootTabSwitch.isAvailable { rootTabSwitch(.mine) }
                     else { dismiss() }
                 } label: {
+                    // MP `.cy-empty-cta`: a compact solid pill under the title, `--cy-space-3` above it.
                     Text(openSignIn != nil || rootTabSwitch.isAvailable ? LocalizedStringKey("auth.signIn") : LocalizedStringKey("action.back"))
                         .frame(minHeight: CYSpacing.minTouchTarget)
                 }
-                    .buttonStyle(.cy(.primary, .l))
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .padding(.top, VFM2.rpx(24))
                     .accessibilityIdentifier("cityNodeCreate.login.action")
-            }
+            }.frame(maxWidth: .infinity).padding(.vertical, VFM2.rpx(160))
         } else if c.issue == "merchant.content.denied" {
-            stateView(title: "merchantCityNode.permission.title", sub: MerchantCityNodeCopy.string("merchantCityNode.permission.sub"), identifier: "cityNodeCreate.noPermission", retry: false)
+            // MP `cy-empty kind="no-permission"`: lock glyph + title, no sub line.
+            stateView(title: "merchantCityNode.permission.title", sub: nil, identifier: "cityNodeCreate.noPermission", retry: false)
+                .padding(.vertical, VFM2.rpx(160))
         } else {
-            stateView(title: "merchantCityNode.create.accessFailed", sub: MerchantCityNodeCopy.failure(c, fallback: MerchantCityNodeCopy.string("merchantCityNode.create.accessFallback")),
-                      identifier: "cityNodeCreate.accessError", retry: true)
+            // MP `.cnc-state` > `cy-inline-error kind="network"` with 重试.
+            VFM2InlineError(kind: .network, title: MerchantCityNodeCopy.text("merchantCityNode.create.accessFailed"),
+                            message: MerchantCityNodeCopy.failure(c, fallback: MerchantCityNodeCopy.string("merchantCityNode.create.accessFallback")),
+                            action: MerchantCityNodeCopy.text("merchantCityNode.action.retry"), actionIdentifier: "cityNodeCreate.retry") {
+                Task { await model.load(); seedIfNeeded() }
+            }
+            .padding(.vertical, VFM2.rpx(160))
+            .accessibilityIdentifier("cityNodeCreate.accessError")
         }
     }
+    /// MP `cy-empty size="lg"`: 64-size line glyph, 36rpx semibold title, 28rpx sub, centred.
     private func stateView(title: String, sub: String?, identifier: String, retry: Bool) -> some View {
-        ContentUnavailableView {
-            Label { MerchantCityNodeCopy.text(title) } icon: { Image(systemName: retry ? "exclamationmark.triangle" : "person.crop.circle") }
-        } description: {
-            if let sub { Text(verbatim: sub) }
-        } actions: {
+        VStack(spacing: 0) {
+            Image(systemName: retry ? "exclamationmark.triangle" : "lock")
+                .font(.largeTitle).foregroundStyle(palette.textTertiary)
+                .frame(width: VFM2.rpx(240), height: VFM2.rpx(180)).padding(.bottom, VFM2.rpx(24))
+                .accessibilityHidden(true)
+            MerchantCityNodeCopy.text(title).cyText(.sectionTitle).foregroundStyle(palette.textPrimary)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            if let sub {
+                Text(verbatim: sub).cyText(.bodyCompact).foregroundStyle(palette.textTertiary)
+                    .multilineTextAlignment(.center).padding(.top, VFM2.rpx(16))
+            }
             if retry {
                 Button { Task { await model.load(); seedIfNeeded() } } label: { MerchantCityNodeCopy.text("merchantCityNode.action.retry") }
-                    .buttonStyle(.cy(.secondary, .l)).frame(minHeight: CYSpacing.minTouchTarget).accessibilityIdentifier("cityNodeCreate.retry")
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false)).padding(.top, VFM2.rpx(24)).accessibilityIdentifier("cityNodeCreate.retry")
             } else if identifier == "cityNodeCreate.noPermission" {
                 // MC8-25-2: MP 申请入驻 when the merchant identity is not active yet; 返回 for an active member.
-                MerchantCityNodeDenyAction(identifier: "cityNodeCreate.apply")
+                MerchantCityNodeDenyAction(identifier: "cityNodeCreate.apply").padding(.top, VFM2.rpx(24))
             }
         }
         .frame(maxWidth: .infinity).accessibilityElement(children: .contain).accessibilityIdentifier(identifier)
     }
 
     @ViewBuilder private func ready(_ snapshot: MerchantContentSnapshot?) -> some View {
-        MerchantCityNodeCopy.text("merchantCityNode.create.lede").font(.subheadline).foregroundStyle(.secondary)
+        // MP `.cnc-lede`: 28rpx, `--cy-text-secondary`, no card.
+        MerchantCityNodeCopy.text("merchantCityNode.create.lede").cyText(.bodyCompact).foregroundStyle(palette.textTertiary)
+            .fixedSize(horizontal: false, vertical: true)
         if !MerchantCityNodeWriteGate.saveAvailable(permitsWrites: service.permitsWrites, isOfflineExample: isOfflineFixture) {
             MerchantCityNodeCopy.text("merchantCityNode.write.disabled").cyText(.bodyCompact).foregroundStyle(.secondary)
                 .padding(10).frame(maxWidth: .infinity, alignment: .leading)
@@ -180,14 +206,16 @@ import MapKit
             }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
                 .background(CYColor.warningSoft, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)).accessibilityIdentifier("cityNodeCreate.locked")
         } else if submitAttempted, submittedID == nil, c.issue != nil, c.review == nil, c.receipt == nil, !submitting {
-            MerchantCityNodeInlineError(titleKey: "merchantCityNode.create.submitFailed",
+            // MP `cy-inline-error kind="network"` 投放申请未提交 · 重试提交.
+            VFM2InlineError(kind: .network, title: MerchantCityNodeCopy.text("merchantCityNode.create.submitFailed"),
                 message: MerchantCityNodeCopy.failure(c, fallback: MerchantCityNodeCopy.string("merchantCityNode.create.submitFallback")),
-                actionKey: "merchantCityNode.create.retrySubmit", identifier: "cityNodeCreate.submit.retry") { submit() }
+                action: MerchantCityNodeCopy.text("merchantCityNode.create.retrySubmit"), actionIdentifier: "cityNodeCreate.submit.retry") { submit() }
         }
         if submittedID != nil, readback == .missing || readback == .failed {
-            MerchantCityNodeInlineError(titleKey: "merchantCityNode.create.readbackTitle",
+            // MP `cy-inline-error kind="data"` 申请状态更新中 · 重新读取.
+            VFM2InlineError(kind: .data, title: MerchantCityNodeCopy.text("merchantCityNode.create.readbackTitle"),
                 message: MerchantCityNodeCopy.string(readback == .missing ? "merchantCityNode.create.readbackMissing" : "merchantCityNode.create.readbackFailed"),
-                actionKey: "merchantCityNode.create.readbackRetry", identifier: "cityNodeCreate.readback.retry") { submit() }
+                action: MerchantCityNodeCopy.text("merchantCityNode.create.readbackRetry"), actionIdentifier: "cityNodeCreate.readback.retry") { submit() }
         }
     }
 
@@ -196,23 +224,42 @@ import MapKit
         let titles = ["merchantCityNode.station.template", "merchantCityNode.station.address", "merchantCityNode.station.submit", "merchantCityNode.station.review"]
         // Four columns squeeze each caption to a few characters at accessibility sizes; stack the stations instead.
         let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 6))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: VFM2.rpx(16)))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+        // MP `cy-timeline mode="horizontal"`: a 20rpx status dot, then a 10rpx bar in the next station's status
+        // colour; the 24rpx semibold title and the time hang below, left-aligned. Status colour sits on the rail only.
         return layout {
             ForEach(0..<4, id: \.self) { index in
-                VStack(spacing: 4) {
-                    Image(systemName: states[index] == .done ? "checkmark.circle.fill" : states[index] == .doing ? "circle.inset.filled" : "circle")
-                        .foregroundStyle(states[index] == .todo ? Color.secondary : Color.accentColor)
-                        .accessibilityHidden(true)
-                    MerchantCityNodeCopy.text(titles[index]).font(.caption.weight(states[index] == .doing ? .bold : .regular))
-                    if let stamp = stamps[index] {
-                        Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.station.today", stamp.formatted(date: .omitted, time: .shortened)))
-                            .cyText(.meta).foregroundStyle(.secondary)
-                    }
-                }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+                VStack(alignment: .leading, spacing: VFM2.rpx(16)) {
+                    HStack(spacing: VFM2.rpx(8)) {
+                        Circle().fill(stationColor(states[index])).frame(width: VFM2.rpx(20), height: VFM2.rpx(20))
+                        if index < 3 {
+                            Capsule().fill(stationColor(states[index + 1]).opacity(states[index + 1] == .todo ? 0.38 : 1))
+                                .frame(maxWidth: .infinity).frame(height: VFM2.rpx(10))
+                        }
+                    }.accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
+                        MerchantCityNodeCopy.text(titles[index]).cyText(.caption, weight: .semibold)
+                            .foregroundStyle(states[index] == .todo ? palette.textSecondary : palette.textPrimary)
+                        if let stamp = stamps[index] {
+                            Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.station.today", stamp.formatted(date: .omitted, time: .shortened)))
+                                .cyText(.caption).foregroundStyle(palette.textSecondary)
+                        }
+                    }.padding(.trailing, VFM2.rpx(24))
+                }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
                     .accessibilityValue(Text(LocalizedStringKey(stationStateKey(states[index]))))
                     .accessibilityIdentifier("cityNodeCreate.station.\(index).\(states[index].rawValue)")
             }
+        }
+        .padding(.bottom, VFM2.rpx(8))
+    }
+
+    /// MP `.cyt__dot--*`: done success, doing info, todo tertiary text.
+    private func stationColor(_ state: MerchantCityNodeStationState) -> Color {
+        switch state {
+        case .done: return palette.success
+        case .doing: return palette.info
+        case .todo: return palette.textTertiary
         }
     }
 
@@ -231,21 +278,28 @@ import MapKit
     }
 
     @ViewBuilder private func templateCard(_ snapshot: MerchantContentSnapshot?) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: VFM2.rpx(16)) {
             HStack {
-                MerchantCityNodeCopy.text("merchantCityNode.create.templateStep").cyText(.cardTitle)
+                MerchantCityNodeCopy.text("merchantCityNode.create.templateStep").cyText(.bodyCompact, weight: .semibold).foregroundStyle(palette.textPrimary)
                 Spacer()
                 if templateID > 0 {
-                    Label { MerchantCityNodeCopy.text("merchantCityNode.create.configured") } icon: { Image(systemName: "checkmark") }
-                        .font(.caption.weight(.semibold)).foregroundStyle(CYColor.successText).accessibilityIdentifier("cityNodeCreate.template.configured")
+                    // MP `.cnc-ok-wrap`: check icon + 24rpx success label.
+                    HStack(spacing: VFM2.rpx(8)) {
+                        Image(systemName: "checkmark").accessibilityHidden(true)
+                        MerchantCityNodeCopy.text("merchantCityNode.create.configured")
+                    }.cyText(.caption).foregroundStyle(palette.success).accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("cityNodeCreate.template.configured")
                 }
             }
             if templateID > 0 {
                 let summary = MerchantCityNodeTemplateSummary(templateID: templateID, templates: snapshot?.value["templates"] ?? .null)
-                Text(verbatim: summary.title ?? "#\(templateID)").cyText(.bodyMedium).accessibilityIdentifier("cityNodeCreate.template.title")
-                let meta = [summary.interaction.map { MerchantCityNodeCopy.string(interactionKey($0)) },
-                            summary.validationMethod.map { MerchantCityNodeCopy.string(validationKey($0)) }].compactMap { $0 }
-                if !meta.isEmpty { Text(verbatim: meta.joined(separator: " · ")).cyText(.bodyCompact).foregroundStyle(.secondary).accessibilityIdentifier("cityNodeCreate.template.summary") }
+                VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
+                    Text(verbatim: summary.title ?? "#\(templateID)").cyText(.bodyCompact, weight: .semibold).foregroundStyle(palette.textPrimary)
+                        .accessibilityIdentifier("cityNodeCreate.template.title")
+                    let meta = [summary.interaction.map { MerchantCityNodeCopy.string(interactionKey($0)) },
+                                summary.validationMethod.map { MerchantCityNodeCopy.string(validationKey($0)) }].compactMap { $0 }
+                    if !meta.isEmpty { Text(verbatim: meta.joined(separator: " · ")).cyText(.caption).foregroundStyle(palette.textTertiary).accessibilityIdentifier("cityNodeCreate.template.summary") }
+                }
             }
             Button { openTemplate() } label: {
                 MerchantCityNodeCopy.text(templateID > 0 ? "merchantCityNode.create.reconfigure" : "merchantCityNode.create.configure")
@@ -264,7 +318,7 @@ import MapKit
                 }.cyText(.bodyCompact).disabled(!handoff.active || handoff.busy || !templateBinding.canReload())
             }
             if let issue = handoff.issue, handoff.opening == nil { Text(LocalizedStringKey(issue.key)).cyText(.meta) }
-        }.padding().frame(maxWidth: .infinity, alignment: .leading).background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+        }.modifier(VFM2Card(palette: palette))
             .accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeCreate.template")
     }
 
@@ -281,15 +335,16 @@ import MapKit
     }
 
     @ViewBuilder private var addressCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: VFM2.rpx(16)) {
             HStack {
-                MerchantCityNodeCopy.text("merchantCityNode.create.addressStep").cyText(.cardTitle)
+                MerchantCityNodeCopy.text("merchantCityNode.create.addressStep").cyText(.bodyCompact, weight: .semibold).foregroundStyle(palette.textPrimary)
                 Spacer()
                 if picked != nil {
-                    HStack(spacing: 4) {
+                    // MP `.cnc-ok-wrap`: success colour for both 已确认 and 待确认; the check only once confirmed.
+                    HStack(spacing: VFM2.rpx(8)) {
                         if confirmed { Image(systemName: "checkmark").accessibilityHidden(true) }
                         MerchantCityNodeCopy.text(confirmed ? "merchantCityNode.create.addressConfirmed" : "merchantCityNode.create.addressPending")
-                    }.cyText(.meta, weight: .semibold).foregroundStyle(confirmed ? CYColor.successText : CYColor.warningText).accessibilityIdentifier("cityNodeCreate.address.state")
+                    }.cyText(.caption).foregroundStyle(palette.success).accessibilityIdentifier("cityNodeCreate.address.state")
                 }
             }
             let choose: () -> Void = addressSource.map { addressChoice.openAction($0, provider: placeSearch, current: { addressSource }) } ?? {}
@@ -297,11 +352,11 @@ import MapKit
             if let picked {
                 // MC7-25-4: MP `viewPicked` (cy-addr-tap → wx.openLocation) — the picked address opens the system map.
                 Button { openPickedInMaps(picked) } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: picked.name.isEmpty ? MerchantCityNodeCopy.string("merchantCityNode.create.myStore") : picked.name).cyText(.bodyMedium)
-                            .foregroundStyle(CYColor.textPrimary)
+                    VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
+                        Text(verbatim: picked.name.isEmpty ? MerchantCityNodeCopy.string("merchantCityNode.create.myStore") : picked.name).cyText(.bodyCompact, weight: .semibold)
+                            .foregroundStyle(palette.textPrimary)
                             .accessibilityIdentifier("cityNodeCreate.address.name")
-                        if !picked.address.isEmpty { Text(verbatim: picked.address).cyText(.bodyCompact).foregroundStyle(.secondary).accessibilityIdentifier("cityNodeCreate.address.line") }
+                        if !picked.address.isEmpty { Text(verbatim: picked.address).cyText(.caption).foregroundStyle(palette.textTertiary).accessibilityIdentifier("cityNodeCreate.address.line") }
                     }
                     .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
                     .contentShape(Rectangle())
@@ -311,8 +366,10 @@ import MapKit
                 .accessibilityHint(Text("merchantCoop.cityNode.create.viewOnMap"))
                 .accessibilityIdentifier("cityNodeCreate.address.viewOnMap")
                 if fromProfile && !confirmed {
-                    Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.create.profileHint", 80)).cyText(.bodyCompact).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cityNodeCreate.address.hint")
+                    // MP `.cnc-hint`: 22rpx secondary, 1.7 leading, 8rpx above / 20rpx below.
+                    Text(verbatim: profileHint).cyText(.caption).foregroundStyle(palette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true).padding(.bottom, VFM2.rpx(4))
+                        .accessibilityIdentifier("cityNodeCreate.address.hint")
                     addressButtonsLayout {
                         Button { confirmProfileAddress() } label: { MerchantCityNodeCopy.text("merchantCityNode.create.confirmAddress") }
                             .buttonStyle(.cy(.primary, .l)).disabled(submitting || submittedID != nil).accessibilityIdentifier("cityNodeCreate.address.confirm")
@@ -324,7 +381,8 @@ import MapKit
                         .buttonStyle(.cy(.secondary, .l)).disabled(!canChoose).accessibilityIdentifier("cityNodeCreate.address.repickAddress")
                 }
             } else {
-                MerchantCityNodeCopy.text("merchantCityNode.create.noCoordinate").cyText(.bodyCompact).foregroundStyle(.secondary)
+                MerchantCityNodeCopy.text("merchantCityNode.create.noCoordinate").cyText(.caption).foregroundStyle(palette.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, VFM2.rpx(4))
                 Button(action: choose) { MerchantCityNodeCopy.text("merchantCityNode.create.markOnMap") }
                     .buttonStyle(.cy(.secondary, .l)).disabled(!canChoose).accessibilityIdentifier("cityNodeCreate.address.mark")
             }
@@ -333,18 +391,23 @@ import MapKit
                 MerchantCityNodeCopy.text("merchantCityNode.create.mapUnavailable").cyText(.meta).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("cityNodeCreate.address.mapUnavailable")
             }
-        }.padding().frame(maxWidth: .infinity, alignment: .leading).background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+        }.modifier(VFM2Card(palette: palette))
             .accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeCreate.address")
     }
 
+    /// MP `.cnc-hint` with the player arrival radius (80 m).
+    private var profileHint: String { MerchantCityNodeCopy.format("merchantCityNode.create.profileHint", 80) }
+
     private var submitBar: some View {
         let ready = templateID > 0 && picked != nil && confirmed
+        // MP `.cnc-cta`: bottom bar with a top hairline and one full-width black primary (CYFooterBar is the
+        // contract footer; it draws on the page grey where the MP bar is white).
         return CYFooterBar {
             Button { submit() } label: {
                 HStack(spacing: 8) {
                     if submitting { ProgressView() }
                     MerchantCityNodeCopy.text(submittedID != nil ? "merchantCityNode.create.reread" : "merchantCityNode.create.submit")
-                }.cyText(.cardTitle).frame(maxWidth: .infinity).padding(.vertical, 6)
+                }.cyText(.cardTitle).frame(maxWidth: .infinity)
             }.buttonStyle(.cy(.primary, .l)).disabled(!ready && submittedID == nil)
                 .accessibilityIdentifier("cityNodeCreate.submit")
         }
@@ -473,5 +536,69 @@ import MapKit
         case 6: return "merchantCityNode.validation.6"
         default: return "merchantCityNode.validation.7"
         }
+    }
+}
+
+/// vf 12-11: mini-program rpx → pt on the 390 pt design width (MP 750 rpx).
+private enum VFM2 { static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 } }
+
+/// MP `.cnc-card`: white card, 32rpx radius, 20rpx top / 28rpx side and bottom padding, no shadow.
+private struct VFM2Card: ViewModifier {
+    let palette: CYDomainPalette
+    func body(content: Content) -> some View {
+        content
+            .padding(.top, VFM2.rpx(20)).padding(.horizontal, VFM2.rpx(28)).padding(.bottom, VFM2.rpx(28))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.bgSurface, in: RoundedRectangle(cornerRadius: VFM2.rpx(32), style: .continuous))
+    }
+}
+
+/// MP `cy-inline-error`: soft status fill (network = warning, data = info), 24rpx radius, glyph + title / sub,
+/// and a compact 24rpx semibold action on the right that wraps below on narrow widths.
+private struct VFM2InlineError: View {
+    enum Kind { case network, data }
+    let kind: Kind
+    let title: Text
+    let message: String
+    let action: Text
+    let actionIdentifier: String
+    let perform: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private var palette: CYDomainPalette { CYDomainPalette(.merchant) }
+
+    init(kind: Kind, title: Text, message: String, action: Text, actionIdentifier: String, perform: @escaping () -> Void) {
+        self.kind = kind; self.title = title; self.message = message; self.action = action
+        self.actionIdentifier = actionIdentifier; self.perform = perform
+    }
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: VFM2.rpx(24)))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: VFM2.rpx(24)))
+        return layout {
+            Image(systemName: kind == .network ? "exclamationmark.triangle" : "info.circle")
+                .font(.body).foregroundStyle(kind == .network ? palette.warning : palette.info)
+                .frame(width: VFM2.rpx(48), height: VFM2.rpx(48)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
+                title.cyText(.bodyCompact, weight: .semibold).foregroundStyle(palette.textPrimary)
+                if !message.isEmpty {
+                    Text(verbatim: message).cyText(.caption).foregroundStyle(palette.textSecondary)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: perform) {
+                action.cyText(.caption, weight: .semibold).foregroundStyle(palette.textPrimary)
+                    .padding(.horizontal, VFM2.rpx(24))
+                    .frame(minWidth: VFM2.rpx(144), minHeight: CYSpacing.minTouchTarget)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(actionIdentifier)
+        }
+        .padding(.vertical, VFM2.rpx(16)).padding(.horizontal, VFM2.rpx(24))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(kind == .network ? palette.warningSoft : palette.infoSoft, in: RoundedRectangle(cornerRadius: VFM2.rpx(24), style: .continuous))
+        .accessibilityElement(children: .contain)
     }
 }

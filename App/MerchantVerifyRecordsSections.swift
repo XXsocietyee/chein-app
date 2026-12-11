@@ -82,21 +82,24 @@ struct MerchantVerifyRecordsSections: View {
                     .accessibilityIdentifier("merchant.verifyRecords.empty")
             }
         } else {
+            // vf 12-11 (wxss `.vrl-group-head` + merchant-finance `.fin-card`): per day a head — date subtitle 700 with
+            // 「N 条」 label-size in the secondary colour — then ONE white card (radius-lg, 32 rpx padding) whose rows are
+            // 40 rpx apart with no hairlines.
             ForEach(groups) { group in
                 Section {
-                    ForEach(group.rows) { row in rowView(row) }
-                } header: {
-                    HStack {
+                    VFM2VRGroupHead {
                         if let label = group.label { Text(verbatim: label) } else { Text("merchant.verifyRecords.unknownDay") }
-                        Spacer()
+                    } total: {
                         Text("merchant.verifyRecords.dayTotal \(group.rows.count)")
                     }
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.textSecondary)
+                    VFM2VRCard {
+                        ForEach(group.rows) { row in rowView(row) }
+                    }
                 }
             }
             // MC7-04-3: a full page still short of total asks for the next `MerchantVerificationRecordPage`.
             // Stop when that page says there is nothing further. 已经到底了 once every record is loaded.
+            // vf 12-11 (wxss `.vrl-more`): the footer is a centred caption with 32 rpx above and below, on the page ground.
             if loadFailed, let onRetry {
                 Section {
                     Button(action: onRetry) {
@@ -107,10 +110,11 @@ struct MerchantVerifyRecordsSections: View {
             } else if truncated, !exhausted, let onNeedMore {
                 Section {
                     HStack(spacing: CYSpacing.sm) {
-                        ProgressView()
-                        Text("merchant.list.loadingMore").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        ProgressView().controlSize(.mini)
+                        Text("merchant.list.loadingMore").cyText(.caption).foregroundStyle(CYColor.textTertiary)
                     }
                     .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                    .padding(.vertical, VFM2VR.rpx(32) - CYSpacing.sm)
                     .listRowBackground(Color.clear)
                     // Re-asks after each appended page while the row stays visible (onAppear fires only once).
                     .task(id: records.count) { if !loadingMore { onNeedMore() } }
@@ -119,9 +123,10 @@ struct MerchantVerifyRecordsSections: View {
             } else if !truncated || exhausted {
                 Section {
                     Text("merchant.list.end")
-                        .cyText(.meta)
+                        .cyText(.caption)
                         .foregroundStyle(CYColor.textTertiary)
                         .frame(maxWidth: .infinity)
+                        .padding(.vertical, VFM2VR.rpx(32))
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("merchant.verifyRecords.listEnd")
                 }
@@ -129,26 +134,95 @@ struct MerchantVerifyRecordsSections: View {
         }
     }
 
+    /// vf 12-11 (verify-records/index.wxml:64-74): check avatar · name (subtitle 600) · 「HH:mm ·」 + the status in its
+    /// tone (已核销 success, 已撤销 neutral) · topic caption.
     private func rowView(_ row: MerchantVerifyRecordsParity.Row) -> some View {
-        HStack(alignment: .top, spacing: CYSpacing.md) {
-            Image(systemName: row.bucket == .verified ? "checkmark.circle.fill" : "arrow.uturn.backward.circle")
-                .foregroundStyle(row.bucket == .verified ? CYColor.successText : CYColor.textTertiary)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                if let name = row.name { Text(verbatim: name).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary) }
-                else { Text("merchant.verifyRecords.defaultName").cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary) }
-                if let topic = row.topic { Text(verbatim: topic).cyText(.meta).foregroundStyle(CYColor.textTertiary) }
+        VFM2VRRow {
+            if let name = row.name { Text(verbatim: name) } else { Text("merchant.verifyRecords.defaultName") }
+        } detail: {
+            HStack(spacing: VFM2VR.rpx(8)) {
+                if let time = row.time { Text(verbatim: time + " ·").monospacedDigit() }
+                Text(LocalizedStringKey(row.bucket == .verified ? "merchant.verifyRecords.tab.VERIFIED" : "merchant.verifyRecords.tab.REVERSED"))
+                    .foregroundStyle(row.bucket == .verified ? CYColor.successText : CYColor.textTertiary)
             }
-            Spacer(minLength: CYSpacing.sm)
-            VStack(alignment: .trailing, spacing: CYSpacing.xs) {
-                CYStatusChip(row.bucket == .verified ? "merchant.verifyRecords.tab.VERIFIED" : "merchant.verifyRecords.tab.REVERSED",
-                             tone: row.bucket == .verified ? .success : .neutral)
-                Text(verbatim: row.time ?? "—").cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textTertiary)
+            if let topic = row.topic {
+                Text(verbatim: topic).cyText(.caption).foregroundStyle(CYColor.textTertiary)
             }
         }
-        .frame(minHeight: CYSpacing.minTouchTarget)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("merchant.verifyRecords.row.\(row.id)")
+    }
+}
+
+/// vf 12-11: mini-program literals for verify-records (verify-records/index.wxss + style/merchant-finance.wxss).
+private enum VFM2VR {
+    static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 }
+}
+
+/// MP `.vrl-group-head`: label (subtitle 700, title colour) and the total (label size, secondary), baseline aligned,
+/// 16 rpx above the card. Sits on the page ground.
+private struct VFM2VRGroupHead<HeadLabel: View, Total: View>: View {
+    let label: HeadLabel
+    let total: Total
+    var labelStyle: CYTextStyle = .cardTitle
+    var labelWeight: Font.Weight = .bold
+    init(labelStyle: CYTextStyle = .cardTitle, labelWeight: Font.Weight = .bold,
+         @ViewBuilder label: () -> HeadLabel, @ViewBuilder total: () -> Total) {
+        self.labelStyle = labelStyle; self.labelWeight = labelWeight
+        self.label = label(); self.total = total()
+    }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: VFM2VR.rpx(16)) {
+            label.cyText(labelStyle, weight: labelWeight).foregroundStyle(CYColor.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            total.cyText(.meta, monospacedDigit: true).foregroundStyle(CYColor.textTertiary)
+        }
+        .accessibilityElement(children: .combine)
+        .padding(.bottom, VFM2VR.rpx(16))
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
+        .listRowSeparator(.hidden)
+    }
+}
+
+/// MP `.fin-card`: white, radius-lg, 32 rpx padding; its rows 40 rpx apart, no dividers.
+private struct VFM2VRCard<Content: View>: View {
+    let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    var body: some View {
+        VStack(alignment: .leading, spacing: VFM2VR.rpx(40)) { content }
+            .padding(VFM2VR.rpx(32))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+    }
+}
+
+/// MP `.fin-row.vrl-row`: an 88 rpx `--cy-bg-subtle` circle with the check glyph, 20 rpx gap, the name (subtitle 600)
+/// over the detail line (label size, secondary, 8 rpx below).
+private struct VFM2VRRow<Name: View, Detail: View>: View {
+    let name: Name
+    let detail: Detail
+    init(@ViewBuilder name: () -> Name, @ViewBuilder detail: () -> Detail) {
+        self.name = name(); self.detail = detail()
+    }
+    var body: some View {
+        HStack(alignment: .center, spacing: VFM2VR.rpx(20)) {
+            Image(systemName: "checkmark")
+                .cyText(.cardTitle)
+                .foregroundStyle(CYColor.textPrimary)
+                .frame(width: VFM2VR.rpx(88), height: VFM2VR.rpx(88))
+                .background(CYColor.bgPage, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: VFM2VR.rpx(8)) {
+                name.cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                detail.cyText(.meta).foregroundStyle(CYColor.textTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: VFM2VR.rpx(88))
     }
 }
 
@@ -227,36 +301,48 @@ struct MerchantVerifyRecordsSections: View {
             switch phase {
             case .hidden: EmptyView()
             case .loading:
-                Section { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) } header: { header(nil) }
-            case .failed:
                 Section {
-                    Text("merchant.verifyRecords.today.failed").cyText(.body).foregroundStyle(CYColor.textSecondary)
-                    Button { Task { await load(keep: false) } } label: {
-                        Text("merchant.gate.reload").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                    }.accessibilityIdentifier("merchant.verifyRecords.today.retry")
-                } header: { header(nil) }
+                    header(nil)
+                    CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
+                }
+            case .failed:
+                // vf 12-11 (verify-records/index.wxml:26): cy-error 今天的核销加载失败 + 重新加载, inside the 今天 block.
+                Section {
+                    header(nil)
+                    VFM2VRCard {
+                        Text("merchant.verifyRecords.today.failed").cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary)
+                        Button { Task { await load(keep: false) } } label: {
+                            Text("merchant.gate.reload").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                        }
+                        .buttonStyle(.cy(.secondary))
+                        .accessibilityIdentifier("merchant.verifyRecords.today.retry")
+                    }
+                }
                 .accessibilityIdentifier("merchant.verifyRecords.today.error")
             case .ready(let today):
-                Section { EmptyView() } header: { header(today.total) }
-                ForEach(today.topics) { topic in
-                    Section {
-                        ForEach(topic.sessions) { session in
-                            if let title = session.title {
-                                HStack {
-                                    Text(verbatim: title).cyText(.bodyMedium)
-                                    Spacer()
-                                    Text("merchant.verifyRecords.orderTotal \(session.items.count)").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                                }
-                            }
-                            ForEach(session.items) { item in itemRow(item) }
-                        }
-                    } header: {
-                        HStack {
+                // vf 12-11 (verify-records/index.wxml:20-47): 今天 head, then per topic a head (body 600 · 「N 单」) and
+                // one white fin-card per session (optional session head, then check-avatar rows with the time).
+                Section {
+                    header(today.total)
+                    ForEach(today.topics) { topic in
+                        VFM2VRGroupHead(labelStyle: .bodyCompact, labelWeight: .semibold) {
                             if let title = topic.title { Text(verbatim: title) } else { Text("merchant.verifyRecords.today.freeExplore") }
-                            Spacer()
+                        } total: {
                             Text("merchant.verifyRecords.orderTotal \(topic.count)")
                         }
-                        .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        ForEach(topic.sessions) { session in
+                            VFM2VRCard {
+                                if let title = session.title {
+                                    HStack(alignment: .firstTextBaseline, spacing: VFM2VR.rpx(16)) {
+                                        Text(verbatim: title).cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYColor.textPrimary)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                        Text("merchant.verifyRecords.orderTotal \(session.items.count)")
+                                            .cyText(.meta, monospacedDigit: true).foregroundStyle(CYColor.textTertiary)
+                                    }
+                                }
+                                ForEach(session.items) { item in itemRow(item) }
+                            }
+                        }
                     }
                 }
             }
@@ -264,26 +350,22 @@ struct MerchantVerifyRecordsSections: View {
         .task(id: refreshKey) { await load(keep: generation > 0) }
     }
 
+    /// MP `.vrl-group-head` 今天 · 「N 单」 (the total only once the read is ready).
     private func header(_ total: Int?) -> some View {
-        HStack {
+        VFM2VRGroupHead {
             Text("merchant.verifyRecords.today")
-            Spacer()
-            if let total { Text("merchant.verifyRecords.orderTotal \(total)").monospacedDigit() }
+        } total: {
+            if let total { Text("merchant.verifyRecords.orderTotal \(total)") }
         }
-        .cyText(.meta).foregroundStyle(CYColor.textSecondary)
-        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("merchant.verifyRecords.today")
     }
 
     private func itemRow(_ item: MerchantDeskArrivalsToday.Item) -> some View {
-        HStack(spacing: CYSpacing.md) {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText).accessibilityHidden(true)
-            if let name = item.name { Text(verbatim: name).cyText(.bodyMedium) }
-            else { Text("merchant.verifyRecords.defaultName").cyText(.bodyMedium) }
-            Spacer(minLength: CYSpacing.sm)
-            if let time = item.time { Text(verbatim: time).cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textTertiary) }
+        VFM2VRRow {
+            if let name = item.name { Text(verbatim: name) } else { Text("merchant.verifyRecords.defaultName") }
+        } detail: {
+            if let time = item.time { Text(verbatim: time).monospacedDigit() }
         }
-        .frame(minHeight: CYSpacing.minTouchTarget)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("merchant.verifyRecords.today.row.\(item.id)")
     }

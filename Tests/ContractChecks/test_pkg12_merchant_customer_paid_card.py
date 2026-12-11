@@ -41,7 +41,8 @@ class MerchantCustomerPaidCardContracts(unittest.TestCase):
             'LabeledContent("merchant.business.field.paidAmount")',
             "switch paidCardState {",
             "case .amount(let text):",
-            "Text(verbatim: text).cyText(.dataXL).foregroundStyle(CYColor.textPrimary)",
+            # vf 12-11: MP `.cd-paid-value` is 48 rpx 700, the page-title type (not the rounded data style).
+            "Text(verbatim: text).cyText(.pageTitle).foregroundStyle(CYColor.textPrimary)",
             "case .unknown:",
             'Text("merchant.customerDetail.paidAmountUnrecorded", tableName: "MerchantReviewAndCustomerDetail")',
             "case .permissionHidden:",

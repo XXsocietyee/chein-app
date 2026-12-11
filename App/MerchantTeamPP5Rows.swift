@@ -51,38 +51,46 @@ struct PP5TeamRosterRow: View {
         }
     }
 
+    /// vf 12-11 (cy-cell in `.tm-members`): 64 rpx round avatar, title body 28 rpx in the primary colour, the role
+    /// value label 24 rpx in the tertiary colour, chevron; 96 rpx cell height.
     private var memberLabel: some View {
         HStack(spacing: CYSpacing.sm) {
-            MerchantCoopMPThumb(urlString: row.fields.mbText("avatar"), fallback: .avatar)
-            Text(verbatim: row.title).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+            MerchantCoopMPThumb(urlString: row.fields.mbText("avatar"), fallback: .avatar, side: VFM2Team.rpx(64))
+            Text(verbatim: row.title).cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary)
             Spacer(minLength: CYSpacing.sm)
-            Text(verbatim: roleName).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            Text(verbatim: roleName).cyText(.caption).foregroundStyle(CYColor.textTertiary)
             chevron
         }
-        .frame(minHeight: CYSpacing.minTouchTarget)
+        .frame(minHeight: VFM2Team.rpx(96))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
+    /// vf 12-11 (cy-cell): 「岗位邀请」 body 28 rpx, 「… 失效」 label 24 rpx tertiary, chevron; 96 rpx cell height.
     private var inviteLabel: some View {
         HStack(spacing: CYSpacing.sm) {
-            Text("merchant.team.inviteTitle \(roleName)").cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+            Text("merchant.team.inviteTitle \(roleName)").cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary)
             Spacer(minLength: CYSpacing.sm)
             if let expiresText {
-                Text("merchant.team.inviteExpires \(expiresText)").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                Text("merchant.team.inviteExpires \(expiresText)").cyText(.caption).foregroundStyle(CYColor.textTertiary)
                     .multilineTextAlignment(.trailing)
             }
             chevron
         }
-        .frame(minHeight: CYSpacing.minTouchTarget)
+        .frame(minHeight: VFM2Team.rpx(96))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
     private var chevron: some View {
         Image(systemName: "chevron.right")
-            .cyText(.meta)
+            .cyText(.caption, weight: .semibold)
             .foregroundStyle(CYColor.textTertiary)
             .accessibilityHidden(true)
     }
+}
+
+/// vf 12-11: mini-program cy-cell literals for the team roster (components/cy/cell, team/index.wxss), rpx at 390 pt.
+private enum VFM2Team {
+    static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 }
 }

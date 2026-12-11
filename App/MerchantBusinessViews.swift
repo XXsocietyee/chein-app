@@ -479,6 +479,11 @@ import SwiftUI
     /// No owner scope on a configured live reader means there is no signed-in merchant session.
     private var teamSignedOut: Bool { reader.isConfigured && !reader.isOfflineExample && reader.scope == nil }
     private var isRedemptionLedger: Bool { if case .redemptions = query { return true }; return false }
+    /// vf 12-11: the MP pages with a large left page title (customer `cu-hero-title` 客户, verify-records and team
+    /// `cy-page-title` 核销记录 / 经营团队) take the system large title; the other business pages keep the inline one.
+    private var usesMPLargeTitle: Bool {
+        switch query { case .customers, .verificationRecords, .operators: return true; default: return false }
+    }
     private var isReviews: Bool { if case .reviews = query { return true }; return false }
     /// fix/r3-merchant-coop-a: page-specific full-page sign-in / denied / not-found / load-failed states.
     private var pageGate: MerchantBusinessPageGate? {
@@ -497,11 +502,14 @@ import SwiftUI
             if state.isBusy {
                 if case .customers = query, state.snapshot != nil {
                     // MC7-14-10 (customer/index.wxml:65): rows stay; one inline 正在更新客户名单… line.
-                    Label { Text("merchant.customers.updating").cyText(.meta) } icon: { ProgressView().controlSize(.mini) }
-                        .foregroundStyle(CYColor.textSecondary)
+                    Label { Text("merchant.customers.updating").cyText(.caption) } icon: { ProgressView().controlSize(.mini) }
+                        .foregroundStyle(CYColor.textTertiary)
+                        .listRowBackground(Color.clear)
                         .accessibilityIdentifier("merchant.business.customers.updating")
                 } else {
-                    CYSkeleton(variant: .card).accessibilityIdentifier("merchant.business.loading")
+                    // vf 12-11: verify-records and team load with list skeleton rows (cy-skeleton type="list"); the customer
+                    // list keeps the card skeleton (type="card").
+                    CYSkeleton(variant: query == .verificationRecords || query == .operators ? .row : .card).accessibilityIdentifier("merchant.business.loading")
                 }
             }
             if case .operators = query, teamSignedOut {
@@ -643,10 +651,21 @@ import SwiftUI
                     ForEach(snapshot.document.sections) { section in
                         let rows = visibleRows(section, in: snapshot.document)
                         if !rows.isEmpty {
+                            if case .customers = query {
+                                // vf 12-11 (customer/index.wxss `.cu-list`): dense rows straight on the page ground with
+                                // hairlines between them, no section title and no card behind the list.
+                                Section {
+                                    ForEach(rows) { row in
+                                        rowView(row, access: snapshot.access)
+                                            .listRowBackground(Color.clear)
+                                    }
+                                }
+                            } else {
                             Section(LocalizedStringKey("merchant.business.section." + String(section.id))) {
                                 ForEach(rows) { row in
                                     rowView(row, access: snapshot.access)
                                 }
+                            }
                             }
                         }
                     }
@@ -767,7 +786,7 @@ import SwiftUI
             }
         }
         .cyDomainScreen(.merchant)
-        .appNavigationTitle(key: query.titleKey).navigationBarTitleDisplayMode(.inline)
+        .modifier(VFM2BusinessTitle(key: query.titleKey, large: usesMPLargeTitle))
         .modifier(MerchantCustomerContactStablePresentation(owner: model, flow: $customerContactFlow))
         .cySheet(isPresented: $customerEditorOpen, onDismiss: runDeferredCustomerEdit) {
             customerEditorSheet
@@ -926,23 +945,40 @@ import SwiftUI
     }
     @ViewBuilder private var filters: some View {
         if case .customers = query {
+            // vf 12-11 (customer/index.wxml:7-27, wxss `.cu-hero` / `.cu-segs` / `.cu-search`): no card and no section
+            // title — the hero subtitle, then the 筛选 · 管理 pills, then the white search pill, all on the page ground.
+            Section {
             // pp4 12-10 (customer/index.wxml:7-10): the hero subtitle leads, above 筛选 · 管理 and the search.
             if let snapshot = state.snapshot, state.isCurrent, state.failureKey == nil, case .customers = snapshot.document.query {
-                Section { MerchantCustomerListHero(summary: MerchantCustomerListParity.summary(snapshot.document.summary)) }
+                MerchantCustomerListHero(summary: MerchantCustomerListParity.summary(snapshot.document.summary))
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(VFM2Biz.flush)
+                    .listRowSeparator(.hidden)
             }
-            Section("merchant.business.filters") {
                 let expansion = customerFilterExpansion
                 // MC7-14-1 (customer/index.wxml:16-18,132-181): 筛选 (筛选 · n when active) opens a sheet —
                 // 取消 · 筛选客户 · 重置, the filter groups, then 查看客户 applies and closes. 客户类型 counts as one condition.
                 let activeFilterCount = (segment != "all" ? 1 : 0) + (sourceType != 0 ? 1 : 0) + (tagID != 0 ? 1 : 0)
                     + (sourceStart.isEmpty && sourceEnd.isEmpty ? 0 : 1)
+                // Source 管理 (customer/index.wxml:19-21,96-118): one anchored menu — 批量标签 / 取消批量 and the
+                // segment / export / outreach workspace for the applied filter. Rows appear only with their permission.
+                let canSegment = state.snapshot?.access.allows("merchant:crm:segment") == true
+                let manageExpected: MerchantBusinessSnapshot? = {
+                    guard customerQueryDestination != nil, let expected = state.snapshot, expected.document.query == query else { return nil }
+                    return expected
+                }()
+                let appliedExactly: Bool = {
+                    guard case .customers(let applied) = query else { return false }
+                    return MerchantCustomerAppliedQuery.sameFilter(applied, customerFilterDraft)
+                }()
+                HStack(spacing: VFM2Biz.rpx(16)) {
                 Button { expansion.wrappedValue = true } label: {
-                    Label {
+                    VFM2CustomerPill(filtered: activeFilterCount > 0) {
                         if activeFilterCount > 0 { Text("merchant.customerFilters.buttonCount \(activeFilterCount)") }
                         else { Text("merchant.customerFilters.button") }
-                    } icon: { Image(systemName: activeFilterCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") }
-                    .frame(minHeight: CYSpacing.minTouchTarget)
+                    }
                 }
+                .buttonStyle(.cyPressable)
                 .accessibilityLabel(Text("merchant.customerFilters.sheetTitle"))
                 .accessibilityIdentifier("merchant.business.customers.filterDisclosure")
                 .cySheet(isPresented: expansion) {
@@ -958,27 +994,37 @@ import SwiftUI
                                 }), model: tools)
                             }
                             // Source filter sheet order: 客户类型, 客户来源, 来源时间, 客户标签.
+                            // vf 12-11 (wxss `.cu-filter-chip`): each group is a row of single-select pills with the
+                            // leading check circle, straight on the sheet; the date range stays the picked range.
                             Section("merchant.customerFilters.segment") {
-                                Picker("merchant.business.segment", selection: $segment) {
-                                    ForEach(["all", "repeat", "new", "noted"], id: \.self) { Text(LocalizedStringKey("merchant.business.segment." + String($0))).tag($0) }
-                                }.accessibilityIdentifier("merchant.business.segment")
+                                VFM2FilterChips(options: ["all", "repeat", "new", "noted"].map { key -> (String, Text) in (key, Text(LocalizedStringKey("merchant.business.segment." + key))) },
+                                                selection: $segment)
+                                    .listRowBackground(Color.clear)
+                                    .listRowInsets(VFM2Biz.flush)
+                                    .accessibilityIdentifier("merchant.business.segment")
                             }
-                            Section {
-                            Picker("merchant.business.sourceType", selection: $sourceType) {
-                                Text("merchant.business.segment.all").tag(0)
-                                Text("merchant.business.state.TOPIC").tag(1)
-                                Text("merchant.business.state.ACTIVITY").tag(2)
+                            Section("vfm2.customers.source") {
+                                VFM2FilterChips(options: [(0, Text("merchant.business.segment.all")), (1, Text("merchant.business.state.TOPIC")),
+                                                          (2, Text("merchant.business.state.ACTIVITY"))],
+                                                selection: $sourceType)
+                                    .listRowBackground(Color.clear)
+                                    .listRowInsets(VFM2Biz.flush)
                             }
+                            Section("vfm2.customers.sourceTime") {
                             // MC7-14-9: the date range is picked only (no free-text 开始/结束 fields).
                             MerchantCRMDateRangePicker(context: state.isCurrent && !state.isBusy
                                 ? .init(scope: reader.scope, authorization: reader.authorizationGeneration, merchantID: state.snapshot?.access.merchantID) : nil,
                                 start: sourceStart, end: sourceEnd) { value in
                                 sourceStart = value.start; sourceEnd = value.end
                             }
-                            Picker("merchant.business.tag", selection: $tagID) {
-                                Text("merchant.business.segment.all").tag(0)
-                                ForEach(availableTags, id: \.self) { id in Text(tagName(id)).tag(id) }
                             }
+                            if !availableTags.isEmpty {
+                                Section("pqm.customerDetail.tagsLabel") {
+                                    VFM2FilterChips(options: [(0, Text("vfm2.customers.allTags"))] + availableTags.map { id -> (Int, Text) in (id, Text(verbatim: tagName(id))) },
+                                                    selection: $tagID)
+                                        .listRowBackground(Color.clear)
+                                        .listRowInsets(VFM2Biz.flush)
+                                }
                             }
                             // pq-last (MP wxml:174-177 footer): 存为分群 beside 查看结果, enabled once a condition is set; it opens
                             // the reviewed segment composer for this draft filter.
@@ -988,7 +1034,7 @@ import SwiftUI
                             }
                             Section {
                                 // The picker never applies by itself; this footer button applies and closes (MP 查看结果).
-                                Button("merchant.business.applyFilter") {
+                                Button("vfm2.customers.viewResults") {
                                     applyCustomerFilter()
                                     expansion.wrappedValue = false
                                 }
@@ -1015,17 +1061,6 @@ import SwiftUI
                     .presentationDetents([.fraction(0.62), .large])
                     .presentationDragIndicator(.visible)
                 }
-                // Source 管理 (customer/index.wxml:19-21,96-118): one anchored menu — 批量标签 / 取消批量 and the
-                // segment / export / outreach workspace for the applied filter. Rows appear only with their permission.
-                let canSegment = state.snapshot?.access.allows("merchant:crm:segment") == true
-                let manageExpected: MerchantBusinessSnapshot? = {
-                    guard customerQueryDestination != nil, let expected = state.snapshot, expected.document.query == query else { return nil }
-                    return expected
-                }()
-                let appliedExactly: Bool = {
-                    guard case .customers(let applied) = query else { return false }
-                    return MerchantCustomerAppliedQuery.sameFilter(applied, customerFilterDraft)
-                }()
                 if canSegment || manageExpected != nil {
                     Menu {
                         if canSegment {
@@ -1060,16 +1095,29 @@ import SwiftUI
                                 .accessibilityIdentifier("merchant.business.customers.manageAppliedFilter")
                         }
                     } label: {
-                        Label("merchant.customers.manage", systemImage: "ellipsis.circle")
-                            .frame(minHeight: CYSpacing.minTouchTarget)
+                        VFM2CustomerPill(filtered: false) { Text("merchant.customers.manage") }
                     }
                     .accessibilityIdentifier("merchant.business.customers.manage")
                 }
-                CYFormSearchRow(prompt: Text("merchant.business.search"), text: $keyword,
+                Spacer(minLength: 0)
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(VFM2Biz.flush)
+                .listRowSeparator(.hidden)
+                // vf 12-11 (cy-search, merchant-light): an 88 rpx white pill, 24 rpx side padding, placeholder 搜索.
+                CYFormSearchRow(prompt: Text("vfm2.customers.search"), text: $keyword,
                                 identifier: "merchant.business.keyword", onSubmit: applyCustomerFilter)
+                    .padding(.horizontal, VFM2Biz.rpx(24))
+                    .frame(minHeight: VFM2Biz.rpx(88))
+                    .background(CYColor.bgSurface, in: Capsule())
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(VFM2Biz.flush)
+                    .listRowSeparator(.hidden)
                 if manageExpected != nil, !appliedExactly {
                     Text("merchant.business.customers.applyFirst")
                         .font(.footnote).foregroundStyle(CYColor.dangerText)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
                 if let expected = state.snapshot, expected.document.query == query, state.isCurrent,
                    case .customers(let applied) = query,
@@ -1087,6 +1135,8 @@ import SwiftUI
                         applyCustomerFilter()
                     }.disabled(state.isBusy || state.isLocked || state.failureKey != nil || scenePhase != .active)
                         .accessibilityIdentifier("merchant.business.customers.clearFilters")
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             }
             // Source batch bar (customer/index.wxml:30-37): 已选 n / 100 · 取消批量 · 添加, only while picking.
@@ -1443,10 +1493,17 @@ import SwiftUI
     /// entry (canEdit = crm segment grant); it opens the 编辑标签与备注 sheet.
     @ViewBuilder private func customerEditActions(_ snapshot: MerchantBusinessSnapshot) -> some View {
         if case .customer = query, snapshot.access.allows("merchant:crm:segment") {
+            // vf 12-11 (detail wxss `.cd-edit`): a 138 × 56 rpx solid black pill, label 24 rpx 600; the hit area stays 44 pt.
             Button { customerEditorOpen = true } label: {
-                Label("pqm.customerDetail.edit", systemImage: "square.and.pencil")
+                Text("pqm.customerDetail.edit")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYColor.actionPrimaryFg)
+                    .frame(minWidth: VFM2Biz.rpx(138), minHeight: VFM2Biz.rpx(56))
+                    .background(CYColor.actionPrimaryBg, in: Capsule())
                     .frame(minHeight: CYSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.cyPressable)
             .disabled(state.isBusy || state.isLocked || editor != nil || pendingMutation != nil)
             .accessibilityLabel(Text("pqm.customerDetail.editorTitle"))
             .accessibilityIdentifier("pqm.customerDetail.edit")
@@ -1502,12 +1559,19 @@ import SwiftUI
     }
     @ViewBuilder private func pageActions(_ snapshot: MerchantBusinessSnapshot) -> some View {
         if case .customers = query, !snapshot.document.hasMore, let total = snapshot.document.summary["all"]?.integer, total > 0 {
+            // vf 12-11 (wxss `.cu-foot`): the closing line sits on the page ground.
             MerchantCustomerListFooter(total: total)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
         }
         // MC7-29-11: without the reviewed operator grant the invite would end on 提交暂不可用, so it stays hidden.
         if query == .operators, snapshot.access.canManageOperators,
            reader.canExecute(.inviteOperator(role: "MERCHANT_CHECKIN"), merchantID: snapshot.access.merchantID) {
+            // vf 12-11 (team/index.wxml:93): 邀请员工 is the page's full-width primary cy-btn under the cards.
             Button("merchant.business.inviteOperator") { editor = .init(kind: .invite) }
+                .buttonStyle(.cy(.primary))
+                .listRowBackground(Color.clear)
+                .listRowInsets(VFM2Biz.flush)
         }
     }
     private var isAftercare: Bool { if case .aftercare = query { return true }; return false }
@@ -1760,6 +1824,90 @@ struct MerchantRefundDecisionBar: View {
                 }
                 .buttonStyle(CYPillButtonStyle())
                 .accessibilityIdentifier("merchant.refund.agree")
+            }
+        }
+    }
+}
+
+/// vf 12-11: mini-program literals for the customer list / verify-records / team hosts, rpx at a 390 pt width.
+private enum VFM2Biz {
+    static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 }
+    /// Rows that sit on the page ground (or draw their own MP surface) run edge to edge of the list column.
+    static let flush = EdgeInsets()
+}
+
+/// vf 12-11: the page title. MP `cy-page-title` / `cu-hero-title` pages take the system large title
+/// (`cyLargePageTitle`); the other business pages keep the inline bar title.
+private struct VFM2BusinessTitle: ViewModifier {
+    let key: String
+    let large: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if large {
+            content.cyLargePageTitle(String.LocalizationValue(stringLiteral: key))
+        } else {
+            content.appNavigationTitle(key: key).navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+/// vf 12-11 (customer/index.wxss `.cu-seg`): a 66 rpx pill, 24 rpx side padding, body text on the white card fill;
+/// `.cu-seg--filtered` is the solid black pill with a semibold label. The hit area stays 44 pt.
+private struct VFM2CustomerPill<PillLabel: View>: View {
+    let filtered: Bool
+    let label: PillLabel
+    init(filtered: Bool, @ViewBuilder label: () -> PillLabel) {
+        self.filtered = filtered
+        self.label = label()
+    }
+    var body: some View {
+        label
+            .cyText(.bodyCompact, weight: filtered ? .semibold : .regular)
+            .foregroundStyle(filtered ? CYColor.actionPrimaryFg : CYColor.textPrimary)
+            .padding(.horizontal, VFM2Biz.rpx(24))
+            .frame(minHeight: VFM2Biz.rpx(66))
+            .background(filtered ? CYColor.actionPrimaryBg : CYColor.bgSurface, in: Capsule())
+            .frame(minHeight: CYSpacing.minTouchTarget)
+            .contentShape(Rectangle())
+    }
+}
+
+/// vf 12-11 (customer/index.wxss `.cu-filter-chip` / `.cu-option-check`): single-select pills that wrap, 16 rpx apart;
+/// each keeps a 36 rpx check circle on the left (an empty ring when off). Off: `--cy-bg-card-2` fill, title text;
+/// on: the solid black pill, white label, white disc with a black check.
+private struct VFM2FilterChips<ID: Hashable>: View {
+    let options: [(ID, Text)]
+    @Binding var selection: ID
+    var body: some View {
+        TemplateChipFlow(spacing: VFM2Biz.rpx(16)) {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                let selected = option.0 == selection
+                Button { selection = option.0 } label: {
+                    HStack(spacing: VFM2Biz.rpx(12)) {
+                        ZStack {
+                            if selected {
+                                Circle().fill(CYColor.actionPrimaryFg)
+                                Image(systemName: "checkmark")
+                                    .cyText(.micro, weight: .bold)
+                                    .foregroundStyle(CYColor.actionPrimaryBg)
+                            } else {
+                                Circle().strokeBorder(CYColor.textTertiary, lineWidth: VFM2Biz.rpx(3))
+                            }
+                        }
+                        .frame(width: VFM2Biz.rpx(36), height: VFM2Biz.rpx(36))
+                        .accessibilityHidden(true)
+                        option.1
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(selected ? CYColor.actionPrimaryFg : CYColor.textPrimary)
+                    }
+                    .padding(.leading, VFM2Biz.rpx(16))
+                    .padding(.trailing, VFM2Biz.rpx(24))
+                    .frame(minHeight: VFM2Biz.rpx(72))
+                    .background(selected ? CYColor.actionPrimaryBg : CYColor.bgSurfaceSubtle, in: Capsule())
+                    .frame(minHeight: CYSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.cyPressable)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
     }
