@@ -1242,9 +1242,9 @@ import UIKit
                     ContentUnavailableView {
                         Label { Text("fixr3.projectEdit.notLoaded") } icon: { Image(systemName: "exclamationmark.triangle") }
                     }
-                    // MP fabu .pd-edit-gate__bottom: 「重新加载」 is the page's one way out, a full-width primary cy-btn.
+                    // MP fabu .pd-edit-gate__bottom 「重新加载」; secondary here because 下一步 is the one primary (v3 §5).
                     Button("action.reload") { Task { await model.load(force: true) } }
-                        .buttonStyle(.cy(.primary))
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("projectEdit.reload")
                 }
             }
@@ -1515,7 +1515,7 @@ import UIKit
                     } label: {
                         Text("projectStarter.createChapter")
                     }
-                    .buttonStyle(.cy(.primary))
+                    .buttonStyle(.cy(.secondary))
                     .disabled(!model.fullEdit)
                     .accessibilityIdentifier("projectEdit.addChapter")
                     .padding(.top, CYDS.Space.x4)
