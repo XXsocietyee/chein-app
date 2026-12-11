@@ -16,18 +16,37 @@ CATALOG = ROOT / 'Resources/Localizable.xcstrings'
 
 # key: (en, zh-Hans, comment)
 S = {
+    "vfm2.customers.search": ("Search", "搜索", "Merchant customer list: placeholder of the search pill (MP customer/index.wxml cy-search)."),
+    "vfm2.customers.source": ("Source", "客户来源", "Merchant customer filter sheet: group title for the customer source chips."),
+    "vfm2.customers.sourceTime": ("Source dates", "来源时间", "Merchant customer filter sheet: group title for the source date range."),
+    "vfm2.customers.allTags": ("All tags", "全部标签", "Merchant customer filter sheet: tag chip that clears the tag filter."),
+    "vfm2.customers.viewResults": ("Show results", "查看结果", "Merchant customer filter sheet: primary button that applies the filters and closes the sheet."),
+    "vfm2.customerDetail.note %@": ("Note: %@", "备注：%@", "Merchant customer detail, tags and notes card: the latest follow-up note."),
+    "vfm2.team.myRole": ("My role", "我的岗位", "Merchant team page, first card: label for the signed-in operator's role."),
+    "vfm2.team.inviteCount %lld": ({"one": "%lld invite", "other": "%lld invites"}, "%lld 条", "Merchant team page: count beside the Pending invitations card title (MP team/index 「N 条」)."),
+    "vfm2.decor.cityNode": ("Become a city node", "成为城市节点", "Brand center (merchant decor home): row that opens the city-node hub, MP 成为城市节点"),
+    "vfm2.perks.pickDate": ("Pick a date", "请选择日期", "Add standing perk form: empty validity box placeholder, MP cy-date-field 请选择日期"),
+    "vfm2.gameNode.fact.awaiting": ("Not open yet", "待开场", "Merchant game node hero: player-status fact for a READY station that is not yet playable (MP game-node wxml:50)"),
+    "vfm2.gameNode.receipts.replayed": ("Already handled", "已处理过", "Merchant game node recent actions: under an action whose request was already processed (MP game-node wxml:184)"),
+    "vfm2.gameNode.recap.completed": ("Normal / fallback completions", "正常完成 / 保底完成", "Merchant game node station recap row label (MP game-node wxml:197)"),
 }
 
 # Optional extra fragments: JSON files {key: [en, zh, comment]} in the directory named by VFM2_L10N_FRAGMENTS.
 FRAGMENTS = os.environ.get('VFM2_L10N_FRAGMENTS')
 
 
+def unit(value):
+    return {'stringUnit': {'state': 'translated', 'value': value}}
+
+
 def entry(en, zh, comment):
+    # en may be {'one': ..., 'other': ...} for an English plural variation (Chinese has no grammatical plural).
+    en_value = {'variations': {'plural': {form: unit(v) for form, v in en.items()}}} if isinstance(en, dict) else unit(en)
     return {
         'comment': comment,
         'extractionState': 'manual',
         'localizations': {
-            'en': {'stringUnit': {'state': 'translated', 'value': en}},
+            'en': en_value,
             'zh-Hans': {'stringUnit': {'state': 'translated', 'value': zh}},
         },
     }

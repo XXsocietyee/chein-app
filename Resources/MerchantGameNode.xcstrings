@@ -753,6 +753,22 @@
         }
       }
     },
+    "merchantGameNode.fact.awaiting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not open yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待开场"
+          }
+        }
+      }
+    },
     "merchantGameNode.fact.capacity": {
       "localizations": {
         "en": {
@@ -1676,7 +1692,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正常完成 / 兜底完成"
+            "value": "正常完成 / 保底完成"
           }
         }
       }
@@ -1709,22 +1725,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "复盘数据待确认"
-          }
-        }
-      }
-    },
-    "merchantGameNode.recap.policy": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Safe aggregates for this station only; no player content is shown."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅显示本站安全聚合，不公开玩家内容。"
           }
         }
       }
@@ -1830,29 +1830,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": " · Request already processed; no need to repeat"
+            "value": "Already handled"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": " · 本次请求已处理，无需重复操作"
-          }
-        }
-      }
-    },
-    "merchantGameNode.receipts.revision": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "第 %lld 版"
+            "value": "已处理过"
           }
         }
       }

@@ -3,10 +3,7 @@ import SwiftUI
 /// Copy lives in its own table; Core returns catalog keys or already-safe server text.
 enum MerchantGameNodeCopy {
     static let table = "MerchantGameNode"
-    /// vf 12-11: `vfm2.*` keys (lane vf-merchant2) live in the main catalog.
-    static func text(_ key: String) -> Text {
-        key.hasPrefix("vfm2.") ? Text(LocalizedStringKey(key)) : Text(LocalizedStringKey(key), tableName: table)
-    }
+    static func text(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: table) }
     static func string(_ key: String) -> String { String(localized: String.LocalizationValue(key), table: table) }
     static func text(_ message: MerchantGameNodeMessage) -> Text {
         switch message { case .key(let key): return text(key); case .server(let value): return Text(verbatim: value) }
@@ -330,7 +327,7 @@ enum MerchantGameNodeCopy {
                 fact(Text(verbatim: station.capacity.map(String.init) ?? "—"), "merchantGameNode.fact.capacity", first: true)
                 fact(Text(verbatim: String(station.pendingVerificationCount)), "merchantGameNode.fact.pending", first: false)
                 fact(MerchantGameNodeCopy.text(station.playable ? "merchantGameNode.fact.playable"
-                                                : (station.status == "READY" ? "vfm2.gameNode.fact.awaiting" : "merchantGameNode.fact.notPlayable")),
+                                                : (station.status == "READY" ? "merchantGameNode.fact.awaiting" : "merchantGameNode.fact.notPlayable")),
                      "merchantGameNode.fact.playerState", first: false)
             }
             .padding(.top, VFM2.rpx(24))
@@ -569,7 +566,7 @@ enum MerchantGameNodeCopy {
                             VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
                                 MerchantGameNodeCopy.text(receipt.actionKey).cyText(.meta).foregroundStyle(CYColor.textPrimary)
                                 if receipt.replayed {
-                                    Text("vfm2.gameNode.receipts.replayed").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                                    MerchantGameNodeCopy.text("merchantGameNode.receipts.replayed").cyText(.caption).foregroundStyle(CYColor.textSecondary)
                                 }
                             }
                             Spacer(minLength: 0)
@@ -592,7 +589,7 @@ enum MerchantGameNodeCopy {
                     info("merchantGameNode.recap.verified", "\(recap.approvedCount) / \(recap.rejectedCount)", fallback: "merchantGameNode.recap.pending")
                     info("merchantGameNode.recap.recorded", String(recap.recordedCount), fallback: "merchantGameNode.recap.pending")
                     // MP wxml:197 reads 正常完成 / 保底完成.
-                    info("vfm2.gameNode.recap.completed", "\(recap.normalCompletedCount) / \(recap.fallbackCompletedCount)", fallback: "merchantGameNode.recap.pending")
+                    info("merchantGameNode.recap.completed", "\(recap.normalCompletedCount) / \(recap.fallbackCompletedCount)", fallback: "merchantGameNode.recap.pending")
                     info("merchantGameNode.recap.pauses", String(recap.pauseEventCount), fallback: "merchantGameNode.recap.pending")
                     info("merchantGameNode.recap.authorized", String(recap.authorizedContentCount), fallback: "merchantGameNode.recap.pending")
                 }

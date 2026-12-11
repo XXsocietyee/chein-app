@@ -18,7 +18,6 @@ import MapKit
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.merchantCityTemplateHandoffFactory) private var handoffFactory
-    @Environment(\.locale) private var locale
     @StateObject private var model: MerchantContentViewModel
     @StateObject private var handoff = MerchantCityTemplateHandoffModel()
     @StateObject private var addressChoice = MerchantCityAddressChoice()
@@ -401,9 +400,9 @@ import MapKit
 
     private var submitBar: some View {
         let ready = templateID > 0 && picked != nil && confirmed
-        // MP `.cnc-cta`: white bar, 2rpx top border, 16rpx / 32rpx padding, one full-width black primary.
-        return VStack(spacing: 0) {
-            Rectangle().fill(palette.borderSubtle).frame(height: VFM2.rpx(2)).accessibilityHidden(true)
+        // MP `.cnc-cta`: bottom bar with a top hairline and one full-width black primary (CYFooterBar is the
+        // contract footer; it draws on the page grey where the MP bar is white).
+        return CYFooterBar {
             Button { submit() } label: {
                 HStack(spacing: 8) {
                     if submitting { ProgressView() }
@@ -411,10 +410,7 @@ import MapKit
                 }.cyText(.cardTitle).frame(maxWidth: .infinity)
             }.buttonStyle(.cy(.primary, .l)).disabled(!ready && submittedID == nil)
                 .accessibilityIdentifier("cityNodeCreate.submit")
-                .padding(.horizontal, VFM2.rpx(32)).padding(.vertical, VFM2.rpx(16))
         }
-        .frame(maxWidth: .infinity)
-        .background(palette.bgSurface.ignoresSafeArea(edges: .bottom))
     }
 
     // MARK: Draft state

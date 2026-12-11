@@ -556,6 +556,12 @@ struct StoreCharacterNoticeText: View {
 struct StoreCharacterSaveIssueView: View {
     @ObservedObject var model: StoreCharacterModel
     let issue: StoreCharacterCoordinator.SaveIssue
+    private var readbackFailed: Bool {
+        switch issue {
+        case .readbackFailed: return true
+        default: return false
+        }
+    }
     var body: some View {
         // MP `cy-inline-error kind="error"` 暂未完成: soft red panel, ⚠ glyph, 28rpx semibold title, 22rpx sub.
         HStack(alignment: .top, spacing: VFM2.rpx(24)) {
@@ -572,7 +578,7 @@ struct StoreCharacterSaveIssueView: View {
                     }
                 }
                 .cyText(.caption).foregroundStyle(VFM2.palette.textSecondary).fixedSize(horizontal: false, vertical: true)
-                if case .readbackFailed = issue {
+                if readbackFailed {
                     Button { Task { await model.coordinator.readbackSave() } } label: {
                         t("storeCharacter.action.readback").cyText(.caption, weight: .semibold).foregroundStyle(VFM2.palette.textPrimary)
                             .frame(minHeight: CYSpacing.minTouchTarget)
@@ -658,7 +664,7 @@ private struct StoreCharacterFieldSheet: View {
                                     c.saveField()
                                 } label: {
                                     HStack(spacing: VFM2.rpx(24)) {
-                                        Text(option.title).cyText(.meta, weight: picked ? .bold : .medium).foregroundStyle(VFM2.palette.textPrimary)
+                                        Text(option.title).cyText(.meta, weight: picked ? Font.Weight.bold : Font.Weight.medium).foregroundStyle(VFM2.palette.textPrimary)
                                         Spacer()
                                         if picked {
                                             Image(systemName: c.saving ? "clock" : "checkmark").cyText(.cardTitle).foregroundStyle(VFM2.palette.textPrimary).accessibilityHidden(true)
@@ -876,7 +882,7 @@ private struct StoreCharacterVoiceSheet: View {
                         }
                         .padding(.vertical, VFM2.rpx(16)).padding(.horizontal, VFM2.rpx(24))
                         .background(VFM2.palette.dangerSoft, in: RoundedRectangle(cornerRadius: VFM2.rpx(24), style: .continuous))
-                        .accessibilityElement(children: .combine)
+                        .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("aiNPC.voice.issue")
                     }
                     if c.voiceUnknown {
