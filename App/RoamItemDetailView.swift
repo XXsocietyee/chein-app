@@ -219,9 +219,12 @@ struct RoamItemDetailView: View {
             }
         }
         .cyGroupedSurface()
-        // std-refs Liquid Dark: the list floats on the black canvas + ambient glow.
+        // vf 12-11 (MP scene-roam-poi-detail/index.wxss): `.poi-section__title` is section-title (36rpx) 700 in
+        // text-primary, not a small grey caps header.
+        .headerProminence(.increased)
+        // MP `.pd-shell` is flat bg-page (black): no ambient glow behind the list.
         .scrollContentBackground(.hidden)
-        .cyLiquidCanvas()
+        .background(CYDS.Tone.bg.ignoresSafeArea())
     }
     @ViewBuilder private func placeContent(_ place: RoamPlace) -> some View {
         if eventScope != nil, currentPlace == place {

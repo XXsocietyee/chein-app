@@ -566,7 +566,8 @@ private struct RoamStampImage: View {
                 Spacer(minLength: 0)
                 if canShowStamp {
                     NativeStampAlbumTile(stamp: stamp, offline: offline,
-                                         allowsRemoteImages: allowsRemoteImages && (readOnlyScope?.allowsRemoteImages ?? true))
+                                         allowsRemoteImages: allowsRemoteImages && (readOnlyScope?.allowsRemoteImages ?? true),
+                                         fly: true)
                         .frame(width: width, height: (width * 1.25).rounded())
                         .rotationEffect(.degrees(reduceMotion ? 0 : -2))
                         // MP top = 46 % of the window height minus half the stamp: a little above the centre.

@@ -118,6 +118,10 @@ import UIKit
                 }
             }
             if let coordinator {
+                // vf 12-11: the P3 stamp-camera route reviews the shot the MP way (photo card, inline save error,
+                // 重拍 / 存入集邮册 under the photo). The citystamp route (showsCaption) keeps its form.
+                if mpOwnsPhase(coordinator.phase) { mpReview(coordinator) }
+                if !mpOwnsPhase(coordinator.phase) {
                 LiquidFormSection {
                     if let bytes = coordinator.selection?.jpeg, let image = UIImage(data: bytes) {
                         Image(uiImage: image)
@@ -154,6 +158,7 @@ import UIKit
                     } else {
                         Text("media.stamp.purpose")
                     }
+                }
                 }
             }
             if showsCaption { captionSection }
@@ -308,7 +313,8 @@ import UIKit
     // MARK: Toolbar and shutter
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        if let coordinator, coordinator.phase == .review {
+        // vf 12-11: on the P3 route 重拍 / 存入集邮册 sit under the photo (mpReviewActions), not in the bar.
+        if let coordinator, coordinator.phase == .review, showsCaption {
             ToolbarItem(placement: .cancellationAction) {
                 Button("media.stamp.retake") { coordinator.retake(); revision += 1 }
                     .disabled(!coordinator.canCapture)
@@ -321,7 +327,7 @@ import UIKit
                     .accessibilityIdentifier("media.stamp.upload")
             }
         }
-        if isBusy {
+        if isBusy, showsCaption {
             ToolbarItem(placement: .confirmationAction) {
                 if showsCaption { ProgressView() }
                 else {
@@ -345,6 +351,80 @@ import UIKit
             // G11 §6.3: the page primary floats; no bar or background behind it.
             .accessibilityIdentifier("media.stamp.capture")
         }
+    }
+
+    // MARK: MP review (vf 12-11, subpackageP3/pages/stamp-camera/index)
+
+    /// The phases the MP review card owns on the P3 route: the shot is on screen, being saved, or failed to save.
+    private func mpOwnsPhase(_ phase: RoamStampCaptureCoordinator.Phase) -> Bool {
+        guard !showsCaption, coordinator?.selection != nil else { return false }
+        return phase == .review || phase == .uploading || phase == .creating || phase == .failed
+    }
+
+    /// MP .sc-card (radius 42rpx, black, 352 pt tall at the 390 pt prototype width) holding the shot aspect-fill;
+    /// .sc-save-error lays cy-inline-error + 重试 inside the card's bottom edge (padding 16rpx); .sc-review-actions
+    /// puts 重拍 and 存入集邮册 under it.
+    @ViewBuilder private func mpReview(_ coordinator: RoamStampCaptureCoordinator) -> some View {
+        if let bytes = coordinator.selection?.jpeg, let image = UIImage(data: bytes) {
+            let card = RoundedRectangle(cornerRadius: StampCameraMP.cardRadius, style: .continuous)
+            VStack(spacing: CYDS.Space.x4) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: StampCameraMP.cardHeight)
+                    .background(CYDS.Tone.bg)
+                    .clipShape(card)
+                    .accessibilityLabel(Text("media.stamp.capturedPreview"))
+                    .overlay {
+                        if coordinator.phase == .failed {
+                            VStack(spacing: 0) {
+                                Spacer(minLength: 0)
+                                mpSaveError(coordinator)
+                            }
+                            .padding(StampCameraMP.rpx(16))
+                        }
+                    }
+                mpReviewActions(coordinator)
+            }
+        }
+    }
+
+    /// MP cy-inline-error (title = the failed step's copy, action 重试 → onSave). A create failure keeps its pending
+    /// command, so 重试 replays create with the same key; a failed upload has nothing to replay and offers 重拍 below.
+    private func mpSaveError(_ coordinator: RoamStampCaptureCoordinator) -> some View {
+        var retry: (() -> Void)? = nil
+        if coordinator.canCreate { retry = { create(coordinator) } }
+        return CYInlineError(text: Text(LocalizedStringKey(phaseKey(coordinator.phase))),
+                             retryTitle: "action.retry",
+                             retryIdentifier: "media.stamp.saveError.retry",
+                             onRetry: retry)
+            .padding(StampCameraMP.rpx(16))
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: StampCameraMP.rpx(24), style: .continuous))
+            .accessibilityIdentifier("media.stamp.saveError")
+    }
+
+    /// MP .sc-review-actions: centred, gap 16rpx. 存入集邮册 reads 存入中… while saving (aria 正在存入集邮册); both dim to 60%.
+    private func mpReviewActions(_ coordinator: RoamStampCaptureCoordinator) -> some View {
+        let saving = isBusy
+        return HStack(spacing: StampCameraMP.rpx(16)) {
+            Button { coordinator.retake(); revision += 1 } label: {
+                Text("media.stamp.retake").modifier(StampCameraMP.PhysicalAction(primary: false, busy: saving))
+            }
+            .buttonStyle(.plain)
+            .disabled(saving || !coordinator.canCapture)
+            .accessibilityIdentifier("media.stamp.retake")
+            Button { save(coordinator) } label: {
+                Text(LocalizedStringKey(saving ? "media.stamp.saving" : "media.stamp.upload"))
+                    .modifier(StampCameraMP.PhysicalAction(primary: true, busy: saving))
+            }
+            .buttonStyle(.plain)
+            .disabled(saving || !coordinator.canUpload || (!pageContract.showsCreate && coordinator.pending == nil))
+            .accessibilityLabel(Text(LocalizedStringKey(saving ? "media.stamp.saving.accessibility" : "media.stamp.upload")))
+            .accessibilityIdentifier("media.stamp.upload")
+        }
+        .frame(maxWidth: .infinity)
+        .sensoryFeedback(.impact(weight: .light), trigger: saving)
     }
 
     // MARK: Actions (unchanged from RoamStampCameraView)
@@ -514,5 +594,35 @@ extension LiquidFormSection where Header == EmptyView {
 extension LiquidFormSection where Footer == EmptyView {
     init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
         self.init(content: content, header: header, footer: { EmptyView() })
+    }
+}
+
+/// vf 12-11: MP subpackageP3/pages/stamp-camera/index (index.wxss + layout.js) literals at the 390 pt prototype width.
+enum StampCameraMP {
+    /// rpx → pt: value × 390 / 750 (the MP 1px = 1.923rpx prototype scale).
+    static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 }
+    /// .sc-card border-radius 42rpx (prototype .cam 22px).
+    static let cardRadius: CGFloat = 22
+    /// layout.js PROTO_CARD_H.
+    static let cardHeight: CGFloat = 352
+
+    /// MP .sc-physical-action: min-width 124rpx, padding 16rpx 18rpx, pill, 12px / 800; glass fill with a 2rpx
+    /// --cy-color-border-strong edge; the primary is the inverse white. `.on` (saving) is 60% opacity.
+    struct PhysicalAction: ViewModifier {
+        let primary: Bool
+        let busy: Bool
+        func body(content: Content) -> some View {
+            content
+                .cyText(.caption, weight: .heavy)
+                .foregroundStyle(primary ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                .padding(.vertical, StampCameraMP.rpx(16))
+                .padding(.horizontal, StampCameraMP.rpx(18))
+                .frame(minWidth: StampCameraMP.rpx(124))
+                .background(primary ? CYDS.Tone.accent : CYDS.Tone.card.opacity(0.82), in: Capsule())
+                .overlay { if !primary { Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: StampCameraMP.rpx(2)) } }
+                .opacity(busy ? 0.6 : 1)
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+        }
     }
 }

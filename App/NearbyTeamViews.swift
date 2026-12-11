@@ -602,16 +602,18 @@ import SwiftUI
         let groups = NearbyTeamBridge.myGroups(rows, viewerAccountID: coordinator.session?.accountID)
         let everyStatIsZero = NearbyMyTeamGroup.Kind.statsOrder.allSatisfy { NearbyMyTeamGroup.count($0, in: groups) == 0 }
         if !everyStatIsZero && mineReadyForStats {
-            HStack(spacing: 8) {
+            // vf 12-11 (MP my-teams wxss `.mt-stats` / `.mt-stat__v`): four left-aligned columns, the value an italic
+            // 54rpx black-weight reading (NRC style), the label 24rpx secondary under it.
+            HStack(alignment: .top, spacing: 0) {
                 ForEach(NearbyMyTeamGroup.Kind.statsOrder, id: \.self) { kind in
-                    VStack(spacing: 2) {
-                        Text(verbatim: String(NearbyMyTeamGroup.count(kind, in: groups))).cyText(.sectionTitle).monospacedDigit().foregroundStyle(CYColor.textPrimary)
-                        Text(LocalizedStringKey(kind.statKey)).cyText(.caption).foregroundStyle(CYColor.textSecondary)
-                    }.frame(maxWidth: .infinity)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: String(NearbyMyTeamGroup.count(kind, in: groups))).cyText(.pageTitle, weight: .black, monospacedDigit: true).italic().foregroundStyle(CYColor.textPrimary)
+                        Text(LocalizedStringKey(kind.statKey)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("nearby.mine.stat.\(kind.rawValue)")
                 }
-            }.padding(.vertical, 8)
+            }.padding(.top, NearbyMPMetrics.statsTop)
         }
     }
     private var mineSection: some View {
@@ -658,7 +660,9 @@ import SwiftUI
                 // fix/1130-ui-b B11 (my-teams wxml:56-74): 附近在招募 lives only in the recruiting tab, not under an empty 我的.
             }
             ForEach(groups) { group in
+                // vf 12-11 (MP my-teams wxss `.mt-sec`): 36rpx bold heading, 50rpx above (the stack adds 16 pt).
                 Text(LocalizedStringKey(group.kind.titleKey)).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
+                    .padding(.top, NearbyMPMetrics.sectionTop - 16)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("nearby.mine.group.\(group.kind.rawValue)")
                 ForEach(group.rows) { row in mineRow(row, leading: group.kind == .leading) }
@@ -695,47 +699,52 @@ import SwiftUI
     @ViewBuilder private func mineRow(_ row: NearbyTeamOwnedRow, leading: Bool) -> some View {
         switch row {
         case .joined(let team):
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top) {
-                    NearbyTeamFaces(count: NearbyTeamPresentation.faceCount(real: 0, members: team.joinedCount))
-                    if team.title.isEmpty { Text("nearby.w208.mine.untitled").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) } else { Text(verbatim: team.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }
+            // vf 12-11 (MP my-teams wxml:36-49 `.mt-card`): top = faces · name over sub · badge; foot = members (· pending).
+            mineCard { VStack(alignment: .leading, spacing: NearbyMPMetrics.cardGap) {
+                HStack(alignment: .center, spacing: NearbyMPMetrics.cardGap) {
+                    NearbyTeamFaces(count: NearbyTeamPresentation.faceCount(real: 0, members: team.joinedCount), stacked: true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        if team.title.isEmpty { Text("nearby.w208.mine.untitled").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) } else { Text(verbatim: team.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }
+                        if let start = NearbyTeamPresentation.startText(team.expireTime) { Text("nearby.w208.mine.start \(start)").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                        else { Text(leading ? "nearby.mine.badge.leading" : "nearby.mine.badge.approved").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                    }
                     Spacer(minLength: 8)
                     NearbyTeamBadgeView(badge: leading ? .leader : .joined, captain: leading)
                 }
-                if let start = NearbyTeamPresentation.startText(team.expireTime) { Text("nearby.w208.mine.start \(start)").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary) }
-                else { Text(leading ? "nearby.mine.badge.leading" : "nearby.mine.badge.approved").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary) }
                 NearbyMineMembersText(joined: team.joinedCount, maximum: team.maxMembers)
                 if leading { leaderPendingLine(team.id) }
                 routeButton("nearby.enter", destination: .team(.init(team.id)))
-            }.accessibilityElement(children: .contain)
+            } }.accessibilityElement(children: .contain)
                 .accessibilityIdentifier("nearby.joined.\(team.id)")
                 // MP my-teams `openRow`: tapping the card opens the team, like its 进入队伍 action.
                 .contentShape(Rectangle())
                 .onTapGesture { navigate(.team(.init(team.id))) }
         case .application(let application):
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top) {
-                    NearbyTeamFaces(count: NearbyTeamPresentation.faceCount(real: application.leaderAvatar.isEmpty ? 0 : 1, members: application.joinedCount))
-                    if application.title.isEmpty { Text("nearby.w208.mine.untitled").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) } else { Text(verbatim: application.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }
+            mineCard { VStack(alignment: .leading, spacing: NearbyMPMetrics.cardGap) {
+                HStack(alignment: .center, spacing: NearbyMPMetrics.cardGap) {
+                    NearbyTeamFaces(count: NearbyTeamPresentation.faceCount(real: application.leaderAvatar.isEmpty ? 0 : 1, members: application.joinedCount), stacked: true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        if application.title.isEmpty { Text("nearby.w208.mine.untitled").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) } else { Text(verbatim: application.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }
+                        // MP my-teams `_render`: pending sub = activityName, else 队长 <leaderName|玩家>; rejected sub = 不能再申请这支队伍.
+                        // The badge (审核中 / 未通过) is the only status mark, as in the MP card.
+                        Group {
+                            if application.status == .pending {
+                                if !application.activityName.isEmpty { Text(verbatim: application.activityName) }
+                                else if !application.leaderName.isEmpty { Text("nearby.mine.leaderSub \(application.leaderName)") }
+                                else { Text("nearby.mine.leaderSub.player") }
+                            } else {
+                                Text("nearby.mine.rejectedSub")
+                            }
+                        }
+                        .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    }
                     Spacer(minLength: 8)
                     NearbyTeamBadgeView(badge: application.status == .pending ? .pending : .rejected)
                 }
-                // MP my-teams `_render`: pending sub = activityName, else 队长 <leaderName|玩家>; rejected sub = 不能再申请这支队伍.
-                // The badge (审核中 / 未通过) is the only status mark, as in the MP card.
-                Group {
-                    if application.status == .pending {
-                        if !application.activityName.isEmpty { Text(verbatim: application.activityName) }
-                        else if !application.leaderName.isEmpty { Text("nearby.mine.leaderSub \(application.leaderName)") }
-                        else { Text("nearby.mine.leaderSub.player") }
-                    } else {
-                        Text("nearby.mine.rejectedSub")
-                    }
-                }
-                .cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
                 NearbyMineMembersText(joined: application.joinedCount, maximum: application.maxMembers)
                 if application.status == .pending { expiry(application.applyExpireTime); actionButton(.withdraw(application.id)) }
                 else { CYPillButton("nearby.lookNearby", style: .secondary) { radius = NearbyTeamPresentation.recruitingRadius; tab = 0 } }
-            }.accessibilityElement(children: .contain)
+            } }.accessibilityElement(children: .contain)
                         .accessibilityIdentifier("nearby.application.\(application.id.rawValue)")
                 // MP my-teams `openRow`: a 未通过 card opens the 3 km map; a 审核中 card opens the team.
                 .contentShape(Rectangle())
@@ -744,6 +753,13 @@ import SwiftUI
                     else { radius = NearbyTeamPresentation.recruitingRadius; viewMode = .map; tab = 0 }
                 }
         }
+    }
+    /// vf 12-11 (MP my-teams wxss `.mt-card`): padding 27rpx 31rpx, radius 40rpx, fill hex 1C1C1E.
+    private func mineCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .padding(.vertical, NearbyMPMetrics.cardPadY).padding(.horizontal, NearbyMPMetrics.cardPadX)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: NearbyMPMetrics.cardRadius, style: .continuous))
     }
     /// Hidden when this build cannot send team actions, instead of a button that leads nowhere.
     /// Liquid Dark §5: row actions are dark secondary capsules; only 同意 (approve an applicant) stays the card's solid action.

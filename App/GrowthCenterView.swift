@@ -65,7 +65,8 @@ extension RootTabSwitch {
     private var key: GrowthCenterLoadKey { GrowthCenterLoadKey(scope: reader.scope) }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+            // vf 12-11: MP .gc-section margin-top var(--gc-space-6) 32px between the score card and each section.
+            VStack(alignment: .leading, spacing: CYDS.Space.x8) {
                 if reader.isOfflineExample {
                     Text("growth.offlineExample")
                         .cyText(.meta)
@@ -149,18 +150,24 @@ extension RootTabSwitch {
         // pp10 (12-10): MP gc-score-card is one block — gc-profile-row (avatar + name | score + 积分/EXP), then the
         // gc-score-rank row (总积分榜 · 第 N 名 | 查看榜单 ›). No banner art: the MP card has none.
         // MP gc-score-card paints the number and 积分 / EXP. It does not paint 当前积分.
-        CYGroupedSectionCard {
+        // vf 12-11: MP .gc-score-card has no surface of its own (margin 0 16px): the profile row (min-height 48px)
+        // sits on the page and only the gc-score-rank row below it (margin-top 16px) is an elevated block.
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
             scoreHeroHeadline(overview)
+                .frame(minHeight: 48)
             scoreCardDetails(overview)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CYDS.Space.pageX)
     }
     /// Loading placeholder for one titled block (我的足迹 / 我的徽章); VoiceOver hears the one 正在加载 label above.
     private func loadingSection(_ title: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             growthHeader(title)
                 .padding(.horizontal, CYDS.Space.pageX)
-            CYGroupedSectionCard {
+            GrowthMPList {
                 CYSkeleton(variant: .row, label: "growth.loading")
+                    .padding(CYDS.Space.x4)
             }
         }
         .accessibilityHidden(true)
@@ -171,13 +178,14 @@ extension RootTabSwitch {
                 leading: person(fallbackName: board.me.nickname),
                 trailing: HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x1) {
                     GrowthCenterInteger(value: board.me.score)
-                        .cyText(.display, monospacedDigit: true)
+                        // MP .gc-score-value 36px / 600, tabular figures.
+                        .cyText(.display, weight: .semibold, monospacedDigit: true)
                         .cyNumericRoll(Double(board.me.score ?? 0))
                         .foregroundStyle(CYDS.Tone.text)
                         .cyWrapText()
                     // G8-C: MP growthcenter index.js:391 unit is 'EXP' / '积分'.
                     Group { if board.metric == .exp { Text("growth.unit.exp") } else { Text("growth.unit.point") } }
-                        .cyText(.meta)
+                        .cyText(.bodyCompact)   // MP .gc-score-unit 14px secondary
                         .foregroundStyle(CYDS.Tone.text2)
                 }
                 .accessibilityElement(children: .ignore)
@@ -195,10 +203,10 @@ extension RootTabSwitch {
                     leading: person(fallbackName: nil),
                     trailing: HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x1) {
                         GrowthCenterInteger(value: nil)
-                            .cyText(.display, monospacedDigit: true)
+                            .cyText(.display, weight: .semibold, monospacedDigit: true)
                             .foregroundStyle(CYDS.Tone.text)
                         Text("growth.unit.point")
-                            .cyText(.meta)
+                            .cyText(.bodyCompact)
                             .foregroundStyle(CYDS.Tone.text2)
                     }
                     .accessibilityElement(children: .ignore)
@@ -236,7 +244,8 @@ extension RootTabSwitch {
             // GROWTH-5: MP growthcenter wxml:20 `profile.avatarUrl || '/images/d_profile.png'`.
             GrowthProfileDisc(name: name, avatar: sessionProfile?.avatar)
             if let name {
-                Text(verbatim: name).cyText(.body, weight: .medium).foregroundStyle(CYDS.Tone.text).cyWrapText()
+                // MP .gc-profile-name 16px / 700.
+                Text(verbatim: name).cyText(.cardTitle, weight: .bold).foregroundStyle(CYDS.Tone.text).cyWrapText()
             }
         }
     }
@@ -247,7 +256,7 @@ extension RootTabSwitch {
                 // MP wxml: me.rank is truthy. 0 is not a place (unit test: 缺失或 0 不写「第 N 名」).
                 if let rank, rank > 0 { Text("u10.growth.boardRank \(rank)").cyNumericRoll(Double(rank)) } else { Text("u10.growth.board") }
             }
-            .cyText(.body).foregroundStyle(CYDS.Tone.text)
+            .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)   // MP .gc-rank-label 14px
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("growth.myRank"))
             .accessibilityValue(rankValue(rank))
@@ -256,12 +265,13 @@ extension RootTabSwitch {
             if reader.offersLeaderboard {
                 NavigationLink { GrowthLeaderboardView(reader: reader) } label: {
                     HStack(spacing: CYDS.Space.x1) {
+                        // MP .gc-score-link 12px secondary + cy-icon chevron-right 16px in the same colour.
                         Text("growth.board.link")
-                            .cyText(.meta)
+                            .cyText(.caption)
                             .foregroundStyle(CYDS.Tone.text2)
                         Image(systemName: "chevron.right")
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text3)
+                            .cyText(.caption, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .accessibilityHidden(true)
                     }
                 }
@@ -269,14 +279,18 @@ extension RootTabSwitch {
                 .frame(minHeight: 44).accessibilityIdentifier("growth.openLeaderboard")
             }
         }
-        .frame(minHeight: 44)
-        // pp10 (12-10): MP gc-score-rank is a raised 48 pt row inside the score card (Liquid: a raised capsule).
+        // vf 12-11: MP .gc-score-rank — height 48px, padding 0 16px, radius 16px, --cy-color-bg-elevated.
+        .frame(minHeight: 48)
         .padding(.horizontal, CYDS.Space.x4)
-        .padding(.vertical, CYDS.Space.x1)
-        .background(CYDS.Tone.raised, in: Capsule())
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
+    /// MP .gc-section-title 18px / 700.
     private func growthHeader(_ key: LocalizedStringKey) -> some View {
-        Text(key).cyText(.sectionTitle).foregroundStyle(CYDS.Tone.text)
+        Text(key).cyText(.cardTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
+    }
+    /// MP .gc-section-meta 12px secondary.
+    private func growthHeaderMeta(_ text: Text) -> some View {
+        text.cyText(.caption).foregroundStyle(CYDS.Tone.text2)
     }
     /// MP wxml:10-13: any 401/403 replaces the page with the sign-in or identity sentence.
     static func accessGate(_ overview: GrowthCenterOverview) -> GrowthCenterIssue? {
@@ -304,44 +318,46 @@ extension RootTabSwitch {
     @ViewBuilder private func footprint(_ overview: GrowthCenterOverview) -> some View {
         // 我的足迹 in the mini-program order: 探索值, 徽章 (枚), 完成主题 (个), 累计距离 (km); level sits in the header.
         if !Self.footprintEmpty(overview) {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            // vf 12-11: MP .gc-section-head margin-bottom 12px; .gc-metric-list radius 16px elevated, 44px rows.
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 HStack {
                     growthHeader("growth.overview")
-                    Spacer(minLength: CYDS.Space.x2)
+                    Spacer(minLength: CYDS.Space.x3)
                     if let level = GrowthCenterFormatting.nonnegative(overview.center.value?.level) {
-                        Text("growth.level.value \(max(1, level))")
-                            .cyText(.meta, weight: .semibold)
+                        growthHeaderMeta(Text("growth.level.value \(max(1, level))"))
                             .cyNumericRoll(Double(max(1, level)))
-                            .foregroundStyle(CYDS.Tone.text2)
                     }
                 }
+                .frame(minHeight: 26)
                 .padding(.horizontal, CYDS.Space.pageX)
-                CYGroupedSectionCard {
+                GrowthMPList {
                     // G1-collect: MP growth-overview stat('exp', '探索值', …, 'EXP') — the unit follows a known value only.
-                    GrowthCenterMetricRow("growth.experience") {
+                    GrowthCenterMetricRow("growth.experience", mp: true) {
                         if let exp = GrowthCenterFormatting.nonnegative(overview.center.value?.experience) {
                             HStack(spacing: 2) {
                                 GrowthCenterInteger(value: exp).cyNumericRoll(Double(exp))
-                                Text("growth.unit.exp")
+                                GrowthMPUnit(Text("growth.unit.exp"))
                             }
                         } else { GrowthCenterInteger(value: overview.center.value?.experience) }
-                    }.accessibilityIdentifier("growth.experience")
-                    GrowthCenterMetricRow("growth.badgeCount") { growthCount(overview.center.value?.badges.count, unit: "u10.growth.unit.badge") }
+                    }.modifier(GrowthMPMetricRow()).accessibilityIdentifier("growth.experience")
+                    GrowthCenterMetricRow("growth.badgeCount", mp: true) { growthCount(overview.center.value?.badges.count, unit: "u10.growth.unit.badge") }
+                        .modifier(GrowthMPMetricRow())
                         .accessibilityIdentifier("growth.badgeCount")
-                    GrowthCenterMetricRow("growth.completedTopics") { growthCount(overview.completedTopicCount, unit: "u10.growth.unit.topic") }
+                    GrowthCenterMetricRow("growth.completedTopics", mp: true) { growthCount(overview.completedTopicCount, unit: "u10.growth.unit.topic") }
+                        .modifier(GrowthMPMetricRow())
                         .accessibilityIdentifier("growth.completedTopics")
-                    GrowthCenterMetricRow("growth.mileage") {
+                    GrowthCenterMetricRow("growth.mileage", mp: true) {
                         if let mileage = GrowthCenterFormatting.mileage(overview.progress.value?.totalMileage) {
                             HStack(spacing: 2) {
                                 Text(LocaleDisplay.roadNumber(kilometers: mileage, locale: locale), format: .number.precision(.fractionLength(0...1)))
                                     .cyNumericRoll(mileage)
-                                Text(verbatim: LocaleDisplay.usesMiles(locale) ? "mi" : "km")   // GROWTH-4: one unit, beside the value (label is 累计距离)
+                                GrowthMPUnit(Text(verbatim: LocaleDisplay.usesMiles(locale) ? "mi" : "km"))   // GROWTH-4: one unit, beside the value (label is 累计距离)
                             }
                             // VoiceOver: the unit in words ("12.5 kilometres" / "12.5公里"), not the letters "k m".
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(Text(verbatim: spokenMileage(mileage)))
                         } else { Text("growth.unknown").accessibilityLabel(Text("growth.unknownValue")) }
-                    }.accessibilityIdentifier("growth.mileage")
+                    }.modifier(GrowthMPMetricRow()).accessibilityIdentifier("growth.mileage")
                     // MP wxml: an unavailable source paints — and no error sentence.
                 }
             }
@@ -354,32 +370,40 @@ extension RootTabSwitch {
     }
     @ViewBuilder private func growthCount(_ value: Int?, unit: LocalizedStringKey) -> some View {
         if let value = GrowthCenterFormatting.nonnegative(value) {
-            HStack(spacing: 2) { Text(value, format: .number).cyNumericRoll(Double(value)); Text(unit) }
+            HStack(spacing: 2) { Text(value, format: .number).cyNumericRoll(Double(value)); GrowthMPUnit(Text(unit)) }
         } else { Text("growth.unknown").accessibilityLabel(Text("growth.unknownValue")) }
     }
     @ViewBuilder private func badges(_ overview: GrowthCenterOverview) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             HStack {
                 growthHeader("growth.badges")
-                Spacer(minLength: CYDS.Space.x2)
+                Spacer(minLength: CYDS.Space.x3)
                 if let count = overview.center.value?.badges.count {
-                    Text(count, format: .number)
-                        .cyText(.meta, weight: .semibold)
+                    growthHeaderMeta(Text(count, format: .number))
                         .cyNumericRoll(Double(count))
-                        .foregroundStyle(CYDS.Tone.text2)
                 }
             }
+            .frame(minHeight: 26)
             .padding(.horizontal, CYDS.Space.pageX)
-            CYGroupedSectionCard { badgeRows(overview) }
+            badgeRows(overview)
         }
     }
     @ViewBuilder private func badgeRows(_ overview: GrowthCenterOverview) -> some View {
         Group {
             // MP wxml:69-70 (L09-050): 成长数据没有加载出来 + 重试.
-            if let issue = overview.center.issue { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.badgesFailed", retryTitle: "action.retry") }
+            if let issue = overview.center.issue { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.badgesFailed", retryTitle: "action.retry").padding(.horizontal, CYDS.Space.pageX) }
             else if let center = overview.center.value {
                 if center.badges.isEmpty {
-                    CYEmptyState(systemImage: "star", "mp.growth.badges.empty", messageIdentifier: "growth.badges.empty")  // MP wxml: 还没有点亮任何徽章
+                  // vf 12-11: MP .gc-badge-empty — elevated block, padding 16px, gap 12px; heading = star 20px + 14px / 500.
+                  VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Image(systemName: "star").cyText(.bodyCompact, weight: .medium).accessibilityHidden(true)
+                        Text("mp.growth.badges.empty")   // MP wxml: 还没有点亮任何徽章
+                            .cyText(.bodyCompact, weight: .medium)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("growth.badges.empty")
+                    }
+                    .foregroundStyle(CYDS.Tone.text)
                     if let onExploreHome {
                         let selection = GrowthBadgeExploreSelection(readerID: ObjectIdentifier(reader), key: key,
                             center: center, presentationID: badgePresentationID)
@@ -391,15 +415,26 @@ extension RootTabSwitch {
                                       loading: model.isLoading, hasIssue: model.issue(key: key) != nil || model.value(key: key)?.center.issue != nil) else { return }
                             badgeExploreConsumed = true; badgePresentationID = UUID()
                             onExploreHome()
-                        }.buttonStyle(.cy(.secondary)).frame(minHeight: CYDS.Size.button)
+                        // MP cy-btn default variant = primary (the page's one white button).
+                        }.buttonStyle(.cy(.primary)).frame(minHeight: CYDS.Size.button)
                             .disabled(badgeExploreConsumed || !badgeVisible || scenePhase != .active)
                             .accessibilityIdentifier("growthExplore.badges.openHome")
                     }
-                }
-                // pp10 (12-10): Liquid Dark rows are separated by spacing, never a hairline inside the card.
-                ForEach(Array(center.badges.enumerated()), id: \.offset) { index, badge in
-                    GrowthBadgeMomentRow(badge: badge)
-                        .accessibilityIdentifier("growth.badge.\(index)")
+                  }
+                  .padding(CYDS.Space.x4)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                  .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                  .padding(.horizontal, CYDS.Space.pageX)
+                } else {
+                    // vf 12-11: MP .gc-badge-list — one elevated block; rows min 64px, padding 16px, a 1rpx
+                    // --cy-color-border-subtle line between rows (.gc-badge-row + .gc-badge-row).
+                    GrowthMPList {
+                        ForEach(Array(center.badges.enumerated()), id: \.offset) { index, badge in
+                            if index > 0 { GrowthMPHairline() }
+                            GrowthBadgeMomentRow(badge: badge)
+                                .accessibilityIdentifier("growth.badge.\(index)")
+                        }
+                    }
                 }
             }
         }
@@ -457,12 +492,15 @@ struct GrowthProfileDisc: View {
     var body: some View {
         Group {
             if let remoteAvatar {
+                // MP .gc-score-avatar 48px (--gc-space-8) circle.
                 CYAvatarView(url: remoteAvatar, name: name ?? "", size: .md)
+                    .scaleEffect(48 / CYAvatarSize.md.rawValue)
+                    .frame(width: 48, height: 48)
             } else {
                 MPAsset.AvatarDefault.dProfile
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 40, height: 40)
+                    .frame(width: 48, height: 48)
                     .clipShape(Circle())
             }
         }
@@ -485,35 +523,42 @@ struct GrowthBadgeMomentRow: View {
     }
     private var initialText: some View {
         Text(verbatim: badge.displayName.map { String($0.prefix(1)) } ?? "—")
-            .cyText(.sectionTitle).foregroundStyle(palette.textPrimary)
+            .cyText(.cardTitle, weight: .bold).foregroundStyle(palette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
     }
     var body: some View {
-        HStack(spacing: CYSpacing.md) {
+        HStack(spacing: CYDS.Space.x3) {
             // MP gc-badge-disc: the badge's iconUrl, else its initial.
             // Through the bounded `objectCardMedia` loader (badge-wall art); the initial until bytes arrive.
             Group {
                 if let icon = iconURL {
+                    // MP .gc-badge-icon 38px circle inside the 40px disc.
                     BoundedMediaThumbnail(url: icon) { initialText }
-                        .frame(width: 40, height: 40)
+                        .frame(width: 38, height: 38)
+                        .clipShape(Circle())
                 } else { initialText }
             }
-            .frame(minWidth: 40, minHeight: 40)
-            .background(palette.bgRaised, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+            // MP .gc-badge-disc 40px, radius --cy-radius-md (24rpx = 12pt), --cy-color-bg-surface-subtle.
+            .frame(width: 40, height: 40)
+            .background(palette.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                // MP .gc-badge-name 16px / 600; .gc-badge-moment 12px secondary.
                 GrowthCenterName(name: badge.displayName, fallback: "growth.badge.unnamed")
-                    .cyText(.cardTitle).foregroundStyle(palette.textPrimary)
+                    .cyText(.cardTitle, weight: .semibold).foregroundStyle(palette.textPrimary)
                 // MP unlockDate: no unlock_time → no date line (no stand-in text).
                 // G1-collect: MP unlockDate() shows the obtained day alone as YYYY.MM.DD (no 获得于 prefix).
                 if let moment = GrowthCenterFormatting.badgeMoment(badge.obtainedAt) {
                     Text(verbatim: Self.unlockDate(moment))
-                        .cyText(.meta).foregroundStyle(palette.textSecondary)
+                        .cyText(.caption).foregroundStyle(palette.textSecondary)
                 }
             }
             Spacer(minLength: 0)
         }
-        .frame(minHeight: 44)
+        // MP .gc-badge-row min-height 64px, padding 16px.
+        .padding(CYDS.Space.x4)
+        .frame(minHeight: 64)
         .accessibilityElement(children: .combine)
     }
 }
@@ -542,5 +587,48 @@ struct GrowthNewlyLitBadges: View {
             Text("growth.badges.newlyLit").cyText(.label, weight: .semibold)
             Text(verbatim: names.formatted(.list(type: .and))).fixedSize(horizontal: false, vertical: true)
         }.accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - vf 12-11 mini-program blocks (MP growthcenter/index/index.wxss)
+
+/// MP .gc-metric-list / .gc-badge-list: one elevated block (`--cy-color-bg-elevated`), radius 16px, clipped,
+/// rows stacked with no gap, 16px page inset.
+struct GrowthMPList<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .padding(.horizontal, CYDS.Space.pageX)
+    }
+}
+
+/// MP `.gc-badge-row + .gc-badge-row { border-top: 1rpx solid var(--cy-color-border-subtle) }` (rgba(255,255,255,.08)).
+struct GrowthMPHairline: View {
+    var body: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.08))
+            .frame(height: CYDS.Size.hairline)
+            .accessibilityHidden(true)
+    }
+}
+
+/// MP `.gc-metric-value text + text`: the unit after a value is 12px / 400 secondary.
+struct GrowthMPUnit: View {
+    let text: Text
+    init(_ text: Text) { self.text = text }
+    var body: some View {
+        text.cyText(.caption, weight: .regular).foregroundStyle(CYDS.Tone.text2)
+    }
+}
+
+/// MP .gc-metric-row: height 44px, padding 0 16px (fonts: `GrowthCenterMetricRow(_:mp: true)`).
+struct GrowthMPMetricRow: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.horizontal, CYDS.Space.x4)
     }
 }

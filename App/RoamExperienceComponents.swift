@@ -419,9 +419,10 @@ struct RoamRecordedStats: View {
             layout {
                 Text(label).cyText(.body).foregroundStyle(CYColor.textSecondary)
                 if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.md) }
-                value().cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                // vf 12-11 (MP scene-roam-session wxss `.kv__v`): 31rpx bold value; `.kv__row` min-height 110rpx.
+                value().cyText(.body, weight: .bold).foregroundStyle(CYColor.textPrimary)
             }
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 57, alignment: .leading)
             .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? CYSpacing.sm : 0)
             .accessibilityElement(children: .combine)
             Divider().overlay(CYColor.borderSubtle)
