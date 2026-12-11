@@ -120,9 +120,14 @@ struct MerchantCityNodeDenyAction: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) { content }.padding()
+            // vf 12-11: MP `.cn-page` — flat page canvas, 32 rpx side margins, 16 rpx between blocks.
+            LazyVStack(alignment: .leading, spacing: MerchantMP.rpx(16)) { content }
+                .padding(.horizontal, MerchantMP.Metric.pageX)
+                .padding(.top, MerchantMP.rpx(8))
+                .padding(.bottom, MerchantMP.rpx(48))
         }
         .navigationTitle(MerchantCityNodeCopy.string("merchantCityNode.title")).navigationBarTitleDisplayMode(.inline)
+        .merchantMPPage()
         .cyDomainScreen(.merchant)
         .task(id: service.scope) { await reload(); everLoaded = true }
         .refreshable { if idle { await reload() } }
@@ -184,7 +189,7 @@ struct MerchantCityNodeDenyAction: View {
         } else if c.isCurrent, let snapshot = c.snapshot { ready(snapshot) }
         else if c.busy || c.loadedScope != service.scope {
             VStack(alignment: .leading, spacing: 12) {
-                ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).fill(.quaternary).frame(height: 88) }
+                ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: MerchantMP.Metric.cardRadius, style: .continuous).fill(MerchantMP.Palette.surface).frame(height: MerchantMP.rpx(176)) }
             }.redacted(reason: .placeholder).accessibilityIdentifier("cityNodeHub.loading")
         } else if c.issue == "merchant.content.denied" {
             state(title: "merchantCityNode.permission.title", sub: MerchantCityNodeCopy.string("merchantCityNode.permission.sub"), identifier: "cityNodeHub.noPermission", retry: false)
@@ -221,32 +226,47 @@ struct MerchantCityNodeDenyAction: View {
         }
         // Source 投放节点: the screen's one primary action. A full or empty quota is explained on tap.
         if showsProjectActions {
+            // MP `.cn-primary-action`: black 88 rpx pill, 32 rpx inset, 28 rpx bold label left + arrow right.
             Button { goCreate(p.quota) } label: {
-                MerchantCityNodeCopy.text("merchantCityNode.place.action").frame(maxWidth: .infinity)
+                HStack(spacing: MerchantMP.rpx(8)) {
+                    MerchantCityNodeCopy.text("merchantCityNode.place.action").cyText(.bodyCompact, weight: .bold)
+                    Spacer(minLength: MerchantMP.rpx(8))
+                    Image(systemName: "arrow.right").cyText(.bodyCompact, weight: .semibold).accessibilityHidden(true)
+                }
+                .foregroundStyle(MerchantMP.Palette.onPrimary)
+                .padding(.horizontal, MerchantMP.rpx(32))
+                .frame(maxWidth: .infinity, minHeight: MerchantMP.Metric.buttonHeight)
+                .background(MerchantMP.Palette.primary, in: Capsule())
+                .contentShape(Capsule())
             }
-            .buttonStyle(.cy(.primary, .l))
+            .buttonStyle(.cyPressable)
             .opacity(p.quota.state == .full || p.quota.state == .none ? 0.5 : 1)
             .accessibilityIdentifier("cityNodeHub.place")
         }
-        adaptiveRow(spacing: 12).callAsFunction {
+        // MP `.cn-ops`: equal white 88 rpx tiles (24 rpx radius), icon + 24 rpx semibold label, 16 rpx apart.
+        adaptiveRow(spacing: MerchantMP.rpx(16)).callAsFunction {
             if showsProjectActions {
-                Button { openClaim() } label: { Label { MerchantCityNodeCopy.text("merchantCityNode.claim.open") } icon: { Image(systemName: "plus") } }
-                    .buttonStyle(.cy(.secondary, .l)).accessibilityIdentifier("cityNodeHub.claim")
+                Button { openClaim() } label: { opTile("merchantCityNode.claim.open", systemImage: "plus") }
+                    .buttonStyle(.cyPressable).accessibilityIdentifier("cityNodeHub.claim")
             }
             if canVerify, let businessReader, let businessJournal {
                 NavigationLink { CityNodeRedeemView(reader: businessReader, journal: businessJournal) } label: {
-                    Label { MerchantCityNodeCopy.text("merchantCityNode.scan.open") } icon: { Image(systemName: "qrcode.viewfinder") }
-                }.buttonStyle(.cy(.secondary, .l)).accessibilityIdentifier("cityNodeHub.scan")
+                    opTile("merchantCityNode.scan.open", systemImage: "qrcode.viewfinder")
+                }.buttonStyle(.cyPressable).accessibilityIdentifier("cityNodeHub.scan")
             }
         }
+        .padding(.bottom, MerchantMP.rpx(8))
         if manages {
+            // MP `.cn-sec-hd`: 28 rpx semibold title, 22 rpx tertiary count.
             HStack(alignment: .firstTextBaseline) {
-                MerchantCityNodeCopy.text("merchantCityNode.section.title").cyText(.sectionTitle)
+                MerchantCityNodeCopy.text("merchantCityNode.section.title").cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(MerchantMP.Palette.text)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.section.count", p.itemCount)).cyText(.bodyCompact).foregroundStyle(.secondary)
+                Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.section.count", p.itemCount)).cyText(.caption).foregroundStyle(MerchantMP.Palette.text3)
                     .accessibilityIdentifier("cityNodeHub.count")
             }
+            .padding(.top, MerchantMP.rpx(8))
         }
         if c.locked {
             VStack(alignment: .leading, spacing: 6) {
@@ -276,30 +296,36 @@ struct MerchantCityNodeDenyAction: View {
     }
 
     @ViewBuilder private func intro(_ quota: MerchantCityQuota) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                MerchantCityNodeCopy.text("merchantCityNode.intro").font(.subheadline)
+        VStack(alignment: .leading, spacing: MerchantMP.rpx(8)) {
+            // MP `.cn-intro-row`: only the cy-info-pop ⓘ trigger (text-tertiary, 88 rpx hit area); the old intro line is gone.
+            HStack(alignment: .center) {
                 Button { showsInfo = true } label: {
                     Image(systemName: "info.circle")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(MerchantMP.Palette.text3)
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
                 }
-                    .accessibilityLabel(MerchantCityNodeCopy.text("merchantCityNode.info.title")).accessibilityIdentifier("cityNodeHub.info")
+                    .accessibilityLabel(MerchantCityNodeCopy.text("merchantCityNode.info.title"))
+                    // The MP dropped the visible intro line; VoiceOver still hears it as the ⓘ hint.
+                    .accessibilityHint(MerchantCityNodeCopy.text("merchantCityNode.intro"))
+                    .accessibilityIdentifier("cityNodeHub.info")
             }
             switch quota.state {
             case .unknown:
-                if c.busy { MerchantCityNodeCopy.text("merchantCityNode.quota.loading").cyText(.bodyCompact).foregroundStyle(.secondary) }
+                if c.busy { MerchantCityNodeCopy.text("merchantCityNode.quota.loading").cyText(.meta).foregroundStyle(MerchantMP.Palette.text3) }
                 else {
                     MerchantCityNodeInlineError(titleKey: "merchantCityNode.quota.unknownTitle", message: MerchantCityNodeCopy.string("merchantCityNode.quota.unknownSub"),
                         actionKey: "merchantCityNode.action.retry", identifier: "cityNodeHub.quota.retry") { if idle { Task { await reload() } } }
                 }
             default:
-                Text(verbatim: quotaLine(quota)).cyText(.bodyCompact).foregroundStyle(.secondary).accessibilityIdentifier("cityNodeHub.quota")
+                Text(verbatim: quotaLine(quota)).cyText(.meta).foregroundStyle(MerchantMP.Palette.text3).accessibilityIdentifier("cityNodeHub.quota")
             }
         }
-        // MP .cn-intro: the intro + quota sit in one grouped card above 投放节点.
-        .padding().frame(maxWidth: .infinity, alignment: .leading)
-        .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+        // MP .cn-intro: the ⓘ + quota sit in one white card (20/24 rpx padding, 32 rpx radius) above 投放节点.
+        .padding(.vertical, MerchantMP.rpx(20)).padding(.horizontal, MerchantMP.rpx(24))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(MerchantMP.Palette.surface, in: RoundedRectangle(cornerRadius: MerchantMP.rpx(32), style: .continuous))
     }
 
     private func quotaLine(_ quota: MerchantCityQuota) -> String {
@@ -319,67 +345,126 @@ struct MerchantCityNodeDenyAction: View {
     @ViewBuilder private func applicationRow(_ row: MerchantCityNodeApplicationRow) -> some View {
         let cancel = MerchantContentCommand.cancelClaim(poiID: row.id)
         let key = rowKey(cancel), working = target == key && (c.busy || confirming)
-        VStack(alignment: .leading, spacing: 8) {
-            adaptiveRow(alignment: .top).callAsFunction {
-                Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.application.title",
-                    MerchantCityNodeCopy.string(row.kind == .claim ? "merchantCityNode.application.claim" : "merchantCityNode.application.placement"),
-                    row.name ?? MerchantCityNodeCopy.string("merchantCityNode.application.fallbackName"))).cyText(.cardTitle)
-                Spacer()
-                switch row.audit {
-                case .reviewing: MerchantCityNodeBadge(key: "merchantCityNode.audit.reviewing", tone: .secondary)
-                case .approved: MerchantCityNodeBadge(key: "merchantCityNode.audit.approved", tone: .green)
-                case .rejected: MerchantCityNodeBadge(key: "merchantCityNode.audit.rejected", tone: .orange)
+        // MP `.cn-node.cn-node--application`: white 32 rpx card, name + status badge, red-ruled reject reason,
+        // 撤回申请 as a plain right-hand text action; the row error sits under the card.
+        VStack(alignment: .leading, spacing: MerchantMP.rpx(16)) {
+            adaptiveRow(alignment: .center, spacing: MerchantMP.rpx(16)).callAsFunction {
+                VStack(alignment: .leading, spacing: MerchantMP.rpx(8)) {
+                    adaptiveRow(alignment: .center, spacing: MerchantMP.rpx(12)).callAsFunction {
+                        Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.application.title",
+                            MerchantCityNodeCopy.string(row.kind == .claim ? "merchantCityNode.application.claim" : "merchantCityNode.application.placement"),
+                            row.name ?? MerchantCityNodeCopy.string("merchantCityNode.application.fallbackName")))
+                            .cyText(.bodyCompact, weight: .semibold).foregroundStyle(MerchantMP.Palette.text)
+                        switch row.audit {
+                        case .reviewing: statusChip("merchantCityNode.audit.reviewing", tone: .neutral)
+                        case .approved: statusChip("merchantCityNode.audit.approved", tone: .success)
+                        case .rejected: statusChip("merchantCityNode.audit.rejected", tone: .warning)
+                        }
+                    }
+                    if row.audit == .rejected, let reason = row.auditReason {
+                        VStack(alignment: .leading, spacing: MerchantMP.rpx(8)) {
+                            MerchantCityNodeCopy.text("merchantCityNode.audit.reason").cyText(.caption, weight: .bold).foregroundStyle(MerchantMP.Palette.danger)
+                            Text(verbatim: reason).cyText(.caption).foregroundStyle(MerchantMP.Palette.text2)
+                        }
+                        .padding(.vertical, MerchantMP.rpx(16)).padding(.leading, MerchantMP.rpx(24)).padding(.trailing, MerchantMP.rpx(16))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(MerchantMP.Palette.danger.opacity(0.10))
+                        .overlay(alignment: .leading) { MerchantMP.Palette.danger.frame(width: MerchantMP.rpx(6)).accessibilityHidden(true) }
+                        .clipShape(RoundedRectangle(cornerRadius: MerchantMP.Metric.smallRadius, style: .continuous))
+                        .padding(.top, MerchantMP.rpx(8))
+                        .accessibilityElement(children: .combine).accessibilityIdentifier("cityNodeHub.reason.\(row.id)")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if row.withdrawable && writesOpen {
+                    Button { prepare(cancel) } label: {
+                        textAction(working ? "merchantCityNode.withdraw.working" : "merchantCityNode.withdraw.action")
+                    }.buttonStyle(.cyPressable).disabled(!idle).accessibilityIdentifier("cityNodeHub.withdraw.\(row.id)")
                 }
             }
-            if row.audit == .rejected, let reason = row.auditReason {
-                VStack(alignment: .leading, spacing: 2) {
-                    MerchantCityNodeCopy.text("merchantCityNode.audit.reason").cyText(.meta, weight: .semibold)
-                    Text(verbatim: reason).cyText(.bodyCompact)
-                }.accessibilityElement(children: .combine).accessibilityIdentifier("cityNodeHub.reason.\(row.id)")
-            }
-            if row.withdrawable && writesOpen {
-                Button { prepare(cancel) } label: {
-                    MerchantCityNodeCopy.text(working ? "merchantCityNode.withdraw.working" : "merchantCityNode.withdraw.action")
-                }.buttonStyle(.cy(.secondary, .l)).disabled(!idle).accessibilityIdentifier("cityNodeHub.withdraw.\(row.id)")
-            }
+            .padding(.vertical, MerchantMP.rpx(20)).padding(.horizontal, MerchantMP.rpx(24))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(MerchantMP.Palette.surface, in: RoundedRectangle(cornerRadius: MerchantMP.rpx(32), style: .continuous))
             if rowFailure(key) {
                 MerchantCityNodeInlineError(titleKey: "merchantCityNode.withdraw.failed", message: MerchantCityNodeCopy.failure(c, fallback: MerchantCityNodeCopy.string("merchantCityNode.withdraw.fallback")),
                     actionKey: "merchantCityNode.action.retry", identifier: "cityNodeHub.withdraw.retry.\(row.id)") { prepare(cancel) }
             }
-        }.padding().frame(maxWidth: .infinity, alignment: .leading).background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-            .accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeHub.application.\(row.id)")
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeHub.application.\(row.id)")
     }
 
     @ViewBuilder private func nodeRow(_ row: MerchantCityNodeRow) -> some View {
         let toggle = MerchantContentCommand.cityStatus(poiID: row.id, online: !row.isOnline)
         let key = rowKey(toggle), working = target == key && (c.busy || confirming)
-        VStack(alignment: .leading, spacing: 8) {
-            adaptiveRow(alignment: .top).callAsFunction {
-                Text(verbatim: row.name).cyText(.cardTitle)
-                Spacer()
-                MerchantCityNodeBadge(key: row.isOnline ? "merchantCityNode.node.online" : "merchantCityNode.node.offline", tone: row.isOnline ? .green : .secondary)
-            }
-            Text(verbatim: [row.templateTitle ?? MerchantCityNodeCopy.string("merchantCityNode.node.noTemplate"), row.tags].compactMap { $0 }.joined(separator: " · "))
-                .cyText(.bodyCompact).foregroundStyle(.secondary).accessibilityIdentifier("cityNodeHub.node.sub.\(row.id)")
-            adaptiveRow().callAsFunction {
-                if row.usesPosterCode && canVerify && service is any MerchantCityNodePosterReading {
-                    Button { loadPoster(row.id) } label: { Label { MerchantCityNodeCopy.text("merchantCityNode.poster.open") } icon: { Image(systemName: "qrcode") } }
+        // MP `.cn-node`: name + 在架/下线 badge, 24 rpx tertiary template · tags line, 取打卡码 › link,
+        // 下线 / 上架 as a plain right-hand text action; the row error sits under the card.
+        VStack(alignment: .leading, spacing: MerchantMP.rpx(16)) {
+            adaptiveRow(alignment: .center, spacing: MerchantMP.rpx(16)).callAsFunction {
+                VStack(alignment: .leading, spacing: MerchantMP.rpx(8)) {
+                    adaptiveRow(alignment: .center, spacing: MerchantMP.rpx(12)).callAsFunction {
+                        Text(verbatim: row.name).cyText(.bodyCompact, weight: .semibold).foregroundStyle(MerchantMP.Palette.text)
+                        statusChip(row.isOnline ? "merchantCityNode.node.online" : "merchantCityNode.node.offline", tone: row.isOnline ? .success : .neutral)
+                    }
+                    Text(verbatim: [row.templateTitle ?? MerchantCityNodeCopy.string("merchantCityNode.node.noTemplate"), row.tags].compactMap { $0 }.joined(separator: " · "))
+                        .cyText(.meta).foregroundStyle(MerchantMP.Palette.text3).accessibilityIdentifier("cityNodeHub.node.sub.\(row.id)")
+                    if row.usesPosterCode && canVerify && service is any MerchantCityNodePosterReading {
+                        Button { loadPoster(row.id) } label: {
+                            HStack(spacing: MerchantMP.rpx(8)) {
+                                MerchantCityNodeCopy.text("merchantCityNode.poster.open").cyText(.caption)
+                                Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).accessibilityHidden(true)
+                            }
+                            .foregroundStyle(MerchantMP.Palette.text)
+                            .frame(minHeight: CYSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.cyPressable)
                         .accessibilityIdentifier("cityNodeHub.poster.\(row.id)")
+                    }
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if showsProjectActions {
                     Button { prepare(toggle) } label: {
-                        MerchantCityNodeCopy.text(working ? "merchantCityNode.node.working" : row.isOnline ? "merchantCityNode.node.takeOffline" : "merchantCityNode.node.putOnline")
-                    }.buttonStyle(.cy(.secondary, .l)).disabled(!idle).accessibilityIdentifier("cityNodeHub.toggle.\(row.id)")
+                        textAction(working ? "merchantCityNode.node.working" : row.isOnline ? "merchantCityNode.node.takeOffline" : "merchantCityNode.node.putOnline")
+                    }.buttonStyle(.cyPressable).disabled(!idle).accessibilityIdentifier("cityNodeHub.toggle.\(row.id)")
                 }
             }
+            .padding(.vertical, MerchantMP.rpx(20)).padding(.horizontal, MerchantMP.rpx(24))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(MerchantMP.Palette.surface, in: RoundedRectangle(cornerRadius: MerchantMP.rpx(32), style: .continuous))
             if rowFailure(key) {
                 MerchantCityNodeInlineError(titleKey: row.isOnline ? "merchantCityNode.node.offlineFailed" : "merchantCityNode.node.onlineFailed",
                     message: MerchantCityNodeCopy.failure(c, fallback: MerchantCityNodeCopy.string(row.isOnline ? "merchantCityNode.node.offlineFallback" : "merchantCityNode.node.onlineFallback")),
                     actionKey: "merchantCityNode.action.retry", identifier: "cityNodeHub.toggle.retry.\(row.id)") { prepare(toggle) }
             }
-        }.padding().frame(maxWidth: .infinity, alignment: .leading).background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-            .accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeHub.node.\(row.id)")
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeHub.node.\(row.id)")
+    }
+
+    /// MP `cy-badge type="status"`: the shared status word (5-colour `CYStatusTone`), copy from the city-node table.
+    private func statusChip(_ key: String, tone: CYStatusTone) -> some View {
+        CYStatusChip(LocalizedStringKey(key), tone: tone, tableName: MerchantCityNodeCopy.table)
+    }
+
+    /// MP `.cn-node-btn`: a plain 24 rpx semibold text action, 88 rpx tall hit area, no fill.
+    private func textAction(_ key: String) -> some View {
+        MerchantCityNodeCopy.text(key)
+            .cyText(.meta, weight: .semibold)
+            .foregroundStyle(MerchantMP.Palette.text)
+            .frame(minHeight: MerchantMP.Metric.buttonHeight)
+            .padding(.leading, MerchantMP.rpx(16))
+            .contentShape(Rectangle())
+    }
+
+    /// MP `.cn-op`: one equal-width white tile, icon + 24 rpx semibold label.
+    private func opTile(_ key: String, systemImage: String) -> some View {
+        HStack(spacing: MerchantMP.rpx(8)) {
+            Image(systemName: systemImage).cyText(.meta, weight: .semibold).accessibilityHidden(true)
+            MerchantCityNodeCopy.text(key).cyText(.meta, weight: .semibold)
+        }
+        .foregroundStyle(MerchantMP.Palette.text)
+        .frame(maxWidth: .infinity, minHeight: MerchantMP.Metric.buttonHeight)
+        .background(MerchantMP.Palette.surface, in: RoundedRectangle(cornerRadius: MerchantMP.Metric.innerRadius, style: .continuous))
+        .contentShape(Rectangle())
     }
 
     /// Side by side at standard sizes; stacked at accessibility text sizes so names and buttons are not squeezed.
@@ -445,7 +530,7 @@ struct MerchantCityNodeDenyAction: View {
     }
     private var claimSheet: some View {
         NavigationStack {
-            ScrollView { LazyVStack(alignment: .leading, spacing: 14) { claimContent }.padding() }
+            ScrollView { LazyVStack(alignment: .leading, spacing: MerchantMP.rpx(16)) { claimContent }.padding(.horizontal, MerchantMP.Metric.pageX).padding(.bottom, MerchantMP.rpx(24)) }
                 .navigationTitle(MerchantCityNodeCopy.string("merchantCityNode.claim.title"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) {
@@ -502,23 +587,26 @@ struct MerchantCityNodeDenyAction: View {
         let command = MerchantContentCommand.claim(poiID: row.id)
         let key = rowKey(command), working = claimTarget == key && (cc.busy || confirming)
         let failed = claimTarget == key && !cc.busy && cc.review == nil && cc.receipt == nil && cc.issue != nil && !confirming
-        VStack(alignment: .leading, spacing: 8) {
-            adaptiveRow(alignment: .center).callAsFunction {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: row.name).cyText(.cardTitle)
-                    Text(verbatim: row.detail ?? MerchantCityNodeCopy.string("merchantCityNode.claim.platformNode")).cyText(.bodyCompact).foregroundStyle(.secondary)
+        // MP `.cn-node.cn-node--sheet`: the same white row card inside the sheet, 申请认领 as a right-hand text action.
+        VStack(alignment: .leading, spacing: MerchantMP.rpx(16)) {
+            adaptiveRow(alignment: .center, spacing: MerchantMP.rpx(16)).callAsFunction {
+                VStack(alignment: .leading, spacing: MerchantMP.rpx(8)) {
+                    Text(verbatim: row.name).cyText(.bodyCompact, weight: .semibold).foregroundStyle(MerchantMP.Palette.text)
+                    Text(verbatim: row.detail ?? MerchantCityNodeCopy.string("merchantCityNode.claim.platformNode")).cyText(.meta).foregroundStyle(MerchantMP.Palette.text3)
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Button { prepareClaim(command) } label: {
-                    MerchantCityNodeCopy.text(working ? "merchantCityNode.claim.working" : "merchantCityNode.claim.action")
-                }.buttonStyle(.cy(.secondary, .l)).disabled(cc.busy || cc.locked || cc.review != nil || confirming).accessibilityIdentifier("cityNodeHub.claim.apply.\(row.id)")
+                    textAction(working ? "merchantCityNode.claim.working" : "merchantCityNode.claim.action")
+                }.buttonStyle(.cyPressable).disabled(cc.busy || cc.locked || cc.review != nil || confirming).accessibilityIdentifier("cityNodeHub.claim.apply.\(row.id)")
             }
+            .padding(.vertical, MerchantMP.rpx(20)).padding(.horizontal, MerchantMP.rpx(24))
+            .background(MerchantMP.Palette.surface, in: RoundedRectangle(cornerRadius: MerchantMP.rpx(32), style: .continuous))
             if failed {
                 MerchantCityNodeInlineError(titleKey: "merchantCityNode.claim.failed", message: MerchantCityNodeCopy.failure(cc, fallback: MerchantCityNodeCopy.string("merchantCityNode.claim.fallback")),
                     actionKey: "merchantCityNode.action.retry", identifier: "cityNodeHub.claim.retry.\(row.id)") { prepareClaim(command) }
             }
-        }.padding().background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-            .accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeHub.claim.row.\(row.id)")
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeHub.claim.row.\(row.id)")
     }
     private func prepareClaim(_ command: MerchantContentCommand) {
         let cc = claimModel.coordinator
@@ -574,7 +662,7 @@ struct MerchantCityNodeDenyAction: View {
     private func posterSheet(_ shown: Poster) -> some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: MerchantMP.rpx(16)) {
                     switch shown.phase {
                     case .loading:
                         ProgressView().frame(maxWidth: .infinity, minHeight: 240).accessibilityIdentifier("cityNodeHub.poster.loading")
@@ -583,13 +671,18 @@ struct MerchantCityNodeDenyAction: View {
                             if let image = phase.image { image.resizable().scaledToFit() }
                             else if phase.error != nil { Image(systemName: "qrcode").resizable().scaledToFit().foregroundStyle(.secondary).padding(40) }
                             else { ProgressView() }
-                        }.frame(width: 240, height: 240).accessibilityLabel(MerchantCityNodeCopy.text("merchantCityNode.poster.title"))
+                        }
+                        // MP `.cn-poster-img`: 420 rpx square on the subtle fill, 24 rpx radius.
+                        .frame(width: MerchantMP.rpx(420), height: MerchantMP.rpx(420))
+                        .background(MerchantMP.Palette.subtle)
+                        .clipShape(RoundedRectangle(cornerRadius: MerchantMP.Metric.innerRadius, style: .continuous))
+                        .accessibilityLabel(MerchantCityNodeCopy.text("merchantCityNode.poster.title"))
                             .accessibilityIdentifier("cityNodeHub.poster.image")
-                        if let name = code.nodeName { Text(verbatim: name).cyText(.cardTitle).accessibilityIdentifier("cityNodeHub.poster.name") }
+                        if let name = code.nodeName { Text(verbatim: name).cyText(.bodyCompact, weight: .semibold).foregroundStyle(MerchantMP.Palette.text).padding(.top, MerchantMP.rpx(8)).accessibilityIdentifier("cityNodeHub.poster.name") }
                         // MC7-24-3: a real save / share action instead of the MP long-press hint.
                         // MC8-24-9: share the picture itself (存储图像), not only its URL.
                         MerchantPosterImageShareButton(url: code.imageURL, title: code.nodeName ?? MerchantCityNodeCopy.string("merchantCityNode.poster.title"))
-                        MerchantCityNodeCopy.text("merchantCityNode.poster.hintPrint").cyText(.bodyCompact).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        MerchantCityNodeCopy.text("merchantCityNode.poster.hintPrint").cyText(.caption).foregroundStyle(MerchantMP.Palette.text3).multilineTextAlignment(.center)
                     case .codeText(let text, let name):
                         // MP cy-code-text: monospaced, selectable code + 二维码暂时不可用，可长按复制验证码.
                         Text(verbatim: text).font(.system(.title, design: .monospaced).weight(.semibold)).textSelection(.enabled)
@@ -613,7 +706,7 @@ struct MerchantCityNodeDenyAction: View {
                                 .buttonStyle(.cy(.primary, .l)).accessibilityIdentifier("cityNodeHub.poster.retry")
                         }.padding(.vertical, 28).accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeHub.poster.error")
                     }
-                }.padding()
+                }.padding(MerchantMP.rpx(24))
             }
             .navigationTitle(MerchantCityNodeCopy.string("merchantCityNode.poster.title"))
             .navigationBarTitleDisplayMode(.inline)

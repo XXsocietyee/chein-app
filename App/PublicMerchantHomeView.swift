@@ -62,9 +62,18 @@ import UIKit
             if target == nil { issue(.invalid) }
             else if !context.reader.isConfigured { issue(.notConfigured) }
             else if loading || loadedKey != key {
-                CYSkeleton()
-                    .accessibilityIdentifier("merchant.publicHome.loading")
-                    .accessibilityLabel(Text("merchant.publicHome.loading"))
+                // vf 12-11 · MP profile/index.wxml:10 cy-skeleton type="card" count=3 (skeletonItems [1,2,3]):
+                // three card placeholders straight on the page, 24rpx apart, 32rpx page edge.
+                VStack(spacing: MerchantMP.Metric.cardGap) {
+                    ForEach(0..<3, id: \.self) { _ in CYSkeleton(variant: .card).accessibilityHidden(true) }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityIdentifier("merchant.publicHome.loading")
+                .accessibilityLabel(Text("merchant.publicHome.loading"))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: MerchantMP.rpx(24), leading: MerchantMP.Metric.pageX,
+                                          bottom: MerchantMP.rpx(24), trailing: MerchantMP.Metric.pageX))
             }
             else if let failure { issue(failure) }
             else if let home { profile(home) }
@@ -185,12 +194,14 @@ import UIKit
                                   primaryAction: onBack,
                                   showsPreviousExit: canPop, onPrevious: { dismiss() })
                 .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
         case .unavailable:
             PP5MerchantShellState(title: "merchant.publicHome.unavailable", titleID: "merchant.publicHome.unavailable",
                                   primaryTitle: "merchant.publicHome.goHome", primaryID: .home,
                                   primaryAction: goHome,
                                   showsPreviousExit: canPop, onPrevious: { dismiss() })
                 .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
         case .retryable:
             PP5MerchantShellState(title: "merchant.publicHome.failedTitle", titleID: "merchant.publicHome.failed",
                                   primaryTitle: "merchant.publicHome.retry", primaryID: .retry,
@@ -198,6 +209,7 @@ import UIKit
                                   showsHomeExit: true, onHome: goHome,
                                   showsPreviousExit: canPop, onPrevious: { dismiss() })
                 .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
         }
     }
 

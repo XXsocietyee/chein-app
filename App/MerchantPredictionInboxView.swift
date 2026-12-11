@@ -230,65 +230,16 @@ extension MerchantPredictionReading {
     }
     private var zh: Bool { locale.language.languageCode?.identifier == "zh" }
     var body: some View {
-        List {
-            if !reader.isConfigured {
-                CYEmptyState(systemImage: "questionmark.bubble", "merchant.predict.unavailable")
-                    .listRowBackground(Color.clear)
+        // vf 12-11 (predict/index.wxss): the flat merchant page — 32 rpx side padding, a 22 rpx summary line, then one
+        // white pdm-card per round (32 rpx radius / padding, 24 rpx apart). Not a grouped List.
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                content
             }
-            else if model.phase == .loading || model.phase == .idle {
-                CYSkeleton(variant: .card).listRowBackground(Color.clear)
-            }
-            else if model.phase == .signIn {
-                MerchantSignInState(title: "merchant.predict.signIn", identifier: "merchantOps.predict.signIn")
-                    .listRowBackground(Color.clear)
-            }
-            else if model.phase == .denied {
-                // Source predict/index.wxml no-permission state.
-                // MP predict/index.wxml:15-18: cta 返回工作台 (navigateBack).
-                CYEmptyState(
-                    systemImage: "lock",
-                    LocalizedStringKey(MerchantOpsCopy.text("merchantOps.predict.denied.title")),
-                    detailVerbatim: MerchantOpsCopy.text("merchantOps.predict.denied.body"),
-                    actionTitle: "merchant.predict.backToWorkbench",
-                    actionIdentifier: "merchantOps.predict.denied.back",
-                    action: { dismiss() }
-                )
-                .listRowBackground(Color.clear)
-                .accessibilityElement(children: .combine).accessibilityIdentifier("merchantOps.predict.denied")
-            }
-            else if model.phase == .failed {
-                // MP predict/index.wxml:11-13: cy-error 待答列表加载失败 + 重新加载.
-                CYEmptyState(
-                    systemImage: "exclamationmark.triangle",
-                    LocalizedStringKey(MerchantOpsCopy.text("merchantOps.predict.error")),
-                    actionTitle: LocalizedStringKey(MerchantOpsCopy.text("merchantOps.predict.retry")),
-                    actionIdentifier: "merchantOps.predict.retry",
-                    actionStyle: .primary,
-                    kind: .failure,
-                    action: { Task { await model.load() } }
-                )
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("merchantOps.predict.error")
-            } else if model.phase == .ready {
-                if model.rows.isEmpty {
-                    // Source empty state has a title only.
-                    CYEmptyState(
-                        systemImage: "tray",
-                        verbatimTitle: MerchantOpsCopy.text("merchantOps.predict.empty.title")
-                    )
-                    .listRowBackground(Color.clear)
-                    .accessibilityElement(children: .combine).accessibilityIdentifier("merchantOps.predict.empty")
-                } else {
-                    Section {
-                        ForEach(model.rows) { round in
-                            roundRow(round)
-                        }
-                    } header: {
-                        Text(verbatim: MerchantOpsCopy.text("merchantOps.predict.summary %lld", model.rows.count)).accessibilityIdentifier("merchantOps.predict.summary")
-                    }
-                }
-            }
+            .padding(.horizontal, MerchantMP.Metric.pageX)
+            .padding(.bottom, MerchantMP.rpx(96))
         }
+        .merchantMPPage()
         .appNavigationTitle("merchant.predict.title").navigationBarTitleDisplayMode(.inline)
         .cyDomainScreen(.merchant)
         .task { await model.load() }
@@ -307,16 +258,81 @@ extension MerchantPredictionReading {
         }
     }
 
+    @ViewBuilder private var content: some View {
+            if !reader.isConfigured {
+                CYEmptyState(systemImage: "questionmark.bubble", "merchant.predict.unavailable")
+                    .frame(maxWidth: .infinity).containerRelativeFrame(.vertical, alignment: .center)
+            }
+            else if model.phase == .loading || model.phase == .idle {
+                CYSkeleton(variant: .card).padding(.top, MerchantMP.rpx(16))
+            }
+            else if model.phase == .signIn {
+                MerchantSignInState(title: "merchant.predict.signIn", identifier: "merchantOps.predict.signIn")
+                    .frame(maxWidth: .infinity).containerRelativeFrame(.vertical, alignment: .center)
+            }
+            else if model.phase == .denied {
+                // Source predict/index.wxml no-permission state.
+                // MP predict/index.wxml:15-18: cta 返回工作台 (navigateBack).
+                CYEmptyState(
+                    systemImage: "lock",
+                    LocalizedStringKey(MerchantOpsCopy.text("merchantOps.predict.denied.title")),
+                    detailVerbatim: MerchantOpsCopy.text("merchantOps.predict.denied.body"),
+                    actionTitle: "merchant.predict.backToWorkbench",
+                    actionIdentifier: "merchantOps.predict.denied.back",
+                    action: { dismiss() }
+                )
+                .frame(maxWidth: .infinity).containerRelativeFrame(.vertical, alignment: .center)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("merchantOps.predict.denied")
+            }
+            else if model.phase == .failed {
+                // MP predict/index.wxml:11-13: cy-error 待答列表加载失败 + 重新加载.
+                CYEmptyState(
+                    systemImage: "exclamationmark.triangle",
+                    LocalizedStringKey(MerchantOpsCopy.text("merchantOps.predict.error")),
+                    actionTitle: LocalizedStringKey(MerchantOpsCopy.text("merchantOps.predict.retry")),
+                    actionIdentifier: "merchantOps.predict.retry",
+                    actionStyle: .primary,
+                    kind: .failure,
+                    action: { Task { await model.load() } }
+                )
+                .frame(maxWidth: .infinity).containerRelativeFrame(.vertical, alignment: .center)
+                .accessibilityIdentifier("merchantOps.predict.error")
+            } else if model.phase == .ready {
+                if model.rows.isEmpty {
+                    // Source empty state has a title only.
+                    CYEmptyState(
+                        systemImage: "tray",
+                        verbatimTitle: MerchantOpsCopy.text("merchantOps.predict.empty.title")
+                    )
+                    .frame(maxWidth: .infinity).containerRelativeFrame(.vertical, alignment: .center)
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("merchantOps.predict.empty")
+                } else {
+                    // MP .pdm-summary: 22 rpx text-secondary, 8 rpx in, 16 rpx above the first card.
+                    Text(verbatim: MerchantOpsCopy.text("merchantOps.predict.summary %lld", model.rows.count))
+                        .cyText(.caption, weight: .regular)
+                        .foregroundStyle(MerchantMP.Palette.text3)
+                        .padding(.horizontal, MerchantMP.rpx(8))
+                        .padding(.top, MerchantMP.rpx(16))
+                        .padding(.bottom, MerchantMP.rpx(16))
+                        .accessibilityIdentifier("merchantOps.predict.summary")
+                    ForEach(model.rows) { round in
+                        roundRow(round)
+                            .padding(.bottom, MerchantMP.Metric.cardGap)
+                    }
+                }
+            }
+    }
+
     /// pq-merchant 12-10 (predict/index.wxml:21-76): rounds are answered in place. The foot 给答案 opens the card
     /// (`openId`) and shows 选出正确答案, the options and 先不给 / 就是这个 inside it — no half-sheet. Only one card is
     /// open at a time; an unconfirmed round only rechecks (index.js onOpenRound / onRecheckSettle).
     @ViewBuilder private func roundRow(_ round: MerchantPredictionInboxRound) -> some View {
         if let selected = openSelection(for: round) {
-            VStack(alignment: .leading, spacing: CYSpacing.s1_5) {
+            VStack(alignment: .leading, spacing: 0) {
                 PP5PredictRoundCard(round: round, unconfirmed: false, showsFoot: false)
                 pickBlock(selected)
             }
-            .padding(.vertical, CYSpacing.xxs)
+            .merchantMPCard()
             .accessibilityIdentifier("merchant.prediction.round.\(round.id)")
         } else {
             Button {
@@ -328,7 +344,7 @@ extension MerchantPredictionReading {
                 }
             } label: {
                 PP5PredictRoundCard(round: round, unconfirmed: unconfirmedRoundID == round.id)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .merchantMPCard()
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("merchant.prediction.round.\(round.id)")
         }
@@ -357,23 +373,23 @@ extension MerchantPredictionReading {
     @ViewBuilder private func pickBlock(_ selected: MerchantPredictionInboxModel.Selection) -> some View {
         if let settlement, settlement.permitsSettlement, settlementUnconfirmed || unconfirmedRoundID == selected.round.id {
             // pp5 (index.wxml:37-44): no options and no 公布 once the result is unknown — only 核对结果.
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                Text("merchant.predict.unconfirmed.hint")
-                    .cyText(.body, weight: .semibold)
-                    .foregroundStyle(CYColor.dangerText)
+            // vf 12-11: .pdm-pick-hint (22 rpx text-secondary over a 1 rpx border-subtle rule) + the .pdm-foot link.
+            VStack(alignment: .leading, spacing: MerchantMP.rpx(24)) {
+                pickHint(Text("merchant.predict.unconfirmed.hint"))
                 Button {
                     settlementUnconfirmed = false
                     Task { await model.load() }
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
                         Text("merchant.predict.unconfirmed.foot")
-                            .cyText(.meta)
-                            .foregroundStyle(CYColor.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Text("merchant.predict.recheck")
-                            .cyText(.meta, weight: .semibold)
-                            .foregroundStyle(CYColor.brand)
+                        HStack(spacing: MerchantMP.rpx(8)) {
+                            Text("merchant.predict.recheck")
+                            Image(systemName: "chevron.right").accessibilityHidden(true)
+                        }
                     }
+                    .cyText(.caption, weight: .regular)
+                    .foregroundStyle(MerchantMP.Palette.text3)
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
                 }
@@ -382,10 +398,9 @@ extension MerchantPredictionReading {
                 .accessibilityIdentifier("merchant.prediction.recheck")
             }
         } else if let settlement, settlement.permitsSettlement {
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                Text("merchant.predict.pickHint")
-                    .cyText(.meta, weight: .semibold)
-                    .foregroundStyle(CYColor.textSecondary)
+            // vf 12-11: 选出正确答案 hint, bordered .pdm-opt rows 16 rpx apart, then 先不给 / 就是这个 32 rpx below.
+            VStack(alignment: .leading, spacing: MerchantMP.rpx(16)) {
+                pickHint(Text("merchant.predict.pickHint"))
                 ForEach(selected.round.options) { option in
                     optionButton(option)
                 }
@@ -401,12 +416,13 @@ extension MerchantPredictionReading {
                                 showsSettlementConfirm = true
                             }
                         })
+                    .padding(.top, MerchantMP.rpx(16))
                 }
                 if settlementPublishing { ProgressView() }
                 if let settlementFailure {
                     Text(LocalizedStringKey(settlementFailure.key))
-                        .cyText(.body)
-                        .foregroundStyle(CYColor.dangerText)
+                        .cyText(.meta)
+                        .foregroundStyle(MerchantMP.Palette.danger)
                         .accessibilityIdentifier("merchant.prediction.settlementFailure")
                 }
                 if let settlementWinners {
@@ -417,9 +433,17 @@ extension MerchantPredictionReading {
         } else {
             // Settlement write stays gated (no permitted MerchantMarketingService): the options are read-only and
             // 先不给 folds the card again.
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            VStack(alignment: .leading, spacing: MerchantMP.rpx(16)) {
+                pickHint(Text("merchant.predict.pickHint"))
                 ForEach(selected.round.options) { option in
                     LabeledContent { Text(verbatim: option.label) } label: { Text(verbatim: option.key) }
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(MerchantMP.Palette.text2)
+                        .padding(MerchantMP.rpx(24))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: MerchantMP.Metric.innerRadius, style: .continuous)
+                                .strokeBorder(MerchantMP.Palette.border, lineWidth: MerchantMP.rpx(2))
+                        }
                         .accessibilityIdentifier("merchant.prediction.review.option.\(option.key)")
                 }
                 Button { collapse(selected) } label: {
@@ -431,25 +455,44 @@ extension MerchantPredictionReading {
         }
     }
 
+    /// MP `.pdm-pick-hint`: 24 rpx below the card body, a 1 rpx border-subtle rule, 24 rpx, then 22 rpx text-secondary.
+    private func pickHint(_ text: Text) -> some View {
+        VStack(alignment: .leading, spacing: MerchantMP.rpx(24)) {
+            MerchantMPDivider()
+            text
+                .cyText(.caption, weight: .regular)
+                .foregroundStyle(MerchantMP.Palette.text3)
+        }
+        .padding(.top, MerchantMP.rpx(24))
+    }
+
     private func optionButton(_ option: MerchantPredictionInboxRound.Option) -> some View {
-        Button {
+        let isOn = settlementChoice == option.key
+        return Button {
             guard !settlementPublishing, settlementWinners == nil else { return }
             settlementChoice = option.key
             settlementFailure = nil
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+            // vf 12-11 (.pdm-opt / .is-on): 24 rpx padding, 2 rpx border-subtle ring and 24 rpx radius; picked =
+            // the ring turns text-title, the label goes 600 and a check sits on the right (the fill never changes).
+            HStack(alignment: .center, spacing: MerchantMP.rpx(16)) {
                 Text(verbatim: option.label.isEmpty ? option.key : option.label)
-                    .cyText(.body)
-                    .foregroundStyle(CYColor.textPrimary)
+                    .cyText(.bodyCompact, weight: isOn ? .semibold : .regular)
+                    .foregroundStyle(isOn ? MerchantMP.Palette.text : MerchantMP.Palette.text2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if settlementChoice == option.key {
+                if isOn {
                     Image(systemName: "checkmark")
-                        .cyText(.body, weight: .semibold)
-                        .foregroundStyle(CYColor.brand)
+                        .cyText(.bodyCompact, weight: .semibold)
+                        .foregroundStyle(MerchantMP.Palette.text)
                         .accessibilityHidden(true)
                 }
             }
+            .padding(MerchantMP.rpx(24))
             .frame(minHeight: CYSpacing.minTouchTarget)
+            .overlay {
+                RoundedRectangle(cornerRadius: MerchantMP.Metric.innerRadius, style: .continuous)
+                    .strokeBorder(isOn ? MerchantMP.Palette.text : MerchantMP.Palette.border, lineWidth: MerchantMP.rpx(2))
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

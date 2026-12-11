@@ -480,6 +480,10 @@ import SwiftUI
     private var teamSignedOut: Bool { reader.isConfigured && !reader.isOfflineExample && reader.scope == nil }
     private var isRedemptionLedger: Bool { if case .redemptions = query { return true }; return false }
     private var isReviews: Bool { if case .reviews = query { return true }; return false }
+    /// vf 12-11: the vf-merchant pages hosted here (order / batch detail, aftercare list + detail, reviews).
+    private var usesMPCanvas: Bool {
+        switch query { case .redemption, .batch, .aftercare, .refund, .reviews: return true; default: return false }
+    }
     /// fix/r3-merchant-coop-a: page-specific full-page sign-in / denied / not-found / load-failed states.
     private var pageGate: MerchantBusinessPageGate? {
         MerchantBusinessPageGate.resolve(query: query, failureKey: model.aftercareLoadFailureKey ?? state.failureKey,
@@ -555,6 +559,7 @@ import SwiftUI
                     }
                 }
                 summary(snapshot.document)
+                reviewFilters
                 if let recovery = MerchantCustomerEmptyRecovery(document: snapshot.document) {
                     let draftMatches = recovery.matchesDraft(keyword: keyword, segment: segment, sourceType: sourceType,
                                                              tagID: tagID, sourceStart: sourceStart, sourceEnd: sourceEnd)
@@ -639,6 +644,27 @@ import SwiftUI
                         // pp6: verify-records has ONE 今天 block (index.wxml:20-47). The append list already reads it through
                         // the scoped reader, so the environment-driven copy inside the sections is switched off here.
                         .environment(\.merchantDeskTodayArrivals, nil)
+                } else if case .redemption = query {
+                    // vf 12-11 (ledger/order-detail/index.wxml): the detail draws its own hero card and 结算进度 group
+                    // (PP5LedgerRedemptionDetail), with no section heading around them.
+                    ForEach(snapshot.document.sections) { section in
+                        ForEach(visibleRows(section, in: snapshot.document)) { row in
+                            rowView(row, access: snapshot.access)
+                        }
+                    }
+                } else if isReviews {
+                    // vf 12-11 (reviews/index.wxml:131 `.review-card`): one white card per review, no list heading.
+                    ForEach(snapshot.document.sections) { section in
+                        ForEach(visibleRows(section, in: snapshot.document)) { row in
+                            Section {
+                                rowView(row, access: snapshot.access)
+                                    .listRowInsets(EdgeInsets(top: MerchantMP.rpx(28), leading: MerchantMP.rpx(28),
+                                                              bottom: MerchantMP.rpx(28), trailing: MerchantMP.rpx(28)))
+                                    .listRowSeparator(.hidden)
+                                    .merchantMPListRow()
+                            }
+                        }
+                    }
                 } else {
                     ForEach(snapshot.document.sections) { section in
                         let rows = visibleRows(section, in: snapshot.document)
@@ -663,29 +689,37 @@ import SwiftUI
                 }
                 pageActions(snapshot)
                 if reviewSource == nil, case .reviews = query, let pages = model.reviewLoadedPages, pages.hasMore {
+                    // vf 12-11 (.review-load-more): centred 22 rpx primary text, 32 rpx vertical padding, on the canvas.
                     Button("merchant.business.reviews.loadMore") { Task { await model.loadMoreReviews() } }
+                        .cyText(.caption).foregroundStyle(MerchantMP.Palette.text)
+                        .frame(maxWidth: .infinity, minHeight: MerchantMP.Metric.buttonHeight)
+                        .listRowBackground(Color.clear)
                         .disabled(state.isBusy).accessibilityIdentifier("merchant.business.reviews.loadMore")
                 }
                 else if reviewSource == nil, case .reviews = query, let pages = model.reviewLoadedPages,
                         MerchantReviewListEndPort.showsEnd(hasMore: pages.hasMore, loadedCount: pages.rows.count) {
-                    Text("merchant.business.reviews.listEnd").font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity).accessibilityIdentifier("merchant.business.reviews.listEnd")
+                    Text("merchant.business.reviews.listEnd").cyText(.caption).foregroundStyle(MerchantMP.Palette.text2)
+                        .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                        .accessibilityIdentifier("merchant.business.reviews.listEnd")
                 }
                 if isAftercare {
                     // MC7-16-3 / MC7-16-4 (aftercare/index.wxml:72-73): reaching the end loads the next page with a
                     // 正在加载更多… row; with no more pages the list ends on 已经到底了.
                     if snapshot.document.hasMore {
+                        // vf 12-11 (.acl-more): 22 rpx secondary, centred on the canvas.
                         HStack(spacing: CYSpacing.sm) {
                             ProgressView()
-                            Text("merchant.list.loadingMore").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            Text("merchant.list.loadingMore").cyText(.caption).foregroundStyle(MerchantMP.Palette.text2)
                         }
                         .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                         .accessibilityElement(children: .combine)
+                        .listRowBackground(Color.clear)
                         .onAppear { if !state.isBusy { Task { await model.loadMoreAftercare() } } }
                         .accessibilityIdentifier("merchant.business.aftercare.loadMore")
                     } else if !snapshot.document.rows.isEmpty {
-                        Text("merchant.list.end").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                        Text("merchant.list.end").cyText(.caption).foregroundStyle(MerchantMP.Palette.text2)
                             .frame(maxWidth: .infinity)
+                            .listRowBackground(Color.clear)
                             .accessibilityIdentifier("merchant.business.aftercare.listEnd")
                     }
                 } else if reviewSource == nil, query != .verificationRecords, (model.reviewLoadedPages?.page ?? 1) == 1, snapshot.document.hasMore || query.page > 1 {
@@ -707,6 +741,11 @@ import SwiftUI
             if reviewSource != nil, let snapshot = state.snapshot, !sourcePageMatches(snapshot) {
                 Text("merchant.business.stale").accessibilityIdentifier("merchant.business.reviews.sourcePageStale")
             }
+        }
+        .background {
+            // vf 12-11: the ledger order / batch detail, refund aftercare and reviews pages sit on the MP flat
+            // --cy-color-bg-page canvas (merchant-light.wxss), not the system grouped grey.
+            if usesMPCanvas { MerchantMP.Palette.page.ignoresSafeArea() }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -1107,14 +1146,36 @@ import SwiftUI
         }
         if case .aftercare(let bucket, _) = query {
             // pp4 12-10 (aftercare/index.wxml:9-13): 待回应 · 处理中 · 已完成 stay mounted above the state chain.
+            // vf 12-11 (aftercare/index.wxml:11 `cy-tabs variant="chip"`, tabs/index.wxss .cy-tabs--chip): separate pills,
+            // 14 rpx × 28 rpx padding, 16 rpx apart, 24 rpx text; idle = white + primary text, active = black + white (500).
             Section {
-                CYSegmented(MerchantAftercareBucket.allCases.map { CYSegment($0, LocalizedStringKey("merchant.business.bucket." + String($0.rawValue))) },
-                            selection: Binding(get: { bucket }, set: { option in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: MerchantMP.rpx(16)) {
+                        ForEach(MerchantAftercareBucket.allCases, id: \.self) { option in
+                            let selected = bucket == option
+                            Button {
                                 guard bucket != option else { return }
                                 query = .aftercare(option, page: 1); Task { await reload() }
-                            }))
-                .listRowInsets(EdgeInsets(top: 0, leading: CYDS.Space.x4, bottom: 0, trailing: CYDS.Space.x4))
+                            } label: {
+                                Text(LocalizedStringKey("merchant.business.bucket." + String(option.rawValue)))
+                                    .cyText(.meta, weight: selected ? .medium : .regular)
+                                    .foregroundStyle(selected ? MerchantMP.Palette.onPrimary : MerchantMP.Palette.text)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, MerchantMP.rpx(28))
+                                    .padding(.vertical, MerchantMP.rpx(14))
+                                    .background(selected ? MerchantMP.Palette.primary : MerchantMP.Palette.surface, in: Capsule())
+                                    .frame(minHeight: MerchantMP.Metric.buttonHeight)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }
+                    .padding(.horizontal, MerchantMP.Metric.pageX)
+                }
+                .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
                 .accessibilityIdentifier("merchant.business.bucket")
             }
             // Source: the search lives inside the ready list only (no search over an empty or failed bucket).
@@ -1136,46 +1197,6 @@ import SwiftUI
                         .accessibilityIdentifier("merchant.business.aftercare.clearSearch")
                 }
             }
-            }
-        }
-        if reviewSource == nil, case .reviews = query {
-            Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: CYDS.Space.x2) {
-                        ForEach(MerchantReviewFilter.allCases, id: \.self) { filter in
-                            let selected = model.listFilters.review == filter
-                            Button {
-                                model.listFilters.review = filter
-                            } label: {
-                                Text(verbatim: reviewFilterLabel(filter))
-                                    .cyText(.meta, weight: selected ? .semibold : .regular)
-                                    .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
-                                    .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .padding(.horizontal, CYDS.Space.x3)
-                                    .padding(.vertical, CYDS.Space.x2)
-                                    .background(selected ? CYDS.Tone.accent : CYDS.Tone.card, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(selected ? Color.clear : CYDS.Tone.hairline, lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
-                    }
-                    .padding(.horizontal, CYDS.Space.x4)
-                    .padding(.vertical, 2)
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("merchant.business.reviews.filter")
-                    .onChange(of: model.listFilters.review) { _, selected in
-                        // 全部 stays the loaded `.reviews` page. Other tabs reload through MerchantReviewManageRead.
-                        guard selected != .all, case .reviews(let page) = query else { return }
-                        Task { await model.load(.reviews(page: page)) }
-                    }
-                if model.listFilters.review != .all {
-                    Button("merchant.business.reviews.clearFilter") { model.listFilters.review = .all }
-                        .accessibilityIdentifier("merchant.business.reviews.clearFilter")
-                }
             }
         }
         if case .redemptions(let filter, _) = query {
@@ -1206,6 +1227,52 @@ import SwiftUI
             .accessibilityIdentifier("merchant.business.redemptions.filter")
         }
     }
+    /// vf 12-11 (reviews/index.wxml:79-93): the review segments sit under the 口碑 header and metric cards, above the
+    /// review cards, and only once the list is ready (MP `pageState === 'ready'`).
+    @ViewBuilder private var reviewFilters: some View {
+        if reviewSource == nil, case .reviews = query {
+            Section {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: MerchantMP.rpx(16)) {
+                        ForEach(MerchantReviewFilter.allCases, id: \.self) { filter in
+                            let selected = model.listFilters.review == filter
+                            Button {
+                                model.listFilters.review = filter
+                            } label: {
+                                // vf 12-11 (.review-segment): 64 rpx pill, 28 rpx side padding, 24 rpx 600 text;
+                                // idle = surface + 1 rpx subtle border + secondary text, active = primary fill + inverse text.
+                                Text(verbatim: reviewFilterLabel(filter))
+                                    .cyText(.meta, weight: .semibold)
+                                    .foregroundStyle(selected ? MerchantMP.Palette.onPrimary : MerchantMP.Palette.text2)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, MerchantMP.rpx(28))
+                                    .frame(minHeight: MerchantMP.rpx(64))
+                                    .background(selected ? MerchantMP.Palette.primary : MerchantMP.Palette.surface, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(selected ? MerchantMP.Palette.primary : MerchantMP.Palette.border, lineWidth: 0.5))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .padding(.vertical, 2)
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .accessibilityIdentifier("merchant.business.reviews.filter")
+                    .onChange(of: model.listFilters.review) { _, selected in
+                        // 全部 stays the loaded `.reviews` page. Other tabs reload through MerchantReviewManageRead.
+                        guard selected != .all, case .reviews(let page) = query else { return }
+                        Task { await model.load(.reviews(page: page)) }
+                    }
+                if model.listFilters.review != .all {
+                    Button("merchant.business.reviews.clearFilter") { model.listFilters.review = .all }
+                        .accessibilityIdentifier("merchant.business.reviews.clearFilter")
+                }
+            }
+        }
+    }
     private func reviewFilterLabel(_ filter: MerchantReviewFilter) -> String {
         // pq-merchant 12-10: 平台复审中 reuses the catalog's existing 平台复审中 chip key.
         let titleKey = filter == .platform ? "merchant.review.underPlatformReview" : "merchant.business.reviews.filter." + filter.rawValue
@@ -1225,6 +1292,27 @@ import SwiftUI
         if case .customers = document.query {
             // pp4 12-10: the customer hero line renders above the filters (see `filters`); MP shows no summary card here.
             EmptyView()
+        } else if case .reviews = document.query, let presentation = MerchantReviewSummaryPresentation(document: document) {
+            // vf 12-11 (reviews/index.wxml:36-77): 口碑 title + rating line on the page canvas, then the 2×2 white metric
+            // cards; no "summary" heading. Any other server summary field keeps its row below.
+            Section {
+                MerchantReviewSummaryHeader(presentation: presentation)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+            let extraKeys = summaryKeys(for: document.query).filter { document.summary[$0] != nil }
+            if !extraKeys.isEmpty {
+                Section {
+                    ForEach(extraKeys, id: \.self) { key in
+                        if let value = document.summary[key] {
+                            MerchantBusinessField(key: key, value: value, money: MerchantBusinessDocument.overviewMoneyKeys.contains(key) || ["pendingAmount", "arrivedAmount"].contains(key))
+                                .accessibilityIdentifier("merchant.business.summary." + key)
+                                .merchantMPListRow()
+                        }
+                    }
+                }
+            }
         } else if !document.summary.isEmpty || document.query == .overview || MerchantReviewSummaryPresentation(document: document) != nil {
             Section("merchant.business.summary") {
                 if case .redemptions = document.query,

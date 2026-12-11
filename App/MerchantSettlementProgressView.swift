@@ -72,45 +72,65 @@ import UIKit
                 }
             }
             if parts != .voucher, !progress.steps.isEmpty {
-                Text("merchant.settlementProgress.title").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(progress.steps) { step in
-                    HStack(alignment: .top, spacing: CYSpacing.s2_5) {
-                        Image(systemName: symbol(step.state))
-                            .foregroundStyle(step.state == .done ? CYColor.successText : CYColor.textSecondary)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                            Text(LocalizedStringKey("merchant.settlementProgress.step." + step.id))
-                                .cyText(.body)
-                                .foregroundStyle(CYColor.textPrimary)
-                            Text(LocalizedStringKey("merchant.settlementProgress.stepState." + step.state.rawValue))
-                                .cyText(.meta)
-                                .foregroundStyle(CYColor.textSecondary)
-                            if let time = step.timestamp {
-                                MerchantSettlementTimestampText(raw: time)
-                                    .cyText(.meta)
-                                    .monospacedDigit()
-                                    .foregroundStyle(CYColor.textSecondary)
+                // vf 12-11 (batch-detail/index.wxml:41-50): with `.steps` the host list puts 打款进度 above the card.
+                if parts == .all {
+                    Text("merchant.settlementProgress.title").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                // vf 12-11 `.fin-tl`: 40 rpx between steps, a 16 rpx dot (done = solid, now = success ring, todo = subtle
+                // ring), a 32 rpx 600 label (todo 500 placeholder) and the real event time; the state is spoken only.
+                VStack(alignment: .leading, spacing: MerchantMP.rpx(40)) {
+                    ForEach(progress.steps) { step in
+                        HStack(alignment: .top, spacing: MerchantMP.rpx(20)) {
+                            stepDot(step.state)
+                                .padding(.top, MerchantMP.rpx(10))
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: MerchantMP.rpx(8)) {
+                                Text(LocalizedStringKey("merchant.settlementProgress.step." + step.id))
+                                    .cyText(.cardTitle, weight: step.state == .pending ? .medium : .semibold)
+                                    .foregroundStyle(step.state == .pending ? MerchantMP.Palette.placeholder : MerchantMP.Palette.text)
+                                if let time = step.timestamp {
+                                    MerchantSettlementTimestampText(raw: time)
+                                        .cyText(.meta)
+                                        .monospacedDigit()
+                                        .foregroundStyle(MerchantMP.Palette.text2)
+                                }
                             }
-                        }
-                    }.fixedSize(horizontal: false, vertical: true)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("merchant.settlementProgress.step." + step.id)
+                            Spacer(minLength: 0)
+                        }.fixedSize(horizontal: false, vertical: true)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityValue(Text(LocalizedStringKey("merchant.settlementProgress.stepState." + step.state.rawValue)))
+                            .accessibilityIdentifier("merchant.settlementProgress.step." + step.id)
+                    }
                 }
             }
             if parts != .steps, let voucher = progress.voucherForCopy {
-                // MC8-08-2 (batch-detail/index.wxml:17): 打款凭证 {payVoucherNo} is visible, with the copy action under it.
-                LabeledContent("merchantR8.batch.voucherLabel") {
-                    Text(verbatim: voucher).cyText(.body).monospacedDigit().textSelection(.enabled)
+                // MC8-08-2 (batch-detail/index.wxml:17): 打款凭证 {payVoucherNo} is visible, with the copy action on it.
+                // vf 12-11 (`.fin-kv.ledger-detail-action`): one 88 rpx key-value row "打款凭证 … {no} · 复制"; tapping copies.
+                VStack(alignment: .leading, spacing: 0) {
+                    Button {
+                        Task { await copyModel.copy(progress, intent: displayedIntent, reader: reader, currentSnapshot: currentSnapshot, write: Self.writeLocally) }
+                    } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: MerchantMP.rpx(16)) {
+                            Text("merchantR8.batch.voucherLabel").foregroundStyle(MerchantMP.Palette.text2)
+                            Spacer(minLength: MerchantMP.rpx(16))
+                            Text(verbatim: voucher).monospacedDigit().foregroundStyle(MerchantMP.Palette.text)
+                            Text("vfMerchant.batch.copySuffix").foregroundStyle(MerchantMP.Palette.text)
+                        }
+                        .cyText(.meta)
+                        .frame(minHeight: MerchantMP.Metric.buttonHeight)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(minHeight: 44)
+                    .accessibilityLabel(Text("merchant.settlementProgress.copyVoucher"))
+                    .accessibilityValue(Text(verbatim: voucher))
+                    .disabled(copyModel.busy || scenePhase != .active)
+                    .accessibilityIdentifier("merchant.settlementProgress.copyVoucher")
+                    if copyModel.busy { ProgressView("merchant.settlementProgress.checking").cyText(.meta) }
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("merchant.settlementProgress.voucher")
-                CYPillButton("merchant.settlementProgress.copyVoucher", style: .secondary, systemImage: "doc.on.doc") {
-                    Task { await copyModel.copy(progress, intent: displayedIntent, reader: reader, currentSnapshot: currentSnapshot, write: Self.writeLocally) }
-                }
-                .frame(minHeight: 44)
-                .disabled(copyModel.busy || scenePhase != .active)
-                .accessibilityIdentifier("merchant.settlementProgress.copyVoucher")
-                if copyModel.busy { ProgressView("merchant.settlementProgress.checking").cyText(.meta) }
             }
             if let key = copyModel.messageKey {
                 Text(LocalizedStringKey(key)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
@@ -134,9 +154,21 @@ import UIKit
     private static func writeLocally(_ text: String) {
         UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
     }
-    private func symbol(_ state: MerchantSettlementProgress.StepState) -> String {
-        switch state { case .done: return "checkmark.circle.fill"; case .current: return "circle.inset.filled"
-        case .pending: return "circle"; case .paused: return "pause.circle" }
+    /// vf 12-11 `.fin-tl__step::before`: done = solid primary text, current = success ring, paused = warning ring,
+    /// pending = subtle ring, all on a white 16 rpx dot with a 3 rpx ring.
+    private func stepDot(_ state: MerchantSettlementProgress.StepState) -> some View {
+        let size = MerchantMP.rpx(16)
+        let ring: Color
+        switch state {
+        case .done: ring = MerchantMP.Palette.text
+        case .current: ring = MerchantMP.Palette.success
+        case .paused: ring = MerchantMP.Palette.warning
+        case .pending: ring = MerchantMP.Palette.border
+        }
+        return Circle()
+            .fill(state == .done ? MerchantMP.Palette.text : MerchantMP.Palette.surface)
+            .overlay(Circle().strokeBorder(ring, lineWidth: MerchantMP.rpx(3)))
+            .frame(width: size, height: size)
     }
 }
 

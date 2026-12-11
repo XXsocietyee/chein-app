@@ -402066,6 +402066,150 @@
         }
       }
     },
+    "vfMerchant.apply.namePlaceholder": {
+      "comment": "Merchant apply step 1: placeholder in the store name field (MP pages/merchant/apply/index.wxml:117)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brand name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "品牌名称"
+          }
+        }
+      }
+    },
+    "vfMerchant.apply.phonePlaceholder": {
+      "comment": "Merchant apply step 1: placeholder in the contact phone field (MP pages/merchant/apply/index.wxml:130)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "11-digit mobile number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "11位手机号"
+          }
+        }
+      }
+    },
+    "vfMerchant.apply.businessTime": {
+      "comment": "Merchant apply step 2: label above the business hours picker row (MP pages/merchant/apply/index.wxml:145)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Business hours"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "经营时间"
+          }
+        }
+      }
+    },
+    "vfMerchant.apply.license": {
+      "comment": "Merchant apply step 3: label beside the business license upload box (MP pages/merchant/apply/index.wxml:166)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Business license"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "营业执照"
+          }
+        }
+      }
+    },
+    "vfMerchant.apply.statusHeader": {
+      "comment": "Merchant apply status mode: section label above the application status card (MP pages/merchant/apply/index.wxml:84)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merchant application"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家入驻申请"
+          }
+        }
+      }
+    },
+    "vfMerchant.apply.realNamePlaceholder": {
+      "comment": "Merchant apply step 4, owner's real name: placeholder in the legal name field (MP pages/merchant/apply/index.wxml:229)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As shown on your ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与身份证一致"
+          }
+        }
+      }
+    },
+    "vfMerchant.apply.idCardPlaceholder": {
+      "comment": "Merchant apply step 4, owner's real name: placeholder in the resident ID number field (MP pages/merchant/apply/index.wxml:236)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "18 characters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "18 位"
+          }
+        }
+      }
+    },
+    "vfMerchant.batch.copySuffix": {
+      "comment": "Ledger batch detail: suffix after the payment voucher number in the 打款凭证 row; tapping the row copies the number (MP pages/merchant/ledger/batch-detail/index.wxml:17 \"{{payVoucherNo}} · 复制\").",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· Copy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· 复制"
+          }
+        }
+      }
+    },
     "walking.accuracy": {
       "extractionState": "manual",
       "localizations": {
