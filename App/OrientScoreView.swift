@@ -146,21 +146,21 @@ enum OrientScoreReadIssue: Equatable {
     }
 
     var body: some View {
-        // NAT-10 (native-r2): an inset-grouped List; each MP card is a Section.
-        List {
-            // pp10 (12-10): Liquid Dark — the MP `score-card`s are grouped cards with no dividers inside.
-            content
-                .listRowSeparator(.hidden)
-                .listSectionSeparator(.hidden)
+        // vf-member (12-11): MP orient-score/index.wxss .orient-score — a flat column of `score-card`s (gap var(--cy-space-4),
+        // side padding var(--cy-page-x), bottom var(--cy-space-6) + safe area) on the flat page black, not an inset List.
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                content
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .cyLiquidCanvas()
         // N-ORIENT (r10): MP subpackageMember/orient-score is a normal member page (`theme-dark`), not a game stage.
         .cyDomainScreen(.player)
         .cyPlainPlayer()
         .cyPushedChrome(domain: .player)
-        .cyPageTitle("orientScore.title")
+        // vf-member: MP cy-page-title 本局计分 is the large left title under the bare cy-nav-bar.
+        .cyLargePageTitle("orientScore.title")
         .task {
             let reader = model
             settlement.reload = { [weak reader] in await reader?.load() }
@@ -205,11 +205,10 @@ enum OrientScoreReadIssue: Equatable {
                 // pp10 (12-10): MP orient-score/index.wxml ends with two text buttons, 刷新计分 then 选择其他对局
                 // (`canChoose`: this player has more than one round here). It was a toolbar pill; it now sits last.
                 if model.canChooseOther, model.loadedScore != nil {
-                    Section {
-                        Button("orientScore.choose.other") { Task { await model.chooseAnother() } }
-                            .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                            .accessibilityIdentifier("orientScore.chooseOther")
-                    }
+                    // MP `cy-btn variant="text"`: a bare full-width text button.
+                    Button { Task { await model.chooseAnother() } } label: { Text("orientScore.choose.other") }
+                        .buttonStyle(.cy(.text))
+                        .accessibilityIdentifier("orientScore.chooseOther")
                 }
             }
         }
@@ -277,7 +276,7 @@ enum OrientScoreReadIssue: Equatable {
     var body: some View {
         Group {
             totalCard
-            if let settlement { OrientScoreSettlementPendingCard(model: settlement) }
+            if let settlement { OrientScorePendingCardHost(model: settlement) }
             settlementCard
             if !summary.recoveries.isEmpty { recoveriesCard }
             if session != nil, score != nil { boardCard }
@@ -290,28 +289,28 @@ enum OrientScoreReadIssue: Equatable {
             // end of 成绩争议; those cards draw the buttons, the timeline card hosts the sheets, and the write status is
             // reported here. Without a submitter the writes stay hidden, as before.
             if reviewSubmitter != nil, reviewStatusVisible {
-                Section {
+                OrientScoreCard {
                     OrientScoreReviewStatusLine(state: reviewState)
                 }
             }
-            // MP orient-score/index.wxml:97 ends the page with a text button 「刷新计分」.
+            // MP orient-score/index.wxml:97 ends the page with a text button 「刷新计分」 (`cy-btn variant="text"`).
             if let settlement {
-                Section {
-                    Button("orientScore.refresh") { Task { await settlement.reload() } }
-                        .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                        .accessibilityIdentifier("orientScore.refresh")
-                }
+                Button { Task { await settlement.reload() } } label: { Text("orientScore.refresh") }
+                    .buttonStyle(.cy(.text))
+                    .accessibilityIdentifier("orientScore.refresh")
             }
         }
     }
 
     private var totalCard: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 4) {
+        OrientScoreCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 // Round 4: MP head line 「本局计分 · {phase}」 (orient-score wxml:20); no session id (PG-090).
-                Text("orientScore.titlePhase \(summary.phase)").font(.footnote).foregroundStyle(.secondary)
+                // MP .score-title: var(--cy-type-card-title), 600, text-primary.
+                Text("orientScore.titlePhase \(summary.phase)").cyText(.cardTitle, weight: .semibold)
+                // MP .score-total: var(--cy-type-page-title), 700, tabular numbers.
                 Text(verbatim: OrientScoreFormat.withUnit(facts?.totalText ?? summary.total))
-                    .cyText(.dataXL)
+                    .cyText(.pageTitle, weight: .bold, monospacedDigit: true)
                     .contentTransition(reduceMotion ? .opacity : .numericText())
                     .accessibilityLabel(summary.totalAccessibility)
             }
@@ -319,10 +318,10 @@ enum OrientScoreReadIssue: Equatable {
             .accessibilityIdentifier("orientScore.total")
             // MP score card lists each dimension under the total, with no 「得分构成」 heading.
             ForEach(summary.dimensions) { row in
-                LabeledContent {
-                    Text(OrientScoreFormat.withUnit(row.value)).monospacedDigit()
-                } label: {
+                OrientScoreRow {
                     Text(row.label)
+                } value: {
+                    Text(OrientScoreFormat.withUnit(row.value))
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -330,30 +329,30 @@ enum OrientScoreReadIssue: Equatable {
     }
 
     private var settlementCard: some View {
-        Section("orientScore.settlement") {
-            VStack(alignment: .leading, spacing: 4) {
+        OrientScoreCard("orientScore.settlement") {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) { // MP .score-card gap var(--cy-space-3)
                 switch facts?.settlement {
                 case .settled(let total, let points, let xp)?:
-                    Text("orientScore.settled \(OrientScoreFormat.withUnit(total))").font(.body.weight(.medium))
-                    Text("orientScore.rewards \(points) \(xp)").font(.subheadline)
+                    Text("orientScore.settled \(OrientScoreFormat.withUnit(total))").cyText(.meta)
+                    Text("orientScore.rewards \(points) \(xp)").cyText(.meta)
                     settlementAtLine
                 case .unknown?:
                     // a11y-dt r3: the unknown settlement dash is spoken "Unknown" / "未知".
-                    Text(verbatim: OrientScorePage.unknownDisplay).font(.body.weight(.medium))
+                    Text(verbatim: OrientScorePage.unknownDisplay).cyText(.meta)
                         .accessibilityLabel(Text("growth.unknownValue"))
                 case .absent?:
                     EmptyView()
                 case nil:
                     if let settlement = summary.settlement {
-                        Text("orientScore.settled \(OrientScoreFormat.withUnit(settlement.total))").font(.body.weight(.medium))
-                        Text("orientScore.rewards \(String(settlement.points)) \(String(settlement.xp))").font(.subheadline)
+                        Text("orientScore.settled \(OrientScoreFormat.withUnit(settlement.total))").cyText(.meta)
+                        Text("orientScore.rewards \(String(settlement.points)) \(String(settlement.xp))").cyText(.meta)
                         settlementAtLine
                     }
                 }
                 if case .settled? = facts?.settlement {
                     EmptyView()
                 } else if let notice = summary.settlementNotice {
-                    Text(notice).font(.footnote).foregroundStyle(.secondary)
+                    Text(notice).cyText(.meta).foregroundStyle(CYDS.Tone.text2) // MP .score-muted
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let settlement { OrientScoreSettlementActions(model: settlement) }
@@ -366,8 +365,8 @@ enum OrientScoreReadIssue: Equatable {
     @ViewBuilder private var settlementAtLine: some View {
         if let when = settlementAtText {
             Text(verbatim: when)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .cyText(.meta) // MP .score-muted: var(--cy-type-label), text-secondary
+                .foregroundStyle(CYDS.Tone.text2)
                 .accessibilityIdentifier("orientScore.settlement.at")
         }
     }
@@ -395,16 +394,14 @@ enum OrientScoreReadIssue: Equatable {
 
     /// MP `score.recoveries`: 历史操作人工核对. Shown only when the server sent rows.
     private var recoveriesCard: some View {
-        Section("orientScore.recoveries.title") {
+        OrientScoreCard("orientScore.recoveries.title") {
             ForEach(summary.recoveries) { row in
-                VStack(alignment: .leading, spacing: 2) {
+                OrientScoreEntry {
                     (Text(LocalizedStringKey(recoveryKind(row.kind)))
                         + Text(verbatim: " · ")
                         + Text(LocalizedStringKey(row.status == 0 ? "orientScore.recoveries.pending" : "orientScore.recoveries.noted")))
                     if !row.note.isEmpty {
                         Text("orientScore.recoveries.note \(row.note)")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -426,35 +423,35 @@ enum OrientScoreReadIssue: Equatable {
     /// MP orient-score wxml 本场榜单: the rows paint on this card. ROUTE rows say 已到结局 / 未到结局;
     /// the 本人名次 line always uses the point score.
     private var boardCard: some View {
-        Section("orientScore.board.title") {
+        OrientScoreCard("orientScore.board.title") {
             Button { Task { await loadBoard() } } label: {
                 Text(LocalizedStringKey(boardLoading ? "orientScore.board.loading" : "orientScore.board.open"))
             }
+            .buttonStyle(.cy(.secondary)) // MP `cy-btn variant="secondary"` 看本场榜单
             .disabled(boardLoading)
             .accessibilityIdentifier("orientScore.board.open")
             if boardFailed {
-                Text("orientScore.board.failed").font(.footnote).foregroundStyle(CYColor.dangerText)
+                // MP plain `<text>`: page size, text-primary.
+                Text("orientScore.board.failed")
                     .accessibilityIdentifier("orientScore.board.failed")
             }
             if let board {
                 if board.list.isEmpty {
                     Text("orientScore.board.empty")
-                        .foregroundStyle(.secondary)
                         .accessibilityIdentifier("orientScore.board.empty")
                 }
                 ForEach(board.list, id: \.rowKey) { row in
-                    LabeledContent {
-                        Text(verbatim: boardRowValue(row, mode: board.mode)).monospacedDigit()
-                    } label: {
+                    OrientScoreRow {
                         Text(verbatim: "\(row.rank) · ")
                             + (row.mine ? Text("orientScore.board.mine") : Text("orientScore.board.player"))
+                    } value: {
+                        Text(verbatim: boardRowValue(row, mode: board.mode))
                     }
                     .accessibilityElement(children: .combine)
                 }
                 if let me = board.me {
                     Text("orientScore.page.boardMe \(String(me.rank)) \(OrientScoreFormat.withUnit(OrientScoreFormat.centi(me.scoreCenti))) \(boardElapsed(me.elapsedMs))",
                          tableName: "OrphanMounts")
-                        .font(.footnote).foregroundStyle(.secondary)
                         .accessibilityIdentifier("orientScore.board.me")
                 }
             }
@@ -508,24 +505,29 @@ enum OrientScoreReadIssue: Equatable {
     }
 
     private var timelineSection: some View {
-        Section("orientScore.timeline") {
+        OrientScoreCard("orientScore.timeline") {
             if summary.timeline.isEmpty {
-                ContentUnavailableView("orientScore.timeline.empty", systemImage: "clock")
+                // MP `cy-empty size="sm"` 还没有计分记录: centred semibold body line, no art.
+                Text("orientScore.timeline.empty")
+                    .cyText(.body, weight: .semibold)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, CYDS.Space.x6)
             }
             ForEach(summary.timeline) { row in
-                VStack(alignment: .leading, spacing: 2) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        LabeledContent {
-                            Text(OrientScoreFormat.withUnit(row.delta)).monospacedDigit()
-                        } label: {
+                OrientScoreEntry {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        OrientScoreRow {
                             Text(row.dimension)
+                        } value: {
+                            Text(OrientScoreFormat.withUnit(row.delta))
                         }
-                        Text("orientScore.running \(OrientScoreFormat.withUnit(runningText(row)))").font(.footnote).foregroundStyle(.secondary)
+                        Text("orientScore.running \(OrientScoreFormat.withUnit(runningText(row)))")
                         // MP wxml: reason · at, including when one side is blank.
-                        Text(verbatim: "\(row.reason) · \(timelineWhen(row))").font(.footnote).foregroundStyle(.secondary)
+                        Text(verbatim: "\(row.reason) · \(timelineWhen(row))").foregroundStyle(CYDS.Tone.text2)
                         // Round 4: MP shows 已撤销 (orient-score wxml:72), never the reversed entry id (PG-090).
                         if row.reversesEntryID != nil {
-                            Text("orientScore.reversed").font(.footnote).foregroundStyle(.secondary)
+                            Text("orientScore.reversed").foregroundStyle(CYDS.Tone.text2)
                         }
                     }
                     .accessibilityElement(children: .ignore)
@@ -542,7 +544,7 @@ enum OrientScoreReadIssue: Equatable {
             // MP orient-score/index.wxml:76: 申诉漏记任务 closes the 计分时间线 card (only when appeal writes are offered).
             if reviewSubmitter != nil {
                 Button { requestedForm = .appeal } label: {
-                    Text("orientScore.review.appealMissing").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                    Text("orientScore.review.appealMissing")
                 }
                 .buttonStyle(.cy(.secondary))
                 .disabled(appealWritesLocked)
@@ -580,21 +582,21 @@ enum OrientScoreReadIssue: Equatable {
 
     private func reviewsCard(title: LocalizedStringKey, emptyText: LocalizedStringKey, rows: [OrientScoreReviewRow],
                              deadline: String? = nil, offersDispute: Bool = false) -> some View {
-        Section {
+        OrientScoreCard(title) {
             if let deadline, !deadline.isEmpty {
                 Text("orientScore.disputeDeadline \(LocaleDisplay.civil(deadline, locale: locale))")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .foregroundStyle(CYDS.Tone.text2) // MP .score-muted
                     .accessibilityIdentifier("orientScore.disputes.deadline")
             }
             if rows.isEmpty {
-                Text(emptyText).foregroundStyle(.secondary)
+                Text(emptyText).foregroundStyle(CYDS.Tone.text2) // MP .score-muted
             }
             ForEach(rows) { row in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.statusText).font(.body.weight(.medium))
-                    Text(row.reason).font(.subheadline).foregroundStyle(.secondary)
+                OrientScoreEntry {
+                    Text(row.statusText)
+                    Text(row.reason)
                     if let note = row.note {
-                        Text("orientScore.resolution \(note)").font(.footnote).foregroundStyle(.secondary)
+                        Text("orientScore.resolution \(note)").foregroundStyle(CYDS.Tone.text2)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -602,14 +604,105 @@ enum OrientScoreReadIssue: Equatable {
             // MP orient-score/index.wxml:91: 提出成绩争议 closes the 成绩争议 card (`score.canDispute`).
             if offersDispute {
                 Button { requestedForm = .dispute } label: {
-                    Text("orientScore.review.disputeEntry").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                    Text("orientScore.review.disputeEntry")
                 }
                 .buttonStyle(.cy(.secondary))
                 .disabled(appealWritesLocked)
                 .accessibilityIdentifier("orientScore.review.dispute")
             }
-        } header: {
-            Text(title)
+        }
+    }
+}
+
+// MARK: - MP score-card pieces (vf-member 12-11)
+
+/// MP orient-score/index.wxss `.score-card`: `--cy-color-bg-surface` fill, 32rpx padding, `--cy-radius-md` (24rpx)
+/// corners, a column with gap var(--cy-space-3). `.score-title` (card title, 600) heads it when given. Plain text inside
+/// takes the 24rpx page size, text-primary, line-height 1.6.
+@available(macOS 14.0, *)
+struct OrientScoreCard<Content: View>: View {
+    private let title: LocalizedStringKey?
+    private let content: Content
+
+    init(_ title: LocalizedStringKey? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            if let title {
+                Text(title)
+                    .cyText(.cardTitle, weight: .semibold)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            content
+        }
+        .cyText(.meta)
+        .foregroundStyle(CYDS.Tone.text)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x4)
+        // MP tokens.wxss:1400 .theme-dark --cy-color-bg-surface rgb(10,10,11) (no CYDS tone carries it).
+        .background(MemberVF.rgba(10, 10, 11), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+    }
+}
+
+/// MP `.score-row`: label and value on one line, space-between, gap var(--cy-space-3), tabular numbers.
+@available(macOS 14.0, *)
+struct OrientScoreRow<Label: View, Value: View>: View {
+    private let label: Label
+    private let value: Value
+
+    init(@ViewBuilder label: () -> Label, @ViewBuilder value: () -> Value) {
+        self.label = label()
+        self.value = value()
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
+            label.fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            value.monospacedDigit()
+        }
+    }
+}
+
+/// MP `.score-entry`: a column with gap var(--cy-space-2), padding-top var(--cy-space-3) under a 1rpx
+/// `--cy-color-border-subtle` top rule.
+@available(macOS 14.0, *)
+struct OrientScoreEntry<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, CYDS.Space.x3)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(CYDS.Tone.hairline)
+                .frame(height: MemberVF.rpx(1))
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The MP pending card (`notice || pending`, index.wxml:25-30) as a score-card; nothing when there is nothing pending.
+@available(macOS 14.0, *)
+@MainActor struct OrientScorePendingCardHost: View {
+    @ObservedObject var model: OrientScoreSettlementModel
+
+    var body: some View {
+        if model.noticeKey != nil || model.pendingKind != nil || model.needsManualReview || model.journalUnreadable {
+            OrientScoreCard {
+                OrientScoreSettlementPendingCard(model: model)
+            }
         }
     }
 }
@@ -630,14 +723,15 @@ enum OrientScoreReadIssue: Equatable {
     }
 
     var body: some View {
-        Section("orientScore.choose.title") {
+        OrientScoreCard("orientScore.choose.title") {
             ForEach(rounds, id: \.sessionID) { round in
+                OrientScoreEntry {
                 rowLayout {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(phaseKey(round.phase))
                         if let started = round.startedAt {
                             Text(verbatim: OrientScoreClock.display(epochMilliseconds: started, locale: locale))
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .foregroundStyle(CYDS.Tone.text2) // MP .score-muted
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -645,6 +739,7 @@ enum OrientScoreReadIssue: Equatable {
                     Button("orientScore.choose.view") { onChoose(round.sessionID) }
                         .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("orientScore.choose.\(round.sessionID)")
+                }
                 }
             }
         }
