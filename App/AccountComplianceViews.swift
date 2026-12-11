@@ -340,6 +340,8 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 }
             }
             .listRowBackground(CYDS.Tone.card)
+            // vf 12-11 scene-settings-deregister `.deregister-card`: one card, no row hairlines (spacing only).
+            .listRowSeparator(destination == .cancellation ? .hidden : .automatic)
         }
         .scrollContentBackground(.hidden)
         .cyLiquidCanvas()
@@ -607,10 +609,26 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                         eligibleSceneLead
                         if document != nil {
                             // Source content stays exact; availability is not release approval.
-                            Toggle("fixr3.deregister.agreeNotice", isOn: $agreement)
-                                .tint(nil)
-                                .disabled(!model.state.localCancellationConsent.allowsNewConsent)
-                                .accessibilityIdentifier("compliance.agreeNotice")
+                            // MP `.deregister-check`: a checkbox + 我已阅读并理解注销后果 (label size, 88rpx row).
+                            Button { agreement.toggle() } label: {
+                                HStack(spacing: CYDS.Space.x2) {
+                                    Image(systemName: agreement ? "checkmark.square.fill" : "square")
+                                        .font(.body.weight(.medium))
+                                        .foregroundStyle(agreement ? CYDS.Tone.text : CYDS.Tone.text2)
+                                        .accessibilityHidden(true)
+                                    Text("fixr3.deregister.agreeNotice")
+                                        .cyText(.label)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!model.state.localCancellationConsent.allowsNewConsent)
+                            .accessibilityAddTraits(.isToggle)
+                            .accessibilityValue(agreement ? Text("fixr9.ap.consent.checked") : Text("fixr9.ap.consent.unchecked"))
+                            .accessibilityIdentifier("compliance.agreeNotice")
                         } else { Text("compliance.legalMissing") }
                         stepPrimary("compliance.precheck") {
                             guard let intent = model.cancellationIntent() else { return }
@@ -636,30 +654,38 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 eligibleSceneLead
                 // MP ELIGIBLE card order: the 短信验证码 row (code + 获取验证码 at its end), then the inline status under it.
                 // Liquid Dark: the 3-dash-3 code cells (std-api CYCodeField) instead of a bare TextField.
-                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                    Text("fixr3.deregister.code").cyText(.label).foregroundStyle(CYDS.Tone.text2)
-                    CYCodeField(code: $code, length: 6)
-                        .accessibilityIdentifier("compliance.code")
-                }
+                // vf 12-11 `.deregister-code-row`: one 88rpx row on action-secondary, radius-md, padding 0 space-3 —
+                // the 短信验证码 input, then the underlined 获取验证码 text at its end.
                 // B-DR-03 (MP deregister-flow sendSms): the code goes to the account's bound phone, read from
                 // `/api/user/info`; there is no number field. Core blocks a second send for 60 seconds.
                 // The button reads 发送中… / 重新发送 / 获取验证码, and stays greyed out for 60 s with no countdown.
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Button {
-                        guard let intent = model.cancellationIntent() else { return }
-                        Task { await model.sendBoundSMSOnContract(intent: intent) }
-                    } label: { smsSendLabel }
-                    .buttonStyle(.cy(.link))
-                    .disabled(model.state.busy || !model.state.localCancellationConsent.allowsNewConsent || model.smsResendLocked(at: context.date))
-                    .accessibilityIdentifier("compliance.sendSMS")
+                HStack(spacing: 0) {
+                    TextField("fixr3.deregister.code", text: $code)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .keyboardType(.numberPad)
+                        .textContentType(.oneTimeCode)
+                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch)
+                        .accessibilityIdentifier("compliance.code")
+                        .onChange(of: code) { _, value in
+                            let digits = String(value.filter(\.isNumber).prefix(6))
+                            if digits != value { code = digits }
+                        }
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        smsSendButton(locked: model.state.busy || !model.state.localCancellationConsent.allowsNewConsent
+                                      || model.smsResendLocked(at: context.date))
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
                 }
+                .padding(.horizontal, CYDS.Space.x3)
+                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                 if model.state.error == DeregistrationBoundPhone.missingMessage {
-                    Text("deregister.sms.bindPhone").font(.subheadline).foregroundStyle(CYColor.dangerText)
+                    Text("deregister.sms.bindPhone").cyText(.label).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("compliance.boundPhoneMissing")
                 } else if let notice = model.state.smsNotice, model.state.smsSent {
-                    Text(verbatim: notice).font(.subheadline).foregroundStyle(CYColor.successText)
+                    Text(verbatim: notice).cyText(.label).foregroundStyle(CYColor.successText)
                         .accessibilityIdentifier("compliance.smsSent")
-                } else if model.state.smsSent { Text("compliance.smsSent").font(.subheadline).foregroundStyle(CYColor.successText) }
+                } else if model.state.smsSent { Text("compliance.smsSent").cyText(.label).foregroundStyle(CYColor.successText) }
                 stepPrimary("compliance.review") {
                     guard model.cancellationIntent() != nil else { return }
                     model.rememberContractCode(code)
@@ -688,6 +714,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                         let displayedVersion = document?.version
                         Task { await model.applyOnContract(recordNoticeConsent: true, expectedConsentVersion: displayedVersion, intent: intent) }
                     }
+                    .buttonStyle(.cy(.destructive))
                     .disabled(!model.state.localCancellationConsent.allowsNewConsent)
                     .accessibilityIdentifier("compliance.confirmApply")
                 }
@@ -701,8 +728,10 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             // MP PENDING card: 注销申请已提交, the cooling-off sentence, the (formatted) time line, then the
             // secondary 撤销注销申请 (its cancel error sits on the card via `cancellationIssue`).
             Section {
-                Text("compliance.pending.submitted").font(.headline).accessibilityIdentifier("compliance.pending.submitted")
-                pendingCoolingOffCopy.accessibilityIdentifier("compliance.pending")
+                // vf 12-11 `.deregister-title` (font-title, 700) → `.deregister-copy` (body, text-body).
+                Text("compliance.pending.submitted").cyText(.sectionTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
+                    .accessibilityIdentifier("compliance.pending.submitted")
+                pendingCoolingOffCopy.cyText(.body).foregroundStyle(CYDS.Tone.text2).accessibilityIdentifier("compliance.pending")
                 if let status = model.state.status {
                     DeregistrationExecuteAfterRow(raw: status.executeAfter, coolingOffEnded: model.coordinator.coolingOffHasPassed(now: Date()))
                 }
@@ -770,16 +799,22 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
     }
     /// ELIGIBLE card lead from scene-settings-deregister/index.wxml. The notice opens as a sheet.
     @ViewBuilder private var eligibleSceneLead: some View {
-        Text(verbatim: locale.pick(
-            "注销后账号无法恢复；公开内容将匿名化，依法需要留存的交易记录将停止用于其他目的。",
-            "After the account is closed it can't be restored. Public content is anonymized. Transaction records kept as required by law will stop being used for other purposes."))
+        // vf 12-11 `.deregister-copy`: body size, --cy-text-body, normal leading.
+        Text("vfo.deregister.eligible.lead")
+            .cyText(.body)
+            .foregroundStyle(CYDS.Tone.text2)
             .fixedSize(horizontal: false, vertical: true)
         if document != nil {
+            // `.deregister-link`: title colour + underline, 88rpx tall (not the blue text link).
             Button { showCancellationNotice = true } label: {
-                Text(verbatim: locale.pick("查看《账号注销须知》", "View the Account Closure Notice"))
+                Text("vfo.deregister.notice.link")
+                    .cyText(.body)
                     .underline()
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.cy(.link))
+            .buttonStyle(.plain)
             .accessibilityIdentifier("compliance.cancellationNotice")
         }
     }
@@ -795,12 +830,30 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
     }
     @ViewBuilder private var smsSendLabel: some View {
         if model.state.busy {
-            Text(verbatim: locale.pick("发送中…", "Sending…"))
+            Text("admission.sending")
         } else if model.state.smsSent {
             Text("fixr3.deregister.resendSMS")
         } else {
             Text("fixr3.deregister.sendSMS")
         }
+    }
+    /// `.deregister-code-send`: underlined label-size text at the end of the code row; dimmed while locked (MP .58).
+    private func smsSendButton(locked: Bool) -> some View {
+        Button {
+            guard let intent = model.cancellationIntent() else { return }
+            Task { await model.sendBoundSMSOnContract(intent: intent) }
+        } label: {
+            smsSendLabel
+                .cyText(.label)
+                .underline()
+                .foregroundStyle(locked ? CYDS.Tone.text3 : CYDS.Tone.text)
+                .padding(.leading, CYDS.Space.x3)
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(locked)
+        .accessibilityIdentifier("compliance.sendSMS")
     }
     /// MP PENDING `cy-btn variant="secondary"` 撤销注销申请. The tier-1 confirm (`MemberDeregistrationCancelConfirmSheet`) follows.
     private var pendingWithdrawButton: some View {
@@ -818,13 +871,20 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
     private func blockedCard(_ blockers: [String], rowIdentifier: String, recheckIdentifier: String,
                              recheckDisabled: Bool = false, recheck: @escaping () -> Void) -> some View {
         Section {
+            // vf 12-11 `.deregister-card--blocked`: centred; danger title (font-title, 700), body-size copy.
             Text("fixr3.deregister.blocked.title")
-                .font(.headline)
+                .cyText(.sectionTitle, weight: .bold)
                 .foregroundStyle(CYColor.dangerText)
+                .frame(maxWidth: .infinity, alignment: .center)
                 .accessibilityAddTraits(.isHeader)
             Text("fixr3.deregister.blocked.lead")
+                .cyText(.body).foregroundStyle(CYDS.Tone.text2)
+                .frame(maxWidth: .infinity, alignment: .center)
             ForEach(Array(blockers.enumerated()), id: \.offset) { _, blocker in
                 Text(verbatim: "· " + blocker)
+                    .cyText(.body).foregroundStyle(CYDS.Tone.text2)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, alignment: .center)
                     .accessibilityIdentifier(rowIdentifier)
             }
             Button(action: recheck) { Text("fixr3.deregister.blocked.recheck") }

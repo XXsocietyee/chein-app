@@ -203,7 +203,8 @@ struct RoamBrowserView: View {
                 results
             } else {
                 VStack(spacing: 0) {
-                    RoamHomeTabPicker(selection: $homeTab).padding(.horizontal).padding(.top, 6)
+                    // MP `.intro-nav`: tabs inset 46rpx (= the ticket inset `--roam-card-inset`).
+                    RoamHomeTabPicker(selection: $homeTab).padding(.horizontal, RoamHomeMetrics.cardInset).padding(.top, 6)
                     if homeTab == .passport {
                         passportView
                     } else {
@@ -221,6 +222,8 @@ struct RoamBrowserView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
+                // MP `.intro` floor: `--roam-home-bg` under both tabs (no glow, no gradient).
+                .background(RoamHomeMetrics.floor.ignoresSafeArea())
             }
         }
         .cySheet(item: $entryCard) { selection in Group {
@@ -384,7 +387,7 @@ struct RoamBrowserView: View {
             if territoryDestination != nil {
                 Button { toolbarRoute = .territory } label: {
                     Label {
-                        Text(verbatim: ChannelCopy.text("城市大富翁", "City Monopoly", locale: locale))
+                        Text("nativeR2.mapHome.cityBoard")
                     } icon: {
                         Image(systemName: "building.2")
                     }
@@ -413,16 +416,18 @@ struct RoamBrowserView: View {
     /// Collapsed sheet line: "Nearby activities N" (em dash while the count is unknown).
     private func peekLine(count: Int?) -> some View {
         HStack(spacing: CYSpacing.sm) {
+            // MP `.entry-peek__head`: 33rpx bold primary.
             Text(entryReader != nil ? "roam.w208.entry.title" : "roam.browse.header")
-                .cyText(.bodyMedium).foregroundStyle(.primary)
+                .cyText(.cardTitle, weight: .bold).foregroundStyle(CYColor.textPrimary)
                 .cyShimmer(active: loading || loadedKey != requestKey)
             Spacer(minLength: 0)
             Group { if let count { Text(count, format: .number) } else { Text(verbatim: "—").accessibilityLabel(Text("roam.peek.countUnknown")) } }
-                .cyText(.bodyMedium, monospacedDigit: true).foregroundStyle(.primary)
-            Image(systemName: "chevron.up").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
+                .cyText(.cardTitle, weight: .bold, monospacedDigit: true).foregroundStyle(CYColor.textPrimary)
+            // MP `.entry-peek__chev`: a small bold chevron in text-secondary.
+            Image(systemName: "chevron.up").cyText(.caption, weight: .bold).foregroundStyle(CYColor.textSecondary).accessibilityHidden(true)
         }
-        // Sweep 00:50: the panel itself is the system material now, so the collapsed line needs no pill of its own.
-        .padding(.horizontal, CYSpacing.lg).frame(maxWidth: .infinity, minHeight: 44)
+        // The panel itself is the surface (MP `.entry-peek` has no pill), so the collapsed line draws none.
+        .padding(.horizontal, RoamHomeMetrics.cardInset).frame(maxWidth: .infinity, minHeight: 44)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("roam.sheet.peek")
     }
@@ -430,7 +435,7 @@ struct RoamBrowserView: View {
         let renderedKey = presentationKey
         let renderedItems = visibleItems
         VStack(spacing: 0) {
-            RoamHomeTabPicker(selection: $homeTab).padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.sm)
+            RoamHomeTabPicker(selection: $homeTab).padding(.horizontal, RoamHomeMetrics.cardInset).padding(.bottom, CYSpacing.sm)
             if homeTab == .passport {
                 passportView
             } else {
@@ -474,10 +479,12 @@ struct RoamBrowserView: View {
     @ViewBuilder private func statusWithStartHeader(_ issue: RoamScreenIssue) -> some View {
         if hasStartHeader {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                // MP `.intro-permission`: margin space-3 (12) × 46rpx inset.
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     startHeader
                     RoamStatusView(issue: issue, onSignIn: onOpenAccount)
-                }.padding()
+                }
+                .padding(.horizontal, RoamHomeMetrics.cardInset).padding(.vertical, CYDS.Space.x3)
             }
         } else {
             RoamStatusView(issue: issue, onSignIn: onOpenAccount)
@@ -540,7 +547,11 @@ struct RoamBrowserView: View {
                 let count = entryReader != nil ? peekCount : (loadedKey == requestKey && !loading && issue == nil ? renderedItems.count : nil)
                 CYMapScaffold(detent: Self.initialDetent, peek: AnyView(peekLine(count: count)), map: {
                     // Keeps its camera state through loading, errors and empty filters; pins follow visibleItems.
-                    if reader.isOfflineExample { CYMapPlaceholder() } else { roamMap(scope: scope, key: renderedKey, items: renderedItems) }
+                    // MP `.intro-stage`: the entry map at 32 % on the #111 floor, faded out at the edges.
+                    Group {
+                        if reader.isOfflineExample { CYMapPlaceholder() } else { roamMap(scope: scope, key: renderedKey, items: renderedItems) }
+                    }
+                    .modifier(RoamIntroStage())
                 }, controls: {
                     // N-ROAM-MAP (r10): title and the ONE overflow menu live in the system navigation bar
                     // (MP pages/roam/index.wxml nav title); nothing is drawn over the map.
@@ -571,8 +582,8 @@ struct RoamBrowserView: View {
                         }
                     }
                 }, panel: { mapPanel })
-                // Sweep 00:50: rows use semantic text colours, so the panel is the system material (light / dark like the map).
-                .environment(\.cyMapPanelFollowsAppearance, true)
+                // vf 12-11: the MP home has no system material under its cards; the panel is the solid dark surface.
+                .environment(\.cyMapPanelFollowsAppearance, false)
             } else {
                 resultsList(renderedKey: renderedKey, renderedItems: renderedItems)
             }
@@ -618,7 +629,7 @@ struct RoamBrowserView: View {
             if let snapshot = readSnapshot {
                 Section {
                     LabeledContent("roamRetained.readAt") {
-                        Text(snapshot.readAt, format: .dateTime.year().month().day().hour().minute())
+                        Text(verbatim: LocaleDisplay.dayTime(snapshot.readAt, locale: locale))
                             .fixedSize(horizontal: false, vertical: true)
                     }.accessibilityIdentifier("roamRetained.readAt")
                     if snapshot.isRetained {
@@ -657,7 +668,7 @@ struct RoamBrowserView: View {
         .modifier(RoamMapListStyle(plain: mapMode))
         .listRowBackground(Color.clear)
         .scrollContentBackground(.hidden)
-        .background(mapMode ? Color.clear : CYColor.bgPage)
+        .background(mapMode ? Color.clear : RoamHomeMetrics.floor)
         .contentMargins(.bottom, mapMode ? 24 : 0, for: .scrollContent)
         .refreshable { await load() }
         .accessibilityIdentifier("roam.content")
@@ -731,13 +742,15 @@ struct RoamBrowserView: View {
     @ViewBuilder private func footprintEdgeCard(_: RoamFootprintHint) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             HStack {
-                Text("roam.footprintEdge.title").cyText(.label)
+                Text("roam.footprintEdge.title").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 Spacer(minLength: CYSpacing.sm)
                 Button { footprintDismissed = true } label: { Image(systemName: "xmark").accessibilityHidden(true) }
+                    .cyText(.caption, weight: .semibold).foregroundStyle(CYColor.textSecondary)
+                    .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
                     .accessibilityLabel(Text("roam.footprintEdge.close"))
                     .accessibilityIdentifier("roam.footprintEdge.close")
             }
-            Text("roam.footprintEdge.body").cyText(.bodyCompact).foregroundStyle(.secondary)
+            Text("roam.footprintEdge.body").cyText(.bodyCompact, weight: .heavy).foregroundStyle(CYColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, CYSpacing.sm)
@@ -816,7 +829,7 @@ struct RoamItemRow: View {
             }
             Spacer(minLength: 0)
             if navigable {
-                Image(systemName: "chevron.right").foregroundStyle(CYColor.textTertiary).font(.caption)
+                Image(systemName: "chevron.right").foregroundStyle(CYColor.textTertiary).cyText(.caption)
             }
         }
         .padding(.vertical, CYDS.Space.x2).contentShape(Rectangle())
@@ -865,17 +878,48 @@ private struct RoamBrowserHeader: ViewModifier {
     }
 }
 
-/// design-r2-roam (en sweep d2-roam): over the map the inline bar sits on the `.bar` material (mp-roam r3 sweep 19:50:
-/// same chrome as the d6-roam fixture), so the system title and the
-/// overflow button keep their semantic `.primary` colour on any map style (the dark map made a black title unreadable).
+/// vf 12-11: the MP home has no bar (`.intro-chrome` is the `--cy-comp-nav-scrim` fade), so over the map the system bar
+/// keeps its default clear background; the map's #111 top shade carries the white title, kept dark-scheme here so the
+/// title and the overflow button stay light on any map style.
 private struct RoamMapBarMaterial: ViewModifier {
     let enabled: Bool
     @ViewBuilder func body(content: Content) -> some View {
         if enabled {
-            content
-                .toolbarBackground(.bar, for: .navigationBar)
-                .toolbarBackground(.visible, for: .navigationBar)
+            content.toolbarColorScheme(.dark, for: .navigationBar)
         } else { content }
+    }
+}
+
+/// MP pages/roam/index.wxss `.intro` values with no CYDS token: the home floor `--roam-home-bg` (grey 17/255) and the
+/// card / tab inset `--roam-card-inset` 46rpx (= 23 pt on a 375 pt screen).
+private enum RoamHomeMetrics {
+    static let floor = Color(white: 17.0 / 255.0)
+    static let cardInset: CGFloat = 23
+}
+
+/// MP `.intro-map__el` (opacity .32) + `.intro-stage__shade` (index.wxss:660-664, 770-771): the map dimmed on the
+/// #111 floor with two linear fades into it. The shade takes no touches, so pins stay tappable.
+private struct RoamIntroStage: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .opacity(0.32)
+            .background(RoamHomeMetrics.floor)
+            .overlay { shade.allowsHitTesting(false).accessibilityHidden(true) }
+    }
+    private var shade: some View {
+        let floor = RoamHomeMetrics.floor
+        return ZStack {
+            LinearGradient(stops: [
+                .init(color: floor, location: 0), .init(color: floor.opacity(0.7), location: 0.08),
+                .init(color: .clear, location: 0.26), .init(color: .clear, location: 0.74),
+                .init(color: floor.opacity(0.7), location: 0.92), .init(color: floor, location: 1),
+            ], startPoint: .leading, endPoint: .trailing)
+            LinearGradient(stops: [
+                .init(color: floor, location: 0), .init(color: floor.opacity(0.6), location: 0.20),
+                .init(color: .clear, location: 0.34), .init(color: .clear, location: 0.62),
+                .init(color: floor.opacity(0.9), location: 0.78), .init(color: floor, location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+        }
     }
 }
 

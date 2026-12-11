@@ -367,12 +367,57 @@ import SwiftUI
         guard model.isCurrent else { return [] }
         return search.isEmpty ? model.candidates : model.candidates.filter { $0.name.localizedCaseInsensitiveContains(search) }
     }
+    /// MP `.card-tit`: `--cy-font-body` 700 in title colour; `*` in the danger colour for a required card.
+    private func inviteCardTitle(_ key: LocalizedStringKey, required: Bool = false) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
+            Text(key).cyText(.bodyCompact, weight: .bold).foregroundStyle(CYColor.textPrimary)
+            if required { Text(verbatim: "*").cyText(.bodyCompact, weight: .bold).foregroundStyle(CYColor.dangerText).accessibilityHidden(true) }
+        }
+        .accessibilityAddTraits(.isHeader)
+        .listRowSeparator(.hidden)
+    }
+    /// MP `.terms-option`: 44 pt, 10 pt side padding, radius `--cy-radius-md`, `--cy-bg-card-2`, label 12; selected = title
+    /// colour + 1 pt solid-action ring + check (`.terms-option-mark`).
+    private func inviteTermsOption(_ title: LocalizedStringKey, selected: Bool, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: CYSpacing.sm) {
+                Text(title).cyText(.caption).foregroundStyle(selected ? CYColor.textPrimary : CYColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CYSpacing.sm)
+                Image(systemName: "checkmark").imageScale(.medium).foregroundStyle(CYColor.actionPrimaryBg)
+                    .opacity(selected ? 1 : 0).accessibilityHidden(true)
+            }
+            .padding(.horizontal, CoopInvMetric.inlinePaddingX)
+            .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+            .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)
+                    .strokeBorder(CYColor.actionPrimaryBg, lineWidth: 1).opacity(selected ? 1 : 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.cyPressable)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+    /// MP `.target-action`: min 56×30 pill, 1 pt `--cy-border-card` outline, label 12 600; 已选 on `--cy-bg-card-2`.
+    private func inviteTargetAction(_ chosen: Bool) -> some View {
+        Text(LocalizedStringKey(chosen ? "vfo.coop.invite.target.selected" : "mp.seats.invite"))
+            .cyText(.caption, weight: .semibold)
+            .foregroundStyle(chosen ? CYColor.textTertiary : CYColor.textPrimary)
+            .padding(.horizontal, CYSpacing.sm)
+            .frame(minWidth: CoopInviteMetric.actionMinWidth, minHeight: CoopInviteMetric.actionHeight)
+            .background(chosen ? CYColor.bgSurfaceSubtle : Color.clear, in: Capsule())
+            .overlay { Capsule().strokeBorder(CYColor.borderSubtle, lineWidth: 1) }
+    }
     var body: some View {
         let permit = model.permit
         Form {
             // MP coop/invite wxml:13-27: send receipts and the unknown-result lookup sit above ① 关联主题.
             CoopInviteReceiptSections(reader: reader, showsRequests: sendOutcomeUnknown)
-            Section("mpr3.coop.invite.topicTitle") {
+            Section {
+                // vf 12-11: MP `.card-tit` sits inside the white card (body 700) with the required mark.
+                inviteCardTitle("mpr3.coop.invite.topicTitle", required: true)
                 // MP wxml:31-34, 43: 正在刷新主题… while a loaded list re-reads; 主题加载失败 + 重试 on failure.
                 if model.topicsBusy, !model.topics.isEmpty {
                     Text("mpr3.coop.invite.topicsRefreshing").cyText(.meta).foregroundStyle(CYColor.textTertiary)
@@ -402,38 +447,64 @@ import SwiftUI
                 }.disabled(model.topicsBusy)
                 }
                 // Mini `.card-hint--warn`: topic not in its recruiting window.
-                if model.topic != nil, model.topic?.inviteWindowOpen != true { Text("mpr3.coop.invite.closed").cyText(.meta).foregroundStyle(CYColor.warningText) }
+                if model.topic != nil, model.topic?.inviteWindowOpen != true {
+                    Text("mpr3.coop.invite.closed").cyText(.caption).foregroundStyle(CYColor.warningText).listRowSeparator(.hidden)
+                }
                 if model.lockedTopic == nil, model.hasMore, !model.topics.isEmpty { Button("context.picker.more") { Task { await model.more(permit) } }.disabled(model.topicsBusy || model.topicsFailed) }
             }
             // MP wxml:51-66: ② 合作条款 — 引流合作（不产生现金结算） or the per-kind fee, with ¥ amount + unit.
-            Section("mpr3.coop.invite.termsTitle") {
-                Picker("cooperation.invite.terms", selection: $fixedTerms) {
-                    Text("cooperation.invite.terms.traffic").tag(false)
-                    Text(LocalizedStringKey(model.kind == .club ? "cooperation.invite.fee.club" : "cooperation.invite.fee.merchant")).tag(true)
+            Section {
+                inviteCardTitle("mpr3.coop.invite.termsTitle")
+                // MP `.terms-options`: two 44 pt option rows on `--cy-bg-card-2`, radius `--cy-radius-md`, gap 8; the chosen one
+                // has the 1 pt solid-action ring, primary text and a check.
+                VStack(spacing: CYSpacing.sm) {
+                    inviteTermsOption("cooperation.invite.terms.traffic", selected: !fixedTerms, identifier: "cooperation.invite.terms.traffic") { fixedTerms = false }
+                    inviteTermsOption(LocalizedStringKey(model.kind == .club ? "cooperation.invite.fee.club" : "cooperation.invite.fee.merchant"),
+                                      selected: fixedTerms, identifier: "cooperation.invite.terms.fee") { fixedTerms = true }
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
                 .cyHaptic(.selection, trigger: fixedTerms)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text("cooperation.invite.terms"))
                 .accessibilityIdentifier("cooperation.invite.terms")
+                .listRowSeparator(.hidden)
                 if fixedTerms {
-                    LabeledContent {
-                        HStack(spacing: CYSpacing.xxs) {
-                            Text(verbatim: LocaleDisplay.currencySymbol(locale: locale))
-                            TextField(text: $fee, prompt: Text(verbatim: "0.00")) { Text("coopflow.field.fixedFee") }
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .focused($feeFocused)
-                            Text(LocalizedStringKey(model.kind == .club ? "cooperation.invite.feeUnit.club" : "cooperation.invite.feeUnit.merchant"))
-                                .cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                        }
-                    } label: {
+                    // MP `.fee-row`: label left; ¥ + 60 pt input on `--cy-bg-card-2` (radius 8, 44 tall) + unit right.
+                    HStack(spacing: CYSpacing.sm) {
                         Text(LocalizedStringKey(model.kind == .club ? "cooperation.invite.fee.club" : "cooperation.invite.fee.merchant"))
+                            .cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                        Spacer(minLength: CYSpacing.sm)
+                        Text(verbatim: LocaleDisplay.currencySymbol(locale: locale)).cyText(.bodyCompact).foregroundStyle(CYColor.textTertiary)
+                        TextField(text: $fee, prompt: Text(verbatim: "0")) { Text("coopflow.field.fixedFee") }
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.center)
+                            .cyText(.sectionTitle, weight: .heavy)
+                            .monospacedDigit()
+                            .focused($feeFocused)
+                            .frame(minWidth: CoopInviteMetric.feeWidth, minHeight: CYSpacing.minTouchTarget)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                        Text(LocalizedStringKey(model.kind == .club ? "cooperation.invite.feeUnit.club" : "cooperation.invite.feeUnit.merchant"))
+                            .cyText(.caption).foregroundStyle(CYColor.textSecondary)
                     }
+                    .listRowSeparator(.hidden)
+                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("cooperation.invite.fee")
                 }
             }
             // MP order: ① 关联主题 → ② 合作条款 → ③ 邀请对象.
             Section {
+              // MP `.card--targets`: no card fill, no side padding — the title and target rows sit on the page ground.
+              HStack(alignment: .firstTextBaseline, spacing: CYSpacing.md) {
+                  inviteCardTitle("mpr3.coop.invite.targetsTitle")
+                  if !model.selected.isEmpty {
+                      Text("mpr3.coop.invite.selectedCount \(model.selected.count)")
+                          .cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                          .cyNumericRoll(Double(model.selected.count))
+                  }
+              }
+              .listRowBackground(Color.clear)
+              .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+              .listRowSeparator(.hidden)
               if let lockedTargetTitle {
                 // MC8-31-4: 已选定，发送前不可更换.
                 CoopInviteLockedRow(title: lockedTargetTitle, detail: "merchantCoop.invite.lockedTargetHint", identifier: "cooperation.invite.lockedTarget")
@@ -493,55 +564,68 @@ import SwiftUI
                     .accessibilityIdentifier("cooperation.invite.refreshTargets")
                 }
                 ForEach(filtered) { candidate in
+                    let chosen = model.selected.contains(candidate.id)
                     Button { model.toggle(candidate.id, permit: permit) } label: {
-                        HStack {
-                            // MP coop/invite/index.wxml:93,106 `.target-logo` (`item.logo || /images/d_logo.png`). The candidate
-                            // has no decoded logo yet (Core request in the receipt), so the MP default shows.
-                            MerchantCoopMPThumb(urlString: nil, fallback: .logo)
-                            VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                                Text(verbatim: candidate.name).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
-                                CoopInviteTargetMeta(candidate: candidate, memberCount: model.memberCounts[candidate.id]).cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                                // AX sizes: the chip goes under the name instead of squeezing it into a narrow column.
-                                if dynamicTypeSize.isAccessibilitySize, model.selected.contains(candidate.id) {
-                                    CYStatusChip("context.coop.selected", tone: .neutral, systemImage: "checkmark")
-                                }
+                        HStack(spacing: CoopInviteMetric.targetGap) {
+                            // MP coop/invite/index.wxml:93,106 `.target-logo` (`item.logo || /images/d_logo.png`, 40 pt circle). The
+                            // candidate has no decoded logo yet (Core request in the receipt), so the MP default shows.
+                            MerchantCoopMPThumb(urlString: nil, fallback: .logo).clipShape(Circle())
+                            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                                Text(verbatim: candidate.name).cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYColor.textPrimary)
+                                CoopInviteTargetMeta(candidate: candidate, memberCount: model.memberCounts[candidate.id]).cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                                // AX sizes: the pill goes under the name instead of squeezing it into a narrow column.
+                                if dynamicTypeSize.isAccessibilitySize { inviteTargetAction(chosen) }
                             }
-                            Spacer()
-                            // Mini `.target-action`: "已选" chip when chosen; a check keeps it native.
-                            if !dynamicTypeSize.isAccessibilitySize, model.selected.contains(candidate.id) {
-                                CYStatusChip("context.coop.selected", tone: .neutral, systemImage: "checkmark")
-                            }
+                            Spacer(minLength: 0)
+                            // MP `.target-action`: 邀请 outline pill, 已选 on `--cy-bg-card-2` once chosen.
+                            if !dynamicTypeSize.isAccessibilitySize { inviteTargetAction(chosen) }
                         }
-                    }.disabled(model.targetsBusy || !model.isCurrent)
+                        .frame(minHeight: CoopInviteMetric.targetHeight)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.cyPressable)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: CYSpacing.sm, leading: 0, bottom: CYSpacing.sm, trailing: 0))
+                    .disabled(model.targetsBusy || !model.isCurrent)
                         .accessibilityAddTraits(model.selected.contains(candidate.id) ? .isSelected : [])
                         .accessibilityIdentifier("context.coop.target.\(candidate.id)")
                 }
                 // MP wxml:132-134: 附近商家 · 含未入驻商家可电话联系 closes the targets card and keeps the chosen topic.
                 if model.kind == .merchant {
                     if let topic = model.topic, let topicNearbyDestination {
-                        NavigationLink { topicNearbyDestination(CoopNearbyTopicContext(topicID: topic.id, topicName: topic.name, merchantScope: operationScope == "MERCHANT")) } label: { Text("cooperation.invite.nearby") }
+                        NavigationLink { topicNearbyDestination(CoopNearbyTopicContext(topicID: topic.id, topicName: topic.name, merchantScope: operationScope == "MERCHANT")) } label: {
+                            Text("cooperation.invite.nearby").cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                        }
+                            .listRowBackground(Color.clear)
                             .accessibilityIdentifier("cooperation.invite.nearby")
                     } else if nearbyDestination != nil {
-                        NavigationLink { CoopFlowNearbyGate(reader: reader) } label: { Text("cooperation.invite.nearby") }
+                        NavigationLink { CoopFlowNearbyGate(reader: reader) } label: {
+                            Text("cooperation.invite.nearby").cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                        }
+                            .listRowBackground(Color.clear)
                             .accessibilityIdentifier("cooperation.invite.nearby")
                     }
                 }
               }
-            } header: {
-                // MP wxml:72: ③ 邀请对象 with 已选 N.
-                HStack {
-                    Text("mpr3.coop.invite.targetsTitle")
-                    Spacer()
-                    if !model.selected.isEmpty {
-                        Text("mpr3.coop.invite.selectedCount \(model.selected.count)")
-                            .cyNumericRoll(Double(model.selected.count))
-                    }
-                }
             }
             CoopInviteSupplyStationSection(reader: reader, topicID: model.topic?.id, merchants: stationMerchants,
                                            required: $stationsRequired, lists: $stationLists, picks: $stationPicks)
             CoopFlowSafetyNotice()
-        }.cyMiniListScreen().cyDomainScreen(.merchant).navigationTitle("context.coop.new").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
+        }.cyMiniListScreen()
+            // vf 12-11: MP coop/invite is flat `--cy-bg-page` (merchant ground) with white cards 12 pt apart.
+            .scrollContentBackground(.hidden)
+            .listSectionSpacing(.compact)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // MP `cy-page-title 发起协作邀请` under the plain nav bar.
+                CYHeroHeader("context.coop.new")
+                    .padding(.horizontal, CYSpacing.pageHorizontal)
+                    .padding(.top, CYSpacing.sm)
+                    .padding(.bottom, CYSpacing.md)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(CYColor.bgPage)
+            }
+            .cyHeroScreen()
+            .cyDomainScreen(.merchant).scrollDismissesKeyboard(.interactively)
             .cyBottomCTA {
                 // Mini `.cta-bar` (wxml:137-140): pinned at the bottom once a recipient is chosen — the 请先选择主题 hint,
                 // then the screen's one solid action, 发送邀约(N).
@@ -686,41 +770,72 @@ import SwiftUI
     var body: some View {
         Form {
             // MP sheet `编辑邀约语` order: 邀请对象 · 已锁定 → 拟议条款 → 协作邀请 + 关联主题 → 收到的 hint → 邀请语 → send.
-            Section("mpr3.coop.invite.lockedTargets") {
+            // vf 12-11: the MP sheet is one flat white panel (merchant sheet), so every row sits on the sheet, not in cards.
+            Section {
+                // MP `.iv-locked-label` (caption, secondary) over `.iv-locked-row`s: 40 pt logo, name 700, 已锁定 pill.
+                Text("mpr3.coop.invite.lockedTargets").cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                    .coopSheetRow()
                 ForEach(contexts) { context in
                     let name = context.recipientName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    LabeledContent {
-                        CYStatusChip("mpr3.coop.invite.locked", tone: .neutral, systemImage: "lock.fill")
-                    } label: {
-                        Text(verbatim: name.isEmpty ? "—" : name)
+                    HStack(spacing: CYSpacing.sm) {
+                        MerchantCoopMPThumb(urlString: nil, fallback: .logo).clipShape(Circle())
+                        Text(verbatim: name.isEmpty ? "—" : name).cyText(.bodyCompact, weight: .bold).foregroundStyle(CYColor.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("mpr3.coop.invite.locked").cyText(.caption, weight: .medium).foregroundStyle(CYColor.textTertiary)
+                            .padding(.horizontal, CYSpacing.sm)
+                            .frame(minWidth: CoopInviteMetric.actionMinWidth, minHeight: CoopInviteMetric.actionHeight)
+                            .background(CYColor.bgSurfaceSubtle, in: Capsule())
                     }
+                    .frame(minHeight: CoopInviteMetric.lockedRowHeight)
+                    .accessibilityElement(children: .combine)
+                    .coopSheetRow()
                 }
             }
             Section {
-                // MP sheet `.iv-terms`: 拟议条款 · 对方接受并成单后锁定, value = the page's ② 合作条款.
-                LabeledContent {
-                    if fixed {
-                        Text(verbatim: "\(LocaleDisplay.currencySymbol(locale: locale))\(fee) ") + Text(LocalizedStringKey(isClub ? "cooperation.invite.feeUnit.club" : "cooperation.invite.feeUnit.merchant"))
-                    } else {
-                        Text("cooperation.invite.terms.traffic")
+                // MP sheet `.iv-terms`: 拟议条款 · 对方接受并成单后锁定 over the page's ② 合作条款, on `--cy-bg-card-2`, radius 12, check.
+                HStack(spacing: CYSpacing.sm) {
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                        Text("mpr3.coop.invite.proposedTerms").cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                        Group {
+                            if fixed {
+                                Text(verbatim: "\(LocaleDisplay.currencySymbol(locale: locale))\(fee) ") + Text(LocalizedStringKey(isClub ? "cooperation.invite.feeUnit.club" : "cooperation.invite.feeUnit.merchant"))
+                            } else {
+                                Text("cooperation.invite.terms.traffic")
+                            }
+                        }
+                        .cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYColor.textPrimary).monospacedDigit()
                     }
-                } label: {
-                    Text("mpr3.coop.invite.proposedTerms")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "checkmark").imageScale(.medium).foregroundStyle(CYColor.textPrimary).accessibilityHidden(true)
                 }
+                .padding(CoopInvMetric.inlinePaddingX)
+                .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("cooperation.invite.proposedTerms")
+                .coopSheetRow()
                 // MP sheet wxml:151: {商家} · 接受后冻结 / 核销据点：{据点}.
                 ForEach(contexts.filter { $0.supplyStationName != nil }) { context in
                     CoopInviteFrozenStationRow(merchant: context.recipientName, station: context.supplyStationName ?? "")
+                        .padding(CoopInvMetric.inlinePaddingX)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+                        .coopSheetRow()
                 }
             }
             Section {
-                // MP `.iv-hero` + `.iv-copy`.
-                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                    Text("mpr3.coop.invite.heroType").cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
-                    topicLine.cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                // MP `.iv-hero` (centred: 协作邀请 at page-title size, 关联主题 line) + `.iv-copy` (centred body).
+                VStack(spacing: CYSpacing.sm) {
+                    Text("mpr3.coop.invite.heroType").cyText(.pageTitle, weight: .regular).foregroundStyle(CYColor.textPrimary)
+                    topicLine.cyText(.caption).foregroundStyle(CYColor.textTertiary)
                 }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
-                Text("mpr3.coop.invite.receivedHint").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                .coopSheetRow()
+                Text("mpr3.coop.invite.receivedHint").cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .coopSheetRow()
             }
             Section {
                 // MP `.iv-message`: 邀请语 title over the 100-character textarea (写下想对对方说的话).
@@ -728,8 +843,10 @@ import SwiftUI
                         placeholder: appLocalized("cooperation.invite.messagePlaceholder", locale: locale),
                         text: $message, maxLength: 100, multiline: true)
                     .accessibilityIdentifier("cooperation.invite.message")
-                Text(verbatim: "\(message.count) / 100").cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textTertiary).accessibilityLabel(Text("a11y.value.characters \(Int(message.count)) \(Int(100))"))
+                    .coopSheetRow()
+                Text(verbatim: "\(message.count) / 100").cyText(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary).accessibilityLabel(Text("a11y.value.characters \(Int(message.count)) \(Int(100))"))
                     .frame(maxWidth: .infinity, alignment: .trailing)
+                    .coopSheetRow()
             }
             if let drafts {
                 NavigationLink {
@@ -783,7 +900,7 @@ import SwiftUI
                 CYListRow("coopflow.reviewAction", trailing: .value("—"))
             }
             CoopFlowSafetyNotice()
-        }.scrollContentBackground(.hidden).cyGroupedBackground().cyMiniListScreen().navigationTitle("mpr3.coop.invite.editorTitle").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
+        }.scrollContentBackground(.hidden).background(CYColor.bgElevated.ignoresSafeArea()).cyMiniListScreen().listSectionSpacing(.compact).navigationTitle("mpr3.coop.invite.editorTitle").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { if dirty { discard = true } else { dismiss() } } }
             }
@@ -813,5 +930,24 @@ struct CoopInviteTargetMeta: View {
             if let city = candidate.city { members + Text(verbatim: " · " + city) } else { members }
         } else if let meta = candidate.merchantMeta { Text(verbatim: meta) }
         else { Text("cooperation.invite.openToHost") }
+    }
+}
+
+/// vf 12-11 — MP coop/invite metrics (rpx ÷ 2): `.target` min height 112rpx, row gap 20rpx, `.target-action` min 112×60rpx,
+/// `.fee-input` 120rpx wide.
+enum CoopInviteMetric {
+    static let targetHeight: CGFloat = 56
+    static let targetGap: CGFloat = 10
+    static let actionMinWidth: CGFloat = 56
+    static let actionHeight: CGFloat = 30
+    static let feeWidth: CGFloat = 60
+    /// Sheet `.iv-locked-row` min height 96rpx.
+    static let lockedRowHeight: CGFloat = 48
+}
+
+private extension View {
+    /// A row of the MP invite sheet: on the white sheet itself, no card, no separator.
+    func coopSheetRow() -> some View {
+        listRowBackground(Color.clear).listRowSeparator(.hidden)
     }
 }

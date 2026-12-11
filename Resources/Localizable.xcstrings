@@ -401232,6 +401232,306 @@
         }
       }
     },
+    "vfo.club.card.ownedTag" : {
+      "comment" : "Club list (发现 › 俱乐部) photo card: first glass tag on a club the viewer created (MP components/cy/club-card 我创建的). Swift defaultValue is the English text so the l10n gate does not count a CJK literal.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created by me"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我创建的"
+          }
+        }
+      }
+    },
+    "vfo.coop.detail.target.go" : {
+      "comment" : "Cooperation details hero card: trailing link text that opens the topic (MP invite-detail .iv-target-go)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Topic details"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主题详情"
+          }
+        }
+      }
+    },
+    "vfo.coop.detail.target.station" : {
+      "comment" : "Cooperation details hero card: caption above the redeem station the invite asks you to host (MP invite-detail .iv-target-k)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're invited to host"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请你承接"
+          }
+        }
+      }
+    },
+    "vfo.coop.detail.target.topicValue" : {
+      "comment" : "Cooperation details hero card: value under 查看主题 when the invite has no station (MP invite-detail .iv-target-v)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chapters, stops and play"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "章节、节点与玩法"
+          }
+        }
+      }
+    },
+    "vfo.coop.invite.target.selected" : {
+      "comment" : "New cooperation invitation, ③ 邀请对象: pill on a chosen club / merchant row (MP coop/invite .target-action--selected); 邀请 reuses mp.seats.invite",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选"
+          }
+        }
+      }
+    },
+    "vfo.coop.list.apply.message %@" : {
+      "comment" : "Cooperation list: the applicant's message on a lead application card; %@ = message text written by a user (MP coop/list .inv-terms)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留言：%@"
+          }
+        }
+      }
+    },
+    "vfo.coop.list.apply.subReceived" : {
+      "comment" : "Cooperation list (收到的): sub line under the topic title on a club's lead application card (MP coop/list .inv-sub)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Club wants to lead"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "俱乐部申请带队"
+          }
+        }
+      }
+    },
+    "vfo.coop.list.apply.subSent %@" : {
+      "comment" : "Cooperation list (我发出的): sub line on my lead application card; %@ = club name, do not translate (MP coop/list .inv-sub)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lead request · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "申请带队 · %@"
+          }
+        }
+      }
+    },
+    "vfo.coop.list.apply.subSentPlain" : {
+      "comment" : "Cooperation list (我发出的): sub line on my lead application card when the club name is missing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lead request"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "申请带队"
+          }
+        }
+      }
+    },
+    "vfo.coop.list.viewerParty.received %@" : {
+      "comment" : "Cooperation list (收到的): which of my clubs received the invite; %@ = club name, do not translate",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receiving club: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接收俱乐部：%@"
+          }
+        }
+      }
+    },
+    "vfo.coop.list.viewerParty.sent %@" : {
+      "comment" : "Cooperation list (我发出的): which of my clubs sent the invite; %@ = club name, do not translate",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending club: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发起俱乐部：%@"
+          }
+        }
+      }
+    },
+    "vfo.coop.nearby.tag.capacity %lld" : {
+      "comment" : "coop/nearby venue photo card: top-right tag with how many people the venue can host (MP merchant-card capacity); plural",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Holds %lld person"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Holds %lld people"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可承接 %lld 人"
+          }
+        }
+      }
+    },
+    "vfo.coop.nearby.tag.free" : {
+      "comment" : "coop/nearby venue photo card: top-right tag when the merchant's venue is free (MP merchant-card chargeType 0)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free venue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "场地免费"
+          }
+        }
+      }
+    },
+    "vfo.coop.nearby.tag.paid" : {
+      "comment" : "coop/nearby venue photo card: top-right tag when the venue charges a fee (MP merchant-card chargeType 1)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid venue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "场地收费"
+          }
+        }
+      }
+    },
+    "vfo.deregister.eligible.lead" : {
+      "comment" : "Account deletion (pages/deregister scene-settings-deregister ELIGIBLE card): the one consequence sentence above the notice link. Replaces an inline locale.pick pair in App/AccountComplianceViews.swift.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once closed, your account can't be restored. Public content is anonymized, and records we must keep by law stop being used for anything else."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "注销后账号无法恢复；公开内容将匿名化，依法需要留存的交易记录将停止用于其他目的。"
+          }
+        }
+      }
+    },
+    "vfo.deregister.notice.link" : {
+      "comment" : "Account deletion ELIGIBLE card: underlined link that opens the account-closure notice sheet. Replaces an inline locale.pick pair in App/AccountComplianceViews.swift.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View the Account Closure Notice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看《账号注销须知》"
+          }
+        }
+      }
+    },
     "walking.accuracy": {
       "extractionState": "manual",
       "localizations": {

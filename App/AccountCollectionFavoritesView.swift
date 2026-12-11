@@ -36,6 +36,12 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
     private var showsCityNodesTab: Bool { playerGapService != nil }
     var body: some View {
         VStack(spacing: 0) {
+            // vf 12-11 (MP mylike cy-page-title): the page title is the large left title under the bare back bar,
+            // 24 pt below the bar and 8 pt above the tabs.
+            CYLargeTitleHeader("accountCollection.favorites.title")
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x6)
+                .padding(.bottom, CYDS.Space.x2)
             // A4-02: 删除我的帖文 lives on 我的帖文 / 帖文详情 / 俱乐部, not on 我的收藏 (MP mylike has no such block).
             if postsAllowed || showsCityNodesTab {
                 // X5 (MP owner ruling 2026-07-31): tabs switch content areas, as on mylike (system segmented control).
@@ -47,7 +53,8 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                     Text("accountCollection.favorites.title")
                 }
                 .cyAdaptiveSegmented()
-                .padding(.horizontal).padding(.vertical, 8)
+                // MP `.favorite-tabs`: page margins, 12 pt (`--cy-space-3`) before the list.
+                .padding(.horizontal, CYDS.Space.pageX).padding(.bottom, CYDS.Space.x3)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(Text("accountCollection.favorites.title"))
                     .accessibilityIdentifier("accountCollection.favorites.tabs")
@@ -80,8 +87,12 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                 })
             }
         }
-        .cyLiquidCanvas()
+        // vf 12-11 (MP `.mylike-shell` `--cy-color-bg-page`): one flat page colour, no ambient glow.
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPageTitle("accountCollection.favorites.title")
+        // MP cy-nav-bar carries only the back button; the large title above is the page title. The bar title stays
+        // set (back label, VoiceOver) and its principal slot is left empty.
+        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
         .cyHideTabBar()
         .task(id: gateKey) { await gateModel.load(reader: { reader }, gate: { communityGate }) }
         .onChange(of: gateKey) { _, _ in
@@ -122,44 +133,56 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
             } else if let issue = model.state.issue {
                 AccountCollectionIssueView(issue: issue, retry: { Task { await refresh() } }, favorites: true)
             } else {
+                // mylike.wxml 推荐说明 (above the list, before the inline error): shown once topics exist; honest that unfavoriting keeps recorded interest.
+                if !model.state.visibleRows(scope: key.scope).filter({ !unliked.contains($0.id) }).isEmpty {
+                    // vf 12-11 (MP `.favorite-recommend-note`): plain 12 pt tertiary text, no icon, leading.
+                    Button { showRecommendNote = true } label: {
+                        Text("member.favorites.recommendNote.entry", tableName: "MemberProfile")
+                            .cyText(.label, weight: .regular)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("accountCollection.favorites.recommendNote")
+                }
                 // MP wave2 6bb7318d (mylike.wxml:18 cy-inline-error kind="data"): a failed refresh keeps the cards.
                 // mylike.wxml refreshError is the inline title (server sentence, else 喜欢列表加载失败 / 服务暂不可用，请稍后重试).
                 if let issue = model.state.refreshIssue {
                     CYInlineError(text: AccountCollectionFavoriteRefreshCopy.inline(issue, posts: false, locale: locale), retryTitle: "action.retry", onRetry: { Task { await refresh() } })
                         .accessibilityIdentifier("accountCollection.favorites.refreshFailed")
                 }
-                // mylike.wxml 推荐说明: shown once topics exist; honest that unfavoriting keeps recorded interest.
-                if !model.state.visibleRows(scope: key.scope).filter({ !unliked.contains($0.id) }).isEmpty {
-                    Button { showRecommendNote = true } label: {
-                        Label { Text("member.favorites.recommendNote.entry", tableName: "MemberProfile") } icon: { Image(systemName: "info.circle") }
-                    }
-                    .accessibilityIdentifier("accountCollection.favorites.recommendNote")
-                }
                 if model.state.visibleRows(scope: key.scope).filter({ !unliked.contains($0.id) }).isEmpty {
                     CYEmptyState(systemImage: "tray", "accountCollection.favorites.empty")
                         .accessibilityIdentifier("accountCollection.favorites.empty").listRowBackground(Color.clear)
                 }
                 ForEach(Array(model.state.visibleRows(scope: key.scope).filter { !unliked.contains($0.id) }.enumerated()), id: \.element.id) { _, topic in
-                    CYGroupedCard {
+                    // vf 12-11 (MP mylike `.favorite-card`): a 16:9 cover card, name + type on the cover's lower edge,
+                    // 分享 and 取消收藏 as two glass circles in the bottom-right corner.
                     Button { onOpenTopic(topic.id) } label: { AccountCollectionFavoriteCard(topic: topic) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("accountCollection.favorite.\(topic.id)")
-                        .overlay(alignment: .topTrailing) {
-                            HStack(spacing: 0) {
+                        .overlay(alignment: .bottomTrailing) {
+                            HStack(spacing: CYDS.Space.x2) {
                                 // A4-04: MP mylike topic card 分享 (wxml:50-55) → the public topic link.
                                 if let url = PublicContentShareLink.topic(id: topic.id) {
                                     ShareLink(item: url, subject: Text(verbatim: topic.name)) {
                                         // MP: pages/mylike/mylike.wxml:90 (icon_up.png, 32rpx glyph in the glass circle)
-                                        MPAsset.FeatureIcon.iconUp.resizable().scaledToFit().frame(width: shareGlyph, height: shareGlyph)
-                                            .frame(minWidth: 44, minHeight: 44)
+                                        AccountCollectionFavoriteGlassCircle {
+                                            MPAsset.FeatureIcon.iconUp.resizable().scaledToFit().frame(width: shareGlyph, height: shareGlyph)
+                                        }
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel(Text("accountCollection.favorite.share"))
                                     .accessibilityValue(Text(verbatim: topic.name))
                                     .accessibilityIdentifier("accountCollection.favorite.share.\(topic.id)")
                                 }
-                                if let unlike, unlike.isAvailable { TopicUnlikeButton(topicID: topic.id, controller: unlike).accessibilityValue(Text(verbatim: topic.name)) }
+                                if let unlike, unlike.isAvailable {
+                                    TopicUnlikeButton(topicID: topic.id, controller: unlike).accessibilityValue(Text(verbatim: topic.name))
+                                        .background { AccountCollectionFavoriteGlassCircle { Color.clear } }
+                                }
                             }
+                            .padding(CYDS.Space.x2)
                         }
                         // A4-06: MP onReachBottom — the last card loads the next page; 加载更多 stays as the fallback.
                         .onAppear {
@@ -168,7 +191,6 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                                   model.state.moreIssue == nil else { return }
                             Task { await loadMore() }
                         }
-                    }
                 }
                 if let issue = model.state.moreIssue {
                     AccountCollectionIssueView(issue: issue, retry: { Task { await loadMore() } })
@@ -176,13 +198,13 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                     CYLoadMoreRow("accountCollection.loadMore", isLoading: model.state.isLoadingMore) { Task { await loadMore() } }
                         .accessibilityIdentifier("accountCollection.favorites.loadMore")
                 } else if !model.state.visibleRows(scope: key.scope).isEmpty {
-                    Text("member.favorites.topicsEnd", tableName: "MemberProfile").font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity).accessibilityIdentifier("accountCollection.favorites.end")
+                    Text("member.favorites.topicsEnd", tableName: "MemberProfile").cyText(.label, weight: .regular).foregroundStyle(CYDS.Tone.text3)
+                        .frame(maxWidth: .infinity).padding(.vertical, CYDS.Space.x3).accessibilityIdentifier("accountCollection.favorites.end")
                 }
             }
             }
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x4)
         }
         .cySkeletonTiming(isLoading: isLoadingNow && reader.isAuthenticated && reader.isConfigured, visible: $skeletonShown)
         // mylike.js onPullDownRefresh parity. Native restyle r1 (spec §3.1): pull to refresh is the one refresh.
@@ -213,7 +235,11 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
     }
 }
 
-/// Native list row (thumbnail + title + metadata); artwork and topic routes remain server-backed.
+/// vf 12-11 — MP mylike `.favorite-card`: a 16:9 cover card (22 pt radius, elevated fill under the photo), black
+/// scrim (0 → .55 at 55% → .92), 17 pt bold white name and the 12 pt white-82% type line on the lower edge; the
+/// bottom-right corner is kept free for the 分享 / 取消收藏 glass circles the list overlays. Artwork and topic routes
+/// remain server-backed. Stops and place are no longer painted (the MP card shows name + type only) but stay in the
+/// card's VoiceOver label.
 private struct AccountCollectionFavoriteCard: View {
     let topic: TopicSummary
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -222,60 +248,122 @@ private struct AccountCollectionFavoriteCard: View {
     private func factLabel(_ key: String.LocalizationValue, _ value: String) -> Text {
         Text(verbatim: appJoinedPair(appLocalized(key, locale: locale), value, locale: locale))
     }
-    /// a11y-dt r3: at accessibility sizes the 64 pt thumbnail and the 88 pt control reserve left the title about
-    /// a third of the row; the thumbnail goes above the text (share / unlike sit beside it), same order.
-    private var cardLayout: AnyLayout {
-        typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-    }
     var body: some View {
-        cardLayout {
-            Group {
-                if let url = QuestifyCardArtwork.safeURL(topic.imageURL) {
+        let url = QuestifyCardArtwork.safeURL(topic.imageURL)
+        return AccountCollectionFavoriteCover(trailingReserve: typeSize.isAccessibilitySize ? 0 : AccountCollectionFavoriteMetrics.actionsReserve) {
+            ZStack {
+                MPAsset.BannerCover.pagesMylikeImagesMer1.resizable().scaledToFill()
+                if let url {
                     CYAsyncImage(url: url) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() }
-                        else { Image(systemName: "photo").foregroundStyle(.secondary) }
                     }
-                } else {
-                    Image(systemName: "photo").foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 64, height: 64)
-            .clipped()
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                if topic.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("accountCollection.favorites.untitled").font(.headline)
-                } else {
-                    Text(verbatim: topic.name).font(.headline)
-                }
-                Group {
-                    if let categories = topic.favoriteCategoryText {
-                        Label { Text(verbatim: categories) } icon: { Image(systemName: "tag").accessibilityHidden(true) }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(factLabel("accountCollection.favorites.categories", categories))
-                            .accessibilityIdentifier("accountCollection.favorite.categories.\(topic.id)")
-                    }
-                    // Unknown stop count is an em dash (pages/mylike page model), never 未知 or 0.
+        } caption: {
+            if topic.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("accountCollection.favorites.untitled")
+                    .cyText(.cardTitle, weight: .bold)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            } else {
+                Text(verbatim: topic.name)
+                    .cyText(.cardTitle, weight: .bold)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            }
+            if let categories = topic.favoriteCategoryText {
+                Text(verbatim: categories)
+                    .cyText(.label, weight: .regular)
+                    .foregroundStyle(CYDS.Tone.onMedia2)
+                    .lineLimit(1)
+                    .accessibilityLabel(factLabel("accountCollection.favorites.categories", categories))
+                    .accessibilityIdentifier("accountCollection.favorite.categories.\(topic.id)")
+            }
+            // Unknown stop count is an em dash (pages/mylike page model), never 未知 or 0. Spoken only: the MP card
+            // paints name + type.
+            Color.clear.frame(width: 1, height: 1)
+                .accessibilityRepresentation {
                     TopicTotalStops(count: topic.locationCount, identifier: "accountCollection.totalStops.\(topic.id)", unknownMark: AccountCollectionFavoritesDisplay.unknownMark)
-                        .labeledContentStyle(CYTrailingCountStyle())
-                    if let place = topic.addressName, !place.isEmpty {
-                        Label { Text(verbatim: place) } icon: { Image(systemName: "mappin.and.ellipse").accessibilityHidden(true) }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(factLabel("accountCollection.favorites.place", place))
-                    }
                 }
-                .font(.subheadline).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if let place = topic.addressName, !place.isEmpty {
+                Color.clear.frame(width: 1, height: 1)
+                    .accessibilityRepresentation { factLabel("accountCollection.favorites.place", place) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // Room for the share / unlike controls overlaid at the top trailing corner (beside the thumbnail at AX sizes).
-            .padding(.trailing, typeSize.isAccessibilitySize ? 0 : 88)
         }
-        .foregroundStyle(.primary)
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text("accountCollection.favorites.openHint"))
+    }
+}
+
+/// MP mylike literals with no CYDS token (rpx / 2 on the 375 pt design width).
+private enum AccountCollectionFavoriteMetrics {
+    /// `--cy-radius-2xl` 44rpx.
+    static let cardRadius: CGFloat = 22
+    /// `--cy-btn-h-sm` 64rpx: the visible glass circle inside the 44 pt (`--cy-btn-h`) target.
+    static let actionCircle: CGFloat = 32
+    /// `.favorite-card__body` right inset: space-2 × 2 + btn-h × 2 (two 44 pt targets, their gap and the 8 pt inset).
+    static let actionsReserve: CGFloat = CYDS.Space.x2 * 2 + CYDS.Size.touch * 2
+}
+
+/// MP `.favorite-card` frame: 16:9 cover, progressive blur + black scrim, caption block on the lower edge
+/// (12 pt left, 8 pt bottom, 44 pt tall, vertically centred).
+private struct AccountCollectionFavoriteCover<Cover: View, Caption: View>: View {
+    let trailingReserve: CGFloat
+    @ViewBuilder let cover: () -> Cover
+    @ViewBuilder let caption: () -> Caption
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(trailingReserve: CGFloat, @ViewBuilder cover: @escaping () -> Cover, @ViewBuilder caption: @escaping () -> Caption) {
+        self.trailingReserve = trailingReserve
+        self.cover = cover
+        self.caption = caption
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: AccountCollectionFavoriteMetrics.cardRadius, style: .continuous)
+        return Color.clear
+            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .overlay {
+                ZStack {
+                    cover()
+                    CYProgressiveCardBlur(start: 0.5, darkScrim: true) { cover() }
+                    LinearGradient(stops: [
+                        .init(color: Color.black.opacity(0), location: 0),
+                        .init(color: Color.black.opacity(0.55), location: 0.55),
+                        .init(color: Color.black.opacity(0.92), location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                    .allowsHitTesting(false)
+                }
+                .accessibilityHidden(true)
+            }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) { caption() }
+                    .foregroundStyle(CYDS.Tone.onMedia)
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                    .padding(.leading, CYDS.Space.x3)
+                    .padding(.trailing, trailingReserve)
+                    .padding(.bottom, CYDS.Space.x2)
+            }
+            .background(CYDS.Tone.card, in: shape)
+            .clipShape(shape)
+            .contentShape(shape)
+    }
+}
+
+/// MP `.favorite-card__action-visual`: a 32 pt glass circle (`--cy-color-bg-glass` rgba(28,28,30,.82)) centred in
+/// the 44 pt target.
+private struct AccountCollectionFavoriteGlassCircle<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    init(@ViewBuilder content: @escaping () -> Content) {
+        self.content = content
+    }
+
+    var body: some View {
+        content()
+            .frame(width: AccountCollectionFavoriteMetrics.actionCircle, height: AccountCollectionFavoriteMetrics.actionCircle)
+            .background(CYDS.Tone.card.opacity(0.82), in: Circle())
+            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+            .contentShape(Rectangle())
     }
 }
 
@@ -366,7 +454,8 @@ private struct AccountCollectionFavoriteCard: View {
                     .accessibilityIdentifier("accountCollection.posts.empty").listRowBackground(Color.clear)
                 }
                 ForEach(model.state.visibleRows(scope: key.scope)) { post in
-                    CYGroupedCard {
+                    // vf 12-11 (MP cy-post-card): a Threads-style row on the page, a hairline under it, no card.
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1 + 2) {
                     VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     Button {
                         guard reader.isAuthenticated, reader.isConfigured,
@@ -409,6 +498,7 @@ private struct AccountCollectionFavoriteCard: View {
                     }
                     NativeMediaGalleryEntry(sources: post.images, scope: reader.scope, titleKey: "media.destination.squareImages")
                     }
+                    Divider()
                     }
                 }
                 if let issue = model.state.moreIssue {
@@ -417,13 +507,13 @@ private struct AccountCollectionFavoriteCard: View {
                     CYLoadMoreRow("accountCollection.loadMore", isLoading: model.state.isLoadingMore) { Task { await loadMore() } }
                         .accessibilityIdentifier("accountCollection.posts.loadMore")
                 } else if !model.state.visibleRows(scope: key.scope).isEmpty {
-                    Text("member.favorites.postsEnd", tableName: "MemberProfile").font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity).accessibilityIdentifier("accountCollection.posts.end")
+                    Text("member.favorites.postsEnd", tableName: "MemberProfile").cyText(.label, weight: .regular).foregroundStyle(CYDS.Tone.text3)
+                        .frame(maxWidth: .infinity).padding(.vertical, CYDS.Space.x3).accessibilityIdentifier("accountCollection.posts.end")
                 }
             }
             }
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x4)
         }
         .cySkeletonTiming(isLoading: isLoadingNow && reader.isAuthenticated && reader.isConfigured, visible: $skeletonShown)
         .refreshable { await refresh() }
@@ -530,7 +620,8 @@ private enum AccountCollectionFavoriteRefreshCopy {
                     .accessibilityIdentifier("accountCollection.posts.empty").listRowBackground(Color.clear)
                 }
                 ForEach(items) { post in
-                    CYGroupedCard {
+                    // vf 12-11 (MP cy-post-card): a Threads-style row on the page, a hairline under it, no card.
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1 + 2) {
                         if let detailReader {
                             NavigationLink {
                                 SquareDetailView(id: post.id, contentGeneration: post.generation, reader: detailReader, actions: detailActions)
@@ -539,6 +630,7 @@ private enum AccountCollectionFavoriteRefreshCopy {
                         } else {
                             row(post)
                         }
+                        Divider()
                     }
                     .accessibilityIdentifier("accountCollection.post.\(post.id)")
                     .overlay(alignment: .topTrailing) { postActions(post) }
@@ -551,13 +643,13 @@ private enum AccountCollectionFavoriteRefreshCopy {
                     CYLoadMoreRow("accountCollection.loadMore", isLoading: loading) { Task { await load(reset: false) } }
                         .accessibilityIdentifier("accountCollection.posts.loadMore")
                 } else if !items.isEmpty {
-                    Text("member.favorites.postsEnd", tableName: "MemberProfile").font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity).accessibilityIdentifier("accountCollection.posts.end")
+                    Text("member.favorites.postsEnd", tableName: "MemberProfile").cyText(.label, weight: .regular).foregroundStyle(CYDS.Tone.text3)
+                        .frame(maxWidth: .infinity).padding(.vertical, CYDS.Space.x3).accessibilityIdentifier("accountCollection.posts.end")
                 }
             }
             }
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x4)
         }
         .cyDomainScreen(.player)
         .cySkeletonTiming(isLoading: showsSkeleton, visible: $skeletonShown)
@@ -647,6 +739,9 @@ private enum AccountCollectionFavoriteRefreshCopy {
     @State private var removalFailed: Int?
     @State private var removalMessage: String?
     @State private var nodeGeneration: UInt64 = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: the share glyph grows with Dynamic Type inside its circle (same as the 主题 card).
+    @ScaledMetric(relativeTo: .body) private var nodeShareSize: CGFloat = 16
 
     var body: some View {
         // pp6 (mylike.wxml:41-70): the 据点 tab is the same card list as 主题 — cover, name, merchant line,
@@ -660,11 +755,13 @@ private enum AccountCollectionFavoriteRefreshCopy {
                         .accessibilityIdentifier("playerGap.cityFavorites.failed")
                 }
                 if nodes.isEmpty {
-                    CYEmptyState(systemImage: "mappin.slash", "playerGap.cityFavorites.empty")
+                    CYEmptyState(systemImage: "tray", "playerGap.cityFavorites.empty")
                         .accessibilityIdentifier("playerGap.cityFavorites.empty").listRowBackground(Color.clear)
                 }
                 ForEach(nodes) { node in
-                    CYGroupedCard {
+                    // vf 12-11 (MP mylike 据点 `.favorite-card`): the same 16:9 cover card as 主题, with 分享据点 and
+                    // 取消收藏 as glass circles in the bottom-right corner; the removal status reads under the card.
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                         NavigationLink {
                             MPReviewedPageScreen(page: "subpackageRoam/poi-detail/index", query: ["poiId": String(node.id), "name": node.name])
                         } label: { row(node) }
@@ -677,24 +774,26 @@ private enum AccountCollectionFavoriteRefreshCopy {
                                 Button("playerGap.cityFavorites.remove", systemImage: "heart.slash", role: .destructive) { pendingRemoval = node }
                                     .disabled(removing != nil)
                             }
+                            .overlay(alignment: .bottomTrailing) { nodeActions(node) }
+                        nodeStatus(node)
                     }
-                    .overlay(alignment: .topTrailing) { nodeActions(node) }
                 }
                 if !nodes.isEmpty {
-                    Text("playerGap.cityFavorites.end").font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
+                    Text("playerGap.cityFavorites.end").cyText(.label, weight: .regular).foregroundStyle(CYDS.Tone.text3)
+                        .frame(maxWidth: .infinity).padding(.vertical, CYDS.Space.x3)
                         .accessibilityIdentifier("playerGap.cityFavorites.end")
                 }
             } else if failed {
                 AccountCollectionIssueView(issue: .server(nodeReadFailure), retry: { Task { await load() } }, favorites: true)
             } else {
-                CYSkeleton(variant: .row, label: "accountCollection.loading")
+                // MP mylike 据点: cy-skeleton type="card".
+                CYSkeleton(variant: .card, label: "accountCollection.loading")
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("playerGap.cityFavorites.loading")
             }
             }
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x4)
         }
         .task { await load() }
         .refreshable { await load() }
@@ -716,24 +815,25 @@ private enum AccountCollectionFavoriteRefreshCopy {
         String(localized: LocalizedStringResource("accountCollection.favorites.failed", locale: locale))
     }
 
-    /// mylike.wxml:56-67 favorite-card__actions: 分享据点 then 取消收藏 (heart), each a 44 pt target on the card.
+    /// mylike.wxml:56-67 favorite-card__actions: 分享据点 (icon_up) then 取消收藏 (white heart), each a 32 pt glass circle
+    /// in a 44 pt target, 8 pt apart and 8 pt in from the card's bottom-right corner.
     @ViewBuilder private func nodeActions(_ node: CityFavoriteNode) -> some View {
-        HStack(spacing: 0) {
+        HStack(spacing: CYDS.Space.x2) {
             if let url = PublicContentShareLink.poi(id: node.id) {
-                ShareLink(item: url) { Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44) }
+                ShareLink(item: url) { AccountCollectionFavoriteGlassCircle { nodeShareGlyph } }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("pp6.favorites.node.share"))
                     .accessibilityValue(Text(verbatim: node.name))
                     .accessibilityIdentifier("favorites.node.share.\(node.id)")
             } else if let text = PublicContentShareLink.poiCopyText(id: node.id) {
-                ShareLink(item: text) { Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44) }
+                ShareLink(item: text) { AccountCollectionFavoriteGlassCircle { nodeShareGlyph } }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("pp6.favorites.node.share"))
                     .accessibilityValue(Text(verbatim: node.name))
                     .accessibilityIdentifier("favorites.node.share.\(node.id)")
             }
             Button { pendingRemoval = node } label: {
-                Image(systemName: "heart.fill").frame(width: 44, height: 44)
+                AccountCollectionFavoriteGlassCircle { Image(systemName: "heart.fill").cyText(.label, weight: .medium) }
             }
             .buttonStyle(.plain)
             .disabled(removing != nil)
@@ -741,40 +841,45 @@ private enum AccountCollectionFavoriteRefreshCopy {
             .accessibilityValue(Text(verbatim: node.name))
             .accessibilityIdentifier("playerGap.cityFavorites.remove.\(node.id)")
         }
-        .foregroundStyle(CYColor.textPrimary)
+        .foregroundStyle(CYDS.Tone.onMedia)
+        .padding(CYDS.Space.x2)
+    }
+
+    /// MP `icon_up.png` at 32rpx, the same glyph as the 主题 card's share circle.
+    private var nodeShareGlyph: some View {
+        MPAsset.FeatureIcon.iconUp.resizable().scaledToFit().frame(width: nodeShareSize, height: nodeShareSize)
+    }
+
+    /// Removal progress / failure for one 据点, under its card (the MP card has no text slot for it).
+    @ViewBuilder private func nodeStatus(_ node: CityFavoriteNode) -> some View {
+        if removing == node.id { ProgressView().controlSize(.small) }
+        if removalFailed == node.id {
+            if let removalMessage, !removalMessage.isEmpty {
+                Text(verbatim: removalMessage).cyText(.meta).foregroundStyle(CYColor.dangerText)
+                    .accessibilityIdentifier("playerGap.cityFavorites.serverMessage")
+            } else {
+                Text("member.unlike.failed", tableName: "MemberProfile").cyText(.meta).foregroundStyle(CYColor.dangerText)
+            }
+        }
     }
 
     private func row(_ node: CityFavoriteNode) -> some View {
-        HStack(spacing: CYSpacing.md) {
-            Group {
-                if let cover = node.cover.flatMap(URL.init(string:)), cover.scheme == "https" {
-                    CYAsyncImage(url: cover) { $0.resizable().scaledToFill() } placeholder: { CYColor.bgSurfaceSubtle }
-                } else {
-                    MPAsset.BannerCover.pagesMylikeImagesMer1.resizable().scaledToFill()
-                }
+        AccountCollectionFavoriteCover(trailingReserve: typeSize.isAccessibilitySize ? 0 : AccountCollectionFavoriteMetrics.actionsReserve) {
+            // MP: the 据点 cover, else the merchant logo, else mylike/images/mer1.jpg.
+            if let cover = node.cover.flatMap(URL.init(string:)), cover.scheme == "https" {
+                CYAsyncImage(url: cover) { $0.resizable().scaledToFill() } placeholder: { MPAsset.BannerCover.pagesMylikeImagesMer1.resizable().scaledToFill() }
+            } else {
+                MPAsset.BannerCover.pagesMylikeImagesMer1.resizable().scaledToFill()
             }
-            .frame(width: 56, height: 56)
-            .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                // mylike.wxml paints {{item.name}} with no placeholder. A missing name stays blank.
-                if !node.name.isEmpty { Text(verbatim: node.name).cyText(.cardTitle).cyWrapText() }
-                if let address = node.address, !address.isEmpty { Text(verbatim: address).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-                if removing == node.id { ProgressView().controlSize(.small) }
-                if removalFailed == node.id {
-                    if let removalMessage, !removalMessage.isEmpty {
-                        Text(verbatim: removalMessage).cyText(.meta).foregroundStyle(CYColor.dangerText)
-                            .accessibilityIdentifier("playerGap.cityFavorites.serverMessage")
-                    } else {
-                        Text("member.unlike.failed", tableName: "MemberProfile").cyText(.meta).foregroundStyle(CYColor.dangerText)
-                    }
-                }
+        } caption: {
+            // mylike.wxml paints {{item.name}} with no placeholder. A missing name stays blank.
+            if !node.name.isEmpty {
+                Text(verbatim: node.name).cyText(.cardTitle, weight: .bold).lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            }
+            if let address = node.address, !address.isEmpty {
+                Text(verbatim: address).cyText(.label, weight: .regular).foregroundStyle(CYDS.Tone.onMedia2).lineLimit(1)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        // Room for the 分享 / 取消收藏 buttons overlaid at the card's top trailing corner.
-        .padding(.trailing, 88)
-        .contentShape(Rectangle())
         .accessibilityElement(children: node.name.isEmpty ? .ignore : .combine)
         .modifier(AccountCollectionNamelessNodeLabel(name: node.name, locale: locale))
         .accessibilityIdentifier("playerGap.cityFavorites.row.\(node.id)")

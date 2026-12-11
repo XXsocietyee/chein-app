@@ -71,27 +71,37 @@ import SwiftUI
     private var loading: Bool { model.journey.isLoading }
 
     var body: some View {
-        List {
-            CYHeroHeader("cooperation.settlement.title").listRowBackground(Color.clear).listRowSeparator(.hidden)
-            if id <= 0 { missingParameter }
-            else if reader.session == nil {
-                Section {
+        // vf 12-11 (MP coop/settlement-detail, theme-merchant): `cy-page-title` 结算详情 as the large left title, then the
+        // refresh / stale line and the `cy-settlement-detail` cards (hero, 金额分解, 结算进度) 48rpx apart on the flat
+        // page ground. No grouped list.
+        CYLargeTitleScroll(title: Text("cooperation.settlement.title")) {
+            VStack(alignment: .leading, spacing: SettlementMP.stateGap) {
+                if id <= 0 { missingParameter }
+                else if reader.session == nil {
                     CYEmptyState(systemImage: "person.crop.circle.badge.questionmark", "merchantCoop.nearby.signIn",
                                  messageIdentifier: "cooperation.settlement.login")
                 }
-            }
-            else if let detail {
-                if loading { notice("cooperation.settlement.refreshing", "cooperation.settlement.refreshing.detail", id: "refreshing") }
-                if case .failed(let message)? = issue {
-                    Section {
-                        notice("cooperation.settlement.staleError", nil, verbatim: message, id: "stale")
-                        CYPillButton("action.retry", style: .secondary) { refresh = UUID() }.accessibilityIdentifier("cooperation.settlement.retry")
+                else if let detail {
+                    if loading {
+                        // MP `cy-progress-status` 正在更新结算详情 above the detail.
+                        notice("cooperation.settlement.refreshing", "cooperation.settlement.refreshing.detail", id: "refreshing")
+                            .modifier(SettlementMPCard())
                     }
-                }
-                content(detail)
-            } else if let issue, !loading { failure(issue) }
-            else { CYSkeleton(variant: .detail).accessibilityIdentifier("cooperation.settlement.loading") }
+                    if case .failed(let message)? = issue {
+                        // MP `cy-inline-error` 结算详情没有更新 · sub · 重试 above the detail.
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            notice("cooperation.settlement.staleError", nil, verbatim: message, id: "stale")
+                            CYPillButton("action.retry", style: .secondary) { refresh = UUID() }.accessibilityIdentifier("cooperation.settlement.retry")
+                        }
+                        .modifier(SettlementMPCard())
+                    }
+                    content(detail)
+                } else if let issue, !loading { failure(issue) }
+                else { CYSkeleton(variant: .detail).accessibilityIdentifier("cooperation.settlement.loading") }
+            }
+            .padding(.bottom, CYDS.Space.x6)
         }
+        .cyPageBackground()
         .cyGroupedSurface()
         .cyMiniListScreen()
         .cyHeroScreen()
@@ -110,67 +120,55 @@ import SwiftUI
     }
 
     @ViewBuilder private func content(_ detail: CoopSettlementDetailModel) -> some View {
-        Section {
+        // MP `cy-settlement-detail` `.sd`: hero, 金额分解 and 结算进度 cards, 48rpx apart.
+        VStack(alignment: .leading, spacing: SettlementMP.sectionGap) {
             // Mini `.sd__hero`: perspective + title with the status badge on the right, then label + big tabular amount.
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                        Text(LocalizedStringKey("cooperation.settlement.perspective." + detail.perspective.rawValue)).cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                        Text(verbatim: title(detail)).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                    }
-                    Spacer(minLength: CYSpacing.sm)
-                    CoopSettlementToneBadge(status: detail.status, tone: detail.tone)
-                }
-                Text("cooperation.settlement.line.income").cyText(.label).foregroundStyle(CYColor.textSecondary).padding(.top, CYSpacing.md)
-                Text(verbatim: detail.amount.map { LocaleDisplay.money($0, negative: false, locale: locale) } ?? appLocalized("merchantCoop.settlement.pendingNet", locale: locale)).cyText(.dataXL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
-                    .cyWrapText()
+            SettlementMPHero(
+                perspective: Text(LocalizedStringKey("cooperation.settlement.perspective." + detail.perspective.rawValue)),
+                title: Text(verbatim: title(detail)),
+                amountLabel: Text("cooperation.settlement.line.income")
+            ) {
+                CoopSettlementToneBadge(status: detail.status, tone: detail.tone)
+            } amount: {
+                Text(verbatim: detail.amount.map { LocaleDisplay.money($0, negative: false, locale: locale) } ?? appLocalized("merchantCoop.settlement.pendingNet", locale: locale))
                     .accessibilityLabel(detail.amount.map { Text(verbatim: LocaleDisplay.money($0, negative: false, locale: locale)) } ?? Text("coopflow.amount.unknown"))
                     .accessibilityIdentifier("cooperation.settlement.amount")
-            }.padding(.vertical, CYSpacing.xs)
-        }
-        if !detail.lines.isEmpty {
-        Section("cooperation.settlement.breakdown") {
-            ForEach(Array(detail.lines.enumerated()), id: \.offset) { _, line in
-                LabeledContent { Text(verbatim: valueText(line.value)).monospacedDigit().cyText(line.strong ? .bodyMedium : .label).foregroundStyle(CYColor.textPrimary) } label: {
-                    Text(LocalizedStringKey("cooperation.settlement.line." + line.key)).cyText(.label).foregroundStyle(CYColor.textSecondary)
-                }.accessibilityIdentifier("cooperation.settlement.line.\(line.key)")
             }
-        }
-        }
-        if !detail.timeline.isEmpty {
-        Section("cooperation.settlement.progress") {
-            ForEach(Array(detail.timeline.enumerated()), id: \.offset) { _, step in
-                LabeledContent { Text(verbatim: valueText(step.value)).cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textSecondary) } label: {
-                    // Mini `.sd__timeline`: dot + label (600) with the time beneath on the trailing side.
-                    HStack(spacing: CYSpacing.sm) {
-                        Circle()
-                            .fill(CYColor.textPrimary)
-                            .frame(width: 7, height: 7)
-                            .accessibilityHidden(true)
-                        Text(LocalizedStringKey("cooperation.settlement.step." + step.key))
-                            .cyText(.label, weight: .semibold)
-                            .foregroundStyle(CYColor.textPrimary)
+            if !detail.lines.isEmpty {
+                SettlementMPSection(title: "cooperation.settlement.breakdown") {
+                    ForEach(Array(detail.lines.enumerated()), id: \.offset) { index, line in
+                        if index > 0 { Divider() }
+                        SettlementMPRow(label: Text(LocalizedStringKey("cooperation.settlement.line." + line.key)),
+                                        value: Text(verbatim: valueText(line.value)), strong: line.strong)
+                            .accessibilityIdentifier("cooperation.settlement.line.\(line.key)")
                     }
-                }.accessibilityIdentifier("cooperation.settlement.step.\(step.key)")
+                }
             }
+            if !detail.timeline.isEmpty {
+                SettlementMPSection(title: "cooperation.settlement.progress") {
+                    ForEach(Array(detail.timeline.enumerated()), id: \.offset) { index, step in
+                        // Mini `.sd__timeline`: dot on a rail, label (600) with the time beneath.
+                        SettlementMPEvent(label: Text(LocalizedStringKey("cooperation.settlement.step." + step.key)),
+                                          time: valueText(step.value), last: index == detail.timeline.count - 1)
+                            .accessibilityIdentifier("cooperation.settlement.step.\(step.key)")
+                    }
+                }
+            }
+            CoopFlowSafetyNotice()
         }
-        }
-        Section { CoopFlowSafetyNotice() }
     }
 
     /// MP settlement-detail wxml:29-30: cy-empty kind=missing-param, cta 返回 (one state, the action inside it).
     private var missingParameter: some View {
-        Section {
-            CYEmptyState(systemImage: "questionmark.folder", "cooperation.settlement.missingParam",
-                         detail: "cooperation.settlement.missingParam.detail",
-                         messageIdentifier: "cooperation.settlement.state.missingParam",
-                         actionTitle: "cooperation.settlement.back") { dismiss() }
-        }
+        CYEmptyState(systemImage: "questionmark.folder", "cooperation.settlement.missingParam",
+                     detail: "cooperation.settlement.missingParam.detail",
+                     messageIdentifier: "cooperation.settlement.state.missingParam",
+                     actionTitle: "cooperation.settlement.back") { dismiss() }
     }
     /// MP settlement-detail wxml:31-35: 结算记录不可见 + 返回结算列表, and cy-error 结算详情加载失败 · sub · 重试
     /// (the MP error state offers 重试 for a refused read too).
     @ViewBuilder private func failure(_ issue: Issue) -> some View {
-        Section {
+        Group {
             switch issue {
             case .missingRecord:
                 CYEmptyState(systemImage: "doc.text.magnifyingglass", "cooperation.settlement.missingRecord",
@@ -303,46 +301,75 @@ import SwiftUI
                                     actionTitle: "action.retry", action: { attempt += 1 },
                                     identifier: "cooperation.settlement.club.failed")
         case .ready(let detail):
-            List {
-                Section {
-                    // MP `cy-settlement-detail` hero: perspective over the title, status badge trailing, then amount label + amount.
-                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                                Text("merchantCoop.settlement.clubPerspective").cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                                Text(verbatim: detail.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                            }
-                            Spacer(minLength: CYSpacing.sm)
-                            CYMiniBadge(Text(LocalizedStringKey(Self.statusKey(detail.statusText))), tone: Self.statusTone(detail.statusText))
-                                .accessibilityIdentifier("cooperation.settlement.club.status")
-                        }
-                        Text(LocalizedStringKey(Self.amountLabelKey(detail.amountLabel))).cyText(.label).foregroundStyle(CYColor.textSecondary).padding(.top, CYSpacing.md)
-                        Text(verbatim: heroAmount(detail.amountText)).cyText(.dataXL).monospacedDigit().foregroundStyle(CYColor.textPrimary).cyWrapText()
-                    }
-                    .padding(.vertical, CYSpacing.xs)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("cooperation.settlement.club.hero")
+            clubReady(detail)
+        }
+    }
+
+    /// vf 12-11: the MP `cy-settlement-detail` cards (hero, 金额分解, 结算进度) under the 结算详情 large title.
+    private func clubReady(_ detail: CoopClubSettlementDetail) -> some View {
+        let breakdown = clubBreakdown(detail)
+        let progress = clubProgress(detail)
+        return CYLargeTitleScroll(title: Text("merchantCoop.settlement.title")) {
+            VStack(alignment: .leading, spacing: SettlementMP.sectionGap) {
+                // MP `cy-settlement-detail` hero: perspective over the title, status badge trailing, then amount label + amount.
+                SettlementMPHero(
+                    perspective: Text("merchantCoop.settlement.clubPerspective"),
+                    title: Text(verbatim: detail.name),
+                    amountLabel: Text(LocalizedStringKey(Self.amountLabelKey(detail.amountLabel)))
+                ) {
+                    CYMiniBadge(Text(LocalizedStringKey(Self.statusKey(detail.statusText))), tone: Self.statusTone(detail.statusText))
+                        .accessibilityIdentifier("cooperation.settlement.club.status")
+                } amount: {
+                    Text(verbatim: heroAmount(detail.amountText))
                 }
-                if !(detail.lineTypeText + detail.originalAmountText + detail.executedAdjustmentText + detail.netAmountText).isEmpty {
-                    Section("cooperation.settlement.breakdown") {
-                        if let lineType = Self.lineTypeKey(detail.lineTypeText) {
-                            LabeledContent { Text(LocalizedStringKey(lineType)) } label: { Text("merchantCoop.settlement.lineType") }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("cooperation.settlement.club.hero")
+                if !breakdown.isEmpty {
+                    SettlementMPSection(title: "cooperation.settlement.breakdown") {
+                        ForEach(Array(breakdown.enumerated()), id: \.offset) { index, row in
+                            if index > 0 { Divider() }
+                            SettlementMPRow(label: row.label, value: row.value, strong: row.strong)
                         }
-                        line("merchantCoop.settlement.original", detail.originalAmountText)
-                        line("merchantCoop.settlement.adjustment", detail.executedAdjustmentText)
-                        line("merchantCoop.settlement.net", detail.netAmountText).fontWeight(.semibold)
                     }
                 }
-                if !(detail.arrivedText + detail.paidText).isEmpty {
-                    Section("cooperation.settlement.progress") {
-                        line("merchantCoop.settlement.arrived", detail.arrivedText)
-                        line("merchantCoop.settlement.paid", detail.paidText)
+                if !progress.isEmpty {
+                    SettlementMPSection(title: "cooperation.settlement.progress") {
+                        ForEach(Array(progress.enumerated()), id: \.offset) { index, row in
+                            SettlementMPEvent(label: row.label, time: row.time, last: index == progress.count - 1)
+                        }
                     }
                 }
             }
-            .cyGroupedSurface()
-            .accessibilityIdentifier("cooperation.settlement.club.detail")
+            .padding(.bottom, CYDS.Space.x6)
         }
+        .cyPageBackground()
+        .accessibilityIdentifier("cooperation.settlement.club.detail")
+    }
+
+    /// 金额分解 rows the server sent (an empty value is left out, as before).
+    private func clubBreakdown(_ detail: CoopClubSettlementDetail) -> [(label: Text, value: Text, strong: Bool)] {
+        var rows: [(label: Text, value: Text, strong: Bool)] = []
+        if let lineType = Self.lineTypeKey(detail.lineTypeText) {
+            rows.append((Text("merchantCoop.settlement.lineType"), Text(LocalizedStringKey(lineType)), false))
+        }
+        let amounts: [(LocalizedStringKey, String, Bool)] = [
+            ("merchantCoop.settlement.original", detail.originalAmountText, false),
+            ("merchantCoop.settlement.adjustment", detail.executedAdjustmentText, false),
+            ("merchantCoop.settlement.net", detail.netAmountText, true),
+        ]
+        for (label, value, strong) in amounts where !value.isEmpty {
+            rows.append((Text(label), Text(verbatim: LocaleDisplay.yuanAmounts(in: value, locale: locale)), strong))
+        }
+        return rows
+    }
+
+    /// 结算进度 events the server sent (到账 / 打款), each with its server text beneath.
+    private func clubProgress(_ detail: CoopClubSettlementDetail) -> [(label: Text, time: String)] {
+        let events: [(LocalizedStringKey, String)] = [
+            ("merchantCoop.settlement.arrived", detail.arrivedText),
+            ("merchantCoop.settlement.paid", detail.paidText),
+        ]
+        return events.filter { !$0.1.isEmpty }.map { (label: Text($0.0), time: LocaleDisplay.yuanAmounts(in: $0.1, locale: locale)) }
     }
 
     private func heroAmount(_ text: String) -> String {
@@ -389,12 +416,6 @@ import SwiftUI
         lineTypeKeys[text]
     }
 
-    @ViewBuilder private func line(_ label: LocalizedStringKey, _ value: String) -> some View {
-        if !value.isEmpty {
-            LabeledContent { Text(verbatim: LocaleDisplay.yuanAmounts(in: value, locale: locale)).monospacedDigit() } label: { Text(label) }
-        }
-    }
-
     private func load() async {
         if case .ready = phase {} else { phase = .loading }
         do {
@@ -421,5 +442,152 @@ struct CoopSettlementToneBadge: View {
         let mapped: CYMiniBadgeTone = tone == .success ? .accepted : tone == .warning ? .pending : tone == .danger ? .rejected : .muted
         CYMiniBadge(Text(LocalizedStringKey("cooperation.settlement.status." + status.rawValue)), tone: mapped)
             .accessibilityIdentifier("cooperation.settlement.status")
+    }
+}
+
+/// vf 12-11: mini-program `coop/settlement-detail` + `pages/coop/components/settlement-detail` metrics (rpx ÷ 2).
+private enum SettlementMP {
+    /// `.refresh-state` margin-bottom `--cy-space-3` (24rpx).
+    static let stateGap: CGFloat = CYDS.Space.x3
+    /// `.sd` gap `--cy-space-5` (48rpx).
+    static let sectionGap: CGFloat = 24
+    /// `.sd__hero` / `.sd__section` padding `--cy-space-4` (32rpx).
+    static let cardPadding: CGFloat = CYDS.Space.x4
+    /// `.sd__amount-label` margin-top `--cy-space-5` (48rpx); `.sd__amount` margin-top `--cy-space-1-5` (12rpx).
+    static let amountTop: CGFloat = 24
+    static let amountGap: CGFloat = 6
+    /// `.sd__row` / `.sd__event` min-height `--cy-btn-h` (88rpx).
+    static let rowMinHeight: CGFloat = 44
+    /// `.sd__event` rail column `--cy-space-3` (24rpx), dot `--cy-space-2` (16rpx) 16rpx from the top, copy 24rpx bottom.
+    static let rail: CGFloat = CYDS.Space.x3
+    static let dot: CGFloat = CYDS.Space.x2
+    static let dotTop: CGFloat = CYDS.Space.x2
+    static let eventBottom: CGFloat = CYDS.Space.x3
+    /// `--cy-color-border-subtle` on the merchant card (black 9 % on white).
+    static let lineOpacity: Double = 0.09
+}
+
+/// MP `.sd__hero` / `.sd__section`: `--cy-color-bg-elevated` (white), 1rpx `--cy-color-border-subtle`, `--cy-radius-md`
+/// (12 pt), padding 32rpx.
+private struct SettlementMPCard: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)
+        return content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(SettlementMP.cardPadding)
+            .background(CYDS.Tone.card, in: shape)
+            .overlay(shape.strokeBorder(CYDS.Tone.text.opacity(SettlementMP.lineOpacity), lineWidth: CYDS.Size.hairline))
+    }
+}
+
+/// MP `.sd__hero`: perspective (11 pt tertiary) over the title (14 pt 700) with the status badge on the right, then the
+/// amount label (12 pt secondary, 24 pt below) over the 32 pt bold tabular amount.
+private struct SettlementMPHero<Badge: View, Amount: View>: View {
+    let perspective: Text
+    let title: Text
+    let amountLabel: Text
+    @ViewBuilder let badge: () -> Badge
+    @ViewBuilder let amount: () -> Amount
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    perspective.cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                    title.cyText(.bodyCompact, weight: .bold).foregroundStyle(CYColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: CYDS.Space.x2)
+                badge()
+            }
+            amountLabel.cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                .padding(.top, SettlementMP.amountTop)
+            amount()
+                .cyText(.dataXL)
+                .monospacedDigit()
+                .foregroundStyle(CYColor.textPrimary)
+                .cyWrapText()
+                .padding(.top, SettlementMP.amountGap)
+        }
+        .modifier(SettlementMPCard())
+    }
+}
+
+/// MP `.sd__section`: an 18 pt bold title inside the card, 16rpx above its rows.
+private struct SettlementMPSection<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .cyText(.sectionTitle, weight: .bold)
+                .foregroundStyle(CYColor.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, CYDS.Space.x2)
+            content()
+        }
+        .modifier(SettlementMPCard())
+    }
+}
+
+/// MP `.sd__row`: 44 pt row, key (12 pt secondary) left, value (12 pt, or 14 pt bold when strong) right, tabular.
+private struct SettlementMPRow: View {
+    let label: Text
+    let value: Text
+    var strong = false
+
+    var body: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x4) {
+            label.cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            value.cyText(strong ? .bodyCompact : .meta, weight: strong ? .bold : nil, monospacedDigit: true)
+                .foregroundStyle(CYColor.textPrimary)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(minHeight: SettlementMP.rowMinHeight)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// MP `.sd__event`: a dot on a thin rail (the rail runs on to the next event), the label (12 pt 600) with the time
+/// (11 pt secondary) beneath.
+private struct SettlementMPEvent: View {
+    let label: Text
+    let time: String
+    let last: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: CYDS.Space.x2) {
+            Circle()
+                .fill(CYColor.textPrimary)
+                .frame(width: SettlementMP.dot, height: SettlementMP.dot)
+                .padding(.top, SettlementMP.dotTop)
+                .frame(width: SettlementMP.rail)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(alignment: .top) {
+                    if !last {
+                        Rectangle()
+                            .fill(CYDS.Tone.text.opacity(SettlementMP.lineOpacity))
+                            .frame(width: CYDS.Size.hairline)
+                            .padding(.top, SettlementMP.rail)
+                            .padding(.bottom, -SettlementMP.dotTop)
+                    }
+                }
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                label.cyText(.meta, weight: .semibold).foregroundStyle(CYColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: time).cyText(.caption, monospacedDigit: true).foregroundStyle(CYColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.bottom, SettlementMP.eventBottom)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: SettlementMP.rowMinHeight, alignment: .top)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 }

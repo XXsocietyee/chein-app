@@ -43,9 +43,6 @@
       "raw cover": "切换到商家端 relaunches the merchant home as a new root (MP wx.reLaunch), not a pop-up; merchant light palette, no glass",
       "switch popup": "the sheets present full pages (governance workspace, recruit / customers lists, node answer) whose segmented control is a list filter, not pop-up paging; the merchant relaunch cover is a new root"
     },
-    "App/ClubHomeView.swift": {
-      "extra primary": "one primary per mutually exclusive state: the inline 创建俱乐部 card shows only with a non-empty list, the empty-state 创建俱乐部 only with an empty list"
-    },
     "App/ClubManagementView.swift": {
       "extra primary": "one primary per surface: the pushed request detail's 通过 opens the confirmation sheet, whose 确认 is that sheet's primary; list rows use secondary capsules"
     },
