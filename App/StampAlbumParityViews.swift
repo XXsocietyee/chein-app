@@ -13,14 +13,18 @@ struct StampAlbumTotalHeader: View {
     }
     var body: some View {
         // Mini-program `al-hd`: a large light count and a small 枚 beside it (B62); unknown stays the em dash.
-        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-            Text(verbatim: text).cyText(.pageTitle, weight: .light).monospacedDigit()
+        // vf 12-11: MP .al-hd gap 8rpx, padding 16rpx 8rpx 32rpx; .al-n --cy-type-data-xl (64rpx) / 300; .al-u 12px tertiary.
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(verbatim: text).cyText(.display, weight: .light).monospacedDigit()
                 .contentTransition(.numericText())
                 .foregroundStyle(palette.textPrimary)
             if Int(text) != nil {
-                Text("u10.album.unit").cyText(.bodyCompact).foregroundStyle(palette.textTertiary)
+                Text("u10.album.unit").cyText(.caption).foregroundStyle(palette.textTertiary)
             }
         }
+        .padding(.top, 8)
+        .padding(.horizontal, 4)
+        .padding(.bottom, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Int(text) == nil ? Text("stampAlbum.unknownDetail") : label)

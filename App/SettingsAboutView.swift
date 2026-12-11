@@ -23,7 +23,9 @@ import UIKit
     /// by spacing (no dividers, no default Form), section notes in 13 pt text2 under their card.
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+            // vf 12-11: MP about/index.wxss .about-content — one column, --cy-space-4 between hero, menu and
+            // 素材署名, --cy-page-x sides; no cards (the menu and hero sit on --cy-color-bg-page).
+            VStack(alignment: .leading, spacing: ProfileSettingsMP.space4) {
                 VStack(spacing: CYSpacing.md) {
                     // MP about/index.wxss: `/images/cy_logo_mark.png`, aspectFit, --cy-space-8, --cy-radius-md, no backdrop.
                     MPAsset.BrandLogo.cyLogoMark
@@ -43,9 +45,12 @@ import UIKit
                     }
                 }
                 .frame(maxWidth: .infinity)
+                // MP .about-app: padding --cy-space-5 --cy-space-4.
+                .padding(.vertical, ProfileSettingsMP.space5)
+                .padding(.horizontal, ProfileSettingsMP.space4)
                 // pp7: MP about.wxml:17-21 — one menu card: 用户服务协议 → 隐私保护指引 → 联系我们.
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                    CYGroupedSectionCard {
+                    ProfileSettingsMPCellList {
                         ForEach([SettingsLegalType.userAgreement, .privacyPolicy]) { type in
                             NavigationLink {
                                 SettingsLegalDocumentView(type: type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
@@ -62,11 +67,12 @@ import UIKit
                         Text("settingsNative.about.contactSource")
                             .cyText(.label)
                             .foregroundStyle(CYDS.Tone.text2)
-                            .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
+                            .padding(.horizontal, ProfileSettingsMP.cellPadX)
                     }
                 }
+                .clipShape(RoundedRectangle(cornerRadius: ProfileSettingsMP.radiusLG, style: .continuous))
                 // App-only facts (no MP row): storefront market and the onboarding replay follow the MP menu.
-                CYGroupedSectionCard {
+                ProfileSettingsMPCellList {
                     marketRow
                     if FirstLaunchOnboarding.isEnabled {
                         Button { showsOnboardingReplay = true } label: {
@@ -75,14 +81,18 @@ import UIKit
                         .accessibilityIdentifier("settingsNative.about.replayOnboarding")
                     }
                 }
-                CYGroupedSectionCard {
+                // MP .sz-attribution: margin-top --cy-space-6, padding 0 --cy-space-2, no card.
+                VStack(alignment: .leading, spacing: ProfileSettingsMP.space3) {
                     SettingsAttributionsSection(copyText: copyText)
                 }
+                    .padding(.horizontal, ProfileSettingsMP.space2)
+                    .padding(.top, ProfileSettingsMP.space6 - ProfileSettingsMP.space4)
             }
-            .labelStyle(SettingsTileLabelStyle())
+            .labelStyle(ProfileSettingsMPCellLabelStyle())
             .buttonStyle(.plain)
             .tint(CYDS.Tone.text)
-            .padding(.vertical, CYDS.Space.x3)
+            .padding(.horizontal, ProfileSettingsMP.pageX)
+            .padding(.bottom, ProfileSettingsMP.space4)
         }
         .scrollContentBackground(.hidden)
         .cyLiquidCanvas()
@@ -170,7 +180,7 @@ import UIKit
             label
             Spacer(minLength: 0)
             if chevron {
-                Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                ProfileSettingsMPChevron()
             }
         }
         .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)

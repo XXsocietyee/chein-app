@@ -19,6 +19,8 @@ enum OfficialRouteMeta {
 }
 
 /// MP `official-routes` `.orl-card`: the cover only when `previewImg` is present, then the name and the meta line.
+/// vf 12-11 (official-routes/index.wxss): radius-lg 32rpx (16 pt), bg-elevated over the whole card, no border,
+/// body padding space-3 / space-4 (12 / 16 pt), name card-title 600, meta label in text-secondary, gap space-1.
 struct OfficialRouteCard: View {
     let route: OfficialRoute
     let chinese: Bool
@@ -26,9 +28,9 @@ struct OfficialRouteCard: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
         VStack(spacing: 0) {
-            // MP cover is 320rpx tall on a 750rpx page. No bundled stand-in when previewImg is empty.
+            // MP cover is 320rpx tall on a 686rpx-wide card (750 − 2 × page-x 32rpx). No bundled stand-in when previewImg is empty.
             if let cover = OfficialRouteHTTPS.url(route.previewImage) {
-                OfficialRouteRemoteImage(url: cover, aspect: 750.0 / 320.0)
+                OfficialRouteRemoteImage(url: cover, aspect: 686.0 / 320.0)
             }
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 Text(verbatim: route.name)
@@ -46,48 +48,52 @@ struct OfficialRouteCard: View {
             .padding(.horizontal, CYDS.Space.x4)
             .padding(.vertical, CYDS.Space.x3)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CYDS.Tone.card)
         }
+        // MP `.orl-card { background: bg-elevated; overflow: hidden }`: one fill behind cover and body, no stroke.
+        .background(CYDS.Tone.card)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+        .contentShape(shape)
         .accessibilityElement(children: .combine)
     }
 }
 
 /// MP `official-route`: route name, `metaText` subtitle, cover only when one exists, then 节点（N） and flat stop rows.
+/// vf 12-11: the name is the page's large title (MP cy-page-title, set by `OfficialRouteDetailView`); the body keeps
+/// the `.pt__sub` meta line, the 360rpx cover (radius-lg), 节点（N） (body 600, text-secondary) and `.orr-node` rows
+/// (padding space-3, radius-md 24rpx = 12 pt, 56rpx order ring, 112rpx thumb at radius-sm 16rpx = 8 pt).
 struct OfficialRouteDetailContent: View {
     let detail: OfficialRouteDetail
     let chinese: Bool
     @Environment(\.openURL) private var openURL
-    @ScaledMetric(relativeTo: .body) private var orderSide: CGFloat = 28
-    @ScaledMetric(relativeTo: .body) private var thumbSide: CGFloat = 56
+    // MP `.orr-node__no` 56rpx and `.orr-node__img` 112rpx at 0.52 pt/rpx (390 pt screen).
+    @ScaledMetric(relativeTo: .body) private var orderSide: CGFloat = 29
+    @ScaledMetric(relativeTo: .body) private var thumbSide: CGFloat = 58
     private var route: OfficialRoute { detail.route }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                Text(verbatim: route.name)
-                    .cyText(.pageTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .fixedSize(horizontal: false, vertical: true)
+                // MP `.pt__sub` under the large title: font-body, text-secondary (the name itself is the nav large title).
                 let meta = OfficialRouteMeta.text(route, chinese: chinese)
                 if !meta.isEmpty {
                     Text(verbatim: meta)
-                        .cyText(.meta)
+                        .cyText(.bodyCompact)
                         .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                // MP cover is 360rpx tall on a 750rpx page.
+                // MP cover is 360rpx tall on the 686rpx-wide body.
                 if let cover = OfficialRouteHTTPS.url(route.previewImage) {
-                    OfficialRouteRemoteImage(url: cover, aspect: 750.0 / 360.0)
+                    OfficialRouteRemoteImage(url: cover, aspect: 686.0 / 360.0)
                         .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 }
+                // MP `.orr__sec`: font-body (28rpx) 600, text-secondary.
                 Text("officialRoute.detail.nodes \(detail.nodes.count)")
-                    .cyText(.body, weight: .semibold)
+                    .cyText(.bodyCompact, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityAddTraits(.isHeader)
                 if detail.nodes.isEmpty {
-                    ContentUnavailableView { Text("officialRoute.detail.noNodes") }
+                    // MP cy-empty kind="empty" title 这条线路还没有节点 (no sub, no action).
+                    CYEmptyState(systemImage: "mappin.slash", "officialRoute.detail.noNodes")
                         .frame(maxWidth: .infinity)
                 } else {
                     VStack(spacing: CYDS.Space.x3) {
@@ -115,8 +121,9 @@ struct OfficialRouteDetailContent: View {
             ))
         if let lat = node.latitude, let lng = node.longitude,
            let url = OfficialRouteDetailView.mapURL(lat: lat, lng: lng, name: node.name) {
+            // MP hover-class cy-pressed only on located stops: the 0.97 press + light haptic.
             Button { openURL(url) } label: { row }
-                .buttonStyle(.plain)
+                .buttonStyle(.cyPressable)
         } else {
             row
         }
@@ -125,13 +132,14 @@ struct OfficialRouteDetailContent: View {
     private func nodeBody(_ node: OfficialRouteNode) -> some View {
         HStack(alignment: .center, spacing: CYDS.Space.x3) {
             Text(verbatim: String(node.order))
-                .cyText(.body)
+                .cyText(.bodyCompact)
                 .foregroundStyle(CYColor.brand)
                 .frame(width: orderSide, height: orderSide)
                 .overlay(Circle().strokeBorder(CYColor.brand, lineWidth: CYDS.Size.hairline))
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            // MP `.orr-node__main` gap 4rpx.
+            VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: node.name)
-                    .cyText(.body, weight: .semibold)
+                    .cyText(.bodyCompact, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if !node.address.isEmpty {
@@ -150,13 +158,16 @@ struct OfficialRouteDetailContent: View {
             if let thumb = OfficialRouteHTTPS.url(node.imageURL) {
                 OfficialRouteRemoteImage(url: thumb, aspect: 1)
                     .frame(width: thumbSide, height: thumbSide)
-                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    // MP radius-sm 16rpx.
+                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Space.x2, style: .continuous))
                     .accessibilityHidden(true)
             }
         }
         .padding(CYDS.Space.x3)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        // MP `.orr-node`: bg-elevated, radius-md 24rpx.
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
     }
 }
 

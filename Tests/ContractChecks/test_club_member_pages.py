@@ -28,7 +28,7 @@ class ClubMemberPageContracts(unittest.TestCase):
     def test_node_answer_has_labelled_sections_and_notice(self):
         content = read('App/ClubNodeAnswerContent.swift')
         for key in ['club.gov.field.question', 'club.gov.field.answerReveal', 'club.story.answer.hints', 'club.gov.field.feedbackText',
-                    'club.story.answer.none', 'club.story.answer.notice']:
+                    'club.vf.story.answerNone', 'club.story.answer.notice']:  # vf 12-11: MP wxml:129 这道题没有配答案
             self.assertIn(f'"{key}"', content)
         self.assertNotIn('send(', content)
         self.assertIn('} else if operation == .nodeAnswer {\n            ClubNodeAnswerContent(value: value)', read('App/ClubGovernanceViews.swift'))
@@ -65,7 +65,8 @@ class ClubMemberPageContracts(unittest.TestCase):
         # mp-club r3 pass 18: the MP edit page has no admin note; the locked card carries 仅主理人可设置 instead.
         self.assertNotIn('Text("club.ops.adminNote")', view)
         self.assertIn('Text("club.ops.locked.sub")', view)
-        self.assertIn('lockedCurrent.cyText(.meta).accessibilityIdentifier("club.ops.locked.current")', view)
+        # vf 12-11: MP .locked-current is caption text in text2.
+        self.assertIn('lockedCurrent.cyText(.caption).foregroundStyle(CYDS.Tone.text2).accessibilityIdentifier("club.ops.locked.current")', view)
         self.assertEqual(zh(self.catalog, 'club.ops.locked.sub'), '仅主理人可设置')
         self.assertEqual(zh(self.catalog, 'club.ops.locked.title'), '只有主理人能改经营配置')
         self.assertEqual(zh(self.catalog, 'club.ops.locked.quota %lld'), '保留 %lld 个')

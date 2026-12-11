@@ -118,6 +118,9 @@
       "card shadow": "floating chrome: the in-place result toast capsule over content, and the result seal stamp art (celebration)",
       "shrink words": "reward art (level A celebration): the gold coin ticket's word is sized to the procedural coin, not page text"
     },
+    "App/DesignSystem/CYMPSurfaces.swift": {
+      "card shadow": "mini-program token, not a card shadow: the player sheet lift --cy-comp-sheet-player-lift (0 -12px 40px rgba(0,0,0,.55)) that raises the #2C2C2E sheet over the dimmed page (owner 12-11 MP parity, mp-tokens lane); one shared helper used by every sheet surface"
+    },
     "App/DesignSystem/CYMapChrome.swift": {
       "card shadow": "map chrome (level A, settled by the coordinator 02:05): floating map control and the map panel edge",
       "raw font": "map pin tail glyph inside a fixed-size map annotation (full-screen map chrome)",

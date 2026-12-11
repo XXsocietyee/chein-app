@@ -226,19 +226,22 @@ struct MessagingHistoryView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CYTelegramChatWallpaper())
+        // vf 12-11 (MP im/chat): the page colour only; the MP has no wallpaper pattern.
+        .background(CYDS.Tone.bg)
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: currentHistoryReady)
         .safeAreaInset(edge: .top, spacing: 0) {
             // MP im/chat/index.wxml:16-18: the conversation name is a fixed band under an empty bar.
             // The 城瘾小助手 notice has no hero; its name is the bar title (wxml:9).
             if conversation != nil, !replyPolicy.isSystemNotice, currentHistoryReady {
+                // vf 12-11 (MP `.chat-hero` / `.hero-name`): centred 32 rpx bold, 24 rpx above, 20 rpx below.
                 MessagingConversationName(conversation: conversation)
-                    .font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                    .cyText(.cardTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
                     .cyWrapText()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, CYSpacing.lg)
-                    .padding(.top, CYSpacing.md)
-                    .padding(.bottom, 4)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x3)
+                    .padding(.bottom, SquarePostsMP.rpx(20))
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("messaging.history.hero")
             }
@@ -431,14 +434,17 @@ struct MessagingHistoryView: View {
                             ChatEarlierFailure(issue: earlierIssue) { Task { await loadEarlier() } }
                         } else {
                             Button { Task { await loadEarlier() } } label: {
-                                HStack(alignment: .firstTextBaseline) {
-                                    Label("messaging.earlier", systemImage: "clock.arrow.circlepath")
-                                    Spacer(minLength: 8)
+                                // vf 12-11 (MP `.load-more`): one centred 24 rpx line in `--cy-color-status-info`, 88 rpx tall.
+                                HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x1) {
+                                    Text("messaging.earlier")
                                     if let earlierValue {
-                                        Text(verbatim: earlierValue).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: earlierValue)).font(.subheadline).foregroundStyle(.secondary)
+                                        Text(verbatim: earlierValue).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: earlierValue))
+                                            .foregroundStyle(CYDS.Tone.text3)
                                     }
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.link)
+                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.cyPressable)
@@ -468,8 +474,10 @@ struct MessagingHistoryView: View {
                             // (「对方名 · 时间」 / my time, right-aligned). The 城瘾小助手 notice cards show their own time.
                             let isCardRow = message.type == 3 || isNoticeRow
                             if let divider = dividers[message.id], isCardRow, conversation?.kind != .system {
-                                IMChatDividerLabel(divider: divider).font(.caption).foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity).accessibilityIdentifier("im.chat.divider.\(message.id)")
+                                // MP `.time-div`: centred 24 rpx `--cy-text-secondary` (= tertiary), 24 rpx above.
+                                IMChatDividerLabel(divider: divider).cyText(.meta).foregroundStyle(CYDS.Tone.text3)
+                                    .frame(maxWidth: .infinity).padding(.top, CYDS.Space.x3)
+                                    .accessibilityIdentifier("im.chat.divider.\(message.id)")
                             }
                             let answersInline = expanded != nil && MessagingInlineCardAnswers.hasAnswers(message)
                             messageRowLink(message, accountID: accountID, position: positions[message.id] ?? .single,
@@ -512,13 +520,13 @@ struct MessagingHistoryView: View {
                                 }
                             }
                         }
-                        .padding(.top, [.middle, .last].contains(positions[message.id] ?? .single) ? -CYSpacing.xs - 1 : 0)
                         .id(message.id)
                     }
                     .imChatRowTransition(landing: message.id == sendFlight.landingID)
                 }
             }
-            .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
+            // MP `.row` / `.msgs-top`: `--cy-page-x` sides, `--cy-space-3` before the first message.
+            .padding(.horizontal, CYDS.Space.pageX).padding(.top, CYDS.Space.x3).padding(.bottom, SquarePostsMP.rpx(20))
             .frame(maxWidth: .infinity, alignment: .leading)
             .scrollTargetLayout()
         }
@@ -870,8 +878,9 @@ private struct MessagingBubble: View {
     /// pq-social (MP im/chat `.notice__text` / `--open`): nil = not a toggling notice; false = clamped to three lines.
     var noticeExpanded: Bool? = nil
     @Environment(\.imRecipientPreview) private var recipientPreview
-    @ScaledMetric(relativeTo: .caption) private var avatarSize: CGFloat = 28
-    @ScaledMetric(relativeTo: .body) private var noticeIconSide: CGFloat = 36
+    /// MP `.row-avatar` 64 rpx, 16 rpx to the bubble; `.notice__icon` 100 rpx.
+    @ScaledMetric(relativeTo: .caption) private var avatarSize: CGFloat = SquarePostsMP.rpx(64)
+    @ScaledMetric(relativeTo: .body) private var noticeIconSide: CGFloat = SquarePostsMP.rpx(100)
     private var isOwn: Bool { message.senderID == accountID && accountID > 0 }
     /// Received messages show a small avatar beside the bubble; only groups add the sender name.
     private var isGroup: Bool { conversation?.kind == .group }
@@ -880,59 +889,62 @@ private struct MessagingBubble: View {
     }
     /// Mini-program system notice: full-width card (icon, title, body, time) instead of a narrow bubble.
     private var noticeCard: some View {
-        HStack(alignment: .top, spacing: Theme.Space.s3) {
+        // vf 12-11 (MP im/chat wxss `.notice`): an open row, not a card — 48 rpx above and below, a 1 rpx
+        // `--cy-color-border-subtle` line under it, `--cy-space-4` between the icon and the text.
+        HStack(alignment: .top, spacing: CYDS.Space.x4) {
             // G8 messages-square (MP im/chat/index.wxss:266 `.notice__icon`): `--cy-info` bell on the info-soft disc.
-            Image(systemName: "bell.fill").font(.body).foregroundStyle(CYColor.infoText)
+            Image(systemName: "bell.fill").cyText(.cardTitle).foregroundStyle(CYColor.infoText)
                 .frame(width: min(noticeIconSide, 60), height: min(noticeIconSide, 60))
                 .background(CYColor.infoSoft, in: Circle()).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Theme.Space.s1) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("messaging.system").font(.headline).foregroundStyle(.primary)
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                    // MP `.notice__title`: 32 rpx semibold primary.
+                    Text("messaging.system").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
                     Spacer(minLength: 4)
                     // G8 messages-square (MP im/chat `noticeTime = fmtAbs(t)`): HH:mm / 昨天 HH:mm / M月D日 HH:mm, never the raw wire text.
                     if let date = IMInboxTime.parse(message.createdAt) {
-                        IMChatDividerLabel(divider: IMInboxTime.dividerText(date, now: Date())).font(.caption).foregroundStyle(.secondary)
+                        IMChatDividerLabel(divider: IMInboxTime.dividerText(date, now: Date())).cyText(.caption).foregroundStyle(CYDS.Tone.text3)
                     }
                 }
-                MessagingMessageContent(message: message, inTranscript: !answersInline).foregroundStyle(.primary)
+                // MP `.notice__text`: 28 rpx `--cy-text-secondary` (= tertiary), three lines until tapped.
+                MessagingMessageContent(message: message, inTranscript: !answersInline)
+                    .cyText(.body).foregroundStyle(CYDS.Tone.text3)
                     .lineLimit(noticeExpanded == false ? 3 : nil)
                     .fixedSize(horizontal: false, vertical: true)
                 IMRecipientPreviewRow(message: message, input: recipientPreview)
             }
+            .padding(.top, CYDS.Space.x1)
         }
-        .padding(CYDS.Space.x3)
+        .padding(.vertical, CYDS.Space.x6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Discord dark notice surface on OLED black.
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay(alignment: .bottom) { SquareThreadsHairline() }
         .accessibilityElement(children: .combine)
         .accessibilityHint(opensDetail ? Text("messaging.openDetail") : Text(verbatim: ""))
     }
     private var bubbleRow: some View {
-        HStack(alignment: .bottom, spacing: Theme.Space.s2) {
+        HStack(alignment: .top, spacing: SquarePostsMP.rpx(16)) {
             if !isOwn {
-                // Avatar sits beside the last bubble of a run; earlier ones keep the column empty.
-                if position.showsTail {
-                    // R7-PC-D9-4 (MP im/chat/index.wxml:160 `senderAvatar`): generated art as fallback.
-                    // MP im/chat/index.wxml:160: `senderAvatar || avatar || '/images/d_profile.png'`.
-                    IMRemoteAvatar(url: IMRemoteAvatar<EmptyView>.url(message.senderAvatar) ?? (isGroup ? nil : IMRemoteAvatar<EmptyView>.url(conversation?.counterparty?.avatar))) {
-                        MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
-                    }
-                        .frame(width: avatarSize, height: avatarSize)
-                        .clipShape(Circle())
-                        .accessibilityHidden(true)
-                } else { Color.clear.frame(width: avatarSize, height: 1) }
+                // vf 12-11 (MP im/chat wxml `.row.left`): every received row carries its 64 rpx avatar at the top.
+                // R7-PC-D9-4 (MP im/chat/index.wxml:160 `senderAvatar`): generated art as fallback.
+                // MP im/chat/index.wxml:160: `senderAvatar || avatar || '/images/d_profile.png'`.
+                IMRemoteAvatar(url: IMRemoteAvatar<EmptyView>.url(message.senderAvatar) ?? (isGroup ? nil : IMRemoteAvatar<EmptyView>.url(conversation?.counterparty?.avatar))) {
+                    MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
+                }
+                    .frame(width: avatarSize, height: avatarSize)
+                    .clipShape(Circle())
+                    .accessibilityHidden(true)
             }
             // G8 messages-square (MP im/chat/index.wxml:146,162): no raw wire time under the bubble. Mine: the burst time above,
             // right-aligned; theirs: 「对方名 · 时间」 above (the name once per run, the time once per 5-minute burst).
             CYTelegramMessageBubble(
                 isOwn: isOwn,
-                clock: CYTelegramClock.hm(for: message.createdAt),
+                clock: nil,
                 position: position,
                 inlineMeta: usesInlineMeta
             ) {
                 if isOwn {
                     if let inlineTime { IMChatDividerLabel(divider: inlineTime) }
-                } else if position == .first || position == .single || inlineTime != nil {
+                } else {
                     HStack(spacing: 0) {
                         if isGroup { MessagingSenderName(message: message, conversation: conversation, accountID: accountID) }
                         else { MessagingConversationName(conversation: conversation) }

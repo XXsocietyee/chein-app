@@ -577,17 +577,28 @@ struct RoamPOIMissingView: View {
     private var canSend: Bool { exchange != nil && draft != nil && !working }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                // RSTAMP-5: the kind title is the inline nav title only; the content keeps the `date · place` line.
-                HStack(spacing: 4) { Text(verbatim: RoamStampSlip.dateLabel(openedAt, locale: locale) + " ·"); placeText }
-                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                    .accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.stamp.header")
+            VStack(alignment: .leading, spacing: CityStampPaper.stackGap) {
                 if let receipt { RoamStampSlipView(slip: RoamStampSlip(receipt), place: placeText, openedAt: openedAt) }
                 else { writeStep }
-            }.padding()
+            }
+            // vf 12-11 (MP citystamp wxss `.sg`): 38rpx side gutter.
+            .padding(.horizontal, CityStampPaper.pageX).padding(.vertical, CYDS.Space.x2)
                 .cyAnimation(CYMotion.smooth, value: receipt != nil)
         }.navigationTitle(Text(LocalizedStringKey(RoamStampSlip.titleKey(kind: kind))))
             .navigationBarTitleDisplayMode(.inline)
+            // vf 12-11 (MP citystamp wxml:20-24 `sg__navt`): the kind title (31rpx semibold) with `date · place` (23rpx,
+            // white 55 %) under it, centred in the bar — the MP has no separate header line in the content.
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 2) {
+                        Text(LocalizedStringKey(RoamStampSlip.titleKey(kind: kind))).cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYDS.Tone.text)
+                        HStack(spacing: 4) { Text(verbatim: RoamStampSlip.dateLabel(openedAt, locale: locale) + " ·"); placeText }
+                            .cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.stamp.header")
+                    }
+                    .accessibilityElement(children: .contain)
+                }
+            }
             // pp11 (MP citystamp wxml:58-62 `sgfoot`): 投进信箱 is the page footer, pinned above the home indicator.
             .cyBottomCTA { if receipt == nil { sendButton } }
             .cyLiquidCanvas()
@@ -606,7 +617,7 @@ struct RoamPOIMissingView: View {
             noteCard
             // MP citystamp send step: the mailbox photo (`subpackageRoam/citystamp/mailbox.png`) above 投进信箱.
             // It lifts a little while the dragged note is over it (MP `boxArmed`).
-            MPAsset.Other.mailbox.resizable().scaledToFit().frame(maxWidth: 200)
+            MPAsset.Other.mailbox.resizable().scaledToFit().frame(maxWidth: CityStampPaper.mailboxWidth)
                 .scaleEffect(boxArmed ? 1.035 : 1)
                 .cyAnimation(CYMotion.snappy, value: boxArmed)
                 .background(GeometryReader { proxy in
@@ -616,8 +627,10 @@ struct RoamPOIMissingView: View {
                 })
                 .frame(maxWidth: .infinity).accessibilityHidden(true)
             // MP `sghint`: 把它拖进信箱，或点下面 / 松手，投进去.
+            // vf 12-11 (MP wxss `.sghint`): 23rpx, white 60 %, centred.
             Text(LocalizedStringKey(boxArmed ? "roamSub.w208.stamp.releaseHint" : "roamSub.w208.stamp.dragHint"))
-                .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                .cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("roamSub.w208.stamp.hint")
             if failed { Text("roamSub.w208.stamp.retry").cyText(.bodyCompact).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("roamSub.w208.stamp.failed") }
@@ -639,22 +652,28 @@ struct RoamPOIMissingView: View {
     /// MP `sgnote`: header + text field on one paper that follows the finger (tilt ±6°, scale .88 while held).
     /// The 投进信箱 button below stays the accessible way to send.
     private var noteCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: CityStampPaper.noteGap) {
             // MP `sgnote__h`: title + counter on the left, the square photo on the right (tap = 拍一张 / 重拍).
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("roamSub.w208.stamp.noteHeader").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
-                    Text(verbatim: "\(note.count)/\(RoamStampSlip.captionLimit)").accessibilityLabel(Text("a11y.value.characters \(Int(note.count)) \(Int(RoamStampSlip.captionLimit))")).cyText(.meta, monospacedDigit: true)
+            HStack(alignment: .top, spacing: CityStampPaper.noteGap) {
+                VStack(alignment: .leading, spacing: 2) {
+                    // vf 12-11: `.sgnote__ht` 25rpx 600 ink, `.sgnote__c` 21rpx hex 8A9099.
+                    Text("roamSub.w208.stamp.noteHeader").cyText(.meta, weight: .semibold).foregroundStyle(CityStampPaper.ink).accessibilityAddTraits(.isHeader)
+                    Text(verbatim: "\(note.count)/\(RoamStampSlip.captionLimit)").accessibilityLabel(Text("a11y.value.characters \(Int(note.count)) \(Int(RoamStampSlip.captionLimit))")).cyText(.caption, monospacedDigit: true)
+                        .foregroundStyle(CityStampPaper.key)
                         .accessibilityIdentifier("roamSub.w208.stamp.counter")
                 }
                 Spacer(minLength: 0)
-                Button { showsCamera = true } label: { photoSquare }
+                Button { showsCamera = true } label: { photoSquare.frame(width: CYDS.Size.touch, height: CYDS.Size.touch).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(LocalizedStringKey(draft == nil ? "roamSub.w208.stamp.takePhoto" : "roamSub.w208.stamp.retake")))
                     .accessibilityIdentifier("roamSub.w208.stamp.takePhoto")
             }
+            // vf 12-11 (MP `.sgnote__ta`): ink 29rpx 600 on the paper, a dashed rule under it (no raised field).
             TextField("roamSub.w208.stamp.placeholder", text: $note, axis: .vertical)
-                .lineLimit(2...4).playLiquidField(multiline: true)
+                .lineLimit(2...4)
+                .cyText(.bodyCompact, weight: .semibold).foregroundStyle(CityStampPaper.ink)
+                .padding(.vertical, CYDS.Space.x2)
+                .overlay(alignment: .bottom) { CityStampDashRule().stroke(CityStampPaper.dash, style: CityStampPaper.dashStyle).frame(height: 1) }
                 .onChange(of: note) { _, value in if value.count > RoamStampSlip.captionLimit { note = String(value.prefix(RoamStampSlip.captionLimit)) } }
                 .accessibilityLabel(G8JS.text("g8js.stamp.noteLabel")) // MP citystamp wxml:45 aria-label
                 .accessibilityIdentifier("roamSub.w208.stamp.note")
@@ -664,12 +683,14 @@ struct RoamPOIMissingView: View {
                 Spacer(minLength: CYDS.Space.x2)
                 Text(openedAt, format: .dateTime.hour().minute()).monospacedDigit()
             }
-            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            .cyText(.caption).foregroundStyle(CityStampPaper.key)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("roamSub.w208.stamp.noteMeta")
         }
-        .padding(CYDS.Space.x4)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous))
+        // vf 12-11 (MP `.sgnote`): white paper, padding 27/31/23rpx, radius 6rpx, the prototype paper shadow.
+        .padding(.top, CityStampPaper.paperPadTop).padding(.horizontal, CityStampPaper.paperPadX).padding(.bottom, CityStampPaper.paperPadBottom)
+        .background(CityStampPaper.paper, in: RoundedRectangle(cornerRadius: CityStampPaper.noteRadius, style: .continuous))
+        .padding(.horizontal, CityStampPaper.paperInset)
         .scaleEffect(noteGrabbed ? 0.88 : 1)
         .rotationEffect(.degrees(noteTilt))
         .offset(noteDrag)
@@ -711,16 +732,18 @@ struct RoamPOIMissingView: View {
         if let cameraDestination { cameraDestination() } else { RoamStampCameraView() }
     }
     /// MP `sgnote__shot`: the shot as a square, else a dashed square with the camera glyph.
+    /// vf 12-11 (MP `.sgnote__shot`): 69rpx square, radius 15rpx; solid ink ring with a shot, else dashed hex C9CDD3.
     @ViewBuilder private var photoSquare: some View {
-        let shape = RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: CityStampPaper.shotRadius, style: .continuous)
         if let raw = draft?.pictureURL, let url = URL(string: raw), url.scheme == "https" {
             CYAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { CYColor.skeletonBase }
-                .frame(width: 64, height: 64).clipShape(shape)
+                .frame(width: CityStampPaper.shot, height: CityStampPaper.shot).clipShape(shape)
+                .overlay(shape.strokeBorder(CityStampPaper.ink, lineWidth: 1))
                 .accessibilityHidden(true)
         } else {
-            Image(systemName: "camera").font(.title2).foregroundStyle(CYDS.Tone.text2)
-                .frame(width: 64, height: 64)
-                .overlay(shape.strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3])).foregroundStyle(CYDS.Tone.text2))
+            Image(systemName: "camera").cyText(.bodyCompact).foregroundStyle(CityStampPaper.small)
+                .frame(width: CityStampPaper.shot, height: CityStampPaper.shot)
+                .overlay(shape.strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3])).foregroundStyle(CityStampPaper.dash))
                 .accessibilityHidden(true)
         }
     }
@@ -767,15 +790,25 @@ struct RoamPOIMissingView: View {
     private var plainControls: Bool { reduceMotion || voiceOver }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            // N-r11-4: no printer art over the slip; the stamp photo stays.
+            // vf 12-11 (MP citystamp wxml:76-81 `.sgprinter`): the brushed-silver printer sits above the slip again
+            // (supersedes N-r11-4); no drop shadow under it (N-RSTAMP r10). After the tear a paper stub stays in the slot.
+            RoamStampPrinterView(torn: torn)
+                .padding(.horizontal, CityStampPaper.printerInset)
+                .zIndex(2)
             if !slip.got {
-                VStack(alignment: .leading, spacing: 6) {
-                    if let reason = slip.reason { Text(verbatim: reason).cyText(.cardTitle) }
-                    else { Text("roamSub.w208.stamp.noTicket").cyText(.cardTitle) }
-                    Text("roamSub.w208.stamp.noTicketHint").foregroundStyle(CYDS.Tone.text2)
-                }.accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.stamp.noExchange")
+                // MP `.sgempty`: centred 31rpx 600 white line + 25rpx white 60 % note.
+                VStack(spacing: CYDS.Space.x2) {
+                    if let reason = slip.reason { Text(verbatim: reason).cyText(.bodyCompact, weight: .semibold) }
+                    else { Text("roamSub.w208.stamp.noTicket").cyText(.bodyCompact, weight: .semibold) }
+                    Text("roamSub.w208.stamp.noTicketHint").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: CityStampPaper.emptyMinHeight)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.stamp.noExchange")
             } else {
-                paper.offset(y: torn ? 0 : pull)
+                paper.padding(.horizontal, CityStampPaper.slipInset)
+                    .padding(.top, -CityStampPaper.slipTuck)
+                    .offset(y: torn ? 0 : pull)
                     .gesture(DragGesture().onChanged { value in
                         guard !torn, !plainControls else { return }
                         pull = max(0, value.translation.height)
@@ -785,15 +818,15 @@ struct RoamPOIMissingView: View {
                         withAnimation(reduceMotion ? nil : .spring) { pull = 0 }
                     })
                 if !torn {
-                    Text("roamSub.w208.stamp.tearHint").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                    Text("roamSub.w208.stamp.tearHint").cyText(.caption).foregroundStyle(CYDS.Tone.text2).frame(maxWidth: .infinity)
                     if plainControls {
                         Button("roamSub.w208.stamp.tear") { torn = true }.accessibilityIdentifier("roamSub.w208.stamp.tear")
                     }
                 } else if !revealed {
-                    Text("roamSub.w208.stamp.scratchHint").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                    Text("roamSub.w208.stamp.scratchHint").cyText(.caption).foregroundStyle(CYDS.Tone.text2).frame(maxWidth: .infinity)
                     Button("roamSub.w208.stamp.scratch") { revealed = true }.accessibilityIdentifier("roamSub.w208.stamp.scratch")
                 } else {
-                    Text("roamSub.w208.stamp.takeHint").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                    Text("roamSub.w208.stamp.takeHint").cyText(.caption).foregroundStyle(CYDS.Tone.text2).frame(maxWidth: .infinity)
                 }
             }
             // pp11 (MP citystamp wxml:122-126 `sgfoot`): 保存到相册 (only with a ticket) then 收下，出发.
@@ -819,45 +852,51 @@ struct RoamPOIMissingView: View {
         torn = true
         revealed = true
     }
+    /// vf 12-11 (MP citystamp wxss `.sgslip`): the white thermal slip — ink hex 17191C, keys 20rpx hex 8A9099, dashed rules
+    /// hex D7DAE0 with 17rpx margins, 33rpx bold place, 50rpx bold serial, 288rpx photo, grey poem well, barcode strip.
     private var paper: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
+        VStack(alignment: .leading, spacing: CityStampPaper.ruleGap) {
+            HStack(alignment: .center, spacing: CityStampPaper.ruleGap) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("roamSub.w208.stamp.departure").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
-                    place.cyText(.cardTitle)
-                    Text(openedAt, format: .dateTime.hour().minute()).cyText(.meta)
+                    Text("roamSub.w208.stamp.departure").cyText(.caption).foregroundStyle(CityStampPaper.key)
+                    place.cyText(.cardTitle, weight: .bold)
+                    Text(openedAt, format: .dateTime.hour().minute()).cyText(.caption).foregroundStyle(CityStampPaper.small)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("roamSub.w208.stamp.serialLabel").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                    Text("roamSub.w208.stamp.serialLabel").cyText(.caption).foregroundStyle(CityStampPaper.key)
                     // MP .sgslip__od-r: 签号 + the number only.
-                    Text(verbatim: slip.serial).cyText(.sectionTitle, monospacedDigit: true).accessibilityIdentifier("roamSub.w208.stamp.serial")
+                    Text(verbatim: slip.serial).cyText(.pageTitle, weight: .bold, monospacedDigit: true).accessibilityIdentifier("roamSub.w208.stamp.serial")
                 }
             }
-            Divider()
-            HStack {
-                VStack(alignment: .leading) { Text("roamSub.w208.stamp.leftBy").cyText(.caption).foregroundStyle(CYDS.Tone.text2); Text("roamSub.w208.stamp.someone").cyText(.meta) }
-                Spacer()
-                VStack(alignment: .leading) {
-                    Text("roamSub.w208.stamp.leftAt").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
-                    Text(verbatim: slip.leftAtText(locale: locale) ?? "—").cyText(.meta, monospacedDigit: true)
+            CityStampDashRule().stroke(CityStampPaper.dash, style: CityStampPaper.dashStyle).frame(height: 1)
+            HStack(alignment: .top, spacing: CityStampPaper.ruleGap) {
+                VStack(alignment: .leading, spacing: 2) { Text("roamSub.w208.stamp.leftBy").cyText(.caption).foregroundStyle(CityStampPaper.key); Text("roamSub.w208.stamp.someone").cyText(.meta, weight: .semibold) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("roamSub.w208.stamp.leftAt").cyText(.caption).foregroundStyle(CityStampPaper.key)
+                    Text(verbatim: slip.leftAtText(locale: locale) ?? "—").cyText(.meta, weight: .semibold, monospacedDigit: true)
                         .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: slip.leftAtText(locale: locale)))
                 }
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Divider()
+            CityStampDashRule().stroke(CityStampPaper.dash, style: CityStampPaper.dashStyle).frame(height: 1)
             if RoamStampSlipPhotoPort.shouldShowPhotoBlock(got: slip.got) {
                 RoamStampSlipPhotoView(pictureURL: slip.pictureURL, sampleArt: sampleArt)
-                Divider()
+                CityStampDashRule().stroke(CityStampPaper.dash, style: CityStampPaper.dashStyle).frame(height: 1)
             }
-            Text("roamSub.w208.stamp.forYou").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+            Text("roamSub.w208.stamp.forYou").cyText(.caption).foregroundStyle(CityStampPaper.key)
             ZStack {
                 Group {
                     if let caption = slip.caption { Text(verbatim: caption) } else { Text("roamSub.w208.stamp.noCaption") }
-                }.cyText(.body).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }.cyText(.bodyCompact, weight: .semibold).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.top, CityStampPaper.poemPadTop).padding(.horizontal, CityStampPaper.poemPadX).padding(.bottom, CityStampPaper.poemPadBottom)
+                    .frame(minHeight: CityStampPaper.poemMinHeight)
+                    .background(CityStampPaper.well, in: RoundedRectangle(cornerRadius: CityStampPaper.poemRadius, style: .continuous))
                     .accessibilityHidden(!revealed)
                     .accessibilityIdentifier("roamSub.w208.stamp.caption")
                 if !revealed {
-                    RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(max(0.15, 1 - Double(scratched / Self.scratchNeeded))))
+                    RoundedRectangle(cornerRadius: CityStampPaper.poemRadius).fill(Color.gray.opacity(max(0.15, 1 - Double(scratched / Self.scratchNeeded))))
                         .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                             guard torn, !plainControls else { return }
                             scratched += abs(value.translation.width) / 8 + abs(value.translation.height) / 8
@@ -866,8 +905,16 @@ struct RoamPOIMissingView: View {
                         .accessibilityHidden(true)
                 }
             }
-            // N-r11-4: the decorative barcode strip is gone (`RoamStampSlip.bars` stays for the slip model).
-        }.padding(CYDS.Space.x4).background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous))
+            CityStampDashRule().stroke(CityStampPaper.dash, style: CityStampPaper.dashStyle).frame(height: 1)
+            // vf 12-11 (MP `.sgbar`): the barcode strip is back — 58rpx tall, 82 % wide, bars from `RoamStampSlip.bars`.
+            CityStampBarcode(bars: slip.bars)
+                .frame(height: CityStampPaper.barHeight)
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(CityStampPaper.ink)
+        .padding(.top, CityStampPaper.paperPadTop).padding(.horizontal, CityStampPaper.paperPadX).padding(.bottom, CityStampPaper.slipPadBottom)
+        .background(CityStampPaper.paper)
             .accessibilityElement(children: .contain).accessibilityIdentifier("roamSub.w208.stamp.slip")
             .roamStampCollectedBurst(revealed)
     }
@@ -917,8 +964,9 @@ struct RoamStampSlipPhotoView: View {
                 Label("roam.experience.imageUnavailable", systemImage: "photo")
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 100, maxHeight: 220)
-        .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner))
+        // vf 12-11 (MP `.sgslip__photo`): 288rpx tall, radius 6rpx.
+        .frame(maxWidth: .infinity).frame(height: CityStampPaper.photoHeight)
+        .clipShape(RoundedRectangle(cornerRadius: CityStampPaper.noteRadius))
         .accessibilityLabel(Text("roam.experience.stampImage"))
         .accessibilityIdentifier("roamSub.w208.stamp.photo")
     }
@@ -946,5 +994,85 @@ enum G8JSPOINodeLines {
     /// Status label for a non-interactive primary: 挑战已完成, or the MP disabled 开始挑战.
     static func statusKey(_ primary: RoamPOINodePresentation.PrimaryAction) -> String {
         primary == .completed ? "g8js.poi.primary.completed" : "g8js.poi.primary.start"
+    }
+}
+
+/// vf 12-11: mini-program city-stamp paper values (subpackageRoam/citystamp/index.wxss), rpx × 390 / 750.
+/// The paper colours are the play-story tokens (white page, hex 111 ink, hex 8C91A0 muted) — the nearest tokens to the
+/// prototype's hex FFFFFF / hex 17191C / hex 8A9099; no raw hex in App/.
+enum CityStampPaper {
+    private static var palette: CYDomainPalette { CYDomainPalette(.player) }
+    static var paper: Color { palette.playStoryPage }
+    static var ink: Color { palette.playStoryText }
+    static var key: Color { palette.playStoryAccentFade }
+    static var small: Color { palette.playStoryMuted }
+    static var well: Color { palette.playStorySurface }
+    static var dash: Color { palette.playStoryAccentFade.opacity(0.5) }
+    // The prototype paper `box-shadow` is left out: the app's design gates allow no drop shadows on content (v3).
+    static var dashStyle: StrokeStyle { StrokeStyle(lineWidth: 1, dash: [3, 2]) }
+    /// `.sg` padding 38rpx.
+    static let pageX: CGFloat = 20
+    static let stackGap: CGFloat = 10
+    /// `.sgnote` margin 42rpx (relative to the page gutter: 42 − 38 rpx).
+    static let paperInset: CGFloat = 2
+    /// `.sgnote` / `.sgslip` padding 27rpx 31rpx 23rpx (slip bottom 19rpx).
+    static let paperPadTop: CGFloat = 14
+    static let paperPadX: CGFloat = 16
+    static let paperPadBottom: CGFloat = 12
+    static let slipPadBottom: CGFloat = 10
+    /// `.sgnote` radius 6rpx; `.sgnote__h` gap 19rpx.
+    static let noteRadius: CGFloat = 3
+    static let noteGap: CGFloat = 10
+    /// `.sgnote__shot` 69rpx, radius 15rpx.
+    static let shot: CGFloat = 36
+    static let shotRadius: CGFloat = 8
+    /// `.sgpb__wrap` max-width 431rpx.
+    static let mailboxWidth: CGFloat = 224
+    /// `.sgprinter` margin 0 8rpx; `.sgpaperwrap` margin 0 42rpx + padding 15rpx; −63rpx tuck under the slot.
+    static let printerInset: CGFloat = 4
+    static let slipInset: CGFloat = 30
+    static let slipTuck: CGFloat = 16
+    /// `.sgslip__hr` margin 17rpx.
+    static let ruleGap: CGFloat = 9
+    /// `.sgslip__photo` 288rpx.
+    static let photoHeight: CGFloat = 150
+    /// `.sgslip__poem` padding 15/19/12rpx, radius 12rpx, min-height 123rpx.
+    static let poemPadTop: CGFloat = 8
+    static let poemPadX: CGFloat = 10
+    static let poemPadBottom: CGFloat = 6
+    static let poemRadius: CGFloat = 6
+    static let poemMinHeight: CGFloat = 64
+    /// `.sgbar` 58rpx.
+    static let barHeight: CGFloat = 30
+    /// `.sgempty` keeps the centre of the free space.
+    static let emptyMinHeight: CGFloat = 160
+}
+
+/// MP `.sgslip__hr` / `.sgnote__ta` dashed rule (one horizontal line, stroked by the caller).
+struct CityStampDashRule: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
+    }
+}
+
+/// MP `.sgbar`: bars from `RoamStampSlip.bars` (width / gap in px), 82 % of the slip width, ink colour.
+struct CityStampBarcode: View {
+    let bars: [RoamStampSlip.Bar]
+    var body: some View {
+        GeometryReader { proxy in
+            let total = CGFloat(bars.reduce(0) { $0 + $1.width + $1.gap })
+            let scale = total > 0 ? proxy.size.width * 0.82 / total : 0
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(Array(bars.enumerated()), id: \.offset) { _, bar in
+                    Rectangle().fill(CityStampPaper.ink)
+                        .frame(width: CGFloat(bar.width) * scale)
+                        .padding(.trailing, CGFloat(bar.gap) * scale)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
     }
 }

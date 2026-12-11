@@ -6,8 +6,8 @@ import SwiftUI
 /// (`activityList`), drops self-host shells and invalid ids (`listGroupCodeActivities`), then:
 /// - no sessions at all → 选择场次 with 暂无可带队的场次 (MP empty art);
 /// - sessions but none that can issue → 暂无可出示团码的场次 + 重试;
-/// - exactly one → issue at once (the issue form, no picker);
-/// - several → 选择场次 (Gemini's parked `ClubGapGroupCodeSessionPickerView`) → issue for the picked one.
+/// - exactly one → issue at once (the code card as the MP half sheet, no picker);
+/// - several → 选择场次 (Gemini's parked `ClubGapGroupCodeSessionPickerView`) → the picked one's code card as a half sheet.
 /// The picked label 「名称 · 开始时间」 rides in `clubRoleActivityLabel` for the code card; it never enters command
 /// fields. Issuing still goes through `ClubGovernanceCommandForm`, so check-in permission and the provider gate apply.
 struct ClubGroupCodeSessionStep: View {
@@ -33,9 +33,13 @@ struct ClubGroupCodeSessionStep: View {
         content
             .task(id: attempt) { await load() }
             .navigationDestination(isPresented: $opensManage) { ClubGroupCodeMissingLinkView.manageDestination }
-            .navigationDestination(item: $pickedID) { id in
-                if case .sessions(let sessions) = phase, let session = sessions.first(where: { $0.id == id }) {
-                    issueForm(session)
+            // pq-last (MP group-code js:200-205 onSelectSession → issue): the picked session's code card opens as the
+            // same layered half sheet over 选择场次 instead of pushing a page; swiping it away returns to the list.
+            .cyLayeredSheet(isPresented: Binding(get: { pickedID != nil }, set: { if !$0 { pickedID = nil } }),
+                            detents: [.medium, .large]) {
+                if case .sessions(let sessions) = phase, let id = pickedID, let session = sessions.first(where: { $0.id == id }) {
+                    NavigationStack { issueForm(session) }
+                        .accessibilityIdentifier("club.groupCode.sheet")
                 }
             }
     }
@@ -57,7 +61,8 @@ struct ClubGroupCodeSessionStep: View {
             } }
                 .accessibilityIdentifier("club.groupCode.sessions.failed")
         case .sessions(let sessions) where sessions.count == 1:
-            issueForm(sessions[0])
+            // pq-last: one session issues at once — the code card is the MP half sheet over the page.
+            ClubGroupCodeSheetHost { issueForm(sessions[0]) }
         case .sessions(let sessions) where sessions.isEmpty:
             // MP `<cy-empty fill kind="empty" title="暂无可带队的场次" />` under the 选择场次 title.
             ClubMPEmptyState(title: Text("gap.club.groupCode.empty"), messageIdentifier: "club.groupCode.sessions.empty")
@@ -66,7 +71,7 @@ struct ClubGroupCodeSessionStep: View {
             ClubGapGroupCodeSessionPickerView(state: .selecting(sessions),
                                               onSelectSession: { pickedID = $0.id },
                                               onOpenManage: { opensManage = true },
-                                              sessionDestination: { AnyView(issueForm($0)) })
+                                              sessionDestination: nil)
         }
     }
 
@@ -130,5 +135,42 @@ struct ClubGroupCodeMissingLinkView: View {
         .socialLiquidCanvas()
         .navigationTitle(Text("club.groupCode.pageTitle"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// pq-last (MP club/group-code/index.wxml:37-49, Figma 335:1275): once a session is known the MP page is only its nav
+/// bar with the T1 bottom sheet 出示团码 (`cy-club-game-code-sheet`, show=true) over it, and closing the sheet leaves the
+/// page (`onClose` → navigateBack, js:232-235). The deep link opens the same layered half sheet (medium/large detents,
+/// grabber, no ✕) that the session page's 出示团码 uses; swiping it away pops the page. If the page is a stack root
+/// (nothing to pop) the quiet backdrop keeps a 出示团码 capsule to reopen the card.
+struct ClubGroupCodeSheetHost<Card: View>: View {
+    @ViewBuilder let form: () -> Card
+    @Environment(\.dismiss) private var dismiss
+    @State private var shown = false
+    @State private var opened = false
+
+    var body: some View {
+        VStack(spacing: CYDS.Space.x4) {
+            Image(systemName: "qrcode")
+                .imageScale(.large)
+                .cyText(.dataXL)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityHidden(true)
+            Button { shown = true } label: { Text("clubR3b.groupCode.issue") }
+                .buttonStyle(.cy(.secondary, fullWidth: false))
+                .accessibilityIdentifier("club.groupCode.sheet.reopen")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .socialLiquidCanvas()
+        .cyPageTitle("club.groupCode.pageTitle")
+        .onAppear {
+            guard !opened else { return }
+            opened = true
+            shown = true
+        }
+        .cyLayeredSheet(isPresented: $shown, detents: [.medium, .large], onDismiss: { dismiss() }) {
+            NavigationStack { form() }
+                .accessibilityIdentifier("club.groupCode.sheet")
+        }
     }
 }

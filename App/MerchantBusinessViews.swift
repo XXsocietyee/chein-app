@@ -422,6 +422,9 @@ import SwiftUI
 @MainActor struct MerchantBusinessPage: View {
     @State private var aftercareDetailReturnPending = false
     @Environment(\.merchantCustomerQueryDestination) private var customerQueryDestination
+    /// pq-last (MP customer/index.wxml:39-52, 132-178): export strip + 我的分群 / 存为分群 on the list page.
+    @Environment(\.merchantCustomerListEngagement) private var customerListEngagement
+    @StateObject private var customerListTools = MerchantCustomerListToolsHolder()
     @Environment(\.merchantCoopCenterDestination) private var coopCenterDestination
     @Environment(\.locale) private var locale
     @State private var customerQueryRoute: MerchantCustomerAppliedQuery?
@@ -765,6 +768,13 @@ import SwiftUI
             }
         }
         .scrollContentBackground(.hidden)
+        .task(id: customerToolsLoadKey) {
+            // pq-last: one engagement read per customer list (export ticket + saved segments) for the strip and sheet.
+            guard case .customers = query else { return }
+            customerListTools.configure(customerListEngagement, journal: journal)
+            guard let tools = customerListTools.model else { return }
+            await tools.load()
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // verify-r1 3.6 / Figma 183:1731: the refund decision is a pinned pair, 不同意 · 同意退款 ¥X. Each opens the
             // existing response editor on that decision; the money still moves only through its review + confirm.
@@ -974,6 +984,15 @@ import SwiftUI
                 .cySheet(isPresented: expansion) {
                     NavigationStack {
                         Form {
+                            // pq-last (MP wxml:138-145): 我的分群 first; a tap applies that saved filter and closes the sheet.
+                            if let tools = customerListTools.model {
+                                MerchantCustomerListToolsView(slot: .segments, request: .init(applySegment: { saved in
+                                    segment = saved.segment; sourceType = saved.sourceType ?? 0; tagID = saved.tagID ?? 0
+                                    sourceStart = saved.sourceStart ?? ""; sourceEnd = saved.sourceEnd ?? ""
+                                    applyCustomerFilter()
+                                    expansion.wrappedValue = false
+                                }), model: tools)
+                            }
                             // Source filter sheet order: 客户类型, 客户来源, 来源时间, 客户标签.
                             // vf 12-11 (wxss `.cu-filter-chip`): each group is a row of single-select pills with the
                             // leading check circle, straight on the sheet; the date range stays the picked range.
@@ -1006,6 +1025,12 @@ import SwiftUI
                                         .listRowBackground(Color.clear)
                                         .listRowInsets(VFM2Biz.flush)
                                 }
+                            }
+                            // pq-last (MP wxml:174-177 footer): 存为分群 beside 查看结果, enabled once a condition is set; it opens
+                            // the reviewed segment composer for this draft filter.
+                            if let tools = customerListTools.model {
+                                MerchantCustomerListToolsView(slot: .saveSegment, request: .init(filter: MerchantCRMFilter(customerQuery: customerFilterDraft),
+                                                                                                hasFilter: activeFilterCount > 0), model: tools)
                             }
                             Section {
                                 // The picker never applies by itself; this footer button applies and closes (MP 查看结果).
@@ -1123,6 +1148,11 @@ import SwiftUI
                     Button("merchant.customers.batchCancel") { customerSelecting = false; selection = [] }
                         .accessibilityIdentifier("merchant.business.customers.batchCancel")
                 }
+            }
+            // pq-last (MP wxml:39-52): the export status strip under the batch bar; 下载并打开 opens the workspace for the
+            // applied filter, where the reviewed download lives.
+            if let tools = customerListTools.model {
+                MerchantCustomerListToolsView(slot: .exportStrip, request: .init(openWorkspace: customerWorkspaceOpener), model: tools)
             }
         }
         if case .aftercare(let bucket, _) = query {
@@ -1574,6 +1604,22 @@ import SwiftUI
     }
     private func tagName(_ id: Int) -> String {
         state.snapshot?.document.payload.object?["availableTags"]?.array?.first { $0.object?["id"]?.integer == id }?.object?.mbText("tagName") ?? "#\(id)"
+    }
+    private var customerToolsLoadKey: String {
+        let customers: Bool = { if case .customers = query { return true }; return false }()
+        return "\(customers)|\(customerListEngagement != nil)"
+    }
+    /// The engagement workspace for the applied filter (same guard as the 管理 menu rows); nil while it cannot open.
+    private var customerWorkspaceOpener: (() -> Void)? {
+        guard customerQueryDestination != nil, let expected = state.snapshot, expected.document.query == query,
+              case .customers(let applied) = query, MerchantCustomerAppliedQuery.sameFilter(applied, customerFilterDraft),
+              state.isCurrent, !state.isBusy, !state.isLocked, state.failureKey == nil else { return nil }
+        let expectedRevision = model.revision
+        return {
+            guard scenePhase == .active else { return }
+            customerQueryRoute = model.customerEngagementSelection(query: query, draft: customerFilterDraft,
+                expected: expected, revision: expectedRevision)
+        }
     }
     private var customerFilterDraft: MerchantCustomerQuery {
         var filter = MerchantCustomerQuery(); filter.keyword = keyword; filter.segment = segment

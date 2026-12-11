@@ -18,119 +18,138 @@ enum CYDS {
 
     // MARK: Colour
 
-    /// Scheme colours. Dark = player, light = merchant. Raw values live here and nowhere else.
+    /// Scheme colours. Dark = player, light = merchant. Dark values are the mini-program tokens (owner 12-11,
+    /// `CYMP.Color`, design system v3 §12); the light (merchant) values are unchanged.
     enum Tone {
-        /// Page background: `#000` / `#F2F2F7`.
-        static let bg = pair(dark: 0x000000, light: 0xF2F2F7)
-        /// Card, grouped section, sheet: `#1C1C1E` / `#FFFFFF`.
-        static let card = pair(dark: 0x1C1C1E, light: 0xFFFFFF)
-        /// Raised fill (secondary button, chip, field, card in card): `#2C2C2E` / `#E5E5EA`.
-        static let raised = pair(dark: 0x2C2C2E, light: 0xE5E5EA)
-        /// Focused active input highlight (`IMG_1694/1696/1710`): `#3A3A3C` / `#DCDCE0`.
-        static let fieldFocused = pair(dark: 0x3A3A3C, light: 0xDCDCE0)
-        /// Deep-red error input fill (`IMG_1701`): `#451412` / `#FDECEC`.
-        static let fieldError = pair(dark: 0x451412, light: 0xFDECEC)
-        /// Disabled 52pt primary button fill (`IMG_1693/1695`): `#48484A` / `#D1D1D6`.
-        static let disabledFill = pair(dark: 0x48484A, light: 0xD1D1D6)
-        /// Disabled primary button text: `#1C1C1E` / `#8E8E93`.
-        static let disabledText = pair(dark: 0x1C1C1E, light: 0x8E8E93)
-        /// Hairline: `#38383A` / `#C6C6C8`.
-        static let hairline = pair(dark: 0x38383A, light: 0xC6C6C8)
-        /// Primary text: `#FFF` / `#000`.
-        static let text = pair(dark: 0xFFFFFF, light: 0x000000)
-        /// Secondary text: `#8E8E93` / `#6C6C70`.
-        static let text2 = pair(dark: 0x8E8E93, light: 0x6C6C70)
-        /// Tertiary text (decorative, never the only carrier of meaning): `#636366` / `#8E8E93`.
-        static let text3 = pair(dark: 0x636366, light: 0x8E8E93)
-        /// Accent: white on the player side, black on the merchant side. Colour is for photos, medals and data.
-        static let accent = pair(dark: 0xFFFFFF, light: 0x000000)
-        /// Text on the accent fill.
-        static let onAccent = pair(dark: 0x000000, light: 0xFFFFFF)
-        /// Destructive text and icons (`已取消` / `已驳回` / `失败`).
-        static let danger = pair(dark: 0xFF453A, light: 0xD70015)
-        /// Text link: system blue, no underline ("Learn more", "Download").
-        static let link = pair(dark: 0x0A84FF, light: 0x007AFF)
-        /// Info / completed / purchased status (`已完成` / `已购买` / `进行中`).
-        static let info = pair(dark: 0x0A84FF, light: 0x007AFF)
-        /// Success / approved status (`已通过` / `已核销` / `在线`).
-        static let success = pair(dark: 0x30D158, light: 0x248A3D)
-        /// Warning / pending / review-needed status (`未通过` / `待审核` / `即将过期`).
-        static let warning = pair(dark: 0xFF9F0A, light: 0xB25000)
-        /// Neutral status (`已结束` / `草稿` / `已过期`).
-        static let neutral = pair(dark: 0x8E8E93, light: 0x6C6C70)
-        /// Scrim under a modal.
-        static let scrim = Color.black.opacity(0.5)
+        /// Page background: `--cy-color-bg-page` #000 / `#F2F2F7`.
+        static let bg = pair(dark: CYMP.Color.colorBgPage, light: 0xF2F2F7)
+        /// Card, grouped section: `--cy-comp-card-bg` (= `--cy-color-bg-elevated`) #1C1C1E / `#FFFFFF`.
+        static let card = pair(dark: CYMP.Color.colorBgElevated, light: 0xFFFFFF)
+        /// Raised fill (chip, card in card): `--cy-color-bg-raised` #2A2A2C / `#E5E5EA`.
+        static let raised = pair(dark: CYMP.Color.colorBgRaised, light: 0xE5E5EA)
+        /// Filled / active input: `--cy-comp-field-filled-bg` (= `--cy-color-bg-surface-strong`) #3B3B3D / `#DCDCE0`.
+        static let fieldFocused = pair(dark: CYMP.Color.colorBgSurfaceStrong, light: 0xDCDCE0)
+        /// Error input fill: `--cy-color-status-danger-soft` rgba(229,72,77,.14) / `#FDECEC`.
+        static let fieldError = pair(dark: CYMP.Color.colorStatusDangerSoft, light: 0xFDECEC)
+        /// Disabled button fill: `.btn--disabled` = `--cy-bg-subtle` rgba(255,255,255,.04) / `#D1D1D6`.
+        static let disabledFill = pair(dark: CYMP.Color.bgSubtle, light: 0xD1D1D6)
+        /// Disabled button text: `.btn--disabled` = `--cy-text-placeholder` #9E9E9E / `#8E8E93`.
+        static let disabledText = pair(dark: CYMP.Color.colorTextPlaceholder, light: 0x8E8E93)
+        /// Hairline: `--cy-color-border-subtle` rgba(255,255,255,.08) / `#C6C6C8`.
+        static let hairline = pair(dark: CYMP.Color.colorBorderSubtle, light: 0xC6C6C8)
+        /// Primary text: `--cy-color-text-primary` #F8F8F8 / `#000`.
+        static let text = pair(dark: CYMP.Color.colorTextPrimary, light: 0x000000)
+        /// Secondary text: `--cy-color-text-secondary` #C7C7C7 / `#6C6C70`.
+        static let text2 = pair(dark: CYMP.Color.colorTextSecondary, light: 0x6C6C70)
+        /// Tertiary text (decorative, never the only carrier of meaning): `--cy-color-text-tertiary` #A8A8A8 / `#8E8E93`.
+        static let text3 = pair(dark: CYMP.Color.colorTextTertiary, light: 0x8E8E93)
+        /// Accent: `--cy-color-brand` / `--cy-color-action-primary-bg` #F8F8F8 on the player side, black on the
+        /// merchant side. Colour is for photos, medals and data.
+        static let accent = pair(dark: CYMP.Color.colorActionPrimaryBg, light: 0x000000)
+        /// Text on the accent fill: `--cy-color-action-primary-fg` #0A0A0A.
+        static let onAccent = pair(dark: CYMP.Color.colorActionPrimaryFg, light: 0xFFFFFF)
+        /// Destructive text and icons (`已取消` / `已驳回` / `失败`): `--cy-color-status-danger` #E5484D.
+        static let danger = pair(dark: CYMP.Color.colorStatusDanger, light: 0xD70015)
+        /// Text link (no underline): the MP has no link hue, so it is `--cy-color-status-info` #4C86FF.
+        static let link = pair(dark: CYMP.Color.colorStatusInfo, light: 0x007AFF)
+        /// Info / completed / purchased status (`已完成` / `已购买` / `进行中`): `--cy-color-status-info` #4C86FF.
+        static let info = pair(dark: CYMP.Color.colorStatusInfo, light: 0x007AFF)
+        /// Success / approved status (`已通过` / `已核销` / `在线`): `--cy-color-status-success` #22C55E.
+        static let success = pair(dark: CYMP.Color.colorStatusSuccess, light: 0x248A3D)
+        /// Warning / pending / review-needed status (`未通过` / `待审核` / `即将过期`): `--cy-color-status-warning` #D58300.
+        static let warning = pair(dark: CYMP.Color.colorStatusWarning, light: 0xB25000)
+        /// Neutral status (`已结束` / `草稿` / `已过期`): `--cy-color-text-tertiary` #A8A8A8 (MP `.tag--mono`).
+        static let neutral = pair(dark: CYMP.Color.colorTextTertiary, light: 0x6C6C70)
+        /// Scrim under a modal: `--cy-color-overlay` rgba(0,0,0,.56).
+        static let scrim = CYMP.Color.colorOverlay.swiftUIColor
         /// Text and icons laid on media that stays dark in both appearances (photo, game board, map chrome, a dark
         /// look), always over `mediaScrim` / `cyMediaScrim(_:)`. On a Tone surface use `text` instead (light-mode 12-10).
+        /// `--cy-comp-photo-card-fg` #FFF.
         static let onMedia = pair(dark: 0xFFFFFF, light: 0xFFFFFF)
-        /// Secondary text on media (82 % white; 4.5:1 over `mediaScrim` on a white photo).
-        static let onMedia2 = pair(dark: 0xFFFFFF, light: 0xFFFFFF).opacity(0.82)
+        /// Secondary text on media: `--cy-comp-photo-card-muted` rgba(255,255,255,.82).
+        static let onMedia2 = pair(dark: 0xFFFFFF, light: 0xFFFFFF).opacity(CYMP.Color.compPhotoCardMuted.a)
         /// The dark backing under `onMedia` text, the same in both appearances.
         static let mediaScrim = Color.black.opacity(0.6)
 
         private static func pair(dark: UInt32, light: UInt32) -> Color {
             CYColor.dynamic(light: CYRGB(hex: light), dark: CYRGB(hex: dark))
         }
+
+        private static func pair(dark: CYRGB, light: UInt32) -> Color {
+            CYColor.dynamic(light: CYRGB(hex: light), dark: dark)
+        }
     }
 
-    // MARK: Spacing (4 pt grid)
+    // MARK: Spacing (mini-program 8 rpx grid; `CYMP.Length`, rpx x screenWidth / 750)
 
     enum Space {
-        static let x1: CGFloat = 4
-        static let x2: CGFloat = 8
-        static let x3: CGFloat = 12
-        static let x4: CGFloat = 16
-        static let x5: CGFloat = 20
-        static let x6: CGFloat = 24
-        static let x8: CGFloat = 32
-        /// Page side gutter.
-        static let pageX: CGFloat = 16
-        /// Gap between two grouped sections.
-        static let section: CGFloat = 24
+        /// `--cy-space-1` 8 rpx (4 pt on a 375 pt screen).
+        static var x1: CGFloat { CYMP.Length.space1 }
+        /// `--cy-space-2` 16 rpx.
+        static var x2: CGFloat { CYMP.Length.space2 }
+        /// `--cy-space-3` 24 rpx.
+        static var x3: CGFloat { CYMP.Length.space3 }
+        /// `--cy-space-4` 32 rpx.
+        static var x4: CGFloat { CYMP.Length.space4 }
+        /// 40 rpx: the MP has no token between `--cy-space-4` and `--cy-space-5`; the step is kept on the rpx grid.
+        static var x5: CGFloat { CYMP.rpx(40) }
+        /// `--cy-space-5` 48 rpx.
+        static var x6: CGFloat { CYMP.Length.space5 }
+        /// `--cy-space-6` 64 rpx.
+        static var x8: CGFloat { CYMP.Length.space6 }
+        /// Page side gutter: `--cy-page-x` 32 rpx.
+        static var pageX: CGFloat { CYMP.Length.pageX }
+        /// Gap between two grouped sections: `--cy-space-5` 48 rpx.
+        static var section: CGFloat { CYMP.Length.space5 }
     }
 
     // MARK: Radius
 
     enum Radius {
-        /// Card and grouped section.
-        static let card: CGFloat = 16
-        /// Field, thumbnail, card in card.
-        static let inner: CGFloat = 12
-        /// Centred modal.
-        static let sheet: CGFloat = 24
-        /// Floating bottom sheet (all four corners).
-        static let floatingSheet: CGFloat = 32
-        /// Buttons, chips, toasts.
+        /// Card and grouped section: `--cy-comp-card-radius` (= `--cy-radius-lg`) 32 rpx.
+        static var card: CGFloat { CYMP.Length.compCardRadius }
+        /// Field, thumbnail, card in card: `--cy-radius-md` 24 rpx.
+        static var inner: CGFloat { CYMP.Length.radiusMd }
+        /// Centred modal and bottom sheet top corners: `--cy-comp-sheet-radius` 24 px.
+        static var sheet: CGFloat { CYMP.Length.compSheetRadius }
+        /// Floating bottom sheet (`--cy-comp-sheet-float-radius-top` 48 rpx; the bottom follows the screen corner).
+        static var floatingSheet: CGFloat { CYMP.Length.compSheetFloatRadiusTop }
+        /// In-page button: `--cy-comp-btn-radius` (= `--cy-radius-md`) 24 rpx. Bottom bars use `pill`.
+        static var button: CGFloat { CYMP.Length.compBtnRadius }
+        /// Anchored popover menu: `--cy-comp-popover-radius` 28 rpx.
+        static var popover: CGFloat { CYMP.Length.compPopoverRadius }
+        /// Buttons in a bottom bar, chips, tags, toasts (`--cy-radius-pill`, drawn as a capsule).
         static let pill: CGFloat = 999
     }
 
     // MARK: Sizes
 
     enum Size {
-        /// The one button height (owner verdict 2026-12-01: every button is 52 pt).
-        static let button: CGFloat = 52
-        /// Chip, small grey text pill.
-        static let chip: CGFloat = 32
-        /// Segmented track.
-        static let control: CGFloat = 44
-        /// Floating bottom sheet: margin from both sides and the bottom.
-        static let sheetInset: CGFloat = 10
-        /// Capsule tab bar height, and the bottom space a tab root keeps free for it.
-        static let tabBar: CGFloat = 56
-        static let tabBarClearance: CGFloat = 72
-        /// Round glass icon button.
-        static let glassIcon: CGFloat = 44
-        /// Minimum touch target.
-        static let touch: CGFloat = 44
-        /// List row minimum height.
-        static let row: CGFloat = 52
-        /// Hairline thickness.
-        static let hairline: CGFloat = 0.5
+        /// Button height: `--cy-btn-h` 88 rpx (a minimum; Dynamic Type grows it).
+        static var button: CGFloat { CYMP.Length.btnH }
+        /// Chip, small grey text pill: `--cy-btn-h-sm` 64 rpx.
+        static var chip: CGFloat { CYMP.Length.btnHSm }
+        /// Segmented track: `--cy-btn-h` 88 rpx.
+        static var control: CGFloat { CYMP.Length.btnH }
+        /// Floating bottom sheet: margin from both sides and the bottom (`--cy-comp-sheet-float-inset` 24 rpx).
+        static var sheetInset: CGFloat { CYMP.Length.compSheetFloatInset }
+        /// Tab bar height (an item is `--cy-btn-h` 88 rpx plus `--cy-space-2` above and below), and the bottom
+        /// space a tab root keeps free for it (`--cy-tabbar-h` 104 rpx + `--cy-float-gap` 24 rpx).
+        static var tabBar: CGFloat { CYMP.Length.btnH + CYMP.Length.space2 }
+        static var tabBarClearance: CGFloat { CYMP.rpx(104) + CYMP.Length.floatGap }
+        /// Round glass icon button: `--cy-comp-icon-pair-standard-circle` 88 rpx.
+        static var glassIcon: CGFloat { CYMP.Length.compIconPairStandardCircle }
+        /// Minimum touch target: `--cy-comp-icon-pair-standard-hit` 88 rpx.
+        static var touch: CGFloat { max(CYMP.Length.compIconPairStandardHit, 44) }
+        /// List row minimum height: `--cy-comp-cell-min-h` 96 rpx.
+        static var row: CGFloat { CYMP.Length.compCellMinH }
+        /// Hairline thickness: 1 rpx.
+        static var hairline: CGFloat { CYMP.rpx(1) }
         /// Grab bar.
         static let grabWidth: CGFloat = 36
         static let grabHeight: CGFloat = 5
-        /// Centred modal.
-        static let modalMaxWidth: CGFloat = 320
+        /// Centred modal: `.mo__card` 640 rpx.
+        static var modalMaxWidth: CGFloat { CYMP.rpx(640) }
         static let modalMaxHeightFraction: CGFloat = 0.6
     }
 
@@ -391,32 +410,26 @@ struct CYDSSurface {
 // MARK: - Glass
 
 extension View {
-    /// Apple's native glass: `.glassEffect()` (Liquid Glass) on iOS 26, `.ultraThinMaterial` before it, a solid
-    /// raised fill under Reduce Transparency. For glass icon buttons, the tab bar and STARDUST surfaces.
-    /// Nothing is drawn by hand: no rim, no sheen.
+    /// The mini-program glass (owner 12-11, v3 §12): `--cy-color-bg-glass` rgba(28,28,30,.82) over a backdrop blur,
+    /// the same on every iOS version (no Liquid Glass refraction), the solid elevated fill under Reduce
+    /// Transparency. For glass icon buttons, the tab bar and STARDUST surfaces. No rim, no sheen.
     func cyGlass<S: Shape>(in shape: S) -> some View {
         modifier(CYGlassModifier(shape: shape, morphID: nil, namespace: nil))
     }
 
-    /// Glass that takes part in a morph: inside a `CYGlassMorphContainer`, shapes with a stable `id` flow into
-    /// each other on iOS 26 (`glassEffectID`). Before iOS 26 it is plain `cyGlass`.
+    /// Glass that takes part in a morph. The MP glass has no morph: the shapes keep the id for callers and animate
+    /// with the surrounding layout.
     func cyGlass<S: Shape>(in shape: S, id: String, namespace: Namespace.ID) -> some View {
         modifier(CYGlassModifier(shape: shape, morphID: id, namespace: namespace))
     }
 }
 
-/// Groups glass shapes so they blend and morph together (`GlassEffectContainer` on iOS 26; passthrough before).
+/// Groups glass shapes. The MP glass is a flat tint, so this is a passthrough (kept for its call sites).
 struct CYGlassMorphContainer<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        if #available(iOS 26.0, *) {
-            GlassEffectContainer(spacing: CYDS.Space.x3) {
-                content
-            }
-        } else {
-            content
-        }
+        content
     }
 }
 
@@ -432,14 +445,8 @@ private struct CYGlassModifier<S: Shape>: ViewModifier {
     func body(content: Content) -> some View {
         if reduceTransparency {
             content.background(CYDSSurface(look: look).raised, in: shape)
-        } else if #available(iOS 26.0, *) {
-            if let morphID, let namespace {
-                content.glassEffect(.regular, in: shape).glassEffectID(morphID, in: namespace)
-            } else {
-                content.glassEffect(.regular, in: shape)
-            }
         } else {
-            content.background(.ultraThinMaterial, in: shape)
+            content.background { CYMPGlassFill(shape: shape) }
         }
     }
 }

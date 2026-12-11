@@ -359,11 +359,12 @@ struct NearbyTeamListRow: View {
     }
     var body: some View {
         Button(action: toggle) {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
                 // wxml:50–51, 96rpx rounded cover. `discover.webp` is not in the asset catalog; this is the nearby cover already used for a missing image.
+                // vf 12-11 (MP nearby wxss:254 `.mt-row__im` 96rpx, radius 24rpx → 48 pt, 12 pt).
                 RoamEntryCover(source: coverSource, fallbackArt: MPAsset.BannerCover.homeRouteCityPlaceholder)
                     .frame(width: 48, height: 48)
-                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: NearbyMPMetrics.rowImageRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
                     if NearbyTeamPresentation.heading(team).isEmpty { Text("nearby.untitled").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true) }
                     else { Text(verbatim: NearbyTeamPresentation.heading(team)).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true) }
@@ -374,16 +375,19 @@ struct NearbyTeamListRow: View {
                     }
                 }
                 Spacer(minLength: 8)
-                // Design pass roam (P6): who is already in sits beside the count (same faces as 招募中 rows); the count rolls (P2).
-                VStack(alignment: .trailing, spacing: 4) {
-                    NearbyTeamFaces(count: NearbyTeamPresentation.faceCount(real: team.memberAvatars.count, members: team.joinedCount))
-                    Text(verbatim: "\(team.joinedCount)/\(team.maxMembers)").cyText(.numericBody).foregroundStyle(CYColor.textSecondary)
-                        .accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: team.joinedCount)) \(String(describing: team.maxMembers))"))
-                        .contentTransition(.numericText(value: Double(team.joinedCount)))
-                }
-                Image(systemName: expanded ? "chevron.up" : "chevron.down").foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
-            }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(.plain).frame(minHeight: 44).accessibilityIdentifier("nearby.w208.row.\(team.id.rawValue)")
+                // Design pass roam (P6): the joined/max count rolls (P2). vf 12-11: the MP list row (`.mt-row--list`) has no
+                // face stack or chevron, only cover · name/sub · badge; the count stays as the trailing figure.
+                Text(verbatim: "\(team.joinedCount)/\(team.maxMembers)").cyText(.numericBody).foregroundStyle(CYColor.textSecondary)
+                    .accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: team.joinedCount)) \(String(describing: team.maxMembers))"))
+                    .contentTransition(.numericText(value: Double(team.joinedCount)))
+            }
+            // vf 12-11 (MP nearby wxss:257 `.mt-row--list`): padding 24/26rpx, radius 30rpx, fill hex 18181A (grouped card).
+            .padding(.vertical, NearbyMPMetrics.rowPadY).padding(.horizontal, NearbyMPMetrics.rowPadX)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: NearbyMPMetrics.rowRadius, style: .continuous))
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain).frame(minHeight: 44).accessibilityValue(Text(LocalizedStringKey(expanded ? "mapList.expanded" : "mapList.collapsed")))
+            .accessibilityIdentifier("nearby.w208.row.\(team.id.rawValue)")
     }
 }
 
@@ -400,26 +404,38 @@ struct NearbyTeamCornerBar: View {
     private var rangeValue: String {
         LocaleDisplay.isChinese(locale) ? NearbyTeamPresentation.rangeText(radius) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? NearbyTeamPresentation.rangeText(radius))
     }
+    // vf 12-11 (MP nearby wxml:88-93, wxss:265 `.mt-corner--icon`): three round icon buttons — 范围 (gps), 地图样式 (map),
+    // 我的队伍 (people) with the blue count badge (`.mt-corner__n` hex 0A84FF). The titles stay as the VoiceOver names.
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { controls }
-            VStack(alignment: .leading, spacing: 12) { controls }
-        }
+        HStack(spacing: CYDS.Space.x3) { controls }
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
     @ViewBuilder private var controls: some View {
         if let openRange {
-            CYPillButton("nearby.w208.range \(rangeValue)", style: .secondary, systemImage: "scope", fullWidth: false, action: openRange)
+            CYCircleButton(systemImage: "location.viewfinder", label: "nearby.w208.range \(rangeValue)", action: openRange)
                 .accessibilityIdentifier("nearby.w208.range")
         } else {
-            CYStatusChip("nearby.w208.range \(rangeValue)", tone: .neutral, systemImage: "scope")
+            CYStatusChip("nearby.w208.range \(rangeValue)", tone: .neutral, systemImage: "location.viewfinder")
                 .accessibilityIdentifier("nearby.w208.range")
         }
         if let openMapStyle {
-            CYPillButton("roamTools.mapStyle", style: .secondary, systemImage: "map", fullWidth: false, action: openMapStyle)
+            CYCircleButton(systemImage: "map", label: "roamTools.mapStyle", action: openMapStyle)
                 .accessibilityValue(Text(verbatim: mapStyleTitle))
                 .accessibilityIdentifier("nearby.mapStyle")
         }
-        CYPillButton(mineCount > 0 ? "nearby.w208.myTeams.count \(mineCount)" : "nearby.w208.myTeams", style: .secondary, systemImage: "person.2", fullWidth: false, action: openMine)
+        CYCircleButton(systemImage: "person.2", label: mineCount > 0 ? "nearby.w208.myTeams.count \(mineCount)" : "nearby.w208.myTeams", action: openMine)
+            .overlay(alignment: .topTrailing) {
+                if mineCount > 0 {
+                    Text(verbatim: "\(mineCount)")
+                        .cyText(.micro, weight: .bold, monospacedDigit: true)
+                        .foregroundStyle(CYDS.Tone.onMedia)
+                        .padding(.horizontal, CYDS.Space.x1)
+                        .frame(minWidth: NearbyMPMetrics.cornerBadge, minHeight: NearbyMPMetrics.cornerBadge)
+                        .background(CYDS.Tone.link, in: Capsule())
+                        .offset(x: 3, y: -3)
+                        .accessibilityHidden(true)
+                }
+            }
             .accessibilityIdentifier("nearby.w208.myTeams")
     }
 }
@@ -474,7 +490,34 @@ struct NearbyTeamMembersLine: View {
 /// Default-face stack. Remote avatar URLs are display data only and are not fetched by this surface.
 struct NearbyTeamFaces: View {
     let count: Int
+    /// vf 12-11 (MP my-teams wxss `.mt-av`): a 100rpx box — one face fills it, two or three 66rpx faces overlap in a
+    /// triangle with a 4rpx ring in the card colour. Off by default (the nearby rows keep the row of faces).
+    var stacked: Bool = false
     var body: some View {
+        if stacked { stackedFaces } else { rowFaces }
+    }
+    private var stackedFaces: some View {
+        let shown = max(0, min(3, count))
+        let box = NearbyMPMetrics.avatarBox, face = NearbyMPMetrics.avatarFace, step = NearbyMPMetrics.avatarStep
+        let offsets: [CGSize] = shown == 3 ? [CGSize(width: step / 2, height: 0), CGSize(width: 0, height: step), CGSize(width: step, height: step)]
+            : [CGSize.zero, CGSize(width: step, height: step)]
+        return ZStack(alignment: .topLeading) {
+            if shown == 1 {
+                MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
+                    .frame(width: box, height: box).clipShape(Circle())
+            } else if shown > 1 {
+                ForEach(0..<shown, id: \.self) { index in
+                    MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
+                        .frame(width: face, height: face).clipShape(Circle())
+                        .overlay(Circle().strokeBorder(CYDS.Tone.card, lineWidth: 2))
+                        .offset(offsets[index])
+                }
+            }
+        }
+        .frame(width: box, height: box, alignment: .topLeading)
+        .accessibilityHidden(true)
+    }
+    private var rowFaces: some View {
         HStack(spacing: -8) {
             // MP my-teams / nearby `avatarsOf`: up to three faces, the MP default /images/d_profile.png.
             ForEach(0..<max(0, min(3, count)), id: \.self) { _ in
@@ -588,21 +631,54 @@ struct NearbyRecruitingSection: View {
     }
     private func row(_ team: NearbyTeam) -> some View {
         Button { openOnMap(team.id) } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top) {
-                    NearbyTeamFaces(count: NearbyTeamPresentation.faceCount(real: team.memberAvatars.count, members: team.joinedCount))
-                    if team.title.isEmpty { Text("nearby.w208.mine.untitled").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) } else { Text(verbatim: team.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }
+            // vf 12-11 (MP my-teams wxml:93-100, wxss `.mt-card`): top = faces · name/sub · badge, foot = members · 在地图上看;
+            // padding 27/31rpx, gap 23rpx, radius 40rpx, fill hex 1C1C1E.
+            VStack(alignment: .leading, spacing: NearbyMPMetrics.cardGap) {
+                HStack(alignment: .center, spacing: NearbyMPMetrics.cardGap) {
+                    NearbyTeamFaces(count: NearbyTeamPresentation.faceCount(real: team.memberAvatars.count, members: team.joinedCount), stacked: true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        if team.title.isEmpty { Text("nearby.w208.mine.untitled").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) } else { Text(verbatim: team.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }
+                        NearbyTeamSubLine(team: team)
+                    }
                     Spacer(minLength: 8)
                     NearbyTeamBadgeView(badge: NearbyTeamBadge(mode: team.mode))
                 }
-                NearbyTeamSubLine(team: team)
                 HStack {
                     NearbyMineMembersText(joined: team.reportedJoinedCount, maximum: team.reportedMaxMembers)
                     Spacer()
                     Text("nearby.w208.recruit.onMap").cyText(.meta, weight: .semibold).foregroundStyle(CYColor.textPrimary)
                 }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding()
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)).contentShape(Rectangle())
+            }.frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, NearbyMPMetrics.cardPadY).padding(.horizontal, NearbyMPMetrics.cardPadX)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: NearbyMPMetrics.cardRadius, style: .continuous)).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("nearby.w208.recruit.\(team.id.rawValue)")
     }
+}
+
+/// vf 12-11: mini-program sizes for the nearby / my-teams cards (rpx × 390 / 750, the 390 pt reference width).
+/// Sources: subpackageRoam/my-teams/index.wxss `.mt-card` / `.mt-av`, subpackageRoam/nearby/index.wxss `.mt-row--list` /
+/// `.mt-corner__n`. Kept here because no design-system token carries these card values.
+enum NearbyMPMetrics {
+    /// `.mt-card` padding 27rpx 31rpx.
+    static let cardPadY: CGFloat = 14
+    static let cardPadX: CGFloat = 16
+    /// `.mt-card` gap / `.mt-card__top` gap 23rpx.
+    static let cardGap: CGFloat = 12
+    /// `.mt-card` border-radius var(--cy-radius-xl) 40rpx.
+    static let cardRadius: CGFloat = 20
+    /// `.mt-av` 100rpx box, 66rpx faces, 34rpx offset.
+    static let avatarBox: CGFloat = 52
+    static let avatarFace: CGFloat = 34
+    static let avatarStep: CGFloat = 18
+    /// `.mt-row--list` padding 24rpx 26rpx, radius 30rpx; `.mt-row__im` radius 24rpx.
+    static let rowPadY: CGFloat = 12
+    static let rowPadX: CGFloat = 14
+    static let rowRadius: CGFloat = 16
+    static let rowImageRadius: CGFloat = 12
+    /// `.mt-corner__n` 34rpx count badge.
+    static let cornerBadge: CGFloat = 18
+    /// `.mt-stats` padding 15rpx 31rpx; `.mt-sec` padding 50rpx … 19rpx.
+    static let statsTop: CGFloat = 8
+    static let sectionTop: CGFloat = 26
+    static let sectionBottom: CGFloat = 10
 }

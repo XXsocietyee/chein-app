@@ -76,7 +76,6 @@ extension EnvironmentValues {
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @QuestifyReduceMotion private var reduceMotion
-    @ScaledMetric(relativeTo: .headline) private var coverSide: CGFloat = 72  // CLB-enroll-06: MP cover 144 rpx
     @StateObject private var navigation = ClubEnrollmentNavigation()
     private var liveHost: ClubEnrollmentHostContext {
         .init(clubID: clubID, focusTopicID: focusTopicID, identity: identity, access: access, profile: profile)
@@ -88,7 +87,8 @@ extension EnvironmentValues {
     }
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            // vf 12-11 (MP enroll wxss): team cards 24 rpx apart (`.team` margin-bottom space-3) on the black page.
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 // mp-club r3 (MP enroll wxml:17-20): the sub line comes first, then 正在更新报名名册…, then the stale error.
                 if host == liveHost, scenePhase == .active, reader.isCurrentAccess, identity == reader.identity, identity == access.identity, reader.hasLoaded {
                     // Mini-program sub line: 「俱乐部名 · N 个团」 (俱乐部名 falls back to 我的俱乐部); MP enroll wxml:17 has no escrow note.
@@ -105,18 +105,17 @@ extension EnvironmentValues {
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else if reader.loading, reader.hasLoaded {
                     // CLB-r9-enroll-01 (MP enroll wxml:18): a refresh over a loaded roster says 正在更新报名名册… and keeps it.
-                    CYGroupedSectionCard {
-                        HStack(spacing: CYDS.Space.x2) {
-                            ProgressView()
-                            Text("club.enroll.refreshing")
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .cyShimmer(active: true)
-                        }
-                        .accessibilityElement(children: .combine)
+                    // vf 12-11 (MP `.refreshing`): a centred elevated pill, 8 / 24 rpx padding, caption tertiary text.
+                    Text("club.enroll.refreshing")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .padding(.vertical, CYDS.Space.x1)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .background(CYDS.Tone.card, in: Capsule())
+                        .frame(maxWidth: .infinity)
+                        .accessibilityAddTraits(.updatesFrequently)
                         .accessibilityIdentifier("club.enroll.refreshing")
-                    }
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else if reader.loading {
                     // MP enroll wxml: teamsState === 'loading' after permission is ready. 正在加载报名名册.
                     CYSkeleton(variant: .row, label: "club.enroll.loading")
@@ -127,42 +126,56 @@ extension EnvironmentValues {
                 if let issue = reader.failure { failureSection(issue) }
                 if host == liveHost, scenePhase == .active, reader.isCurrentAccess, identity == reader.identity, identity == access.identity, reader.hasLoaded {
                     if reader.teams.isEmpty {
-                        // MP enroll wxml:30 cy-empty fill: 还没有城市定向团, the club name as its sub line, and 返回.
-                        CYGroupedSectionCard {
-                            ContentUnavailableView {
-                                Label { Text("club.enroll.emptyTeams").accessibilityIdentifier("club.enroll.emptyTeams") } icon: { Image(systemName: "person.3") }
-                            } description: {
-                                if let name = reader.clubName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
-                                    Text(verbatim: name)
-                                }
-                            } actions: { CYStateActions {
-                                Button { dismiss() } label: { Text("action.back") }
-                                    .buttonStyle(.cy(.secondary))
-                                    .accessibilityIdentifier("club.enroll.emptyBack")
-                            } }
-                        }
+                        // MP enroll wxml:30 cy-empty fill lg kind=empty: the empty art (520 rpx), 还没有城市定向团, the club
+                        // name as its sub line, and the solid 返回 CTA — on the page, not in a card.
+                        ContentUnavailableView {
+                            Label { Text("club.enroll.emptyTeams").accessibilityIdentifier("club.enroll.emptyTeams") } icon: {
+                                CYEmptyIllustration(kind: .generic, size: ClubMP.rpx(520) / 1.2)
+                            }
+                        } description: {
+                            if let name = reader.clubName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+                                Text(verbatim: name)
+                            }
+                        } actions: { CYStateActions {
+                            Button { dismiss() } label: { Text("action.back") }
+                                .buttonStyle(.cy(.primary))
+                                .accessibilityIdentifier("club.enroll.emptyBack")
+                        } }
+                        .frame(maxWidth: .infinity)
                     }
                     ForEach(reader.teams) { team in
-                        CYGroupedSectionCard {
+                        // vf 12-11 (MP enroll wxss `.team`): bg-elevated, radius-lg, clipped; the head carries its own
+                        // space-4 padding and the open body sits under a full-width hairline with space-4 sides.
+                        VStack(alignment: .leading, spacing: 0) {
                             Button { Task { if canRead { await reader.toggle(topicID: team.id) } } } label: {
                                 teamHeader(team)
+                                    .padding(CYDS.Space.x4)
                             }
                             // Sweep 1300a48db d4-enroll: the row read as tint-blue text; titles stay primary, meta secondary.
-                            .buttonStyle(.plain)
+                            // MP `.team-head--pressed`: scale .99.
+                            .buttonStyle(CYPressScaleStyle(scale: 0.99))
                             .tint(CYDS.Tone.text)
                             .disabled(reader.loading)
                             .accessibilityValue(Text(reader.expanded.contains(team.id) ? "club.enroll.expanded" : "club.enroll.collapsed"))
                             .accessibilityIdentifier("club.enroll.team.\(team.id)")
                             if reader.expanded.contains(team.id) {
                                 Divider().overlay(CYDS.Tone.hairline)
-                                detail(team)
+                                VStack(alignment: .leading, spacing: 0) { detail(team) }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, CYDS.Space.x4)
+                                    .padding(.bottom, CYDS.Space.x1)
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .padding(.horizontal, CYDS.Space.pageX)
                     }
                 }
             }
-            .padding(.top, CYDS.Space.x3)
-            .padding(.bottom, CYDS.Space.x8)
+            .padding(.top, CYDS.Space.x1)
+            // MP `.page` padding-bottom: space-5 (48 rpx) + safe area.
+            .padding(.bottom, CYDS.Space.x6)
         }
         .socialLiquidCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: reader.loading)
@@ -247,37 +260,38 @@ extension EnvironmentValues {
     }
     private func teamHeader(_ team: ClubEnrollmentTeam) -> some View {
         let expanded = reader.expanded.contains(team.id)
-        let text = VStack(alignment: .leading, spacing: CYSpacing.xs) {
+        // vf 12-11 (MP enroll wxss `.team-name` / `.team-meta`): title-size (36 rpx) 600 primary, then the body-size
+        // tertiary 「日期 · 已报名 N 人」 12 rpx below.
+        let text = VStack(alignment: .leading, spacing: ClubMP.rpx(12)) {
             title(team.name, fallback: "club.enroll.unnamedTeam")
-                .font(.headline)
-                .foregroundStyle(.primary)
+                .cyText(.sectionTitle, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
             ViewThatFits(in: .horizontal) {
                 signupLine(team)
                 VStack(alignment: .leading, spacing: CYSpacing.xs) { signupLine(team) }
             }
         }
+        // MP `.team-arrow`: cy-icon arrow-right 32 rpx in the placeholder colour, turned down when closed and up when open.
+        let arrow = Image(systemName: "chevron.right")
+            .cyText(.cardTitle, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.text3)
+            .rotationEffect(.degrees(expanded ? -90 : 90))
+            .accessibilityHidden(true)
         return Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
                     cover(team)
                     text
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                        .font(.footnote.weight(.semibold))  // CLB-enroll-06
-                        .foregroundStyle(.tertiary)
-                        .cyIconSwap(value: expanded)
-                        .accessibilityHidden(true)
+                    arrow
                 }
             } else {
-                HStack(alignment: .top, spacing: CYSpacing.md) {
+                // MP `.team-head`: align-items center; `.team-main` has space-3 sides.
+                HStack(alignment: .center, spacing: CYDS.Space.x3) {
                     cover(team)
                     text
-                    Spacer(minLength: CYSpacing.sm)
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                        .font(.footnote.weight(.semibold))  // CLB-enroll-06
-                        .foregroundStyle(.tertiary)
-                        .cyIconSwap(value: expanded)
-                        .accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    arrow
                 }
             }
         }
@@ -291,8 +305,9 @@ extension EnvironmentValues {
             // Round 2 MP asset: `team.imgUrl || '/images/route_city_cover.png'` (enroll wxml:37).
             else { MPAsset.BannerCover.routeCityCover.resizable().scaledToFill() }
         }
-        .frame(width: coverSide, height: coverSide)
-        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        // vf 12-11 (MP `.team-cover`): 200 rpx square, radius-sm (16 rpx).
+        .frame(width: ClubMP.rpx(200), height: ClubMP.rpx(200))
+        .clipShape(RoundedRectangle(cornerRadius: ClubMP.rpx(16), style: .continuous))
         .accessibilityHidden(true)
     }
     private func signupLine(_ team: ClubEnrollmentTeam) -> some View {
@@ -304,8 +319,8 @@ extension EnvironmentValues {
             if let count = team.signupCount, count >= 0 { Text("u9cde.clubEnroll.signups \(count)").monospacedDigit() }
             else { Text("club.enroll.signups"); Text("club.enroll.unknown") }
         }
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .cyText(.bodyCompact)
+        .foregroundStyle(CYDS.Tone.text3)
         .fixedSize(horizontal: false, vertical: true)
     }
     /// MP enroll wxml:26 cy-error 报名名册加载失败 · 重新加载 on a first read that failed; a failure over a
@@ -313,18 +328,18 @@ extension EnvironmentValues {
     @ViewBuilder private func failureSection(_ issue: ClubGovernanceFailure) -> some View {
         if !reader.hasLoaded, ClubEnrollmentReader.failureTitle(for: issue) != nil {
             // mp-states r3: MP enroll wxml:12-13 cy-error denied (fill, size lg, retry="" → back only): one full state,
-            // no retry row; the system back button leaves the page.
-            CYGroupedSectionCard {
-                ContentUnavailableView {
-                    Label("club.enroll.denied", systemImage: "lock")
-                        .accessibilityIdentifier("club.enroll.deniedTitle")
-                } description: {
-                    Text(LocalizedStringKey(issue.localizationKey))
-                }
-                .accessibilityIdentifier("club.enroll.denied")
+            // no retry row; the system back button leaves the page. vf 12-11: drawn on the page, not in a card.
+            ContentUnavailableView {
+                Label("club.enroll.denied", systemImage: "lock")
+                    .accessibilityIdentifier("club.enroll.deniedTitle")
+            } description: {
+                Text(LocalizedStringKey(issue.localizationKey))
             }
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("club.enroll.denied")
         } else if !reader.hasLoaded, Self.isLoadFailure(issue) {
-            CYGroupedSectionCard {
+            // vf 12-11 (MP cy-error load-failure): title, sub and the solid 重新加载 pill on the page, not in a card.
+            Group {
                 ContentUnavailableView {
                     // MP enroll wxml:26-27: a network failure reads 网络连接失败; a business failure 报名名册加载失败.
                     if ClubOpsNetworkFailureClassifier.kind(issue) == .network {
@@ -342,6 +357,7 @@ extension EnvironmentValues {
                 } }
                 .accessibilityIdentifier("club.enroll.loadFailed")
             }
+            .frame(maxWidth: .infinity)
         } else {
             CYGroupedSectionCard {
                 if reader.hasLoaded {
@@ -392,15 +408,21 @@ extension EnvironmentValues {
     @ViewBuilder private func detail(_ team: ClubEnrollmentTeam) -> some View {
         if reader.detailLoading.contains(team.id) {
             CYSkeleton(variant: .row, label: "club.enroll.detailLoading")
+                .padding(.vertical, CYDS.Space.x3)
                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         }
         if let issue = reader.detailFailures[team.id], reader.rosters[team.id] == nil, Self.isLoadFailure(issue) {
-            // MP enroll wxml:48 cy-error 报名详情加载失败 · 重试 inside the expanded team.
+            // MP enroll wxml:48-49 cy-error 报名详情加载失败 (a network failure: 网络连接失败) · 重试 inside the expanded team.
             ContentUnavailableView {
-                Label("club.enroll.detailFailed", systemImage: "exclamationmark.triangle")
+                if ClubOpsNetworkFailureClassifier.kind(issue) == .network {
+                    Label("clubR8b.notify.networkFailed", systemImage: "wifi.exclamationmark")
+                } else {
+                    Label("club.enroll.detailFailed", systemImage: "exclamationmark.triangle")
+                }
             } description: {
                 if let message = issue.message { Text(verbatim: message) }
             } actions: { CYStateActions {
+                // vf 12-11: MP `.cy-error-retry` is a solid pill; native keeps secondary (v3 §5: one primary per screen, teams can fail together).
                 Button("club.enroll.detailRetry") { Task { if canRead { await reader.loadDetail(topicID: team.id) } } }
                     .buttonStyle(.cy(.secondary))
                     .disabled(reader.detailLoading.contains(team.id))
@@ -421,45 +443,63 @@ extension EnvironmentValues {
             .accessibilityIdentifier("club.enroll.retry.\(team.id)")
         }
         if let roster = reader.rosters[team.id] {
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                fact("club.enroll.paid", value: Text(roster.paidCount, format: .number))
+            // vf 12-11 (MP enroll wxml:52-55 `.team-summary`): one line 「已支付 N 人 · 可退款 N 人 · 截止 …」 (nil stays —).
+            VStack(alignment: .leading, spacing: 0) {
+                summaryLine(roster)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("club.enroll.paidRefundSummary.\(team.id)")
-                fact("club.enroll.refundable", value: number(roster.refundableCount))
-                if let deadline = roster.deadline { fact("club.enroll.deadline", value: Text(verbatim: LocaleDisplay.civil(deadline, locale: locale))) }
-                // CLB-enroll-05: the MP removed the 团状态 row (enroll/index.js teamStatusText is gone).
             }
+            .padding(.top, CYDS.Space.x3)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("club.enroll.summary.\(team.id)")
+            // CLB-enroll-05: the MP removed the 团状态 row (enroll/index.js teamStatusText is gone).
             // CLB-enroll-01: MP C-13 per-session money, matched to the books to the cent (owner only).
+            // vf 12-11 (MP `.money`): 8 / 16 rpx padding and a bottom hairline; each `.money-row` 16 rpx tall padding,
+            // body-500 label (+ caption tertiary 已取消), caption secondary numbers with the net in primary 600.
             if !roster.sessionMoney.isEmpty {
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(roster.sessionMoney) { money in
-                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                            HStack(spacing: CYSpacing.xs) {
-                                if let label = money.label { Text(verbatim: label).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1) } else { Text("club.enroll.money.session") }
-                                if money.cancelled { Text("club.enroll.money.cancelled").font(.caption).foregroundStyle(.secondary) }
+                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                                Group {
+                                    if let label = money.label { Text(verbatim: label).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1) } else { Text("club.enroll.money.session") }
+                                }
+                                .cyText(.bodyCompact, weight: .medium)
+                                .foregroundStyle(CYDS.Tone.text)
+                                if money.cancelled { Text("club.enroll.money.cancelled").cyText(.caption).foregroundStyle(CYDS.Tone.text3) }
                             }
                             Text("club.enroll.money.line \(ClubMoneyText.twoDecimals(money.paidText)) \(ClubMoneyText.twoDecimals(money.refundedText)) \(ClubMoneyText.twoDecimals(money.netText))")
-                                .font(.subheadline)
+                                .cyText(.caption)
                                 .monospacedDigit()
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(CYDS.Tone.text2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        .padding(.vertical, CYDS.Space.x2)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("club.enroll.money.\(money.id)")
                     }
                 }
+                .padding(.top, CYDS.Space.x1)
+                .padding(.bottom, CYDS.Space.x2)
+                Divider().overlay(CYDS.Tone.hairline)
             }
             if roster.tickets.isEmpty {
-                Text("club.enroll.emptyTickets").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                // MP wxml:63 cy-empty size sm: caption 500 tertiary, centred, 16 / 24 rpx padding.
+                inlineEmpty("club.enroll.emptyTickets")
             }
             // MP enroll js:421-422 (hideEmpty): once any ticket has signups, tickets with none are not listed.
-            ForEach(visibleTickets(roster.tickets)) { ticket in
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            let tickets = visibleTickets(roster.tickets)
+            ForEach(tickets) { ticket in
+                // vf 12-11 (MP `.ticket`): 24 rpx vertical padding, hairline between tickets (none after the last).
+                VStack(alignment: .leading, spacing: 0) {
                     // Mini-program ticket row: name left, 「已报名 / 上限」 as one right-aligned fraction.
                     ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                        HStack(alignment: .center, spacing: ClubMP.rpx(20)) {
                             ticketTitle(ticket)
-                            Spacer(minLength: CYSpacing.sm)
+                            Spacer(minLength: 0)
                             capacity(ticket)
                         }
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
@@ -468,13 +508,45 @@ extension EnvironmentValues {
                         }
                     }
                     if ticket.registrants.isEmpty {
-                        Text("club.enroll.emptyRegistrants").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        inlineEmpty("club.enroll.emptyRegistrants")
+                    } else {
+                        // MP `.regs` 18 rpx below the ticket line; `.reg + .reg` 16 rpx apart.
+                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                            ForEach(ticket.registrants) { registrant in row(registrant, topicID: team.id) }
+                        }
+                        .padding(.top, ClubMP.rpx(18))
                     }
-                    ForEach(ticket.registrants) { registrant in row(registrant, topicID: team.id) }
                 }
-                .padding(.vertical, CYSpacing.xs)
+                .padding(.vertical, CYDS.Space.x3)
+                if ticket.id != tickets.last?.id {
+                    Divider().overlay(CYDS.Tone.hairline)
+                }
             }
         }
+    }
+    /// MP enroll wxml:52-55: 已支付 N 人 · 可退款 N 人, then · 截止 … when the deadline is known.
+    private func summaryLine(_ roster: ClubEnrollmentRoster) -> Text {
+        var line = Text("club.vf.enroll.paid \(roster.paidCount)") + Text(verbatim: " · ")
+        if let refundable = roster.refundableCount, refundable >= 0 {
+            line = line + Text("club.vf.enroll.refundable \(refundable)")
+        } else {
+            line = line + Text("club.enroll.refundable") + Text(verbatim: " ") + Text("club.enroll.unknown")
+        }
+        if let deadline = roster.deadline {
+            line = line + Text(verbatim: " · ") + Text("club.vf.enroll.deadline \(LocaleDisplay.civil(deadline, locale: locale))")
+        }
+        return line
+    }
+    /// MP cy-empty size sm inside a team: one caption-500 tertiary line, centred, 16 / 24 rpx padding.
+    private func inlineEmpty(_ key: LocalizedStringKey) -> some View {
+        Text(key)
+            .cyText(.caption, weight: .medium)
+            .foregroundStyle(CYDS.Tone.text3)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, CYDS.Space.x2)
+            .padding(.horizontal, CYDS.Space.x3)
     }
     private func visibleTickets(_ tickets: [ClubEnrollmentTicket]) -> [ClubEnrollmentTicket] {
         let anySignup = tickets.contains { !$0.registrants.isEmpty }
@@ -498,7 +570,9 @@ extension EnvironmentValues {
                 Text("club.enroll.registrants")
             }
         }
-        .foregroundStyle(.secondary)
+        // vf 12-11 (MP `.ticket-num`): body size, 600, primary, tabular digits.
+        .cyText(.bodyCompact, weight: .semibold)
+        .foregroundStyle(CYDS.Tone.text)
         .monospacedDigit()
         .fixedSize(horizontal: false, vertical: true)
         // a11y-dt r3 run 41: 「n / 上限」 was read "n slash m" in three pieces; one element "n of m" / "n，共 m".
@@ -530,11 +604,15 @@ extension EnvironmentValues {
         let wide = !dynamicTypeSize.isAccessibilitySize
         Group {
             if wide {
-                HStack(spacing: CYSpacing.md) {
+                // vf 12-11 (MP `.reg`): min-height 88 rpx, 12 rpx vertical padding; the check-in word 16 rpx from the edge.
+                HStack(spacing: CYDS.Space.x2) {
                     profileControl(registrant, source: source)
-                    Spacer(minLength: CYSpacing.sm)
+                    Spacer(minLength: CYDS.Space.x2)
                     checkinControl(registrant, source: source)
+                        .padding(.trailing, CYDS.Space.x2)
                 }
+                .padding(.vertical, ClubMP.rpx(12))
+                .frame(minHeight: ClubMP.rpx(88))
             } else {
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
                     profileControl(registrant, source: source)
@@ -548,14 +626,14 @@ extension EnvironmentValues {
     /// (报名与退款), the same destination as the status chip; the roster no longer opens the public profile.
     @ViewBuilder private func profileControl(_ registrant: ClubEnrollmentRegistrant, source: ClubEnrollmentNavigation.Source?) -> some View {
         Button { open(.checkin, source: source) } label: { attendee(registrant) }
-            .buttonStyle(.plain)
+            .buttonStyle(CYPressScaleStyle())
             // G6-a11y: one VoiceOver stop per person; the check-in status chip (same destination) is read as this value.
             .accessibilityValue(Text(checkinKey(registrant)))
             .accessibilityIdentifier("club.enroll.profile.\(registrant.id)")
     }
     private func checkinControl(_ registrant: ClubEnrollmentRegistrant, source: ClubEnrollmentNavigation.Source?) -> some View {
         Button { open(.checkin, source: source) } label: { checkinChip(registrant) }
-            .buttonStyle(.plain)
+            .buttonStyle(CYPressScaleStyle())
             .accessibilityHidden(true)  // G6-a11y: duplicate of the person button, which speaks this status as its value
             .accessibilityIdentifier("club.enroll.checkin.\(registrant.id)")
     }
@@ -569,31 +647,35 @@ extension EnvironmentValues {
     private func checkinChip(_ registrant: ClubEnrollmentRegistrant) -> some View {
         let key: LocalizedStringKey
         let tint: Color
-        let symbol: String
         switch registrant.checkin {
         // a11y-dt r3 run 41: system .green / .orange text measured ~2:1 on white; the CY text tokens keep ≥ 4.5:1.
-        case .done: key = "club.enroll.checkin.done"; tint = CYColor.successText; symbol = "checkmark.circle"
-        case .pending: key = "club.enroll.checkin.pending"; tint = CYColor.warningText; symbol = "ticket"
-        case .unknown: key = "club.enroll.checkin.unknown"; tint = .secondary; symbol = "questionmark.circle"
+        // vf 12-11 (MP `.reg-checkin--*`): the caption word alone, success / warning / tertiary, no glyph.
+        case .done: key = "club.enroll.checkin.done"; tint = CYColor.successText
+        case .pending: key = "club.enroll.checkin.pending"; tint = CYColor.warningText
+        case .unknown: key = "club.enroll.checkin.unknown"; tint = CYDS.Tone.text3
         }
-        return Label(key, systemImage: symbol)
-            .font(.subheadline)
+        return Text(key)
+            .cyText(.caption)
             .foregroundStyle(tint)
             .cyTextSwap(value: registrant.checkin)
     }
     private func attendee(_ value: ClubEnrollmentRegistrant) -> some View {
-        HStack(spacing: CYSpacing.sm) {
+        HStack(spacing: 0) {
             // Round 2 MP asset: `r.avatar || '/images/d_profile.png'` (enroll wxml:76).
             Group {
                 if let avatar = value.avatar { SquareImage(source: avatar) }
                 else { MPAsset.AvatarDefault.dProfile.resizable().scaledToFill() }
             }
-            .frame(width: coverSide * 0.64, height: coverSide * 0.64)
+            // vf 12-11 (MP `.reg-ava`): 56 rpx circle.
+            .frame(width: ClubMP.rpx(56), height: ClubMP.rpx(56))
             .clipShape(Circle())
             .accessibilityHidden(true)
+            // MP `.reg-name`: label size, body-text colour, 14 rpx from the avatar.
             title(value.nickname, fallback: "club.enroll.player")
-                .foregroundStyle(.primary)
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, ClubMP.rpx(14))
         }
     }
     /// The team total is a real count: 0 stays 0.
@@ -603,8 +685,10 @@ extension EnvironmentValues {
             if name.isEmpty { Text("u9cde.clubEnroll.subLineMine \(reader.teams.count)") }
             else { Text("u9cde.clubEnroll.subLine \(name) \(reader.teams.count)") }
         }
-        .font(.subheadline).monospacedDigit()
-        .foregroundStyle(.secondary)
+        // vf 12-11 (MP `.sub`): label size, `--cy-text-secondary` (= tertiary).
+        .cyText(.meta)
+        .monospacedDigit()
+        .foregroundStyle(CYDS.Tone.text3)
         .fixedSize(horizontal: false, vertical: true)
     }
     @ViewBuilder private func title(_ text: String?, fallback: LocalizedStringKey) -> some View {

@@ -74,15 +74,25 @@ struct ParticipationScheduleBadge: View {
     /// MP `calculateTimeStatus(..., isTopic ? '路线' : '活动')`: the countdown names the route or the activity.
     var isTopic = true
     var body: some View {
+        // vf 12-11: MP scene-member-participation-detail index.wxss:16-18 `.mci-badge`: a 252rpx block, min-height 48rpx,
+        // padding var(--cy-space-1), radius var(--cy-radius-sm) (16rpx), 22rpx bold text-inverse, centred; the countdown
+        // (`davidhong`) fills status-warning, the date range (`davidhei`) fills action-primary-bg.
         if let days = presentation.reminderDays {
-            countdown(days: days).cyText(.meta, weight: .semibold).foregroundStyle(CYColor.warningText)
-                .fixedSize(horizontal: false, vertical: true)
+            pill(countdown(days: days), fill: CYDS.Tone.warning)
                 .accessibilityIdentifier("playerJourney.countdown")
         } else if let range = presentation.range {
-            Text(verbatim: range).cyText(.meta).monospacedDigit().foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            pill(Text(verbatim: range).monospacedDigit(), fill: CYDS.Tone.accent)
                 .accessibilityIdentifier("playerJourney.dateRange")
         }
+    }
+    private func pill(_ text: Text, fill: Color) -> some View {
+        text.cyText(.caption, weight: .bold)
+            .foregroundStyle(CYDS.Tone.onAccent)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(CYDS.Space.x1)
+            .frame(minWidth: MemberVF.rpx(252), minHeight: MemberVF.rpx(48))
+            .background(fill, in: RoundedRectangle(cornerRadius: MemberVF.rpx(16), style: .continuous))
     }
     /// K50 mycanyuinfo: under 24 hours before the start the MP counts hours, not the calendar-day difference.
     private func countdown(days: Int) -> Text {

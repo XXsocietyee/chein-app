@@ -218,21 +218,25 @@ class ClubOpsSettlementWiring(unittest.TestCase):
         self.assertIn("try? ClubOpsSettlementSummary(value: value, scope: scope)", b)
         self.assertIn("ClubOpsSettlementSummaryCard(summary: settlementSummary)", b)
         self.assertIn("if let target = ClubOwnerFundsTarget(snapshot: snapshot, context: readContext) {", b)
-        self.assertIn("} else if let settlementSummary, !settlementSummary.isOwner, settlementSummary.hasTopics {", b)
+        # vf 12-11: the non-owner hint follows the 已入账 card (MP settlement wxml:34-48), still only when no owner section.
+        self.assertIn("if ClubOwnerFundsTarget(snapshot: snapshot, context: readContext) == nil,", b)
+        self.assertIn("let settlementSummary, !settlementSummary.isOwner, settlementSummary.hasTopics {", b)
         self.assertIn("ClubOpsSettlementOwnerOnlyWithdraw()", b)
         # The static financial-gate notice was replaced by the owner-funds section (availability-gated) and the
         # non-owner lock chip above; the non-owner branch must still be the only alternative to the owner section.
         self.assertIn('"clubOps.settlement.topicsHeader"', b)
         self.assertIn("ClubOpsSettlementFootnote()", b)
         self.assertIn(".disabled(ownerFundsParent.retainsContact || ownerFundsParent.workflow.loading)", b)
-        self.assertLess(b.index("ClubOpsSettlementSummaryCard"), b.index("ClubOwnerFundsSection("))
+        # vf 12-11: MP order is funds stages (wxml:13) → 个人收款 (wxml:15) → 已入账 card (wxml:34).
+        self.assertLess(b.index("ClubOwnerFundsSection("), b.index("ClubOpsSettlementSummaryCard"))
 
     def test_non_owner_withdraw_is_disabled_and_has_no_money_path(self):
         views = read("App/ClubOpsSettlementViews.swift")
         owner_only = span(views, "struct ClubOpsSettlementOwnerOnlyWithdraw", "struct ClubOpsSettlementFootnote")
         # Native shows only the fact (lock chip), never a dead withdraw button.
         self.assertNotIn("Button", owner_only)
-        self.assertIn('systemImage: "lock"', owner_only)
+        # vf 12-11: MP .withdraw-hint is a plain centred line (no lock glyph).
+        self.assertNotIn('systemImage: "lock"', owner_only)
         self.assertIn('.accessibilityIdentifier("clubOps.settlement.withdraw.ownerOnly")', owner_only)
         for forbidden in ["openContact", "withdraw(", "api/", "URLSession", "reader"]:
             self.assertNotIn(forbidden, views)

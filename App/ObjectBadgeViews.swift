@@ -229,39 +229,65 @@ struct ObjectBadgeAlbumItem: Identifiable {
 }
 
 /// BWALL-3b (MP subpackageP3/badge-wall/index/index.wxml:46-63): one wall tile, the badge art over its name and meta.
-/// Locked tiles are grayscale. No foil, sheen, pulse or card chrome.
+/// vf 12-11 (MP `.bw-card` / `.bw-medal` / `.bw-cell__name` / `.bw-cell__meta`): the art sits at 76% on a square card
+/// (28rpx radius) tinted by the badge's category track, tilted ∓1.5° (odd / even cell); locked cards are a faint white.
 struct ObjectBadgeWallBadgeLabel: View {
     let badge: ProfileBadgeSelection
     /// Unlocked within seven days and not opened yet; read out by VoiceOver.
     var isNew = false
     /// Distinct per-badge accent hue index so no two neighboring discs look identical.
     var accentIndex = 0
+    /// MP `.bw-card` −1.5° and `.bw-cell:nth-child(even) .bw-card` +1.5°; 0 keeps the card square to the grid.
+    var tilt: Double = 0
+    /// MP `.bw-card.is-focus`: the play-side badge is ringed (4rpx, text-primary).
+    var focused = false
     @Environment(\.locale) private var locale
     var body: some View {
-        VStack(spacing: CYSpacing.sm) {
-            // Server image when there is one. No glyph and no image: the name's first character, not the metallic disc.
-            ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked, accentIndex: accentIndex,
-                                   monogram: ObjectBadgeMonogram.face(for: badge))
-                .frame(width: 76, height: 76)
+        VStack(spacing: 0) {
+            card
             description.fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 72)
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text(verbatim: isNew ? ChannelCopy.text("新获得", "New", locale: locale) : ""))
     }
+    private var card: some View {
+        let shape = RoundedRectangle(cornerRadius: ObjectBadgeWallMP.cardRadius, style: .continuous)
+        return shape
+            .fill(ObjectBadgeWallMP.cardTint(badge))
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                GeometryReader { proxy in
+                    // Server image when there is one. No glyph and no image: the name's first character, not the metallic disc.
+                    ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked, accentIndex: accentIndex,
+                                           monogram: ObjectBadgeMonogram.face(for: badge))
+                        .frame(width: proxy.size.width * ObjectBadgeWallMP.medalShare,
+                               height: proxy.size.height * ObjectBadgeWallMP.medalShare)
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                }
+            }
+            .overlay {
+                if focused {
+                    shape.strokeBorder(CYDS.Tone.text, lineWidth: ObjectBadgeWallMP.focusRing)
+                }
+            }
+            .rotationEffect(.degrees(tilt))
+    }
     private var description: some View {
         // design-r2-play: title and status line share the tile's centre axis.
-        VStack(alignment: .center, spacing: CYSpacing.xxs) {
+        VStack(alignment: .center, spacing: ObjectBadgeWallMP.metaGap) {
             // Titles wrap on word boundaries only (one column at accessibility sizes keeps the width generous).
             Group { if badge.name.isEmpty { Text(badge.familyKey) } else { Text(verbatim: badge.name) } }
                 .allowsTightening(true)
-                // pp10 (12-10): the tile sets its own type and ink (MP bw-cell__name), independent of the section caption.
-                .cyText(.body).foregroundStyle(CYDS.Tone.text)
+                // vf 12-11: MP `.alb-light .bw-cell__name` 30rpx weight 600, text-primary, 24rpx under the card.
+                .cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYDS.Tone.text)
             // BWALL-5 (MP badge-wall wxml:38): locked → condition ?? 尚未点亮; lit → obtained date ?? 已点亮.
-            Text(verbatim: Self.meta(badge, locale: locale)).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            // vf 12-11: MP `.bw-cell__meta` caption, text-tertiary, 8rpx under the name.
+            Text(verbatim: Self.meta(badge, locale: locale)).cyText(.caption).foregroundStyle(CYDS.Tone.text3)
                 // The meta may be a condition or a date; VoiceOver still hears the lit state.
                 .accessibilityValue(Text(badge.isLocked ? "profile.badges.locked" : "profile.badges.unlocked"))
         }
+        .padding(.top, ObjectBadgeWallMP.nameGap)
     }
 
     static func meta(_ badge: ProfileBadgeSelection, locale: Locale) -> String {
@@ -448,7 +474,8 @@ struct ObjectBadgeWallBadgeLabel: View {
     }
     var body: some View {
         ScrollView {
-            VStack(spacing: CYDS.Space.x2) {
+            // vf 12-11 (MP badge-3d `.b3__name` / `.b3__sub`): the name sits right under the stage, the sub 10rpx below it.
+            VStack(spacing: ObjectBadge3DMP.subGap) {
                 if currentScope() == expectedScope {
                     // pp10 (12-10): MP badge-3d fallback — b3__stage holds the static image (aspectFit) on the dark page,
                     // then b3__name (left out when it is only 徽章) and b3__sub; the host adds the 静态预览 line.
@@ -466,11 +493,9 @@ struct ObjectBadgeWallBadgeLabel: View {
                             )
                         }
                     }
+                    // vf 12-11 (MP `.b3__stage` flex:1 + `.b3__fallback` 100% aspectFit): the art spans the page width.
                     .aspectRatio(1, contentMode: .fit)
-                    .frame(maxWidth: 280)
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.vertical, CYDS.Space.x6)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(verbatim: displayTitle))
                     .accessibilityIdentifier("objects.badge.turntable")
@@ -494,13 +519,13 @@ struct ObjectBadgeWallBadgeLabel: View {
                     CYGroupedSectionCard { ObjectSessionChangedState() }
                 }
             }
-            .padding(.top, CYDS.Space.x4)
             .padding(.bottom, CYDS.Space.x8)
         }
         .cyLiquidCanvas()
         .themeDomain(.player)
         .cyPlainPlayer()
-        .cyLargePageTitle("badge3d.title")
+        // vf 12-11 (MP `.b3__head`): 徽章 is centred in the bar between the back button and a ghost slot.
+        .cyPageTitle("badge3d.title")
         .cyHideTabBar()
         .privacySensitive()
     }

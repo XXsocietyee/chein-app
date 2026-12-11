@@ -226,7 +226,9 @@ struct RoamAnniversaryReadIntent {
                 (typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
                     : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
-                    Text(verbatim: dateLabel).cyText(.pageTitle).monospacedDigit()
+                    // vf 12-11: MP .an-date .tu-hero — the date in the tool hero type (900 italic), 换一天 pill at the right.
+                    Text(verbatim: dateLabel).cyText(.data2XL, weight: .black).italic().monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text)
                         .accessibilityLabel(Text(verbatim: dateSpoken))
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("roam.tools.anniversary.date")
@@ -238,6 +240,9 @@ struct RoamAnniversaryReadIntent {
                         .accessibilityLabel(Text("roam.tools.anniversary.change"))
                         .accessibilityIdentifier("roam.tools.anniversary.change")
                 }
+                // MP .an-date sits on the page: padding 0 31rpx 31rpx, no card.
+                .padding(.bottom, ProfileSettingsMP.rpx(31) - ProfileSettingsMP.space2)
+                .listRowBackground(Color.clear)
             }
             if let reader, reader.isOfflineExample { Section { RoamExperienceNotice(offline: true) } }
             if let error = unavailableError ?? state.error {
@@ -263,15 +268,36 @@ struct RoamAnniversaryReadIntent {
             }
             ForEach(unavailableError == nil ? state.rows : []) { item in
                 Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("roam.tools.anniversary.yearsAgo \(item.yearsAgo)").cyText(.cardTitle).foregroundStyle(.tint)
-                        if let title = anniversaryField(item.title) {
-                            Text(verbatim: title).cyText(.sectionTitle)
+                    // vf 12-11: MP .an-card — .an-cover (230rpx, 135deg hex 5A4632 → hex 1E1915) with 「N 年前」 bottom-left in
+                    // 900 italic white, then .an-body (27rpx 31rpx, 8rpx gaps): title --cy-type-button 700, 「… 完成」 label
+                    // white .80, and the 查看当前路线 .tu-sbtn below.
+                    VStack(alignment: .leading, spacing: 0) {
+                        ZStack(alignment: .bottomLeading) {
+                            LinearGradient(colors: [Color(.sRGB, red: 0x5A / 255.0, green: 0x46 / 255.0, blue: 0x32 / 255.0, opacity: 1),
+                                                    Color(.sRGB, red: 0x1E / 255.0, green: 0x19 / 255.0, blue: 0x15 / 255.0, opacity: 1)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                                .accessibilityHidden(true)
+                            Text("roam.tools.anniversary.yearsAgo \(item.yearsAgo)").cyText(.dataXL, weight: .black).italic()
+                                .foregroundStyle(CYDS.Tone.text)
+                                .padding(.leading, ProfileSettingsMP.rpx(31))
+                                .padding(.bottom, ProfileSettingsMP.rpx(23))
                         }
-                        if let completed = anniversaryField(item.completedMinuteText) {
-                            Text("roam.tools.anniversary.completed \(completed)").cyText(.body).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: ProfileSettingsMP.rpx(230), alignment: .bottomLeading)
+                        VStack(alignment: .leading, spacing: ProfileSettingsMP.rpx(8)) {
+                            if let title = anniversaryField(item.title) {
+                                Text(verbatim: title).cyText(.cardTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
+                            }
+                            if let completed = anniversaryField(item.completedMinuteText) {
+                                Text("roam.tools.anniversary.completed \(completed)").cyText(.meta).foregroundStyle(ProfileSettingsMP.toolTextSecondary)
+                            }
                         }
-                    }.accessibilityElement(children: .combine)
+                        .padding(.top, ProfileSettingsMP.rpx(27))
+                        .padding(.horizontal, ProfileSettingsMP.rpx(31))
+                        .padding(.bottom, ProfileSettingsMP.rpx(8))
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("roam.tools.anniversary.row")
                     switch RoamAnniversaryRouteAvailability.resolve(memory: item, hasDestination: routeDestination != nil) {
                     case .available(let target):
@@ -279,9 +305,13 @@ struct RoamAnniversaryReadIntent {
                             Button {
                                 guard isVisible, scenePhase != .background, unavailableError == nil else { return }
                                 _ = navigation.open(target, memory: item, currentRows: state.rows, owner: reader?.identity)
-                            } label: { Text("roam.tools.anniversary.openRoute") }
-                                // pp12: MP `tu-sbtn an-go` (wxml:20) — a small capsule under the completed time.
-                                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                            } label: {
+                                // pp12 / vf 12-11: MP `tu-sbtn an-go` — a 66rpx hex 3A3A3C capsule (--cy-type-body 600, 27rpx
+                                // sides, min 108rpx wide), 15rpx under the completed time.
+                                Text("roam.tools.anniversary.openRoute").roamToolMPSmallPill()
+                            }
+                                .buttonStyle(.cyPressable)
+                                .padding(.top, ProfileSettingsMP.rpx(15) - ProfileSettingsMP.rpx(8))
                                 .disabled(state.isLoading)
                                 // MP aria-label 查看当前路线 {title}; a blank title stays off the label.
                                 .accessibilityLabel(anniversaryRouteLabel(item.title))
@@ -767,27 +797,32 @@ struct RoamAnniversaryReadIntent {
             Section {
                 HStack {
                     // TRECAP-4: MP 88rpx round month buttons → a 44 pt circle hit target.
+                    // vf 12-11: MP .mr-arrow — 88rpx circle on --cy-comp-sheet-player-bg (hex 1C1C1E).
                     Button { lifetime.run(reader) { await $0.shiftMonth(by: -1) } } label: {
-                        Image(systemName: "chevron.left").frame(width: 44, height: 44)
-                            .background(Circle().fill(CYColor.bgRaised)).contentShape(Circle())
+                        Image(systemName: "chevron.left").frame(width: ProfileSettingsMP.buttonHeight, height: ProfileSettingsMP.buttonHeight)
+                            .background(Circle().fill(CYDS.Tone.card)).contentShape(Circle())
                     }
                         .buttonStyle(.plain).disabled(!model.canGoPrevious)
                         .accessibilityLabel(Text("roam.tools.recap.previous"))
                         .accessibilityIdentifier("roam.tools.recap.previous")
                     Spacer()
-                    Text(monthDate, format: .dateTime.year().month(.wide)).cyText(.cardTitle)
+                    // MP .mr-month: --cy-type-button, 700.
+                    Text(monthDate, format: .dateTime.year().month(.wide)).cyText(.cardTitle, weight: .bold)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("roam.tools.recap.month")
                     Spacer()
                     // TRECAP-4: MP 88rpx round month buttons → a 44 pt circle hit target.
                     Button { lifetime.run(reader) { await $0.shiftMonth(by: 1) } } label: {
-                        Image(systemName: "chevron.right").frame(width: 44, height: 44)
-                            .background(Circle().fill(CYColor.bgRaised)).contentShape(Circle())
+                        Image(systemName: "chevron.right").frame(width: ProfileSettingsMP.buttonHeight, height: ProfileSettingsMP.buttonHeight)
+                            .background(Circle().fill(CYDS.Tone.card)).contentShape(Circle())
+                            .opacity(model.canGoNext ? 1 : 0.3) // MP .mr-arrow.is-off
                     }
                         .buttonStyle(.plain).disabled(!model.canGoNext)
                         .accessibilityLabel(Text("roam.tools.recap.next"))
                         .accessibilityIdentifier("roam.tools.recap.next")
                 }
+                // MP .mr-nav sits on the page (no card).
+                .listRowBackground(Color.clear)
             }
             if let reader, reader.isOfflineExample { Section { RoamExperienceNotice(offline: true) } }
             if let error {
@@ -811,8 +846,10 @@ struct RoamAnniversaryReadIntent {
             // TRECAP-2: an all-zero month shows no share hero (MP R11 p1 F-5).
             if let page, page.counts.routes + page.counts.places + page.counts.stamps > 0 {
                 Section {
-                    RoamRecapShareCard(month: monthDate, routes: page.counts.routes, places: page.counts.places, stamps: page.counts.stamps)
-                        .listRowInsets(EdgeInsets(top: 0, leading: CYSpacing.lg, bottom: 0, trailing: CYSpacing.lg)).listRowBackground(Color.clear)
+                    // vf 12-11: MP tool-ui .tu-hero / .tu-hero__l / .tu-stats on the page — the big italic route count,
+                    // 次路线完成, then 首次地点 and 城市签 side by side; no photo card.
+                    RoamRecapMPHero(routes: page.counts.routes, places: page.counts.places, stamps: page.counts.stamps)
+                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 }
             }
             Section {
@@ -989,6 +1026,42 @@ private struct RoamRecapWeekChart: View {
                 Text("roam.tools.recap.week \(Int(value.as(String.self) ?? "") ?? 0)")
             }
         }
+    }
+}
+
+/// vf 12-11: subpackageTools/style/tool-ui.wxss `.tu-hero` (177rpx 900 italic, line-height .95, 38rpx 31rpx 0),
+/// `.tu-hero__l` (--cy-type-body, white .80, 15rpx above), `.tu-stats` (38rpx above; value 50rpx 700, label
+/// --cy-type-label white .80). The big number uses the largest numeric token (data2XL) in italic black.
+private struct RoamRecapMPHero: View {
+    let routes: Int
+    let places: Int
+    let stamps: Int
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: ProfileSettingsMP.rpx(15)) {
+                Text(routes, format: .number).cyText(.data2XL, weight: .black).italic().monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+                Text("roam.tools.recap.routesDone").cyText(.body).foregroundStyle(ProfileSettingsMP.toolTextSecondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("roam.tools.recap.routes")
+            HStack(alignment: .top, spacing: 0) {
+                stat(places, "roam.tools.recap.kind.places").accessibilityIdentifier("roam.tools.recap.places")
+                stat(stamps, "roam.tools.recap.kind.stamps").accessibilityIdentifier("roam.tools.recap.stamps")
+            }
+            .padding(.top, ProfileSettingsMP.rpx(38))
+        }
+        .padding(.top, ProfileSettingsMP.rpx(38))
+        .padding(.horizontal, ProfileSettingsMP.rpx(31))
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func stat(_ value: Int, _ key: String) -> some View {
+        VStack(alignment: .leading, spacing: ProfileSettingsMP.rpx(4)) {
+            Text(value, format: .number).cyText(.numericTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
+            Text(LocalizedStringKey(key)).cyText(.meta).foregroundStyle(ProfileSettingsMP.toolTextSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

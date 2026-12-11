@@ -53,12 +53,23 @@ import SwiftUI
         .cyLiquidCanvas()
         .cyPlainPlayer()
         .cyAlbumChildTitle("roam.experience.album")
-        .toolbar {
-            if album.allowsCapture, album.canShowAlbum, pager.loaded, let total = pager.total, total > 0 {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { album.captureDestination } label: { Label("media.stamp.title", systemImage: "camera") }
-                        .accessibilityIdentifier("roam.experience.album.fab")
+        // vf 12-11: MP .al-fab — the camera is a floating 104rpx white "+" disc, right 40rpx, bottom 80rpx above the
+        // safe area (aria 打开集邮相机), shown once the album has stamps; not a toolbar button.
+        .overlay(alignment: .bottomTrailing) {
+            if tab == .mine, album.allowsCapture, album.canShowAlbum, pager.loaded, let total = pager.total, total > 0 {
+                NavigationLink { album.captureDestination } label: {
+                    Image(systemName: "plus")
+                        .cyText(.sectionTitle, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.onAccent)
+                        .frame(width: StampAlbumMP.fab, height: StampAlbumMP.fab)
+                        .background(CYDS.Tone.accent, in: Circle())
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("stampAlbum.openCamera"))
+                .accessibilityIdentifier("roam.experience.album.fab")
+                .padding(.trailing, StampAlbumMP.fabRight)
+                .padding(.bottom, StampAlbumMP.fabBottom)
             }
         }
         .onAppear { presentation.appear(foreground: scenePhase == .active) }
@@ -104,7 +115,9 @@ import SwiftUI
             }
             // stamp-album `onLoad`: usable width is the window minus 24.
             .padding(.horizontal, 12)
-            .padding(.vertical, CYSpacing.md)
+            .padding(.top, CYSpacing.md)
+            // vf 12-11: room under the last row for the floating + (MP .al-fab sits over the page).
+            .padding(.bottom, StampAlbumMP.fab + StampAlbumMP.fabBottom)
         }
         .cyRefreshable { await refresh() }
     }
@@ -188,7 +201,13 @@ import SwiftUI
             if pager.stamps.isEmpty {
                 CYSkeleton(variant: .card, label: "roam.stamps.loading")
             } else {
-                ProgressView(LocalizedStringKey("stampAlbum.loadingNext")).frame(maxWidth: .infinity)
+                // vf 12-11: MP .al-more — the words alone (正在读取下一页), centred, 12px tertiary, padding 32rpx.
+                Text(LocalizedStringKey("stampAlbum.loadingNext"))
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .padding(StampAlbumMP.rpx(32))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(.updatesFrequently)
             }
         }
         if pager.hasMore && !presentation.loading && pager.loaded && pager.error == nil {
@@ -307,14 +326,18 @@ struct NativeStampAlbumTile: View {
     let stamp: RoamAlbumStamp
     let offline: Bool
     let allowsRemoteImages: Bool
+    /// vf 12-11: the enlarged MP `.al-fly__stamp` (padding 22rpx, 10rpx holes every 34rpx) instead of the collage
+    /// `.al-item` (padding 12rpx, 6rpx holes every 20rpx).
+    var fly = false
 
     var body: some View {
         image
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
-            .padding(CYSpacing.xs)
+            .padding(StampAlbumMP.rpx(fly ? 22 : 12))
             .background {
-                RoamStampPerforation().fill(CYDrawCardArt.paper, style: FillStyle(eoFill: true))
+                RoamStampPerforation(radius: StampAlbumMP.rpx(fly ? 10 : 6), step: StampAlbumMP.rpx(fly ? 34 : 20))
+                    .fill(CYDrawCardArt.paper, style: FillStyle(eoFill: true))
             }
             .accessibilityHidden(true)
     }
@@ -394,4 +417,15 @@ enum StampAlbumPicURL {
               let url = parts.url else { return nil }
         return url
     }
+}
+
+/// vf 12-11: MP subpackageP3/pages/stamp-album/index/index.wxss literals (rpx → pt at the 390 pt design width).
+enum StampAlbumMP {
+    static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 }
+    /// .al-fab 104rpx disc.
+    static var fab: CGFloat { rpx(104) }
+    /// .al-fab right 40rpx.
+    static var fabRight: CGFloat { rpx(40) }
+    /// .al-fab bottom var(--cy-space-7) 80rpx above the safe area.
+    static var fabBottom: CGFloat { rpx(80) }
 }

@@ -174,53 +174,74 @@ import SwiftUI
     /// Another member's page (`viewer="other"` and the signed-in id is not the subject). A missing account id still counts.
     @ViewBuilder private func profileContent(_ profile: SocialPublicProfile) -> some View {
         Section {
-            // MP cy-profile `.pc-hero-bg`: default cover `/subpackageMember/images/mer1.jpg` (index.js:399) over the head. Decorative.
-            MPAsset.BannerCover.subpackageMemberImagesMer1
-                .resizable()
-                .scaledToFill()
-                .accessibilityHidden(true)
-                .frame(height: 120)
-                .frame(maxWidth: .infinity)
-                .clipped()
-                .listRowInsets(EdgeInsets())
             // Mini-program cy-profile identity head: round avatar beside name and level.
             // a11y-dt r3: at accessibility sizes the name goes under the avatar (Contacts card) instead of
             // squeezing a .title2 name into the width left beside a 64 pt avatar.
+            // vf 12-11: MP .pc-gamer — --cy-space-3 gap, top-aligned, padding --cy-space-2-5 --cy-space-1 --cy-space-3-5.
             let headLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
-                                                          : AnyLayout(HStackLayout(spacing: CYSpacing.lg))
+                                                          : AnyLayout(HStackLayout(alignment: .top, spacing: ProfileSettingsMP.space3))
+            // vf 12-11: MP cy-profile `.pc-hero-bg` (default cover `/subpackageMember/images/mer1.jpg`, index.js:399) sits
+            // BEHIND the identity head: blur(10rpx), opacity .92, the .pc-page-fade stops to --cy-color-bg-page. Decorative.
             headLayout {
-                ProfilePublicAvatar(source: profile.avatar, name: profile.nickname)
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    if let name = profile.nickname { Text(verbatim: name).font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
+                ProfilePublicAvatar(source: profile.avatar, name: profile.nickname, isSelf: !isOtherProfile(profile))
+                VStack(alignment: .leading, spacing: ProfileSettingsMP.space1) {
+                    // MP .pc-gamer-name: --cy-type-section-title, 700, line-height 1.2.
+                    if let name = profile.nickname { Text(verbatim: name).cyText(.sectionTitle, weight: .bold).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
                     else if isOtherProfile(profile) {
                         // identity-sync resolveSelfIdentity: a blank player nickname paints 探索者.
-                        Text("growth.explorer").font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true)
-                    } else { Text("square.unknownAuthor").font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
+                        Text("growth.explorer").cyText(.sectionTitle, weight: .bold).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true)
+                    } else { Text("square.unknownAuthor").cyText(.sectionTitle, weight: .bold).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
                     if isOtherProfile(profile) {
                         // loadUserData forces growthLevel 0 on someone else's page, so Lv.N 城市探索者 is not painted.
                         // roleBadge paints CLUB / 官方; a player or a merchant role on this head paints nothing.
+                        // MP .pc-gamer-lv: --cy-type-label 600 --cy-color-text-secondary.
                         if let badge = publicRoleBadge(profile.role) {
-                            Text(verbatim: badge).cyText(.bodyCompact).foregroundStyle(.secondary)
+                            Text(verbatim: badge).cyText(.label, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
                         }
                         // parseCity reads only userInfo.city. Empty and "—" stay hidden.
+                        // MP .pc-gamer-loc: cy-icon gps 24rpx + city, --cy-type-caption --cy-color-text-primary.
                         if let city = profile.city {
-                            Text(verbatim: city)
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(.secondary)
-                                .accessibilityIdentifier("social.profile.city")
+                            HStack(spacing: ProfileSettingsMP.space1) {
+                                Image(systemName: "location").accessibilityHidden(true)
+                                Text(verbatim: city)
+                                    .accessibilityIdentifier("social.profile.city")
+                            }
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text)
                         }
                     } else if let level = profile.level, level > 0 {
                         // Own page: MP cy/profile wxml:69 `wx:if="{{growthLevel > 0}}"`.
-                        HStack(spacing: 6) {
+                        HStack(spacing: ProfileSettingsMP.space1) {
                             Text(verbatim: CYLevelText.text(level))
                             Text("member.card.levelTitle", tableName: "MemberProfile")
-                        }.cyText(.bodyCompact, monospacedDigit: true).foregroundStyle(.secondary).accessibilityElement(children: .combine)
+                        }.cyText(.label, weight: .semibold, monospacedDigit: true).foregroundStyle(CYDS.Tone.text2).accessibilityElement(children: .combine)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(.top, ProfileSettingsMP.rpx(20))
+            .padding(.bottom, ProfileSettingsMP.rpx(28))
+            .padding(.horizontal, ProfileSettingsMP.space1 + ProfileSettingsMP.pageX)
+            .frame(maxWidth: .infinity, minHeight: ProfileSettingsMP.rpx(440), alignment: .bottomLeading)
+            .background {
+                MPAsset.BannerCover.subpackageMemberImagesMer1
+                    .resizable()
+                    .scaledToFill()
+                    .blur(radius: ProfileSettingsMP.profileHeroBlur)
+                    .opacity(0.92)
+                    .scaleEffect(1.02)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    .overlay { ProfileSettingsMP.profileHeroFade }
+                    .accessibilityHidden(true)
+            }
+            .clipped()
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
             // mp-mine r3 (17:10 sweep, e4-self-medals): the separator under the head started at the name, under no
             // row content; align it with the card's other separators (row leading edge).
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+            .listRowSeparator(.hidden)
             .task(id: "\(profile.id)-\(profile.nickname ?? "")") {
                 if profile.id == memberID { shareNickname = profile.nickname }
             }
@@ -238,8 +259,15 @@ import SwiftUI
                                                              : AnyLayout(HStackLayout(spacing: 0))
             counterLayout {
                 profileCounter(profile.following ?? 0, id: "following") { Text("member.card.following", tableName: "MemberProfile") }
+                // MP .pc-stat-div: 52rpx × 1px --cy-color-text-tertiary.
+                if !typeSize.isAccessibilitySize {
+                    Rectangle().fill(CYDS.Tone.text3).frame(width: 1, height: ProfileSettingsMP.profileStatDivider).accessibilityHidden(true)
+                }
                 profileCounter(profile.followers ?? 0, id: "followers") { Text("member.card.fans", tableName: "MemberProfile") }
             }
+            // MP .pc-stats sits on the hero (no card), padding --cy-space-3 0.
+            .padding(.vertical, ProfileSettingsMP.space3)
+            .listRowBackground(Color.clear)
         }
         } else if showsCounters(profile) {
         Section {
@@ -250,25 +278,33 @@ import SwiftUI
                 profileCounter(profile.following, id: "following") { Text("member.card.following", tableName: "MemberProfile") }
                 profileCounter(profile.followers, id: "followers") { Text("member.card.fans", tableName: "MemberProfile") }
             }
+            // vf 12-11: MP .pc-stats sits on the hero (no card), padding --cy-space-3 0.
+            .padding(.vertical, ProfileSettingsMP.space3)
+            .listRowBackground(Color.clear)
         }
         }
         // pp8 (MP cy/profile `.pc-actions`, under the identity card and its 关注 / 粉丝 stats): the 关注 primary
         // (处理中… → 已关注; 发消息 was removed, de13d8e3) and the ··· more menu with 分享主页 and 举报.
         if isOtherProfile(profile), memberID > 0 {
             Section {
-                HStack(spacing: CYSpacing.sm) {
+                // vf 12-11: MP .pc-actions — --cy-space-2 gap, margin --cy-space-1-5 0 --cy-space-2-5; .pc-primary--follow
+                // (text-primary fill) / --followed (surface-subtle, check icon), and the square .pc-more.
+                HStack(spacing: ProfileSettingsMP.space2) {
                     if let actions, actions.identity.accountID != profile.id {
                         SocialProfileInlineFollowButton(memberID: profile.id, serverFollowed: profile.isFollowed, coordinator: actions,
                                                         onConfirmed: bumpRelationRevision) { title, image in
                             profilePill(title, systemImage: image)
                         }
-                        .buttonStyle(.cyLiquid(.primary))
+                        .buttonStyle(.cyPressable)
                     } else {
                         Spacer(minLength: 0)
                     }
                     profileMoreMenu(profile)
                 }
+                .padding(.top, ProfileSettingsMP.rpx(12))
+                .padding(.bottom, ProfileSettingsMP.rpx(20))
                 .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
         }
         // Mini-program cy/profile tab order: 我的 (orders, projects), 帖文, 成就, 关于.
@@ -437,9 +473,11 @@ import SwiftUI
             }
             .accessibilityIdentifier("social.profile.safetyMenu")
         } label: {
-            CYCircleButtonLabel(systemImage: "ellipsis")
+            // MP .pc-more: a --cy-btn-h square, --cy-radius-lg, rgba(255,255,255,.8) on #000, cy-icon more 32rpx.
+            Image(systemName: "ellipsis")
+                .profileMPActionPill(.light, square: true)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cyPressable)
         .accessibilityLabel(Text("pp8.userinfo.more"))
         .accessibilityIdentifier("social.profile.more")
     }
@@ -471,12 +509,16 @@ import SwiftUI
         await authorPosts.refresh(memberID: memberID, accountReader: reader, squareReader: squareReader, isCurrent: isCurrent)
     }
     /// Label for the bordered 关注 button.
+    /// MP `.pc-primary` 关注 pill: 关注 (no icon, text-primary fill), 已关注 (check icon, surface-subtle fill),
+    /// 处理中… (follow fill at .72 opacity, `.pc-primary--pending`).
     @ViewBuilder private func profilePill(_ title: Text, systemImage: String?) -> some View {
-        Group {
-            if let systemImage { Label { title } icon: { Image(systemName: systemImage) } }
-            else { title }
+        let followed = systemImage == "checkmark"
+        HStack(spacing: ProfileSettingsMP.space1) {
+            if followed { Image(systemName: "checkmark").accessibilityHidden(true) }
+            title
         }
-        .frame(maxWidth: .infinity)
+        .profileMPActionPill(followed ? .followed : .follow)
+        .opacity(systemImage == nil ? 0.72 : 1)
     }
     /// Hidden while all three counters are unknown, and on one's own page while all three are a known 0 (MP 1121 N5).
     private func showsCounters(_ profile: SocialPublicProfile) -> Bool {
@@ -490,7 +532,8 @@ import SwiftUI
         VStack(spacing: 2) {
             // A2-09: MP pc-stat-n is 18 bold (pages/userinfo/userinfo.wxss). r11 N-30: system `.headline`, not a CY text style.
             Text(verbatim: value.map(String.init) ?? "—").font(.headline).monospacedDigit()
-            label().cyText(.meta).foregroundStyle(.secondary).cyWrapText(alignment: .center)
+            // MP .pc-stat-l: --cy-type-caption --cy-color-text-primary.
+            label().cyText(.caption).foregroundStyle(CYDS.Tone.text).cyWrapText(alignment: .center)
         }
         .frame(maxWidth: .infinity, minHeight: 56)
         // a11y-dt r3: VoiceOver reads the name before the number ("Friends, 12"), like `LabeledContent`.
@@ -647,7 +690,12 @@ struct ProfileSelfCouponContext: Hashable {
 @MainActor private struct ProfilePublicAvatar: View {
     let source: String?
     let name: String?
+    var isSelf: Bool = false
+    /// vf 12-11: MP .pc-avatar-ring 132rpx with 4rpx padding — another member's ring is the .pc-player gradient
+    /// (135deg, --cy-color-text-primary → --cy-color-border-strong), one's own the solid hex 7A5CFF; the photo has a
+    /// 3rpx --cy-color-bg-page border; the green .pc-avatar-dot (22rpx) sits 6rpx in from the bottom-right.
     var body: some View {
+        let inner = ProfileSettingsMP.profileAvatarRing - 2 * ProfileSettingsMP.profileAvatarRingPad
         Group {
             if let url = MemberIdentityCardSection.remoteAvatarURL(source) {
                 CYAsyncImage(url: url) { phase in
@@ -655,7 +703,23 @@ struct ProfileSelfCouponContext: Hashable {
                 }
             } else { placeholder }
         }
-        .frame(width: 64, height: 64).clipShape(Circle())
+        .frame(width: inner, height: inner).clipShape(Circle())
+        .overlay(Circle().strokeBorder(CYDS.Tone.bg, lineWidth: ProfileSettingsMP.profileAvatarBorder))
+        .padding(ProfileSettingsMP.profileAvatarRingPad)
+        .background {
+            if isSelf {
+                Circle().fill(ProfileSettingsMP.profileSelfRing)
+            } else {
+                Circle().fill(LinearGradient(colors: [CYDS.Tone.text, Color.white.opacity(0.16)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            Circle()
+                .fill(CYDS.Tone.success)
+                .frame(width: ProfileSettingsMP.profileAvatarDot, height: ProfileSettingsMP.profileAvatarDot)
+                .overlay(Circle().strokeBorder(CYDS.Tone.bg, lineWidth: ProfileSettingsMP.rpx(4)))
+                .padding(ProfileSettingsMP.rpx(6))
+        }
         .accessibilityHidden(true)
     }
     /// MP cy-profile: a player without an avatar shows `/images/d_profile.png` (`MPAsset.AvatarDefault.dProfile`).

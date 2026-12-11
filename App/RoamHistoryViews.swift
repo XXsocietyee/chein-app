@@ -32,7 +32,8 @@ import SwiftUI
         let error = historyRead.error(for: reader)
         let loaded = historyRead.loaded(for: reader)
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            // vf 12-11: MP `.hs` blocks stack on 24rpx (12 pt) card margins, not a 16 pt grid.
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 RoamExperienceNotice(offline: reader.isOfflineExample)
                     .padding(.horizontal, CYDS.Space.pageX)
                 if let error {
@@ -95,25 +96,30 @@ import SwiftUI
                         .padding(.horizontal, CYDS.Space.pageX)
                     let summary = RoamHistorySummary(records)
                     // Mini-program order: total (big km, then trips and shops), tools, fog map, then run cards.
-                    CYGroupedSectionCard {
-                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
-                                Group {
-                                    if let distance = summary.knownKilometers, summary.tripsWithDistance > 0 {
-                                        Text(distance, format: .number.precision(.fractionLength(2)))
-                                            .cyNumericRoll(distance)
-                                    } else { Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
-                                }
-                                .cyText(.display, monospacedDigit: true)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .cyWrapText()
-                                Text("roam.history.km").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text2)
+                    // vf 12-11: MP `.hs-total` sits on the page (no card): padding 8rpx 32rpx 32rpx, the km in
+                    // data-2xl 900 italic with a body-600 tertiary unit (gap 12rpx), then the row 20rpx below.
+                    VStack(alignment: .leading, spacing: VFHistoryMetric.totalRowTop) {
+                        HStack(alignment: .firstTextBaseline, spacing: VFHistoryMetric.totalUnitGap) {
+                            Group {
+                                if let distance = summary.knownKilometers, summary.tripsWithDistance > 0 {
+                                    Text(distance, format: .number.precision(.fractionLength(2)))
+                                        .cyNumericRoll(distance)
+                                } else { Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
                             }
-                            .accessibilityElement(children: .combine)
-                            // 次漫游 · 家店 · 用时 columns under the total, as in the mini-program.
-                            RoamHistoryParityStrip(records: records)
+                            .cyText(.data2XL, weight: .black, monospacedDigit: true)
+                            .italic()
+                            .foregroundStyle(CYColor.textPrimary)
+                            .cyWrapText()
+                            Text("roam.history.km").cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYColor.textTertiary)
                         }
+                        .accessibilityElement(children: .combine)
+                        // 次漫游 · 家店 · 用时 columns under the total, as in the mini-program.
+                        VFHistoryTotalStrip(records: records)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, CYDS.Space.x1)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.bottom, CYDS.Space.x1)
                     if toolsReader != nil {
                         RoamHistoryToolsRow(reader: toolsReader, privateTools: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination, openTool: showHistoryTool)
                             .padding(.horizontal, CYDS.Space.pageX)
@@ -122,14 +128,20 @@ import SwiftUI
                     PP11RoamHistoryFogMapCard(records: records)
                     ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
                         if RoamHistoryMonthHead.isNewMonth(record, after: index > 0 ? records[index - 1] : nil), let date = record.recordedAt {
-                            RoamHistoryMonthHead(date: date)
+                            // vf 12-11: MP `.hs-month` label 700 text-tertiary, padding 16rpx 32rpx.
+                            Text(date, format: .dateTime.year().month(.wide))
+                                .cyText(.meta, weight: .bold).foregroundStyle(CYColor.textTertiary)
+                                .accessibilityAddTraits(.isHeader)
                                 .padding(.horizontal, CYDS.Space.pageX)
+                                .padding(.top, CYDS.Space.x2)
                         }
                         // Mini-program RunCard: route sketch on top, then route icon + title with dateCard, three stats, badges.
                         NavigationLink { RoamHistoryDetailView(reader: reader, timestamp: record.ts, hero: hero) } label: {
-                            CYGroupedSectionCard {
-                                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                                    RoamRouteThumbView(record: record) // ROAM-r11-10: real basemap when the track has coordinates
+                            // vf 12-11: MP `.rc` — margin 0 32rpx, radius-lg, bg-surface-subtle, overflow hidden: the
+                            // 686×360rpx map fills the card's top edge to edge, then `.rc__body` padding 24/28/28rpx.
+                            VStack(alignment: .leading, spacing: 0) {
+                                RoamRouteThumbView(record: record) // ROAM-r11-10: real basemap when the track has coordinates
+                                VStack(alignment: .leading, spacing: 0) {
                                     // a11y-dt r3: at accessibility sizes the date goes under the title instead of squeezing it.
                                     let titleLayout = historyTypeSize.isAccessibilitySize
                                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x1))
@@ -143,11 +155,21 @@ import SwiftUI
                                         if !historyTypeSize.isAccessibilitySize { Spacer(minLength: CYDS.Space.x2) }
                                         RoamRunCardDateText(record: record)
                                     }
-                                    RoamRunCardParityMeta(record: record)
+                                    .padding(.top, CYDS.Space.x3)
+                                    VFRunCardStats(record: record)
+                                        .padding(.top, VFHistoryMetric.statsTop)
                                 }
+                                .padding(.horizontal, VFHistoryMetric.cardBodyX)
+                                .padding(.bottom, VFHistoryMetric.cardBodyX)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(CYColor.bgSurfaceSubtle)
+                            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                            .padding(.horizontal, CYDS.Space.pageX)
                         }
-                        .buttonStyle(.plain)
+                        // MP hover-class cy-pressed on `.rc`: the 0.97 press + light haptic.
+                        .buttonStyle(.cyPressable)
                         .cyHeroSource(record.ts, in: hero)
                         .accessibilityLabel(record.portRunCardAccessibilityLabel(locale: historyLocale))
                         .accessibilityIdentifier("roam.experience.history.record")
@@ -159,7 +181,8 @@ import SwiftUI
         }
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPlainPlayer()
-        .cyPageTitle("roam.experience.history").cyHideTabBar()
+        // vf 12-11: MP cy-page-title 漫游记录 is the page's large left title (58rpx 800), not an inline bar title.
+        .cyLargePageTitle("roam.experience.history").cyHideTabBar()
             .task(id: RoamHistoryLiveOwner(reader: reader)) { load() }
             .onAppear { liveEntry.appear() }
             .onDisappear { liveEntry.disappear() }
@@ -467,34 +490,32 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                             RoamSavedRouteReplayView(reader: reader, record: record).environment(\.roamSketchSessionEmptyCopy, true)
                         }
                     }
-                    CYGroupedSectionCard {
-                        RoamRecordedStats(record: record)
-                    }
+                    // vf 12-11 (MP scene-roam-session wxss `.kv`): the five stat rows sit on the page (no card), 38rpx
+                    // gutter, 110rpx rows with hairlines.
+                    RoamRecordedStats(record: record)
+                        .padding(.horizontal, RoamSessionMP.pageX)
                     let medals = RoamMedalShareSelection.selections(for: record)
-                    CYGroupedSectionCard("roam.experience.rewards") {
+                    // vf 12-11 (MP `.rw__hd` / `.rw` / `.rw__empty`): 42rpx bold heading on the page, hexagon badge rows.
+                    VStack(alignment: .leading, spacing: 0) {
+                        RoamSessionSectionHead("roam.experience.rewards")
                         if medals.isEmpty {
                             Text("roam.experience.rewardsEmpty")
-                                .cyText(.body)
-                                .foregroundStyle(CYDS.Tone.text2)
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text3)
                         }
-                        // Liquid Dark grouped card: rows are separated by spacing, no hairlines inside the card.
                         ForEach(medals) { medal in
                             Button { showShare = false; selectedMedal = medal } label: {
-                                HStack(spacing: CYDS.Space.x3) {
-                                    // N-RHIST (r10): SF Symbol in the semantic accent, no drawn hexagon.
-                                    Image(systemName: "star.fill")
-                                        .cyText(.cardTitle)
-                                        .foregroundStyle(CYDS.Tone.accent)
-                                        .frame(width: 32)
-                                        .accessibilityHidden(true)
+                                HStack(spacing: RoamSessionMP.rowGap) {
+                                    // MP `.rw__hex--gold`: achievement-gold hexagon (60×68) with the star.
+                                    RoamSessionHexBadge(systemImage: "star.fill", gold: true)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(verbatim: medal.card.name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
-                                        Text("roamSub.w208.session.medalCategory").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                                        Text(verbatim: medal.card.name).cyText(.cardTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
+                                        Text("roamSub.w208.session.medalCategory").cyText(.meta).foregroundStyle(CYDS.Tone.text3)
                                     }
                                     Spacer(minLength: 0)
                                     Image(systemName: "square.and.arrow.up").foregroundStyle(CYDS.Tone.text3)
                                 }
-                                .frame(minHeight: 44, alignment: .leading)
+                                .frame(minHeight: RoamSessionMP.rowHeight, alignment: .leading)
                             }
                             .buttonStyle(.plain)
                             // G6-a11y: the English ": " was also spoken in Chinese; join with the reader's own separator.
@@ -514,33 +535,35 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                             .accessibilityIdentifier("roam.experience.session.collection")
                         }
                     }
-                    CYGroupedSectionCard("roam.experience.recordedPlaces") {
+                    .padding(.horizontal, RoamSessionMP.pageX)
+                    VStack(alignment: .leading, spacing: 0) {
+                        RoamSessionSectionHead("roam.experience.recordedPlaces")
                         if record.pois.isEmpty {
                             Text("roam.experience.recordedPlacesEmpty")
-                                .cyText(.body)
-                                .foregroundStyle(CYDS.Tone.text2)
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text3)
                         }
                         ForEach(Array(record.pois.enumerated()), id: \.offset) { _, place in
-                            // MP rw__row: icon by cat (shop / park / landmark), name, then the 点亮 category line.
-                            HStack(spacing: CYDS.Space.x3) {
-                                Image(systemName: place.cat == "merchant" ? "storefront" : (place.cat == "park" ? "leaf" : "mappin"))
-                                    .cyText(.cardTitle)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .frame(width: 32)
-                                    .accessibilityHidden(true)
+                            // MP rw__row: hexagon icon by cat (shop / park / landmark), name, then the 点亮 category line.
+                            HStack(spacing: RoamSessionMP.rowGap) {
+                                RoamSessionHexBadge(systemImage: place.cat == "merchant" ? "storefront" : (place.cat == "park" ? "leaf" : "mappin"), gold: false)
                                 VStack(alignment: .leading, spacing: 2) {
                                     RoamTitle(place.name)
-                                    Text("roamSub.w208.share.lit").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                                    Text("roamSub.w208.share.lit").cyText(.meta).foregroundStyle(CYDS.Tone.text3)
                                 }
                             }
+                            .frame(minHeight: RoamSessionMP.rowHeight, alignment: .leading)
                             .accessibilityElement(children: .combine)
                         }
                     }
+                    .padding(.horizontal, RoamSessionMP.pageX)
+                    // vf 12-11 (MP `.ss-ctaw` / `.ss-cta`): 分享足迹卡 alone on a white pill, 46rpx above, 38rpx gutter, no icon.
                     Button { showShare = true } label: {
-                        Label("roam.share.title", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                        Text("roam.share.title").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.cy(.primary, fullWidth: true))
-                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.horizontal, RoamSessionMP.pageX)
+                    .padding(.top, RoamSessionMP.ctaTop - CYDS.Space.section)
                     .accessibilityIdentifier("roam.share.open")
                 } else if currentLoaded {
                     // Mini-program empty state: 找不到这次漫游 with one way back to the history list.
@@ -718,14 +741,16 @@ fileprivate struct PP11RoamHistoryFogMapCard: View {
             .frame(height: 220)
             .clipShape(shape)
             .accessibilityHidden(true)
-            .overlay(alignment: .bottomLeading) { legend.padding(CYDS.Space.x3) }
+            // MP `.hs-fogmap__legend`: left / bottom 20rpx.
+            .overlay(alignment: .bottomLeading) { legend.padding(VFHistoryMetric.legendInset) }
             .padding(.horizontal, CYDS.Space.pageX)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("pp11.history.fogMap")
         }
     }
+    /// MP `.hs-fogmap__legend`: pill, gap 20rpx, padding 10rpx 20rpx, rgba(15,17,24,.84) fill, 1rpx white-14 % border.
     private var legend: some View {
-        HStack(spacing: CYDS.Space.x3) {
+        HStack(spacing: VFHistoryMetric.legendInset) {
             HStack(spacing: CYDS.Space.x1) {
                 Circle().fill(CYDS.Tone.text.opacity(0.7)).frame(width: 8, height: 8).accessibilityHidden(true)
                 Text("pp11.history.fogMap.lit")
@@ -738,9 +763,10 @@ fileprivate struct PP11RoamHistoryFogMapCard: View {
         }
         .cyText(.caption)
         .foregroundStyle(CYDS.Tone.text)
-        .padding(.horizontal, CYDS.Space.x3)
-        .padding(.vertical, CYDS.Space.x1)
+        .padding(.horizontal, VFHistoryMetric.legendInset)
+        .padding(.vertical, VFHistoryMetric.legendPadY)
         .background(CYDS.Tone.card.opacity(0.84), in: Capsule())
+        .overlay(Capsule().strokeBorder(CYDS.Tone.onMedia.opacity(0.14), lineWidth: CYDS.Size.hairline))
         .accessibilityElement(children: .combine)
     }
 }
@@ -779,5 +805,166 @@ fileprivate struct PP11RoamHistoryFogGeo {
                CLLocationCoordinate2D(latitude: north, longitude: east), CLLocationCoordinate2D(latitude: south, longitude: east)]
         self.routes = routes
         self.lit = Array(lit.prefix(60))
+    }
+}
+
+/// vf 12-11 — MP `scene-roam-history/index.wxss` lengths at 0.52 pt per rpx (390 pt screen).
+fileprivate enum VFHistoryMetric {
+    /// `.hs-total__big` gap 12rpx.
+    static let totalUnitGap: CGFloat = 6
+    /// `.hs-total__row` margin-top 20rpx; `.rc__stats` padding-top 20rpx; `.rc__badges` margin / padding 20rpx.
+    static let totalRowTop: CGFloat = 10
+    static let statsTop: CGFloat = 10
+    /// `.hs-total__row` / `.rc__stats` gap 56rpx.
+    static let columnGap: CGFloat = 29
+    /// `.rc__body` padding 28rpx (sides and bottom; top is 24rpx = 12 pt).
+    static let cardBodyX: CGFloat = 14
+    /// `.rc__hex` 52rpx tile.
+    static let medalTile: CGFloat = 26
+    /// `.hs-fogmap__legend` inset / gap / horizontal padding 20rpx, vertical padding 10rpx.
+    static let legendInset: CGFloat = 10
+    static let legendPadY: CGFloat = 5
+}
+
+/// vf 12-11 — MP `.hs-total__row`: 次漫游 · 家店 · 用时, each a section-title 800 italic value over a label-size
+/// text-tertiary caption, 56rpx apart (not equal columns). Same values as `RoamHistoryParityStrip`.
+fileprivate struct VFHistoryTotalStrip: View {
+    let records: [RoamHistoryRecord]
+    var body: some View {
+        let summary = RoamHistoryStripSummary(records)
+        HStack(alignment: .top, spacing: VFHistoryMetric.columnGap) {
+            column(Text(summary.trips, format: .number), "roamSub.w208.history.trips")
+            column(Text(verbatim: summary.shopsText), "roamSub.w208.history.shopCount")
+            column(Text(verbatim: RoamHistoryParityStrip.totalTime(records)), "roamSub.w208.history.duration")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("roamSub.w208.history.strip")
+    }
+    private func column(_ value: Text, _ label: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            value.cyText(.sectionTitle, weight: .heavy, monospacedDigit: true).italic()
+                .foregroundStyle(CYColor.textPrimary).cyWrapText()
+            Text(label).cyText(.meta).foregroundStyle(CYColor.textTertiary)
+        }
+    }
+}
+
+/// vf 12-11 — MP `.rc__stats` + `.rc__badges`: km / 探店 / 用时 values in section-title 800 italic over text-tertiary
+/// labels, 56rpx apart; then (only with medals or stamps) a hairline-topped row of 52rpx elevated star tiles in
+/// status-warning and the `{n} 枚邮票` label. Same data as `RoamRunCardParityMeta`.
+fileprivate struct VFRunCardStats: View {
+    let record: RoamHistoryRecord
+    @ScaledMetric(relativeTo: .footnote) private var medalTile: CGFloat = VFHistoryMetric.medalTile
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var body: some View {
+        let card = RoamRunCardPresentation(record)
+        VStack(alignment: .leading, spacing: 0) {
+            let statLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: VFHistoryMetric.columnGap))
+            statLayout {
+                stat(card.distanceText, "roamSub.w208.history.km")
+                stat(card.shopsText, "roamSub.w208.history.shops")
+                stat(card.timeText, "roamSub.w208.history.duration")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !card.medals.isEmpty || card.stamps > 0 {
+                HStack(spacing: CYDS.Space.x2) {
+                    ForEach(Array(card.medals.enumerated()), id: \.offset) { _, medal in
+                        Image(systemName: "star.fill")
+                            .cyText(.meta)
+                            .foregroundStyle(CYColor.warningText)
+                            .frame(width: medalTile, height: medalTile)
+                            .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                            .accessibilityLabel(Text(verbatim: medal))
+                    }
+                    if card.stamps > 0 {
+                        Text("roamSub.w208.history.stamps \(card.stamps)")
+                            .cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                    }
+                }
+                .padding(.top, VFHistoryMetric.statsTop)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(CYColor.borderSubtle).frame(height: CYDS.Size.hairline).accessibilityHidden(true)
+                }
+                .padding(.top, VFHistoryMetric.statsTop)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("roamSub.w208.history.runCard")
+    }
+    private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: value).cyText(.sectionTitle, weight: .heavy, monospacedDigit: true).italic()
+                .foregroundStyle(CYColor.textPrimary)
+                .cyWrapText()
+            Text(label).cyText(.meta).foregroundStyle(CYColor.textTertiary)
+        }
+    }
+}
+
+/// vf 12-11: mini-program scene-roam-session sizes (subpackageRoam/components/cy/scene-roam-session/index.wxss),
+/// rpx × 390 / 750.
+enum RoamSessionMP {
+    /// `.kv` / `.rw` margin 0 38rpx.
+    static let pageX: CGFloat = 20
+    /// `.rw__row` min-height 131rpx, gap 31rpx.
+    static let rowHeight: CGFloat = 68
+    static let rowGap: CGFloat = 16
+    /// `.rw__hex` 115 × 131rpx (Figma HexBadge 60 × 68).
+    static let hexWidth: CGFloat = 60
+    static let hexHeight: CGFloat = 68
+    /// `.rw__hd` margin 62rpx 0 23rpx (the page stack already adds `CYDS.Space.section`).
+    static let headTop: CGFloat = 32
+    static let headBottom: CGFloat = 12
+    /// `.ss-ctaw` padding-top 46rpx.
+    static let ctaTop: CGFloat = 24
+}
+
+/// MP `.rw__hd`: 42rpx bold section heading on the page.
+struct RoamSessionSectionHead: View {
+    let key: LocalizedStringKey
+    init(_ key: LocalizedStringKey) { self.key = key }
+    var body: some View {
+        Text(key).cyText(.sheetTitle).foregroundStyle(CYDS.Tone.text)
+            .padding(.top, RoamSessionMP.headTop - CYDS.Space.section)
+            .padding(.bottom, RoamSessionMP.headBottom)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// MP `.rw__hex` clip-path polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%).
+struct RoamSessionHexagon: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.25))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.75))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.75))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.25))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// MP `.rw__hex`: subtle surface hexagon with a white glyph; `--gold` is the achievement gold with an ink glyph.
+struct RoamSessionHexBadge: View {
+    let systemImage: String
+    let gold: Bool
+    private var fill: Color {
+        let palette = CYDomainPalette(.player)
+        if gold { return palette.medalGold }
+        return Theme.Generated.color("--cy-color-bg-surface-subtle", in: .player) ?? CYDS.Tone.card
+    }
+    var body: some View {
+        Image(systemName: systemImage)
+            .cyText(.sectionTitle)
+            .foregroundStyle(gold ? CYDomainPalette(.player).textInverse : CYDS.Tone.text)
+            .frame(width: RoamSessionMP.hexWidth, height: RoamSessionMP.hexHeight)
+            .background(fill, in: RoamSessionHexagon())
+            .accessibilityHidden(true)
     }
 }

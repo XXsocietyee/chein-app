@@ -284,6 +284,11 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
             },
             coordinates: nil)
     }
+    /// pq-last: the customer list mirrors the MP export strip and 我的分群 / 存为分群 with this reader.
+    private var customerListEngagement: MerchantCustomerListEngagementSource? {
+        guard let engagementReader, let exportRecovery else { return nil }
+        return MerchantCustomerListEngagementSource(reader: engagementReader, exports: exportRecovery)
+    }
     private func customerQueryDestination(source: any MerchantBusinessReading, journal: any MerchantBusinessIntentStore)
         -> (@MainActor (MerchantCustomerAppliedQuery) -> AnyView)? {
         guard let engagementReader, let exportRecovery else { return nil }
@@ -550,6 +555,7 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                             MerchantBusinessHomeView(reader: businessReader, journal: businessJournal)
                                 .environment(\.merchantAftercareEvidenceDependencies, aftercareEvidenceDependencies(journal: businessJournal))
                                 .environment(\.merchantCustomerQueryDestination, customerQueryDestination(source: businessReader, journal: businessJournal))
+                                .environment(\.merchantCustomerListEngagement, customerListEngagement)
                                 .id(businessReader.scope)
                                 .onDisappear(perform: onChildReturn)
                                 .cyPushedChrome(domain: .merchant)
@@ -652,6 +658,7 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                         MerchantBusinessPage(reader: route.reader, journal: route.journal, query: route.shortcut.query)
                         .environment(\.merchantAftercareEvidenceDependencies, aftercareEvidenceDependencies(journal: route.journal))
                         .environment(\.merchantCustomerQueryDestination, customerQueryDestination(source: route.reader, journal: route.journal))
+                        .environment(\.merchantCustomerListEngagement, customerListEngagement)
                         .id(route)
                         .onDisappear(perform: onChildReturn)
                     }
@@ -697,6 +704,7 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                     MerchantBusinessPage(reader: route.reader, journal: route.journal, query: route.shortcut.query)
                         .environment(\.merchantAftercareEvidenceDependencies, aftercareEvidenceDependencies(journal: route.journal))
                         .environment(\.merchantCustomerQueryDestination, customerQueryDestination(source: route.reader, journal: route.journal))
+                        .environment(\.merchantCustomerListEngagement, customerListEngagement)
                         .id(route)
                         .onDisappear(perform: onChildReturn)
                 } else {

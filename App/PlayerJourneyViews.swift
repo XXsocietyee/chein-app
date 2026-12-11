@@ -305,7 +305,9 @@ extension AppSession {
         // pp9 (12-10): MP mycanyu structure on the Liquid Dark canvas: large title 我的参与, fill tabs, then one card per
         // record (cover · status · name · date · type · place · 核销 · 查看报名凭证), no list chrome or dividers.
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            // vf 12-11: MP mycanyu.wxss:8 `.canyubox` padding-top var(--cy-space-4) (32rpx) under the tabs; each card adds
+            // the rest of its 48rpx `.canyubox_li` margin-bottom below.
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
                 // mp-mine r3: MP mycanyu sits behind its login gate; signed out, only the sign-in state shows (no tabs).
                 if reader.isAuthenticated {
                     // Source mycanyu uses fill tabs over one client-side read.
@@ -324,31 +326,42 @@ extension AppSession {
                     let visible = rows.filter { filter.matches($0) }
                     if loading {
                         // Source mycanyu `refreshing`: the float 「正在更新参与记录…」stays up while a snapshot reloads.
-                        Text("playerJourney.parity.refreshing").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                        // MP mycanyu.wxss:10 `.canyu-refreshing`: pill on bg-elevated, padding 8rpx 24rpx, 24rpx text-secondary.
+                        Text("playerJourney.parity.refreshing").cyText(.meta).foregroundStyle(CYDS.Tone.text3)
+                            .padding(.vertical, CYDS.Space.x1)
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .background(CYDS.Tone.card, in: Capsule())
                             .frame(maxWidth: .infinity)
                             .accessibilityIdentifier("playerJourney.refreshing")
                     }
                     if visible.isEmpty {
                         // mp-states r3: MP mycanyu.wxml cy-empty is title only (暂无参与记录 / 当前筛选暂无参与记录), no invented sub line.
-                        CYGroupedCard {
-                            CYEmptyState(systemImage: "tray", LocalizedStringKey(filter.emptyTitleKey), messageIdentifier: "playerJourney.empty", kind: .orders)
-                        }
+                        // vf 12-11: cy-empty fill size="lg" kind="empty" sits on the page (no card) with the two-layer empty art.
+                        CYEmptyState(systemImage: "tray", LocalizedStringKey(filter.emptyTitleKey), messageIdentifier: "playerJourney.empty", kind: .orders)
+                            .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.6 }
                     }
                     ForEach(visible) { row in
-                        CYGroupedCard {
-                            ParticipationRow(record: row, focusedParticipationID: $focusedParticipationID, onOpen: {
-                                returnFocusID = row.id
-                                selected = Selection(record: row, scope: reader.scope)
-                            }, onVoucher: row.id > 0 ? { open(.ticket(registrationID: row.id)) } : nil)
-                            .padding(.horizontal, CYDS.Space.x4)
-                        }
+                        // MP mycanyu.wxss:11 `.canyubox_li`: radius var(--cy-radius-lg) (32rpx), bg var(--cy-color-bg-surface),
+                        // clipped so the cover takes the card corners.
+                        ParticipationRow(record: row, focusedParticipationID: $focusedParticipationID, onOpen: {
+                            returnFocusID = row.id
+                            selected = Selection(record: row, scope: reader.scope)
+                        }, onVoucher: row.id > 0 ? { open(.ticket(registrationID: row.id)) } : nil)
+                        .background(ParticipationRow.cardSurface)
+                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .padding(.bottom, CYDS.Space.x6 - CYDS.Space.x4)
                     }
-                } else if let issue { CYGroupedCard { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, signIn: signIn) } }
+                } else if let issue {
+                    // MP mycanyu.wxml:15 cy-error load-failure fill size="lg": centred under the tabs, no card.
+                    ParticipationIssueView(issue: issue, retry: { Task { await load() } }, signIn: signIn)
+                        .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.6 }
+                }
             }
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x3)
         }
-        .cyLiquidCanvas()
+        // vf 12-11: MP mycanyu.wxss:3 `.canyu-page` background var(--cy-color-bg-page): flat black, no ambient glow.
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyDomainScreen(.player)
         .cyLargeTitle("playerJourney.participations")
         // Returning to the page reloads in place. The refreshing line stays visible, and the rows stay until the read finishes.
@@ -416,69 +429,114 @@ private struct ParticipationRow: View {
     var onVoucher: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
+    /// MP mycanyu.wxss:11 `.canyubox_li` background var(--cy-color-bg-surface): rgb(10,10,11) on the dark page; no CYDS tone.
+    static let cardSurface = MemberVF.rgba(10, 10, 11)
     var body: some View {
         // Source mycanyu card: cover on the left, then state badge, name, "MM.DD - MM.DD" and "type · address" on the right.
         // Accessibility sizes stack the cover above the text so the name never squeezes.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md))
-                                                  : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))
-        layout {
-            // Source cover: imgUrl || imgArr, else the default route cover.
-            Group {
-                if let url = QuestifyCardArtwork.safeURL(record.cover) {
-                    QuestifyCardArtwork(url: url, height: 136).accessibilityIdentifier("playerJourney.row.cover")
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                cover.frame(height: MemberVF.rpx(336)).frame(maxWidth: .infinity).clipped()
+                textColumn.padding(.horizontal, CYDS.Space.x4).padding(.bottom, CYDS.Space.x4)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            // MP mycanyu.wxss:13-21: card min-height 336rpx; the 432rpx cover fills the left edge and fades into the card
+            // (linear-gradient 268.87deg, surface 2.85% → transparent 98.89%); the text block (336rpx wide, padding
+            // var(--cy-space-3)) sits on the right with margin var(--cy-space-4) 36rpx var(--cy-space-4) 0.
+            textColumn
+                .padding(CYDS.Space.x3)
+                .padding(.vertical, CYDS.Space.x4)
+                .padding(.leading, MemberVF.rpx(686 - 36 - 336))
+                .padding(.trailing, MemberVF.rpx(36))
+                .frame(maxWidth: .infinity, minHeight: MemberVF.rpx(336), alignment: .leading)
+                .background(alignment: .leading) {
+                    cover
+                        .frame(width: MemberVF.rpx(432))
+                        .frame(maxHeight: .infinity)
+                        .clipped()
+                        .overlay {
+                            LinearGradient(stops: [.init(color: Self.cardSurface, location: 0.0285),
+                                                   .init(color: Self.cardSurface.opacity(0), location: 0.9889)],
+                                           startPoint: .trailing, endPoint: .leading)
+                        }
+                }
+        }
+    }
+    /// Source cover: imgUrl || imgArr, else the default route cover (mycanyu.wxml:22 `/images/route_city_cover.png`).
+    @ViewBuilder private var cover: some View {
+        if let url = QuestifyCardArtwork.safeURL(record.cover) {
+            CYAsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill()
                 } else {
-                    ParticipationCoverPlaceholder()
+                    CYDS.Tone.raised
                 }
             }
-            .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 150)
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                Button(action: onOpen) {
-                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            .accessibilityHidden(true)
+            .accessibilityIdentifier("playerJourney.row.cover")
+        } else {
+            ParticipationCoverPlaceholder()
+        }
+    }
+    private var textColumn: some View {
+        let finished = record.participationStatus().state == .completed
+        let range = ParticipationDateText.range(start: record.order.ownerStartDate, end: record.order.ownerEndDate)
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Button(action: onOpen) {
+                VStack(alignment: .leading, spacing: 0) {
+                    // MP mycanyu.wxss:23 `.canyubox_li_right_top`: badge then name, gap var(--cy-space-1), margin-bottom var(--cy-space-2).
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                         ParticipationStatusBadge(status: record.participationStatus(), detail: false)
                         Group {
                             if let name = record.name { Text(verbatim: name) }
                             else { Text(verbatim: Self.untitledName(locale: locale)) }
                         }
-                        .cyText(.cardTitle).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                        // A completed row whose dates are 时间待定 hides the date line.
-                        let finished = record.participationStatus().state == .completed
-                        let range = ParticipationDateText.range(start: record.order.ownerStartDate, end: record.order.ownerEndDate)
-                        if range != nil || !finished {
-                            Label {
-                                if let range { Text(verbatim: range).monospacedDigit().accessibilityLabel(Self.spokenRange(range)) }
-                                else { Text("playerJourney.timeTBD") }
-                            } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon) }
-                            .cyText(.meta).foregroundStyle(.secondary)
-                        }
-                        Label {
-                            Text(LocalizedStringKey(record.modeKey))
-                                + Text(verbatim: " · ")
-                                + (record.address.map { Text(verbatim: $0) } ?? Text("playerJourney.placeTBD"))
-                        } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon2) }
-                        .cyText(.meta).foregroundStyle(.secondary)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                        // Verification badge 已核销 / 未核销 / —. A completed row shows only 已核销.
-                        if !finished || record.order.verificationStatus == 1 {
-                            CYStatusChip(LocalizedStringKey(record.verificationKey))
-                                .accessibilityIdentifier("playerJourney.row.verification")
-                        }
+                        // MP :25 `.canyubox_li_right_top_name` var(--cy-type-section-title) (36rpx) bold, two lines.
+                        .cyText(.sectionTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        .multilineTextAlignment(.leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
+                    .padding(.bottom, CYDS.Space.x2)
+                    // A completed row whose dates are 时间待定 hides the date line.
+                    if range != nil || !finished {
+                        // MP :29 `.canyubox_li_right_time` 24rpx text-secondary, margin-bottom var(--cy-space-1-5) (12rpx).
+                        Label {
+                            if let range { Text(verbatim: range).monospacedDigit().accessibilityLabel(Self.spokenRange(range)) }
+                            else { Text("playerJourney.timeTBD") }
+                        } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon) }
+                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .padding(.bottom, MemberVF.rpx(12))
+                    }
+                    Label {
+                        Text(LocalizedStringKey(record.modeKey))
+                            + Text(verbatim: " · ")
+                            + (record.address.map { Text(verbatim: $0) } ?? Text("playerJourney.placeTBD"))
+                    } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon2) }
+                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    // Verification badge 已核销 / 未核销 / —. A completed row shows only 已核销.
+                    if !finished || record.order.verificationStatus == 1 {
+                        CYStatusChip(LocalizedStringKey(record.verificationKey))
+                            .accessibilityIdentifier("playerJourney.row.verification")
+                            .padding(.top, CYDS.Space.x2)
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("playerJourney.participation.\(record.id)")
-                .accessibilityFocused(focusedParticipationID, equals: record.id)
-                if let onVoucher {
-                    Button("playerJourney.viewVoucher", action: onVoucher)
-                        .buttonStyle(.cy(.text, fullWidth: false))
-                        .accessibilityLabel(Text(verbatim: voucherLabel))
-                        .accessibilityIdentifier("playerJourney.viewVoucher.\(record.id)")
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("playerJourney.participation.\(record.id)")
+            .accessibilityFocused(focusedParticipationID, equals: record.id)
+            if let onVoucher {
+                // MP mycanyu.wxml:41 cy-btn variant="ghost" size="sm": the quiet glass capsule, not a text link.
+                Button("playerJourney.viewVoucher", action: onVoucher)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .accessibilityLabel(Text(verbatim: voucherLabel))
+                    .accessibilityIdentifier("playerJourney.viewVoucher.\(record.id)")
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
     /// mycanyu.js `source.name || '活动信息待补充'`.
     static func untitledName(locale: Locale) -> String {
@@ -516,7 +574,7 @@ private extension ParticipationRecord {
 private struct ParticipationCoverPlaceholder: View {
     var body: some View {
         MPAsset.BannerCover.routeCityCover.resizable().scaledToFill()
-            .frame(height: 136).frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .accessibilityHidden(true).accessibilityIdentifier("playerJourney.row.coverPlaceholder")
     }
@@ -529,25 +587,31 @@ private struct ParticipationDetailInfoCard: View {
 
     var body: some View {
         let record = detail.record
+        // MP component index.wxss:12 `.cyinfotop` (no card) and :19 `.cyinfobox` cy-card (padding var(--cy-space-4),
+        // radius var(--cy-comp-card-radius), bg var(--cy-comp-card-bg)), each with margin var(--cy-space-4).
+        Section { titleRow(record) }
+            .participationPlainRow()
         Section {
-            VStack(alignment: .leading, spacing: CYSpacing.md) {
-                titleRow(record)
-                cardBody(record)
-            }
-            .padding(.vertical, 4)
+            cardBody(record)
+                .padding(CYDS.Space.x4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
         }
+        .participationPlainRow()
     }
 
     private func titleRow(_ record: ParticipationRecord) -> some View {
         let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CYSpacing.md))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CYDS.Space.x2))
         return layout {
             Group {
                 if let name = record.name { Text(verbatim: name) }
                 else { Text("playerJourney.parity.unknownTopic") }
             }
-            .cyText(.display)
+            // MP :14 `.cyinfotop_left` var(--cy-type-display) (56rpx) bold, leading 1.3.
+            .cyText(.display, weight: .bold)
+            .foregroundStyle(CYDS.Tone.text)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
@@ -561,9 +625,11 @@ private struct ParticipationDetailInfoCard: View {
 
     private func cardBody(_ record: ParticipationRecord) -> some View {
         let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.md))
-        return VStack(alignment: .leading, spacing: CYSpacing.md) {
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CYDS.Space.x2))
+        return VStack(alignment: .leading, spacing: 0) {
+            // MP :20 `.cyinfobox_tw`: cover 182×170rpx left, text right; border-bottom 1rpx subtle,
+            // padding-bottom var(--cy-space-2-5) (20rpx), margin-bottom 36rpx.
             layout {
                 if let url = QuestifyCardArtwork.safeURL(record.cover) {
                     CYAsyncImage(url: url) { phase in
@@ -573,27 +639,32 @@ private struct ParticipationDetailInfoCard: View {
                             CYDS.Tone.raised
                         }
                     }
-                    .frame(width: 91, height: 85)
-                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    .frame(width: MemberVF.rpx(182), height: MemberVF.rpx(170))
+                    .clipped()
                     .accessibilityHidden(true)
                     .accessibilityIdentifier("playerJourney.detail.cover")
                 }
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                VStack(alignment: .leading, spacing: MemberVF.rpx(10)) {
+                    // MP :27 `.cyinfobox_tw_right_name` gap var(--cy-space-1-5) (12rpx), margin-bottom 10rpx.
                     let badges = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
-                        : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: MemberVF.rpx(12)))
+                        : AnyLayout(HStackLayout(spacing: MemberVF.rpx(12)))
                     badges {
                         ParticipationTag(key: record.modeKey, tone: record.isFreeExplore ? .success : .info)
                             .accessibilityIdentifier("playerJourney.mode")
                         ParticipationStatusBadge(status: record.participationStatus(), detail: true)
                     }
                     if let description = detail.description {
-                        Text(verbatim: description).cyText(.body).foregroundStyle(.secondary)
+                        // MP :28 `.cyinfobox_tw_right_txt` 28rpx text-secondary, leading 1.6.
+                        Text(verbatim: description).cyText(.body).foregroundStyle(CYDS.Tone.text2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(.bottom, MemberVF.rpx(20))
+            Divider()
+                .padding(.bottom, MemberVF.rpx(36))
             if let node = detail.nodeName {
                 factRow(MPAsset.FeatureIcon.dCyinfo1, "playerJourney.parity.finalNode", node)
             }
@@ -603,10 +674,24 @@ private struct ParticipationDetailInfoCard: View {
         }
     }
 
+    /// MP :29-33 `.cyinfobox_con`: margin-top 24rpx; 28rpx text-secondary label with a 28rpx icon, 28rpx/500 value right.
     private func factRow(_ image: Image, _ title: LocalizedStringKey, _ value: String) -> some View {
-        LabeledContent { Text(verbatim: value) } label: {
-            Label { Text(title) } icon: { ParticipationMPGlyph(image: image) }
+        LabeledContent {
+            Text(verbatim: value).cyText(.body, weight: .medium).foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.trailing)
+        } label: {
+            Label { Text(title).cyText(.body).foregroundStyle(CYDS.Tone.text2) } icon: { ParticipationMPGlyph(image: image) }
         }
+        .padding(.top, CYDS.Space.x3)
+    }
+}
+
+private extension View {
+    /// A detail row that draws its own MP surface: no list cell fill, inset or separator.
+    func participationPlainRow() -> some View {
+        listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
     }
 }
 
@@ -614,34 +699,58 @@ private struct ParticipationDetailInfoCard: View {
 private struct ParticipationOrderStats: View {
     let detail: ParticipationDetail
     let stacked: Bool
+    @Environment(\.locale) private var locale
+
+    /// MP component index.wxss:36 `.cyinfo2k_box` background var(--cy-color-bg-surface): rgb(10,10,11); no CYDS tone.
+    private static let boxSurface = MemberVF.rgba(10, 10, 11)
 
     var body: some View {
         let pending = detail.pending.map(String.init) ?? "0"
         let verified = detail.verified.map(String.init) ?? "0"
         let total = detail.total.map(String.init) ?? "0"
+        // MP :35 `.cyinfo2k`: two 318×164rpx boxes spread across the 670rpx row.
         let layout = stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.md))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x3))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: MemberVF.rpx(34)))
         return Section {
             layout {
                 cell(title: "playerJourney.pending",
-                     value: Text("playerJourney.parity.people \(pending)"),
+                     value: statValue(appLocalized("playerJourney.parity.people \(pending)", locale: locale), number: pending),
                      spoken: Text("playerJourney.parity.people \(pending)"),
                      identifier: "playerJourney.stats.pending")
                 cell(title: "playerJourney.parity.verifiedOfTotal",
-                     value: Text("playerJourney.parity.peopleRatio \(verified) \(total)"),
+                     value: statValue(appLocalized("playerJourney.parity.peopleRatio \(verified) \(total)", locale: locale),
+                                      number: verified + "/" + total),
                      spoken: Text("a11y.value.ofTotalText \(verified) \(total)"),
                      identifier: "playerJourney.stats.verified")
             }
         }
+        .participationPlainRow()
+    }
+
+    /// MP :39-41: the number at var(--cy-type-page-title) bold, the unit 28rpx text-secondary beside it.
+    private func statValue(_ text: String, number: String) -> Text {
+        var value = AttributedString(text)
+        value.font = CYTextStyle.body.font
+        value.foregroundColor = CYDS.Tone.text2
+        if let range = value.range(of: number) {
+            value[range].font = CYTextStyle.pageTitle.font.weight(.bold)
+            value[range].foregroundColor = CYDS.Tone.text
+        }
+        return Text(value)
     }
 
     private func cell(title: LocalizedStringKey, value: Text, spoken: Text, identifier: String) -> some View {
-        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(title).cyText(.label).foregroundStyle(.secondary)
-            value.cyText(.numericTitle).monospacedDigit()
+        // MP :37 `.cyinfo2k_box_name` 24rpx/500 text-tertiary, margin var(--cy-space-4) 0 10rpx var(--cy-space-4).
+        VStack(alignment: .leading, spacing: MemberVF.rpx(10)) {
+            Text(title).cyText(.meta, weight: .medium).foregroundStyle(CYDS.Tone.text3)
+            value.monospacedDigit()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, CYDS.Space.x4)
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.bottom, CYDS.Space.x3)
+        .frame(maxWidth: .infinity, minHeight: MemberVF.rpx(164), alignment: .topLeading)
+        .background(Self.boxSurface, in: RoundedRectangle(cornerRadius: MemberVF.rpx(16), style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
         .accessibilityValue(spoken)
@@ -679,7 +788,11 @@ private struct ParticipationOrderStats: View {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("participation.detail.loading")
             }
-            if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, back: { dismiss() }, signIn: signIn) }
+            if let issue {
+                // MP cy-error / cy-empty `fill`: the state sits on the page, no cell card.
+                ParticipationIssueView(issue: issue, retry: { Task { await load() } }, back: { dismiss() }, signIn: signIn)
+                    .listRowBackground(Color.clear)
+            }
             if let detail {
                 // Component order: title row + info card, 自由探索权益, 我的角色卡, 定向成绩, stats, template, rules.
                 ParticipationDetailInfoCard(detail: detail)
@@ -701,40 +814,72 @@ private struct ParticipationOrderStats: View {
                     ParticipationOrderStats(detail: detail, stacked: typeSize.isAccessibilitySize)
                 }
                 if let rawID = detail.templateID, let templateID = MemberPlayTemplateID(rawValue: rawID) {
+                    // MP component index.wxss:42-48 `.cyinfozt`: radius var(--cy-radius-sm) (16rpx), 1rpx border-strong,
+                    // bg surface; full-width banner, then the template name (32rpx bold) centred with arrow-right.
                     Section {
                         NavigationLink { SessionMemberTemplateDetailView(id: templateID) } label: {
-                            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                            VStack(spacing: 0) {
                                 if let banner = QuestifyCardArtwork.safeURL(detail.templateBannerURL)?.absoluteString {
                                     CYCachedAsyncImage(banner, role: .cover)
                                         .frame(maxWidth: .infinity, minHeight: 120)
+                                        .clipped()
                                         .accessibilityHidden(true)
                                         .accessibilityIdentifier("playerJourney.templateBanner")
                                 }
-                                Group {
-                                    if let templateName = detail.templateName { Text(verbatim: templateName) }
-                                    else { Text("participation.templateBanner") }
+                                HStack(spacing: CYDS.Space.x1) {
+                                    Group {
+                                        if let templateName = detail.templateName { Text(verbatim: templateName) }
+                                        else { Text("participation.templateBanner") }
+                                    }
+                                    .cyText(.cardTitle, weight: .bold)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .multilineTextAlignment(.center)
+                                    Image(systemName: "chevron.right").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)
+                                        .accessibilityHidden(true)
                                 }
-                                .cyText(.cardTitle)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .frame(maxWidth: .infinity)
+                                .padding(CYDS.Space.x4)
                             }
+                            .background(MemberVF.rgba(10, 10, 11),
+                                        in: RoundedRectangle(cornerRadius: MemberVF.rpx(16), style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: MemberVF.rpx(16), style: .continuous)
+                                    .strokeBorder(MemberVF.rgba(255, 255, 255, 0.16), lineWidth: MemberVF.rpx(1))
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: MemberVF.rpx(16), style: .continuous))
                         }
                         .accessibilityIdentifier("playerJourney.template")
                     }
+                    .participationPlainRow()
                 }
                 if detail.rules != nil {
+                    // MP component index.wxss:52-56 `.cyinfobottom_sum`: 650rpx centred row, 48rpx avatar, margin-right
+                    // var(--cy-space-2-5), var(--cy-type-micro) text-primary at 28rpx line height.
                     Section {
-                        HStack(alignment: .top, spacing: CYSpacing.md) {
-                            MPAsset.FeatureIcon.dCyinfo4.resizable().scaledToFit().frame(width: 36, height: 36).accessibilityHidden(true)
-                            Text("playerJourney.parity.fixedRules").fixedSize(horizontal: false, vertical: true)
+                        HStack(alignment: .top, spacing: MemberVF.rpx(20)) {
+                            MPAsset.FeatureIcon.dCyinfo4.resizable().scaledToFit()
+                                .frame(width: MemberVF.rpx(48), height: MemberVF.rpx(48)).accessibilityHidden(true)
+                            Text("playerJourney.parity.fixedRules").cyText(.micro).foregroundStyle(CYDS.Tone.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityIdentifier("playerJourney.rules")
                         }
+                        .padding(.horizontal, MemberVF.rpx(10))
                     }
+                    .participationPlainRow()
                 }
                 if typeSize.isAccessibilitySize {
                     Section { footerSecondaryActions(detail) }
                 }
             }
-        }.cyGroupedSurface().scrollContentBackground(.hidden).cyLiquidCanvas().cyPageTitle("playerJourney.detail")
+        }.cyGroupedSurface().scrollContentBackground(.hidden)
+        // MP component index.wxss: blocks 32rpx apart on the flat page.
+        .listSectionSpacing(.compact)
+        // vf 12-11: MP mycanyuinfo is the flat var(--cy-color-bg-page) page (no ambient glow) with the cy-page-title
+        // large left title over the content.
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .cyLargeTitle("playerJourney.detail")
         // pp9 (12-10): the MP fixed footer (核验扫码 · 开始游戏 · 取消参与 / 去修改 / 联系客服) as the Liquid bottom CTA.
         .cyBottomCTA {
             if let detail {

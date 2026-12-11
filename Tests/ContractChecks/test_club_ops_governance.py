@@ -141,14 +141,15 @@ class ClubOpsGovernanceContracts(unittest.TestCase):
     def test_views_route_every_action_through_existing_edit_gates(self):
         for token in ['ClubOpsRoleSection(roles: snapshot, context: readContext, access: access, assign: AnyView(edit(.assignRole)))',
                       'AnyView(edit(.revokeRole, seed: row.revokeSeed, role: .inlineDestructive))',
-                      'ClubOpsBanSection(list: bans, scope: scope, capability: .init(permissions: snapshot.permissions, scope: scope), document: snapshot.value) { row in AnyView(edit(.unban, seed: row.unbanSeed ?? [:], role: .inlineLink)) }',
+                      'ClubOpsBanSection(list: bans, scope: scope, capability: .init(permissions: snapshot.permissions, scope: scope), document: snapshot.value) { row in',
+                      'AnyView(edit(.unban, seed: row.unbanSeed ?? [:], role: .secondary)',  # vf 12-11: MP .row-act bold title colour
                       'ban: { AnyView(edit(.ban, seed: $0.seed, role: .inlineDestructive)) }, transfer: { AnyView(edit(.transferOwner, seed: $0.seed, role: .inlineDestructive)) }',
                       'report: cases.canReport ? AnyView(edit(.report)) : nil, appeal: cases.canAppeal ? AnyView(edit(.appeal)) : nil',
                       'if failure == .forbidden { ClubOpsGovernanceDeniedNote(operation: operation, cases: scope.clubID == nil ? nil : AnyView(link(.cases))) }']:
             self.assertIn(token, self.views)
         for forbidden in ['coordinator.confirm', 'coordinator.prepare', '.send(', 'Approval(', 'URLRequest', 'UserDefaults']:
             self.assertNotIn(forbidden, self.ui); self.assertNotIn(forbidden, self.core)
-        self.assertIn('if row.unbanSeed != nil {\n                        unban(row).accessibilityLabel(', self.ui)  # fix-r3-club-a: CLB-governance-18
+        self.assertRegex(self.ui, r'if row\.unbanSeed != nil \{\n\s+unban\(row\)\.accessibilityLabel\(')  # fix-r3-club-a: CLB-governance-18 (vf 12-11: indent-agnostic)
         self.assertIn('unbanSeed: unbannable ? ["banId": row["id"], "version": row["version"]] : nil', self.core)
         self.assertIn('let unbannable = status == .active && source == .club', self.core)
 

@@ -820,38 +820,42 @@ struct CYTelegramMessageBubble<Sender: View, Content: View>: View {
     @ViewBuilder let content: () -> Content
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// vf 12-11 (MP im/chat wxss `.bubble.other` 8 28 28 28 rpx, `.bubble.me` 28 8 28 28 rpx): the small corner is
+    /// the top one next to the sender.
     private var bubbleShape: UnevenRoundedRectangle {
-        let standard: CGFloat = 18
-        let tail: CGFloat = 4
-        let grouped: CGFloat = 8
-        let bottomTrailing = isOwn ? (position.showsTail ? tail : grouped) : standard
-        let bottomLeading = isOwn ? standard : (position.showsTail ? tail : grouped)
+        let standard = SquarePostsMP.rpx(28)
+        let tail = SquarePostsMP.rpx(8)
         return UnevenRoundedRectangle(
-            topLeadingRadius: standard,
-            bottomLeadingRadius: bottomLeading,
-            bottomTrailingRadius: bottomTrailing,
-            topTrailingRadius: standard,
+            topLeadingRadius: isOwn ? standard : tail,
+            bottomLeadingRadius: standard,
+            bottomTrailingRadius: standard,
+            topTrailingRadius: isOwn ? tail : standard,
             style: .continuous
         )
     }
 
+    /// MP `.bubble { max-width: 480rpx }`: the room left beside the bubble on a phone (own rows have no avatar).
+    private var bubbleSideRoom: CGFloat {
+        let row = SquarePostsMP.screenWidth - 2 * CYDS.Space.pageX
+        let avatar = isOwn ? 0 : SquarePostsMP.rpx(64) + SquarePostsMP.rpx(16)
+        return max(0, row - avatar - SquarePostsMP.rpx(480))
+    }
+
     var body: some View {
-        VStack(alignment: isOwn ? .trailing : .leading, spacing: CYDS.Space.x1) {
+        // MP `.sender-name` / `.msg-time`: 22 rpx above the bubble (secondary for theirs, tertiary for my time), 6 rpx gap.
+        VStack(alignment: isOwn ? .trailing : .leading, spacing: SquarePostsMP.rpx(6)) {
             sender()
-                .cyText(.meta, weight: .semibold)
-                .foregroundStyle(CYDS.Tone.text2)
+                .cyText(.caption)
+                .foregroundStyle(isOwn ? CYDS.Tone.text3 : CYDS.Tone.text2)
+                .padding(.horizontal, SquarePostsMP.rpx(8))
                 .fixedSize(horizontal: false, vertical: true)
+            // MP `.bubble`: 20 / 24 rpx padding; theirs `--cy-color-bg-elevated`, mine `--cy-color-action-primary-bg`; no outline.
             bubbleBody
-                .padding(.horizontal, CYDS.Space.x3 + 1)
-                .padding(.vertical, CYDS.Space.x2 + 1)
+                .padding(.horizontal, CYDS.Space.x3)
+                .padding(.vertical, SquarePostsMP.rpx(20))
                 .background(isOwn ? CYDS.Tone.accent : CYDS.Tone.card, in: bubbleShape)
-                .overlay {
-                    if !isOwn {
-                        bubbleShape.stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
-                    }
-                }
         }
-        .padding(isOwn ? .leading : .trailing, typeSize.isAccessibilitySize ? 0 : 48)
+        .padding(isOwn ? .leading : .trailing, typeSize.isAccessibilitySize ? 0 : bubbleSideRoom)
         .frame(maxWidth: .infinity, alignment: isOwn ? .trailing : .leading)
         .accessibilityElement(children: .combine)
     }
@@ -878,17 +882,14 @@ struct CYTelegramMessageBubble<Sender: View, Content: View>: View {
         }
     }
 
+    /// vf 12-11: the MP bubble carries no clock or read ticks (the time is the burst line above it); a caller that
+    /// passes a clock still gets it.
     @ViewBuilder private var metaStamp: some View {
-        if clock != nil || isOwn {
+        if let clock, !clock.isEmpty {
             HStack(spacing: 3) {
-                if let clock, !clock.isEmpty {
-                    Text(verbatim: clock)
-                        .cyText(.caption)
-                        .monospacedDigit()
-                }
-                if isOwn {
-                    CYTelegramDoubleCheck()
-                }
+                Text(verbatim: clock)
+                    .cyText(.caption)
+                    .monospacedDigit()
             }
             .foregroundStyle(isOwn ? CYDS.Tone.onAccent.opacity(0.55) : CYDS.Tone.text2.opacity(0.85))
         }
@@ -1081,6 +1082,7 @@ struct CYTelegramReplyBanner: View {
     @QuestifyReduceMotion private var reduceMotion
     @StateObject private var idleFlight = IMSendFlight()
     @Environment(\.locale) private var locale
+    @Environment(\.themeDomain) private var themeDomain
     @State private var confirmsRetry = false
     @FocusState private var typing: Bool
 
@@ -1144,13 +1146,15 @@ struct CYTelegramReplyBanner: View {
                     .foregroundStyle(CYDS.Tone.text2)
             }
         }
-        .padding(.horizontal, CYDS.Space.x3)
+        // vf 12-11 (MP im/chat wxss `.input-bar`): `--cy-bg-card` bar, 16 rpx / `--cy-page-x` padding, a 1 rpx
+        // `--cy-border-line` (= border-strong) top edge.
+        .padding(.horizontal, CYDS.Space.pageX)
         .padding(.vertical, CYDS.Space.x2)
-        .background(CYDS.Tone.bg.opacity(0.9))
+        .background(Theme.Color.bgSurface(in: themeDomain))
         .overlay(alignment: .top) {
             Rectangle()
-                .fill(CYDS.Tone.hairline.opacity(0.6))
-                .frame(height: CYDS.Size.hairline)
+                .fill(CYDS.Tone.text.opacity(0.16))
+                .frame(height: SquarePostsMP.rpx(1))
         }
         .privacySensitive()
         .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: replyingTo)
@@ -1219,11 +1223,15 @@ struct CYTelegramReplyBanner: View {
         }
     }
 
+    /// MP `.plus` · `.inp-wrap` (the send circle sits inside the field, on the right), 16 rpx apart.
     private var composerRow: some View {
         HStack(alignment: .bottom, spacing: CYDS.Space.x2) {
             leadingControls
-            inputCapsule
-            sendButton
+            HStack(alignment: .bottom, spacing: 0) {
+                inputCapsule
+                sendButton
+            }
+            .background(CYDS.Tone.bg, in: RoundedRectangle(cornerRadius: SquarePostsMP.rpx(32), style: .continuous))
         }
     }
 
@@ -1266,27 +1274,28 @@ struct CYTelegramReplyBanner: View {
         }
     }
 
+    /// MP `.plus`: an 88 rpx circle on the page colour, `--cy-text-secondary` (= tertiary) glyph.
     private func circleAccessoryIcon(_ symbol: String, active: Bool) -> some View {
         Image(systemName: symbol)
             .cyText(.bodyMedium)
-            .foregroundStyle(active ? CYDS.Tone.text : CYDS.Tone.text3)
-            .frame(width: 36, height: 36)
-            .cyGlass(in: Circle())
-            .overlay(Circle().stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+            .foregroundStyle(CYDS.Tone.text3)
+            .opacity(active ? 1 : 0.45)
+            .frame(width: SquarePostsMP.rpx(88), height: SquarePostsMP.rpx(88))
+            .background(CYDS.Tone.bg, in: Circle())
             .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
             .contentShape(Rectangle())
     }
 
+    /// MP `.inp`: 88 rpx tall on the page colour, `--cy-radius-lg`, 28 rpx leading padding, 28 rpx text.
     private var inputCapsule: some View {
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
-        return ZStack(alignment: .topLeading) {
+        ZStack(alignment: .topLeading) {
             TextField(placeholderKey, text: $model.draft, axis: .vertical)
-                .cyText(.body)
+                .cyText(.bodyCompact)
                 .foregroundStyle(CYDS.Tone.text)
                 .lineLimit(1...5)
                 .textFieldStyle(.plain)
-                .padding(.vertical, 10)
-                .padding(.horizontal, CYDS.Space.x4)
+                .padding(.vertical, CYDS.Space.x3)
+                .padding(.leading, SquarePostsMP.rpx(28))
                 .focused($typing)
                 .disabled(!model.acceptsTyping)
                 .accessibilityIdentifier("message.send.input")
@@ -1296,9 +1305,7 @@ struct CYTelegramReplyBanner: View {
                 showsReceipt: isAcknowledged && !typing
             )
         }
-        .frame(minHeight: 40)
-        .background(CYDS.Tone.card, in: shape)
-        .overlay(shape.stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+        .frame(minHeight: SquarePostsMP.rpx(88))
         .cyAnimation(CYMotion.fade, value: model.state == .sending)
     }
 
@@ -1335,17 +1342,11 @@ struct CYTelegramReplyBanner: View {
                     .blur(radius: sending || reduceMotion ? 0 : 4)
                     .accessibilityHidden(true)
             }
+            // MP `.send-circle`: 72 rpx; idle `--cy-color-bg-surface-subtle` + tertiary, active the primary fill.
             .foregroundStyle(filled ? CYDS.Tone.onAccent : CYDS.Tone.text3)
-            .frame(width: 36, height: 36)
+            .frame(width: SquarePostsMP.rpx(72), height: SquarePostsMP.rpx(72))
             .background {
-                if filled {
-                    Circle().fill(CYDS.Tone.accent)
-                } else {
-                    Circle()
-                        .fill(Color.clear)
-                        .cyGlass(in: Circle())
-                        .overlay(Circle().stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
-                }
+                Circle().fill(filled ? CYDS.Tone.accent : CYDS.Tone.card)
             }
             .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
             .contentShape(Rectangle())

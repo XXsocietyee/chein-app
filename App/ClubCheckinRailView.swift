@@ -129,10 +129,13 @@ struct ClubCheckinRailView: View {
 /// Values come straight from the server; a missing value shows —. A real 0 stays 0.
 struct ClubCheckinDetailRows: View {
     let value: ClubGovernanceValue
+    /// vf 12-11 (MP checkin-detail wxml:20-41 `.ckd-head` sits on the canvas, wxml:44 `.ckd-card` holds the voucher).
+    var showsHead: Bool = true
+    var showsVoucher: Bool = true
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        Section {
+        if showsHead { Section {
             // CLB-checkin-detail-05 (parity r2): person first (leading), status on the trailing side, as the MP head.
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: CYSpacing.md) { identityBlock; statusBlock }
@@ -143,21 +146,21 @@ struct ClubCheckinDetailRows: View {
                     statusBlock
                 }
             }
-        }
-        Section {
+        } }
+        if showsVoucher { Section {
             // CLB-checkin-detail-04 (fix-r3-club-b): MP order card — topic cover, session time, name, 单号.
             HStack(alignment: .top, spacing: CYSpacing.md) {
                 if let cover = text("topicCover") {
                     SquareImage(source: cover)
-                        .frame(width: 59, height: 40)
-                        .clipped()
+                        .frame(width: ClubMP.rpx(234), height: ClubMP.rpx(160))
+                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                         .accessibilityHidden(true)
                 } else {
                     // MP wxml:45 `ckd-cover--empty`. CLB-r10-nat-checkin-01: an SF Symbol in the same footprint (no drawn
                     // placeholder plate), so the text column never jumps.
                     Image(systemName: "photo")
                         .foregroundStyle(.tertiary)
-                        .frame(width: 59, height: 40)
+                        .frame(width: ClubMP.rpx(234), height: ClubMP.rpx(160))
                         .accessibilityHidden(true)
                 }
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
@@ -191,7 +194,7 @@ struct ClubCheckinDetailRows: View {
             row("club.gov.field.verifyTimeText", "verifyTimeText")
             row("club.gov.field.storeName", "storeName")
             row("club.gov.field.operatorName", "operatorName")
-        }
+        } }
     }
     private var identityBlock: some View {
         HStack(alignment: .top, spacing: CYSpacing.md) {

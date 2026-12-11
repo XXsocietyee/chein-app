@@ -36,28 +36,29 @@ extension View {
     func cyAlbumChildTitle(_ key: String.LocalizationValue) -> some View { modifier(CollectionAlbumChildTitle(key: key)) }
 }
 
-/// `album-head`: the 勋章 / 邮票 / 藏品 segments as the system segmented control (owner rule 2: one control for
-/// in-page tabs; a menu when a long English title or an accessibility text size would truncate a segment). The page
-/// title 收集册 is the system inline title (type-and-chrome §2: a pushed page draws no second title in its content).
+/// `album-head`: the 勋章 / 邮票 / 藏品 segments. vf 12-11 (MP subpackageP3/components/album-head `.ah-bar` / `.ah-chip`):
+/// pills 16rpx apart at the page margin, the picked one solid white with black text (`--cy-btn-solid-*`), the others
+/// plain label text on the page (the MP `--cy-color-bg-surface` fill is near-black on the black page); 20rpx under the row.
+/// The row scrolls sideways when a long English title or an accessibility text size would not fit. The page title
+/// 收集册 is the system large title (MP `.ah-title`, 64rpx at the top left).
 struct CollectionAlbumHead: View {
     let segments: [CollectionAlbumSegment]
     let active: CollectionAlbumSegment
     let select: (CollectionAlbumSegment) -> Void
     var body: some View {
-        Picker(selection: Binding(get: { active }, set: { select($0) })) {
-            ForEach(segments, id: \.self) { segment in
-                Text(segment.title)
-                    .tag(segment)
-                    .accessibilityIdentifier("collection.album.segment.\(segment.rawValue)")
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYDS.Space.x2) {
+                ForEach(segments, id: \.self) { segment in
+                    CYFilterChip(segment.title, systemImage: "", isSelected: segment == active) { select(segment) }
+                        .accessibilityIdentifier("collection.album.segment.\(segment.rawValue)")
+                }
             }
-        } label: {
-            Text(active.title)
+            .padding(.horizontal, CYSpacing.pageHorizontal)
         }
-        .cyAdaptiveSegmented()
-        .labelsHidden()
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .sensoryFeedback(.selection, trigger: active)
-        .padding(.horizontal, CYSpacing.pageHorizontal)
-        .padding(.top, CYSpacing.sm).padding(.bottom, CYSpacing.md)
+        // MP `.ah-bar` padding-bottom var(--cy-space-2-5) 20rpx.
+        .padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier("collection.album.head")
     }
@@ -108,8 +109,8 @@ struct CollectionAlbumHead: View {
             .clipped()
         }
         .sensoryFeedback(.selection, trigger: active)
-        .navigationTitle(Text("u10.album.title"))
-        .navigationBarTitleDisplayMode(.inline)
+        // vf 12-11 (MP album-head `.ah-title`): 收集册 is the big title at the top left of the book.
+        .cyLargePageTitle("u10.album.title")
         .cyDomainPageBackground()
         .accessibilityIdentifier("collection.album")
     }

@@ -32,13 +32,13 @@ import SwiftUI
                 }
                 // Mini-program order: 周榜 / 总榜 chips first; 积分榜 / 成长榜 chips sit between the podium and the rows.
                 // MP leaderboard index.wxml (de13d8e3): 分隔线去掉. No hairline between the chips and the board.
-                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                // vf 12-11: MP .gc-tabs margin 0 48rpx; the no-podium .gc-metric-row padding 32rpx 48rpx 0.
+                VStack(alignment: .leading, spacing: GrowthMPBoard.rpx(32)) {
                     GrowthBoardChips(title: "growth.board.period", selection: $query.period, options: GrowthBoardPeriod.allCases) { "growth.period." + $0.rawValue }
                         .accessibilityIdentifier("growth.board.period")
                     if model.value(key: key)?.isAbsentGrowthBoard != false { metricChips }
                 }
-                .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.top, CYDS.Space.x2)
+                .padding(.horizontal, GrowthMPBoard.rpx(48))
                 if !reader.isAuthenticated {
                     CYGroupedSectionCard { GrowthCenterIssueView(issue: .login) }
                 } else if !reader.isConfigured {
@@ -51,28 +51,38 @@ import SwiftUI
                     }
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else if let issue = model.issue(key: key) {
-                    CYGroupedSectionCard {
+                    // vf 12-11: MP cy-error `fill size="lg"` sits on the page, not inside a card.
+                    Group {
                         if issue == .notConfigured { GrowthNormalLeaderboardHoldView() }
                         // MP leaderboard wxml cy-error: 当前内容无法查看 (denied) / 排行榜加载失败, 重新加载.
                         else { GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.boardFailed", deniedTitle: "mp.growth.boardDenied") }
                     }
+                    .padding(.horizontal, GrowthMPBoard.rpx(48))
+                    .padding(.top, CYDS.Space.x8)
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else if let board = model.value(key: key) {
                     if board.isAbsentGrowthBoard {
                         // MP wxml cy-empty kind="empty" (!loading && !top3[0] && !rest.length && !me): the empty art,
                         // 这张榜还没有人上榜 · 完成一次城市探索即可累计{{unit}} · 去探索 (goExplore), in one outlined card.
-                        CYGroupedSectionCard { emptyBoard(board) }
+                        // vf 12-11: MP cy-empty `fill size="lg"` on the page (no card).
+                        emptyBoard(board)
+                            .padding(.horizontal, GrowthMPBoard.rpx(48))
+                            .padding(.top, CYDS.Space.x8)
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     } else {
-                        CYGroupedSectionCard {
-                            GrowthLeaderboardPodiumView(entries: Array(board.list.prefix(3)), metric: board.metric)
-                        }
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        // vf 12-11: MP .gc-podium sits straight on the page (padding 48rpx 48rpx 0), no card.
+                        GrowthLeaderboardPodiumView(entries: Array(board.list.prefix(3)), metric: board.metric)
+                            .padding(.horizontal, GrowthMPBoard.rpx(48))
+                            .padding(.top, GrowthMPBoard.rpx(48))
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        // MP .gc-metric-row--board: right-aligned, padding 32rpx 48rpx 16rpx.
                         HStack {
                             Spacer(minLength: 0)
                             metricChips
                         }
-                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.horizontal, GrowthMPBoard.rpx(48))
+                        .padding(.top, GrowthMPBoard.rpx(32) - CYDS.Space.x4)
+                        .padding(.bottom, GrowthMPBoard.rpx(16) - CYDS.Space.x4)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         leaderboardRows(board)
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -112,19 +122,21 @@ import SwiftUI
         let restEntries = Array(board.list.enumerated().dropFirst(3))
         let hasPinnedMe = !listed && board.me.rank != nil
         if !restEntries.isEmpty || hasPinnedMe {
-            CYGroupedSectionCard {
-                LazyVStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                    ForEach(restEntries, id: \.offset) { index, row in
-                        GrowthLeaderboardRow(entry: row, fallback: "growth.explorer", metric: board.metric,
-                                             isMe: meID != nil && row.memberID == meID, listIndex: index)
-                            .accessibilityIdentifier("growth.board.row.\(index)")
-                    }
-                    if !listed, let rank = board.me.rank {
-                        GrowthLeaderboardRow(entry: board.me, fallback: "growth.me", metric: board.metric, isMe: true, listIndex: -1)
-                            .accessibilityIdentifier("growth.board.me.\(rank)")
-                    }
+            // vf 12-11: MP .gc-list — rows on the page (padding 12rpx 28rpx 0), no surrounding card; .gc-row-me adds
+            // margin-top 8rpx on its own.
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(restEntries, id: \.offset) { index, row in
+                    GrowthLeaderboardRow(entry: row, fallback: "growth.explorer", metric: board.metric,
+                                         isMe: meID != nil && row.memberID == meID, listIndex: index)
+                        .accessibilityIdentifier("growth.board.row.\(index)")
+                }
+                if !listed, let rank = board.me.rank {
+                    GrowthLeaderboardRow(entry: board.me, fallback: "growth.me", metric: board.metric, isMe: true, listIndex: -1)
+                        .accessibilityIdentifier("growth.board.me.\(rank)")
                 }
             }
+            .padding(.horizontal, GrowthMPBoard.rpx(28))
+            .padding(.top, GrowthMPBoard.rpx(12) - CYDS.Space.x4)
         }
     }
     /// MP cy-empty (kind="empty", fill, size lg) with its one CTA 去探索. LEADER-4: the unit follows the selected board.
@@ -198,22 +210,26 @@ private struct GrowthLeaderboardRow: View {
         // Mini-program order: rank, name, trailing score + unit. One tappable-height row;
         // at accessibility sizes the score drops under the name instead of squeezing it.
         let stacked = dynamicTypeSize.isAccessibilitySize
-        HStack(alignment: stacked ? .top : .center, spacing: 12) {
+        // vf 12-11: MP .gc-row — gap 26rpx, padding 22rpx 16rpx, radius 28rpx; .gc-row-me padding 26rpx 16rpx,
+        // margin-top 8rpx, radius 32rpx, white 10%→5% wash with a 1rpx white 10% line.
+        HStack(alignment: stacked ? .top : .center, spacing: GrowthMPBoard.rpx(26)) {
             Group {
                 if let place { GrowthPodiumMark(place: place) }
                 else if let rank = entry.rank { Text(rank, format: .number).cyNumericRoll(Double(rank)) }
                 else { Text("growth.unranked") }
             }
-            // LEADER-5: MP `.gc-row-rank` subtitle size, semibold, secondary.
-            .cyText(.cardTitle, monospacedDigit: true).foregroundStyle(palette.textSecondary)
-            .frame(minWidth: 28, alignment: .leading)
+            // LEADER-5: MP `.gc-row-rank` 16px / 600 secondary, 40rpx wide, centred; the 我 row is primary / 700.
+            .cyText(.cardTitle, weight: isMe ? .bold : .semibold, monospacedDigit: true)
+            .foregroundStyle(isMe ? palette.textPrimary : palette.textTertiary)
+            .frame(minWidth: GrowthMPBoard.rpx(40), alignment: .center)
             GrowthRankedAvatar(entry: entry, listIndex: listIndex)
             VStack(alignment: .leading, spacing: 4) {
-                let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+                let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: GrowthMPBoard.rpx(14)))
                 layout {
-                    GrowthCenterName(name: entry.nickname, fallback: fallback).cyText(.body, weight: .medium)
+                    // MP .gc-row-name 14px / 600; .gc-me-name 14px / 700.
+                    GrowthCenterName(name: entry.nickname, fallback: fallback).cyText(.bodyCompact, weight: isMe ? .bold : .semibold)
                         .foregroundStyle(CYDS.Tone.text).lineLimit(stacked ? nil : 2)
-                    if isMe { CYStatusChip("growth.board.meTag") }
+                    if isMe { GrowthMPMeTag() }
                 }
                 // G8-C: MP leaderboard wxml:130-158 rows carry no rank-percentage line.
                 if stacked { score(alignment: .leading) }
@@ -224,17 +240,56 @@ private struct GrowthLeaderboardRow: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .padding(.vertical, CYDS.Space.x2)
-        .padding(.horizontal, isMe ? CYDS.Space.x2 : 0)
-        .background(isMe ? CYDS.Tone.raised : Color.clear, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-    }
-    private func score(alignment: HorizontalAlignment) -> some View {
-        VStack(alignment: alignment, spacing: 2) {
-            GrowthCenterInteger(value: entry.score).cyText(.label, weight: .semibold, monospacedDigit: true)
-                .cyNumericRoll(Double(entry.score ?? 0))
-                .foregroundStyle(palette.textPrimary)
-            Text(LocalizedStringKey("growth.unit." + metric.rawValue)).cyText(.caption).foregroundStyle(palette.textSecondary)
+        .padding(.vertical, GrowthMPBoard.rpx(isMe ? 26 : 22))
+        .padding(.horizontal, GrowthMPBoard.rpx(16))
+        .background {
+            if isMe {
+                let shape = RoundedRectangle(cornerRadius: GrowthMPBoard.rpx(32), style: .continuous)
+                shape.fill(LinearGradient(colors: [Color.white.opacity(0.10), Color.white.opacity(0.05)], startPoint: .leading, endPoint: .trailing))
+                    .overlay(shape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline))
+            }
         }
+        .padding(.top, isMe ? GrowthMPBoard.rpx(8) : 0)
+    }
+    /// MP .gc-row-score: number then unit on one line (gap 10rpx); .gc-num 12px / 600 secondary, .gc-unit 11px;
+    /// the 我 row's number is .gc-num-g 14px / 700 gold with the darker gold unit.
+    private func score(alignment: HorizontalAlignment) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: GrowthMPBoard.rpx(10)) {
+            GrowthCenterInteger(value: entry.score).cyText(isMe ? .bodyCompact : .caption, weight: isMe ? .bold : .semibold, monospacedDigit: true)
+                .cyNumericRoll(Double(entry.score ?? 0))
+                .foregroundStyle(isMe ? GrowthMPBoard.gold : palette.textTertiary)
+            Text(LocalizedStringKey("growth.unit." + metric.rawValue)).cyText(.caption)
+                .foregroundStyle(isMe ? GrowthMPBoard.goldUnit : palette.textTertiary)
+        }
+    }
+}
+
+/// MP .gc-me-tag: 我 on a gold block — 11px / 700 black, padding 2rpx 12rpx, radius 12rpx.
+private struct GrowthMPMeTag: View {
+    var body: some View {
+        Text("growth.board.meTag")
+            .cyText(.caption, weight: .bold)
+            .foregroundStyle(CYDS.Tone.onAccent)
+            .padding(.vertical, GrowthMPBoard.rpx(2))
+            .padding(.horizontal, GrowthMPBoard.rpx(12))
+            .background(GrowthMPBoard.gold, in: RoundedRectangle(cornerRadius: GrowthMPBoard.rpx(12), style: .continuous))
+            .fixedSize()
+    }
+}
+
+/// vf 12-11: MP leaderboard/index.wxss literals (rpx → pt at the 390 pt design width) and its gold / bronze set.
+enum GrowthMPBoard {
+    /// rpx → pt: value × 390 / 750.
+    static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 }
+    /// MP gold (.gc-num-g / .gc-me-tag) → the shared medal gold token.
+    static var gold: Color { CYColor.medalGold }
+    /// MP .gc-unit-g (darker gold).
+    static var goldUnit: Color { CYColor.medalGold.opacity(0.66) }
+    /// MP RING_BG / medal gradients: 1 and 2 gold, 3 bronze (light → deep, 135°).
+    static func ring(place: Int) -> LinearGradient {
+        let base: Color = place == 3 ? CYColor.medalBronze : CYColor.medalGold
+        let light: Double = place == 2 ? 0.62 : 0.72
+        return LinearGradient(colors: [base.opacity(light), base], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
 
@@ -246,6 +301,8 @@ private struct GrowthRankedAvatar: View {
     let entry: GrowthLeaderboardEntry
     var size: CYAvatarSize = .md
     var listIndex: Int? = nil
+    /// vf 12-11: an MP diameter that is not one of the CYAvatarSize steps (podium 160rpx / 132rpx).
+    var diameter: CGFloat? = nil
     @ScaledMetric(relativeTo: .body) private var scaleFactor: CGFloat = 1
 
     private var remoteAvatar: URL? {
@@ -256,7 +313,7 @@ private struct GrowthRankedAvatar: View {
     }
 
     /// Same clamp as `CYAvatarView`, so the initial stays one disc at every Dynamic Type step.
-    private var dimension: CGFloat { size.rawValue * min(max(scaleFactor, 0.85), 1.35) }
+    private var dimension: CGFloat { (diameter ?? size.rawValue) * min(max(scaleFactor, 0.85), 1.35) }
 
     private var monogram: String { GrowthLeaderboardAvatarBadge(entry: entry).monogram }
 
@@ -272,6 +329,8 @@ private struct GrowthRankedAvatar: View {
             if let remoteAvatar {
                 let name = GrowthCenterFormatting.nonempty(entry.nickname)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? monogram
                 CYAvatarView(url: remoteAvatar, name: name, size: size)
+                    .scaleEffect((diameter ?? size.rawValue) / size.rawValue)
+                    .frame(width: dimension, height: dimension)
             } else if let listIndex {
                 GrowthLeaderboardMemoji.image(listIndex: listIndex)
                     .resizable()
@@ -314,17 +373,33 @@ private struct GrowthBoardChips<Option: Hashable & Identifiable>: View {
         self.title = title; self._selection = selection; self.options = options; self.key = key
     }
     @Environment(\.locale) private var locale
-    /// N-GROWTH (r10): a segmented system Picker (MP subpackageP3/leaderboard tab row).
+    /// vf 12-11: MP cy-tabs `variant="chip"` — one pill per option, no shared track: padding 14rpx 28rpx, gap 16rpx,
+    /// --cy-color-bg-elevated, 12px / 400 primary; the selected pill is the inverse white fill, black, 500.
+    /// Hit area stays 44 pt (MP ::after expands the pill to 88rpx).
     var body: some View {
-        Picker(selection: $selection) {
+        HStack(spacing: GrowthMPBoard.rpx(16)) {
             ForEach(options, id: \.self) { option in
-                Text(verbatim: appLocalized(String.LocalizationValue(key(option)), locale: locale)).tag(option)
+                let isOn = option == selection
+                Button {
+                    guard selection != option else { return }
+                    selection = option
+                } label: {
+                    Text(verbatim: appLocalized(String.LocalizationValue(key(option)), locale: locale))
+                        .cyText(.caption, weight: isOn ? .medium : .regular)
+                        .foregroundStyle(isOn ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                        .padding(.vertical, GrowthMPBoard.rpx(14))
+                        .padding(.horizontal, GrowthMPBoard.rpx(28))
+                        .background(isOn ? CYDS.Tone.accent : CYDS.Tone.card, in: Capsule())
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
             }
-        } label: { Text(title) }
-            .cyAdaptiveSegmented()
-            .sensoryFeedback(.selection, trigger: selection)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text(title))
+        }
+        .sensoryFeedback(.selection, trigger: selection)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(title))
     }
 }
 
@@ -337,44 +412,66 @@ private struct GrowthLeaderboardPodiumView: View {
     @ScaledMetric(relativeTo: .caption) private var placeBadge: CGFloat = 28
     @Environment(\.themeDomain) private var themeDomain
     var body: some View {
-        HStack(alignment: .bottom, spacing: CYSpacing.md) {
+        // vf 12-11: MP .gc-podium — flex-end, centred, gap 28rpx; side columns ≤ 208rpx, first ≤ 260rpx.
+        HStack(alignment: .bottom, spacing: GrowthMPBoard.rpx(28)) {
             ForEach([1, 0, 2], id: \.self) { index in
                 if index < entries.count { column(entries[index], place: index + 1) }
-                else { Color.clear.frame(maxWidth: .infinity) }
+                else { Color.clear.frame(maxWidth: GrowthMPBoard.rpx(208)) }
             }
         }
-        .padding(.vertical, CYSpacing.md)
+        .frame(maxWidth: .infinity)
     }
     private func column(_ entry: GrowthLeaderboardEntry, place: Int) -> some View {
-        // LEADER-6 (MP RING_BG): gold / pale gold / bronze rings for 1 · 2 · 3.
-        // N-GROWTH (r10): no hand-mixed RGB. ds-consistency r3 run 50: the shared medal tiers (one podium hue).
-        let ring: Color = place == 1 ? CYColor.medalGold : place == 2 ? CYColor.medalSilver : CYColor.medalBronze
+        // LEADER-6 (MP RING_BG): gold / pale gold / bronze rings for 1 · 2 · 3 (shared medal tokens, no hand-mixed RGB).
+        let first = place == 1
         let name = GrowthCenterFormatting.nonempty(entry.nickname)
-        return VStack(spacing: CYSpacing.sm) {
-            // LEADER-6: MP `gc-crown` star above the first place (decorative).
-            if place == 1 {
-                Image(systemName: "star.fill").foregroundStyle(ring).accessibilityHidden(true)
-            }
-            ZStack(alignment: .bottom) {
-                GrowthRankedAvatar(entry: entry, size: place == 1 ? .xl : .lg, listIndex: place - 1)
-                    .overlay(Circle().strokeBorder(ring, lineWidth: 3))
-                Text(place, format: .number).cyText(.label, weight: .bold).cyNumericRoll(Double(place)).foregroundStyle(palette.textInverse)
-                    .frame(width: placeBadge, height: placeBadge).background(palette.textPrimary, in: Circle())
-                    .offset(y: 12)
+        // MP .gc-ring-1 172rpx / .gc-ring-2 144rpx; .gc-pav-1 160rpx / .gc-pav-2 132rpx with a 4rpx black edge.
+        let ringSize = GrowthMPBoard.rpx(first ? 172 : 144)
+        let avatarSize = GrowthMPBoard.rpx(first ? 160 : 132)
+        // MP .gc-medal-1 52rpx / .gc-medal-2/3 44rpx, 4rpx black edge, bottom -12rpx.
+        let medalSize = max(placeBadge * (first ? 52.0 / 56.0 : 44.0 / 56.0), GrowthMPBoard.rpx(first ? 52 : 44))
+        return VStack(spacing: 0) {
+            // LEADER-6: MP `gc-crown` star above the first place (decorative), margin-bottom 8rpx.
+            if first {
+                Image(systemName: "star.fill").cyText(.cardTitle).foregroundStyle(GrowthMPBoard.gold)
+                    .padding(.bottom, GrowthMPBoard.rpx(8))
                     .accessibilityHidden(true)
             }
-            .padding(.bottom, 12)
-            GrowthCenterName(name: entry.nickname, fallback: "growth.explorer").cyText(.label, weight: .semibold)
+            ZStack(alignment: .bottom) {
+                Circle().fill(GrowthMPBoard.ring(place: place))
+                    .frame(width: ringSize, height: ringSize)
+                GrowthRankedAvatar(entry: entry, size: first ? .xl : .lg, listIndex: place - 1, diameter: avatarSize)
+                    .overlay(Circle().strokeBorder(CYDS.Tone.bg, lineWidth: GrowthMPBoard.rpx(4)))
+                    .frame(width: ringSize, height: ringSize)
+                Text(place, format: .number).cyText(first ? .bodyCompact : .caption, weight: .bold).cyNumericRoll(Double(place))
+                    .foregroundStyle(CYDS.Tone.onAccent)
+                    .frame(width: medalSize, height: medalSize)
+                    .background(GrowthMPBoard.ring(place: place), in: Circle())
+                    .overlay(Circle().strokeBorder(CYDS.Tone.bg, lineWidth: GrowthMPBoard.rpx(4)))
+                    .offset(y: GrowthMPBoard.rpx(12))
+                    .accessibilityHidden(true)
+            }
+            // MP .gc-pod-name margin-top 24rpx (first 26rpx); 12px / 600, first 14px / 700.
+            GrowthCenterName(name: entry.nickname, fallback: "growth.explorer")
+                .cyText(first ? .bodyCompact : .caption, weight: first ? .bold : .semibold)
                 .foregroundStyle(palette.textPrimary).cyWrapText(alignment: .center)
-            HStack(spacing: 4) {
+                .padding(.top, GrowthMPBoard.rpx(first ? 26 : 24))
+            // MP .gc-pod-score margin-top 8rpx, gap 8rpx: medal dot, number, unit (first place in gold).
+            HStack(spacing: GrowthMPBoard.rpx(8)) {
+                Circle().fill(GrowthMPBoard.ring(place: place == 2 ? 1 : place))
+                    .frame(width: GrowthMPBoard.rpx(first ? 24 : 22), height: GrowthMPBoard.rpx(first ? 24 : 22))
+                    .accessibilityHidden(true)
                 // LEADER-5: `dataXL` overflowed a ⅓ column; MP `.gc-num` is label-sized.
-                GrowthCenterInteger(value: entry.score).cyText(.label, weight: .semibold, monospacedDigit: true)
+                GrowthCenterInteger(value: entry.score).cyText(first ? .bodyCompact : .caption, weight: first ? .bold : .semibold, monospacedDigit: true)
                     .cyNumericRoll(Double(entry.score ?? 0))
-                    .foregroundStyle(CYDS.Tone.text)
-                Text(LocalizedStringKey("growth.unit." + metric.rawValue)).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                    .foregroundStyle(first ? GrowthMPBoard.gold : palette.textTertiary)
+                Text(LocalizedStringKey("growth.unit." + metric.rawValue)).cyText(.caption)
+                    .foregroundStyle(first ? GrowthMPBoard.goldUnit : palette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(.top, GrowthMPBoard.rpx(8))
         }
+        .frame(maxWidth: GrowthMPBoard.rpx(first ? 260 : 208))
         .frame(maxWidth: .infinity)
         // LEADER-2: the place is the label; the combined name + score stay as the value.
         .accessibilityElement(children: .combine)

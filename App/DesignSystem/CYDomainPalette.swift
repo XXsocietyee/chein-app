@@ -81,8 +81,13 @@ struct CYDomainPalette {
     #endif
 
     /// A native semantic colour where UIKit has one; the MP token sheet value elsewhere (previews, macOS tools).
+    /// Mini-program parity (owner 12-11, v3 §12): the player (dark) side takes the MP token (`CYMP.color(named:)`),
+    /// so CYColor / palette surfaces and text match `tokens.wxss`; the merchant (light) side keeps the native colour.
     private func native(_ kind: CYNativeColor, _ name: String, dark: CYRGB, light: CYRGB) -> Color {
         #if canImport(UIKit)
+        let mpDark = (CYMP.color(named: name) ?? dark).swiftUIColor
+        if followsSystem { return Self.dynamic(dark: mpDark, light: system(kind.uiColor)) }
+        if isDark { return mpDark }
         return system(kind.uiColor)
         #else
         return token(name, dark: dark, light: light)
@@ -363,8 +368,8 @@ extension EnvironmentValues {
 /// Mini-program card: 16pt continuous radius, 16pt padding, fill `bgElevated`, no border,
 /// dark = 0.5pt top-edge highlight, no shadow (native restyle r1 spec §3.3: cards carry no shadow).
 struct CYDomainCardModifier: ViewModifier {
-    var radius: CGFloat = Theme.Radius.card   // native restyle r1: one card radius, 12pt
-    var padding: CGFloat = 16               // --cy-comp-card-pad 32rpx
+    var radius: CGFloat = Theme.Radius.card   // --cy-comp-card-radius 32rpx (owner 12-11)
+    var padding: CGFloat = CYMP.Length.compCardPad   // --cy-comp-card-pad 32rpx
 
     @Environment(\.cyPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
@@ -394,7 +399,7 @@ struct CYDomainCardModifier: ViewModifier {
 extension View {
     /// Card surface that follows the mini-program tokens for the current role domain.
     /// Default radius is `--cy-comp-card-radius` (32rpx = 16pt).
-    func cyDomainCard(radius: CGFloat = Theme.Radius.card, padding: CGFloat = 16) -> some View {
+    func cyDomainCard(radius: CGFloat = Theme.Radius.card, padding: CGFloat = CYMP.Length.compCardPad) -> some View {
         modifier(CYDomainCardModifier(radius: radius, padding: padding))
     }
 

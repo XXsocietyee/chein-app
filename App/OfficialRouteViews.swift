@@ -27,8 +27,10 @@ import SwiftUI
             case .loading:
                 // MP cy-skeleton feed-card (P42); the loading words stay the VoiceOver label.
                 ScrollView {
+                    // MP `.orl__body` padding: space-3 top, page-x sides.
                     CYSkeleton(variant: .feedCard, label: "officialRoute.list.loading")
-                        .padding(.horizontal)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, CYDS.Space.x3)
                 }
                 .scrollDisabled(true)
                 .cyLoadSwapBranch()
@@ -43,8 +45,9 @@ import SwiftUI
                              messageIdentifier: "officialRoute.list.empty")
             case .ready(let routes):
                 ScrollView {
-                    // OfficialRouteCard draws its own surface; the links stay plain.
-                    LazyVStack(spacing: 16) {
+                    // OfficialRouteCard draws its own surface. vf 12-11: MP `.orl__body` gap space-3 (12 pt),
+                    // padding space-3 / page-x / space-6 (12 / 16 / 32 pt); cards press with cy-pressed (0.97 + haptic).
+                    LazyVStack(spacing: CYDS.Space.x3) {
                         ForEach(routes, id: \.id) { route in
                             NavigationLink {
                                 OfficialRouteDetailView(reader: reader, routeID: route.id)
@@ -53,18 +56,20 @@ import SwiftUI
                                 row(route)
                                     .cyHeroSource(route.id, in: hero, cornerRadius: CYDS.Radius.card)
                             }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.cyPressable)
                                 .accessibilityLabel(Text("officialRoute.list.open \(route.name)"))
                         }
                     }
-                    .padding(.horizontal).padding(.vertical, 12)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x3)
+                    .padding(.bottom, CYDS.Space.x8)
                 }
                 .cyLoadSwapBranch()
             }
         }
         .cyLoadSwap(value: stateKey)
-        .navigationTitle(Text("officialRoute.title"))
-        .navigationBarTitleDisplayMode(.inline)
+        // vf 12-11: MP cy-page-title 官方线路 is the page's large left title (58rpx 800), not an inline bar title.
+        .cyLargePageTitle("officialRoute.title")
         .cyDomainScreen(.player)
         // MP loads in onLoad only: popping back from a route keeps the list and scroll position.
         // A read cancelled before it finished leaves `.loading`, so that case still loads on return.
@@ -98,7 +103,8 @@ import SwiftUI
             case .loading:
                 ScrollView {
                     CYSkeleton(variant: .feedCard, label: "officialRoute.detail.loading")
-                        .padding(.horizontal)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, CYDS.Space.x3)
                 }
                 .scrollDisabled(true)
             case .failed:
@@ -114,17 +120,16 @@ import SwiftUI
                 content(detail)
             }
         }
-        .navigationTitle(navTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .cyTransparentEdgeNav()
+        // vf 12-11: MP cy-page-title (route.name || 线路详情) is the large left title; the meta line sits under it.
+        .cyLargePageTitle(verbatim: navTitle)
         .cyDomainScreen(.player)
         .task { await load() }
         .accessibilityIdentifier("officialRoute.detail")
     }
     /// RROUTE-2: the route's own name is the inline title once loaded; 线路详情 only while loading / on errors.
-    private var navTitle: Text {
-        if case .ready(let detail) = state, !detail.route.name.isEmpty { return Text(verbatim: detail.route.name) }
-        return Text("officialRoute.detail.title")
+    private var navTitle: String {
+        if case .ready(let detail) = state, !detail.route.name.isEmpty { return detail.route.name }
+        return appLocalized("officialRoute.detail.title", locale: locale)
     }
     private func content(_ detail: OfficialRouteDetail) -> some View {
         OfficialRouteDetailContent(detail: detail, chinese: officialRouteIsChinese)

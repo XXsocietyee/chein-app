@@ -60,18 +60,33 @@ struct SettingsView: View {
         return accountAccess == nil && session.account == nil
     }
 
+    /// vf 12-11: MP shezhi.wxml:14 — the first row is a plain cy-cell (icon_qa_person · 个人资料, merchants
+    /// icon_lc_store · 品牌中心) with the chevron, not an avatar card. The nickname stays in the VoiceOver label.
+    private func settingsProfileCell(nickname: String, brand: Bool, tappable: Bool = true) -> some View {
+        HStack(spacing: ProfileSettingsMP.cellGap) {
+            Label {
+                Text(brand ? LocalizedStringKey("merchant.operations.title") : LocalizedStringKey("profile.edit.details"))
+            } icon: {
+                AccountPublishMPGlyph(brand ? MPAsset.FeatureIcon.iconLcStore : MPAsset.FeatureIcon.iconQaPerson)
+            }
+            Spacer(minLength: 0)
+            if tappable { ProfileSettingsMPChevron() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(verbatim: nickname))
+        .accessibilityAddTraits(tappable ? .isButton : .isStaticText)
+    }
+
     @ViewBuilder private var accountHeader: some View {
-        CYGroupedSectionCard {
+        ProfileSettingsMPCellList(rowMinHeight: ProfileSettingsMP.settingsRowMinHeight, rowGap: ProfileSettingsMP.settingsRowGap) {
             if showsAccountCard, let info = accountInfo {
                 if let route = profileOwner.route(.current(session)) {
                     // MP shezhi.wxml:14: the merchant row (品牌中心) carries icon_lc_store; players show their avatar (Me card photo / MP default).
                     if !isPushed {
                         NavigationLink(value: route) {
-                            HStack(spacing: CYDS.Space.x2) {
-                                SettingsAccountCard(nickname: info.nickname, level: info.level, avatar: info.avatar, tappable: true,
-                                                    brandMark: route.access.target == .brand)
-                                Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
-                            }
+                            settingsProfileCell(nickname: info.nickname, brand: route.access.target == .brand)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("settingsNative.openProfile")
@@ -79,16 +94,13 @@ struct SettingsView: View {
                         NavigationLink {
                             ProfileSettingsProfileSessionDestination(session: session, route: route, owner: profileOwner)
                         } label: {
-                            HStack(spacing: CYDS.Space.x2) {
-                                SettingsAccountCard(nickname: info.nickname, level: info.level, avatar: info.avatar, tappable: true, brandMark: route.access.target == .brand)
-                                Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
-                            }
+                            settingsProfileCell(nickname: info.nickname, brand: route.access.target == .brand)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("settingsNative.openProfile")
                     }
                 } else {
-                    SettingsAccountCard(nickname: info.nickname, level: info.level, avatar: info.avatar, tappable: false)
+                    settingsProfileCell(nickname: info.nickname, brand: false, tappable: false)
                 }
             } else if showsSignedOut {
                 // B-SZ-04: the MP signed-out row starts sign-in.
@@ -96,7 +108,7 @@ struct SettingsView: View {
                     HStack(spacing: CYDS.Space.x2) {
                         Label { Text("member.settings.signedOut", tableName: "MemberProfile").cyText(.body).foregroundStyle(CYDS.Tone.text) } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconQaPerson) }
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                        ProfileSettingsMPChevron()
                     }
                     .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
                     .contentShape(Rectangle())
@@ -323,11 +335,13 @@ struct SettingsView: View {
 
     private var settingsScrollBody: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            // vf 12-11: MP shezhi.wxss .sz-menu — one continuous list of transparent cy-cell rows (112rpx min height,
+            // --cy-space-2 between rows, 1px hairline under each), no grouped cards; the groups below only keep the order.
+            VStack(alignment: .leading, spacing: ProfileSettingsMP.settingsRowGap) {
                 // Mini-program pages/shezhi order: 个人资料, 成为俱乐部主理人/成为商家, 城瘾玩法, 我的收藏.
                 accountHeader
                 if let profile = readyAccountProfile, SettingsIdentityApplications.isOffered(toRole: profile.role, isClubLeader: profile.isClubLeader) {
-                    CYGroupedSectionCard {
+                    ProfileSettingsMPCellList(rowMinHeight: ProfileSettingsMP.settingsRowMinHeight, rowGap: ProfileSettingsMP.settingsRowGap) {
                         SettingsIdentityApplicationEntries(session: session, profile: profile)
                             .environment(\.settingsTileTint, SettingsTint.orange)
                     }
@@ -335,7 +349,7 @@ struct SettingsView: View {
                     .tint(CYDS.Tone.text)
                 }
                 // mp-mine r3 (ADA e4-settings): 城瘾玩法, 我的收藏, 邀请与收益 read as one dark Settings group.
-                CYGroupedSectionCard {
+                ProfileSettingsMPCellList(rowMinHeight: ProfileSettingsMP.settingsRowMinHeight, rowGap: ProfileSettingsMP.settingsRowGap) {
                     NavigationLink {
                         ProfileGuideHost(reader: session.makeProfileGuideReader(),
                             makeArticleReader: { session.makeProfileGuideArticleReader($0) },
@@ -345,7 +359,7 @@ struct SettingsView: View {
                         HStack(spacing: CYDS.Space.x2) {
                             Label { Text("social.guide.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcCompass) }
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                            ProfileSettingsMPChevron()
                         }
                         .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
                         .contentShape(Rectangle())
@@ -361,7 +375,7 @@ struct SettingsView: View {
                 .tint(CYDS.Tone.text)
                 // r11 B-SZ-10: MP pages/shezhi/shezhi.wxml:20-35 — 隐私与定位, AI 对话记录, 营销消息与优惠券, 帖文处置与申诉,
                 // 投诉建议, 我的申诉, 发票, 用户服务协议, 账号注销, 关于 (legal → 注销 → 关于 inside SettingsSupportSections).
-                CYGroupedSectionCard {
+                ProfileSettingsMPCellList(rowMinHeight: ProfileSettingsMP.settingsRowMinHeight, rowGap: ProfileSettingsMP.settingsRowGap) {
                     SettingsPrivacyLocationEntry(session: session).environment(\.settingsTileTint, SettingsTint.green)
                     NPCChatDataReadSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
                     AccountComplianceMarketingSettingsEntry(coordinator: session.accountComplianceCoordinator, market: session.operationalMarket)
@@ -374,7 +388,7 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 .tint(CYDS.Tone.text)
                 // mp-mine r3 (ADA e4-settings): one group for feedback, appeals, reports and invoices.
-                CYGroupedSectionCard {
+                ProfileSettingsMPCellList(rowMinHeight: ProfileSettingsMP.settingsRowMinHeight, rowGap: ProfileSettingsMP.settingsRowGap) {
                     // MP shezhi.wxml:30 投诉建议. goFeedback always opens subpackageMember/complaint/index
                     // (shezhi.js), including when signed out — that page owns 登录.
                     NavigationLink {
@@ -396,7 +410,7 @@ struct SettingsView: View {
                         HStack(spacing: CYDS.Space.x2) {
                             Label { Text("profile.complaint.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcMegaphone) }
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                            ProfileSettingsMPChevron()
                         }
                         .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
                         .contentShape(Rectangle())
@@ -410,7 +424,7 @@ struct SettingsView: View {
                         HStack(spacing: CYDS.Space.x2) {
                             Label { Text("report.history.title", tableName: "MemberReportProgress") } icon: { Image(systemName: "flag") }
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                            ProfileSettingsMPChevron()
                         }
                         .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
                         .contentShape(Rectangle())
@@ -421,7 +435,7 @@ struct SettingsView: View {
                 .environment(\.settingsGroupedRows, true)
                 .buttonStyle(.plain)
                 .tint(CYDS.Tone.text)
-                CYGroupedSectionCard {
+                ProfileSettingsMPCellList(rowMinHeight: ProfileSettingsMP.settingsRowMinHeight, rowGap: ProfileSettingsMP.settingsRowGap) {
                     SettingsSupportSections(market: session.operationalMarket, complianceCoordinator: session.accountComplianceCoordinator)
                         .hidingNPCChatDataEntry() // B-SZ-03: 「AI 对话记录」 above is the one NPC chat data row.
                         .hidingMarketingEntry() // r11 B-SZ-10: 营销消息与优惠券 sits after AI 对话记录 above.
@@ -455,24 +469,28 @@ struct SettingsView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, CYDS.Space.pageX)
+                    // MP .sz-logout: margin --cy-space-4 above (on top of the list's row gap), --cy-page-x sides.
+                    .padding(.top, ProfileSettingsMP.settingsLogoutTop - ProfileSettingsMP.settingsRowGap)
+                    .padding(.horizontal, ProfileSettingsMP.pageX)
                 }
             }
-            .padding(.vertical, CYDS.Space.x3)
+            // MP .sz-page: padding-bottom --cy-space-8 + safe area.
+            .padding(.top, ProfileSettingsMP.space2)
+            .padding(.bottom, ProfileSettingsMP.rpx(96))
         }
         .scrollContentBackground(.hidden)
         .cyLiquidCanvas()
-        .labelStyle(SettingsTileLabelStyle())
+        .labelStyle(ProfileSettingsMPCellLabelStyle())
     }
 
     @ViewBuilder private var appOnlySettingsSections: some View {
         // mp-mine r3: app-only rows moved from 我的 (no MP 我的 row): teams, then support tickets.
-        CYGroupedSectionCard {
+        ProfileSettingsMPCellList(rowMinHeight: ProfileSettingsMP.settingsRowMinHeight, rowGap: ProfileSettingsMP.settingsRowGap) {
             NavigationLink { SessionTeamHomeView() } label: {
                 HStack(spacing: CYDS.Space.x2) {
                     Label("team.title", systemImage: "person.3")
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                    ProfileSettingsMPChevron()
                 }
                 .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
                 .contentShape(Rectangle())
@@ -495,8 +513,8 @@ struct SettingsView: View {
             Text("notification.global.title", tableName: "NativeChannelNotification")
                 .cyText(.meta, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text2)
-                .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
-            CYGroupedSectionCard {
+                .padding(.horizontal, ProfileSettingsMP.cellPadX)
+            ProfileSettingsMPCellList(rowMinHeight: ProfileSettingsMP.settingsRowMinHeight, rowGap: ProfileSettingsMP.settingsRowGap) {
                 NativeNotificationPermissionEntry()
                 NativeChannelNotificationSettingsEntry(session: session)
             }
@@ -506,7 +524,7 @@ struct SettingsView: View {
         }
         // Backend contract 20:40: no 同意记录 row. The MP shezhi list has none and /api/compliance/usage-records is not
         // served; the agreement on record is read through /api/compliance/consents/latest (registration, deregistration and checkout checks).
-        CYGroupedSectionCard {
+        ProfileSettingsMPCellList(rowMinHeight: ProfileSettingsMP.settingsRowMinHeight, rowGap: ProfileSettingsMP.settingsRowGap) {
             LabeledContent {
                 Text(verbatim: SettingsHomePage.marketText(RegionalLaunchConfiguration.storefrontMarket ?? session.operationalMarket))
                     .cyText(.body)
@@ -515,37 +533,41 @@ struct SettingsView: View {
             } label: {
                 Text("region.market").cyText(.body).foregroundStyle(CYDS.Tone.text)
             }
-            HStack {
-                Text("settings.language").cyText(.body).foregroundStyle(CYDS.Tone.text)
-                Spacer(minLength: 0)
-                Picker("settings.language", selection: language) {
-                    Text("language.system").tag(AppLanguage.system)
-                    Text(verbatim: "English").tag(AppLanguage.english)
-                    Text(verbatim: AppLanguage.simplifiedChinese.endonym).tag(AppLanguage.simplifiedChinese)
+            // vf 12-11: the notice is the row's cy-cell description line (MP .cell__desc), not a row of its own.
+            VStack(alignment: .leading, spacing: ProfileSettingsMP.space1) {
+                HStack {
+                    Text("settings.language").cyText(.body).foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: 0)
+                    Picker("settings.language", selection: language) {
+                        Text("language.system").tag(AppLanguage.system)
+                        Text(verbatim: "English").tag(AppLanguage.english)
+                        Text(verbatim: AppLanguage.simplifiedChinese.endonym).tag(AppLanguage.simplifiedChinese)
+                    }
+                    .pickerStyle(.menu)
+                    .tint(CYDS.Tone.text2)
                 }
-                .pickerStyle(.menu)
-                .tint(CYDS.Tone.text2)
+                .environment(\.settingsTileTint, SettingsTint.blue)
+                Text("settings.languageNotice")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text3)
             }
-            .environment(\.settingsTileTint, SettingsTint.blue)
-            Text("settings.languageNotice")
-                .cyText(.meta)
-                .foregroundStyle(CYDS.Tone.text2)
+            .padding(.vertical, ProfileSettingsMP.space2)
         }
-        CYGroupedSectionCard {
+        ProfileSettingsMPCellList(rowMinHeight: ProfileSettingsMP.settingsRowMinHeight, rowGap: ProfileSettingsMP.settingsRowGap) {
             SettingsSupportSafetyEntry().environment(\.settingsTileTint, SettingsTint.teal)
         }
         .buttonStyle(.plain)
         .tint(CYDS.Tone.text)
         // B-SZ-13 MP-first: MP shezhi.wxml has no 商家工具 row for players (only 成为商家, :19); merchants keep it.
         if PlayerLaunch.merchantCenterEnabled && session.account?.effectiveRole == "merchant" {
-            CYGroupedSectionCard { // Lane G
+            ProfileSettingsMPCellList(rowMinHeight: ProfileSettingsMP.settingsRowMinHeight, rowGap: ProfileSettingsMP.settingsRowGap) { // Lane G
                 NavigationLink {
                     BeGapMerchantHubView()
                 } label: {
                     HStack(spacing: CYDS.Space.x2) {
                         Label { Text("beGap.hub.title", tableName: "BeGapMerchant") } icon: { Image(systemName: "storefront") }
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                        ProfileSettingsMPChevron()
                     }
                     .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
                     .contentShape(Rectangle())
@@ -805,7 +827,7 @@ private struct SettingsSearchResults: View {
         HStack(spacing: CYDS.Space.x2) {
             label
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+            ProfileSettingsMPChevron()
         }
         .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
         .contentShape(Rectangle())
