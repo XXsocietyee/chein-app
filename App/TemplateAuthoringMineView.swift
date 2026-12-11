@@ -51,49 +51,70 @@ import SwiftUI
     }
     private var pageDomain: ThemeDomain { shelfOperationScope == "MERCHANT" ? .merchant : .player }
     var body: some View {
-        List {
-            if let embeddedHeader { Section { embeddedHeader } }
+        // vf 12-11: the MP myproject 模板 tab is one scroll page of `mp-card`s on the flat page colour (`.mp-list`: 8 rpx
+        // top, 32 rpx gutter, cards 24 rpx apart), not inset-grouped List sections.
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: VFTP.rpx(24)) {
+            if let embeddedHeader { embeddedHeader }
             // PLY-26-3: the title is the bar's inline title. X12: no 刷新 pill next to pull-to-refresh.
-            Section {
-                // PLY-26-2: the mini-program shelf search is gone. The page stays; the keyword field does not.
-                readStateCopy
-            }
+            // PLY-26-2: the mini-program shelf search is gone. The page stays; the keyword field does not.
+            readStateCopy
             // MP myproject template tab: 正在同步最新节点玩法… only while tplLoading && tplLoaded.
             // The rows stay in the list. A first load (no rows yet) stays the skeleton. A failure is not this line.
             if appliedKeyword == keyword, coordinator.canRead, readSnapshot, busy, !rows.isEmpty, readMessageKey == nil {
+                // MP `.mp-refreshing`: caption pill on `--cy-color-bg-elevated`, padding 8 / 24 rpx.
                 Text("templateOwnShelf.read.syncing")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    .padding(.vertical, VFTP.rpx(8)).padding(.horizontal, VFTP.rpx(24))
+                    .background(CYColor.bgElevated, in: Capsule())
+                    .frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityIdentifier("templateOwnShelf.read.syncing")
             }
             ForEach(appliedKeyword == keyword ? rows : []) { row in
-                Section {
+                VStack(alignment: .leading, spacing: 0) {
                     // pp10 (12-10): MP myproject 模板 tab card (subpackageA/pages/myproject/index.wxml, tplList): cover | head
                     // (节点玩法 · 广场状态 · 个人审核状态) / title; then 次引用 · 分钟 and the review notes; then the `mp-ops`
                     // row (提交广场 / 上下架 · 审核记录 · 删除). Tapping the card opens the detail (`tplTap`).
+                    // vf 12-11 (myproject/index.wxss): cover 176 rpx; head 40 rpx (gap 16 rpx): `.mp-type` pill caption
+                    // `--cy-text-body` on `--cy-bg-subtle` (0 12 rpx, 34 rpx line), market word caption tertiary, personal
+                    // word caption 600 coloured; title 16 rpx below, 36 rpx bold one line.
                     let state = rowStates[row.id] ?? .unknown
-                    let cardMain = HStack(alignment: .top, spacing: CYSpacing.md) {
-                        // PLY-26-4: MP card cover (imgUrl, else the title-initial fallback), now the card's left thumbnail.
+                    let cardMain = HStack(alignment: .top, spacing: VFTP.rpx(24)) {
+                        // PLY-26-4: MP card cover (imgUrl, else the MP route cover), the card's left thumbnail.
                         TemplateMineCover(title: row.title, imageURL: QuestifyCardArtwork.safeURL(row.imgUrl))
-                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(alignment: .center, spacing: VFTP.rpx(16)) {
                                 Text("pp10.templateMine.type")
+                                    .cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                                    .padding(.horizontal, VFTP.rpx(12))
+                                    .frame(minHeight: VFTP.rpx(34))
+                                    .background(CYColor.textPrimary.opacity(0.04), in: Capsule())
+                                    .fixedSize()
                                 Text(LocalizedStringKey(state.market.rawValue))
+                                    .cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .accessibilityIdentifier("templateShelfState.market.\(row.id)")
-                                Spacer(minLength: CYSpacing.xs)
                                 Text(LocalizedStringKey(state.personal.rawValue))
-                                    .foregroundStyle(CYStatusChip.systemStyle(for: templateMinePersonalTone(state.personal)))
+                                    .cyText(.caption, weight: .semibold)
+                                    .foregroundStyle(templateMinePersonalStyle(state.personal))
+                                    .fixedSize()
                                     .accessibilityIdentifier("templateShelfState.personal.\(row.id)")
                             }
-                            .font(.footnote).foregroundStyle(.secondary)
-                            Text(verbatim: row.title).font(.headline).foregroundStyle(.primary)
+                            .frame(minHeight: VFTP.rpx(40))
+                            Text(verbatim: row.title)
+                                .cyText(.sectionTitle, weight: .bold).foregroundStyle(CYColor.textPrimary)
+                                .lineLimit(1).truncationMode(.tail)
                                 .multilineTextAlignment(.leading)
+                                .padding(.top, VFTP.rpx(16))
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     // Mini-program 我的节点玩法 card: the card itself opens the detail.
                     if let id = MemberPlayTemplateID(rawValue: row.id), memberDetail != nil {
                         Button { selectedMember = id } label: { cardMain.contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
                         .accessibilityLabel(Text(verbatim: row.title))
                         .accessibilityValue(Text(LocalizedStringKey(state.market.rawValue)) + Text(verbatim: ", ") + Text(LocalizedStringKey(state.personal.rawValue)))
                         .accessibilityAddTraits(.isHeader) // G6-a11y: card titles are rotor headings between cards.
@@ -101,61 +122,89 @@ import SwiftUI
                     } else {
                         cardMain.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                     }
-                    // MP `mp-meta` / `mp-stats`: 次引用 · 分钟 and 个人审核：reason, then 广场：marketReason.
-                    TemplateOwnShelfCardSection(facts: cardFacts[row.id], state: state, rowID: row.id)
+                    // MP `mp-meta` / `mp-stats`: 次引用 · 分钟 and 个人审核：reason (caption tertiary, 12 rpx under the
+                    // head block), then 广场：marketReason (`.mp-stat` 24 rpx `--cy-text-body`, 16 rpx above).
+                    VStack(alignment: .leading, spacing: VFTP.rpx(8)) {
+                        TemplateOwnShelfCardSection(facts: cardFacts[row.id], state: state, rowID: row.id)
+                    }
+                    .cyText(.caption)
+                    .foregroundStyle(CYColor.textTertiary)
+                    .padding(.top, VFTP.rpx(12))
                     if let reason = state.marketReason {
-                        LabeledContent("templateShelfState.market.feedback") { Text(verbatim: reason).textSelection(.enabled) }
+                        Text("vfTP.templateMine.marketReason \(reason)")
+                            .cyText(.label, weight: .regular).foregroundStyle(CYColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                            .padding(.top, VFTP.rpx(16))
                             .accessibilityIdentifier("templateShelfState.feedback.\(row.id)")
                     }
                     // Native-only entries kept from the shelf (owner configuration, creator consent).
                     if let id = MemberPlayTemplateID(rawValue: row.id), ownerConfiguration != nil {
                         Button { selectedConfiguration = id } label: {
                             Label("templateOwnerConfig.open", systemImage: "slider.horizontal.3")
+                                .modifier(TemplateMineLinkRow())
                         }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("templateOwnerConfig.open.\(row.id)")
                     }
                     if let id = MemberPlayTemplateID(rawValue: row.id), creatorConsent != nil {
                         Button { selectedCreatorConsent = WorkshopCreatorConsentSelection(source: id) } label: {
                             Label(workshopCreatorLocalized("workshopCreator.open", locale: creatorLocale), systemImage: "person.badge.shield.checkmark")
+                                .modifier(TemplateMineLinkRow())
                         }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("workshopCreator.open.\(row.id)")
                     }
                     // PLY-26-1: the marketplace action comes from the mini-program marketView over the server's
                     // review and square columns, never from the personal publishStatus.
                     // pp10 (12-10): MP `mp-ops` — visible capsule actions under the card, right-aligned, 删除 last
                     // (no ⋯ menu). Market and delete still open their own review sheet before anything is sent.
+                    // vf 12-11: `.mp-main` 24 rpx bottom pad, then a 2 rpx `--cy-border-card` line over the ops row
+                    // (8 rpx vertical pad, 12 rpx gap); each `.mp-op` an outlined pill (88 rpx, caption, 0 24 rpx).
+                    Divider().overlay(CYDS.Tone.hairline).padding(.top, VFTP.rpx(24))
                     TemplateMineOpsRow {
                         if let market = TemplateOwnShelfMarketPlan(state).action {
-                            Button(LocalizedStringKey(market.labelKey)) {
+                            Button {
                                 prepare(row.id, market.shelfAction, marketStatusTarget: market.statusTarget)
-                            }.disabled(!coordinator.canSubmit || locked || busy || !coordinator.rows.contains(row)).accessibilityIdentifier("templateOwnShelf.market.\(row.id)")
+                            } label: { TemplateMineOpPill(title: LocalizedStringKey(market.labelKey)) }
+                            .disabled(!coordinator.canSubmit || locked || busy || !coordinator.rows.contains(row)).accessibilityIdentifier("templateOwnShelf.market.\(row.id)")
                                 .disabled(readSnapshot)
-                                .buttonStyle(.cy(.secondary, fullWidth: false))
+                                .buttonStyle(.plain)
                         }
                         // MP 审核记录 (`tplAudit`, audit-timeline.js templateTarget): personal review not approved → TEMPLATE.
                         // The 广场 (TEMPLATE_LIBRARY) record needs `marketTemplateId`, which the shelf projection does not expose.
                         if let audit = TemplateMineAudit(rowID: row.id, title: row.title, state: state) {
-                            Button { auditSelection = audit } label: { Text("modOwnedReport.receipt.reviewRecord") }
-                                .buttonStyle(.cy(.secondary, fullWidth: false))
+                            Button { auditSelection = audit } label: { TemplateMineOpPill(title: "modOwnedReport.receipt.reviewRecord") }
+                                .buttonStyle(.plain)
                                 .accessibilityLabel(Text("pp10.templateMine.auditLabel \(row.title)"))
                                 .accessibilityIdentifier("templateOwnShelf.audit.\(row.id)")
                         }
-                        Button(role: .destructive) { prepare(row.id, .remove) } label: { Text("myProject.op.delete") }
+                        Button(role: .destructive) { prepare(row.id, .remove) } label: { TemplateMineOpPill(title: "myProject.op.delete", danger: true) }
                             .disabled(!coordinator.canSubmit || locked || busy || !coordinator.rows.contains(row)).accessibilityIdentifier("templateAuthor.shelf.delete.\(row.id)")
                             .disabled(readSnapshot)
-                            .buttonStyle(.cy(.destructive, fullWidth: false))
+                            .buttonStyle(.plain)
                             .accessibilityLabel(Text("pp10.templateMine.deleteLabel \(row.title)"))
                     }
+                    .padding(.vertical, VFTP.rpx(8))
                 }
-                .listRowSeparator(.hidden)
+                // MP `.mp-card`: `--cy-bg-card` (`--cy-color-bg-surface`), radius `--cy-radius-xl` 40 rpx, padding 32 rpx
+                // with 0 at the bottom (the ops row closes the card).
+                .padding(.top, VFTP.rpx(32))
+                .padding(.horizontal, VFTP.rpx(32))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous))
             }
             if hasMore, appliedKeyword == keyword { loadMoreCopy }
             if appliedKeyword == keyword, let readMessageKey, !Self.replacesReadKey(readMessageKey) {
                 Text(LocalizedStringKey(readMessageKey)).accessibilityIdentifier("templateAuthor.shelf.readStatus")
             }
             if appliedKeyword == keyword, let messageKey { Text(LocalizedStringKey(messageKey)).accessibilityIdentifier("templateAuthor.shelf.status") }
+            }
+            .padding(.horizontal, VFTP.rpx(32))
+            .padding(.top, VFTP.rpx(8))
+            .padding(.bottom, VFTP.rpx(32))
         // PLY-26-5: MP `mytemplate` uses theme-merchant for the merchant scope, theme-dark otherwise.
-        }.listStyle(.insetGrouped).modifier(TemplateMineLiquidSurface(domain: pageDomain)).themeDomain(pageDomain)
+        }.modifier(TemplateMineLiquidSurface(domain: pageDomain)).themeDomain(pageDomain)
             .modifier(TemplateMineChrome(embedded: embeddedHeader != nil, domain: pageDomain))
             .refreshable { await refresh() }
             // Stable typed destination survives invalidation of its source list on push.
@@ -297,7 +346,7 @@ import SwiftUI
             // MP myproject.wxml:110 cy-empty no-permission has a title and no sub; pull to refresh stays.
             TemplateOwnShelfReadCopy(title: "templateOwnShelf.read.denied", systemImage: "lock")
         } else if appliedKeyword == keyword, busy, rows.isEmpty, readMessageKey == nil {
-            CYSkeleton(variant: .row, label: "templateOwnShelf.read.loading").accessibilityIdentifier("templateOwnShelf.read.loading").listRowBackground(Color.clear)
+            CYSkeleton(variant: .card, label: "templateOwnShelf.read.loading").accessibilityIdentifier("templateOwnShelf.read.loading").listRowBackground(Color.clear)
         } else if appliedKeyword == keyword, readMessageKey == "templateAuthor.listUnavailable", rows.isEmpty {
             TemplateOwnShelfReadCopy(title: "templateOwnShelf.read.failed", action: "templateOwnShelf.read.retry", identifier: "templateOwnShelf.read.retry", systemImage: "exclamationmark.triangle") { Task { await refresh() } }
         } else if appliedKeyword == keyword, readMessageKey == "templateAuthor.shelf.empty" {
@@ -440,27 +489,68 @@ private struct TemplateOwnShelfEmptyState: View {
     }
 }
 
-/// PLY-26-4 / pp10 (12-10): MP `mp-cover` — the card's left thumbnail: a fill with the first character of the title,
-/// the https cover on top when it loads. 次引用 moved to the card facts (`mp-meta`).
+/// PLY-26-4 / pp10 (12-10): MP `mp-cover` — the card's left thumbnail. 次引用 moved to the card facts (`mp-meta`).
+/// vf 12-11: 176 rpx square, radius `--cy-radius-md` (24 rpx) on `--cy-bg-card-2`; no cover → the MP default
+/// `/images/route_city_cover.png` (myproject/index.wxml `item.imgUrl || …`), the https cover on top when it loads.
 private struct TemplateMineCover: View {
     let title: String
     let imageURL: URL?
     var body: some View {
         ZStack {
-            Color(.secondarySystemFill)
-                .overlay {
-                    Text(verbatim: title.first.map(String.init) ?? appLocalized("templateAuthor.mine.coverInitial", locale: Locale.current))
-                        .font(.title2.bold()).foregroundStyle(.secondary)
-                }
+            CYColor.bgSurfaceSubtle
             if let imageURL {
                 CYAsyncImage(url: imageURL) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() } else { Color.clear }
+                    if let image = phase.image { image.resizable().scaledToFill() }
+                    else { MPAsset.BannerCover.routeCityCover.resizable().scaledToFill() }
                 }
+            } else {
+                MPAsset.BannerCover.routeCityCover.resizable().scaledToFill()
             }
         }
-        .frame(width: 72, height: 72)
-        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .frame(width: VFTP.rpx(176), height: VFTP.rpx(176))
+        .clipShape(RoundedRectangle(cornerRadius: VFTP.rpx(24), style: .continuous))
         .accessibilityHidden(true)
+    }
+}
+
+/// vf 12-11: MP `.mp-op` — an outlined pill, min-height `--cy-btn-h` (88 rpx), caption, padding 0 24 rpx, 1 rpx
+/// `--cy-border-line`; `.mp-op-toggle` in `--cy-text-body`, `.mp-op-del` in `--cy-danger` on a `--cy-danger-soft` rim.
+private struct TemplateMineOpPill: View {
+    let title: LocalizedStringKey
+    var danger = false
+    @Environment(\.isEnabled) private var isEnabled
+    var body: some View {
+        Text(title)
+            .cyText(.caption)
+            .foregroundStyle(danger ? CYColor.dangerText : CYColor.textSecondary)
+            .padding(.horizontal, VFTP.rpx(24))
+            .frame(minHeight: VFTP.rpx(88))
+            .overlay {
+                Capsule().strokeBorder(danger ? CYColor.dangerSoft : CYColor.borderStrong, lineWidth: max(VFTP.rpx(1), 0.5))
+            }
+            .contentShape(Capsule())
+            .opacity(isEnabled ? 1 : 0.4)
+    }
+}
+
+/// Native-only card links (owner configuration, creator consent): `.mp-stat` type (24 rpx `--cy-text-body`), 44 pt row.
+private struct TemplateMineLinkRow: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .cyText(.label, weight: .regular)
+            .foregroundStyle(CYColor.textSecondary)
+            .frame(maxWidth: .infinity, minHeight: VFTP.rpx(88), alignment: .leading)
+            .contentShape(Rectangle())
+    }
+}
+
+/// vf 12-11: the personal review word's style — `--cy-text-secondary` (tertiary grey) for neutral, MP `--cy-gold`
+/// (`--cy-color-rare`) for in review, else the status colour.
+private func templateMinePersonalStyle(_ personal: TemplateOwnShelfStateProjection.Personal) -> AnyShapeStyle {
+    switch templateMinePersonalTone(personal) {
+    case .neutral: return AnyShapeStyle(CYColor.textTertiary)
+    case .warning: return CYStatusChip.systemStyle(for: .rare)
+    case let other: return CYStatusChip.systemStyle(for: other)
     }
 }
 
@@ -491,22 +581,22 @@ private struct TemplateMineOpsRow<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: CYSpacing.sm) {
+            HStack(spacing: VFTP.rpx(12)) {
                 Spacer(minLength: 0)
                 content
             }
-            VStack(alignment: .trailing, spacing: CYSpacing.sm) { content }
+            VStack(alignment: .trailing, spacing: VFTP.rpx(12)) { content }
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 }
 
-/// Liquid Dark surface for the player shelf: rows sit on the black canvas with its one glow; the merchant shelf keeps
-/// its light page.
+/// Player shelf: cards on the page canvas (MP `--cy-bg-page`); the merchant shelf keeps its light grouped page.
 private struct TemplateMineLiquidSurface: ViewModifier {
     let domain: ThemeDomain
     @ViewBuilder func body(content: Content) -> some View {
-        if domain == .player { content.scrollContentBackground(.hidden).cyLiquidCanvas() } else { content }
+        if domain == .player { content.scrollContentBackground(.hidden).cyLiquidCanvas() }
+        else { content.background(CYDS.Tone.bg.ignoresSafeArea()) }
     }
 }
 

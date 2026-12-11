@@ -606,7 +606,7 @@ struct DiscoveryTemplateBrowserView: View {
         .accessibilityHidden(true)
     }
 
-    /// MP `lc__type--city` / `--free` and `tb--city` / `--free`: the type hue (violet / mint in the prototype; the
+    /// MP `lc__type--city` / `--free` and `tb--city` / `--free`: the type hue (lilac / mint in the prototype; the
     /// closest status hues here, info for 城市定向 and success for 自由探索).
     private func topicTint(_ item: DiscoveryTopicTemplate) -> Color {
         TemplateShelfCardCopy.topicIsCity(item.productType) ? CYColor.infoText : CYColor.successText
@@ -1240,9 +1240,10 @@ private struct DiscoveryTemplateShelfTitle: ViewModifier {
     }
 }
 
-/// `全部分类` sheet from the template shelf (MP shelf `cy-sheet` 全部分类): one grouped card per tag group, the
-/// chosen tag checked. A layered sheet with the grabber; drag down or pick a tag to close. Tags with no matches are
-/// already omitted.
+/// `全部分类` sheet from the template shelf (MP shelf `cy-sheet` 全部分类, `.at`): per group a 22rpx 600 header in the
+/// secondary text, then that group's tags as the same wrapping chips (16rpx between lines, 12rpx between chips) on
+/// the raised fill, the chosen one inverted. A layered sheet with the grabber; drag down or pick a tag to close. Tags
+/// with no matches are already omitted.
 @MainActor private struct DiscoveryShelfCategorySheet: View {
     let groups: [DiscoveryShelfTagGroup]
     let selected: String?
@@ -1253,117 +1254,173 @@ private struct DiscoveryTemplateShelfTitle: ViewModifier {
         let allCategories = appLocalized("homeFeed.allCategories", locale: locale)
         return NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: CYDS.Space.x6) {
-                    CYGroupedCard {
-                        row(appLocalized("homeFeed.chip.all", locale: locale), isSelected: selected == nil, hint: allCategories) { choose(nil) }
+                VStack(alignment: .leading, spacing: 0) {
+                    DiscoveryShelfTagFlow(spacing: VFTP.rpx(12), lineSpacing: VFTP.rpx(16)) {
+                        DiscoveryShelfTagChip(title: appLocalized("homeFeed.chip.all", locale: locale), prop: nil,
+                                              isSelected: selected == nil, onSheet: true) { choose(nil) }
+                            .accessibilityHint(Text(verbatim: allCategories))
                             .accessibilityIdentifier("discovery.allCategories.all")
                     }
+                    .padding(.top, VFTP.rpx(20))
                     ForEach(groups) { group in
-                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        VStack(alignment: .leading, spacing: 0) {
                             Text(verbatim: locale.pick(group.zh, group.en))
-                                .cyText(.meta, weight: .semibold)
+                                .cyText(.caption, weight: .semibold)
                                 .foregroundStyle(CYDS.Tone.text2)
-                                .padding(.horizontal, CYDS.Space.x4)
+                                .padding(.bottom, VFTP.rpx(16))
                                 .accessibilityAddTraits(.isHeader)
-                            CYGroupedCard {
+                            DiscoveryShelfTagFlow(spacing: VFTP.rpx(12), lineSpacing: VFTP.rpx(16)) {
                                 ForEach(group.tags) { tag in
-                                    row(locale.pick(tag.zh, tag.en), isSelected: selected == tag.key, hint: locale.pick(group.zh, group.en)) { choose(tag.key) }
+                                    DiscoveryShelfTagChip(title: locale.pick(tag.zh, tag.en),
+                                                          prop: DiscoveryTemplateBrowserView.tagProp(tag.key),
+                                                          isSelected: selected == tag.key, onSheet: true) { choose(tag.key) }
+                                        .accessibilityHint(Text(verbatim: locale.pick(group.zh, group.en)))
                                         .accessibilityIdentifier("discovery.allCategories.\(tag.key)")
                                 }
                             }
                         }
+                        .padding(.top, VFTP.rpx(20))
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.vertical, CYDS.Space.x4)
+                .padding(.top, VFTP.rpx(8))
+                .padding(.bottom, VFTP.rpx(24))
             }
             .cyLiquidCanvas()
             .navigationTitle(Text(verbatim: allCategories))
             .navigationBarTitleDisplayMode(.inline)
         }
     }
+}
 
-    /// Grouped-card choice row (no dividers): the chosen value carries a checkmark; press = inset highlight.
-    private func row(_ title: String, isSelected: Bool, hint: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: CYDS.Space.x3) {
-                Text(verbatim: title)
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(CYDS.Tone.text)
+/// MP shelf `.tg`: a 60rpx chip (radius 30rpx, 26rpx sides) in 26rpx 500 text at .92 on the white .08 fill, its 52rpx 3D
+/// prop overhanging 8rpx above and below with 36rpx before the word; chosen = inverted (white fill, near-black 600
+/// text). `muted` is 全部分类 (white .55). On the 全部分类 sheet (`.at .tg`) the idle fill is the raised card colour.
+@MainActor private struct DiscoveryShelfTagChip: View {
+    let title: String
+    let prop: Image?
+    let isSelected: Bool
+    var muted: Bool = false
+    var onSheet: Bool = false
+    let action: () -> Void
+
+    var body: some View {
+        let idleFill = onSheet ? CYDS.Tone.raised : DiscoveryTemplateBrowserView.shelfFill
+        let idleText = muted ? DiscoveryTemplateBrowserView.shelfFg2 : CYDS.Tone.text
+        return Button(action: action) {
+            HStack(spacing: VFTP.rpx(36)) {
+                if let prop {
+                    prop.resizable().scaledToFit()
+                        .frame(width: VFTP.rpx(52), height: VFTP.rpx(52))
+                        .padding(.vertical, -VFTP.rpx(8))
                         .accessibilityHidden(true)
                 }
+                Text(verbatim: title)
+                    .cyText(.label, weight: isSelected ? .semibold : .medium)
+                    .foregroundStyle(isSelected ? CYDS.Tone.onAccent : idleText)
+                    .opacity(isSelected || onSheet ? 1 : 0.92)
             }
-            .padding(.horizontal, CYDS.Space.x4)
-            .frame(minHeight: CYDS.Size.touch + CYDS.Space.x3)
+            .padding(.leading, VFTP.rpx(prop == nil ? 26 : 10))
+            .padding(.trailing, VFTP.rpx(26))
+            .frame(minHeight: VFTP.rpx(60))
+            .background(isSelected ? CYDS.Tone.accent : idleFill, in: RoundedRectangle(cornerRadius: VFTP.rpx(30), style: .continuous))
+            .frame(minHeight: CYDS.Size.touch)
             .contentShape(Rectangle())
         }
         .buttonStyle(.cyPressable)
         .accessibilityLabel(Text(verbatim: title))
-        .accessibilityHint(Text(verbatim: hint))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
+/// Wrapping row for the 全部分类 sheet's chips (MP `.at__tags`: flex-wrap, `gap: 16rpx 12rpx`).
+private struct DiscoveryShelfTagFlow: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
 
-/// Apple Games iOS 26 featured carousel card: 1:1 large square card with `CYDS.Radius.sheet` corners,
-/// 6-layer `CYProgressiveCardBlur`, top-left glass mode pill, and bold `.cyText(.pageTitle)` caption.
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, maxX: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
+            if x > 0 && x + size.width > width {
+                x = 0
+                y += row + lineSpacing
+                row = 0
+            }
+            x += size.width + spacing
+            row = max(row, size.height)
+            maxX = max(maxX, x - spacing)
+        }
+        return CGSize(width: maxX, height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += row + lineSpacing
+                row = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            row = max(row, size.height)
+        }
+    }
+}
+
+
+/// MP shelf `.lc` featured topic card: landscape 622×368rpx, radius 40rpx, the cover full bleed; the caption sits on
+/// the bottom scrim (padding 88rpx 28rpx 24rpx): type word 22rpx 600 in its hue, name 36rpx 700 white, meta 24rpx
+/// white .75. The card grows taller rather than clipping at large text sizes.
 private struct DiscoveryShelfFeatureTile: View {
     let art: Image?
     let fallbackArt: Image
     let imageSource: String?
     let title: Text
     var meta: String?
-    /// MP `lc__type`: the topic type pill (`自由探索` / `城市定向`).
+    /// MP `lc__type`: the topic type word (`自由探索` / `城市定向`).
     var eyebrow: String? = nil
+    /// MP `lc__type--city` / `--free` hue.
+    var eyebrowTint: Color = CYDS.Tone.onMedia
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous)
         let photo = DiscoveryShelfHeaderImage(art: art, fallbackArt: fallbackArt, imageSource: imageSource)
-        Color.clear
-            .aspectRatio(1, contentMode: .fit)
-            .overlay {
-                photo.aspectRatio(1, contentMode: .fill)
+        VStack(alignment: .leading, spacing: VFTP.rpx(4)) {
+            Spacer(minLength: 0)
+            if let eyebrow, !eyebrow.isEmpty {
+                Text(verbatim: eyebrow)
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(eyebrowTint)
             }
-            .overlay {
-                CYProgressiveCardBlur(start: 0.44, scrimOpacity: 0.64) { photo }
+            title
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.onMedia)
+                .lineLimit(2)
+            if let meta, !meta.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text(verbatim: meta)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.onMedia.opacity(0.75))
+                    .lineLimit(2)
             }
-            .overlay(alignment: .topLeading) {
-                if let eyebrow, !eyebrow.isEmpty {
-                    Text(verbatim: eyebrow)
-                        .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .padding(.horizontal, CYDS.Space.x3)
-                        .padding(.vertical, CYDS.Space.x1 + 2)
-                        .cyGlass(in: Capsule())
-                        .padding(CYDS.Space.x4)
-                }
-            }
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    title
-                        .cyText(.pageTitle)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .lineLimit(2)
-                    if let meta, !meta.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text(verbatim: meta)
-                            .cyText(.meta)
-                            .foregroundStyle(CYDS.Tone.text.opacity(0.84))
-                            .lineLimit(2)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(CYDS.Space.x4)
-            }
-            .clipped()
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(CYDS.Tone.text.opacity(0.12), lineWidth: CYDS.Size.hairline))
-            .contentShape(shape)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, VFTP.rpx(28))
+        .padding(.top, VFTP.rpx(88))
+        .padding(.bottom, VFTP.rpx(24))
+        .frame(width: VFTP.rpx(622), alignment: .bottomLeading)
+        .frame(minHeight: VFTP.rpx(368), alignment: .bottomLeading)
+        .background {
+            photo
+                .overlay { CYProgressiveCardBlur(start: 0.44, scrimOpacity: 0.78, darkScrim: true) { photo } }
+        }
+        .background(CYDS.Tone.card)
+        .clipShape(shape)
+        .contentShape(shape)
     }
 }
 
@@ -1456,71 +1513,81 @@ private struct DiscoveryShelfHeaderImage: View {
     }
 }
 
-/// MP shelf `.ap` featured game card: Apple Games 1:1 large square card with 6-layer `CYProgressiveCardBlur`,
-/// top-left glass group pill, bottom-left prop + `.cyText(.pageTitle)` title + short line + glass 使用 cue.
+/// MP shelf `.ap` featured game card (636rpx wide): the group eyebrow 24rpx 600 in the group hue, the two-line 40rpx
+/// blurb (lead sentence in white, the rest white .55), then the 408rpx cover card (radius 32rpx) with the bottom
+/// progressive blur and the `.ap__bar` (124rpx: 80rpx prop, name 28rpx 600, short 24rpx white .75, 使用 pill
+/// 56rpx 28rpx 700 in link blue on a near-white fill).
 private struct DiscoveryShelfFeaturedGameTile: View {
     let item: DiscoveryPlayTemplate
     let fallbackArt: Image
     @Environment(\.locale) private var locale
-    @ScaledMetric(relativeTo: .body) private var propSide: CGFloat = 34
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: VFTP.rpx(32), style: .continuous)
         let photo = DiscoveryShelfHeaderImage(art: TemplateShelfArt.gameCover(item.title), fallbackArt: fallbackArt, imageSource: item.imgUrl)
-        Color.clear
-            .aspectRatio(1, contentMode: .fit)
-            .overlay {
-                photo.aspectRatio(1, contentMode: .fill)
+        let group = TemplateShelfCardCopy.group(item.title)
+        VStack(alignment: .leading, spacing: 0) {
+            if let group {
+                Text(verbatim: locale.pick(group.name.zh, group.name.en))
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(Self.groupTint(group))
             }
-            .overlay {
-                CYProgressiveCardBlur(start: 0.44, scrimOpacity: 0.64) { photo }
+            if let blurb = TemplateShelfCardCopy.featuredBlurb(item.title) {
+                (Text(verbatim: locale.pick(blurb.lead.zh, blurb.lead.en)).foregroundStyle(CYDS.Tone.text)
+                 + Text(verbatim: locale.pick(blurb.rest.zh, blurb.rest.en)).foregroundStyle(DiscoveryTemplateBrowserView.shelfFg2))
+                    .cyText(.sectionTitle, weight: .regular)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2, reservesSpace: true)
+                    .padding(.top, VFTP.rpx(4))
             }
-            .overlay(alignment: .topLeading) {
-                if let group = TemplateShelfCardCopy.group(item.title) {
-                    Text(verbatim: locale.pick(group.name.zh, group.name.en))
-                        .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .padding(.horizontal, CYDS.Space.x3)
-                        .padding(.vertical, CYDS.Space.x1 + 2)
-                        .cyGlass(in: Capsule())
-                        .padding(CYDS.Space.x4)
-                }
-            }
-            .overlay(alignment: .bottomLeading) {
-                HStack(alignment: .bottom, spacing: CYDS.Space.x2) {
-                    if let prop = TemplateShelfArt.gameProp(item.title) {
-                        prop.resizable().scaledToFit()
-                            .frame(width: min(propSide, 48), height: min(propSide, 48))
-                            .accessibilityHidden(true)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        DiscoveryTitle(text: item.title, fallback: "discovery.untitledPlay")
-                            .cyText(.pageTitle)
-                            .foregroundStyle(CYDS.Tone.text)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                        if let short = TemplateShelfCardCopy.short(item.title) {
-                            Text(verbatim: locale.pick(short.zh, short.en))
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text.opacity(0.84))
-                                .lineLimit(1)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    Text("discovery.shelf.use")
-                        .cyText(.label, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .padding(.horizontal, CYDS.Space.x3)
-                        .padding(.vertical, CYDS.Space.x1)
-                        .cyGlass(in: Capsule())
+            HStack(alignment: .center, spacing: VFTP.rpx(20)) {
+                if let prop = TemplateShelfArt.gameProp(item.title) {
+                    prop.resizable().scaledToFit()
+                        .frame(width: VFTP.rpx(80), height: VFTP.rpx(80))
                         .accessibilityHidden(true)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(CYDS.Space.x4)
+                VStack(alignment: .leading, spacing: VFTP.rpx(2)) {
+                    DiscoveryTitle(text: item.title, fallback: "discovery.untitledPlay")
+                        .cyText(.bodyCompact, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.onMedia)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    if let short = TemplateShelfCardCopy.short(item.title) {
+                        Text(verbatim: locale.pick(short.zh, short.en))
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.onMedia.opacity(0.75))
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    }
+                }
+                Spacer(minLength: 0)
+                Text("discovery.shelf.use")
+                    .cyText(.bodyCompact, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.link)
+                    .padding(.horizontal, VFTP.rpx(36))
+                    .frame(minHeight: VFTP.rpx(56))
+                    .background(CYDS.Tone.onMedia.opacity(0.92), in: Capsule())
+                    .accessibilityHidden(true)
             }
-            .clipped()
+            .padding(.horizontal, VFTP.rpx(24))
+            .frame(minHeight: VFTP.rpx(124))
+            .frame(maxWidth: .infinity, minHeight: VFTP.rpx(408), alignment: .bottomLeading)
+            .background {
+                photo
+                    .overlay { CYProgressiveCardBlur(start: 0.54, scrimOpacity: 0.7, darkScrim: true) { photo } }
+            }
+            .background(CYDS.Tone.card)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(CYDS.Tone.text.opacity(0.12), lineWidth: CYDS.Size.hairline))
             .contentShape(shape)
+            .padding(.top, VFTP.rpx(20))
+        }
+        .frame(width: VFTP.rpx(636), alignment: .leading)
+    }
+
+    /// MP art.js GROUPS colour: 到店互动 orange, 小队协作 blue, 城市探索 green (the system status hues).
+    private static func groupTint(_ group: TemplateShelfCardCopy.Group) -> Color {
+        switch group {
+        case .shop: return CYDS.Tone.warning
+        case .team: return CYDS.Tone.info
+        case .city: return CYDS.Tone.success
+        }
     }
 }

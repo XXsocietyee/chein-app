@@ -263,15 +263,19 @@ extension EnvironmentValues {
         }
         if let address = project.addressName {
             // R7-PC-D1-6 (MP myproject/index.wxml:47 `onAddressTap`): the address opens Maps.
+            // vf 12-11: MP `.mp-addr` — caption in `--cy-text-secondary` (tertiary grey), one line, 8 rpx under the
+            // title, no pin glyph. The hit area reaches past the line so it stays tappable without growing the card.
             Button {
                 MyProjectAddressLink.open(address: address, name: project.title,
                                           latitude: project.latitude, longitude: project.longitude, openURL: openURL)
             } label: {
-                Label { Text(verbatim: address) } icon: { Image(systemName: "mappin.and.ellipse") }
-                    .cyText(.meta).foregroundStyle(.secondary)
-                    .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
-                    .contentShape(Rectangle())
+                Text(verbatim: address)
+                    .cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                    .lineLimit(1).truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle().inset(by: -VFTP.rpx(16)))
             }
+            .padding(.top, VFTP.rpx(8))
             .buttonStyle(.plain)
             .accessibilityLabel(Text("myProject.address.open \(address)"))
             .accessibilityIdentifier("myProject.address.\(project.id)")
@@ -287,12 +291,15 @@ extension EnvironmentValues {
     @Environment(\.myProjectMerchantScopeAccess) private var merchantScopeAccess
     var body: some View {
         let card = MyProjectListPresentation.card(project, merchantScopeAccess: merchantScopeAccess)
-        HStack(alignment: .center, spacing: CYSpacing.xs) {
+        // vf 12-11 (myproject/index.wxss `.mp-head`): gap 16 rpx; `.mp-dot` 14 rpx `--cy-danger`; `.mp-when` caption in
+        // `--cy-text-tertiary`, one line (`ep1`).
+        HStack(alignment: .center, spacing: VFTP.rpx(16)) {
             if card.pending {
-                Circle().fill(CYColor.dangerText).frame(width: 6, height: 6).accessibilityHidden(true)
+                Circle().fill(CYColor.dangerText).frame(width: VFTP.rpx(14), height: VFTP.rpx(14)).accessibilityHidden(true)
             }
             if let when = MyProjectListPresentation.whenText(start: project.startTime, end: project.endTime, chinese: chinese) {
-                Text(verbatim: when).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                Text(verbatim: when).cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                    .lineLimit(1).truncationMode(.tail)
             }
         }
     }
@@ -301,7 +308,11 @@ extension EnvironmentValues {
 /// Long-press list management. Every mutation stays disabled: toggle/cancel/delete have no reviewed
 /// endpoint allowlist entry yet, so the menu only explains which actions the mini-program offers here.
 /// PC-D-1-4: the row's operations are also on a visible 「···」 (MP PG-084); a context menu must not be the only
-/// entry. Shown only when the menu would offer something.
+/// entry. Shown only when the sheet would offer something.
+/// vf 12-11: the ··· opens the MP ops sheet (`cy-sheet inset` + Threads `tm` groups, myproject/index.wxml:122-136)
+/// instead of an anchored menu: rows in MP order 编辑 · 收到的申请 · 上下架 · 取消 · 审核记录 · 另存为模板, then 删除 alone
+/// in a red group. A picked row closes the sheet first and runs when it has gone, so the audit sheet / confirm it
+/// opens never stacks on it. The glyph is MP `···`: body 28 rpx bold in `--cy-text-secondary`, 88 rpx hit box.
 @MainActor struct MyProjectRowMoreButton: View {
     let project: CreatorContentProject
     @Environment(\.myProjectMerchantScopeAccess) private var merchantScopeAccess
@@ -310,25 +321,160 @@ extension EnvironmentValues {
     @Environment(\.myProjectReceivedApplies) private var receivedApplies
     @Environment(\.myProjectActivityEdit) private var activityEdit
     @Environment(\.myProjectCardOps) private var cardOps
-    private var hasItems: Bool {
-        if !cardOps.isEmpty { return true }
-        if activityEdit != nil, MyProjectActivityEditRule.applies(project, merchantScopeAccess: merchantScopeAccess) { return true }
-        if receivedApplies != nil, MyProjectReceivedAppliesRule.applies(project) { return true }
+    @State private var showsOps = false
+    @State private var pendingAction: (() -> Void)?
+
+    /// The same rows `MyProjectRowOperationsMenu` offers, in the MP ops-sheet order.
+    private var items: [MyProjectOpsSheetItem] {
+        var rows: [MyProjectOpsSheetItem] = []
         let card = MyProjectListPresentation.card(project, merchantScopeAccess: merchantScopeAccess)
-        if topicCancel != nil, MyProjectBiz(rawValue: project.bizType) == .topic, card.operations.contains(.cancel) { return true }
-        return mutation != nil && MyProjectBiz(rawValue: project.bizType) != nil && !card.operations.isEmpty
+        let biz = MyProjectBiz(rawValue: project.bizType)
+        if let activityEdit, MyProjectActivityEditRule.applies(project, merchantScopeAccess: merchantScopeAccess) {
+            rows.append(.init(id: "myProject.op.editActivity.\(project.id)", label: Text("myProject.op.edit"),
+                              systemImage: "square.and.pencil", action: { activityEdit(project) }))
+        }
+        if let receivedApplies, MyProjectReceivedAppliesRule.applies(project) {
+            rows.append(.init(id: "myProject.op.received.\(project.id)", label: Text("myProject.op.viewApplies"),
+                              systemImage: "list.bullet", action: receivedApplies))
+        }
+        if let mutation, let biz, card.operations.contains(.toggle) {
+            let online = card.online
+            let sourceID = project.sourceID
+            rows.append(.init(id: "myProject.op.toggle.\(project.id)", label: Text(LocalizedStringKey(card.toggleKey)),
+                              systemImage: "flag", action: {
+                                  _ = Task { await mutation.begin(.toggleOnline(biz: biz, id: sourceID, currentlyOnline: online)) }
+                              }))
+        }
+        if card.operations.contains(.cancel) {
+            // MP: 取消主题并退款 for a topic (publisher cancel flow, reads cancel_preview first), 取消活动 for an activity.
+            if let topicCancel, biz == .topic {
+                let sourceID = project.sourceID
+                rows.append(.init(id: "myProject.op.cancelTopic.\(project.id)", label: Text("vfTP.myProject.op.cancelTopic"),
+                                  systemImage: "xmark", action: { topicCancel(sourceID) }))
+            } else if let mutation, biz == .activity {
+                let sourceID = project.sourceID
+                let title = project.title
+                rows.append(.init(id: "myProject.op.cancel.\(project.id)", label: Text("vfTP.myProject.op.cancelActivity"),
+                                  systemImage: "xmark", action: {
+                                      _ = Task { await mutation.beginActivityCancel(id: sourceID, title: title) }
+                                  }))
+            }
+        }
+        if let openAudit = cardOps.openAudit {
+            rows.append(.init(id: "myProject.audit.\(project.id)", label: Text("audit.entry", tableName: "PlayCreatorTail"),
+                              systemImage: "info.circle", action: openAudit))
+        }
+        if let saveAsTemplate = cardOps.saveAsTemplate {
+            rows.append(.init(id: "template.saveAs.\(project.sourceID)", label: Text("pqPublish.myProject.saveAs"),
+                              systemImage: "doc.on.doc", action: saveAsTemplate))
+        }
+        if let mutation, let biz, card.operations.contains(.delete) {
+            let sourceID = project.sourceID
+            rows.append(.init(id: "myProject.op.delete.\(project.id)", label: Text("myProject.op.delete"),
+                              systemImage: "trash", isDanger: true, action: {
+                                  _ = Task { await mutation.begin(.delete(biz: biz, id: sourceID)) }
+                              }))
+        }
+        return rows
     }
+
     var body: some View {
-        if hasItems {
-            Menu { MyProjectRowOperationsMenu(project: project) } label: {
+        let rows = items
+        if !rows.isEmpty {
+            Button { showsOps = true } label: {
                 Image(systemName: "ellipsis")
-                    .cyText(.cardTitle)
-                    .foregroundStyle(CYColor.textSecondary)
-                    .frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
+                    .cyText(.body, weight: .bold)
+                    .foregroundStyle(CYColor.textTertiary)
+                    .frame(width: VFTP.rpx(88), height: VFTP.rpx(88))
                     .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel(Text("更多"))
             .accessibilityIdentifier("myProject.more.\(project.id)")
+            .cyLayeredSheet(isPresented: $showsOps, detents: [.height(MyProjectOpsSheet.height(for: rows))],
+                            onDismiss: runPendingAction) {
+                MyProjectOpsSheet(items: rows) { item in
+                    pendingAction = item.action
+                    showsOps = false
+                }
+            }
+        }
+    }
+
+    private func runPendingAction() {
+        let action = pendingAction
+        pendingAction = nil
+        action?()
+    }
+}
+
+/// One `.tm-row` of the MP ops sheet: label left, icon right, no description.
+struct MyProjectOpsSheetItem: Identifiable {
+    /// Also the row's accessibility identifier (the same ids the long-press menu uses).
+    let id: String
+    let label: Text
+    let systemImage: String
+    var isDanger = false
+    let action: () -> Void
+}
+
+/// MP `style/threads-menu.wxss` inside `cy-sheet inset`: `.tm` padding 8 / 16 rpx, groups 24 rpx apart on
+/// `--cy-color-bg-surface-subtle` with radius `--cy-radius-xl` (40 rpx); rows 112 rpx, padding 0 32 rpx, 1 rpx
+/// `--cy-color-border-subtle` between rows, label body 28 rpx 500 in `--cy-color-text-primary`, 40 rpx icon on the right;
+/// the destructive row sits alone in the last group in `--cy-color-status-danger`. Panel side padding 32 rpx.
+@MainActor struct MyProjectOpsSheet: View {
+    let items: [MyProjectOpsSheetItem]
+    let pick: (MyProjectOpsSheetItem) -> Void
+
+    /// Sheet height for these rows: grabber area, `.tm` padding, rows, group gap, panel bottom pad and home indicator.
+    static func height(for items: [MyProjectOpsSheetItem]) -> CGFloat {
+        let plain = CGFloat(items.filter { !$0.isDanger }.count)
+        let danger = CGFloat(items.filter(\.isDanger).count)
+        let groupGap = plain > 0 && danger > 0 ? VFTP.rpx(24) : 0
+        return VFTP.rpx(56) + VFTP.rpx(8) + (plain + danger) * VFTP.rpx(112) + groupGap + VFTP.rpx(16) + VFTP.rpx(32) + VFTP.rpx(68)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: VFTP.rpx(24)) {
+                group(items.filter { !$0.isDanger })
+                group(items.filter(\.isDanger))
+            }
+            .padding(.top, VFTP.rpx(8))
+            .padding(.bottom, VFTP.rpx(16))
+            .padding(.horizontal, VFTP.rpx(32))
+            .padding(.top, VFTP.rpx(56)) // clear of the sheet's grabber (MP `.sh__grip` area)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    @ViewBuilder private func group(_ rows: [MyProjectOpsSheetItem]) -> some View {
+        if !rows.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                    Button { pick(item) } label: {
+                        HStack(spacing: VFTP.rpx(24)) {
+                            item.label
+                                .cyText(.body, weight: .medium)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Image(systemName: item.systemImage)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: VFTP.rpx(40), height: VFTP.rpx(40))
+                                .accessibilityHidden(true)
+                        }
+                        .foregroundStyle(item.isDanger ? CYColor.dangerText : CYColor.textPrimary)
+                        .padding(.horizontal, VFTP.rpx(32))
+                        .frame(maxWidth: .infinity, minHeight: VFTP.rpx(112), alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(CYListRowButtonStyle())
+                    .accessibilityIdentifier(item.id)
+                }
+            }
+            .background(CYColor.bgSurfaceSubtle)
+            .clipShape(RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous))
         }
     }
 }
@@ -357,7 +503,7 @@ extension EnvironmentValues {
         // PC-D-1-2: MP 取消主题并退款 (myproject index.js:610-638) opens the publisher cancel flow, which reads
         // `cancel_preview` (refund count) before the confirm. The refund write itself stays behind its grant.
         if let topicCancel, MyProjectBiz(rawValue: project.bizType) == .topic, card.operations.contains(.cancel) {
-            Button("myProject.op.cancel", role: .destructive) { topicCancel(project.sourceID) }
+            Button("vfTP.myProject.op.cancelTopic", role: .destructive) { topicCancel(project.sourceID) }
                 .accessibilityIdentifier("myProject.op.cancelTopic.\(project.id)")
         }
         let biz = MyProjectBiz(rawValue: project.bizType)
@@ -371,7 +517,7 @@ extension EnvironmentValues {
                     .accessibilityIdentifier("myProject.op.toggle.\(project.id)")
                 case .cancel where biz == .activity:
                     // R7-PC-D1-2 (MP myproject/index.js:589-607): read cancel_preview first; the confirm names the paid players.
-                    Button("myProject.op.cancel", role: .destructive) {
+                    Button("vfTP.myProject.op.cancelActivity", role: .destructive) {
                         Task { await mutation.beginActivityCancel(id: project.sourceID, title: project.title) }
                     }
                     .accessibilityIdentifier("myProject.op.cancel.\(project.id)")
