@@ -132,10 +132,11 @@ import SwiftUI
     /// `.crop__mask` frame line (rgba(255,255,255,.72)) and the `.crop__grid` thirds (rgba(255,255,255,.5)).
     private var cropFrame: some View {
         GeometryReader { proxy in
-            let w = proxy.size.width, h = proxy.size.height
+            let w = proxy.size.width
+            let h = proxy.size.height
             ZStack {
                 Path { path in
-                    for f in [1.0 / 3.0, 2.0 / 3.0] {
+                    for f: CGFloat in [1.0 / 3.0, 2.0 / 3.0] {
                         path.move(to: CGPoint(x: w * f, y: 0)); path.addLine(to: CGPoint(x: w * f, y: h))
                         path.move(to: CGPoint(x: 0, y: h * f)); path.addLine(to: CGPoint(x: w, y: h * f))
                     }

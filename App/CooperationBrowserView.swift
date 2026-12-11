@@ -233,13 +233,13 @@ import SwiftUI
                 }
                 // Ordinal identities preserve duplicate server IDs without merging unrelated entries.
                 ForEach(rows, id: \.offset) { index, row in
-                    let dim = (row.status ?? 0) >= 3
+                    let dim: Bool = (row.status ?? 0) >= 3
                     let footer = CooperationInvitePresentation(invite: row, direction: direction).footer
                     let decides: Bool = { if direction == .received, case .decide = footer { return true }; return false }()
                     let withdraws: Bool = { if direction == .sent, case .withdraw = footer { return true }; return false }()
-                    let invitesOthers = direction == .sent && row.status == 2 && !row.legacyReadonly && (row.topicId ?? 0) > 0 && topicNearbyDestination != nil
+                    let invitesOthers: Bool = direction == .sent && row.status == 2 && !row.legacyReadonly && (row.topicId ?? 0) > 0 && topicNearbyDestination != nil
                   // Optional action rows in MP order: 拒绝/接受, 查看合作, 退款, 撤回, 再邀别人.
-                    let acts = [decides, row.status == 1 && !row.legacyReadonly, row.depositRefundPending && !row.legacyReadonly, withdraws, invitesOthers]
+                    let acts: [Bool] = [decides, row.status == 1 && !row.legacyReadonly, row.depositRefundPending && !row.legacyReadonly, withdraws, invitesOthers]
                     NavigationLink {
                         inviteDetail(row, direction: direction)
                     } label: {
@@ -386,10 +386,10 @@ import SwiftUI
                 ForEach(visible, id: \.offset) { _, row in
                     let replied = direction == .received ? CooperationRepliedApplication(application: row, sent: sentInvites) : nil
                   // MP `.is-dim`: a sent application the merchant declined (1) or the club withdrew (2).
-                    let dim = direction == .sent && (row.status == 1 || row.status == 2)
-                    let pending = peerReader != nil && row.status == 0
+                    let dim: Bool = direction == .sent && (row.status == 1 || row.status == 2)
+                    let pending: Bool = peerReader != nil && row.status == 0
                   // Optional rows in order: 候选 link, 拒绝/回邀约 or 撤回申请, 去收到的确认, 查看合作详情.
-                    let acts = [direction == .received && row.topicId > 0,
+                    let acts: [Bool] = [direction == .received && row.topicId > 0,
                                 pending && (direction == .received || (row.withdrawAllowed && row.clubId != nil)),
                                 direction == .sent && row.status == 3, replied?.linkedInviteID != nil]
                     VStack(alignment: .leading, spacing: CoopInvMetric.rowGap) {
@@ -519,7 +519,7 @@ import SwiftUI
                 }
                 ForEach(visible, id: \.offset) { _, row in
                   // Optional rows in order: 候选 link, 确认占槽, 发邀约.
-                    let acts = [(row.topicId ?? 0) > 0, peerReader != nil && row.auditStatus == 0,
+                    let acts: [Bool] = [(row.topicId ?? 0) > 0, peerReader != nil && row.auditStatus == 0,
                                 peerReader != nil && row.auditStatus == 1 && (row.memberId ?? 0) > 0 && (row.topicId ?? 0) > 0]
                     VStack(alignment: .leading, spacing: CoopInvMetric.rowGap) {
                         // MP `.inv-top`: audit badge, topic title on the right.
