@@ -188,6 +188,12 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                     .clubToolCounts(customers: r8Mounts.customerCountText, topics: r8Mounts.topicTotal,
                                     delegatedRoles: delegatedRoleCount)
                     .clubFinance(settingsRoute(.settlement, allowed: club.isOwner), amount: r8Mounts.settledAmountText)
+                    // pq-last (MP detail wxml:815-863): 开放设置 switches + 入会欢迎语 in the sheet (owner only), sharing the
+                    // edit page's reviewed open-setting command; the edit page keeps its rows.
+                    .clubOpenSettings(club.isOwner ? management?.operations.map { operations in
+                        ClubDetailOpenSettingsSection(clubID: club.id, identity: reader.clubIdentity,
+                                                      access: operations.access, coordinator: operations.coordinator)
+                    } : nil)
                     .clubMoreTools(publishTopic: club.isOwner ? { r8Route = .publish } : nil,
                                    aiDesign: club.isOwner ? { r8Route = .aiDesign } : nil,
                                    members: (club.isOwner || club.viewerIsAdmin) && management != nil ? { r8Route = .members } : nil,

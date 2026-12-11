@@ -537,8 +537,13 @@ import SwiftUI
         case "pages/club/group-code/index":
             if let activity = queryID(query, "activityId") {
                 // MP title = activityName || topicName (index.js:52-56): the code card names the session with it.
-                clubGovernance { g in ClubGovernanceCommandForm(route: .init(operation: .issueGroupCode, scope: .init(topicID: queryID(query, "topicId"), activityID: activity)), identity: session.clubIdentity, access: g.access, coordinator: g.coordinator) }
-                    .environment(\.clubRoleActivityLabel, ClubRoleActivityLabel.entry(query["activityName"] ?? query["topicName"]))
+                // pq-last (MP group-code wxml:37-49): the code card is the T1 half sheet over the page, not the page itself.
+                clubGovernance { g in
+                    ClubGroupCodeSheetHost {
+                        ClubGovernanceCommandForm(route: .init(operation: .issueGroupCode, scope: .init(topicID: queryID(query, "topicId"), activityID: activity)), identity: session.clubIdentity, access: g.access, coordinator: g.coordinator)
+                            .environment(\.clubRoleActivityLabel, ClubRoleActivityLabel.entry(query["activityName"] ?? query["topicName"]))
+                    }
+                }
             } else if let topic = queryID(query, "topicId") {
                 // CLB-group-code-05 (fix-r3-club-b round 4): topic-only links run the MP 选择场次 step (one session
                 // issues at once), not the whole topic overview.

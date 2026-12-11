@@ -142,7 +142,8 @@ struct MerchantContentBoundary: View {
         .refreshable {
             await model.load()
             if let id = projectValue?["join"]["registration"]["id"].integer, id > 0, projectValue?["host"].object == nil {
-                await workspace.reloadJoinDetail(service: service, registrationID: id)
+                // pq-last: a switched station refreshes its own registration (MP switchStation keeps regId).
+                await workspace.reloadJoinDetail(service: service, registrationID: workspace.activeStationID ?? id)
             }
         }
         // Clearing the source rows here would remove the pushed NavigationLink's owner.
