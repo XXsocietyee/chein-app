@@ -178,7 +178,7 @@
 /* station sheet (mode-2 sheet) */
 .fe-sheet .cov{position:relative;height:200px;margin:-8px 0 0;background:center/cover #222}
 .fe-sheet .cov .tg{position:absolute;left:14px;top:14px;padding:4px 10px;border-radius:12px;background:rgba(0,0,0,.55);font:700 12px var(--sys)}
-.fe-sheet .cov .op{position:absolute;right:14px;top:14px;display:flex;gap:6px;align-items:center;padding:4px 10px;border-radius:12px;background:rgba(0,0,0,.55);font:600 12px var(--sys)}
+.fe-sheet .cov .op{position:absolute;left:14px;top:46px;display:flex;gap:6px;align-items:center;padding:4px 10px;border-radius:12px;background:rgba(0,0,0,.55);font:600 12px var(--sys)}
 .fe-sheet .cov .op i{width:7px;height:7px;border-radius:50%}
 .fe-sheet .cov .fade{position:absolute;inset:auto 0 0;height:70px;background:linear-gradient(transparent,rgba(30,30,34,.96))}
 .fe-sheet .bd{padding:4px 18px 22px}

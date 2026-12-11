@@ -5,6 +5,11 @@
 
   P.page({
     id: 'home', title: '首页', area: '核心', route: '/pages/index/index', nav: false,
+    bind: (root, ctx) => {
+      const down = root.querySelector('[data-home-down]');
+      if (down) down.addEventListener('click', () => { const f = root.querySelector('.home-feedwrap'); if (f) root.scrollTo({ top: f.offsetTop - 8, behavior: 'smooth' }); });
+      const hf = P.pages['home-feed']; if (hf && hf.bind) { try { hf.bind(root, Object.assign({}, ctx, { state: 'normal' })); } catch (e) { console.error(e); } }
+    },
     states: ['normal', 'loading', 'error', 'signed-out'],
     refs: { normal: 'A04-index-logout', loading: 'A02-index-skeleton', error: 'A03-index-error', 'signed-out': 'A04-index-logout' },
     render: ({ state }) => {
@@ -14,7 +19,8 @@
       if (state === 'loading') body = `<div class="gap12" style="margin-top:20px">${'<div class="sk" style="height:30px;width:60%"></div>'.repeat(5)}</div>`;
       else if (state === 'error') body = `<div class="banner err" style="margin:20px 0">${I('warn', 16)}首页内容加载失败 <button class="link" data-state="normal" style="margin-left:auto">重试</button></div>${menu.map((m) => item(m)).join('')}`;
       else body = menu.map((m) => item(m)).join('') + `<div style="height:48px"></div>${item(['开始探索', 'START EXPLORING', { tab: 'roam' }], true)}${state === 'signed-out' ? item(['登录城瘾', 'SIGN IN', { push: 'login' }], true) : item(['我的票夹', 'MY TICKETS', { push: 'ticket-wallet' }], true)}`;
-      return `<div class="home-bg"></div><div class="home-c"><div class="between"><span class="row" style="gap:10px">${I('logo', 30)}<button class="home-city" data-push="city-picker" aria-label="切换城市">${I('pin', 14)}${data.me.city || '上海'}${I('down', 14)}</button></span><button class="avatar-btn" ${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="我的"><img src="${data.me.avatar}" alt="" style="width:40px;height:40px"></button></div><div class="wordmark">CHEIN</div>${body}</div><button class="glass-btn down" data-push="home-feed" aria-label="更多">${I('down', 20)}</button>`;
+      const feed = P.pages['home-feed'] && !/loading|error/.test(state) ? P.pages['home-feed'].render({ state: 'normal', params: {}, P, ui, data, icon: I, esc: P.esc }) : '';
+      return `<section class="home-hero"><div class="home-bg"></div><div class="home-c"><div class="between"><span class="row" style="gap:10px">${I('logo', 30)}<button class="home-city" data-push="city-picker" aria-label="切换城市">${I('pin', 14)}${data.me.city || '上海'}${I('down', 14)}</button></span><button class="avatar-btn" ${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="我的"><img src="${data.me.avatar}" alt="" style="width:40px;height:40px"></button></div><div class="wordmark">CHEIN</div>${body}</div><button class="glass-btn down" data-home-down aria-label="往下看更多">${I('down', 20)}</button></section><div class="home-feedwrap">${feed}</div>`;
     },
   });
 
@@ -182,10 +188,18 @@
       return `<div class="row" style="margin:6px 16px 18px;gap:14px"><div style="position:relative" data-push="profile-edit"><img class="avatar" src="${m.avatar}" width="74" height="74" alt="头像" style="box-shadow:0 0 0 2px var(--purple)"><span class="glass-btn" style="position:absolute;right:-6px;top:-6px;min-width:26px;height:26px;padding:0">${P.icon('pencil', 12)}</span></div><div><b style="font:700 22px var(--sysd)">${m.name}</b><div class="small muted">${m.level}</div><div class="tiny muted">${P.icon('pin', 12)} ${m.city} · 连续探索 ${m.streak} 天</div></div></div>
         <div class="stat" style="margin:0 16px 18px"><div data-push="follow-list" style="cursor:pointer"><b>${m.following}</b><span>关注</span></div><div data-push="follow-list" data-params='{"tab":1}' style="cursor:pointer"><b>${m.fans}</b><span>粉丝</span></div></div>
         <div class="pad" style="margin-bottom:18px"><button class="btn primary" data-push="ticket-wallet">${P.icon('ticket', 18)}票夹</button></div>
-        ${ui.seg(['我的', '成就', '关于'], 0, 'mes')}
-        ${ui.pane('mes', 0, (P.meExtras ? P.meExtras({ state, P, ui, data }) : '') + mine)}
-        ${ui.pane('mes', 1, `<div style="height:16px"></div><div class="group">${ui.cell({ icon: 'medal', title: '城市点亮 12%', sub: '上海 · 已点亮 38 个街区', on: { push: 'roam-passport' } })}${ui.cell({ icon: 'star', title: '徽章墙', sub: '已获得 6 枚', on: { push: 'badges' } })}${ui.cell({ icon: 'sparkle', title: '成长中心', sub: 'Lv.1 · 再 120 经验升级', on: { push: 'growth' } })}</div>`)}
-        ${ui.pane('mes', 2, `<div style="height:16px"></div><div class="group">${ui.cell({ title: '个人简介', sub: '喜欢在城市里慢慢走的人。', on: { push: 'profile-edit' } })}${ui.cell({ title: '常驻城市', value: '上海', on: { push: 'city-picker' } })}</div>`)}`;
+        ${ui.seg(['我的', '成就', '帖文', '关于'], 0, 'mes')}
+        ${(() => {
+          const ex = P.meExtras ? P.meExtras({ state, P, ui, data }) : '';
+          const iPost = ex.indexOf('<div class="sec"><h3>我的帖文'); const iAbout = ex.indexOf('<div class="group" style="margin-top:12px">');
+          const achv = iPost > 0 ? ex.slice(0, iPost) : (state === 'empty' ? ex : ex);
+          const posts = iPost > 0 ? ex.slice(iPost, iAbout > 0 ? iAbout : undefined) : '';
+          const about = iAbout > 0 ? ex.slice(iAbout) : '';
+          return ui.pane('mes', 0, mine)
+            + ui.pane('mes', 1, `<div style="height:12px"></div>${achv}<div class="group" style="margin-top:12px">${ui.cell({ icon: 'medal', title: '城市点亮 12%', sub: '上海 · 已点亮 38 个街区', on: { push: 'roam-passport' } })}${ui.cell({ icon: 'star', title: '徽章墙', sub: '已获得 6 枚', on: { push: 'badges' } })}${ui.cell({ icon: 'sparkle', title: '成长中心', sub: '等级、经验与连续探索', on: { push: 'growth' } })}</div>`)
+            + ui.pane('mes', 2, posts ? posts.replace('<div class="sec"><h3>我的帖文</h3>', '<div class="sec"><h3>我的帖文</h3>') : ui.empty({ icon: 'bubble', title: '还没有发过帖文', detail: '分享你在城市里的发现', action: { label: '写帖文', on: { push: 'post-compose' } } }))
+            + ui.pane('mes', 3, `<div style="height:12px"></div><div class="group">${ui.cell({ title: '个人简介', sub: '喜欢在城市里慢慢走的人。', on: { push: 'profile-edit' } })}${ui.cell({ title: '常驻城市', value: data.me.city || '上海', on: { push: 'city-picker' } })}${ui.cell({ title: '加入城瘾', value: '2026 年 8 月', chev: false })}</div>${about}`);
+        })()}`;
     },
   });
 

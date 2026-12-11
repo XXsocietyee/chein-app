@@ -629,3 +629,12 @@ html{--ts:1}
 .sheet.pop.on{transform:translateY(-50%) scale(1);opacity:1}
 .sheet.pop .grab{display:none}
 .sheet.pop .sh-x{top:12px;left:auto;right:12px}
+
+/* home: hero then the feed in one scroll (owner 12-12: scroll down, don't switch pages) */
+.home-hero{position:relative;height:100%;min-height:100%}
+.home-feedwrap{position:relative;background:#000;min-height:40%}
+.home-feedwrap>.nav{display:none}
+
+.tabbar.mp-off .miniplayer{opacity:0;pointer-events:none;transform:translateY(24px)}
+.tabbar.mp-off{height:64px}
+.tabbar.mp-off.mini .miniplayer{opacity:0}

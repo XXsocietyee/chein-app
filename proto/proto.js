@@ -262,6 +262,7 @@
   function updateTabbar() {
     tabbar.classList.remove('mini', 'gone');
     tabbar.classList.toggle('pushed', stack.length > 1);
+    tabbar.classList.toggle('mp-off', !['home', 'roam'].includes(currentTab) || stack.length > 1); // 继续游戏 only on 首页 and 漫游
     const top = stack[stack.length - 1];
     const def = top && P.pages[top.id];
     const hide = stack.length > 1 && !(def && def.tabbar);
@@ -687,6 +688,11 @@
     if (lang === 'en') setTimeout(() => { document.documentElement.lang = 'en'; document.querySelectorAll('#pp-lang [data-lang]').forEach((b) => b.classList.toggle('sel', b.dataset.lang === 'en')); translateTree(phone); }, 0);
     fitPhone();
     if (P.pages['post-feed']) { P.pages['post-feed'].large = true; P.pages['post-feed'].dockHide = true; }
+    ['post-detail', 'post-compose'].forEach((k) => { if (P.pages[k]) P.pages[k].dockHide = true; });
+    // Threads template: post-detail shares post-feed's behaviour — dock slides away on scroll down, a floating ＋ takes its place
+    if (P.pages['post-detail'] && !P.pages['post-detail'].__fab) { const pd = P.pages['post-detail']; pd.__fab = true; const r0 = pd.render, b0 = pd.bind;
+      pd.render = (ctx) => `<div class="th2-fabwrap"><button class="th2-fab" data-push="post-compose" aria-label="发帖"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button></div>` + r0(ctx);
+      pd.bind = (root, ctx) => { if (b0) b0(root, ctx); const fab = root.querySelector('.th2-fab'); if (fab) root.addEventListener('scroll', () => fab.classList.toggle('on', root.scrollTop > 160), { passive: true }); }; }
     if (/[?&]phone\b/.test(location.search)) document.body.classList.add('phone-only');
     if (/[?&]offline\b/.test(location.search)) setTimeout(() => P.setOnline(false), 300);
     if (/[?&]expand\b/.test(location.search)) setTimeout(() => setExpanded(true), 300);
