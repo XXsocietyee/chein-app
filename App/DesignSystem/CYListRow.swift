@@ -147,27 +147,32 @@ struct CYListRow<Leading: View>: View {
         } else {
             row
                 .padding(.horizontal, horizontalPad ?? 0)
+                .background(isPressedState && !effectiveDisabled ? palette.bgSurfaceSubtle : Color.clear)
         }
     }
 
     private var row: some View {
-        HStack(spacing: CYSpacing.sm) {
+        // Mini-program `cy-cell` (owner 12-11): title `--cy-type-body` text-primary, description and value
+        // `--cy-type-label` text-tertiary, tertiary chevron, `--cy-comp-cell-gap` (space-3) between parts.
+        HStack(spacing: CYMP.Length.space3) {
             LabeledContent {
                 if let trailingValue {
                     Text(verbatim: trailingValue)
                         .monospacedDigit()
+                        .cyText(.label, weight: .regular)
+                        .foregroundStyle(palette.textTertiary)
                 }
             } label: {
                 labelView
             }
             if showsChevron {
                 Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .cyText(.label, weight: .semibold)
+                    .foregroundStyle(palette.textTertiary)
                     .accessibilityHidden(true)
             }
         }
-        .foregroundStyle(tone == .danger ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(.primary))
+        .foregroundStyle(tone == .danger ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(palette.textPrimary))
         .opacity(effectiveDisabled ? 0.4 : 1)
         // G11 row: at least 52 pt tall.
         .frame(minHeight: CYDS.Size.row)
@@ -189,16 +194,17 @@ struct CYListRow<Leading: View>: View {
     }
 
     private var textStack: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: CYMP.Length.legacy4) {
             titleText
+                .cyText(.body, weight: .regular)
             if let verbatimMeta {
                 Text(verbatim: verbatimMeta)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .cyText(.label, weight: .regular)
+                    .foregroundStyle(palette.textTertiary)
             } else if let meta {
                 Text(meta)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .cyText(.label, weight: .regular)
+                    .foregroundStyle(palette.textTertiary)
             }
         }
     }

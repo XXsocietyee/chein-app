@@ -51,46 +51,39 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
     var body: some View {
         let rendered = readIntent()
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            // vf 12-11: MP index.wxss:3 `.rp__body` (same page as report-mine): flex column, gap space-3.
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 if let flow, flow.isCurrent {
                     // mp-mine r3: MP appeal-mine keeps 账号信誉 above every list state (loading, error, empty) with an arrow.
                     if let reputation = flow.reputation {
-                        CYGroupedCard {
-                            Button { showsReputation = true } label: {
-                                HStack(spacing: CYDS.Space.x2) {
-                                    MemberScoreReputationRow(reputation: reputation)
-                                    Image(systemName: "chevron.right").cyText(.meta, weight: .semibold)
-                                        .foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
-                                .contentShape(Rectangle())
+                        // MP index.wxml:13 `.rp-row` straight on the page (no card), arrow at the end.
+                        Button { showsReputation = true } label: {
+                            HStack(spacing: CYDS.Space.x3) {
+                                MemberScoreReputationRow(reputation: reputation)
+                                Image(systemName: "chevron.right").cyText(.meta, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("score.mine.reputation")
+                            .memberScoreRowChrome()
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("score.mine.reputation")
                     }
                     Group {
                         if flow.failure != nil {
                             // The read did not return rows. Do not keep or invent any.
-                            CYGroupedCard { failedState { load(rendered) } }
+                            failedState { load(rendered) }
                                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         } else if !flow.loaded {
-                            CYGroupedCard { listSkeleton }
+                            listSkeleton
                                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         } else if flow.rows.isEmpty {
                             emptyState("score.mine.empty.all")
                                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         } else {
-                            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                                 // Chips narrow the rows this read already returned. They do not ask again.
-                                Picker(selection: $filter) {
-                                    memberScoreText("score.filter.all").tag(MemberScoreAppealFilter.all)
-                                    memberScoreText("score.filter.active").tag(MemberScoreAppealFilter.active)
-                                    memberScoreText("score.filter.decided").tag(MemberScoreAppealFilter.decided)
-                                } label: {
-                                    memberScoreText("score.mine.title")
-                                }
-                                .cyAdaptiveSegmented()
+                                // vf 12-11: MP `cy-tabs variant="chip"` — one pill per filter, not a segmented control.
+                                filterChips
                                 .sensoryFeedback(.selection, trigger: filter)
                                 .accessibilityIdentifier("score.mine.filter")
                                 let shown = visibleRows(flow.rows)
@@ -99,8 +92,8 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                                         emptyState(filter == .decided ? "score.mine.empty.decided" : "score.mine.empty.active")
                                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                                     } else {
-                                        // Liquid Dark: one grouped card, rows separated by spacing (no dividers).
-                                        CYGroupedCard {
+                                        // MP `.rp-row` rows straight on the page, a bottom hairline each (no card).
+                                        VStack(spacing: 0) {
                                             ForEach(shown, id: \.id) { row in
                                                 if let layer = MemberScorePlayLayer.opening(row) {
                                                     Button { playLayer = layer } label: {
@@ -117,8 +110,9 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                                         }
                                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                                         if !flow.busy {
-                                            Text("u9cde.report.end").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                                                .frame(maxWidth: .infinity)
+                                            // MP index.wxss:11 `.rp__more` min-height 88rpx, body, text secondary.
+                                            Text("u9cde.report.end").cyText(.body, weight: .regular).foregroundStyle(CYDS.Tone.text2)
+                                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch)
                                                 .accessibilityIdentifier("score.mine.end")
                                         }
                                     }
@@ -132,25 +126,26 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                     .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: flow.failure != nil)
                 } else if session.account == nil {
                     // Signed out: 登录后查看申诉, primary 登录 (the app sign-in; WeChat sign-in is not offered in the app).
-                    CYGroupedCard {
-                        ContentUnavailableView {
-                            Label { memberScoreText("score.mine.signIn") } icon: { Image(systemName: "person.crop.circle") }
-                        } actions: { CYStateActions {
-                            Button { showsSignIn = true } label: { Text("mp.common.signIn") }
-                                .buttonStyle(.cy(.primary))
-                                .accessibilityIdentifier("score.mine.signIn")
-                        } }
-                    }
+                    ContentUnavailableView {
+                        Label { memberScoreText("score.mine.signIn") } icon: { Image(systemName: "person.crop.circle") }
+                    } actions: { CYStateActions {
+                        Button { showsSignIn = true } label: { Text("mp.common.signIn") }
+                            .buttonStyle(.cy(.primary))
+                            .accessibilityIdentifier("score.mine.signIn")
+                    } }
                 } else {
-                    CYGroupedCard { failedState { start() } }
+                    failedState { start() }
                 }
             }
+            // MP index.wxss:3 `.rp__body` padding space-3 page-x calc(space-6 + safe-bottom).
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, CYDS.Space.x3)
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .cyLiquidCanvas()
+        // vf 12-11: MP index.wxss:1 flat `--cy-color-bg-page` (no ambient glow); cy-page-title 我的申诉 large title.
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPushedChrome(domain: .player)
-        .navigationTitle(memberScoreText("score.mine.title")).navigationBarTitleDisplayMode(.inline)
+        .cyLargeTitle("vfMember.appealMine.title")
         .privacySensitive()
         .cySheet(isPresented: $showsSignIn, onDismiss: { retire(); start() }) { Group { LoginView(intent: .player).environmentObject(session) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
         // 账号信誉 explainer (正常 / 受限): the compact "Got it" info card, not a list sheet.
@@ -193,10 +188,38 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                 memberScoreText("score.mine.failed").accessibilityIdentifier("score.mine.status")
             } icon: { Image(systemName: "exclamationmark.triangle") }
         } actions: { CYStateActions {
+            // MP index.wxml:23 cy-state-shell `primary="重试"`; kept secondary here (v3 one-primary-per-file baseline:
+            // the signed-out 登录 holds this file's primary).
             Button(action: retry) { memberScoreText("score.mine.retry") }
                 .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("score.mine.retry")
         } }
+    }
+
+    /// MP `cy-tabs variant="chip"` (components/cy/tabs/index.wxss:156-206): pills 14rpx × space-3-5, gap space-2,
+    /// unselected bg-elevated / label regular, selected action-primary / medium.
+    private var filterChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYDS.Space.x2) {
+                ForEach([MemberScoreAppealFilter.all, .active, .decided], id: \.self) { value in
+                    let on = value == filter
+                    Button { filter = value } label: {
+                        memberScoreText("score.filter.\(value.rawValue)")
+                            .cyText(.label, weight: on ? .medium : .regular)
+                            .foregroundStyle(on ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                            .padding(.vertical, MemberVF.rpx(14))
+                            .padding(.horizontal, MemberVF.rpx(28))
+                            .background(on ? CYDS.Tone.accent : CYDS.Tone.card, in: Capsule())
+                            .frame(minHeight: CYDS.Size.touch)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(memberScoreText("score.mine.title"))
     }
 
     /// Same split as the mini program: open stays in 处理中, accepted and rejected are 已有结论.
@@ -238,10 +261,11 @@ private struct MemberScoreReputationRow: View {
                 .cyText(.bodyCompact)
                 .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
+            // MP index.wxss:7 `.rp-row__head` space-between: the tag sits at the end of the line.
+            Spacer(minLength: CYDS.Space.x2)
             CYStatusChip(LocalizedStringKey(reputation == .normal ? "score.reputation.sheet.normal" : "score.reputation.sheet.restricted"),
                          tone: reputation == .normal ? .success : .neutral, tableName: "MemberScoreAppealList")
                 .singleLine()
-            Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -256,15 +280,16 @@ private struct MemberScoreAppealMineRow: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+        // MP index.wxss:4-6 `.rp-row` gap space-3; `.rp-row__main` gap 4rpx.
+        HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            VStack(alignment: .leading, spacing: MemberVF.rpx(4)) {
                 if typeSize.isAccessibilitySize {
                     title
                     tag
                 } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .center, spacing: CYDS.Space.x2) {
                         title
-                        Spacer(minLength: 8)
+                        Spacer(minLength: CYDS.Space.x2)
                         tag
                     }
                 }
@@ -280,8 +305,7 @@ private struct MemberScoreAppealMineRow: View {
                 .foregroundStyle(CYDS.Tone.text3)
                 .accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
+        .memberScoreRowChrome()
         .accessibilityElement(children: .combine)
     }
 
@@ -315,6 +339,18 @@ private struct MemberScoreAppealMineRow: View {
             key = "score.status.rejected"
         }
         return CYStatusChip(key, tone: tone, tableName: "MemberScoreAppealList").singleLine()
+    }
+}
+
+private extension View {
+    /// MP appeal-mine index.wxss:4 `.rp-row`: min-height 88rpx, padding space-3 0, 1rpx border-subtle at the bottom.
+    func memberScoreRowChrome() -> some View {
+        padding(.vertical, CYDS.Space.x3)
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(CYDS.Tone.hairline).frame(height: CYDS.Size.hairline)
+            }
+            .contentShape(Rectangle())
     }
 }
 

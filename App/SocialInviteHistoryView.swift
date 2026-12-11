@@ -48,11 +48,14 @@ import SwiftUI
     var body: some View {
         let binding = model.bind(reader)
         let permit = model.permit(reader)
-        List {
-            if reader.isOfflineExample { Label("social.offline", systemImage: "wifi.slash").foregroundStyle(.secondary) }
+        // vf 12-11: MP scene-member-invite-history is a flat page (`.ir-scene` padding 0 page-x, bottom space-5) of
+        // hero → earn card → month groups (head over one `.ir-card`), not an inset-grouped list.
+        ScrollView {
+          LazyVStack(alignment: .leading, spacing: 0) {
+            if reader.isOfflineExample { Label("social.offline", systemImage: "wifi.slash").foregroundStyle(CYDS.Tone.text2) }
             if reader.identity.accountID == nil { ProfileInviteHistoryIssueView(error: APIError.unauthorized) }
             else if !reader.isConfigured { SocialIssueView(error: APIError.notConfigured) }
-            else if !model.matches(reader) { CYSkeleton(variant: .row, label: "social.loading").listRowBackground(Color.clear) }
+            else if !model.matches(reader) { CYSkeleton(variant: .row, label: "social.loading") }
             else if model.accessDenied, let error = model.error {
                 ProfileInviteHistoryIssueView(error: error)
             }
@@ -68,50 +71,84 @@ import SwiftUI
                                                  isLoading: model.loading) {
                     model.start(reader, permit: permit, reset: true)
                 }
+                // MP index.wxss:12 .ir-hero padding space-2 0 space-1
+                .padding(.top, CYDS.Space.x2)
+                .padding(.bottom, CYDS.Space.x1)
                 }
                 // R7-MEM-20-1: the latest real first-purchase reward (MP ir-earn), without the scan animation.
-                if let latest = latestEarn { ProfileInviteLatestEarnCard(member: latest.0, reward: latest.1) }
+                // MP index.wxss:79 .ir-earn margin-top space-5
+                if let latest = latestEarn { ProfileInviteLatestEarnCard(member: latest.0, reward: latest.1).padding(.top, CYDS.Space.x6) }
                 // MP order: cy-skeleton (first load) → cy-error (no rows) → cy-empty, above where the groups sit.
-                if model.loading && model.pagination.members.isEmpty { CYSkeleton(variant: .row, label: "social.loading").listRowBackground(Color.clear) }
+                if model.loading && model.pagination.members.isEmpty { CYSkeleton(variant: .row, label: "social.loading") }
                 // FIN-20-4: with no rows the failure is the full-page state; a next-page failure sits below the rows.
                 else if let error = model.error, model.pagination.members.isEmpty {
                     inviteHistoryIssue(error, permit: permit)
                 }
                 else if model.pagination.members.isEmpty { ProfileInviteHistoryEmptyView() }
                 ForEach(groups, id: \.0) { group in
-                    Section {
-                        ForEach(group.1) { member in
-                            NavigationLink {
-                                SocialPublicProfileView(memberID: member.id, reader: reader, squareReader: squareReader, actions: actions)
-                                    .environment(\.socialConversationDestination, conversationDestination) // A2-03 发消息
-                                    .cyPushedChrome(domain: .player)
-                            } label: { memberRow(member) }.accessibilityIdentifier("social.invite.\(member.id)")
-                        }
-                    } header: {
+                    // MP index.wxss:18 .ir-group margin-top space-5; :19 .ir-group-head margin-bottom space-2.
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                         // a11y-dt r3: month and its reward stack at accessibility sizes (same order).
                         memberColumns {
-                            if group.0.isEmpty { Text("social.invites.otherMonth") }
-                            else { Text(verbatim: group.0) }
+                            Group {
+                                if group.0.isEmpty { Text("social.invites.otherMonth") }
+                                else { Text(verbatim: group.0) }
+                            }
+                            // MP index.wxss:20 .ir-group-title section-title 700, text primary.
+                            .cyText(.sectionTitle, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .accessibilityAddTraits(.isHeader)
                             if !typeSize.isAccessibilitySize { Spacer() }
-                            ProfileInviteMonthReward(month: ProfileInviteRewardReview(scan: model.scan).month(members: group.1))
+                            monthTotal(ProfileInviteRewardReview(scan: model.scan).month(members: group.1))
                         }
+                        // MP index.wxss:22 .ir-card radius scene-card-radius(32rpx), bg surface-subtle.
+                        VStack(spacing: 0) {
+                            ForEach(Array(group.1.enumerated()), id: \.element.id) { index, member in
+                                NavigationLink {
+                                    SocialPublicProfileView(memberID: member.id, reader: reader, squareReader: squareReader, actions: actions)
+                                        .environment(\.socialConversationDestination, conversationDestination) // A2-03 发消息
+                                        .cyPushedChrome(domain: .player)
+                                } label: { memberRow(member) }
+                                    .buttonStyle(.plain)
+                                    .overlay(alignment: .top) {
+                                        // MP index.wxss:26 `.ir-row + .ir-row::before`: 1rpx border-subtle from the text column.
+                                        if index > 0 {
+                                            Rectangle().fill(CYDS.Tone.hairline).frame(height: CYDS.Size.hairline)
+                                                .padding(.leading, CYDS.Space.x4 + CYAvatarSize.md.rawValue + CYDS.Space.x3)
+                                        }
+                                    }
+                                    .accessibilityIdentifier("social.invite.\(member.id)")
+                            }
+                        }
+                        .background(Self.cardFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                     }
+                    .padding(.top, CYDS.Space.x6)
                 }
                 // MP 正在加载… row while a further page reads under the groups.
-                if model.loading && !model.pagination.members.isEmpty { ProgressView { Text("social.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
-                if model.pagination.continuationInvalid { Label("social.invites.continuationInvalid", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
+                if model.loading && !model.pagination.members.isEmpty {
+                    // MP index.wxss:43-45 .ir-more--loading: btn-h row, margin-top space-3, label size, text tertiary.
+                    ProgressView { Text("social.loading").cyText(.label, weight: .regular).foregroundStyle(CYDS.Tone.text3) }
+                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch).padding(.top, CYDS.Space.x3)
+                }
+                if model.pagination.continuationInvalid { Label("social.invites.continuationInvalid", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText).padding(.top, CYDS.Space.x3) }
                 // K50 myinvite (MP scene-member-invite-history wxml:57-59): a next-page failure is one row where 加载更多
                 // sat, 没加载出来 · 重试, which reads the same page again (no second error card above it).
                 if !model.loading && model.pagination.hasMore && (model.error == nil || !model.pagination.members.isEmpty) {
                     samePageEntry(permit: permit, failed: model.error != nil)
                 }
             }
+          }
+          // MP index.wxss:5 .ir-scene padding 0 page-x calc(space-5 + safe-bottom).
+          .padding(.horizontal, CYDS.Space.pageX)
+          .padding(.bottom, CYDS.Space.x6)
         }
             // pp9 (12-10): MP cy-page-title 邀请记录 is the Liquid large title (std-refs CYLargeTitleHeader).
             // FIN-20-4: with no rows the issue view becomes the MP full-page cy-error (登录 / 重试); with rows it stays inline.
             .environment(\.inviteHistoryIssueFullPage, model.pagination.members.isEmpty)
             .environment(\.inviteHistorySignIn, onSignIn)
-            .socialLiquidCanvas()
+            // vf 12-11: MP myinvite.wxss:3 flat `--cy-color-bg-page` (no ambient glow).
+            .background(CYDS.Tone.bg.ignoresSafeArea())
             .cyLargeTitle("social.invites.title").cyPushedChrome(domain: .player).privacySensitive()
             .toolbar {
                 if personalInviteCard != nil {
@@ -149,7 +186,14 @@ import SwiftUI
     /// Next-page failure keeps the 加载更多 entry and reads that same page again.
     private func samePageEntry(permit: SocialInviteHistoryModel.LoadPermit?, failed: Bool) -> some View {
         let title: LocalizedStringKey = failed ? "social.invites.moreFailed" : "wallet.loadMore"
-        return Button { model.start(reader, permit: permit, reset: false) } label: { Text(title) }
+        // MP index.wxss:40 .ir-more: min-height btn-h, margin-top space-3, label size, text secondary.
+        return Button { model.start(reader, permit: permit, reset: false) } label: {
+            Text(title).cyText(.label, weight: .regular).foregroundStyle(CYDS.Tone.text2)
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+        }
+            .buttonStyle(.plain)
+            .padding(.top, CYDS.Space.x3)
             .accessibilityIdentifier("social.invites.more")
     }
     private var latestEarn: (SocialInvitedMember, SocialInviteReward)? {
@@ -162,34 +206,72 @@ import SwiftUI
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
     }
+    /// MP index.wxss:22 `.ir-card` background `--cy-color-bg-surface-subtle` (rgb 20,20,22 on the dark page); no CYDS tone.
+    static let cardFill = MemberVF.rgba(20, 20, 22)
+    /// MP index.js:121 `group.rewardText`: +N 积分, else N 人; index.wxss:21 `.ir-group-total` label, text tertiary.
+    private func monthTotal(_ month: ProfileInviteRewardReview.Month) -> some View {
+        Group {
+            if month.displaysPoints, let points = month.earnedPoints {
+                Text("u9cde.invite.points \(NSDecimalNumber(decimal: points).stringValue)")
+            } else {
+                Text("cy.ds.invite.count \(month.loadedMemberCount)")
+            }
+        }
+        .cyText(.label, weight: .regular, monospacedDigit: true)
+        .foregroundStyle(CYDS.Tone.text3)
+        .accessibilityIdentifier("profile.inviteRewards.month")
+    }
     private func memberRow(_ member: SocialInvitedMember) -> some View {
-        // Source myinvite row: initial avatar, name over the timeline line, reward chip on the right.
-        // a11y-dt r3: at accessibility sizes the reward goes under the name and dates (same order) instead of
+        // MP scene-member-invite-history `.ir-row` (index.wxss:23-37): avatar md, name (body 650) over the status line
+        // (label, text secondary); the reward pill top-right and the time under it (caption, text tertiary).
+        // a11y-dt r3: at accessibility sizes the pill and time go under the name (same order) instead of
         // squeezing the name to a few letters a line.
-        memberColumns {
-            HStack(alignment: .top, spacing: 12) {
+        let reward = model.scan?.rewards[String(member.id)]
+        return memberColumns {
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
                 CYAvatarView(url: member.avatar.flatMap { URL(string: $0) }, name: member.nickname ?? "—", size: .md)
                     .accessibilityHidden(true) // G6-a11y: the row already reads the name; the avatar's label repeated it.
-                VStack(alignment: .leading, spacing: 4) {
-                    if let nickname = member.nickname { Text(verbatim: nickname).font(.headline).fixedSize(horizontal: false, vertical: true) }
-                    else { Text("profile.inviteHistory.nicknameUnknown").font(.headline).fixedSize(horizontal: false, vertical: true) }
-                    ProfileInviteTimelineDates(invitationTime: member.createdAt,
-                        reward: model.scan?.rewards[String(member.id)])
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Group {
+                        if let nickname = member.nickname { Text(verbatim: nickname) }
+                        else { Text("profile.inviteHistory.nicknameUnknown") }
+                    }
+                    .cyText(.body, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    // MP index.js:114-116 statusText.
+                    Text(LocalizedStringKey(reward != nil ? "social.invites.earned"
+                        : model.scan?.isComplete == true ? "social.invites.pending" : "social.invites.synchronizing"))
+                        .cyText(.label, weight: .regular)
+                        .foregroundStyle(CYDS.Tone.text2)
                 }
             }
-            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
-                if let reward = model.scan?.rewards[String(member.id)] {
-                    // Source reward: +N 积分.
-                    Text("u9cde.invite.points \(NSDecimalNumber(decimal: reward.points).stringValue)")
-                        .font(.subheadline.weight(.semibold)).monospacedDigit()
-                    Label("social.invites.earned", systemImage: "checkmark").font(.caption).foregroundStyle(CYColor.successText)
-                } else {
-                    Label(LocalizedStringKey(model.scan?.isComplete == true ? "social.invites.pending" : "social.invites.synchronizing"), systemImage: "clock")
-                        .font(.caption).foregroundStyle(.secondary)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: CYDS.Space.x2) }
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: CYDS.Space.x2) {
+                // MP index.wxss:35-36 `.ir-pill`: 6rpx × space-3 padding, pill, status-neutral-soft; `.ir-reward` label 650 tertiary.
+                Group {
+                    if let reward { Text("u9cde.invite.points \(NSDecimalNumber(decimal: reward.points).stringValue)") }
+                    else { Text(LocalizedStringKey(model.scan?.isComplete == true ? "vfMember.myinvite.locked" : "vfMember.myinvite.issuing")) }
                 }
+                .cyText(.label, weight: .semibold, monospacedDigit: true)
+                .foregroundStyle(CYDS.Tone.text3)
+                .padding(.vertical, MemberVF.rpx(6)) // MP index.wxss:35 .ir-pill padding 6rpx
+                .padding(.horizontal, CYDS.Space.x3)
+                .background(MemberVF.rgba(145, 145, 145, 0.16), in: Capsule()) // MP tokens.wxss:248 status-neutral-soft
+                // MP index.wxss:32 `.ir-time` caption, text tertiary (shortTime; 邀请时间暂未记录 when absent).
+                Group {
+                    if let time = member.createdAt, !time.isEmpty { Text(verbatim: WalletPointsShortTime.text(time, locale: locale)) }
+                    else { Text("social.invites.timeUnknown") }
+                }
+                .cyText(.caption, monospacedDigit: true)
+                .foregroundStyle(CYDS.Tone.text3)
             }
-        }.accessibilityElement(children: .combine)
+        }
+        // MP index.wxss:23 `.ir-row` min-height 152rpx, padding space-4.
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, minHeight: MemberVF.rpx(152), alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 

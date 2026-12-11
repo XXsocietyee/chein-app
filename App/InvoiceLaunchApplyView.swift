@@ -83,99 +83,126 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         return invoiceLaunchLiveAmount(sum, locale: locale)
     }
     var body: some View {
-        // Liquid Dark: grouped cards on the canvas instead of an inset-grouped list; 提交申请 rides the bottom CTA.
+        // MP invoice-apply (baoming settlement layout): flat sections on the page colour, no cards; 提交申请 sits in
+        // the solid bottom bar.
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x6) {
+            VStack(alignment: .leading, spacing: 0) {
                 InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.apply", onSignIn: onSignIn, loadFailedKey: "applyLoadFailed",
                                           skeletonVariant: .card, skeletonCount: 2)
                 if let overview = model.overview, !applyPage.hidden {
-                    CYGroupedCard {
-                        // Source .set row: 发票抬头 and arrow-right open the title sheet.
+                    // Source .set row: 发票抬头 and arrow-right open the title sheet.
+                    // MP index.wxss:10-12: 36rpx 700 primary, 40rpx arrow in tertiary; 32rpx above, 24rpx below.
+                    Button { choosingTitle = true } label: {
+                        HStack {
+                            invoiceText("titles")
+                                .cyText(.sectionTitle, weight: .bold)
+                                .foregroundStyle(CYDS.Tone.text)
+                            Spacer(minLength: CYDS.Space.x2)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!model.allows(.apply))
+                    .accessibilityLabel(invoiceText("chooseTitleSheet"))
+                    .padding(.top, max(0, CYDS.Space.x4 - (CYDS.Size.touch - MemberVF.rpx(40)) / 2))
+                    .padding(.bottom, max(0, CYDS.Space.x3 - (CYDS.Size.touch - MemberVF.rpx(40)) / 2))
+                    if let title {
+                        // MP index.wxss:14-16 .dz_li_left_name: name and line both 28rpx 700 in --cy-color-text-secondary,
+                        // 32rpx apart, 12rpx under the row.
                         Button { choosingTitle = true } label: {
-                            HStack {
-                                invoiceText("titles")
-                                    .font(.headline)
-                                    .foregroundStyle(.primary)
-                                Spacer(minLength: 8)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                                    .accessibilityHidden(true)
+                            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x4) {
+                                Text(verbatim: title.titleName)
+                                    .cyText(.bodyCompact, weight: .bold)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .cyWrapText()
+                                Text(verbatim: invoiceTitleLine(title))
+                                    .cyText(.bodyCompact, weight: .bold)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .cyWrapText()
+                                Spacer(minLength: 0)
                             }
+                            .padding(.bottom, MemberVF.rpx(12))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .disabled(!model.allows(.apply))
-                        .accessibilityLabel(invoiceText("chooseTitleSheet"))
-                        if let title {
-                            Button { choosingTitle = true } label: {
-                                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                    Text(verbatim: title.titleName)
-                                        .font(.body.weight(.bold))
-                                        .foregroundStyle(.primary)
-                                        .cyWrapText()
-                                    Text(verbatim: invoiceTitleLine(title))
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                        .cyWrapText()
-                                    Spacer(minLength: 0)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(!model.allows(.apply))
-                            .accessibilityValue(Text(verbatim: title.titleName))
-                        } else {
-                            // Source cy-inline-error 还没有发票抬头 · 新增抬头 (FIN-13-3).
-                            invoiceText("noTitles").foregroundStyle(.secondary)
+                        .accessibilityValue(Text(verbatim: title.titleName))
+                    } else {
+                        // Source cy-inline-error 还没有发票抬头 · 新增抬头 (FIN-13-3).
+                        InvoiceVFInlineNotice(title: invoiceText("noTitles")) {
                             if model.allows(.saveTitle) {
-                                Button { addingTitle = true } label: {
-                                    Label { invoiceText("addTitle") } icon: { Image(systemName: "plus.circle.fill") }
-                                }
-                                .buttonStyle(.cy(.text, fullWidth: false))
-                                .accessibilityIdentifier("invoice.apply.addTitle")
+                                Button { addingTitle = true } label: { invoiceVFNoticeAction(invoiceText("addTitle")) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("invoice.apply.addTitle")
                             }
                         }
                     }
                     if overview.eligibleOrders.isEmpty {
                         // MP: only `cy-empty title="暂无可开票订单"`, with no section title.
                         CYEmptyState(systemImage: "tray", "noOrders", tableName: "InvoiceLaunchUI")
+                            .padding(.top, CYDS.Space.x6)
                     } else {
                         ForEach(InvoiceLaunchApplyGroup.make(overview.eligibleOrders)) { group in
-                            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                            // MP index.wxss:26-29 .setbox: 80rpx above, 36rpx 700 title 32rpx over flat 24rpx-padded rows.
+                            VStack(alignment: .leading, spacing: 0) {
                                 groupHeader(group, orders: overview.eligibleOrders)
-                                CYGroupedCard {
-                                    ForEach(group.orders, id: \.orderId) { order in
-                                        orderRow(order, in: overview.eligibleOrders, group: group)
-                                    }
+                                    .padding(.bottom, max(0, CYDS.Space.x4 - (CYDS.Size.touch - MemberVF.rpx(64)) / 2))
+                                ForEach(group.orders, id: \.orderId) { order in
+                                    orderRow(order, in: overview.eligibleOrders, group: group)
                                 }
                             }
+                            .padding(.top, max(0, MemberVF.rpx(80) - (CYDS.Size.touch - MemberVF.rpx(64)) / 2))
                         }
-                        // Source 开票金额: 已选订单 N 笔 + 总计 (FIN-13-1).
-                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                            invoiceText("amount")
-                                .cyText(.meta, weight: .semibold)
+                        // Source 开票金额: 已选订单 N 笔 + 总计 (FIN-13-1). MP index.wxss:25 .sec-title 80rpx above, 32rpx below.
+                        invoiceText("amount")
+                            .cyText(.sectionTitle, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .accessibilityAddTraits(.isHeader)
+                            .padding(.top, MemberVF.rpx(80))
+                            .padding(.bottom, CYDS.Space.x4)
+                        HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                            invoiceText("selectedCount")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text)
+                            Spacer(minLength: CYDS.Space.x2)
+                            Text("selectedCountValue \(selected.count)", tableName: "InvoiceLaunchUI")
+                                .cyText(.bodyCompact)
+                                .monospacedDigit()
+                                .foregroundStyle(CYDS.Tone.text)
+                        }
+                        .padding(.vertical, CYDS.Space.x3)
+                        .accessibilityElement(children: .combine)
+                        // MP index.wxss:30-33 .setly_li--total: 24rpx label in secondary, the 56rpx 800 total 12rpx under it.
+                        VStack(alignment: .leading, spacing: MemberVF.rpx(12)) {
+                            invoiceText("total")
+                                .cyText(.meta)
                                 .foregroundStyle(CYDS.Tone.text2)
-                                .padding(.horizontal, CYDS.Space.x1)
-                                .accessibilityAddTraits(.isHeader)
-                            CYGroupedCard {
-                                LabeledContent { Text("selectedCountValue \(selected.count)", tableName: "InvoiceLaunchUI").monospacedDigit() } label: { invoiceText("selectedCount") }
-                                LabeledContent {
-                                    Text(verbatim: totalText).monospacedDigit()
-                                } label: { invoiceText("total") }
-                                    .accessibilityIdentifier("invoice.apply.total")
-                            }
+                            Text(verbatim: totalText)
+                                .cyText(.display, weight: .heavy, monospacedDigit: true)
+                                .foregroundStyle(CYDS.Tone.text)
                         }
+                        .padding(.top, CYDS.Space.x4)
+                        .padding(.bottom, CYDS.Space.x3)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("invoice.apply.total")
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x4)
         }
-        .cyLiquidCanvas()
-        .cyBottomCTA {
+        // MP index.wxss:7 page { background: var(--cy-color-bg-page) }: flat, no ambient glow.
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        // MP .bmbottom: a fixed bar in the page colour; inline notice 16rpx / 32rpx in, 提交申请 32rpx under it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.overview != nil, applyPage.showsApplyAction {
-                VStack(spacing: 8) {
+                VStack(spacing: CYDS.Space.x2) {
                     if overMax {
                         // Source 一次最多合并 50 笔订单 · 重新选择 (FIN-13-7).
                         InvoiceLaunchWriteNoticeView(notice: InvoiceLaunchWriteNotice(action: .apply, kind: .tooMany, code: nil), onReselect: reselect)
@@ -189,6 +216,10 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                     }
                     .disabled(!canSubmit).accessibilityIdentifier("invoice.submit")
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x4)
+                .padding(.bottom, CYDS.Space.x3)
+                .background(CYDS.Tone.bg.ignoresSafeArea(edges: .bottom))
             }
         }
         .cyPushedChrome(domain: .player)
@@ -248,9 +279,9 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         selected = selected.intersection(eligible)
     }
 
+    /// MP index.wxss:27 + 43-45: 开票单位 · name / 暂不可申请 in 36rpx 700 primary, 全选本单位 24rpx regular secondary.
     @ViewBuilder private func groupHeader(_ group: InvoiceLaunchApplyGroup, orders: [InvoiceLaunchOrder]) -> some View {
-        HStack {
-            // Liquid Dark group caption (13 pt medium text2) over the card it names.
+        HStack(alignment: .center, spacing: CYDS.Space.x2) {
             Group {
                 if group.blocked { invoiceText("blockedGroup") } else {
                     let name = group.name.isEmpty || group.name == InvoiceLaunchApplyPage.unknownDisplay
@@ -258,19 +289,24 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                     Text("issuerGroup \(name)", tableName: "InvoiceLaunchUI")
                 }
             }
-            .cyText(.meta, weight: .semibold)
-            .foregroundStyle(CYDS.Tone.text2)
+            .cyText(.sectionTitle, weight: .bold)
+            .foregroundStyle(CYDS.Tone.text)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
             // Source 全选本单位: only for an opened issuer that matches the current selection (FIN-13-4).
             if let issuer = group.issuerID, activeIssuer == nil || activeIssuer == issuer, model.allows(.apply) {
-                Button { pickAll(issuer: issuer, orders: orders) } label: { invoiceText("pickAll") }
-                    .buttonStyle(.cy(.link))
-                    .textCase(nil)
-                    .accessibilityIdentifier("invoice.pickAll.\(issuer)")
+                Button { pickAll(issuer: issuer, orders: orders) } label: {
+                    invoiceText("pickAll")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("invoice.pickAll.\(issuer)")
             }
         }
-        .padding(.horizontal, CYDS.Space.x1)
+        .frame(minHeight: CYDS.Size.touch)
     }
 
     private func pickAll(issuer: Int64, orders: [InvoiceLaunchOrder]) {
@@ -294,21 +330,29 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         // the empty checkbox ring uses .secondary (3:1 for a control outline; .tertiary did not reach it).
         let texts = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYDS.Space.x3))
+        // MP index.wxss:29 + 47: flat rows, 24rpx vertical padding, 24rpx gaps; 20px success / circle icon,
+        // 28rpx primary name and amount. No card and no rule between rows.
         return Button { toggle(order, in: all) } label: {
-            HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(isOn ? AnyShapeStyle(CYDS.Tone.success) : AnyShapeStyle(.secondary))
                     .accessibilityHidden(true)
                 texts {
                     Text(verbatim: orderName(order))
-                        .foregroundStyle(.primary)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: applyAmount(order)).monospacedDigit().foregroundStyle(.primary)
+                    Text(verbatim: applyAmount(order))
+                        .cyText(.bodyCompact)
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text)
                 }
             }
+            .padding(.vertical, CYDS.Space.x3)
+            .frame(minHeight: CYDS.Size.touch)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -385,7 +429,8 @@ struct InvoiceLaunchApplyGroup: Identifiable {
             } label: {
                 Text("manageTitles", tableName: "InvoiceLaunchUI").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.secondary))
+            // MP cy-sheet footer: `cy-btn variant="primary"` 管理发票抬头 (the sheet's only primary).
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("invoice.apply.manageTitles")
             .padding(.horizontal, CYDS.Space.pageX)
             .padding(.bottom, CYDS.Space.x3)

@@ -253,6 +253,9 @@ public struct ClubGapSettingsSheet: View {
     public var onAIDesign: (() -> Void)? = nil
     public var onMembers: (() -> Void)? = nil
     public var pendingJoinRequests: Int = 0
+    /// pq-last (MP detail wxml:815-863): owner-only 开放设置 (three switches + 入会欢迎语) between 成员与权限 and 经营;
+    /// nil hides the group.
+    public var openSettings: AnyView? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -307,6 +310,7 @@ public struct ClubGapSettingsSheet: View {
                         Text("club.settings.membersSection")
                     }
                 }
+                if let openSettings { openSettings }
                 if let onClubFinance {
                     Section {
                         Button {
@@ -378,6 +382,13 @@ public struct ClubGapSettingsSheet: View {
         var copy = self
         copy.onPublishTopic = publishTopic; copy.onAIDesign = aiDesign; copy.onMembers = members
         copy.pendingJoinRequests = max(0, pendingJoinRequests)
+        return copy
+    }
+
+    /// pq-last: the owner's 开放设置 group (MP detail wxml:815-863); nil leaves it out.
+    public func clubOpenSettings<Content: View>(_ section: Content?) -> Self {
+        var copy = self
+        copy.openSettings = section.map { AnyView($0) }
         return copy
     }
 

@@ -38,16 +38,16 @@ extension View {
     /// background behind the button. At most one per page; secondary actions and confirmations open a `CYSheet`.
     /// The content keeps scrolling under it and gets the bottom inset it needs to clear the button.
     func cyFloatingPrimary<Actions: View>(@ViewBuilder _ actions: @escaping () -> Actions) -> some View {
+        // MP `cy-footer-bar` (owner 12-11): page-coloured bar, `--cy-comp-footer-pad-y` above and below, pill buttons.
         safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                Divider()
-                    .overlay(CYDS.Tone.hairline)
                 actions()
                     .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.top, CYDS.Space.x2)
-                    .padding(.bottom, CYDS.Space.x2)
+                    .padding(.top, CYMP.Length.compFooterPadY)
+                    .padding(.bottom, CYMP.Length.compFooterPadY)
             }
             .background(CYDS.Tone.bg)
+            .environment(\.cyMPBottomBar, true)
         }
     }
 

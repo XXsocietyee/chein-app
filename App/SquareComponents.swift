@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 extension SquareFeedMode {
     var labelKey: LocalizedStringKey {
@@ -290,6 +293,9 @@ struct SquareThreadsConnectorLine: View {
     var titleKey: String = "media.destination.squareImages"
     var compact: Bool = false
     var trailingBleed: CGFloat = CYDS.Space.pageX
+    /// vf 12-11 (MP square/detail wxss `.media-pic`): one photo per screen width minus the 128 rpx content indent and
+    /// the 24 rpx right inset, 300 rpx tall, `--cy-radius-lg`, no outline.
+    var mpDetailTiles = false
     let reader: any RetainedPublicImageReading
 
     init(
@@ -298,6 +304,7 @@ struct SquareThreadsConnectorLine: View {
         titleKey: String = "media.destination.squareImages",
         compact: Bool = false,
         trailingBleed: CGFloat = CYDS.Space.pageX,
+        mpDetailTiles: Bool = false,
         reader: (any RetainedPublicImageReading)? = nil
     ) {
         self.sources = sources
@@ -305,6 +312,7 @@ struct SquareThreadsConnectorLine: View {
         self.titleKey = titleKey
         self.compact = compact
         self.trailingBleed = trailingBleed
+        self.mpDetailTiles = mpDetailTiles
         self.reader = reader ?? RetainedPublicImageReader()
     }
 
@@ -319,13 +327,17 @@ struct SquareThreadsConnectorLine: View {
     private struct Selection: Identifiable { let id = UUID(); let snapshot: MediaGallerySnapshot }
 
     private var tileWidth: CGFloat {
+        if mpDetailTiles { return SquarePostsMP.screenWidth - SquarePostsMP.rpx(128) - SquarePostsMP.rpx(24) }
         if compact { return 188 }
         return sources.count == 1 ? 256 : 204
     }
 
     private var tileHeight: CGFloat {
-        compact ? 148 : 216
+        if mpDetailTiles { return SquarePostsMP.rpx(300) }
+        return compact ? 148 : 216
     }
+
+    private var tileRadius: CGFloat { mpDetailTiles ? SquarePostsMP.rpx(32) : CYDS.Radius.inner }
 
     var body: some View {
         Group {
@@ -341,10 +353,10 @@ struct SquareThreadsConnectorLine: View {
                                 NativeMediaImage(raw: source, reader: reader, zoomable: false)
                                     .frame(width: tileWidth, height: tileHeight)
                                     .background(CYDS.Tone.card)
-                                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                                    .clipShape(RoundedRectangle(cornerRadius: tileRadius, style: .continuous))
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                                            .strokeBorder(CYDS.Tone.text.opacity(0.08), lineWidth: CYDS.Size.hairline)
+                                        RoundedRectangle(cornerRadius: tileRadius, style: .continuous)
+                                            .strokeBorder(CYDS.Tone.text.opacity(mpDetailTiles ? 0 : 0.08), lineWidth: CYDS.Size.hairline)
                                     )
                             }
                             .buttonStyle(.plain)
@@ -388,10 +400,11 @@ struct SquareThreadsActionIcon: View {
     var countText: String? = nil
     var tint: Color = CYDS.Tone.text2
     var bounceTrigger: Bool = false
-    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 18
+    /// vf 12-11 (MP square/detail wxss `.actions`): 40 rpx icon, 12 rpx to its count.
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = SquarePostsMP.rpx(40)
 
     var body: some View {
-        HStack(spacing: CYDS.Space.x1) {
+        HStack(spacing: SquarePostsMP.rpx(12)) {
             Image(systemName: systemName)
                 .resizable()
                 .scaledToFit()
@@ -845,5 +858,29 @@ struct SquareSafetyLabel: View {
     }
     var body: some View {
         if let key { Text(key) } else { Text(verbatim: value) }
+    }
+}
+
+/// vf-square-posts (owner 12-11, "≥98 % like the mini-program"): the mini-program lengths that no CYDS token
+/// covers on the square detail, composer and IM pages. The MP canvas is 750 rpx wide on every phone, so
+/// rpx → pt = rpx × screenWidth / 750 (0.5 on a 375 pt phone); px → pt is 1:1. Colours come from CYDS / CYColor.
+enum SquarePostsMP {
+    /// `N rpx` in points on this screen.
+    static func rpx(_ value: CGFloat) -> CGFloat { value * screenWidth / 750 }
+
+    /// The shorter side of the current screen in points; the 375 pt MP design board before a scene exists.
+    static var screenWidth: CGFloat {
+        #if canImport(UIKit)
+        if Thread.isMainThread {
+            let width = MainActor.assumeIsolated { () -> CGFloat in
+                let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return 0 }
+                let bounds = scene.screen.bounds
+                return min(bounds.width, bounds.height)
+            }
+            if width > 0 { return width }
+        }
+        #endif
+        return 375
     }
 }

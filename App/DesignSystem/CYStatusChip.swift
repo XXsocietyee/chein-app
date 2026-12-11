@@ -2,7 +2,7 @@ import SwiftUI
 
 enum CYStatusTone { case neutral, success, warning, danger, info, rare }
 
-/// Status word (native r2: secondary text or a tinted `Label`, no capsule). Colour is never the only signal: pass text.
+/// Status word as the mini-program tag capsule (owner 12-11). Colour is never the only signal: pass text.
 struct CYStatusChip: View {
     private let text: LocalizedStringKey
     private let verbatim: String?
@@ -13,6 +13,7 @@ struct CYStatusChip: View {
     private var forcesSingleLine = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.cyPalette) private var palette
 
     init(_ text: LocalizedStringKey, tone: CYStatusTone = .neutral, systemImage: String? = nil, isSelected: Bool = false, tableName: String? = nil) {
         self.text = text
@@ -38,26 +39,36 @@ struct CYStatusChip: View {
     /// takes its own width; the row's title wraps instead). No shrinking: one type system.
     func singleLine() -> CYStatusChip { var copy = self; copy.forcesSingleLine = true; return copy }
 
-    /// Native r2: no capsule chrome. A `.footnote` `Label` (tinted SF Symbol when one is given) or plain text:
-    /// `.secondary` for neutral, the matching status token (`successText` / `warningText` / `dangerText` / `infoText` /
-    /// `rareFg`) otherwise, so a chip and a status line on the same page draw the same hue.
+    /// Mini-program `cy-tag` (owner 12-11, v3 §12): a capsule `--cy-comp-tag-h` 40 rpx high, `--cy-comp-tag-pad-x`
+    /// 18 rpx, `--cy-type-caption` at 600, the status colour on its soft fill (`.tag--green/blue/red/warning/rare`,
+    /// neutral = `.tag--mono`). Selected adds the 1 pt `--cy-color-border-strong` ring. Colour is never the only
+    /// signal: the text carries the meaning.
     var body: some View {
-        Group {
+        let colors = Self.tokens(for: tone, isSelected: isSelected, in: palette)
+        return Group {
             if let systemImage {
                 Label {
                     textView
                 } icon: {
                     Image(systemName: systemImage)
                 }
+                .labelStyle(CYTagLabelStyle())
             } else {
                 textView
             }
         }
-        .font(.footnote)
-        .fontWeight(isSelected ? .semibold : nil)
-        .foregroundStyle(Self.systemStyle(for: tone))
+        .cyText(.caption, weight: .semibold)
+        .foregroundStyle(isSelected ? palette.textPrimary : colors.foreground)
         .lineLimit(forcesSingleLine ? 1 : (typeSize.isAccessibilitySize ? 3 : 1))
         .fixedSize(horizontal: forcesSingleLine, vertical: true)
+        .padding(.horizontal, CYMP.Length.compTagPadX)
+        .frame(minHeight: CYMP.Length.compTagH)
+        .background(colors.background, in: Capsule())
+        .overlay {
+            if let ring = colors.selectedBorder {
+                Capsule().strokeBorder(ring, lineWidth: CYMP.rpx(2))
+            }
+        }
         .accessibilityElement(children: .combine)
     }
 
@@ -87,7 +98,7 @@ struct CYStatusChip: View {
         let fg: Color
         let bg: Color
         switch tone {
-        case .neutral: fg = palette.textSecondary; bg = palette.actionSecondaryBg
+        case .neutral: fg = palette.textTertiary; bg = palette.bgSurfaceSubtle
         case .success: fg = palette.success; bg = palette.successSoft
         case .warning: fg = palette.warning; bg = palette.warningSoft
         case .danger: fg = palette.danger; bg = palette.dangerSoft
@@ -140,3 +151,13 @@ private struct CYStatusChipPreviewBody: View {
     }
 }
 #Preview("Chip") { CYStatusChipPreviewBody() }
+
+/// Icon and title 8 rpx apart (`.tag` gap).
+private struct CYTagLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: CYMP.rpx(8)) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}

@@ -80,11 +80,13 @@ private struct CYLiquidOverlay<Panel: View>: ViewModifier {
 
     private var backdrop: some View {
         ZStack {
-            // The dialog blurs the page behind it; the inset sheet only dims it (`1711`).
-            if style == .dialog && !reduceTransparency {
-                Rectangle().fill(.ultraThinMaterial)
+            // MP scrim (owner 12-11): the page only dims, it is never blurred. A centred dialog takes
+            // `--cy-color-overlay` (.56), a sheet `--cy-comp-sheet-player-overlay` (.50).
+            if style == .dialog {
+                CYMPSurface.overlay
+            } else {
+                CYDS.Tone.bg.opacity(CYDS.Liquid.dim)
             }
-            CYDS.Tone.bg.opacity(CYDS.Liquid.dim)
         }
         .ignoresSafeArea()
         .contentShape(Rectangle())
@@ -160,33 +162,23 @@ extension View {
     }
 }
 
-/// The glass a Liquid pop-up is drawn on: dark material under a card tint, a white 8 % rim. Solid card under
-/// Reduce Transparency.
+/// The surface a Liquid pop-up is drawn on: the MP player sheet (`--cy-comp-sheet-player-glass` rgba(44,44,46,.98))
+/// with the MP lift (white .18 top highlight, upward shadow). Inside theme play the look's card tint is kept.
+/// Solid under Reduce Transparency.
 private struct CYLiquidGlass: ViewModifier {
     let radius: CGFloat
 
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.cyInThemePlay) private var inThemePlay
     @CYLiquidInkReader private var ink
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return content
             .background {
-                if reduceTransparency {
-                    shape.fill(ink.card)
-                } else {
-                    ZStack {
-                        shape.fill(.ultraThinMaterial)
-                        shape.fill(ink.card.opacity(0.78))
-                    }
-                }
+                CYMPGlassFill(shape: shape, tint: inThemePlay ? ink.card.opacity(0.98) : CYMPSurface.sheet)
             }
             .clipShape(shape)
-            .overlay {
-                shape
-                    .strokeBorder(CYDS.Liquid.stroke, lineWidth: CYDS.Size.hairline)
-                    .allowsHitTesting(false)
-            }
+            .cyMPSheetLift(in: shape)
     }
 }
 

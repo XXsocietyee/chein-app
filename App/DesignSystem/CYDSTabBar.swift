@@ -89,12 +89,15 @@ private struct CYCapsuleTabLabel<ID: Hashable>: View {
                     .lineLimit(1)
             }
         }
-        .foregroundStyle(isOn ? CYDS.Tone.text : CYDS.Tone.text2)
+        // MP tab bar (owner 12-11): idle entries at 60 % opacity, the selected one full on the soft
+        // `--cy-comp-tabbar-pill` capsule.
+        .foregroundStyle(CYDS.Tone.text)
+        .opacity(isOn ? 1 : 0.6)
         .frame(minWidth: iconsOnly ? CYDS.Size.touch : 56, minHeight: CYDS.Size.touch)
         .padding(.horizontal, CYDS.Space.x1)
         .background {
             if isOn {
-                Capsule().fill(CYDS.Tone.text.opacity(0.12))
+                Capsule().fill(CYMPSurface.tabPill)
                     .transition(.cyTabPill(reduceMotion: reduceMotion))
             }
         }

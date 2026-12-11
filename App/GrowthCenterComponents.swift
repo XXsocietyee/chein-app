@@ -159,19 +159,30 @@ struct GrowthCenterMetricRow<Value: View>: View {
     @Environment(\.cyPalette) private var palette
     let title: LocalizedStringKey
     let value: () -> Value
-    init(_ title: LocalizedStringKey, @ViewBuilder value: @escaping () -> Value) {
-        self.title = title; self.value = value
+    /// vf 12-11: the growth-center 我的足迹 rows take the MP .gc-metric-label 14px secondary /
+    /// .gc-metric-value 20px / 600 tabular type. Other hosts keep the inherited fonts.
+    let mp: Bool
+    init(_ title: LocalizedStringKey, mp: Bool = false, @ViewBuilder value: @escaping () -> Value) {
+        self.title = title; self.mp = mp; self.value = value
+    }
+    @ViewBuilder private var titleText: some View {
+        if mp { Text(title).cyText(.bodyCompact).foregroundStyle(palette.textSecondary) }
+        else { Text(title).foregroundStyle(palette.textSecondary) }
+    }
+    @ViewBuilder private var valueView: some View {
+        if mp { value().cyText(.numericTitle).foregroundStyle(palette.textPrimary) }
+        else { value().foregroundStyle(palette.textPrimary) }
     }
     var body: some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).foregroundStyle(palette.textSecondary)
-                    value().foregroundStyle(palette.textPrimary)
+                    titleText
+                    valueView
                 }.frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
             } else {
-                LabeledContent { value().foregroundStyle(palette.textPrimary) } label: { Text(title).foregroundStyle(palette.textSecondary) }
+                LabeledContent { valueView } label: { titleText }
             }
         }.fixedSize(horizontal: false, vertical: true)
     }

@@ -97,7 +97,8 @@ struct IMInboxRow: View {
     let conversation: MessagingConversation
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
-    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 56
+    /// vf 12-11 (MP im/list wxss `.avatar-img`): 112 rpx with a 1 rpx `--cy-border-card` ring, 22 rpx to the text.
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = SquarePostsMP.rpx(112)
     @Environment(\.dynamicTypeSize) private var typeSize
     /// MP im/list/index.wxml row aria-label: 打开{昵称}的会话.
     static func openConversationLabel(_ conversation: MessagingConversation, locale: Locale) -> String {
@@ -117,7 +118,7 @@ struct IMInboxRow: View {
         }
     }
     var body: some View {
-        HStack(alignment: .center) {
+        HStack(alignment: .center, spacing: SquarePostsMP.rpx(22)) {
             IMRemoteAvatar(url: conversation.kind == .system ? nil : IMRemoteAvatar<EmptyView>.url(conversation.counterparty?.avatar)) {
                 // MP im/list/index.wxml:138-141: the system row keeps its glyph; a person falls back to `/images/d_profile.png`.
                 if conversation.kind == .system {
@@ -134,36 +135,41 @@ struct IMInboxRow: View {
             }
                 .frame(width: typeSize.isAccessibilitySize ? 44 : avatarSize, height: typeSize.isAccessibilitySize ? 44 : avatarSize)
                 .clipShape(Circle())
+                .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: SquarePostsMP.rpx(1)))
                 // G8 messages-square: MP im/list has no avatar dot; the unread count is the red pill on the preview line.
                 .accessibilityHidden(true)
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: SquarePostsMP.rpx(8)) {
                 if typeSize >= .xxLarge {
                     MessagingConversationName(conversation: conversation)
-                        .font(.headline)
+                        .cyText(.cardTitle, weight: .bold)
                     HStack {
                         officialChip; muteMark
                         IMInboxTimeLabel(raw: conversation.lastMessageAt)
-                            .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                            .cyText(.meta).monospacedDigit().foregroundStyle(CYDS.Tone.text3)
                     }
                 } else {
                     HStack(alignment: .firstTextBaseline) {
                         // MP im/list/index.wxss:62-66: the name is one line with an ellipsis.
+                        // MP `.conv-name`: 32 rpx bold, primary.
                         MessagingConversationName(conversation: conversation)
-                            .font(.headline)
+                            .cyText(.cardTitle, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.text)
                             .lineLimit(1)
                         officialChip.fixedSize()
                         muteMark
                         Spacer(minLength: 4)
+                        // MP `.conv-time`: 24 rpx, `--cy-text-secondary` (= tertiary).
                         IMInboxTimeLabel(raw: conversation.lastMessageAt)
-                            .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                            .cyText(.meta).monospacedDigit().foregroundStyle(CYDS.Tone.text3)
                             .fixedSize().layoutPriority(1)
                     }
                 }
                 HStack(alignment: .firstTextBaseline) {
                     // MP im/list/index.wxss:69-73: the preview is one line with an ellipsis (wraps only at AX sizes).
+                    // MP `.conv-preview`: 28 rpx, `--cy-text-secondary` (= tertiary), one line.
                     MessagingPreview(conversation: conversation)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text3)
                         .lineLimit(typeSize >= .xxLarge ? 3 : 1)
                     Spacer(minLength: 4)
                     // G8 messages-square (MP im/list/index.wxml:152, index.wxss:71-77,125-127): `unread > 0` only, a red

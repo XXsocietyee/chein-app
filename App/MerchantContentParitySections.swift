@@ -32,6 +32,9 @@ struct MerchantInfoNotice: Equatable {
     @Published var circle = false
     @Published var rulesOpen = false
     @Published var notice: MerchantInfoNotice?
+    /// pq-last (MP merchantinfo.js:2024-2029 switchStation): the registration the join view shows when the merchant
+    /// runs several stations on the topic; nil = the `project/home` registration (the first station).
+    @Published var activeStationID: Int?
     @Published private(set) var joinDetail: MerchantContentValue?
     @Published private(set) var joinDetailFailed = false
     private var joinDetailKey: String?
@@ -301,19 +304,36 @@ struct MerchantInfoJoinFacts {
     let home: MerchantContentValue
     let detail: MerchantContentValue
     let today: Date
+    /// pq-last (MP js:2105-2116): every station on this topic when there are two or more; empty otherwise.
+    let stations: [MerchantInfoStation]
+    /// The switched-to station, only when it is one of `stations`.
+    let activeStationID: Int?
 
-    init(home: MerchantContentValue, detail: MerchantContentValue?, now: Date = Date()) {
+    init(home: MerchantContentValue, detail: MerchantContentValue?, activeStationID: Int? = nil, now: Date = Date()) {
         self.home = home
-        self.detail = detail ?? home["join"]["registration"]
+        let stations = MerchantInfoStation.list(home: home)
+        let active = activeStationID.flatMap { id in stations.contains(where: { $0.id == id }) ? id : nil }
+        self.stations = stations
+        self.activeStationID = active
+        // Until the switched station's detail arrives, its `join.registrations` row stands in (as the first station's
+        // `join.registration` projection does).
+        let projection = active.flatMap { id in home["join"]["registrations"].array?.first(where: { $0["id"].integer == id }) }
+        self.detail = detail ?? projection ?? home["join"]["registration"]
         self.today = MerchantInfoDates.todayStart(now)
     }
 
     var registrationID: Int? {
+        if let activeStationID { return activeStationID }
         guard let id = home["join"]["registration"]["id"].integer, id > 0 else { return nil }
         return id
     }
+    /// pq-last (MP js:2120-2150): a chapter merchant with `join.chapterApplications` and no registration.
+    var chapterApplications: [MerchantContentValue] { home["join"]["chapterApplications"].array ?? [] }
+    var isChapterProject: Bool {
+        (home["join"]["registration"]["id"].integer ?? 0) <= 0 && !chapterApplications.isEmpty
+    }
     var coopInvite: MerchantContentValue { home["join"]["coopInvite"] }
-    var coopOnly: Bool { registrationID == nil && (coopInvite["inviteId"].integer ?? 0) > 0 }
+    var coopOnly: Bool { registrationID == nil && !isChapterProject && (coopInvite["inviteId"].integer ?? 0) > 0 }
     var status: Int? { detail["status"].integer }
     var auditStatus: Int { detail["auditStatus"].integer ?? 0 }
     var startDate: Date? { MerchantInfoDates.day(detail["topicStartDate"].text ?? home["topic"]["startDate"].text) }
@@ -719,11 +739,19 @@ struct MerchantInfoMetricRow: View {
     let readOnly: Bool
     @Environment(\.locale) private var locale
 
-    private var facts: MerchantInfoJoinFacts { MerchantInfoJoinFacts(home: value, detail: workspace.joinDetail) }
+    private var facts: MerchantInfoJoinFacts { MerchantInfoJoinFacts(home: value, detail: workspace.joinDetail, activeStationID: workspace.activeStationID) }
     private var routeTopicID: Int? { topicID ?? value["topic"]["id"].integer }
 
     var body: some View {
         let facts = self.facts
+        if !facts.stations.isEmpty {
+            // pq-last (MP project-join wxml:12-21): 你在本主题承接了 N 站 + the station chips, above the hero.
+            Section {
+                MerchantInfoStationSwitcher(stations: facts.stations, activeID: facts.registrationID) { id in
+                    workspace.activeStationID = id
+                }
+            }
+        }
         Section {
             MerchantInfoHero(imageURL: facts.coverURL, statusKey: facts.stateKey, tone: facts.stateTone, badgeURL: facts.badgeURL)
         }
@@ -747,7 +775,11 @@ struct MerchantInfoMetricRow: View {
         if !readOnly, !facts.quickActions.isEmpty {
             Section { MerchantInfoQuickActionGrid(items: facts.quickActions) { workspace.tap($0) } }
         }
-        if !facts.coopOnly {
+        if facts.isChapterProject {
+            // pq-last (MP project-join wxml:80-128): 我的节点 + 我的章节供给 replace the registration sections.
+            MerchantInfoChapterProjectSections(service: service, workspace: workspace, applications: facts.chapterApplications,
+                                               topicID: routeTopicID, readOnly: readOnly)
+        } else if !facts.coopOnly {
             if facts.state == .running || facts.state == .ended { fulfillment(facts) }
             assigned(facts)
             play(facts)
@@ -958,7 +990,7 @@ struct MerchantInfoPlayCard: View {
     let value: MerchantContentValue
 
     var body: some View {
-        let facts = MerchantInfoJoinFacts(home: value, detail: workspace.joinDetail)
+        let facts = MerchantInfoJoinFacts(home: value, detail: workspace.joinDetail, activeStationID: workspace.activeStationID)
         if facts.state == .confirmed || facts.state == .running {
             let detail = facts.detail
             let template = detail["templateDetail"]
@@ -1017,8 +1049,11 @@ struct MerchantInfoPlayCard: View {
                 bar(primary: primary, rulesShort: "pqm.merchantinfo.rules.host.short", rulesFull: "pqm.merchantinfo.rules.host.full")
             }
         } else if value["join"].object != nil {
-            let facts = MerchantInfoJoinFacts(home: value, detail: workspace.joinDetail)
-            if facts.coopOnly {
+            let facts = MerchantInfoJoinFacts(home: value, detail: workspace.joinDetail, activeStationID: workspace.activeStationID)
+            if facts.isChapterProject {
+                // pq-last (MP project-join wxml:363 `wx:if="{{!chapterProject}}"`): no bottom bar for a chapter merchant.
+                EmptyView()
+            } else if facts.coopOnly {
                 bar(primary: facts.primary, rulesShort: nil, rulesFull: nil)
             } else {
                 bar(primary: facts.primary, rulesShort: "pqm.merchantinfo.rules.join.short", rulesFull: "pqm.merchantinfo.rules.join.full")
@@ -1110,7 +1145,7 @@ struct MerchantInfoPlayCard: View {
             }
             .cyLayeredSheet(isPresented: $workspace.qr, onDismiss: { workspace.flushQueued() }) {
                 MerchantInfoQRDrawer(service: service, isHost: isHost,
-                                     nodeID: MerchantInfoJoinFacts(home: home, detail: workspace.joinDetail).nodeID)
+                                     nodeID: MerchantInfoJoinFacts(home: home, detail: workspace.joinDetail, activeStationID: workspace.activeStationID).nodeID)
             }
             .cyLayeredSheet(isPresented: $workspace.profit, onDismiss: { workspace.flushQueued() }) {
                 MerchantInfoProfitDrawer()
@@ -1690,7 +1725,7 @@ struct MerchantInfoBroadcastSheet: View {
     }
 
     @ViewBuilder private var joinGroups: some View {
-        let facts = MerchantInfoJoinFacts(home: value, detail: workspace.joinDetail)
+        let facts = MerchantInfoJoinFacts(home: value, detail: workspace.joinDetail, activeStationID: workspace.activeStationID)
         switch facts.state {
         case .ended:
             Section {

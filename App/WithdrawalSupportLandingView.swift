@@ -33,16 +33,19 @@ struct WithdrawalOrderLookupRequest {
     var body: some View {
         List {
             Section { CYHeroHeader("withdrawal.support.title").listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
-            // Revolut-style balance card: one prominent figure, with loading / error-retry inside the card.
+            // vf 12-11: the MP host of the withdraw entry (subpackageA/components/scene-asset-earnings index.wxss:10-14):
+            // `.ae-hero` padding space-8 page-x; `.ae-card` centred, no fill, gap space-2, padding space-4 0 — label
+            // (label 500, text tertiary) over the balance (bold, tabular). The figure is the page's one prominent number.
             Section {
-                CYCard(variant: .elevated) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("withdrawal.support.balanceCard").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                VStack(alignment: .center, spacing: CYDS.Space.x2) {
+                        Text("withdrawal.support.balanceCard").cyText(.label, weight: .medium).foregroundStyle(CYDS.Tone.text3)
                         if loading { CYSkeleton(variant: .merchantMetric, label: "wallet.loading") }
                         else if let balance, loadedScope == reader.scope {
                             Text(verbatim: amount(balance.balance, currency: balance.currency))
-                                .cyText(.data2XL).monospacedDigit()
-                                .minimumScaleFactor(0.6).lineLimit(2)
+                                .cyText(.data2XL, weight: .bold, monospacedDigit: true)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("withdrawal.support.balanceValue")
                         } else if balanceFailed {
                             // mp-states r3: the kit section failure (MP cy-inline-error 加载失败 · 重试), retry beside the message.
@@ -57,8 +60,9 @@ struct WithdrawalOrderLookupRequest {
                             CYPillButton("wallet.retry", style: .secondary, fullWidth: false) { Task { await load() } }
                                 .disabled(!reader.isConfigured || reader.scope == nil)
                         }
-                    }
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, MemberVF.rpx(96) + CYDS.Space.x4) // MP .ae-hero space-8 + .ae-card space-4
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("withdrawal.support.balanceCard")
             }
@@ -100,9 +104,9 @@ struct WithdrawalOrderLookupRequest {
                     .accessibilityIdentifier("withdrawal.apply.history")
             }
         }.cyGroupedSurface()
-            // pp10: Liquid Dark ground (black canvas + one glow) behind the grouped sections on player pages.
+            // vf 12-11: MP earnings page is the flat `--cy-color-bg-page` (no ambient glow).
             .scrollContentBackground(.hidden)
-            .walletLiquidCanvas()
+            .background(CYDS.Tone.bg.ignoresSafeArea())
             .cyHeroScreen()
             .task(id: reader.scope) {
                 balance = nil; stages = nil; loadedScope = nil; showContact = false; showsWithdrawCs = false
@@ -113,14 +117,18 @@ struct WithdrawalOrderLookupRequest {
             .onAppear { appearOrderLookup() }
             .refreshable { await load() }
             .onDisappear { generation += 1; loading = false }
-            .cyRevolutBottomInfoCard(
-                isPresented: $showsWithdrawCs,
-                title: appLocalized("pp10.withdraw.cs.title", locale: locale),
-                message: appLocalized("pp10.withdraw.cs.tip", locale: locale),
-                linkTitle: appLocalized("pp10.withdraw.cs.contact", locale: locale),
-                onLink: { showsWithdrawCs = false; showContact = true },
-                confirmTitle: appLocalized("pp10.withdraw.cs.gotIt", locale: locale)
-            )
+            // vf 12-11: MP utils/withdraw-cs.js → modal.show (cy-modal-host, contact: true): a centred cy-modal (640rpx,
+            // radius lg) — title, the tip, 联系客服 (secondary) and 知道了 (primary). Drawn as the centred floating dialog.
+            .cyFloatingDialog(isPresented: $showsWithdrawCs) {
+                CYFloatingDialog(
+                    verbatimTitle: appLocalized("pp10.withdraw.cs.title", locale: locale),
+                    verbatimMessage: appLocalized("pp10.withdraw.cs.tip", locale: locale),
+                    verbatimPrimary: appLocalized("pp10.withdraw.cs.gotIt", locale: locale),
+                    verbatimSecondary: appLocalized("pp10.withdraw.cs.contact", locale: locale),
+                    onPrimary: { showsWithdrawCs = false },
+                    onSecondary: { showsWithdrawCs = false; showContact = true }
+                )
+            }
             .cySheet(isPresented: $showContact) { WithdrawalSupportContactView() }
             .accessibilityIdentifier("withdrawal.support.landing")
     }

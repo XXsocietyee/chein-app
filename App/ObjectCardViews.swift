@@ -226,40 +226,46 @@ extension EnvironmentValues {
                         }
                     }
                     // MP oc-group: 名称 (tap = 改名) and 分类.
-                    CYGroupedCard {
-                        CYCardRow(systemImage: "pencil", title: "objects.name", action: renameAction) {
-                            Text(verbatim: shownTitle).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                    // vf 12-11 (MP `.oc-group` / `.oc-row` / `.oc-dot`): one elevated card (radius-lg), 100rpx rows with a
+                    // 50rpx coloured dot and a white glyph, value right-aligned; rows split by a 1rpx subtle line.
+                    VStack(spacing: 0) {
+                        ObjectCardInfoRow(systemImage: "pencil", dot: ObjectCardMP.nameDot, title: "objects.name", action: renameAction) {
+                            Text(verbatim: shownTitle).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)
                                 .multilineTextAlignment(.trailing)
                         }
                         .accessibilityIdentifier("objectCards.detail.name")
                         if !card.category.isEmpty {
-                            CYCardRow(systemImage: "list.bullet", title: "objects.category") {
+                            Divider().overlay(CYDS.Tone.hairline)
+                            ObjectCardInfoRow(systemImage: "list.bullet", dot: ObjectCardMP.categoryDot, title: "objects.category") {
                                 Group {
                                     if let category = ObjectCardCategory(rawValue: card.category) { Text(LocalizedStringKey(category.localizationKey)) }
                                     else { Text(verbatim: card.category) }
                                 }
-                                .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                                .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text3)
                             }
                         }
                     }
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: ObjectCardMP.groupRadius, style: .continuous))
                     // MP oc-sec 物品信息 + 地点, only when the card has a place.
                     if !card.place.isEmpty {
-                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                            Text("objects.information").cyText(.label).foregroundStyle(CYDS.Tone.text2)
-                                .padding(.horizontal, CYDS.Space.x4)
+                        VStack(alignment: .leading, spacing: 0) {
+                            // vf 12-11 (MP `.oc-sec`): label size, text-tertiary, 42rpx / 31rpx / 15rpx padding.
+                            Text("objects.information").cyText(.label, weight: .regular).foregroundStyle(CYDS.Tone.text3)
+                                .padding(.horizontal, ObjectCardMP.rowX)
+                                .padding(.bottom, ObjectCardMP.sectionBottom)
                                 .accessibilityAddTraits(.isHeader)
-                            CYGroupedCard {
-                                CYCardRow(systemImage: "location", title: "objects.place") {
-                                    Text(verbatim: card.place).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
-                                        .multilineTextAlignment(.trailing)
-                                }
+                            ObjectCardInfoRow(systemImage: "location", dot: ObjectCardMP.placeDot, title: "objects.place") {
+                                Text(verbatim: card.place).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text3)
+                                    .multilineTextAlignment(.trailing)
                             }
+                            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: ObjectCardMP.groupRadius, style: .continuous))
                         }
                     }
                     // OCARDS-7 (MP wxml:87 oc-big__note): 3D 生成中.
+                    // vf 12-11 (MP `.oc-big__note`): a plain caption line in text-tertiary, no icon.
                     if card.generating {
-                        Label("objects.generating", systemImage: "hourglass").cyText(.label, weight: .regular)
-                            .foregroundStyle(CYDS.Tone.text2).frame(maxWidth: .infinity)
+                        Text("objects.generating").cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
@@ -309,7 +315,9 @@ extension EnvironmentValues {
             brokenTitle: shownTitle,
             hidesLoadingWords: card.hasRotationFrames,
             onVisualSettled: { spinReady = true })
-            .frame(maxWidth: .infinity, minHeight: 240)
+            // vf 12-11 (MP `.oc-big__stage` max-width 460rpx, centred).
+            .frame(maxWidth: ObjectCardMP.stageMaxWidth, minHeight: 200)
+            .frame(maxWidth: .infinity)
             .accessibilityValue(card.hasRotationFrames ? Text("carousel.position \(frame + 1) \(card.frames.count)") : Text(verbatim: ""))
             .accessibilityHint(card.hasRotationFrames ? Text("objects.framesHint") : Text(verbatim: ""))
             .accessibilityAdjustableAction { direction in
@@ -538,38 +546,108 @@ extension ObjectCardCategory {
 private struct PP11ObjectCardCategoryGrid: View {
     let selected: ObjectCardCategory
     let pick: (ObjectCardCategory) -> Void
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: CYDS.Space.x3), count: 3)
+    /// vf 12-11 (MP `.oc-cats` gap var(--cy-space-2) 16rpx).
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: CYDS.Space.x2), count: 3)
     var body: some View {
         ScrollView {
             VStack(spacing: CYDS.Space.x4) {
                 Text("objects.category").cyText(.sheetTitle).foregroundStyle(CYDS.Tone.text)
                     .frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
-                LazyVGrid(columns: columns, spacing: CYDS.Space.x3) {
+                LazyVGrid(columns: columns, spacing: CYDS.Space.x2) {
                     ForEach(ObjectCardCategory.allCases) { category in
                         tile(category, on: category == selected)
                     }
                 }
             }
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, CYDS.Space.x6)
+            .padding(.top, CYDS.Space.x6)
+            .padding(.bottom, CYDS.Space.x4)
         }
     }
     private func tile(_ category: ObjectCardCategory, on: Bool) -> some View {
         Button { pick(category) } label: {
-            VStack(spacing: CYDS.Space.x2) {
-                category.mpIcon.resizable().scaledToFit().frame(width: 40, height: 40).accessibilityHidden(true)
+            // vf 12-11 (MP `.oc-cat`): 72rpx icon over a 24rpx medium label, 12rpx apart; 24rpx / 8rpx / 20rpx padding,
+            // radius-lg, surface-subtle fill; the picked tile is solid white with black text.
+            VStack(spacing: ObjectCardMP.catGap) {
+                category.mpIcon.resizable().scaledToFit().frame(width: ObjectCardMP.catIcon, height: ObjectCardMP.catIcon).accessibilityHidden(true)
                 Text(LocalizedStringKey(category.localizationKey)).cyText(.label)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(on ? CYDS.Tone.onAccent : CYDS.Tone.text)
-            .padding(CYDS.Space.x2)
-            .frame(maxWidth: .infinity, minHeight: 96)
-            .background(on ? CYDS.Tone.accent : CYDS.Tone.raised,
-                        in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+            .padding(.top, ObjectCardMP.catTop)
+            .padding(.horizontal, CYDS.Space.x1)
+            .padding(.bottom, ObjectCardMP.catBottom)
+            .frame(maxWidth: .infinity)
+            .background(on ? CYDS.Tone.accent : CYDS.Tone.card,
+                        in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
         }
         .buttonStyle(.cyPressable)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("objects.category.\(category.localizationKey)")
+    }
+}
+
+/// vf 12-11 — MP object-cards (subpackageP3/pages/object-cards/index/index.wxss) metrics, rpx → pt at the 390 pt width
+/// (× 0.52). The three row-dot colours (olive / slate / moss greens from the FullPack video) are approximated with
+/// design-system tones so no raw colour enters the page.
+enum ObjectCardMP {
+    /// `.oc-group` radius var(--cy-radius-lg) 32rpx.
+    static let groupRadius: CGFloat = 16.5
+    /// `.oc-row` height 100rpx, padding 0 31rpx.
+    static let rowHeight: CGFloat = 52
+    static let rowX: CGFloat = 16
+    /// `.oc-dot` 50rpx, margin-right 21rpx.
+    static let dot: CGFloat = 26
+    static let dotGap: CGFloat = 11
+    /// `.oc-v` margin-left 24rpx.
+    static let valueGap: CGFloat = 12.5
+    /// `.oc-sec` padding 42rpx 31rpx 15rpx (the 42rpx top is the detail stack's section gap).
+    static let sectionBottom: CGFloat = 8
+    /// `.oc-big__stage` max-width 460rpx.
+    static let stageMaxWidth: CGFloat = 239
+    /// `.oc-cat` padding var(--cy-space-3) var(--cy-space-1) var(--cy-space-2-5); gap var(--cy-space-1-5); icon 72rpx.
+    static let catTop: CGFloat = 12.5
+    static let catBottom: CGFloat = 10.5
+    static let catGap: CGFloat = 6
+    static let catIcon: CGFloat = 37.5
+    /// `.oc-dot--name` olive green, `--cat` slate green, `--place` moss.
+    static let nameDot = CYDS.Tone.success.opacity(0.62)
+    static let categoryDot = CYDS.Tone.neutral.opacity(0.55)
+    static let placeDot = CYDS.Tone.success.opacity(0.45)
+}
+
+/// vf 12-11 — MP `.oc-row`: a coloured `.oc-dot` with a white glyph, the key (`.oc-k`, body, text-primary) and the value
+/// right-aligned after a 24rpx gap. A row with an action is a pressable button (名称 → 改名).
+private struct ObjectCardInfoRow<Value: View>: View {
+    let systemImage: String
+    let dot: Color
+    let title: LocalizedStringKey
+    var action: (() -> Void)? = nil
+    @ViewBuilder let value: Value
+    var body: some View {
+        if let action {
+            Button(action: action) { row }.buttonStyle(.cyPressable)
+        } else {
+            row
+        }
+    }
+    private var row: some View {
+        HStack(spacing: 0) {
+            Image(systemName: systemImage)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(CYDS.Tone.onMedia)
+                .frame(width: ObjectCardMP.dot, height: ObjectCardMP.dot)
+                .background(dot, in: Circle())
+                .padding(.trailing, ObjectCardMP.dotGap)
+                .accessibilityHidden(true)
+            Text(title).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)
+            Spacer(minLength: ObjectCardMP.valueGap)
+            value
+        }
+        .padding(.horizontal, ObjectCardMP.rowX)
+        .frame(minHeight: ObjectCardMP.rowHeight)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }

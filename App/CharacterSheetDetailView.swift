@@ -16,61 +16,69 @@ import QuestifyCore
 
 
 
-    /// NAT-11 (native-r2): an inset-grouped `List`, one `Section` per MP block (header, attributes, RPG status).
+    /// vf-member (12-11): MP character/index.wxml as a plain scroll of `cy-card`s (character-content padding 32rpx,
+    /// character-section margin-top 32rpx), not an inset-grouped `List`. One card per MP block (header, each attribute, RPG).
     var body: some View {
-        List {
-            Section { header }
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) { // MP .character-section margin-top var(--cy-space-4)
+                CharacterSheetCard { header }
 
-            // PLY-24-4: the MP lists attributes under the header card with no group title
-            // (本局特质 is only the aspect tag there).
-            // pq-member: MP character/index.wxml:19-38 wraps EACH attribute in its own cy-card, so each is its own Section.
-            ForEach(card.attributes) { attribute in
-                Section {
-                    CharacterAttributeRow(
-                        attribute: attribute,
-                        levels: attributeLevels[attribute.stateKey] ?? [])
+                // PLY-24-4: the MP lists attributes under the header card with no group title
+                // (本局特质 is only the aspect tag there).
+                // pq-member: MP character/index.wxml:19-38 wraps EACH attribute in its own cy-card.
+                ForEach(card.attributes) { attribute in
+                    CharacterSheetCard {
+                        CharacterAttributeRow(
+                            attribute: attribute,
+                            levels: attributeLevels[attribute.stateKey] ?? [])
+                    }
                 }
-            }
 
-            // R7-MEM-24-2: MP character/index.wxml has no 此刻环境 or 掷骰, so neither is shown here.
-            // The RPG card has no section title. Momentum is a value line; only clocks have a meter.
+                // R7-MEM-24-2: MP character/index.wxml has no 此刻环境 or 掷骰, so neither is shown here.
+                // The RPG card has no section title. Momentum is a value line; only clocks have a meter.
+                if let rpg = rpgSheet {
+                    CharacterSheetCard { rpgRows(rpg) }
+                }
 
-            if let rpg = rpgSheet {
-                Section { rpgRows(rpg) }
-            }
-
-            if let refreshAction {
-                Section {
+                if let refreshAction {
                     // MP character/index.wxml:61 `cy-btn variant="secondary"` under the last card.
-                    Button { Task { await refreshAction() } } label: { Text("characterCard.refresh") }
-                        .buttonStyle(.cy(.secondary))
-                        .accessibilityIdentifier("characterCard.refresh.ready")
-                        .listRowBackground(Color.clear)
+                    Button { Task { await refreshAction() } } label: {
+                        Text("characterCard.refresh").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.cy(.secondary))
+                    .accessibilityIdentifier("characterCard.refresh.ready")
                 }
             }
+            // MP .character-content padding var(--cy-space-4); bottom var(--cy-space-6) + safe area.
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.top, CYDS.Space.x4)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
     }
 
     // MARK: Header
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                // PLY-24-5: a pushed page's header uses the headline style, not the sheet title.
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) { // MP .character-note margin-top var(--cy-space-2)
+            // MP .character-heading: flex, align-items center, space-between, gap var(--cy-space-3).
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                // PLY-24-5: MP .character-title font-size var(--cy-type-card-title), regular weight.
                 Text(card.heading)
-                    .font(.headline)
+                    .cyText(.cardTitle, weight: .regular)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                // pq-member: MP character/index.wxml:15 `cy-tag` (本局进行中 / 已建立 / 尚未建卡) → the CYStatusKind status chip.
-                CYStatusChip(verbatim: card.statusText, tone: card.running ? .success : .neutral)
+                Spacer(minLength: 0)
+                // pq-member: MP character/index.wxml:15 `cy-tag variant="mono"` (本局进行中 / 已建立 / 尚未建卡): the neutral chip.
+                CYStatusChip(verbatim: card.statusText, tone: .neutral)
                     .accessibilityLabel(Text(verbatim: card.heading))
                     .accessibilityValue(Text(verbatim: card.statusText.isEmpty ? "—" : card.statusText))
                     .accessibilityHint(Text(verbatim: card.definitionNote(for: definitionSource)))
             }
+            // MP .character-note: text-secondary, var(--cy-type-body).
             Text(card.definitionNote(for: definitionSource))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -79,22 +87,31 @@ import QuestifyCore
 
     @ViewBuilder
     private func rpgRows(_ rpg: CharacterRpgSheet) -> some View {
-        if let momentum = rpg.momentum {
-            valueRow(label: Text("characterCard.momentum"), valueText: "\(momentum.value) / \(momentum.max)")
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) { // MP inner .character-section margin-top var(--cy-space-4)
+            if let momentum = rpg.momentum {
+                valueRow(label: Text("characterCard.momentum"), valueText: "\(momentum.value) / \(momentum.max)", titled: true)
+            }
+            ForEach(rpg.clocks) { clock in
+                meterRow(label: Text(clock.label), valueText: "\(clock.value) / \(clock.segments)",
+                         percent: clock.percent)
+            }
+            ForEach(rpg.facets) { traitRow($0) }
+            ForEach(rpg.aspects) { traitRow($0) }
         }
-        ForEach(rpg.clocks) { clock in
-            meterRow(label: Text(clock.label), valueText: "\(clock.value) / \(clock.segments)",
-                     percent: clock.percent)
-        }
-        ForEach(rpg.facets) { traitRow($0) }
-        ForEach(rpg.aspects) { traitRow($0) }
     }
 
-    private func valueRow(label: Text, valueText: String) -> some View {
-        LabeledContent {
-            Text(valueText).monospacedDigit()
-        } label: {
+    /// MP `.character-heading`: a card-title label with the section-title number (momentum), or two plain
+    /// page-size texts (clock rows: `<text>` without a class inherits the 24rpx page font).
+    private func valueRow(label: Text, valueText: String, titled: Bool = false) -> some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x3) {
             label
+                .cyText(titled ? .cardTitle : .meta, weight: .regular)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Text(verbatim: valueText)
+                .cyText(titled ? .sectionTitle : .meta, weight: .regular, monospacedDigit: true)
+                .foregroundStyle(CYDS.Tone.text)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
@@ -102,24 +119,27 @@ import QuestifyCore
     }
 
     private func meterRow(label: Text, valueText: String, percent: Int) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) { // MP .character-meter margin-top var(--cy-space-3)
             valueRow(label: label, valueText: valueText)
-            ProgressView(value: Double(percent), total: 100)
-                .accessibilityHidden(true)
+            CharacterSheetMeter(percent: Double(percent))
         }
     }
 
     private func traitRow(_ trait: CharacterRpgTrait) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            LabeledContent {
-                Text(trait.tag).font(.footnote)
-            } label: {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) { // MP .character-note margin-top var(--cy-space-2)
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
                 Text(trait.label)
+                    .cyText(.cardTitle, weight: .regular)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                // MP `cy-tag variant="mono"` 侧面 / 本局特质.
+                CYStatusChip(verbatim: trait.tag, tone: .neutral)
             }
             if !trait.desc.isEmpty {
                 Text(trait.desc)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -127,6 +147,55 @@ import QuestifyCore
         .accessibilityLabel(Text(verbatim: trait.label.isEmpty ? "—" : trait.label))
         .accessibilityValue(Text(verbatim: trait.tag.isEmpty ? "—" : trait.tag))
         .accessibilityHint(Text(verbatim: trait.desc.isEmpty ? "—" : trait.desc))
+    }
+}
+
+// MARK: - MP cy-card / meter
+
+/// MP `cy-card` (components/cy/card): `--cy-comp-card-bg` (elevated) fill, 32rpx radius, 32rpx padding and a 1rpx
+/// top inset highlight `--cy-comp-card-highlight` rgba(255,255,255,.08). No border, no shadow.
+@available(macOS 14.0, *)
+private struct CharacterSheetCard<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CYDS.Space.x4)
+            .background(CYDS.Tone.card, in: shape)
+            .overlay {
+                // MP tokens.wxss:487 --cy-comp-card-highlight rgba(255,255,255,.08), inset 0 1rpx 0.
+                shape
+                    .strokeBorder(LinearGradient(stops: [.init(color: MemberVF.rgba(255, 255, 255, 0.08), location: 0),
+                                                         .init(color: .clear, location: 0.04)],
+                                                 startPoint: .top, endPoint: .bottom),
+                                  lineWidth: MemberVF.rpx(1))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+}
+
+/// MP `.character-meter`: 16rpx tall pill on `--cy-color-bg-surface-strong`, filled with text-primary.
+@available(macOS 14.0, *)
+struct CharacterSheetMeter: View {
+    /// 0...100.
+    let percent: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            Capsule()
+                .fill(CYDS.Tone.fieldFocused)
+                .overlay(alignment: .leading) {
+                    Rectangle()
+                        .fill(CYDS.Tone.text)
+                        .frame(width: proxy.size.width * Swift.max(0, Swift.min(100, percent)) / 100)
+                }
+                .clipShape(Capsule())
+        }
+        .frame(height: CYDS.Space.x2) // MP .character-meter height var(--cy-space-2)
+        .accessibilityHidden(true)
     }
 }
 
@@ -156,41 +225,54 @@ import QuestifyCore
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
+            // MP .character-heading: title (card-title) and value (section-title, numeric) with gap var(--cy-space-3).
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
                 Text(attribute.label)
-                Spacer(minLength: 8)
+                    .cyText(.cardTitle, weight: .regular)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
                 Text(String(attribute.value))
-                    .monospacedDigit()
+                    .cyText(.sectionTitle, weight: .regular, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text)
             }
 
             if attribute.displayType == "bar" {
-                ProgressView(value: percent, total: 100)
-                    .accessibilityHidden(true)
+                CharacterSheetMeter(percent: percent)
+                    .padding(.top, CYDS.Space.x3) // MP .character-meter margin-top var(--cy-space-3)
             } else if showsStars {
-                HStack(spacing: 4) {
+                // MP .character-stars: gap var(--cy-space-1), margin-top var(--cy-space-3); 32rpx star icons,
+                // filled text-primary, empty --cy-color-text-disabled rgba(255,255,255,.40).
+                HStack(spacing: CYDS.Space.x1) {
                     ForEach(0..<attribute.max, id: \.self) { index in
                         Image(systemName: index < attribute.value ? "star.fill" : "star")
-                            .font(.footnote)
-                            .foregroundStyle(index < attribute.value ? CYColor.ratingStar : Color.secondary)
+                            .cyText(.cardTitle) // MP cy-icon size="32" (32rpx = the card-title size)
+                            // MP tokens.wxss:105 --cy-color-text-disabled rgba(255,255,255,.40)
+                            .foregroundStyle(index < attribute.value ? CYDS.Tone.text : MemberVF.rgba(255, 255, 255, 0.40))
                     }
                 }
+                .padding(.top, CYDS.Space.x3)
                 .accessibilityHidden(true)
             }
 
-            HStack {
+            // MP .character-meta: space-between, margin-top var(--cy-space-3), text-secondary, var(--cy-type-caption).
+            HStack(spacing: CYDS.Space.x2) {
                 Text(attribute.scopeText)
-                Spacer()
+                Spacer(minLength: 0)
                 Text(attribute.rangeText)
             }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+            .cyText(.caption)
+            .foregroundStyle(CYDS.Tone.text2)
+            .padding(.top, CYDS.Space.x3)
             // character/index.wxml paints levelLabel under the range, only when the rules produce one.
             if !levelText.isEmpty {
+                // MP .character-note: text-secondary, var(--cy-type-body), margin-top var(--cy-space-2).
                 Text(levelText)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, CYDS.Space.x2)
             }
         }
         .accessibilityElement(children: .ignore)

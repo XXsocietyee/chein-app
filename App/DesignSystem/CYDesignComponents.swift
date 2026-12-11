@@ -45,7 +45,8 @@ public struct CYCardSurfaceModifier: ViewModifier {
 
     @Environment(\.cyThemeLook) private var look
 
-    /// G11 card: the card colour of the scheme (`#1C1C1E` player, white merchant) in the one 16 pt radius; inside
+    /// G11 card = MP `cy-card` (owner 12-11): `--cy-comp-card-bg` (#1C1C1E player, white merchant), `--cy-comp-card-radius`
+    /// 32 rpx, `--cy-comp-card-pad`, and the dark top highlight; inside
     /// theme play the look's card colour, radius and cut. No shadow, no tint; `variant` and `radius` are kept for
     /// call sites only. Increase Contrast adds a separator edge.
     public func body(content: Content) -> some View {
@@ -54,6 +55,20 @@ public struct CYCardSurfaceModifier: ViewModifier {
         content
             .padding(padding)
             .background(surface.card, in: shape)
+            .overlay {
+                // MP card top highlight (`--cy-comp-card-highlight`, dark only): a 1 rpx white .08 top edge.
+                if look == nil && colorScheme == .dark {
+                    VStack(spacing: 0) {
+                        Rectangle()
+                            .fill(CYMP.Color.compCardHighlight.swiftUIColor)
+                            .frame(height: max(CYMP.rpx(1), 0.5))
+                        Spacer(minLength: 0)
+                    }
+                    .clipShape(shape)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
             .modifier(CYIncreaseContrastEdge(radius: look?.cardRadius ?? CYDS.Radius.card))
     }
 }

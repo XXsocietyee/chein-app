@@ -44,8 +44,10 @@ extension EnvironmentValues {
                 .cyPageTitle(String.LocalizationValue(stringLiteral: model.target.kind == .ticket ? "verificationCode.ticket.title" : "verificationCode.city.title")))
         }
     }
+    /// vf 12-11: the city voucher page is MP citynode-code + cy-qr-voucher (embedded), drawn to its wxss metrics.
+    private var isCityScene: Bool { model.target.kind == .cityVoucher && autoIssue }
     private var stack: some View {
-            VStack(spacing: 20) {
+            VStack(spacing: isCityScene ? CityVoucherMP.descGap : 20) {
                 // RCODE-3 / N-RCODE (r10): every variant is titled by the navigation bar; no in-content hero header.
                 content
                 if model.target.kind == .ticket, model.readback != nil {
@@ -115,6 +117,18 @@ extension EnvironmentValues {
                 }
             }
             .onAppear { pickedSeat = min(max(1, pickedSeat), model.seatCount) }
+        } else if model.phase == .ready, let code = model.displayCode, isCityScene {
+            // vf 12-11 (MP cy-qr-voucher .qr__card): one white card (48rpx padding, radius-lg) holding the 440rpx code and
+            // the 「Ns 后自动刷新」 caption (slate grey on the card); 出示给商家扫码领券 sits under the card at 72% white.
+            CityVoucherCard {
+                VerificationLocalQRCode(code: code, side: CityVoucherMP.codeSide, renderFailedKey: "roamSub.w208.voucher.renderFailed", bare: true)
+                Text("roamSub.w208.voucher.countdown \(model.remainingSeconds)").monospacedDigit()
+                    .contentTransition(.numericText(value: Double(model.remainingSeconds)))
+                    .cyText(.caption).foregroundStyle(CYDS.Tone.neutral)
+                    .accessibilityAddTraits(.updatesFrequently)
+                    .accessibilityIdentifier("roamSub.w208.voucher.countdown")
+            }
+            Text("roamSub.w208.voucher.desc").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text.opacity(0.72)).multilineTextAlignment(.center)
         } else if model.phase == .ready, let code = model.displayCode {
             VerificationLocalQRCode(code: code, side: embeddedQRSide,
                                     renderFailedKey: model.target.kind == .cityVoucher && autoIssue ? "roamSub.w208.voucher.renderFailed" : "verificationCode.renderFailed")
@@ -148,6 +162,19 @@ extension EnvironmentValues {
                         .accessibilityAddTraits(.updatesFrequently)
                 }
             }
+        } else if model.phase == .loading, isCityScene {
+            // vf 12-11 (MP .qr__ph): the same white card with a light 440rpx placeholder (radius-sm) and a spinner, no words
+            // on screen; VoiceOver hears 二维码加载中.
+            CityVoucherCard {
+                ZStack {
+                    RoundedRectangle(cornerRadius: CityVoucherMP.placeholderRadius, style: .continuous)
+                        .fill(CYDS.Tone.neutral.opacity(0.12))
+                    ProgressView().tint(CYDS.Tone.neutral)
+                }
+                .frame(width: CityVoucherMP.codeSide, height: CityVoucherMP.codeSide)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("verificationCode.voucher.loadingQR"))
+            }
         } else if model.phase == .loading {
             // City-voucher auto-issue uses the live qr-voucher placeholder. Ticket codes keep 正在获取实时码….
             ProgressView {
@@ -158,17 +185,31 @@ extension EnvironmentValues {
                 }
             }
         } else if [.failed, .invalid, .unavailable].contains(model.phase), model.target.kind == .cityVoucher, autoIssue {
-            // mp-roam r3 (MP components/cy/qr-voucher `qr__error`: icon + errorText + 重试, nothing else on the card):
-            // the same ContentUnavailableView error pattern as the entry code, the MP error line as its title.
+            // vf 12-11 (MP cy-qr-voucher `qr__error`): no card — the no_data art (240rpx), the error line as a section
+            // title on the dark page, then the white solid 重试 pill, all centred in the 440rpx code area.
             // pp11: MP scene-qr-citynode turns every non-OK issue answer into this error with 重试, so 暂不能出码 joins it.
-            ContentUnavailableView {
-                Label(LocalizedStringKey(phaseKey), systemImage: "qrcode")
-                    .accessibilityIdentifier("verificationCode.phase")
-            } actions: { CYStateActions {
-                Button("roamSub.w208.voucher.retry") { run { await model.present() } }
-                    .buttonStyle(.cy(.secondary, fullWidth: false))
-                    .accessibilityIdentifier("verificationCode.show")
-            } }
+            VStack(spacing: CityVoucherMP.errorGap) {
+                MPAsset.EmptyState.noData
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: CityVoucherMP.errorArt, height: CityVoucherMP.errorArt)
+                    .opacity(0.9)
+                    .accessibilityHidden(true)
+                VStack(spacing: CityVoucherMP.descGap) {
+                    Text(LocalizedStringKey(phaseKey))
+                        .cyText(.sectionTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("verificationCode.phase")
+                    primaryAction("roamSub.w208.voucher.retry", identifier: "verificationCode.show", fullWidth: false) {
+                        run { await model.present() }
+                    }
+                }
+            }
+            .padding(CityVoucherMP.cardPadding)
+            .frame(maxWidth: CityVoucherMP.panelMaxWidth, minHeight: CityVoucherMP.codeSide)
         } else if model.phase == .failed, model.target.kind == .ticket {
             // mp-states r3 (MP pages/play/components/scene-qr-ticket/index.wxml:3): cy-error 入场码没生成出来 · sub · 重试.
             ContentUnavailableView {
@@ -202,9 +243,9 @@ extension EnvironmentValues {
         }
     }
     /// The code page's one white primary (v3 §5): 确认席位 / 出示 / 重试 / 登录 are exclusive phases of one slot.
-    private func primaryAction(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) -> some View {
+    private func primaryAction(_ title: LocalizedStringKey, identifier: String, fullWidth: Bool = true, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
-            .buttonStyle(.cy(.primary))
+            .buttonStyle(.cy(.primary, fullWidth: fullWidth))
             .accessibilityIdentifier(identifier)
     }
     private var phaseKey: String {
@@ -224,6 +265,8 @@ extension EnvironmentValues {
     let code: String
     var side: CGFloat? = nil
     var renderFailedKey: LocalizedStringKey = "verificationCode.renderFailed"
+    /// vf 12-11: inside the city voucher card the code is drawn at `side` with no quiet zone of its own (the card is white).
+    var bare = false
     @State private var memo = CYQRCodeMemo()
     private var image: UIImage? {
         // "H": the MP cy-qr-voucher centre logo covers the middle of the code; level H keeps it readable.
@@ -238,12 +281,17 @@ extension EnvironmentValues {
         }
     }
     var body: some View {
-        if let image {
+        if let image, bare {
+            Image(uiImage: image).resizable().interpolation(.none).scaledToFit()
+                .overlay { VerificationQRCentreLogo() }
+                .frame(width: side, height: side)
+                .accessibilityLabel("verificationCode.image").accessibilityIdentifier("verificationCode.qr")
+        } else if let image {
             Image(uiImage: image).resizable().interpolation(.none).scaledToFit()
                 .overlay { VerificationQRCentreLogo() }
                 .frame(width: side, height: side).frame(maxWidth: side == nil ? 280 : nil).padding(side == nil ? 24 : CYSpacing.lg).cyQRQuietZone(cornerRadius: side == nil ? 0 : CYRadius.lg)
                 .accessibilityLabel("verificationCode.image").accessibilityIdentifier("verificationCode.qr")
-        } else { Text(renderFailedKey) }
+        } else { Text(renderFailedKey).foregroundStyle(bare ? CYDS.Tone.neutral : CYDS.Tone.text) }
     }
 }
 
@@ -267,5 +315,39 @@ extension EnvironmentValues {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// vf 12-11: MP cy-qr-voucher (components/cy/qr-voucher/index.wxss) metrics, rpx → pt at the 390 pt reference width
+/// (rpx × 390 / 750 = rpx × 0.52).
+private enum CityVoucherMP {
+    /// `.qr__panel` max-width 600rpx.
+    static let panelMaxWidth: CGFloat = 312
+    /// `.qr__card` padding var(--cy-space-5) 48rpx.
+    static let cardPadding: CGFloat = 25
+    /// `.qr__card` border-radius var(--cy-radius-lg) 32rpx.
+    static let cardRadius: CGFloat = 16.5
+    /// `.qr__code` 440rpx square.
+    static let codeSide: CGFloat = 229
+    /// `.qr__count` margin-top var(--cy-space-3) 24rpx.
+    static let countGap: CGFloat = 12.5
+    /// `.qr__desc` margin-top / `.qr__err-content` gap var(--cy-space-2) 16rpx.
+    static let descGap: CGFloat = 8
+    /// `.qr__ph` border-radius var(--cy-radius-sm) 16rpx.
+    static let placeholderRadius: CGFloat = 8
+    /// `.qr__error-ic` 240rpx.
+    static let errorArt: CGFloat = 125
+    /// `.qr__error` gap var(--cy-space-4) 32rpx.
+    static let errorGap: CGFloat = 16.5
+}
+
+/// MP `.qr__card`: the always-light code card (white, radius-lg, 48rpx padding) in the 600rpx panel.
+private struct CityVoucherCard<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        VStack(spacing: CityVoucherMP.countGap) { content }
+            .padding(CityVoucherMP.cardPadding)
+            .frame(maxWidth: CityVoucherMP.panelMaxWidth)
+            .cyQRQuietZone(cornerRadius: CityVoucherMP.cardRadius)
     }
 }
