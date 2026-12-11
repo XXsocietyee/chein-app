@@ -795,19 +795,9 @@ struct ClubGovernanceReadView: View {
                     if failure == .forbidden { ClubOpsGovernanceDeniedNote(operation: operation, cases: scope.clubID == nil ? nil : AnyView(link(.cases))) }
                 }
                 if operation == .customers {
-                    CYGroupedSectionCard {
-                        // Mini-program club/customers: filter chips, then search (typing already re-reads).
-                        // CLB-customers-07: the MP chip row is the system segmented control; the keyword is the bar search field.
-                        Picker("club.gov.filter", selection: customerFilterBinding) {
-                            ForEach(["all", "repeat", "new", "remark"], id: \.self) { value in
-                                Text(LocalizedStringKey("club.gov.filter." + value))
-                                    .tag(value)
-                                    .accessibilityIdentifier("club.gov.customers.filter." + value)
-                            }
-                        }
-                        .cyAdaptiveSegmented()
-                        .labelsHidden()
-                    }
+                    // vf 12-11 (MP customers wxml:15-23 `.cus-chips`): the pill chip row on the canvas (no card), the keyword
+                    // stays the bar search field. Same filter keys, identifiers and binding as the old segmented Picker.
+                    ClubOpsCustomerFilterChips(selection: customerFilterBinding)
                 }
                 if operation == .topicCustomers {
                     CYGroupedSectionCard {
