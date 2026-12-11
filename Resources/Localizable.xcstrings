@@ -162348,6 +162348,822 @@
         }
       }
     },
+    "club.settings.open.retry": {
+      "comment": "Club settings sheet, 开放设置: link that resends the failed switch change (MP cy-inline-error action 重试).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
+          }
+        }
+      }
+    },
+    "club.settings.open.saveFailed": {
+      "comment": "Club settings sheet, 开放设置: inline error title under a switch whose save failed (MP cy-inline-error title).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The switch didn't save"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开关没有保存成功"
+          }
+        }
+      }
+    },
+    "club.settings.open.saving": {
+      "comment": "Club settings sheet, 开放设置: under a switch while its change is being saved (MP 「保存中…」).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存中…"
+          }
+        }
+      }
+    },
+    "pql.customers.export.download": {
+      "comment": "Merchant customer list: export strip button; opens the customer workspace where the reviewed download lives.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download and open"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载并打开"
+          }
+        }
+      }
+    },
+    "pql.customers.export.expired": {
+      "comment": "Merchant customer list: export strip when the export expired.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This export expired. Create a new one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出已过期，请重新创建"
+          }
+        }
+      }
+    },
+    "pql.customers.export.failed": {
+      "comment": "Merchant customer list: export strip when the export failed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export failed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出失败"
+          }
+        }
+      }
+    },
+    "pql.customers.export.ready %lld": {
+      "comment": "Merchant customer list: export strip when the file is ready; %lld = row count.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Export ready (%lld row)"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Export ready (%lld rows)"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出已就绪（%lld 行）"
+          }
+        }
+      }
+    },
+    "pql.customers.export.requery": {
+      "comment": "Merchant customer list: export strip button that re-reads the export status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新查询"
+          }
+        }
+      }
+    },
+    "pql.customers.export.running": {
+      "comment": "Merchant customer list: export strip while the export runs.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Making a privacy-safe Excel file. You can keep browsing customers."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在生成脱敏 Excel，可继续浏览客户"
+          }
+        }
+      }
+    },
+    "pql.customers.export.statusUpdating": {
+      "comment": "Merchant customer list: export strip inline note when the status check failed while running.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating export status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出状态更新中"
+          }
+        }
+      }
+    },
+    "pql.customers.segments.apply %@": {
+      "comment": "Merchant customer list, filter sheet: VoiceOver label of a saved-segment chip; %@ = segment name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply segment %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "套用分群%@"
+          }
+        }
+      }
+    },
+    "pql.customers.segments.failed": {
+      "comment": "Merchant customer list, filter sheet: inline error when saved segments could not be read, above Retry.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved segments aren't up to date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存分群暂未更新"
+          }
+        }
+      }
+    },
+    "pql.customers.segments.saving": {
+      "comment": "Merchant customer list, filter sheet: 存为分群 while the save runs.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存中"
+          }
+        }
+      }
+    },
+    "pql.customers.segments.title": {
+      "comment": "Merchant customer list, filter sheet: saved segments at the top; tapping one applies it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My segments"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的分群"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.afterApproval": {
+      "comment": "Merchant project page, chapter merchant: note on a stop that is not approved (MP chapter-project-meta).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can set this stop up once it’s approved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核通过后可配置节点内容"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.approved": {
+      "comment": "Merchant project page, chapter merchant: stop / application status (MP chapterNodeAuditLabel 1).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已通过"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.awaitingInvite": {
+      "comment": "Merchant project page, chapter merchant: application that is an invitation the merchant has not accepted yet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation to accept"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待接受邀请"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.checkedAt %@": {
+      "comment": "Merchant project page, chapter merchant: date the circle supply was last confirmed (YYYY-MM-DD from the server).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last confirmed %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近确认 %@"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.configureNode": {
+      "comment": "Merchant project page, chapter merchant: opens the stop authoring form for this chapter.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置节点"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.myNodes": {
+      "comment": "Merchant project page, chapter merchant: section title for the stops this merchant submitted.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My stops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的节点"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.mySupply": {
+      "comment": "Merchant project page, chapter merchant: section title for the chapter applications and their supply.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My chapter supply"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的章节供给"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.noAddress": {
+      "comment": "Merchant project page, chapter merchant: a stop row with no address (MP 「未填地址」).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No address yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未填地址"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.noNodes": {
+      "comment": "Merchant project page, chapter merchant: empty 我的节点 (MP cy-empty title).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No stops of your own yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有自己的节点"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.nodeNpc": {
+      "comment": "Merchant project page, chapter merchant: link on an approved stop to its NPC settings (MP button 节点NPC).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop character"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "节点NPC"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.nodesFailed": {
+      "comment": "Merchant project page, chapter merchant: error line above Retry when 我的节点 fails to load (MP cy-error title).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load your stops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的节点加载失败"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.nodesLoading": {
+      "comment": "Merchant project page, chapter merchant: skeleton label while 我的节点 loads.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading your stops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载我的节点"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.offerActive": {
+      "comment": "Merchant project page, chapter merchant: the supply offer for this chapter is active.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supply is live"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实际供给已生效"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.offerPending": {
+      "comment": "Merchant project page, chapter merchant: a replacement supply offer waiting for review.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supply under review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实际供给待审核"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.pause": {
+      "comment": "Merchant project page, chapter merchant: circle supply pause; gated (explainer).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause supply"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停供给"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.pending": {
+      "comment": "Merchant project page, chapter merchant: stop / application status (MP default label).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待审核"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.quotaLeft %@ %@": {
+      "comment": "Merchant project page, chapter merchant: remaining redemption quota; first %@ = left, second = total, both formatted numbers.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ of %2$@ left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余 %1$@ / %2$@"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.reconfirm": {
+      "comment": "Merchant project page, chapter merchant: circle supply reconfirm; gated (explainer).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No change — confirm again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "供给无变化，重新确认"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.rejectReason %@": {
+      "comment": "Merchant project page, chapter merchant: a rejected stop's reason; %@ is the reviewer's text, verbatim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reason for rejection: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "驳回原因：%@"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.rejected": {
+      "comment": "Merchant project page, chapter merchant: stop / application status (MP label 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已驳回"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.submitOffer": {
+      "comment": "Merchant project page, chapter merchant: write without a native route yet; tapping explains it is not available.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fill in supply"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填写实际供给"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.terms.perk": {
+      "comment": "Merchant project page, chapter merchant: terms mode PERK (same words as merchant.content.enum.termsMode.PERK).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perk hosting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权益承接"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.terms.revshare": {
+      "comment": "Merchant project page, chapter merchant: terms mode REVSHARE.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paid hosting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "计酬承接"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.terms.traffic": {
+      "comment": "Merchant project page, chapter merchant: terms mode TRAFFIC.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traffic hosting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引流承接"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.termsUnread": {
+      "comment": "Merchant project page, chapter merchant: approved application whose terms mode is unknown.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the supply tier yet. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "章节供给档位暂未读取，请稍后重试"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.unnamedChapter": {
+      "comment": "Merchant project page, chapter merchant: application row without a chapter name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled chapter"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名章节"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.withdraw": {
+      "comment": "Merchant project page, chapter merchant: write without a native route here; tapping explains it is not available.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdraw application"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤回申请"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.chapter.withdrawn": {
+      "comment": "Merchant project page, chapter merchant: application whose supply offer was withdrawn.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supply withdrawn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已退出供给"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.stations.hint %lld": {
+      "comment": "Merchant project page (join view): line above the station chips when the merchant runs several stops on one topic; %lld = number of stops.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You run %lld stop on this topic"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You run %lld stops on this topic"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在本主题承接了 %lld 站"
+          }
+        }
+      }
+    },
+    "pql.merchantinfo.stations.unnamed": {
+      "comment": "Merchant project page: chip / row title for a stop without a node or chapter name (MP 「未命名节点」).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unnamed stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名节点"
+          }
+        }
+      }
+    },
     "merchant.predict.unnamedNode": {
       "extractionState": "manual",
       "localizations": {
