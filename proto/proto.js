@@ -60,7 +60,7 @@
     P.pages[def.id] = def;
     P.order.push(def.id);
   };
-  const ROOTS = { home: 'home', roam: 'roam', clubs: 'clubs', publish: 'template', me: 'me', channel: 'channel' };
+  const ROOTS = { home: 'home', roam: 'roam', clubs: 'clubs', posts: 'post-feed', publish: 'template', me: 'me', channel: 'channel' };
   P.roots = ROOTS;
 
   /* ---------------- helpers for page modules ---------------- */
@@ -134,8 +134,8 @@
     if (nav === false) return '';
     const n = nav || {};
     const backBtn = !isRoot && n.back !== false ? `<button class="glass-btn" data-back aria-label="返回">${P.icon('back', 21)}</button>` : '';
-    const leftHtml = n.left ? n.left : backBtn;
-    const rightHtml = (n.right || []).map((b) => typeof b === 'string' ? b : `<button class="glass-btn" aria-label="${esc(b.label || b.icon)}"${attrs(b.on)}>${b.icon ? P.icon(b.icon, 21) : ''}${b.text ? esc(b.text) : ''}</button>`).join('');
+    const leftHtml = isRoot ? '' : (n.left ? n.left : backBtn);
+    const rightHtml = (isRoot && n.left ? n.left : '') + (n.right || []).map((b) => typeof b === 'string' ? b : `<button class="glass-btn" aria-label="${esc(b.label || b.icon)}"${attrs(b.on)}>${b.icon ? P.icon(b.icon, 21) : ''}${b.text ? esc(b.text) : ''}</button>`).join('');
     const t = n.title !== undefined ? n.title : (def.title || '');
     return `<div class="nav${n.clear ? ' clear' : ''}"><div class="side">${leftHtml}</div><span class="t">${esc(t)}</span><div class="side r">${rightHtml}</div></div>`;
   }
@@ -202,9 +202,16 @@
       lastY = y;
     }, { passive: true });
     if (wantsLarge(def, ctx)) bindLargeTitle(el); else el.addEventListener('scroll', () => el.classList.toggle('scrolled', el.scrollTop > 4), { passive: true });
+    stagger(el);
     initControls(el);
     if (def.bind) { try { def.bind(el, ctx); } catch (e) { console.error(e); } }
     return el;
+  }
+  /* motion: list items rise in with a short stagger (Threads/Discord feel); reduced-motion skips via CSS */
+  function stagger(root) {
+    const items = root.querySelectorAll(':scope > .card, :scope > .lrow, :scope > .pcard, :scope > .group, :scope > .th-post, [data-pane-for] > .card, [data-pane-for] > .pcard, [data-pane-for] > .lrow, [data-pane-for] > .th-post');
+    let i = 0;
+    items.forEach((n) => { if (i > 9) return; n.classList.add('rise'); n.style.animationDelay = (0.04 * i++) + 's'; });
   }
   function initControls(root) {
     root.querySelectorAll('[data-seg]').forEach((seg) => {
@@ -241,7 +248,7 @@
   function switchTab(tab, opts) {
     const id = ROOTS[tab] || tab;
     currentTab = Object.keys(ROOTS).find((k) => ROOTS[k] === id) || tab;
-    if (['home', 'roam', 'clubs'].includes(currentTab)) setExpanded(false);
+    if (['home', 'roam', 'clubs', 'posts'].includes(currentTab)) setExpanded(false);
     stackEl.innerHTML = '';
     const entry = { id, params: (opts && opts.params) || {}, state: (opts && opts.state) || 'normal' };
     const el = render(entry, true); if (!el) return;

@@ -1,6 +1,6 @@
 /* Core: the six tab roots + login. Reference implementation for every other page module. */
 (function (P) {
-  const { ui, data } = P;
+  const { ui, data, esc } = P;
   const I = P.icon;
 
   P.page({
@@ -23,7 +23,7 @@
     states: ['normal', 'no-permission', 'empty', 'signed-out'],
     refs: { normal: 'B01-roam-intro', 'no-permission': 'B03-roam-noperm', empty: 'B04-roam-notrack' },
     bg: 'map:assets/gameplay/map-9914601-dark.jpg',
-    nav: { title: '', left: `<img class="roam-ava" src="${P.data.me ? P.data.me.avatar : 'assets/avatar.jpg'}" alt="我的" data-tab="me">`, right: [{ icon: 'pin', label: '定位', on: { push: 'city-picker' } }, { icon: 'map', label: '地图', on: { push: 'roam-map' } }] },
+    nav: { title: '', right: [{ icon: 'pin', label: '定位', on: { push: 'city-picker' } }, { icon: 'map', label: '地图', on: { push: 'roam-map' } }] },
     render: ({ state }) => {
       const pins = state === 'signed-out' || state === 'no-permission' ? '' : `<div class="roam-pins"><span class="roam-me" style="left:52%;top:47%"></span>${[[24, 40, 'flag', 'activity-detail'], [78, 36, 'camera', 'activity-detail'], [66, 60, 'star', 'activity-detail'], [33, 63, 'route', 'roam-start']].map(([x, y, ic, to]) => `<span class="roam-pin" style="left:${x}%;top:${y}%" data-push="${to}" role="button" aria-label="地图标记">${I(ic, 15)}</span>`).join('')}</div>`;
       if (state === 'signed-out') return `<div class="lt">漫游</div>${ui.signedOut({ detail: '登录后开始漫游，点亮你走过的城市' })}`;
@@ -44,7 +44,7 @@
     states: ['normal', 'loading', 'empty', 'signed-out'],
     refs: { normal: 'A14-talent-mine-content', empty: 'A16-talent-nearby-empty' },
     bg: () => data.clubs[0] && data.clubs[0].img,
-    nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>`, right: [{ icon: 'bubble', label: '帖文', on: { push: 'post-feed' } }, { icon: 'search', label: '搜索', on: { push: 'search' } }] },
+    nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>`, right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }] },
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ detail: '登录后加入俱乐部、参加近期团' });
       const card = (c) => `<div class="pcard club-card" style="background-image:url(${c.img})" data-push="club-detail" data-params='{"id":"${c.id}"}'><span class="tl chip">${P.icon('pin', 12)}${c.city}</span><div class="cap"><b>${c.name}</b><span>${P.icon('people', 13)} ${c.members} 位成员 · ${c.groups} 个近期团</span><div style="margin-top:8px"><span class="chip">${c.free ? '免费加入' : '需申请'}</span></div></div></div>`;
@@ -57,18 +57,69 @@
     },
   });
 
-  /* 帖文 — the post feed, split out of 俱乐部. */
+  /* 帖文 — the post feed, split out of 俱乐部; Threads-style layout (owner review 2). */
+  const TH = {
+    heart: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M12 19.8s-7.5-4.4-7.5-10.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.6c0 5.8-7.5 10.2-7.5 10.2z"/>',
+    heartF: '<path fill="currentColor" d="M12 19.8s-7.5-4.4-7.5-10.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.6c0 5.8-7.5 10.2-7.5 10.2z"/>',
+    reply: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M20 11.5a8 8 0 1 1-3.1-6.3A8 8 0 0 1 20 11.5zM20 11.5v8l-3-2.2"/>',
+    repost: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M17 3.5l3 3-3 3M4 11V9.5a3 3 0 0 1 3-3h13M7 20.5l-3-3 3-3M20 13v1.5a3 3 0 0 1-3 3H4"/>',
+    send: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M21 3.5 3.5 10.2l7 2.8 2.8 7zM10.5 13l4.5-4.5"/>',
+    plus: '<path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 6v12M6 12h12"/>',
+    check: '<path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m6 12.5 4 4L18 8"/>',
+    ver: '<path fill="currentColor" d="m12 2 2.4 1.8 3-.2.9 2.9 2.5 1.7-1 2.8 1 2.8-2.5 1.7-.9 2.9-3-.2L12 22l-2.4-1.8-3 .2-.9-2.9-2.5-1.7 1-2.8-1-2.8 2.5-1.7.9-2.9 3 .2z"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m8.5 12 2.4 2.4L15.5 9.8"/>',
+    dots: '<circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/>',
+  };
+  const sv = (k, n) => `<svg width="${n || 20}" height="${n || 20}" viewBox="0 0 24 24" aria-hidden="true">${TH[k]}</svg>`;
+  const FACES = ['assets/member/memoji-1.webp', 'assets/member/memoji-2.webp', 'assets/member/memoji-3.webp', 'assets/avatar.jpg'];
   P.page({
     id: 'post-feed', title: '帖文', area: '核心', route: '/pages/talent/list/index?tab=post',
     states: ['normal', 'loading', 'empty', 'signed-out'],
     refs: { normal: 'A10-square-detail-normal' },
-    nav: { right: [{ icon: 'plus', label: '发帖', on: { push: 'post-compose' } }] },
+    nav: { right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }, { icon: 'bell', label: '动态', on: { push: 'notifications' } }] },
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ detail: '登录后查看和发布帖文' });
-      if (state === 'loading') return ui.skeleton('cards');
-      if (state === 'empty') return ui.empty({ icon: 'bubble', title: '还没有帖文', detail: '发第一条，分享你在城市里的发现', action: { label: '发帖', on: { push: 'post-compose' } } });
-      const posts = data.posts.map((p) => `<div class="card" style="margin:0 16px 12px;background:rgba(28,28,30,.78)" data-push="post-detail" data-params='{"id":"${p.id}"}'><div class="row" style="margin-bottom:8px"><img class="avatar" src="${data.me.avatar}" width="32" height="32" alt=""><div><b class="small">${p.who}</b><div class="tiny faint">${p.where} · ${p.when}</div></div></div><p style="margin:0 0 10px">${p.text}</p><div class="pcard" style="height:150px;background-image:url(${p.img})"></div><div class="row" style="margin-top:10px;gap:18px"><button class="link muted" data-toggle="已点赞" style="color:var(--ink2)">${P.icon('heart', 16)} ${p.likes}</button><span class="small muted">${P.icon('bubble', 16)} ${p.comments}</span></div></div>`).join('');
-      return `${ui.seg(['推荐', '关注', '同城'], 0, 'pf', 'wide')}<div style="height:14px"></div>${ui.pane('pf', 0, posts)}${ui.pane('pf', 1, posts)}${ui.pane('pf', 2, posts)}`;
+      const compose = `<div class="th-compose" data-push="post-compose"><img class="avatar" src="${data.me.avatar}" width="36" height="36" alt=""><div class="ph"><b>${esc(data.me.name)}</b>有什么新鲜事？</div><button class="btn secondary small" data-push="post-compose">发布</button></div>`;
+      if (state === 'loading') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.skeleton('list')}`;
+      if (state === 'empty') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.empty({ icon: 'bubble', title: '还没有帖文', detail: '发第一条，分享你在城市里的发现', action: { label: '发帖', on: { push: 'post-compose' } } })}`;
+      const extra = [
+        { id: 'p1', who: '城印官方', ver: true, where: '城印', when: '2 分钟', text: '外滩夜行路线本周更新：第 3 站换成老码头，夜里灯光最好看。今晚 19:30 集合 👇', imgs: ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/flavor-tour.jpg'], likes: 391, comments: 36, face: 'assets/member/memoji-2.webp' },
+      ];
+      const posts = extra.concat(data.posts.map((p, i) => Object.assign({}, p, { imgs: p.img ? [p.img] : [], face: FACES[i % FACES.length] })));
+      const card = (p, i) => `<article class="th-post" data-push="post-detail" data-params='${esc(JSON.stringify({ id: p.id }))}'>
+        <div class="th-l"><div class="th-av"><img src="${p.face}" alt=""><button class="fl" data-th="follow" aria-label="关注">${sv('plus', 10)}</button></div><span class="th-line"></span><span class="th-faces"><img src="${FACES[(i + 1) % 4]}" style="left:0;top:0" alt=""><img src="${FACES[(i + 2) % 4]}" style="left:11px;top:4px" alt=""></span></div>
+        <div class="th-r"><div class="th-meta"><b>${esc(p.who)}</b>${p.ver ? `<span class="ver">${sv('ver', 15)}</span>` : ''}<time>${esc(p.when)}</time><button class="more" aria-label="更多" data-th="more">${sv('dots', 18)}</button></div>
+          ${p.where ? `<div class="th-sub">${esc(p.where)}</div>` : ''}
+          <div class="th-text">${esc(p.text)}</div>
+          ${p.imgs.length ? `<div class="th-media" data-th="media">${p.imgs.map((m) => `<img src="${m}" alt="" style="${p.imgs.length > 1 ? 'width:200px' : ''}">`).join('')}</div>` : ''}
+          <div class="th-acts"><button class="lk" data-th="like" data-n="${p.likes}">${sv('heart')}<span>${p.likes}</span></button><button data-th="reply">${sv('reply')}<span>${p.comments}</span></button><button class="rp" data-th="repost">${sv('repost')}<span></span></button><button data-th="share">${sv('send')}</button></div>
+          <div class="th-foot">${p.comments} 条回复 · ${p.likes} 次赞</div></div></article>`;
+      const list = posts.map(card).join('');
+      return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.pane('pf', 0, list)}${ui.pane('pf', 1, posts.slice(1, 3).map(card).join(''))}`;
+    },
+    bind: (root) => {
+      const burst = (x, y, host) => { const b = document.createElement('div'); b.className = 'th-burst'; b.innerHTML = sv('heartF', 80); b.style.left = x + 'px'; b.style.top = y + 'px'; host.appendChild(b); setTimeout(() => b.remove(), 750); };
+      const like = (btn, force) => {
+        const on = force || !btn.classList.contains('on'); if (force && btn.classList.contains('on')) return;
+        btn.classList.toggle('on', on); const n = +btn.dataset.n + (on ? 1 : 0);
+        btn.querySelector('svg').innerHTML = on ? TH.heartF : TH.heart; btn.querySelector('span').textContent = n;
+      };
+      let lastTap = 0;
+      root.addEventListener('click', (e) => {
+        const t = e.target.closest('[data-th]'); if (!t) return;
+        e.stopPropagation(); e.preventDefault();
+        const k = t.dataset.th;
+        if (k === 'like') like(t);
+        else if (k === 'repost') { t.classList.toggle('on'); P.toast(t.classList.contains('on') ? '已转发' : '已取消转发'); }
+        else if (k === 'reply') P.nav.push('post-detail', { id: t.closest('.th-post') && JSON.parse(t.closest('.th-post').dataset.params).id });
+        else if (k === 'share') P.openSheet('share');
+        else if (k === 'more') P.openActionSheet({ items: [{ t: '收藏', toast: '已收藏' }, { t: '不感兴趣', toast: '将减少此类内容' }, { t: '屏蔽', toast: '已屏蔽' }, { t: '举报', destructive: true, toast: '已提交举报' }] });
+        else if (k === 'follow') { t.classList.toggle('on'); t.innerHTML = sv(t.classList.contains('on') ? 'check' : 'plus', 10); P.toast(t.classList.contains('on') ? '已关注' : '已取消关注'); }
+        else if (k === 'media') {
+          const now = Date.now();
+          if (now - lastTap < 320) { const post = t.closest('.th-post'); const r = post.getBoundingClientRect(); const pr = root.getBoundingClientRect(); burst(e.clientX - pr.left, e.clientY - pr.top + root.scrollTop, root); like(post.querySelector('[data-th="like"]'), true); }
+          lastTap = now;
+        }
+      }, true);
     },
   });
 
@@ -77,7 +128,7 @@
     states: ['normal', 'loading', 'empty'],
     refs: { normal: 'B59-template-index', empty: 'B45-template-intro' },
     bg: () => data.topics[0] && data.topics[0].img,
-    nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>` },
+    nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>`, right: [{ icon: 'plus', label: '发布', on: { sheet: 'publish' } }] },
     render: ({ state }) => {
       const top = `<div class="row" style="margin:2px 16px 14px;gap:16px;align-items:flex-end">${ui.seg([{ t: '主题', icon: 'assets/core/tpl-tab-topic.svg' }, { t: '玩法', icon: 'assets/core/tpl-tab-game.svg' }], 0, 'tm', 'icon')}<div class="searchf" style="flex:1;margin:0 0 10px" data-push="search">${P.icon('search', 16)}搜索主题与玩法</div></div>`;
       if (state === 'loading') return top + ui.skeleton('cards');
@@ -87,7 +138,7 @@
         ${ui.chips(['全部', '城市探索', '生存逃脱', '怀旧', '约会'])}
         ${ui.pane('tm', 0, `<div class="sec"><h3>全部主题</h3><button class="link" data-push="topic-list">更多 ${P.icon('chev', 14)}</button></div>${list(data.topics.slice(0, 5))}<div class="sec"><h3>两小时内玩完</h3></div>${list(data.topics.slice(3))}`)}
         ${ui.pane('tm', 1, `<div class="sec"><h3>全部玩法</h3></div>${list(data.topics.slice(5).concat(data.topics.slice(0, 2)))}`)}
-        <div style="position:sticky;bottom:178px;height:0;z-index:30"><button class="glass-btn" style="position:absolute;right:16px;bottom:0;width:56px;height:56px;border-radius:28px;background:#F8F8F8;color:#0A0A0A" data-sheet="publish" aria-label="发布">${P.icon('plus', 24)}</button></div>`;
+        `;
     },
   });
 

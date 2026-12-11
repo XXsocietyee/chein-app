@@ -12,7 +12,7 @@
 
   /* ---------------- im-chat ---------------- */
   P.page({
-    id: 'im-chat', title: '聊天', area: '频道与消息', route: '/subpackageB/pages/im/chat/index',
+    id: 'im-chat', large: false, title: '聊天', area: '频道与消息', route: '/subpackageB/pages/im/chat/index',
     states: ['normal', 'loading', 'empty', 'error', 'missing', 'ended', 'no-permission', 'blocked', 'failed', 'offline', 'keyboard', 'voice', 'load-more', 'system'],
     refs: {},
     nav: (ctx) => {

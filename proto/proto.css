@@ -199,17 +199,19 @@ img{max-width:100%}
 :root{--el:cubic-bezier(.34,1.36,.5,1)}
 .capsule{position:absolute;bottom:0;height:62px;border-radius:31px;background:rgba(36,36,40,.58);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:.5px solid rgba(255,255,255,.14);box-shadow:0 12px 32px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.10),inset 0 -1px 0 rgba(255,255,255,.04);display:flex;align-items:center;padding:0 4px;overflow:hidden;pointer-events:auto;transition:width .55s var(--el),left .55s var(--el),right .55s var(--el)}
 #tab-left{left:0;width:calc(100% - 74px)}
+#tab-left .ti{flex:1 1 0}
 #tab-right{right:0;width:62px;padding:0;justify-content:flex-end}
-.tabbar.expanded #tab-left{width:178px}
-.tabbar.expanded #tab-right{width:calc(100% - 188px)}
+.tabbar.expanded #tab-left{width:212px}
+.tabbar.expanded #tab-right{width:calc(100% - 222px)}
 .ti{height:54px;flex:1 1 0;min-width:0;border-radius:27px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--ink);border:0;background:none;cursor:pointer;position:relative;transition:flex .5s var(--el),opacity .25s,color .2s;overflow:hidden}
 .ti svg{width:25px;height:25px;transition:transform .4s var(--el);position:relative;z-index:1}
 .ti:active svg{transform:scale(.84)}
 .ti span{font:600 10px var(--sys);position:relative;z-index:1;white-space:nowrap;transition:opacity .2s}
-.ti.sel{color:#FF5A4E}
+.ti.sel{color:#0A84FF}
 .ti.sel::before{content:"";position:absolute;inset:0;border-radius:27px;background:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);animation:lens .5s var(--el)}
 @keyframes lens{from{transform:scale(.7,.85);opacity:.3}to{transform:none;opacity:1}}
-.tabbar.expanded #tab-left .ti span{opacity:0}
+.tabbar.expanded #tab-left .ti span,.tabbar.mini #tab-left .ti span{display:none}
+.tabbar.expanded #tab-left .ti,.tabbar.mini #tab-left .ti{justify-content:center;gap:0}
 .tabbar.expanded #tab-left .ti{flex:1 1 0}
 .extra{display:flex;flex:1 1 auto;min-width:0;opacity:0;transition:opacity .3s .1s}
 .tabbar.expanded .extra{opacity:1}
@@ -234,7 +236,6 @@ img{max-width:100%}
 .tabbar.mini{height:64px}
 .tabbar.mini #tab-left{width:62px}
 .tabbar.mini #tab-left .ti:not(.sel){flex:0 0 0;opacity:0;padding:0}
-.tabbar.mini #tab-left .ti span{opacity:0}
 .tabbar.mini #tab-left .ti.sel::before{inset:0}
 .tabbar.mini #tab-right{width:62px}
 .tabbar.mini .extra{display:none}
@@ -326,3 +327,52 @@ img{max-width:100%}
 .club-card{margin:0 16px 14px;height:204px}
 
 .phone-only .panel{display:none}
+
+/* ---------- motion (review 2) ---------- */
+.rise{animation:rise .55s cubic-bezier(.2,.9,.3,1.15) both}
+@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.ti:active{transform:scale(.92)}
+.ti{transition:flex .5s var(--el),opacity .25s,color .2s,transform .35s var(--el)}
+.ti.sel svg{animation:tabPop .45s var(--el)}
+@keyframes tabPop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:none}}
+.mp-btn{color:var(--ink)}
+/* ---------- 帖文 = Threads ---------- */
+.th-head{display:flex;justify-content:center;margin:-46px 0 10px;pointer-events:none;position:relative;z-index:21}
+.th-compose{display:flex;gap:12px;align-items:center;padding:6px 16px 14px;border-bottom:.5px solid rgba(255,255,255,.08);cursor:pointer}
+.th-compose .ph{flex:1;color:var(--ink3);font-size:15px}
+.th-compose .ph b{display:block;color:var(--ink);font:600 15px var(--sys)}
+.th-post{display:flex;gap:12px;padding:14px 16px 12px;border-bottom:.5px solid rgba(255,255,255,.08);cursor:pointer}
+.th-l{display:flex;flex-direction:column;align-items:center;flex:0 0 36px}
+.th-av{position:relative;width:36px;height:36px}
+.th-av img{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.th-av .fl{position:absolute;right:-3px;bottom:-3px;width:17px;height:17px;border-radius:50%;background:#F8F8F8;color:#000;display:grid;place-items:center;box-shadow:0 0 0 2px #0A0A0B;border:0;padding:0;cursor:pointer;transition:transform .35s var(--el),background .2s}
+.th-av .fl svg{width:10px;height:10px}
+.th-av .fl.on{background:#0A84FF;color:#fff;transform:rotate(360deg)}
+.th-line{flex:1;width:2px;border-radius:1px;background:rgba(255,255,255,.14);margin:8px 0 6px;min-height:10px}
+.th-faces{display:flex;position:relative;width:30px;height:20px}
+.th-faces img{width:18px;height:18px;border-radius:50%;border:1.5px solid #0A0A0B;position:absolute}
+.th-r{flex:1;min-width:0}
+.th-meta{display:flex;align-items:center;gap:6px}
+.th-meta b{font:600 15px var(--sys)}
+.th-meta .ver{color:#0A84FF;display:inline-flex}
+.th-meta time{color:var(--ink3);font-size:14px;margin-left:auto}
+.th-meta .more{background:none;border:0;color:var(--ink2);cursor:pointer;padding:0 0 0 8px;display:inline-flex}
+.th-sub{color:var(--ink3);font-size:13px;margin-top:-1px}
+.th-text{margin:4px 0 8px;font-size:15px;line-height:1.45}
+.th-media{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 8px 0;padding-right:16px;scrollbar-width:none;scroll-snap-type:x mandatory}
+.th-media::-webkit-scrollbar{display:none}
+.th-media img{height:230px;border-radius:10px;object-fit:cover;flex:0 0 auto;scroll-snap-align:start;border:.5px solid rgba(255,255,255,.08)}
+.th-media img:only-child{width:100%}
+.th-acts{display:flex;gap:4px;margin:2px 0 0 -8px}
+.th-acts button{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 9px;border-radius:17px;border:0;background:none;color:var(--ink);font:13px var(--sys);cursor:pointer;transition:background .2s}
+.th-acts button:active{background:rgba(255,255,255,.08)}
+.th-acts svg{width:20px;height:20px}
+.th-acts .lk.on{color:#FF3040}
+.th-acts .lk.on svg{animation:heart .5s var(--el)}
+.th-acts .rp.on{color:#30D158}
+.th-acts .rp.on svg{animation:spin1 .5s var(--el)}
+@keyframes heart{0%{transform:scale(1)}30%{transform:scale(.7)}65%{transform:scale(1.3)}100%{transform:none}}
+@keyframes spin1{from{transform:rotate(-180deg) scale(.7)}to{transform:none}}
+.th-foot{color:var(--ink3);font-size:13.5px;margin-top:4px}
+.th-burst{position:absolute;pointer-events:none;width:80px;height:80px;margin:-40px 0 0 -40px;color:#FF3040;animation:burst .7s ease-out forwards;z-index:40}
+@keyframes burst{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.15);opacity:1}60%{transform:scale(.95);opacity:1}100%{transform:scale(1.4) translateY(-20px);opacity:0}}

@@ -42,7 +42,8 @@
 
   /* ---------------- lane CSS ---------------- */
   const css = `
-.channel-hero{position:sticky;top:106px;z-index:19;text-align:center;font:700 17px var(--sysd);padding:0 0 8px;background:linear-gradient(var(--bg) 70%,rgba(0,0,0,0))}
+.channel-hero{position:sticky;top:106px;z-index:19;text-align:center;font:700 17px var(--sysd);padding:0 0 18px;margin-top:-8px;background:linear-gradient(rgba(10,10,11,.0),rgba(10,10,11,0));transition:background .25s}
+.screen.scrolled .channel-hero{background:linear-gradient(rgba(14,14,16,.78) 40%,rgba(14,14,16,0));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
 .channel-hero small{display:block;font:500 12px var(--sys);color:var(--ink3);margin-top:2px}
 .channel-wrap{min-height:calc(100% - 106px);display:flex;flex-direction:column}
 .channel-msgs{flex:1;padding:4px 14px 14px}

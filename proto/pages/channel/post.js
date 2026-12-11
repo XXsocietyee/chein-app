@@ -258,7 +258,7 @@
     if (!review) setTimeout(() => { if (CH.top() && CH.top().dataset.page === 'post-compose') CH.acts.gotoFeed(); }, 1200);
   };
   CH.acts.gotoFeed = () => { // posts live on their own page (post-feed), separate from the 俱乐部 root
-    if (P.pages['post-feed']) { P.nav.switchTab('home'); P.nav.push('post-feed'); } else P.nav.switchTab('clubs');
+    P.nav.switchTab('posts');
     P.toast('已发布到 帖文');
   };
   CH.acts.cmpAgain = () => { CH.compose = blank(); P.nav.setState('normal'); };

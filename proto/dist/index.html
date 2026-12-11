@@ -202,17 +202,19 @@ img{max-width:100%}
 :root{--el:cubic-bezier(.34,1.36,.5,1)}
 .capsule{position:absolute;bottom:0;height:62px;border-radius:31px;background:rgba(36,36,40,.58);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:.5px solid rgba(255,255,255,.14);box-shadow:0 12px 32px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.10),inset 0 -1px 0 rgba(255,255,255,.04);display:flex;align-items:center;padding:0 4px;overflow:hidden;pointer-events:auto;transition:width .55s var(--el),left .55s var(--el),right .55s var(--el)}
 #tab-left{left:0;width:calc(100% - 74px)}
+#tab-left .ti{flex:1 1 0}
 #tab-right{right:0;width:62px;padding:0;justify-content:flex-end}
-.tabbar.expanded #tab-left{width:178px}
-.tabbar.expanded #tab-right{width:calc(100% - 188px)}
+.tabbar.expanded #tab-left{width:212px}
+.tabbar.expanded #tab-right{width:calc(100% - 222px)}
 .ti{height:54px;flex:1 1 0;min-width:0;border-radius:27px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--ink);border:0;background:none;cursor:pointer;position:relative;transition:flex .5s var(--el),opacity .25s,color .2s;overflow:hidden}
 .ti svg{width:25px;height:25px;transition:transform .4s var(--el);position:relative;z-index:1}
 .ti:active svg{transform:scale(.84)}
 .ti span{font:600 10px var(--sys);position:relative;z-index:1;white-space:nowrap;transition:opacity .2s}
-.ti.sel{color:#FF5A4E}
+.ti.sel{color:#0A84FF}
 .ti.sel::before{content:"";position:absolute;inset:0;border-radius:27px;background:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);animation:lens .5s var(--el)}
 @keyframes lens{from{transform:scale(.7,.85);opacity:.3}to{transform:none;opacity:1}}
-.tabbar.expanded #tab-left .ti span{opacity:0}
+.tabbar.expanded #tab-left .ti span,.tabbar.mini #tab-left .ti span{display:none}
+.tabbar.expanded #tab-left .ti,.tabbar.mini #tab-left .ti{justify-content:center;gap:0}
 .tabbar.expanded #tab-left .ti{flex:1 1 0}
 .extra{display:flex;flex:1 1 auto;min-width:0;opacity:0;transition:opacity .3s .1s}
 .tabbar.expanded .extra{opacity:1}
@@ -237,7 +239,6 @@ img{max-width:100%}
 .tabbar.mini{height:64px}
 .tabbar.mini #tab-left{width:62px}
 .tabbar.mini #tab-left .ti:not(.sel){flex:0 0 0;opacity:0;padding:0}
-.tabbar.mini #tab-left .ti span{opacity:0}
 .tabbar.mini #tab-left .ti.sel::before{inset:0}
 .tabbar.mini #tab-right{width:62px}
 .tabbar.mini .extra{display:none}
@@ -330,6 +331,55 @@ img{max-width:100%}
 
 .phone-only .panel{display:none}
 
+/* ---------- motion (review 2) ---------- */
+.rise{animation:rise .55s cubic-bezier(.2,.9,.3,1.15) both}
+@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.ti:active{transform:scale(.92)}
+.ti{transition:flex .5s var(--el),opacity .25s,color .2s,transform .35s var(--el)}
+.ti.sel svg{animation:tabPop .45s var(--el)}
+@keyframes tabPop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:none}}
+.mp-btn{color:var(--ink)}
+/* ---------- 帖文 = Threads ---------- */
+.th-head{display:flex;justify-content:center;margin:-46px 0 10px;pointer-events:none;position:relative;z-index:21}
+.th-compose{display:flex;gap:12px;align-items:center;padding:6px 16px 14px;border-bottom:.5px solid rgba(255,255,255,.08);cursor:pointer}
+.th-compose .ph{flex:1;color:var(--ink3);font-size:15px}
+.th-compose .ph b{display:block;color:var(--ink);font:600 15px var(--sys)}
+.th-post{display:flex;gap:12px;padding:14px 16px 12px;border-bottom:.5px solid rgba(255,255,255,.08);cursor:pointer}
+.th-l{display:flex;flex-direction:column;align-items:center;flex:0 0 36px}
+.th-av{position:relative;width:36px;height:36px}
+.th-av img{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.th-av .fl{position:absolute;right:-3px;bottom:-3px;width:17px;height:17px;border-radius:50%;background:#F8F8F8;color:#000;display:grid;place-items:center;box-shadow:0 0 0 2px #0A0A0B;border:0;padding:0;cursor:pointer;transition:transform .35s var(--el),background .2s}
+.th-av .fl svg{width:10px;height:10px}
+.th-av .fl.on{background:#0A84FF;color:#fff;transform:rotate(360deg)}
+.th-line{flex:1;width:2px;border-radius:1px;background:rgba(255,255,255,.14);margin:8px 0 6px;min-height:10px}
+.th-faces{display:flex;position:relative;width:30px;height:20px}
+.th-faces img{width:18px;height:18px;border-radius:50%;border:1.5px solid #0A0A0B;position:absolute}
+.th-r{flex:1;min-width:0}
+.th-meta{display:flex;align-items:center;gap:6px}
+.th-meta b{font:600 15px var(--sys)}
+.th-meta .ver{color:#0A84FF;display:inline-flex}
+.th-meta time{color:var(--ink3);font-size:14px;margin-left:auto}
+.th-meta .more{background:none;border:0;color:var(--ink2);cursor:pointer;padding:0 0 0 8px;display:inline-flex}
+.th-sub{color:var(--ink3);font-size:13px;margin-top:-1px}
+.th-text{margin:4px 0 8px;font-size:15px;line-height:1.45}
+.th-media{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 8px 0;padding-right:16px;scrollbar-width:none;scroll-snap-type:x mandatory}
+.th-media::-webkit-scrollbar{display:none}
+.th-media img{height:230px;border-radius:10px;object-fit:cover;flex:0 0 auto;scroll-snap-align:start;border:.5px solid rgba(255,255,255,.08)}
+.th-media img:only-child{width:100%}
+.th-acts{display:flex;gap:4px;margin:2px 0 0 -8px}
+.th-acts button{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 9px;border-radius:17px;border:0;background:none;color:var(--ink);font:13px var(--sys);cursor:pointer;transition:background .2s}
+.th-acts button:active{background:rgba(255,255,255,.08)}
+.th-acts svg{width:20px;height:20px}
+.th-acts .lk.on{color:#FF3040}
+.th-acts .lk.on svg{animation:heart .5s var(--el)}
+.th-acts .rp.on{color:#30D158}
+.th-acts .rp.on svg{animation:spin1 .5s var(--el)}
+@keyframes heart{0%{transform:scale(1)}30%{transform:scale(.7)}65%{transform:scale(1.3)}100%{transform:none}}
+@keyframes spin1{from{transform:rotate(-180deg) scale(.7)}to{transform:none}}
+.th-foot{color:var(--ink3);font-size:13.5px;margin-top:4px}
+.th-burst{position:absolute;pointer-events:none;width:80px;height:80px;margin:-40px 0 0 -40px;color:#FF3040;animation:burst .7s ease-out forwards;z-index:40}
+@keyframes burst{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.15);opacity:1}60%{transform:scale(.95);opacity:1}100%{transform:scale(1.4) translateY(-20px);opacity:0}}
+
 </style>
 
 <div class="phone" id="phone">
@@ -348,6 +398,7 @@ img{max-width:100%}
       <button class="ti sel" data-tab="home"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.2 2.8 11a1 1 0 0 0 1.3 1.5l.9-.8V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1v-8.3l.9.8A1 1 0 0 0 21.2 11z"/></svg><span>首页</span></button>
       <button class="ti" data-tab="roam"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="m15.8 8.2-2.3 5.3-5.3 2.3 2.3-5.3z"/></svg><span>漫游</span></button>
       <button class="ti" data-tab="clubs"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.6" fill="currentColor"/><path fill="currentColor" d="M2.5 19c.6-3.4 3.2-5.3 6.5-5.3s5.9 1.9 6.5 5.3z"/><circle cx="17" cy="9" r="2.8" fill="currentColor" opacity=".7"/><path fill="currentColor" opacity=".7" d="M16.7 13.5c2.6.1 4.4 1.7 4.8 4.5h-4.4a7.6 7.6 0 0 0-2-3.9 5 5 0 0 1 1.6-.6"/></svg><span>俱乐部</span></button>
+      <button class="ti" data-tab="posts"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16.6 11.4c-.3-3.3-2.2-5-4.9-5-3 0-4.9 2.2-4.9 5.6s1.9 5.6 5 5.6c2.2 0 3.6-1 4.2-2.6.6-1.7-.3-3.6-2.8-3.6-2 0-3 1-3 2.2 0 1.1.9 1.8 2 1.8 1.6 0 2.6-1.3 2.6-3.4V9"/><path fill="none" stroke="currentColor" stroke-width="2" d="M19.5 12c0 4.4-3 7.8-7.5 7.8S4.5 16.4 4.5 12 7.5 4.2 12 4.2c3.1 0 5.4 1.5 6.6 4"/></svg><span>帖文</span></button>
     </div>
     <div class="capsule" id="tab-right">
       <div class="extra">
@@ -460,7 +511,7 @@ img{max-width:100%}
     P.pages[def.id] = def;
     P.order.push(def.id);
   };
-  const ROOTS = { home: 'home', roam: 'roam', clubs: 'clubs', publish: 'template', me: 'me', channel: 'channel' };
+  const ROOTS = { home: 'home', roam: 'roam', clubs: 'clubs', posts: 'post-feed', publish: 'template', me: 'me', channel: 'channel' };
   P.roots = ROOTS;
 
   /* ---------------- helpers for page modules ---------------- */
@@ -534,8 +585,8 @@ img{max-width:100%}
     if (nav === false) return '';
     const n = nav || {};
     const backBtn = !isRoot && n.back !== false ? `<button class="glass-btn" data-back aria-label="返回">${P.icon('back', 21)}</button>` : '';
-    const leftHtml = n.left ? n.left : backBtn;
-    const rightHtml = (n.right || []).map((b) => typeof b === 'string' ? b : `<button class="glass-btn" aria-label="${esc(b.label || b.icon)}"${attrs(b.on)}>${b.icon ? P.icon(b.icon, 21) : ''}${b.text ? esc(b.text) : ''}</button>`).join('');
+    const leftHtml = isRoot ? '' : (n.left ? n.left : backBtn);
+    const rightHtml = (isRoot && n.left ? n.left : '') + (n.right || []).map((b) => typeof b === 'string' ? b : `<button class="glass-btn" aria-label="${esc(b.label || b.icon)}"${attrs(b.on)}>${b.icon ? P.icon(b.icon, 21) : ''}${b.text ? esc(b.text) : ''}</button>`).join('');
     const t = n.title !== undefined ? n.title : (def.title || '');
     return `<div class="nav${n.clear ? ' clear' : ''}"><div class="side">${leftHtml}</div><span class="t">${esc(t)}</span><div class="side r">${rightHtml}</div></div>`;
   }
@@ -602,9 +653,16 @@ img{max-width:100%}
       lastY = y;
     }, { passive: true });
     if (wantsLarge(def, ctx)) bindLargeTitle(el); else el.addEventListener('scroll', () => el.classList.toggle('scrolled', el.scrollTop > 4), { passive: true });
+    stagger(el);
     initControls(el);
     if (def.bind) { try { def.bind(el, ctx); } catch (e) { console.error(e); } }
     return el;
+  }
+  /* motion: list items rise in with a short stagger (Threads/Discord feel); reduced-motion skips via CSS */
+  function stagger(root) {
+    const items = root.querySelectorAll(':scope > .card, :scope > .lrow, :scope > .pcard, :scope > .group, :scope > .th-post, [data-pane-for] > .card, [data-pane-for] > .pcard, [data-pane-for] > .lrow, [data-pane-for] > .th-post');
+    let i = 0;
+    items.forEach((n) => { if (i > 9) return; n.classList.add('rise'); n.style.animationDelay = (0.04 * i++) + 's'; });
   }
   function initControls(root) {
     root.querySelectorAll('[data-seg]').forEach((seg) => {
@@ -641,7 +699,7 @@ img{max-width:100%}
   function switchTab(tab, opts) {
     const id = ROOTS[tab] || tab;
     currentTab = Object.keys(ROOTS).find((k) => ROOTS[k] === id) || tab;
-    if (['home', 'roam', 'clubs'].includes(currentTab)) setExpanded(false);
+    if (['home', 'roam', 'clubs', 'posts'].includes(currentTab)) setExpanded(false);
     stackEl.innerHTML = '';
     const entry = { id, params: (opts && opts.params) || {}, state: (opts && opts.state) || 'normal' };
     const el = render(entry, true); if (!el) return;
@@ -874,7 +932,7 @@ img{max-width:100%}
 /* pages/core/roots.js */
 /* Core: the six tab roots + login. Reference implementation for every other page module. */
 (function (P) {
-  const { ui, data } = P;
+  const { ui, data, esc } = P;
   const I = P.icon;
 
   P.page({
@@ -897,7 +955,7 @@ img{max-width:100%}
     states: ['normal', 'no-permission', 'empty', 'signed-out'],
     refs: { normal: 'B01-roam-intro', 'no-permission': 'B03-roam-noperm', empty: 'B04-roam-notrack' },
     bg: 'map:assets/gameplay/map-9914601-dark.jpg',
-    nav: { title: '', left: `<img class="roam-ava" src="${P.data.me ? P.data.me.avatar : 'assets/avatar.jpg'}" alt="我的" data-tab="me">`, right: [{ icon: 'pin', label: '定位', on: { push: 'city-picker' } }, { icon: 'map', label: '地图', on: { push: 'roam-map' } }] },
+    nav: { title: '', right: [{ icon: 'pin', label: '定位', on: { push: 'city-picker' } }, { icon: 'map', label: '地图', on: { push: 'roam-map' } }] },
     render: ({ state }) => {
       const pins = state === 'signed-out' || state === 'no-permission' ? '' : `<div class="roam-pins"><span class="roam-me" style="left:52%;top:47%"></span>${[[24, 40, 'flag', 'activity-detail'], [78, 36, 'camera', 'activity-detail'], [66, 60, 'star', 'activity-detail'], [33, 63, 'route', 'roam-start']].map(([x, y, ic, to]) => `<span class="roam-pin" style="left:${x}%;top:${y}%" data-push="${to}" role="button" aria-label="地图标记">${I(ic, 15)}</span>`).join('')}</div>`;
       if (state === 'signed-out') return `<div class="lt">漫游</div>${ui.signedOut({ detail: '登录后开始漫游，点亮你走过的城市' })}`;
@@ -918,7 +976,7 @@ img{max-width:100%}
     states: ['normal', 'loading', 'empty', 'signed-out'],
     refs: { normal: 'A14-talent-mine-content', empty: 'A16-talent-nearby-empty' },
     bg: () => data.clubs[0] && data.clubs[0].img,
-    nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>`, right: [{ icon: 'bubble', label: '帖文', on: { push: 'post-feed' } }, { icon: 'search', label: '搜索', on: { push: 'search' } }] },
+    nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>`, right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }] },
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ detail: '登录后加入俱乐部、参加近期团' });
       const card = (c) => `<div class="pcard club-card" style="background-image:url(${c.img})" data-push="club-detail" data-params='{"id":"${c.id}"}'><span class="tl chip">${P.icon('pin', 12)}${c.city}</span><div class="cap"><b>${c.name}</b><span>${P.icon('people', 13)} ${c.members} 位成员 · ${c.groups} 个近期团</span><div style="margin-top:8px"><span class="chip">${c.free ? '免费加入' : '需申请'}</span></div></div></div>`;
@@ -931,18 +989,69 @@ img{max-width:100%}
     },
   });
 
-  /* 帖文 — the post feed, split out of 俱乐部. */
+  /* 帖文 — the post feed, split out of 俱乐部; Threads-style layout (owner review 2). */
+  const TH = {
+    heart: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M12 19.8s-7.5-4.4-7.5-10.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.6c0 5.8-7.5 10.2-7.5 10.2z"/>',
+    heartF: '<path fill="currentColor" d="M12 19.8s-7.5-4.4-7.5-10.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.6c0 5.8-7.5 10.2-7.5 10.2z"/>',
+    reply: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M20 11.5a8 8 0 1 1-3.1-6.3A8 8 0 0 1 20 11.5zM20 11.5v8l-3-2.2"/>',
+    repost: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M17 3.5l3 3-3 3M4 11V9.5a3 3 0 0 1 3-3h13M7 20.5l-3-3 3-3M20 13v1.5a3 3 0 0 1-3 3H4"/>',
+    send: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M21 3.5 3.5 10.2l7 2.8 2.8 7zM10.5 13l4.5-4.5"/>',
+    plus: '<path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 6v12M6 12h12"/>',
+    check: '<path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m6 12.5 4 4L18 8"/>',
+    ver: '<path fill="currentColor" d="m12 2 2.4 1.8 3-.2.9 2.9 2.5 1.7-1 2.8 1 2.8-2.5 1.7-.9 2.9-3-.2L12 22l-2.4-1.8-3 .2-.9-2.9-2.5-1.7 1-2.8-1-2.8 2.5-1.7.9-2.9 3 .2z"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m8.5 12 2.4 2.4L15.5 9.8"/>',
+    dots: '<circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/>',
+  };
+  const sv = (k, n) => `<svg width="${n || 20}" height="${n || 20}" viewBox="0 0 24 24" aria-hidden="true">${TH[k]}</svg>`;
+  const FACES = ['assets/member/memoji-1.webp', 'assets/member/memoji-2.webp', 'assets/member/memoji-3.webp', 'assets/avatar.jpg'];
   P.page({
     id: 'post-feed', title: '帖文', area: '核心', route: '/pages/talent/list/index?tab=post',
     states: ['normal', 'loading', 'empty', 'signed-out'],
     refs: { normal: 'A10-square-detail-normal' },
-    nav: { right: [{ icon: 'plus', label: '发帖', on: { push: 'post-compose' } }] },
+    nav: { right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }, { icon: 'bell', label: '动态', on: { push: 'notifications' } }] },
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ detail: '登录后查看和发布帖文' });
-      if (state === 'loading') return ui.skeleton('cards');
-      if (state === 'empty') return ui.empty({ icon: 'bubble', title: '还没有帖文', detail: '发第一条，分享你在城市里的发现', action: { label: '发帖', on: { push: 'post-compose' } } });
-      const posts = data.posts.map((p) => `<div class="card" style="margin:0 16px 12px;background:rgba(28,28,30,.78)" data-push="post-detail" data-params='{"id":"${p.id}"}'><div class="row" style="margin-bottom:8px"><img class="avatar" src="${data.me.avatar}" width="32" height="32" alt=""><div><b class="small">${p.who}</b><div class="tiny faint">${p.where} · ${p.when}</div></div></div><p style="margin:0 0 10px">${p.text}</p><div class="pcard" style="height:150px;background-image:url(${p.img})"></div><div class="row" style="margin-top:10px;gap:18px"><button class="link muted" data-toggle="已点赞" style="color:var(--ink2)">${P.icon('heart', 16)} ${p.likes}</button><span class="small muted">${P.icon('bubble', 16)} ${p.comments}</span></div></div>`).join('');
-      return `${ui.seg(['推荐', '关注', '同城'], 0, 'pf', 'wide')}<div style="height:14px"></div>${ui.pane('pf', 0, posts)}${ui.pane('pf', 1, posts)}${ui.pane('pf', 2, posts)}`;
+      const compose = `<div class="th-compose" data-push="post-compose"><img class="avatar" src="${data.me.avatar}" width="36" height="36" alt=""><div class="ph"><b>${esc(data.me.name)}</b>有什么新鲜事？</div><button class="btn secondary small" data-push="post-compose">发布</button></div>`;
+      if (state === 'loading') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.skeleton('list')}`;
+      if (state === 'empty') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.empty({ icon: 'bubble', title: '还没有帖文', detail: '发第一条，分享你在城市里的发现', action: { label: '发帖', on: { push: 'post-compose' } } })}`;
+      const extra = [
+        { id: 'p1', who: '城印官方', ver: true, where: '城印', when: '2 分钟', text: '外滩夜行路线本周更新：第 3 站换成老码头，夜里灯光最好看。今晚 19:30 集合 👇', imgs: ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/flavor-tour.jpg'], likes: 391, comments: 36, face: 'assets/member/memoji-2.webp' },
+      ];
+      const posts = extra.concat(data.posts.map((p, i) => Object.assign({}, p, { imgs: p.img ? [p.img] : [], face: FACES[i % FACES.length] })));
+      const card = (p, i) => `<article class="th-post" data-push="post-detail" data-params='${esc(JSON.stringify({ id: p.id }))}'>
+        <div class="th-l"><div class="th-av"><img src="${p.face}" alt=""><button class="fl" data-th="follow" aria-label="关注">${sv('plus', 10)}</button></div><span class="th-line"></span><span class="th-faces"><img src="${FACES[(i + 1) % 4]}" style="left:0;top:0" alt=""><img src="${FACES[(i + 2) % 4]}" style="left:11px;top:4px" alt=""></span></div>
+        <div class="th-r"><div class="th-meta"><b>${esc(p.who)}</b>${p.ver ? `<span class="ver">${sv('ver', 15)}</span>` : ''}<time>${esc(p.when)}</time><button class="more" aria-label="更多" data-th="more">${sv('dots', 18)}</button></div>
+          ${p.where ? `<div class="th-sub">${esc(p.where)}</div>` : ''}
+          <div class="th-text">${esc(p.text)}</div>
+          ${p.imgs.length ? `<div class="th-media" data-th="media">${p.imgs.map((m) => `<img src="${m}" alt="" style="${p.imgs.length > 1 ? 'width:200px' : ''}">`).join('')}</div>` : ''}
+          <div class="th-acts"><button class="lk" data-th="like" data-n="${p.likes}">${sv('heart')}<span>${p.likes}</span></button><button data-th="reply">${sv('reply')}<span>${p.comments}</span></button><button class="rp" data-th="repost">${sv('repost')}<span></span></button><button data-th="share">${sv('send')}</button></div>
+          <div class="th-foot">${p.comments} 条回复 · ${p.likes} 次赞</div></div></article>`;
+      const list = posts.map(card).join('');
+      return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.pane('pf', 0, list)}${ui.pane('pf', 1, posts.slice(1, 3).map(card).join(''))}`;
+    },
+    bind: (root) => {
+      const burst = (x, y, host) => { const b = document.createElement('div'); b.className = 'th-burst'; b.innerHTML = sv('heartF', 80); b.style.left = x + 'px'; b.style.top = y + 'px'; host.appendChild(b); setTimeout(() => b.remove(), 750); };
+      const like = (btn, force) => {
+        const on = force || !btn.classList.contains('on'); if (force && btn.classList.contains('on')) return;
+        btn.classList.toggle('on', on); const n = +btn.dataset.n + (on ? 1 : 0);
+        btn.querySelector('svg').innerHTML = on ? TH.heartF : TH.heart; btn.querySelector('span').textContent = n;
+      };
+      let lastTap = 0;
+      root.addEventListener('click', (e) => {
+        const t = e.target.closest('[data-th]'); if (!t) return;
+        e.stopPropagation(); e.preventDefault();
+        const k = t.dataset.th;
+        if (k === 'like') like(t);
+        else if (k === 'repost') { t.classList.toggle('on'); P.toast(t.classList.contains('on') ? '已转发' : '已取消转发'); }
+        else if (k === 'reply') P.nav.push('post-detail', { id: t.closest('.th-post') && JSON.parse(t.closest('.th-post').dataset.params).id });
+        else if (k === 'share') P.openSheet('share');
+        else if (k === 'more') P.openActionSheet({ items: [{ t: '收藏', toast: '已收藏' }, { t: '不感兴趣', toast: '将减少此类内容' }, { t: '屏蔽', toast: '已屏蔽' }, { t: '举报', destructive: true, toast: '已提交举报' }] });
+        else if (k === 'follow') { t.classList.toggle('on'); t.innerHTML = sv(t.classList.contains('on') ? 'check' : 'plus', 10); P.toast(t.classList.contains('on') ? '已关注' : '已取消关注'); }
+        else if (k === 'media') {
+          const now = Date.now();
+          if (now - lastTap < 320) { const post = t.closest('.th-post'); const r = post.getBoundingClientRect(); const pr = root.getBoundingClientRect(); burst(e.clientX - pr.left, e.clientY - pr.top + root.scrollTop, root); like(post.querySelector('[data-th="like"]'), true); }
+          lastTap = now;
+        }
+      }, true);
     },
   });
 
@@ -951,7 +1060,7 @@ img{max-width:100%}
     states: ['normal', 'loading', 'empty'],
     refs: { normal: 'B59-template-index', empty: 'B45-template-intro' },
     bg: () => data.topics[0] && data.topics[0].img,
-    nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>` },
+    nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>`, right: [{ icon: 'plus', label: '发布', on: { sheet: 'publish' } }] },
     render: ({ state }) => {
       const top = `<div class="row" style="margin:2px 16px 14px;gap:16px;align-items:flex-end">${ui.seg([{ t: '主题', icon: 'assets/core/tpl-tab-topic.svg' }, { t: '玩法', icon: 'assets/core/tpl-tab-game.svg' }], 0, 'tm', 'icon')}<div class="searchf" style="flex:1;margin:0 0 10px" data-push="search">${P.icon('search', 16)}搜索主题与玩法</div></div>`;
       if (state === 'loading') return top + ui.skeleton('cards');
@@ -961,7 +1070,7 @@ img{max-width:100%}
         ${ui.chips(['全部', '城市探索', '生存逃脱', '怀旧', '约会'])}
         ${ui.pane('tm', 0, `<div class="sec"><h3>全部主题</h3><button class="link" data-push="topic-list">更多 ${P.icon('chev', 14)}</button></div>${list(data.topics.slice(0, 5))}<div class="sec"><h3>两小时内玩完</h3></div>${list(data.topics.slice(3))}`)}
         ${ui.pane('tm', 1, `<div class="sec"><h3>全部玩法</h3></div>${list(data.topics.slice(5).concat(data.topics.slice(0, 2)))}`)}
-        <div style="position:sticky;bottom:178px;height:0;z-index:30"><button class="glass-btn" style="position:absolute;right:16px;bottom:0;width:56px;height:56px;border-radius:28px;background:#F8F8F8;color:#0A0A0A" data-sheet="publish" aria-label="发布">${P.icon('plus', 24)}</button></div>`;
+        `;
     },
   });
 
@@ -1060,7 +1169,8 @@ img{max-width:100%}
 
   /* ---------------- lane CSS ---------------- */
   const css = `
-.channel-hero{position:sticky;top:106px;z-index:19;text-align:center;font:700 17px var(--sysd);padding:0 0 8px;background:linear-gradient(var(--bg) 70%,rgba(0,0,0,0))}
+.channel-hero{position:sticky;top:106px;z-index:19;text-align:center;font:700 17px var(--sysd);padding:0 0 18px;margin-top:-8px;background:linear-gradient(rgba(10,10,11,.0),rgba(10,10,11,0));transition:background .25s}
+.screen.scrolled .channel-hero{background:linear-gradient(rgba(14,14,16,.78) 40%,rgba(14,14,16,0));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
 .channel-hero small{display:block;font:500 12px var(--sys);color:var(--ink3);margin-top:2px}
 .channel-wrap{min-height:calc(100% - 106px);display:flex;flex-direction:column}
 .channel-msgs{flex:1;padding:4px 14px 14px}
@@ -2153,7 +2263,7 @@ img{max-width:100%}
 
   /* ---------------- im-chat ---------------- */
   P.page({
-    id: 'im-chat', title: '聊天', area: '频道与消息', route: '/subpackageB/pages/im/chat/index',
+    id: 'im-chat', large: false, title: '聊天', area: '频道与消息', route: '/subpackageB/pages/im/chat/index',
     states: ['normal', 'loading', 'empty', 'error', 'missing', 'ended', 'no-permission', 'blocked', 'failed', 'offline', 'keyboard', 'voice', 'load-more', 'system'],
     refs: {},
     nav: (ctx) => {
@@ -3105,7 +3215,7 @@ img{max-width:100%}
     if (!review) setTimeout(() => { if (CH.top() && CH.top().dataset.page === 'post-compose') CH.acts.gotoFeed(); }, 1200);
   };
   CH.acts.gotoFeed = () => { // posts live on their own page (post-feed), separate from the 俱乐部 root
-    if (P.pages['post-feed']) { P.nav.switchTab('home'); P.nav.push('post-feed'); } else P.nav.switchTab('clubs');
+    P.nav.switchTab('posts');
     P.toast('已发布到 帖文');
   };
   CH.acts.cmpAgain = () => { CH.compose = blank(); P.nav.setState('normal'); };
