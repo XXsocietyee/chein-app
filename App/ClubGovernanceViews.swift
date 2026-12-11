@@ -676,7 +676,8 @@ struct ClubGovernanceReadView: View {
     }
     private var bodyNavigation: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            // vf 12-11 (MP governance wxss:7 `.section` margin 40rpx): the governance page spaces its sections 40 rpx apart.
+            LazyVStack(alignment: .leading, spacing: operation == .bans ? ClubMP.rpx(40) : CYDS.Space.x4) {
                 // X1 / CLB-governance-13 (parity r2): the page-type title is the inline bar title, not a hero in the content.
                 if loading, operation == .nodeAnswer {
                     // CLB-topic-story-03 (MP topic-story wxml:115-142): the answer sheet says 正在取答案….
@@ -1552,15 +1553,12 @@ struct ClubGovernanceReadView: View {
             contentDissolutionBlockers(snapshot)
         } else if operation == .settlement {
             let settlementSummary = try? ClubOpsSettlementSummary(value: value, scope: scope)
-            if let settlementSummary, settlementSummary.hasTopics { ClubOpsSettlementSummaryCard(summary: settlementSummary) }
-            // CLB-settlement-01: the same /settlement/summary carries F-16 sessions; show 各场次结算 here too.
-            if let sessions = ClubSettlementSummaryView(governanceValue: value)?.sessions { ClubSettlementSessionsSection(sessions: sessions) }
-            // WP-01: cy-club-direct-ledger and the owner's 个人收款 entry (mini-program openPayoutReceiver).
-            // mp-club r3 (MP settlement wxml:9): the direct ledger is the owner's only (`summary.isOwner`). The 已入账 card
-            // stays above the funds section because that section carries the withdraw button the MP puts under the card.
+            // vf 12-11 (MP settlement wxml:9-97): direct ledger (+ the reference range it mounts, wxml:11) → funds (the
+            // stages and the withdraw slot live in ClubOwnerFundsSection) → 个人收款 → the 已入账 card (+ owner-only hint)
+            // → 各场次结算 → 各主题结算.
+            // mp-club r3 (MP settlement wxml:9): the direct ledger is the owner's only (`summary.isOwner`).
             if let clubID = scope.clubID, clubID > 0, settlementSummary?.isOwner == true {
                 ClubDirectLedgerSection(scope: .club(clubID: clubID, topicID: nil))
-                ClubPayoutReceiverLink(clubID: clubID)
             }
             if let target = ClubOwnerFundsTarget(snapshot: snapshot, context: readContext) {
                 let sourceContext = readContext, sourceGeneration = snapshotGeneration, sourceNamespace = access.storageNamespace
@@ -1570,9 +1568,18 @@ struct ClubGovernanceReadView: View {
                         generation == sourceGeneration && identity == access.identity && sourceNamespace == access.storageNamespace
                     }, workflow: ownerFundsParent.workflow, parent: ownerFundsParent,
                     currentSource: { ownerFundsSource }, otherPresented: { settlementReturn.retainsChild }).id(sourceContext)
-            } else if let settlementSummary, !settlementSummary.isOwner, settlementSummary.hasTopics {
+            }
+            // WP-01: the owner's 个人收款 entry (mini-program openPayoutReceiver, wxml:15-18).
+            if let clubID = scope.clubID, clubID > 0, settlementSummary?.isOwner == true {
+                ClubPayoutReceiverLink(clubID: clubID)
+            }
+            if let settlementSummary, settlementSummary.hasTopics { ClubOpsSettlementSummaryCard(summary: settlementSummary) }
+            if ClubOwnerFundsTarget(snapshot: snapshot, context: readContext) == nil,
+               let settlementSummary, !settlementSummary.isOwner, settlementSummary.hasTopics {
                 ClubOpsSettlementOwnerOnlyWithdraw()
             }
+            // CLB-settlement-01: the same /settlement/summary carries F-16 sessions; show 各场次结算 here too.
+            if let sessions = ClubSettlementSummaryView(governanceValue: value)?.sessions { ClubSettlementSessionsSection(sessions: sessions) }
             if let presentation = try? ClubSettlementDetailPresentation(snapshot: snapshot, context: readContext) {
                 let sourceContext = readContext, sourceGeneration = snapshotGeneration, sourceNamespace = access.storageNamespace
                 let source = ClubSettlementReturnOwner.Source(presentation: presentation, context: sourceContext,
@@ -1825,7 +1832,15 @@ struct ClubGovernanceReadView: View {
                 }
                 .accessibilityIdentifier("clubOpsGov.empty")
             } else {
-                ClubOpsBanSection(list: bans, scope: scope, capability: .init(permissions: snapshot.permissions, scope: scope), document: snapshot.value) { row in AnyView(edit(.unban, seed: row.unbanSeed ?? [:], role: .inlineLink)) }
+                ClubOpsBanSection(list: bans, scope: scope, capability: .init(permissions: snapshot.permissions, scope: scope), document: snapshot.value) { row in
+                    // vf 12-11 (MP governance wxss:33 `.row-act`): 解封 is label 600 in the title colour, not a blue link.
+                    AnyView(edit(.unban, seed: row.unbanSeed ?? [:], role: .secondary)
+                        .buttonStyle(.plain)
+                        .cyText(.label, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle()))
+                }
             }
             // CLB-governance-01 (MP governance wxml:61-122): records, then the 对成员执行 card on the same page.
             ClubOpsMemberActionCard(clubID: scope.clubID, identity: identity, access: access,
