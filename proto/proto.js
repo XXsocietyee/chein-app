@@ -359,7 +359,6 @@
   let playing = false;
   mp.addEventListener('click', (e) => {
     if (e.target.closest('#mp-play')) { playing = !playing; mpPlay.innerHTML = playing ? PAUSE : PLAY; toast(playing ? '已继续：外滩夜行计划' : '已暂停计时'); return; }
-    if (e.target.closest('#mp-next')) { toast('前往下一站：外白渡桥'); return; }
     push('play-session');
   });
   P.setOnline = (on) => {

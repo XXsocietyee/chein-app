@@ -25,6 +25,11 @@
     if (p.edited) mod.push(`<button data-ca="post-history">历史</button>`);
     if (c.manage || p.mine) mod.push(`<button data-ca="post-del">删除</button>`);
     if (!p.mine) mod.push(`<button data-ca="post-report">举报</button>`);
+    if (P.thread) { // Threads-style card, same as 帖文 (owner review 3)
+      const extra = `${c.joined || mod.length ? `<div class="clubs-a-mod">${mod.join('')}</div>` : ''}<div class="clubs-a-comments" hidden>${commentsHtml(p, c)}</div>`;
+      return P.thread.post({ id: p.id, who: p.who, face: p.avatar, when: p.when + (p.edited ? ' · 已编辑' : ''), text: p.text, imgs: p.img ? [p.img] : [], likes: p.likes, comments: p.comments.length, reposts: Math.round(p.likes / 5), shares: Math.round(p.likes / 8), mine: p.mine, notice: p.notice },
+        { club: true, cls: 'clubs-a-post', clamp: true, textAttr: 'data-ca="post-expand" style="cursor:pointer"', replyAttr: 'data-ca="comments"', extra });
+    }
     return `<article class="clubs-a-post" data-post="${p.id}" style="animation-delay:${i * 70}ms">
       <div class="hd"><img class="avatar" src="${p.avatar}" width="40" height="40" alt="" ${at({ push: 'friend-profile', params: { name: p.who } })} style="cursor:pointer">
         <div class="who" ${at({ push: 'friend-profile', params: { name: p.who } })}><b>${esc(p.who)}</b>${p.notice ? ' <span class="chip orange">公告</span>' : ''}<div class="tiny faint">${esc(p.when)}${p.edited ? ' · 已编辑' : ''}</div></div>
@@ -52,7 +57,7 @@
     return `<div class="clubs-a-cm clubs-a-insert"><b>${esc(n)}：</b><span>${esc(t)}</span>${mine || (c && c.manage) ? '<button data-ca="cm-del">删除</button>' : ''}${mine ? '' : '<button data-ca="cm-report">举报</button>'}</div>`;
   }
   function postsPane(state, c) {
-    const composer = c.joined ? `<div class="clubs-a-composer" ${at({ push: 'post-compose', params: { clubId: c.club.id } })} role="button" aria-label="发布俱乐部动态">
+    const composer = c.joined && P.thread ? P.thread.composeRow({ clubId: c.club.id }) : c.joined ? `<div class="clubs-a-composer" ${at({ push: 'post-compose', params: { clubId: c.club.id } })} role="button" aria-label="发布俱乐部动态">
         <img class="avatar" src="assets/avatar.jpg" width="40" height="40" alt=""><div style="flex:1"><b class="small">探索者</b><div class="muted small">有什么新鲜好玩的分享吗？</div>
         <div class="tools">${I('clubs-a-image', 20)}${I('pin', 20)}${I('flag', 20)}</div></div></div>` : '';
     if (state === 'loading') return ui.skeleton('cards');
@@ -194,6 +199,7 @@
     bind: (root, ctx) => {
       const c = ctxOf(ctx.state, ctx.params);
       const cl = c.club;
+      if (P.thread) P.thread.bind(root);
       const float = root.querySelector('[data-joinfloat]');
       // join pill only on 概览; hides while scrolling down, returns on scroll up (owner 2026-10-22)
       root.querySelectorAll('.clubs-a-tabs [data-seg] button').forEach((b) => b.addEventListener('click', () => { if (float) float.classList.toggle('hide', b.dataset.p !== '2'); }));
