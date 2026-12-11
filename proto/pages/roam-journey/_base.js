@@ -64,7 +64,7 @@
     const years = [2023, 2024, 2025, 2026, 2027, 2028].map((y) => y + ' 年');
     const months = Array.from({ length: 12 }, (_, i) => i + 1 + ' 月');
     const days = Array.from({ length: 31 }, (_, i) => i + 1 + ' 日');
-    return X(`<div class="§sheethd"><button class="link" data-close>取消</button><b>${P.esc((RJ.dateReq || {}).title || '选择日期')}</b><button class="link" style="font-weight:600" data-rjact="dateok" data-keep>完成</button></div>
+    return X(`<div class="§sheethd"><button class="tt-gx" data-close aria-label="关闭">${P.icon('xmark', 17)}</button><b>${P.esc((RJ.dateReq || {}).title || '选择日期')}</b><button class="tt-gc" style="font-weight:600" data-rjact="dateok" data-keep aria-label="完成">${P.icon('check', 18)}</button></div>
       <div class="§wheels"><div class="§wsel"></div>${col('y', years)}${col('m', months)}${col('d', days)}</div>`);
   };
   RJ.act('dateok', () => {

@@ -14,7 +14,7 @@
       if (state === 'loading') body = `<div class="gap12" style="margin-top:20px">${'<div class="sk" style="height:30px;width:60%"></div>'.repeat(5)}</div>`;
       else if (state === 'error') body = `<div class="banner err" style="margin:20px 0">${I('warn', 16)}首页内容加载失败 <button class="link" data-state="normal" style="margin-left:auto">重试</button></div>${menu.map((m) => item(m)).join('')}`;
       else body = menu.map((m) => item(m)).join('') + `<div style="height:48px"></div>${item(['开始探索', 'START EXPLORING', { tab: 'roam' }], true)}${state === 'signed-out' ? item(['登录城印', 'SIGN IN', { push: 'login' }], true) : item(['我的票夹', 'MY TICKETS', { push: 'ticket-wallet' }], true)}`;
-      return `<div class="home-bg"></div><div class="home-c"><div class="between"><span>${I('logo', 30)}</span><button class="avatar-btn" ${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="我的"><img src="${data.me.avatar}" alt="" style="width:40px;height:40px"></button></div><div class="wordmark">CHEIN</div>${body}</div><button class="glass-btn down" data-push="home-feed" aria-label="更多">${I('down', 20)}</button>`;
+      return `<div class="home-bg"></div><div class="home-c"><div class="between"><span class="row" style="gap:10px">${I('logo', 30)}<button class="home-city" data-push="city-picker" aria-label="切换城市">${I('pin', 14)}${data.me.city || '上海'}${I('down', 14)}</button></span><button class="avatar-btn" ${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="我的"><img src="${data.me.avatar}" alt="" style="width:40px;height:40px"></button></div><div class="wordmark">CHEIN</div>${body}</div><button class="glass-btn down" data-push="home-feed" aria-label="更多">${I('down', 20)}</button>`;
     },
   });
 
@@ -24,7 +24,7 @@
     states: ['normal', 'no-permission', 'empty', 'signed-out'],
     refs: { normal: 'B01-roam-intro', 'no-permission': 'B03-roam-noperm', empty: 'B04-roam-notrack' },
     bg: 'map:assets/gameplay/map-9914601-dark.jpg',
-    nav: { title: '', right: [{ icon: 'pin', label: '定位', on: { push: 'city-picker' } }, { icon: 'map', label: '地图', on: { push: 'roam-map' } }] },
+    nav: { title: '', keepLeft: true, left: `<button class="roam-ava-btn" data-tab="me" aria-label="我的"><img src="assets/avatar.jpg" alt=""></button>`, right: [{ icon: 'pin', label: '定位', on: { push: 'city-picker' } }, { icon: 'map', label: '地图', on: { push: 'roam-map' } }] },
     render: ({ state }) => {
       const pins = state === 'signed-out' || state === 'no-permission' ? '' : `<div class="roam-pins"><span class="roam-me" style="left:52%;top:47%"></span>${[[24, 40, 'flag', 'activity-detail'], [78, 36, 'camera', 'activity-detail'], [66, 60, 'star', 'activity-detail'], [33, 63, 'route', 'roam-start']].map(([x, y, ic, to]) => `<span class="roam-pin" style="left:${x}%;top:${y}%" data-push="${to}" role="button" aria-label="地图标记">${I(ic, 15)}</span>`).join('')}</div>`;
       if (state === 'signed-out') return `<div class="lt">漫游</div>${ui.signedOut({ detail: '登录后开始漫游，点亮你走过的城市' })}`;
@@ -33,9 +33,9 @@
         ? ui.empty({ icon: 'route', title: '还没有漫游路线', detail: '从附近活动或主题里选一条，开始你的第一次漫游', action: { label: '去看看主题', on: { push: 'topic-list' } } })
         : `<div class="hscroll">${data.topics.slice(0, 3).map((t, i) => `<div class="ticket" data-push="roam-start" data-params='{"id":"${t.id}"}'><div class="stub" style="background:${['#62B26F', '#5B8DEF', '#E8A23A'][i]}">${I(['route', 'compass', 'flag'][i], 26)}<small>NO.0${i + 1}</small></div><div class="body"><b>${t.title}</b><span>${t.sub}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>`;
       return `${pins}<div class="roam-c"><div class="lt">漫游</div>${perm}<div class="roam-tabs">${ui.seg(['开始漫游', '漫游护照'], 0, 'roamseg', 'plain').replace('margin:0 16px', '')}</div>${ui.pane('roamseg', 0, tickets)}${ui.pane('roamseg', 1, P.roamPassport ? P.roamPassport({ state, P, ui, data }, { state: state === 'signed-out' ? 'guest' : 'normal' }) : '')}
-        <div style="height:300px"></div>
+        ${ui.pane('roamseg', 0, `<div style="height:300px"></div>
         <div class="sec"><h3>附近活动<span>本城推荐</span></h3><button class="link" data-push="activity-list">全部 ${I('chev', 14)}</button></div>
-        <div class="hscroll">${data.activities.map((a) => `<div class="pcard" style="width:250px;height:170px;background-image:url(${a.img})" data-push="activity-detail" data-params='{"id":"${a.id}"}'><div class="cap"><b>${a.title}</b><span>${a.when} · ${a.where}</span></div></div>`).join('')}</div></div>`;
+        <div class="hscroll">${data.activities.map((a) => `<div class="pcard" style="width:250px;height:170px;background-image:url(${a.img})" data-push="activity-detail" data-params='{"id":"${a.id}"}'><div class="cap"><b>${a.title}</b><span>${a.when} · ${a.where}</span></div></div>`).join('')}</div>`)}</div>`;
     },
   });
 
@@ -130,6 +130,26 @@
     refs: { normal: 'B59-template-index', empty: 'B45-template-intro' },
     bg: () => data.topics[0] && data.topics[0].img,
     nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>`, right: [{ icon: 'plus', label: '发布', on: { sheet: 'publish' } }] },
+    bind: (root) => {
+      // the top carousel auto-advances every 3s and the page's blurred background follows the current cover
+      const rail = root.querySelector('.hscroll'); const amb = root.querySelector('.amb > i');
+      if (!rail || !amb) return;
+      const cards = [...rail.children]; const dots = [...root.querySelectorAll('.dots i')]; let i = 0;
+      const show = (k) => {
+        i = k; dots.forEach((d, j) => d.classList.toggle('on', j === k));
+        const img = (cards[k].style.backgroundImage || '').match(/url\(["']?(.*?)["']?\)/); if (!img) return;
+        const b = document.createElement('b'); b.style.backgroundImage = `url("${img[1]}")`; b.style.opacity = '0'; amb.appendChild(b);
+        requestAnimationFrame(() => requestAnimationFrame(() => { b.style.opacity = '1'; }));
+        setTimeout(() => { [...amb.querySelectorAll('b')].slice(0, -1).forEach((x) => x.remove()); }, 950);
+      };
+      let paused = false; rail.addEventListener('pointerdown', () => { paused = true; setTimeout(() => { paused = false; }, 5000); });
+      rail.addEventListener('scroll', () => { const k = Math.round(rail.scrollLeft / (cards[0].offsetWidth + 12)); if (k !== i && cards[k]) show(k); }, { passive: true });
+      const t = setInterval(() => {
+        if (!root.isConnected) { clearInterval(t); return; }
+        if (paused || root.classList.contains('under')) return;
+        const k = (i + 1) % cards.length; rail.scrollTo({ left: cards[k].offsetLeft - 16, behavior: 'smooth' }); show(k);
+      }, 3000);
+    },
     render: ({ state }) => {
       const top = `<div class="row" style="margin:2px 16px 14px;gap:16px;align-items:flex-end">${ui.seg([{ t: '主题', icon: 'assets/core/tpl-tab-topic.svg' }, { t: '玩法', icon: 'assets/core/tpl-tab-game.svg' }], 0, 'tm', 'icon')}<div class="searchf" style="flex:1;margin:0 0 10px" data-push="search">${P.icon('search', 16)}搜索主题与玩法</div></div>`;
       if (state === 'loading') return top + ui.skeleton('cards');

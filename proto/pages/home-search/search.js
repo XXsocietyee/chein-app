@@ -191,17 +191,17 @@
             : `${I('gps', 18)}<b>上海市</b><button class="btn small secondary" data-hscity="上海市">使用</button><button class="link small" data-state="locating" aria-label="重新定位">重新定位</button>`;
       return `<div class="searchf" style="margin:4px 16px 16px">${I('search', 16)}<input data-hsc="q" placeholder="搜索城市" aria-label="搜索城市"></div>
         <div class="group-title">当前定位</div><div class="${K}ccur">${cur}</div>
-        <div class="group-title" style="margin-top:18px">热门城市</div><div class="${K}hot">${hs.hotCities.map((c) => `<button class="${c === hs.city ? 'sel' : ''}" data-hscity="${c}">${c.replace(/市$/, '')}</button>`).join('')}</div>
+        ${(hs.recent || ['杭州市', '苏州市']).length ? `<div class="group-title" style="margin-top:18px">最近访问</div><div class="${K}hot">${(hs.recent || ['杭州市', '苏州市']).map((c) => `<button data-hscity="${c}">${c.replace(/市$/, '')}</button>`).join('')}</div>` : ''}<div class="group-title" style="margin-top:18px">热门城市</div><div class="${K}hot">${hs.hotCities.map((c) => `<button class="${c === hs.city ? 'sel' : ''}" data-hscity="${c}">${c.replace(/市$/, '')}</button>`).join('')}</div>
         <div data-hsc="list" style="margin-top:8px;padding-bottom:40px">${cityList('')}</div>
         <div class="${K}idx" aria-label="字母索引">${groups('').map(([k]) => `<button data-hsidx="${k}">${k}</button>`).join('')}</div>`;
     },
     bind: (root, ctx) => {
       if (ctx.state === 'locating') setTimeout(() => root.isConnected && P.nav.setState('normal'), 1300);
       const q = root.querySelector('[data-hsc="q"]'); const list = root.querySelector('[data-hsc="list"]');
-      q.addEventListener('input', () => { list.innerHTML = cityList(q.value.trim()); });
+      q.addEventListener('input', () => { const h = cityList(q.value.trim()); list.innerHTML = h && h.indexOf('data-hscity') > -1 ? h : P.ui.empty({ icon: 'search', title: '没有找到这个城市', detail: '城印目前在 40 多个城市开放，换个关键词试试' }); });
       root.addEventListener('click', (e) => {
         const c = e.target.closest('[data-hscity]');
-        if (c) { hs.city = c.dataset.hscity; P.data.me.city = hs.city.replace(/市$/, ''); P.toast('已切换到' + hs.city); document.querySelectorAll('.nav [data-push="city-picker"]').forEach((b) => { b.firstChild.textContent = hs.city.replace(/市$/, '') + ' '; }); setTimeout(() => P.nav.pop(), 250); return; }
+        if (c) { hs.recent = [c.dataset.hscity].concat((hs.recent || []).filter((x) => x !== c.dataset.hscity)).slice(0, 4); hs.city = c.dataset.hscity; P.data.me.city = hs.city.replace(/市$/, ''); P.toast('已切换到' + hs.city); document.querySelectorAll('.nav [data-push="city-picker"]').forEach((b) => { b.firstChild.textContent = hs.city.replace(/市$/, '') + ' '; }); setTimeout(() => P.nav.pop(), 250); return; }
         const x = e.target.closest('[data-hsidx]');
         if (x) { const t = root.querySelector('#hs-city-' + x.dataset.hsidx); if (t) root.scrollTo({ top: t.offsetTop - 110, behavior: 'smooth' }); }
       });

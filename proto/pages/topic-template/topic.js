@@ -273,8 +273,14 @@
     .topic-template-tpd-rnote b{flex:0 0 auto;font:600 11.5px var(--sys);color:#111;background:#FF8A3D;padding:3px 7px;border-radius:6px}
     .topic-template-tpd-rnote.free b{background:#5BE584}
     .topic-template-tpd-ct{margin:24px 0 10px;font:600 17px var(--sysd)}
-    .topic-template-tpd-walk{font-size:11.5px;color:var(--ink3);padding:4px 0 4px 40px;position:relative}
-    .topic-template-tpd-walk::before{content:"";position:absolute;left:13px;top:0;bottom:0;border-left:1.5px dashed rgba(255,255,255,.2)}
+    .topic-template-tpd-walk{font-size:12px;color:var(--ink3);padding:0 0 0 48px;height:46px;display:flex;align-items:center;position:relative;margin:0}
+    .topic-template-tpd-gap{height:14px;position:relative}
+    .topic-template-tpd-gap:has(+ .topic-template-tpd-walk){height:0}
+    .topic-template-tpd-gap::before{content:"";position:absolute;left:25.5px;top:-14px;bottom:-14px;border-left:2px dashed rgba(255,138,61,.55)}
+    .topic-template-tpd-walk::before{content:"";position:absolute;left:25.5px;top:-14px;bottom:-14px;border-left:2px dashed rgba(255,138,61,.55);z-index:0}
+    .topic-template-tpd-walk span{position:relative;z-index:2;padding:3px 10px;border-radius:10px;background:rgba(255,138,61,.12);color:#FFB27A}
+    .topic-template-tpd-node,.topic-template-tpd-walk+.topic-template-tpd-node{position:relative;z-index:1}
+    .topic-template-tpd-node .xh{position:relative;z-index:3;box-shadow:0 0 0 4px var(--elev)}
     .topic-template-tpd-node{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:var(--elev);cursor:pointer;transition:transform .2s var(--spring)}
     .topic-template-tpd-node:active{transform:scale(.98)}
     .topic-template-tpd-node .xh{flex:0 0 27px;height:27px;border-radius:50%;background:#FF8A3D;color:#111;font:800 13px var(--sysd);display:grid;place-items:center}
@@ -572,11 +578,11 @@
 
   function tdStoryPane(state, T) {
     const applied = state === 'applied';
-    const fan = TD.chapterImgs.map((img, i) => `<div class="p${i}" style="background-image:url(${img})"><span>${esc(D.chapters[i].title.split(' · ')[0])}</span></div>`).join('');
+    const fan = TD.chapterImgs.map((img, i) => `<div class="p${i}" data-i="${i}" style="background-image:url(${img})"><span>${esc(D.chapters[i].title.split(' · ')[0])}</span></div>`).join('');
     const cards = D.chapters.map((c, i) => {
       const locked = !applied && i === 2;
       const [k, t] = c.title.split(' · ');
-      return `<div class="topic-template-tpd-sc${locked ? ' is-locked' : ''}" role="button" aria-label="${esc(c.title)}，${locked ? '未解锁，点按解锁' : '展开'}"${locked ? at({ sheet: state === 'signed-out' ? 'login-hint' : 'buy' }) : ' data-ttact="tp-story"'}><div class="im" style="background-image:url(${TD.chapterImgs[i]})"></div><div class="sh"></div><div class="hd"><small>${esc(k)}</small><b>${esc(t)}</b></div><span class="cv">${I(locked ? 'lock' : 'chev', 16)}</span><div class="bd"><div>${esc(c.story)}<small>约 ${c.nodes.reduce((a, n) => a + n.mins, 0)} 分钟 · ${c.nodes.length} 个节点</small></div></div></div>`;
+      return `<div class="topic-template-tpd-sc${locked ? ' is-locked' : ''}" role="button" aria-label="${esc(c.title)}，${locked ? '未解锁，点按解锁' : '展开'}"${locked ? at({ sheet: state === 'signed-out' ? 'login-hint' : 'buy' }) : ` data-ttact="tp-story" data-i="${i}"`}><div class="im" style="background-image:url(${TD.chapterImgs[i]})"></div><div class="sh"></div><div class="hd"><small>${esc(k)}</small><b>${esc(t)}</b></div><span class="cv">${I(locked ? 'lock' : 'chev', 16)}</span><div class="bd"><div>${esc(c.story)}<small>约 ${c.nodes.reduce((a, n) => a + n.mins, 0)} 分钟 · ${c.nodes.length} 个节点</small></div></div></div>`;
     }).join('');
     const cast = `<div class="topic-template-tpd-h">人物</div><div class="topic-template-tpd-cast">${TD.cast.map((c) => `<div role="button" tabindex="0" data-tt-char='${esc(JSON.stringify({ id: c.id, name: c.name, identity: c.identity, face: c.face }))}' aria-label="${esc(c.name)}，查看人物卡"><img src="${c.face}" alt=""><b>${esc(c.name)}</b><span>${esc(c.identity)}</span></div>`).join('')}</div>`;
     const chars = `<div class="topic-template-tpd-h">主要角色</div><div class="topic-template-tpd-chars">${TD.cast.map((c) => `<div role="button" tabindex="0" data-tt-char='${esc(JSON.stringify({ id: c.id, name: c.name, identity: c.identity, face: c.face }))}' aria-label="${esc(c.name)}，查看人物卡"><img src="${c.face}" alt=""><b>${esc(c.name)}</b><span>${esc(D.chapters[0].nodes[0].name)}</span></div>`).join('')}</div>`;
@@ -594,7 +600,7 @@
     const marks = nodes.map((n, i) => { const left = ((i + 1) / total) * 100; return `<i class="mk${i < done ? ' lit' : ''}" style="left:${left}%"></i>${i % 2 === 0 ? `<span class="lb" style="left:${left}%">第${i + 1}站</span>` : ''}`; }).join('');
     const pts = [[30, 150], [90, 110], [150, 125], [215, 70], [280, 95], [340, 40]];
     const map = `<div class="topic-template-tpd-map" role="button" aria-label="打开路线地图"${at({ push: 'roam-map', params: { topic: T.id } })}><svg viewBox="0 0 370 190" preserveAspectRatio="none" aria-hidden="true"><g stroke="rgba(255,255,255,.08)" stroke-width="1">${Array.from({ length: 9 }, (_, i) => `<line x1="${i * 46}" y1="0" x2="${i * 46 - 30}" y2="190"/>`).join('')}${Array.from({ length: 5 }, (_, i) => `<line x1="0" y1="${i * 45 + 10}" x2="370" y2="${i * 45 + 25}"/>`).join('')}</g><polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#FF8A3D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="8" fill="${i < done ? '#FF8A3D' : '#1c1c1e'}" stroke="#fff" stroke-width="2.5"/>`).join('')}</svg><span class="open">${I('map', 14)} 查看地图</span></div>`;
-    const chapters = D.chapters.map((c) => `<div class="topic-template-tpd-ct">${esc(c.title)}</div>${c.nodes.map((n) => { const idx = nodes.indexOf(n) + 1; return `${TD.walks[n.id] ? `<div class="topic-template-tpd-walk">${TD.walks[n.id]}</div>` : ''}<div class="topic-template-tpd-node"${at({ push: 'poi-detail', params: { id: n.id, name: n.name } })}><span class="xh">${idx}</span><img src="${TD.nodeImgs[n.id]}" alt=""><div class="tx"><b>${esc(n.name)}</b><div class="a">${esc(n.addr)}</div><div class="a">约 ${n.mins} 分钟 · ${esc(n.game)}</div>${TD.gifts[n.id] ? `<div class="g">到店礼 · ${esc(TD.gifts[n.id])}</div>` : ''}</div></div>`; }).join('<div style="height:8px"></div>')}`).join('');
+    const chapters = D.chapters.map((c) => `<div class="topic-template-tpd-ct">${esc(c.title)}</div>${c.nodes.map((n) => { const idx = nodes.indexOf(n) + 1; return `${TD.walks[n.id] ? `<div class="topic-template-tpd-walk"><span>${TD.walks[n.id]}</span></div>` : ''}<div class="topic-template-tpd-node"${at({ push: 'poi-detail', params: { id: n.id, name: n.name } })}><span class="xh">${idx}</span><img src="${TD.nodeImgs[n.id]}" alt=""><div class="tx"><b>${esc(n.name)}</b><div class="a">${esc(n.addr)}</div><div class="a">约 ${n.mins} 分钟 · ${esc(n.game)}</div>${TD.gifts[n.id] ? `<div class="g">到店礼 · ${esc(TD.gifts[n.id])}</div>` : ''}</div></div>`; }).join('<div class="topic-template-tpd-gap"></div>')}`).join('');
     return `<div class="topic-template-tpd-rp"><div class="hd"><span>通关进度</span><span>${done}/${total}</span></div><div class="msg">${done ? '已点亮 ' + done + ' 站，继续前往' + nodes[done].name : '走完 ' + total + ' 站，打开终点宝箱'}</div><div class="trk"><div class="rail"></div><div class="fill" style="width:${(done / total) * 100}%"></div>${marks}<span class="chest" aria-hidden="true">${I('gift', 20)}</span></div></div>
       ${map}<div class="topic-template-tpd-rnote"><b>固定路线</b><span>按章节顺序解锁，全程约 3.2 公里，站间显示直线距离</span></div>${chapters}`;
   }
@@ -1074,8 +1080,15 @@
       case 'tp-go-detail': { const s2 = screen.querySelector('#tp-s2'); if (s2) screen.scrollTo({ top: s2.offsetTop - 40, behavior: reduced() ? 'auto' : 'smooth' }); break; }
       case 'tp-fav': { S.fav[el.dataset.id] = el.classList.contains('on'); break; }
       case 'tp-chap': { el.classList.toggle('is-open'); el.setAttribute('aria-expanded', String(el.classList.contains('is-open'))); break; }
-      case 'tp-story': { el.classList.toggle('is-open'); break; }
-      case 'tp-fan': { const cs = [...el.children]; cs.forEach((c) => { const n = (+c.className.replace('p', '') + 2) % 3; c.className = 'p' + n; }); break; }
+      case 'tp-story': { if (tt.flip) tt.flip(el, +el.dataset.i || 0); else el.classList.toggle('is-open'); break; }
+      case 'tp-fan': {
+        const hit = e && e.target && e.target.closest ? e.target.closest('.topic-template-tpd-fan > div') : null;
+        const front = el.querySelector('.p0');
+        if (tt.flip && (!hit || hit === front) && front) { tt.flip(front, +front.dataset.i || 0); break; }
+        const cs = [...el.children]; const steps = hit ? ((3 - +hit.className.replace('p', '')) % 3) : 1;
+        for (let k = 0; k < steps; k++) cs.forEach((c) => { const n = (+c.className.replace('p', '') + 2) % 3; c.className = 'p' + n; });
+        break;
+      }
       case 'tp-spoiler': { const t = el.querySelector('.bl').textContent; const d = document.createElement('div'); d.className = 'bd topic-template-insert'; d.textContent = t; el.replaceWith(d); break; }
       case 'tp-photo': { S.photoSrc = el.dataset.src; const im = document.querySelector('#sheet [data-tp-photo]'); if (im) im.src = el.dataset.src; break; }
       case 'tp-more-reviews': {

@@ -36,7 +36,7 @@ css = re.sub(r'url\((["\']?)(assets/[^)"\']+)\1\)', lambda m: f'url("{assets.get
 
 pages = sorted(p.relative_to(root).as_posix() for p in root.glob('pages/**/*.js'))
 pages.sort(key=lambda f: (0 if f.startswith('pages/core/') else 1, f))
-scripts = [(root / 'proto.js').read_text(), (root / 'data.js').read_text()] + [f'/* {f} */\n' + (root / f).read_text() for f in pages]
+scripts = [(root / 'proto.js').read_text(), (root / 'data.js').read_text()] + ([(root / 'i18n.js').read_text()] if (root / 'i18n.js').exists() else []) + [f'/* {f} */\n' + (root / f).read_text() for f in pages]
 
 resolver = r"""
 (function(){

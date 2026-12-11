@@ -958,7 +958,7 @@
   ACTS.gamesheet = (el) => { const inSheet = !!el.closest('#sheet'); GS.pick = ED.game; const gi = ED.game ? GAME_GROUPS.findIndex((gr) => gr.items.some((it) => it.key === ED.game)) : 0; GS.tab = gi < 0 ? 0 : gi; GS.back = inSheet; if (inSheet) { P.closeOverlays(); setTimeout(() => P.openSheet('game'), 320); } else P.openSheet('game'); };
   SHEETS.game = () => {
     const gr = GAME_GROUPS[GS.tab]; const sel = GS.pick ? GAMES[GS.pick] : null;
-    return `<div data-pt-sheet="game"><div class="${C}eh"><button${act('gameexit')}>退出</button><b>选择玩法</b><button class="done"${act('gamedone')}>完成</button></div>
+    return `<div data-pt-sheet="game"><div class="${C}eh"><button class="tt-gx" data-close-own${act('gameexit')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>选择玩法</b><button class="tt-gc"${act('gamedone')} aria-label="完成">${P.icon('check', 18)}</button></div>
       <div class="${C}gtabs" role="tablist">${GAME_GROUPS.map((x, i) => `<button role="tab" aria-selected="${i === GS.tab}" class="${i === GS.tab ? 'sel' : ''}"${act('gtab', { i })}>${x.title}</button>`).join('')}</div>
       <div class="${C}glist">${gr.items.map((it) => `<div class="${C}grow${it.reason ? ' off' : ''}" role="radio" aria-checked="${GS.pick === it.key}"${act('gpick', { k: it.key })}><span class="${C}gi ${gr.tint}">${I(it.icon, 22)}</span><div class="tx"><b>${it.label}</b><span>${esc(it.reason || it.sub)}</span></div><span class="${C}ck${GS.pick === it.key ? ' on' : ''}">${GS.pick === it.key ? I('check', 13) : ''}</span></div>`).join('')}</div>
       <div class="${C}sfoot"><div class="grow">${sel ? `<b>${sel.label}</b>${esc(sel.sub)}` : '<b>九宫格</b>在主题里配置'}</div>${sel ? `<button class="${C}pill"${act('gprev')}>预览</button>` : `<button class="${C}pill"${act('gprevnone')}>预览</button>`}</div></div>`;
@@ -976,7 +976,7 @@
   ACTS.gprev = () => { P.closeOverlays(); setTimeout(() => openPreview(GS.pick, 'challenge'), 320); };
   ACTS.gprevnone = () => P.toast('选一个玩法');
   /* tools */
-  SHEETS.tools = () => `<div data-pt-sheet="tools"><div class="${C}eh"><button${act('close')}>退出</button><b>互动工具</b><button class="done"${act('close')}>完成</button></div>
+  SHEETS.tools = () => `<div data-pt-sheet="tools"><div class="${C}eh"><button class="tt-gx" data-close-own${act('close')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>互动工具</b><button class="tt-gc"${act('close')} aria-label="完成">${P.icon('check', 18)}</button></div>
     <div class="${C}tags">${TOOLS.map((t) => { const on = ED.tools.includes(t.key); return `<button class="${C}tag${on ? ' on' : ''}" role="checkbox" aria-checked="${on}"${act('tooltag', { k: t.key })}>${I(t.icon, 16)}${t.label}${on ? I('check', 14) : ''}</button>`; }).join('')}</div>
     <div class="${C}sfoot"><div class="grow">${ED.game ? '已添加的打勾，再点一次移除' : '请先选择主玩法'}</div></div></div>`;
   ACTS.toolsheet = () => P.openSheet('tools');
@@ -998,7 +998,7 @@
   /* categories */
   const CS = { sel: [] };
   ACTS.cats = () => { CS.sel = ED.cats.slice(); P.openSheet('cats'); };
-  SHEETS.cats = () => `<div data-pt-sheet="cats"><div class="${C}eh"><button${act('close')}>取消</button><b>选择玩法类别</b><button class="done"${act('catsdone')}>完成</button></div>
+  SHEETS.cats = () => `<div data-pt-sheet="cats"><div class="${C}eh"><button class="tt-gx" data-close-own${act('close')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>选择玩法类别</b><button class="tt-gc"${act('catsdone')} aria-label="完成">${P.icon('check', 18)}</button></div>
     <p class="${C}cp-note">可多选 · 已选 ${CS.sel.length} 个</p>
     <div class="${C}catgrid">${CATS.map((c) => { const on = CS.sel.includes(c[0]); return `<button class="${C}catt${on ? ' on' : ''}" style="background:${c[2]}24;color:${c[2] === '#6B6B70' ? '#C7C7C7' : c[2]}" role="checkbox" aria-checked="${on}"${act('cattog', { k: c[0] })}><img src="${tt.img('cat/' + c[0] + '.png')}" alt="">${c[1]}${on ? `<span class="ckm">${I('check', 10)}</span>` : ''}</button>`; }).join('')}</div></div>`;
   ACTS.cattog = (el) => { const k = el.dataset.k; const i = CS.sel.indexOf(k); if (i >= 0) CS.sel.splice(i, 1); else CS.sel.push(k); repaintSheet(); };
@@ -1008,12 +1008,12 @@
   /* module sheet + add sheet */
   SHEETS.mod = () => {
     const k = ED.sheetMod; const m = MODS[k];
-    if (!hasMod(k)) return `<div data-pt-sheet="mod"><div class="${C}eh"><button${act('moddone')}>退出</button><b>${m.name}</b><span style="width:44px"></span></div>${P.ui.empty({ icon: 'tray', title: '这个模块已移除' })}</div>`;
-    return `<div data-pt-sheet="mod"><div class="${C}eh"><button${act('moddone')}>退出</button><b>${m.name}</b><button class="done"${act('moddone')}>完成</button></div><div style="padding:0 16px 20px"><p class="small faint" style="margin:0 2px 10px">${esc(m.desc)}</p><div class="${C}box" style="margin:0">${modBody(k)}</div></div></div>`;
+    if (!hasMod(k)) return `<div data-pt-sheet="mod"><div class="${C}eh"><button class="tt-gx" data-close-own${act('moddone')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>${m.name}</b><span style="width:44px"></span></div>${P.ui.empty({ icon: 'tray', title: '这个模块已移除' })}</div>`;
+    return `<div data-pt-sheet="mod"><div class="${C}eh"><button class="tt-gx" data-close-own${act('moddone')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>${m.name}</b><button class="tt-gc"${act('moddone')} aria-label="完成">${P.icon('check', 18)}</button></div><div style="padding:0 16px 20px"><p class="small faint" style="margin:0 2px 10px">${esc(m.desc)}</p><div class="${C}box" style="margin:0">${modBody(k)}</div></div></div>`;
   };
   SHEETS.addmod = () => {
     const avail = MOD_ORDER.filter((k) => !hasMod(k));
-    return `<div data-pt-sheet="addmod"><div class="${C}eh"><button${act('close')}>退出</button><b>添加模块</b><button class="done"${act('close')}>完成</button></div>
+    return `<div data-pt-sheet="addmod"><div class="${C}eh"><button class="tt-gx" data-close-own${act('close')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>添加模块</b><button class="tt-gc"${act('close')} aria-label="完成">${P.icon('check', 18)}</button></div>
       ${avail.length ? avail.map((k) => `<div class="${C}opt" role="button"${act('addmod', { k })}><span class="${C}gi" style="background:${MODS[k].tint};color:#fff">${I(MODS[k].icon, 20)}</span><div class="tx"><b>${MODS[k].name}</b><span>${MODS[k].desc}</span></div><span class="${C}ib">${I('plus', 15)}</span></div>`).join('') : `<p class="${C}cp-note" style="margin:10px 16px">全部模块已添加</p>`}</div>`;
   };
   /* back with unsaved guard */
@@ -1115,7 +1115,7 @@
       const rows = [ED.rwCoupon && cp ? `<div class="${C}pvrw"><span class="l" style="background:rgba(255,159,10,.18);color:#FFB340">券</span><div><b>${esc(cp.label)}</b><div class="small faint">${esc(cp.sub)}</div></div></div>` : '', ED.rwMedal && ED.medalName ? `<div class="${C}pvrw"><span class="l" style="background:rgba(123,91,214,.2)">${ED.medalImg ? `<img src="${ED.medalImg}" alt="" style="width:40px;height:40px;object-fit:contain">` : '章'}</span><div><b>${esc(ED.medalName)}</b><div class="small faint">${esc(MEDAL_STYLE.find((m) => m.key === ED.medalStyle).label)}勋章</div></div></div>` : ''].join('');
       panel = `<div class="${C}pvt" style="margin-bottom:16px">获得奖励</div>${rows || `<div class="${C}pvrw"><span class="l" style="background:var(--raised)">${I('gift', 22)}</span><div>未配置奖励模块</div></div>`}<div style="height:10px"></div><button class="btn primary"${act('close')}>完成预览</button>`;
     }
-    return `<div data-pt-sheet="preview" class="${C}pv"><div class="${C}eh"><button${act('close')}>退出</button><b>玩家视角预览</b><span style="width:44px"></span></div>
+    return `<div data-pt-sheet="preview" class="${C}pv"><div class="${C}eh"><button class="tt-gx" data-close-own${act('close')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>玩家视角预览</b><span style="width:44px"></span></div>
       <div class="${C}pvpager">${PV.steps.map((s, i) => `<i class="${i <= PV.i ? 'on' : ''}"></i>`).join('')}</div><div class="${C}pvstep">${PV_LABEL[st]} ${PV.i + 1} / ${n}</div>
       <div class="${C}pvbody">${panel}</div>
       <div class="${C}pvnav"><button class="glass-btn" aria-label="上一步"${PV.i <= 0 ? ' disabled' : ''}${act('pvprev')}>${I('back', 20)}</button><span>${PV.i + 1} / ${n}</span><button class="glass-btn" aria-label="下一步"${PV.i >= n - 1 ? ' disabled' : ''}${act('pvnext')}>${I('chev', 20)}</button></div></div>`;
@@ -1304,7 +1304,7 @@
   ACTS.acaddr = () => openChoice({ title: '选择活动地点', options: POIS, value: AC.addr, pick: (k) => { AC.addr = k; AC.dirty = true; delete AC.errors.addr; paintAC(); } });
   const ACS = { sel: [] };
   ACTS.accats = () => { ACS.sel = AC.cats.slice(); P.openSheet('accats'); };
-  SHEETS.accats = () => `<div data-pt-sheet="accats"><div class="${C}eh"><button${act('close')}>取消</button><b>选择活动类型</b><button class="done"${act('accatsdone')}>完成</button></div><p class="${C}cp-note">可多选 · 已选 ${ACS.sel.length} 个</p>
+  SHEETS.accats = () => `<div data-pt-sheet="accats"><div class="${C}eh"><button class="tt-gx" data-close-own${act('close')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>选择活动类型</b><button class="tt-gc"${act('accatsdone')} aria-label="完成">${P.icon('check', 18)}</button></div><p class="${C}cp-note">可多选 · 已选 ${ACS.sel.length} 个</p>
     <div class="${C}tags">${ACT_CATS.map((c) => { const on = ACS.sel.includes(c); return `<button class="${C}tag${on ? ' on' : ''}" role="checkbox" aria-checked="${on}"${act('accattog', { k: c })}>${c}${on ? I('check', 14) : ''}</button>`; }).join('')}</div></div>`;
   ACTS.accattog = (el) => { const k = el.dataset.k; const i = ACS.sel.indexOf(k); if (i >= 0) ACS.sel.splice(i, 1); else ACS.sel.push(k); repaintSheet(); };
   ACTS.accatsdone = () => { AC.cats = ACS.sel.slice(); AC.dirty = true; if (AC.cats.length) delete AC.errors.cats; P.closeOverlays(); paintAC(); };

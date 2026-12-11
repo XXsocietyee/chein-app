@@ -357,6 +357,13 @@
     if (S.saved === 'local') return '<span class="topic-template-fabu-save">已存本机</span>';
     return '';
   }
+  function mapNodes(S) {
+    const out = [];
+    S.chapters.forEach((c, ci) => c.nodes.forEach((n, ni) => out.push({ n, ci, ni })));
+    const N = Math.max(1, out.length - 1);
+    out.forEach((x, i) => { if (x.n.mx == null) { const h = (x.n.name.charCodeAt(0) * 37 + i * 53) % 9; x.n.mx = (i % 2 ? 68 : 30) + h - 4; x.n.my = 22 + (i / N) * 50; } }); // a meandering route from top to bottom
+    return out;
+  }
   function mapPanel(S, lock) {
     const nodes = [];
     S.chapters.forEach((c, ci) => c.nodes.forEach((n, ni) => nodes.push({ n, ci, ni })));
@@ -371,22 +378,16 @@
     const games = c.nodes.filter((n) => n.gameId).length;
     const nodes = c.nodes.map((n, ni) => {
       const g = D.findGame(n.gameId);
-      return `<div class="topic-template-fabu-node${ins(S, n.id)}" data-fabu-node="${n.id}">
+      return `<div class="topic-template-fabu-node${ins(S, n.id)}" data-fabu-node="${n.id}" data-dnd-slot="${ni}"${lock ? '' : ' data-dnd-grab'}>
         <button class="topic-template-fabu-num"${act('node-edit', { ci, ni })} aria-label="第 ${ni + 1} 个节点">${ni + 1}</button>
         <button class="topic-template-fabu-thumb" style="background-image:url(${g.cover})"${act('node-edit', { ci, ni })} aria-label="更换节点照片"></button>
         <div class="topic-template-fabu-loc"${act('loc-direct', { ci, ni })} role="button" aria-label="选择地点"><b>${esc(n.name || '添加地点')}</b><span>${esc(n.addr || '选择地点')} · ${esc(g.title)}</span></div>
-        <button class="topic-template-fabu-ib"${L('node-move', { ci, ni, d: -1 })} aria-label="上移"${ni === 0 && !lock ? ' disabled' : ''}>${I('up', 15)}</button>
-        <button class="topic-template-fabu-ib"${L('node-move', { ci, ni, d: 1 })} aria-label="下移"${ni === c.nodes.length - 1 && !lock ? ' disabled' : ''}>${I('down', 15)}</button>
         <button class="topic-template-fabu-ib"${act('node-edit', { ci, ni })} aria-label="编辑节点 ${esc(n.name)}">${I('ellipsis', 15)}</button>
-        <button class="topic-template-fabu-ib del"${L('node-del-ask', { ci, ni })} aria-label="删除节点">${I('trash', 14)}</button>
       </div>`;
     }).join('');
-    return `<div class="topic-template-fabu-ch${ins(S, c.id)}" data-fabu-ch="${c.id}">
+    return `<div class="topic-template-fabu-ch${ins(S, c.id)}" data-fabu-ch="${c.id}" data-dnd-slot="${ci}"${lock ? '' : ' data-dnd-grab'}>
       <div class="topic-template-fabu-chhd">
         <div class="t"${act('story-open', { ci })} role="button" aria-label="编辑${esc(chTitle(c, ci))}故事流"><b>${esc(chTitle(c, ci))}</b>${c.ending ? '<span class="topic-template-fabu-tag warn">结局</span>' : ''}${I('chev', 13)}</div>
-        <button class="topic-template-fabu-ib"${L('ch-move', { ci, d: -1 })} aria-label="上移章节"${ci === 0 && !lock ? ' disabled' : ''}>${I('up', 15)}</button>
-        <button class="topic-template-fabu-ib"${L('ch-move', { ci, d: 1 })} aria-label="下移章节"${ci === S.chapters.length - 1 && !lock ? ' disabled' : ''}>${I('down', 15)}</button>
-        <button class="topic-template-fabu-ib del"${L('ch-del-ask', { ci })} aria-label="删除章节">${I('trash', 14)}</button>
       </div>
       ${S.mode === 2 ? `<div class="tiny faint" style="margin-top:4px">${S.merchantOpen ? '已开放承接 · 咖啡 · 4 家可承接' : '未开放商家承接'}</div>` : ''}
       <div class="topic-template-fabu-tags">
@@ -395,7 +396,7 @@
         ${c.nodes.length ? `<span class="topic-template-fabu-tag">玩法 ${games}/${c.nodes.length}</span>` : ''}
         ${c.reward ? `<span class="topic-template-fabu-tag">${I('gift', 11)}${esc(c.reward)}</span>` : ''}
       </div>
-      <div>${nodes}</div>
+      <div data-dnd="node:${ci}">${nodes}</div>
       <div class="topic-template-fabu-acts">
         ${S.mode === 1 ? `<button class="btn primary"${act('story-open', { ci })}>编辑故事流</button>` : ''}
         <button class="btn secondary"${act('ch-edit', { ci })}>编辑章节</button>
@@ -408,10 +409,9 @@
     const tm = ticketMissing(S);
     const L = (name, extra) => (lock ? A({ dialog: LOCK_DIALOG }) : act(name, extra));
     const chapters = S.chapters.length
-      ? S.chapters.map((c, i) => chapterCard(S, c, i, lock)).join('') + `<div class="topic-template-fabu-adds"><button class="topic-template-fabu-pill"${L('ch-new')}>${I('plus', 16)}添加章节</button>${S.mode === 1 ? `<button class="topic-template-fabu-pill"${L('ch-new', { opening: 1 })}>${I('plus', 16)}${S.chapters.some((c) => c.opening) ? '编辑序章' : '添加序章'}</button>` : ''}</div>`
+      ? `<div data-dnd="ch">${S.chapters.map((c, i) => chapterCard(S, c, i, lock)).join('')}</div>` + `<div class="topic-template-fabu-adds"><button class="topic-template-fabu-pill"${L('ch-new')}>${I('plus', 16)}添加章节</button>${S.mode === 1 ? `<button class="topic-template-fabu-pill"${L('ch-new', { opening: 1 })}>${I('plus', 16)}${S.chapters.some((c) => c.opening) ? '编辑序章' : '添加序章'}</button>` : ''}</div>`
       : `<div class="topic-template-fabu-empty"><span class="ico">${I('pin', 24)}</span><b>还没有章节</b><button class="btn primary small" style="height:40px;padding:0 20px"${act('ch-new')}>${I('plus', 15)}创建章节</button></div>`;
     return `<div class="topic-template-fabu">
-      ${S.view === 'map' ? mapPanel(S, lock) : ''}
       <div class="topic-template-fabu-title" id="fabu-name"><i aria-hidden="true">*</i><textarea rows="1" maxlength="30" placeholder="未命名主题" data-ttin="S.name" aria-label="主题名称">${esc(S.name)}</textarea>${saveLabel(S, state)}</div>
       <div class="topic-template-fabu-entry" data-sheet="detail" data-full role="button" aria-label="打开主题详情"><div class="m"><b>主题详情</b><span class="s${dm.length ? ' topic-template-fabu-miss' : ''}" data-ttlive="detailSum">${dm.length ? '* 还有 ' + dm.length + ' 项未填' : '已填完'}</span></div>${I('chev', 15)}</div>
       <div class="topic-template-fabu-mcs">
@@ -460,7 +460,7 @@
   /* ---------------- bottom bar ---------------- */
   function bottomBar(S, mode, state, page) {
     if (page === 2) return `<div class="topic-template-fabu-bar"><div class="tabs"><button class="topic-template-fabu-tab" data-state="normal" aria-label="回到创作">${I('back', 22)}</button></div><button class="btn primary"${act('preview')} aria-label="预览主题，填完后可发布">预览 ${I('chev', 14)}</button></div>`;
-    const tabs = `<div class="tabs"><button class="topic-template-fabu-tab${S.view === 'list' ? ' on' : ''}"${act('set', { k: 'view', v: 'list' })} aria-label="内容">${I('fabu-list', 22)}<i></i></button><button class="topic-template-fabu-tab${S.view === 'map' ? ' on' : ''}"${act('set', { k: 'view', v: 'map' })} aria-label="地图">${I('map', 20)}<i></i></button></div>`;
+    const tabs = `<div class="tabs"><button class="topic-template-fabu-tab${S.view === 'list' ? ' on' : ''}"${act('set', { k: 'view', v: 'list' })} aria-label="内容">${I('fabu-list', 22)}<i></i></button><button class="topic-template-fabu-tab"${act('map-open')} aria-label="地图模式（全屏）">${I('map', 20)}<i></i></button></div>`;
     const draft = mode === 'edit' ? `<button class="btn secondary"${act('save-edit')}>保存修改</button>` : `<button class="btn secondary"${act('save-draft')} aria-label="保存草稿到云端，不发布">保存草稿</button>`;
     return `<div class="topic-template-fabu-bar">${tabs}${draft}<button class="btn primary" data-state="step3" aria-label="下一步：票务设置">下一步 ${I('chev', 14)}</button></div>`;
   }
@@ -472,30 +472,34 @@
   function storyHtml(S, ci, inline) {
     const c = S.chapters[ci];
     if (!c) return '';
+    // owner review 5: text sits straight on the background (no card), everything else is a card you long-press to drag;
+    // drag to the bottom to delete. No ↑/↓/✕ buttons.
     const blocks = c.blocks.map((b, bi) => {
-      const tools = `<span class="sp"></span>${ib('up', 'blk-move', { ci, bi, d: -1 }, '上移', 'sm', bi === 0)}${ib('down', 'blk-move', { ci, bi, d: 1 }, '下移', 'sm', bi === c.blocks.length - 1)}${ib('xmark', 'blk-del', { ci, bi }, '删除这一块', 'sm del')}`;
+      if (b.type === 'text') return `<div class="tt5-tx${ins(S, b.k)}" data-dnd-slot="${bi}"><textarea class="tt5-auto" rows="1" placeholder="${bi === 0 ? '开始撰写…' : '继续写…'}" data-ttin="blk.text" data-ci="${ci}" data-bi="${bi}" aria-label="段落">${esc(b.text)}</textarea></div>`;
       let body = '';
-      if (b.type === 'text') body = `<textarea rows="2" placeholder="${bi === 0 ? '开始撰写' : ''}" data-ttin="blk.text" data-ci="${ci}" data-bi="${bi}" aria-label="段落">${esc(b.text)}</textarea>`;
-      else if (b.type === 'divider') body = '<div class="div"></div>';
-      else if (b.type === 'image') body = `<button class="im" style="background-image:url(${COVERS[(b.img || 0) % COVERS.length]})"${act('blk-img', { ci, bi })} aria-label="换这一格的图"></button><input class="topic-template-fabu-in" style="margin-top:6px;padding:8px 12px" placeholder="图片说明" data-ttin="blk.text" data-ci="${ci}" data-bi="${bi}" value="${esc(b.text || '')}">`;
-      else if (b.type === 'audio') body = `<div class="row"><button class="topic-template-fabu-ib"${act('blk-audio', { ci, bi })} aria-label="预听音频">${I(b.playing ? 'xmark' : 'play', 14)}</button><span class="small">${esc(b.text || '音频片段')}</span><span class="tiny faint" style="margin-left:auto">32″</span></div>`;
-      else if (b.type === 'branch') body = `<div class="small" style="font-weight:600">${esc(b.text || '写一个问题')}</div><span class="opt">往钟楼走</span><span class="opt">先去音乐厅</span>`;
+      if (b.type === 'divider') body = '<div class="dv" aria-label="分割线"></div>';
+      else if (b.type === 'image') body = `<div class="im" style="background-image:url(${COVERS[(b.img || 0) % COVERS.length]})" role="img" aria-label="图片"></div><textarea class="tt5-auto cap" rows="1" placeholder="图片说明（选填）" data-ttin="blk.text" data-ci="${ci}" data-bi="${bi}" aria-label="图片说明">${esc(b.text || '')}</textarea>`;
+      else if (b.type === 'audio') body = `<div class="au"><button class="pl"${act('blk-audio', { ci, bi })} aria-label="${b.playing ? '暂停' : '预听音频'}">${I(b.playing ? 'pause' : 'play', 15)}</button><div class="wv" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => `<i style="height:${6 + ((i * 37) % 19)}px"></i>`).join('')}</div><span class="tm">0:32</span></div><div class="nm">${esc(b.text || '音频片段')}</div>`;
+      else if (b.type === 'branch') body = `<div class="q">${esc(b.text || '写一个问题')}</div><div class="ops"><span>往钟楼走</span><span>先去音乐厅</span></div>`;
       else if (b.type === 'game') {
         const n = c.nodes.find((x) => x.name === b.node) || c.nodes[0];
         const g = n ? D.findGame(n.gameId) : D.games[0];
-        body = `<div class="gm"${n ? act('node-edit', { ci, ni: c.nodes.indexOf(n) }) : act('node-new', { ci })} role="button" aria-label="编辑节点"><img src="${g.cover}" alt=""><div><b class="small">${esc(n ? n.name : '未命名')}</b><div class="tiny faint">${esc(g.title)} · 计入完成</div></div></div>`;
+        body = `<div class="gm"${n ? act('node-edit', { ci, ni: c.nodes.indexOf(n) }) : act('node-new', { ci })} role="button" aria-label="编辑节点"><img src="${g.cover}" alt=""><div><b>${esc(n ? n.name : '未命名')}</b><span>${esc(g.title)} · 计入完成</span></div>${I('chev', 13)}</div>`;
       }
-      const label = { text: '段落', divider: '分割线', image: '图片', audio: '音频', branch: '分支任务', game: '节点' }[b.type];
-      return `<div class="topic-template-fabu-blk${ins(S, b.k)}"><div class="bt">${label}${tools}</div>${body}</div>`;
+      const label = { divider: '分割线', image: '图片', audio: '音频', branch: '分支任务', game: '玩法节点' }[b.type];
+      return `<div class="tt5-bk t-${b.type}${ins(S, b.k)}" data-dnd-slot="${bi}" data-dnd-grab aria-roledescription="可拖动" aria-label="${label}，长按拖动排序，拖到底部删除"><div class="lb">${label}</div>${body}</div>`;
     }).join('');
-    return `<div class="topic-template-fabu-storyw">
-      <div class="topic-template-fabu-storytop"><span class="st"><em>草稿</em> · ${S.saved === 'saved' ? '已存云端' : '已存本机'}</span><button class="btn secondary small"${act('preview')}>预览</button><button class="btn primary small"${inline ? ' data-state="normal"' : act('story-done')}>完成</button></div>
-      <div class="topic-template-fabu-addbar">${STORY_ADD.map(([k, l, ic]) => `<button${act('blk-add', { ci, type: k })} aria-label="添加${l}">${I(ic, 20)}${l}</button>`).join('')}</div>
-      <div class="topic-template-fabu-cap"><button class="cv" style="${c.cover != null ? `background-image:url(${COVERS[c.cover % COVERS.length]})` : ''}"${act('ch-cover', { ci })} aria-label="${c.cover != null ? '更换封面' : '添加封面'}">${c.cover != null ? '' : `<span class="row">${I('fabu-photo', 18)}添加封面</span>`}<span class="tg">章节开始</span></button>
-        <div class="bd"><input placeholder="章节名称" maxlength="30" data-ttin="ch-live.title" data-ci="${ci}" value="${esc(c.title)}" aria-label="章节名称"><textarea placeholder="开场白：玩家进入本章先看到的话" maxlength="500" data-ttin="ch-live.story" data-ci="${ci}" aria-label="开场白">${esc(c.story)}</textarea></div></div>
-      ${blocks}
-      <div style="margin:0 16px 10px"><button class="btn secondary" style="height:42px"${act('blk-add', { ci, type: 'text' })}>${I('plus', 15)}在文末继续写</button></div>
-      <div class="topic-template-fabu-cap"><div class="bd"><span class="tiny faint">章节结束</span><textarea placeholder="结语：本章完成时弹窗里的话" data-ttin="ch-live.outro" data-ci="${ci}" aria-label="结语">${esc(c.outro)}</textarea></div></div>
+    return `<div class="topic-template-fabu-storyw tt5-story">
+      <div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close-own${inline ? ' data-state="normal"' : act('story-done')} aria-label="关闭">${I('xmark', 17)}</button><b>${esc(chTitle(c, ci))}</b><button class="tt-gc"${inline ? ' data-state="normal"' : act('story-done')} aria-label="完成">${I('check', 18)}</button></div>
+      <div class="tt5-meta"><span><em>草稿</em> · ${S.saved === 'saved' ? '已存云端' : '已存本机'}</span><button class="tt5-pv"${act('preview')}>${I('eye', 15)}预览</button></div>
+      <div class="topic-template-fabu-addbar tt5-add">${STORY_ADD.map(([k, l, ic]) => `<button${act(k === 'image' ? 'img-pick' : 'blk-add', { ci, type: k })} aria-label="添加${l}">${I(ic, 20)}${l}</button>`).join('')}</div>
+      <button class="tt5-cover" style="${c.cover != null ? `background-image:url(${COVERS[c.cover % COVERS.length]})` : ''}"${act('ch-cover', { ci })} aria-label="${c.cover != null ? '更换封面' : '添加封面'}">${c.cover != null ? '' : `<span>${I('fabu-photo', 18)}添加封面</span>`}<em>章节开始</em></button>
+      <input class="tt5-title" placeholder="章节名称" maxlength="30" data-ttin="ch-live.title" data-ci="${ci}" value="${esc(c.title)}" aria-label="章节名称">
+      <textarea class="tt5-auto tt5-lead" rows="1" placeholder="开场白：玩家进入本章先看到的话" maxlength="500" data-ttin="ch-live.story" data-ci="${ci}" aria-label="开场白">${esc(c.story)}</textarea>
+      <div class="tt5-blocks" data-dnd="blk:${ci}">${blocks}</div>
+      <button class="tt5-more"${act('blk-add', { ci, type: 'text' })}>${I('plus', 15)}在文末继续写</button>
+      <div class="tt5-end"><span>章节结束</span><textarea class="tt5-auto" rows="1" placeholder="结语：本章完成时弹窗里的话" data-ttin="ch-live.outro" data-ci="${ci}" aria-label="结语">${esc(c.outro)}</textarea></div>
+      <p class="tt5-hint">${I('info', 13)} 长按图片、音频、玩法、分支或分割线可拖动排序，拖到底部删除</p>
     </div>`;
   }
 
@@ -586,7 +590,7 @@
     return {
       detail: (ctx) => {
         const S = SS(ctx);
-        return { full: true, html: `<div class="topic-template-fabu-sheethd"><span></span><b>主题详情</b><button class="tt-nb strong"${act('close-re')} aria-label="完成主题详情编辑">完成</button></div>
+        return { full: true, html: `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close aria-label="关闭">${I('xmark', 17)}</button><b>主题详情</b><button class="tt-gc"${act('close-re')} aria-label="完成">${P.icon('check', 18)}</button></div>
           <div class="topic-template-fabu-live" data-ttlive="cover" style="${S.coverV ? `background-image:url(${S.coverV})` : ''}"><span class="k">实时预览</span><div class="c"><b data-ttlive="name">${esc(S.name || '未命名主题')}</b><span data-ttlive="desc">${esc(S.desc || '主题描述会显示在这里')}</span></div></div>
           <div class="topic-template-fabu-sbox"><label>主题名称</label><input class="topic-template-fabu-in" maxlength="30" placeholder="未命名主题" data-ttin="S.name" value="${esc(S.name)}"></div>
           <div class="topic-template-fabu-sbox" id="fabu-desc"><label>主题描述 <span class="tiny faint" data-ttlive="descN">${S.desc.length}/200</span></label><textarea class="topic-template-fabu-in" maxlength="200" placeholder="填写主题描述" data-ttin="S.desc">${esc(S.desc)}</textarea></div>
@@ -610,40 +614,40 @@
       },
       covers: (ctx) => {
         const S = SS(ctx);
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-sheet="detail" data-full>返回</button><b>选择竖版封面</b><span></span></div><div class="topic-template-fabu-presets" style="margin:0 16px">${COVERS.map((c) => `<button class="topic-template-fabu-cv v${S.coverV === c ? ' on' : ''}" style="width:auto;height:150px;background-image:url(${c})"${act('cover-v', { src: c })} aria-label="选用这张封面"></button>`).join('')}</div><div style="margin:14px 16px 0"><button class="btn secondary"${act('cover-v', { src: COVERS[Math.floor(Math.random() * COVERS.length)] })}>${I('camera', 16)}从相册选择</button></div>`;
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close-own data-sheet="detail" data-full aria-label="返回">${P.icon('back', 18)}</button><b>选择竖版封面</b><span></span></div><div class="topic-template-fabu-presets" style="margin:0 16px">${COVERS.map((c) => `<button class="topic-template-fabu-cv v${S.coverV === c ? ' on' : ''}" style="width:auto;height:150px;background-image:url(${c})"${act('cover-v', { src: c })} aria-label="选用这张封面"></button>`).join('')}</div><div style="margin:14px 16px 0"><button class="btn secondary"${act('cover-v', { src: COVERS[Math.floor(Math.random() * COVERS.length)] })}>${I('camera', 16)}从相册选择</button></div>`;
       },
       mode: (ctx) => {
         const S = SS(ctx);
         const m = EDIT.mode;
         const opt = (v, icon, t, s) => `<div class="topic-template-fabu-opt${m === v ? ' on' : ''}"${act('mode-pick', { v })} role="button"><span class="ic">${I(icon, 20)}</span><div><b>${t}</b><span>${s}</span></div><span class="ck">${I('check', 18)}</span></div>`;
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-close aria-label="关闭模式选择">取消</button><b>主题模式</b><span></span></div><div class="small muted" style="text-align:center;margin:-4px 16px 14px;font:700 20px var(--sysd);color:var(--ink)">这个主题怎么玩？</div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close aria-label="关闭">${P.icon('xmark', 17)}</button><b>主题模式</b><span></span></div><div class="small muted" style="text-align:center;margin:-4px 16px 14px;font:700 20px var(--sysd);color:var(--ink)">这个主题怎么玩？</div>
           ${opt(1, 'flag', '城市定向', '按章节剧情一站站推进，适合重剧本路线')}${opt(2, 'compass', '自由探索', '先摆点，玩家自由决定顺序，商家可承接')}
           ${S.chapters.length && m !== S.mode ? '<div class="group-foot" style="margin:0 24px 10px">切换模式会保留章节与节点，剧情与玩法设置按新模式重新检查。</div>' : ''}
           <div style="margin:6px 16px 0"><button class="btn primary"${act('mode-use')} aria-label="确认创作模式">使用此模式</button></div>`;
       },
       cast: (ctx) => {
         const S = SS(ctx);
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb"${act('close-re')} aria-label="关闭角色">关闭</button><b>角色</b><button class="tt-nb strong"${act('close-re')} aria-label="完成角色">完成</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close-own${act('close-re')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>角色</b><button class="tt-gc"${act('close-re')} aria-label="完成">${P.icon('check', 18)}</button></div>
           <div class="topic-template-fabu-group" style="margin-bottom:12px">${row({ icon: 'pencil', k: '玩家起名', sub: '开局时玩家给自己起一个名字', right: toggle(S.castNamed, 'tog', { k: 'castNamed', resheet: 'cast' }, '玩家起名'), chev: false, static: true })}</div>
-          <div class="topic-template-fabu-sbox"><label>玩家身份</label>${S.idents.map((d, i) => `<div class="topic-template-fabu-ident${ins(S, d.k)}"><input class="topic-template-fabu-in" placeholder="身份，如：记者" data-ttin="ident.name" data-i="${i}" value="${esc(d.name)}" aria-label="第 ${i + 1} 个身份"><input class="topic-template-fabu-in" placeholder="一句话：来做什么" data-ttin="ident.note" data-i="${i}" value="${esc(d.note)}" aria-label="第 ${i + 1} 个身份的说明">${ib('trash', 'ident-del', { i }, '删除这个身份', 'del')}</div>`).join('')}<button class="btn secondary" style="height:38px;font-size:14px"${act('ident-add')}>${I('plus', 14)}添加身份</button></div>
-          <div class="topic-template-fabu-sbox"><label>角色 <span class="tiny faint">${S.cast.length} 位</span></label>${S.cast.map((r, i) => `<div class="topic-template-fabu-role${ins(S, r.id)}"><span class="topic-template-fabu-face" style="background:${r.color};width:40px;height:40px;margin:0;font-size:15px">${esc((r.name || '?').slice(0, 1))}</span><div class="tx"${act('role-edit', { i })} role="button" aria-label="编辑${esc(r.name)}"><b>${esc(r.name || '未命名角色')}</b><span>${esc(r.identity || '还没有身份')}</span></div>${ib('up', 'role-move', { i, d: -1 }, '上移', '', i === 0)}${ib('ellipsis', 'role-more', { i }, '移动或删除' + r.name)}</div>`).join('')}<button class="btn secondary" style="height:38px;font-size:14px;margin-top:8px"${act('role-new')}>${I('plus', 14)}添加角色</button></div>`;
+          <div class="topic-template-fabu-sbox"><label>玩家身份</label><div data-dnd="ident">${S.idents.map((d, i) => `<div class="tt5-ident${ins(S, d.k)}" data-dnd-slot="${i}" data-dnd-grab aria-label="第 ${i + 1} 个身份，长按拖动，拖到底部删除"><span class="gr" aria-hidden="true">${I('grip', 16)}</span><div class="f"><input class="topic-template-fabu-in" placeholder="身份，如：记者" data-ttin="ident.name" data-i="${i}" value="${esc(d.name)}" aria-label="第 ${i + 1} 个身份"><textarea class="topic-template-fabu-in tt5-auto" rows="1" placeholder="一句话：来做什么" data-ttin="ident.note" data-i="${i}" aria-label="第 ${i + 1} 个身份的说明">${esc(d.note)}</textarea></div></div>`).join('')}</div><button class="btn secondary" style="height:44px;font-size:15px;margin-top:4px"${act('ident-add')}>${I('plus', 14)}添加身份</button></div>
+          <div class="topic-template-fabu-sbox"><label>角色 <span class="tiny faint">${S.cast.length} 位 · 长按拖动排序</span></label><div data-dnd="role">${S.cast.map((r, i) => `<div class="topic-template-fabu-role tt5-role${ins(S, r.id)}" data-dnd-slot="${i}" data-dnd-grab><span class="topic-template-fabu-face" style="background:${r.color};width:40px;height:40px;margin:0;font-size:15px">${esc((r.name || '?').slice(0, 1))}</span><div class="tx"${act('role-edit', { i })} role="button" aria-label="编辑${esc(r.name)}，长按拖动，拖到底部删除"><b>${esc(r.name || '未命名角色')}</b><span>${esc(r.identity || '还没有身份')}</span></div>${I('chev', 13)}</div>`).join('')}</div><button class="btn secondary" style="height:44px;font-size:15px;margin-top:10px"${act('role-new')}>${I('plus', 14)}添加角色</button></div>`;
       },
       role: () => {
         const r = EDIT.role && EDIT.role.data;
         if (!r) return '<h4>角色</h4>';
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-sheet="cast" aria-label="取消编辑角色">取消</button><b>${EDIT.role.i < 0 ? '添加角色' : '编辑角色'}</b><button class="tt-nb strong"${act('role-save')} aria-label="完成编辑角色">完成</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close-own data-sheet="cast" aria-label="关闭">${P.icon('xmark', 17)}</button><b>${EDIT.role.i < 0 ? '添加角色' : '编辑角色'}</b><button class="tt-gc"${act('role-save')} aria-label="完成">${P.icon('check', 18)}</button></div>
           <div style="display:flex;justify-content:center;margin-bottom:12px"><button class="topic-template-fabu-face" style="background:${r.color};width:72px;height:72px;font-size:28px;border:0;margin:0;cursor:pointer"${act('role-color')} aria-label="上传头像">${esc((r.name || '?').slice(0, 1))}</button></div>
           <div class="topic-template-fabu-sbox"><label>名字</label><input class="topic-template-fabu-in" placeholder="苏禾" data-ttin="role.name" value="${esc(r.name)}" aria-label="名字"></div>
-          <div class="topic-template-fabu-sbox"><label>一句话身份</label><input class="topic-template-fabu-in" placeholder="主唱，三年前先走的人" data-ttin="role.identity" value="${esc(r.identity)}" aria-label="一句话身份"></div>
+          <div class="topic-template-fabu-sbox"><label>一句话身份</label><textarea class="topic-template-fabu-in tt5-auto" rows="1" placeholder="主唱，三年前先走的人" data-ttin="role.identity"  aria-label="一句话身份">${esc(r.identity)}</textarea></div>
           <div class="topic-template-fabu-sbox"><label>声音</label><div class="row"><button class="btn secondary small" data-toast="正在试听：温柔女声">试听</button><button class="btn secondary small" data-toast="录音中，点一下停止">用自己的声音录</button></div></div>
           <div class="topic-template-fabu-sbox"><label>颜色</label><div class="topic-template-fabu-sw">${FACE.map((c, i) => `<button class="${r.color === c ? 'on' : ''}"${act('role-set-color', { c })} aria-label="颜色 ${i + 1}"><i style="background:${c}"></i></button>`).join('')}</div></div>
-          <div class="topic-template-fabu-sbox"><label>结局台词</label><div class="topic-template-fabu-stack"><input class="topic-template-fabu-in" placeholder="你走吧，别回头。" data-ttin="role.low" value="${esc(r.low)}" aria-label="信任低时的结局台词"><input class="topic-template-fabu-in" placeholder="下次再一起唱吧。" data-ttin="role.mid" value="${esc(r.mid)}" aria-label="信任中等时的结局台词"><input class="topic-template-fabu-in" placeholder="谢谢你今晚来了。" data-ttin="role.high" value="${esc(r.high)}" aria-label="信任高时的结局台词"></div><div class="tiny faint" style="margin-top:6px">依次为 信任低 / 信任中 / 信任高</div></div>
+          <div class="topic-template-fabu-sbox"><label>结局台词</label><div class="topic-template-fabu-stack"><textarea class="topic-template-fabu-in tt5-auto" rows="1" placeholder="你走吧，别回头。" data-ttin="role.low"  aria-label="信任低时的结局台词">${esc(r.low)}</textarea><textarea class="topic-template-fabu-in tt5-auto" rows="1" placeholder="下次再一起唱吧。" data-ttin="role.mid"  aria-label="信任中等时的结局台词">${esc(r.mid)}</textarea><textarea class="topic-template-fabu-in tt5-auto" rows="1" placeholder="谢谢你今晚来了。" data-ttin="role.high"  aria-label="信任高时的结局台词">${esc(r.high)}</textarea></div><div class="tiny faint" style="margin-top:6px">依次为 信任低 / 信任中 / 信任高</div></div>
           ${EDIT.role.i >= 0 ? `<div style="margin:0 16px"><button class="btn danger"${A({ dialog: { title: '删除这个角色？', msg: '故事流里这个角色的对白会改为旁白。', ok: '删除角色', danger: true, then: { ttact: 'role-del', i: EDIT.role.i } } })}>删除角色</button></div>` : ''}`;
       },
       look: (ctx) => {
         const S = SS(ctx);
         const lk = S.look;
-        return `<div class="topic-template-fabu-sheethd"><span></span><b>画面风格</b><button class="tt-nb strong"${act('close-re')} aria-label="完成画面风格">完成</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close aria-label="关闭">${I('xmark', 17)}</button><b>画面风格</b><button class="tt-gc"${act('close-re')} aria-label="完成">${P.icon('check', 18)}</button></div>
           <div class="topic-template-fabu-look" style="background:${STYLE_BG[lk.style]};color:${lk.style === 'PAPER' ? '#2a2418' : '#fff'};height:120px;cursor:default"><b>永嘉路改名之前叫什么？</b><i style="background:${PALETTES[lk.palette][1]}"></i></div>
           <div class="topic-template-fabu-sbox"><label>一键预设</label><div class="topic-template-fabu-presets">${PRESETS.map(([k, l, st, pi]) => `<button class="topic-template-fabu-preset${lk.preset === k ? ' on' : ''}" style="background:${STYLE_BG[st]};${st === 'PAPER' ? 'color:#2a2418;text-shadow:none' : ''}"${act('look-preset', { k })} aria-label="套用预设${l}"><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${PALETTES[pi][1]};margin-right:5px"></span>${l}</button>`).join('')}</div></div>
           <div class="topic-template-fabu-sbox"><label>风格</label><div class="topic-template-fabu-segx">${STYLES.map(([k, l]) => `<button class="${lk.style === k ? 'on' : ''}"${act('look-style', { k })} aria-label="选择${l}风格">${l}</button>`).join('')}</div></div>
@@ -654,9 +658,9 @@
         const e = EDIT.ch;
         if (!e) return '<h4>章节</h4>';
         const c = e.data;
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-close aria-label="取消章节设置">取消</button><b>${e.i < 0 ? (c.opening ? '添加序章' : '添加章节') : '编辑章节'}</b><button class="tt-nb strong"${act('ch-save')} aria-label="完成章节设置">完成</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close aria-label="关闭">${P.icon('xmark', 17)}</button><b>${e.i < 0 ? (c.opening ? '添加序章' : '添加章节') : '编辑章节'}</b><button class="tt-gc"${act('ch-save')} aria-label="完成">${P.icon('check', 18)}</button></div>
           <div class="topic-template-fabu-sbox"><label>章节名称</label><input class="topic-template-fabu-in" placeholder="章节名称" maxlength="30" data-ttin="ch.title" value="${esc(c.title)}"></div>
-          <div class="topic-template-fabu-sbox"><label>章节奖励 <span class="tiny faint">选填</span></label><input class="topic-template-fabu-in" placeholder="选填" data-ttin="ch.reward" value="${esc(c.reward)}" aria-label="章节奖励"></div>
+          <div class="topic-template-fabu-sbox"><label>章节奖励 <span class="tiny faint">选填</span></label><textarea class="topic-template-fabu-in tt5-auto" rows="1" placeholder="选填" data-ttin="ch.reward"  aria-label="章节奖励">${esc(c.reward)}</textarea></div>
           <div class="topic-template-fabu-sbox"><label>章节剧情 <span class="tiny faint">选填</span></label><textarea class="topic-template-fabu-in" placeholder="这一章讲什么？（选填）" data-ttin="ch.story">${esc(c.story)}</textarea></div>
           <div class="topic-template-fabu-sbox"><label>完成要求</label><div class="topic-template-fabu-segx">${[['all', '全部完成'], ['min', '至少完成几站']].map(([k, l]) => `<button class="${c.need === k ? 'on' : ''}"${act('chf-set', { k: 'need', v: k })}>${l}</button>`).join('')}</div>${c.need === 'min' ? `<div class="between" style="margin-top:10px"><span class="small muted">至少完成的站数</span>${stepper(c.min, 'chf-min', {}, (v) => v + ' 站')}</div>` : ''}</div>
           <div class="topic-template-fabu-group" style="margin-bottom:12px">
@@ -672,7 +676,7 @@
         const n = e.data;
         const g = D.findGame(n.gameId);
         const S = SS(ctx);
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-close aria-label="取消节点编辑">取消</button><b>${e.ni < 0 ? '新建节点' : '编辑节点'}</b><button class="tt-nb strong"${act('node-save')} aria-label="完成节点编辑">完成</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close aria-label="关闭">${P.icon('xmark', 17)}</button><b>${e.ni < 0 ? '新建节点' : '编辑节点'}</b><button class="tt-gc"${act('node-save')} aria-label="完成">${P.icon('check', 18)}</button></div>
           <div class="topic-template-fabu-sbox"><label>名称</label><input class="topic-template-fabu-in" placeholder="给这个节点起个名字" data-ttin="node.name" value="${esc(n.name)}" aria-label="名称"></div>
           <div class="topic-template-fabu-group" style="margin-bottom:12px">
             ${row({ icon: 'pin', k: '地点', v: n.addr || '选择地点', set: !!n.addr, on: A({ sheet: 'loc' }) })}
@@ -689,7 +693,7 @@
         const e = EDIT.node;
         const q = EDIT.gameQ.trim();
         const list = D.games.filter((g) => (EDIT.gameTab === 0 || g.uses < 600) && (!q || g.title.includes(q) || g.cat.includes(q)));
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-sheet="node" aria-label="返回节点">返回</button><b>玩法模板</b><button class="tt-nb" data-push="template-editor">自己建一个</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close-own data-sheet="node" aria-label="返回">${P.icon('back', 18)}</button><b>玩法模板</b><button class="tt-nb" data-push="template-editor">自己建一个</button></div>
           <div class="topic-template-fabu-segx" style="margin:0 16px 10px">${['公共模板', '我的模板'].map((l, i) => `<button class="${EDIT.gameTab === i ? 'on' : ''}"${act('game-tab', { i })}>${l}</button>`).join('')}</div>
           <div class="searchf" style="margin-bottom:8px">${I('search', 16)}<input placeholder="搜索公共模板" data-ttin="gameq" value="${esc(EDIT.gameQ)}" aria-label="搜索公共模板"></div>
           <div class="topic-template-fabu-glist" data-ttlive="games">${gameList(list, e)}</div>`;
@@ -698,7 +702,7 @@
         const q = EDIT.locQ.trim();
         const list = PLACES.filter((p) => !q || p.name.includes(q) || p.addr.includes(q));
         const cur = EDIT.node && EDIT.node.data;
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb"${EDIT.node && EDIT.node.direct ? ' data-close' : ' data-sheet="node"'}>返回</button><b>选择地点</b><span></span></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx"${EDIT.node && EDIT.node.direct ? ' data-close' : ' data-sheet="node"'} aria-label="返回">${P.icon('back', 18)}</button><b>选择地点</b><span></span></div>
           <div class="searchf" style="margin-bottom:8px">${I('search', 16)}<input placeholder="搜索地点" data-ttin="locq" value="${esc(EDIT.locQ)}" aria-label="搜索地点"></div>
           <div class="topic-template-fabu-glist" data-ttlive="locs">${locList(list, cur)}</div>`;
       },
@@ -707,7 +711,7 @@
         if (!e) return '<h4>票种</h4>';
         const t = e.data;
         const S = SS(ctx);
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-close>收起</button><b>${e.i >= 0 ? '编辑票种' : '添加票种'}</b><span></span></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close aria-label="关闭">${P.icon('xmark', 17)}</button><b>${e.i >= 0 ? '编辑票种' : '添加票种'}</b><span></span></div>
           <div class="topic-template-fabu-sbox"><label>票种名称</label><input class="topic-template-fabu-in" placeholder="例如：早鸟票、团体票" data-ttin="tk.name" value="${esc(t.name)}"></div>
           <div class="topic-template-fabu-sbox"><label>票单价格 (¥)</label><div class="between">${stepper(t.price, 'tkf-price', {}, money)}<div class="row" style="gap:6px">${[0, 19, 39, 59].map((v) => `<button class="btn secondary small" style="padding:0 10px"${act('tkf-set', { k: 'price', v })}>${v ? v : '免费'}</button>`).join('')}</div></div></div>
           <div class="topic-template-fabu-sbox"><label>发行数量 (张)</label><div class="between">${stepper(t.stock, 'tkf-stock', {}, (v) => v + ' 张')}<span class="small faint">每次 ±10</span></div><div class="topic-template-fabu-total"><span>满售预计收入</span><b>¥${(t.price * t.stock).toLocaleString('zh-CN')}</b></div></div>
@@ -737,19 +741,27 @@
           cells.push(`<button class="${on ? 'on' : ''}${+dt === +today ? ' today' : ''}"${past ? ' disabled' : act('date-day', { y, m, d })}>${d}</button>`);
         }
         const titles = { start: '选择开始时间', end: '选择结束时间', recruit: '招商截止日期', saleStart: '售票开始', saleEnd: '售票结束' };
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb"${act('date-cancel')}>取消</button><b>${titles[e.target] || '选择时间'}</b><button class="tt-nb strong"${act('date-ok')}>确定</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close-own${act('date-cancel')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>${titles[e.target] || '选择时间'}</b><button class="tt-gc"${act('date-ok')} aria-label="确定">${P.icon('check', 18)}</button></div>
           <div class="topic-template-fabu-sbox"><div class="between" style="margin-bottom:8px"><button class="topic-template-fabu-ib"${act('date-month', { d: -1 })} aria-label="上个月">${I('back', 14)}</button><b>${y}年${m}月</b><button class="topic-template-fabu-ib"${act('date-month', { d: 1 })} aria-label="下个月">${I('chev', 14)}</button></div>
           <div class="topic-template-fabu-cal">${['日', '一', '二', '三', '四', '五', '六'].map((w) => `<span>${w}</span>`).join('')}${cells.join('')}</div></div>
           ${e.target === 'recruit' ? '' : `<div class="topic-template-fabu-sbox"><label>时间 <span class="tiny faint">${String(e.hh).padStart(2, '0')}:${String(e.mm).padStart(2, '0')}</span></label><div class="topic-template-fabu-wheel">${Array.from({ length: 16 }, (_, i) => i + 7).map((h) => `<button class="${e.hh === h ? 'on' : ''}"${act('date-hh', { v: h })}>${String(h).padStart(2, '0')}时</button>`).join('')}</div><div class="topic-template-fabu-wheel" style="margin-top:8px">${[0, 15, 30, 45].map((mm) => `<button class="${e.mm === mm ? 'on' : ''}"${act('date-mm', { v: mm })}>${String(mm).padStart(2, '0')}分</button>`).join('')}</div></div>`}`;
       },
       preview: (ctx) => ({ full: true, html: previewHtml(SS(ctx), mode) }),
       story: (ctx) => ({ full: true, html: storyHtml(SS(ctx), Math.min(EDIT.story, SS(ctx).chapters.length - 1), false) }),
+      imgpick: () => {
+        const pk = EDIT.pick || { src: 'album', sel: null };
+        const pics = COVERS.concat(COVERS.slice(0, 3));
+        return { html: `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close aria-label="关闭">${I('xmark', 17)}</button><b>选择图片</b><button class="tt-gc"${act('img-ok')} aria-label="插入"${pk.sel == null ? ' aria-disabled="true"' : ''}>${I('check', 18)}</button></div>
+          <div class="tt5-src" role="tablist">${PICK_SRC.map(([k, l]) => `<button role="tab" aria-selected="${pk.src === k}" class="${pk.src === k ? 'on' : ''}"${act('img-src', { v: k })}>${l}</button>`).join('')}</div>
+          ${pk.sel != null ? `<div class="tt5-pv-img" style="background-image:url(${pics[pk.sel]})"><span>已选 1 张 · 点 ✓ 插入</span></div>` : '<p class="tt5-pick-note">选一张图片，插入到故事流末尾</p>'}
+          <div class="tt5-grid">${pics.map((src, i) => `<button class="${pk.sel === i ? 'on' : ''}" style="background-image:url(${src})"${act('img-sel', { i })} aria-label="图片 ${i + 1}" aria-pressed="${pk.sel === i}"><i>${pk.sel === i ? I('check', 14) : ''}</i></button>`).join('')}</div>` };
+      },
       read: (ctx) => {
         const S = SS(ctx);
         const ci = Math.min(EDIT.read, S.chapters.length - 1);
         const c = S.chapters[ci];
         if (!c) return '<h4>剧情</h4>';
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-sheet="preview" data-full>返回</button><b>剧情</b><button class="tt-nb"${act('story-open', { ci })}>去修改</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close-own data-sheet="preview" data-full aria-label="返回">${P.icon('back', 18)}</button><b>剧情</b><button class="tt-nb"${act('story-open', { ci })}>去修改</button></div>
           <div class="topic-template-fabu-read"><h5>${esc(chTitle(c, ci))}</h5><p>${esc(c.story || '（这一章还没有开场白）')}</p>${c.blocks.filter((b) => b.type === 'text' && b.text && b.text !== c.story).map((b) => `<p>${esc(b.text)}</p>`).join('')}${c.nodes.map((n, i) => `<p class="small muted">第 ${i + 1} 站 · ${esc(n.name)} · ${esc(D.findGame(n.gameId).title)}</p>`).join('')}${c.outro ? `<p>${esc(c.outro)}</p>` : ''}</div>
           <div class="row" style="margin:10px 16px 0">${ci > 0 ? `<button class="btn secondary"${act('read', { ci: ci - 1 })}>上一章</button>` : ''}${ci < S.chapters.length - 1 ? `<button class="btn primary"${act('read', { ci: ci + 1 })}>下一章</button>` : '<button class="btn primary" data-sheet="preview" data-full>读完了</button>'}</div>`;
       },
@@ -784,7 +796,11 @@
   function resheet(name, full) {
     const el = sheetEl();
     const st = el.scrollTop;
-    P.openSheet(name, full);
+    if (el.classList.contains('on')) { // replace in place: don't push a new layer and don't replay the slide-up
+      el.style.transition = 'none'; el.classList.remove('on');
+      P.openSheet(name, full);
+      el.classList.add('on'); void el.offsetHeight; requestAnimationFrame(() => { el.style.transition = ''; });
+    } else P.openSheet(name, full);
     el.scrollTop = st;
     const S = curS();
     if (S.flash) setTimeout(() => { S.flash = ''; }, 50);
@@ -1063,6 +1079,61 @@
       markDirty(S); rerender();
     },
   };
+  /* ---------------- review 5: picture picker, drag to reorder / delete, full-screen map ---------------- */
+  const PICK_SRC = [['album', '相册'], ['camera', '拍照'], ['library', '图库']];
+  Object.assign(ACTIONS, {
+    'img-pick'(d) { EDIT.pick = { ci: +d.ci, src: 'album', sel: null }; P.openSheet('imgpick'); },
+    'img-src'(d) { EDIT.pick.src = d.v; if (d.v === 'camera') { P.toast('相机已打开（原型）'); EDIT.pick.sel = (EDIT.pick.sel == null ? 0 : EDIT.pick.sel); } resheet('imgpick'); },
+    'img-sel'(d) { EDIT.pick.sel = EDIT.pick.sel === +d.i ? null : +d.i; resheet('imgpick'); },
+    'img-ok'(d, S) {
+      const pk = EDIT.pick; if (!pk || pk.sel == null) { P.toast('先选一张图片'); return; }
+      const c = S.chapters[pk.ci]; const b = { k: nid('b'), type: 'image', img: pk.sel, text: '' };
+      P.closeTop();
+      setTimeout(() => { c.blocks.push(b); S.flash = b.k; markDirty(S); refreshStory(true); P.toast('已插入图片'); }, 300);
+    },
+    'map-open'() { P.nav.push('publish-map', { mode: CUR.mode }); },
+  });
+  const moveIn = (arr, from, to) => { const x = arr.splice(from, 1)[0]; arr.splice(to, 0, x); return x; };
+  const dnd = tt.dnd;
+  if (dnd) {
+    dnd.on('blk:', (ev) => {
+      const S = curS(); const ci = +ev.group.split(':')[1]; const c = S.chapters[ci]; if (!c) return;
+      if (ev.del) { const snap = clone(c.blocks); c.blocks.splice(ev.from, 1); markDirty(S); refreshStory(); return () => { c.blocks = snap; refreshStory(); }; }
+      const b = moveIn(c.blocks, ev.from, ev.to); S.flash = b.k; markDirty(S); refreshStory();
+    });
+    dnd.on('node:', (ev) => {
+      const S = curS(); const ci = +ev.group.split(':')[1]; const c = S.chapters[ci]; if (!c) return;
+      const snap = clone(S.chapters);
+      if (ev.del) { c.nodes.splice(ev.from, 1); markDirty(S); rerender(); return () => { S.chapters = snap; rerender(); }; }
+      const n = moveIn(c.nodes, ev.from, ev.to); S.flash = n.id; markDirty(S); rerender();
+    });
+    dnd.on('ch', (ev) => {
+      const S = curS(); const snap = clone(S.chapters);
+      if (ev.del) { S.chapters.splice(ev.from, 1); markDirty(S); rerender(); return () => { S.chapters = snap; rerender(); }; }
+      const c = moveIn(S.chapters, ev.from, ev.to); S.flash = c.id; markDirty(S); rerender();
+    });
+    dnd.on('role', (ev) => {
+      const S = curS(); const snap = S.cast.slice();
+      if (ev.del) { S.cast.splice(ev.from, 1); resheet('cast'); rerender(); return () => { S.cast = snap; resheet('cast'); rerender(); }; }
+      const r = moveIn(S.cast, ev.from, ev.to); S.flash = r.id; resheet('cast'); rerender();
+    });
+    dnd.on('ident', (ev) => {
+      const S = curS(); const snap = S.idents.slice();
+      if (ev.del) { S.idents.splice(ev.from, 1); resheet('cast'); return () => { S.idents = snap; resheet('cast'); }; }
+      moveIn(S.idents, ev.from, ev.to); resheet('cast');
+    });
+  }
+  // an empty paragraph disappears when you leave it (text has no delete button, it simply goes away when empty)
+  document.addEventListener('focusout', (e) => {
+    const t = e.target; if (!t || t.dataset.ttin !== 'blk.text' || !t.closest('.tt5-tx')) return;
+    if (t.value.trim()) return;
+    const S = curS(); const c = S.chapters[+t.dataset.ci]; const bi = +t.dataset.bi;
+    if (!c || !c.blocks[bi] || c.blocks[bi].type !== 'text' || c.blocks.filter((b) => b.type === 'text').length < 2) return;
+    setTimeout(() => { if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.tt5-story')) return; c.blocks.splice(bi, 1); refreshStory(); }, 120);
+  });
+  tt.fabuState = () => curS();
+  tt.fabuMapNodes = mapNodes;
+
   function refreshStory(scrollEnd) {
     const sh = sheetEl();
     if (sh.classList.contains('on') && sh.querySelector('.topic-template-fabu-storyw')) {
@@ -1156,5 +1227,58 @@
     sheets: makeSheets('edit'),
     render: (ctx) => renderEditor(ctx, 'edit'),
     bind: bindFor('edit'),
+  });
+
+  /* ---------------- 地图模式: a separate full-screen page (owner review 5) ---------------- */
+  P.page({
+    id: 'publish-map', title: '地图模式', area: '发布', route: '/pages/publish/fabu/index?view=map', large: false,
+    states: ['normal', 'empty'],
+    nav: { clear: true, title: '地图模式', right: [{ icon: 'search', label: '搜索地点', on: { toast: '搜索地点（原型）' } }] },
+    render: ({ state }) => {
+      const S = curS();
+      const nodes = state === 'empty' ? [] : mapNodes(S);
+      const sel = Math.min(EDIT.mapSel || 0, Math.max(0, nodes.length - 1));
+      const card = nodes.length ? (() => { const x = nodes[sel]; const g = D.findGame(x.n.gameId); return `<div class="tt5-mcard"><span class="no">${sel + 1}</span><div class="tx"><b>${esc(x.n.name || '未命名节点')}</b><span>${esc(chTitle(S.chapters[x.ci], x.ci))} · ${esc(x.n.addr || '还没选地点')}</span><span>${esc(g.title)}</span></div><button class="btn secondary small" data-back>编辑</button></div>`; })()
+        : `<div class="tt5-mcard empty"><div class="tx"><b>还没有节点</b><span>点右下角 ＋ 在地图上放第一个节点</span></div></div>`;
+      return `<div class="tt5-map" data-tt5-map>
+        <div class="bg" style="background-image:url(assets/gameplay/map-9914601-dark.jpg)"></div><svg class="ln" aria-hidden="true"></svg>
+        ${nodes.map((x, i) => `<button class="tt5-pin${i === sel ? ' on' : ''}" data-i="${i}" style="left:${x.n.mx}%;top:${x.n.my}%" aria-label="第 ${i + 1} 个节点 ${esc(x.n.name)}，拖动可移动">${i + 1}</button>`).join('')}
+        <div class="tt5-mbot">${card}</div>
+        <button class="tt5-fab" data-tt5-add aria-label="添加节点">${I('plus', 24)}</button>
+        <p class="tt5-mhint">拖动编号可移动节点位置</p>
+      </div>`;
+    },
+    bind: (root) => {
+      const S = curS();
+      const map = root.querySelector('[data-tt5-map]'); if (!map) return;
+      root.classList.add('tt5-mapscreen');
+      const svg = map.querySelector('.ln');
+      const draw = () => {
+        const pins = [...map.querySelectorAll('.tt5-pin')]; const W = map.clientWidth; const H = map.clientHeight;
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        svg.innerHTML = pins.length > 1 ? `<polyline points="${pins.map((p) => `${(parseFloat(p.style.left) / 100) * W},${(parseFloat(p.style.top) / 100) * H}`).join(' ')}" fill="none" stroke="#FF8A3D" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 9"/>` : '';
+      };
+      requestAnimationFrame(draw);
+      let dragPin = null;
+      map.addEventListener('pointerdown', (e) => { const p = e.target.closest('.tt5-pin'); if (!p) return; dragPin = { p, moved: false }; p.setPointerCapture(e.pointerId); });
+      map.addEventListener('pointermove', (e) => {
+        if (!dragPin) return; const r = map.getBoundingClientRect();
+        const x = Math.max(4, Math.min(96, ((e.clientX - r.left) / r.width) * 100)); const y = Math.max(10, Math.min(78, ((e.clientY - r.top) / r.height) * 100));
+        dragPin.moved = true; dragPin.p.style.left = x + '%'; dragPin.p.style.top = y + '%'; dragPin.p.classList.add('lift'); draw();
+      });
+      map.addEventListener('pointerup', () => {
+        if (!dragPin) return; const { p, moved } = dragPin; dragPin = null; p.classList.remove('lift');
+        const i = +p.dataset.i; const x = mapNodes(S)[i];
+        if (moved && x) { x.n.mx = parseFloat(p.style.left); x.n.my = parseFloat(p.style.top); markDirty(S); P.toast('已移动节点位置'); }
+        else { EDIT.mapSel = i; P.nav.setState('normal'); }
+      });
+      const add = map.querySelector('[data-tt5-add]');
+      add.addEventListener('click', () => {
+        const c = S.chapters[S.chapters.length - 1];
+        if (!c) { P.toast('先创建一个章节'); return; }
+        const n = { id: nid('n'), name: '新节点', addr: '', gameId: (D.games[0] || {}).id, mx: 50, my: 42 };
+        c.nodes.push(n); markDirty(S); EDIT.mapSel = mapNodes(S).length - 1; P.nav.setState('normal'); P.toast('已添加节点，拖动放到合适的位置');
+      });
+    },
   });
 })(window.Proto);

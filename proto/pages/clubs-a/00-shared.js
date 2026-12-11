@@ -302,6 +302,14 @@
 .clubs-a-bottom{position:sticky;bottom:0;padding:12px 16px 30px;background:linear-gradient(rgba(0,0,0,0),var(--bg) 35%);z-index:15}
 .clubs-a-bottom .btn:not(.small):not(.link){height:52px!important;min-height:52px;border-radius:100px!important;font:600 16px var(--sys)!important;padding-top:0;padding-bottom:0}
 .clubs-a-bottom{display:flex;flex-wrap:wrap;gap:10px}
+/* review 5: forms breathe — stacked label-above fields (full width, nothing clipped), more space between groups */
+.screen[data-page="club-apply"] .clubs-a-title,.screen[data-page="club-create"] .clubs-a-title{margin-bottom:22px}
+.screen[data-page="club-apply"] .field,.screen[data-page="club-create"] .field,.screen[data-page="club-edit"] .field{margin:0 16px 20px}
+.screen[data-page="club-apply"] .field label,.screen[data-page="club-create"] .field label,.screen[data-page="club-edit"] .field label{font:500 13px var(--sys);color:var(--ink2);margin:0 4px 8px}
+.screen[data-page="club-apply"] .field input,.screen[data-page="club-create"] .field input,.screen[data-page="club-edit"] .field input{min-height:52px;background:rgba(28,28,30,.72);text-overflow:clip}
+.screen[data-page="club-apply"] .field textarea,.screen[data-page="club-create"] .field textarea,.screen[data-page="club-edit"] .field textarea{field-sizing:content;min-height:110px;background:rgba(28,28,30,.72)}
+.clubs-a-opt{min-height:56px}
+.clubs-a-opt+.clubs-a-opt{margin-top:10px}
 .clubs-a-bottom>.btn{flex:1 1 0}
 .clubs-a-bottom>:not(.btn){flex:1 0 100%}
 .clubs-a-bottom .btn[aria-disabled="true"]{opacity:.38}
@@ -369,4 +377,46 @@
     'clubs-a-logout': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15M10 8l-4 4 4 4M6 12h10"/>',
     'clubs-a-pin': '<path fill="currentColor" d="M15 3l6 6-2 1-3 3 .5 4.5L15 19l-4-4-6 6-1-1 6-6-4-4 1.5-1.5L12 9l3-3z"/>',
   });
+})(window.Proto);
+
+/* iOS 26 sheet header shared by the clubs / home-search / member / ticketing lanes (owner review 5):
+   round glass ✕ on the left closes, centred title, round blue ✓ on the right appears only when the sheet has a
+   primary action and confirms it. Lanes write P.ui.sheetHead(title) or a plain <h4>; plain h4 headers inside these
+   lanes' sheets are upgraded when the sheet opens. No text 取消 / 完成 in sheet headers. */
+(function (P) {
+  'use strict';
+  if (P.ui.sheetHead) return;
+  const I = P.icon;
+  const st = document.createElement('style'); st.id = 'ios26-sheet-head';
+  st.textContent = `
+body .sheet .ios-sh{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;margin:0 12px 14px}
+body .sheet .ios-sh h4{margin:0;text-align:center;font:600 17px var(--sysd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body .sheet .ios-sh .ios-x,body .sheet .ios-sh .ios-ok{width:44px;height:44px;border-radius:22px;border:.5px solid rgba(255,255,255,.16);display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .25s var(--spring),opacity .2s}
+body .sheet .ios-sh .ios-x{background:rgba(120,120,128,.28);color:var(--ink);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+body .sheet .ios-sh .ios-ok{background:#0A84FF;color:#fff;border-color:transparent;box-shadow:0 4px 14px rgba(10,132,255,.35)}
+body .sheet .ios-sh .ios-ok[hidden]{display:none}
+body .sheet .ios-sh .ios-x:active,body .sheet .ios-sh .ios-ok:active{transform:scale(.88)}
+body .sheet .ios-sh .ios-x svg,body .sheet .ios-sh .ios-ok svg{width:16px;height:16px}
+/* review 5: long values wrap to a second line instead of being cut off (home-search / ticketing / member lanes) */
+.home-search-srow .v,.ticketing-b-cp .shop .addr,.ticketing-b-ob .addr,.ticketing-b-tcell .tx b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;line-height:1.35}
+.member-in,.clubs-b-input,.ticketing-a-form input,.ticketing-b-form input,.home-search-form input{text-overflow:clip;min-width:0}
+.member-ta,.clubs-b-ta,.ticketing-a-form textarea{field-sizing:content;min-height:96px}`;
+  document.head.appendChild(st);
+  const head = (title, okAttrs) => `<div class="ios-sh"><button class="ios-x" data-close aria-label="关闭">${I('xmark', 16)}</button><h4>${P.esc(title)}</h4>${okAttrs === false ? '<span></span>' : `<button class="ios-ok" data-ios-ok${okAttrs || ''} aria-label="完成" hidden>${I('check', 16)}</button>`}</div>`;
+  P.ui.sheetHead = head;
+  // upgrade plain <h4> headers and wire ✓ to the sheet's primary action
+  const sheet = document.getElementById('sheet');
+  const upgrade = () => {
+    if (!sheet || !sheet.classList.contains('on')) return;
+    const h = sheet.querySelector(':scope > h4, :scope > .grab + h4');
+    if (h && !sheet.querySelector('.ios-sh')) { const w = document.createElement('div'); w.innerHTML = head(h.textContent); h.replaceWith(w.firstChild); }
+    const ok = sheet.querySelector('.ios-sh .ios-ok');
+    if (ok && !ok.dataset.iosWired) {
+      ok.dataset.iosWired = '1';
+      const primary = [...sheet.querySelectorAll('.btn.primary')].pop();
+      if (primary || ok.dataset.push || ok.dataset.toast || ok.dataset.state) ok.hidden = false;
+      if (primary && !ok.dataset.push && !ok.dataset.toast && !ok.dataset.state) ok.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); primary.click(); });
+    }
+  };
+  if (sheet) new MutationObserver(upgrade).observe(sheet, { attributes: true, attributeFilter: ['class'], childList: true });
 })(window.Proto);
