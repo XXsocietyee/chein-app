@@ -34,55 +34,68 @@ import SwiftUI
                         let stage = normalizedStage(record.stage)
                         // Source report-detail head card: 「对象举报 · 原因」 with the stage tag on the right, then the hint,
                         // 提交于, ETA, and the privacy line. 提交于 is omitted when the time does not format.
-                        CYGroupedCard {
-                            VStack(alignment: .leading, spacing: 6) {
+                        // vf 12-11: MP index.wxss:4 `.rd-card` gap space-2, padding space-4, radius md, bg surface.
+                        VStack(alignment: .leading, spacing: 0) {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                                 headLayout {
                                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                                         Text(verbatim: copy("report.target.\(record.targetKey)"))
                                         Text(verbatim: "·").accessibilityHidden(true)
                                         Text(verbatim: reasonText(flow: flow, record: record))
                                     }
-                                    .font(.headline)
+                                    // MP index.wxss:6 `.rd-card__title` card-title 600.
+                                    .cyText(.cardTitle, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     stageChip(stage)
                                 }
                                 // PLY-29-3: mini-program stage hint (report-common STAGES[].hint); an unrecognised
                                 // stage reads 状态暂时无法识别，请稍后刷新 as in MP normalizeReport.
+                                // MP index.wxss:7 `.rd-card__hint` body, text secondary.
                                 Text(verbatim: copy(stageHintKey(stage)))
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .cyText(.body, weight: .regular)
+                                    .foregroundStyle(CYDS.Tone.text2)
                                     .fixedSize(horizontal: false, vertical: true)
                                 if let submitted = record.createTime?.display() {
                                     HStack(spacing: 4) {
                                         Text("u9cde.report.submittedAt")
                                         Text(verbatim: submitted).monospacedDigit()
                                     }
-                                    .font(.subheadline)
-                                    .foregroundStyle(CYColor.textTertiary)
+                                    // MP index.wxss:8 `.rd-card__meta` label, text tertiary.
+                                    .cyText(.label, weight: .regular)
+                                    .foregroundStyle(CYDS.Tone.text3)
                                 }
                                 // Round 4: MP head-card ETA line 「预计 … 前给出结论」 while the stage is not RESOLVED/CLOSED.
                                 if stage != "RESOLVED" && stage != "CLOSED", let eta = record.estimatedResolveAt?.display() {
                                     Text("report.eta \(eta)", tableName: "MemberReportProgress")
-                                        .font(.subheadline)
-                                        .foregroundStyle(CYColor.textTertiary)
+                                        .cyText(.label, weight: .regular)
+                                        .foregroundStyle(CYDS.Tone.text3)
                                 }
                                 // MP head card ends with the privacy line (wxml privacyText), above 处理结论.
-                                // Liquid Dark: spacing, not a divider, sets it apart inside the card.
+                                // MP index.wxss:9 `.rd-card__privacy` label, text secondary, padding-top space-2,
+                                // 1rpx border-subtle on top.
                                 if record.anonymityPolicy == "SUBJECT_HIDDEN" {
                                     memberReportProgressText("report.privacy.source")
-                                        .font(.footnote).foregroundStyle(.secondary)
+                                        .cyText(.label, weight: .regular).foregroundStyle(CYDS.Tone.text2)
                                         .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                         .padding(.top, CYDS.Space.x2)
+                                        .overlay(alignment: .top) {
+                                            Rectangle().fill(CYDS.Tone.hairline).frame(height: CYDS.Size.hairline)
+                                        }
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("report.detail.head")
                         }
+                        .padding(CYDS.Space.x4)
+                        .background(Self.cardFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                         if let summary = trimmed(record.decisionSummary) {
                             groupBlock("u9cde.report.decision") {
                                 Text(verbatim: summary).fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                         if let description = trimmed(record.description) {
@@ -98,9 +111,10 @@ import SwiftUI
                                     timelineRow(event, index: index, count: timeline.count, stage: record.stage)
                                 }
                             } else {
+                                // MP index.wxss:13 `.rd-section__text--muted` text tertiary.
                                 Text("u9cde.report.progressEmpty")
-                                    .font(.body)
-                                    .foregroundStyle(CYColor.textTertiary)
+                                    .cyText(.body, weight: .regular)
+                                    .foregroundStyle(CYDS.Tone.text3)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("report.timeline.empty")
@@ -108,20 +122,19 @@ import SwiftUI
                         }
                         // mp-mine r3: MP report-detail puts 提交申诉 / 申诉已受理 after the timeline (wxml appealable / appealing).
                         if stage == "APPEALED" {
+                            // MP index.wxss:15 `.rd-actions__hint` label, text secondary.
                             memberReportProgressText("report.appealed.note")
-                                .font(.footnote)
+                                .cyText(.label, weight: .regular)
                                 .foregroundStyle(CYDS.Tone.text2)
                                 .fixedSize(horizontal: false, vertical: true)
-                                .padding(.horizontal, CYDS.Space.x1)
                                 .accessibilityIdentifier("report.detail.appealed")
                         }
                         if keepsAppeal(flow), let client = session.playerCapabilityClient() {
-                            CYGroupedCard {
-                                ReportAppealSection(reportID: Int(record.id), client: client,
-                                                    stageLabel: { CommunityTrustPlayerService.stageLabels[$0] },
-                                                    readBack: { load(readIntent()) },
-                                                    retention: $appealRetention)
-                            }
+                            // MP index.wxss:14 `.rd-actions`: the cy-btn secondary straight on the page (no card).
+                            ReportAppealSection(reportID: Int(record.id), client: client,
+                                                stageLabel: { CommunityTrustPlayerService.stageLabels[$0] },
+                                                readBack: { load(readIntent()) },
+                                                retention: $appealRetention)
                         }
                         // R7-MEM-29-1: MP report-detail 查看我的全部举报 is inside the ready page, centered.
                         Group {
@@ -147,12 +160,15 @@ import SwiftUI
                         .accessibilityIdentifier("report.detail.unavailable")
                 }
             }
+            // MP index.wxss:3 `.rd__body` padding space-3 page-x calc(space-6 + safe-bottom), gap space-5.
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, CYDS.Space.x3)
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .cyLiquidCanvas()
+        // vf 12-11: MP index.wxss:1 flat `--cy-color-bg-page` (no ambient glow); cy-page-title 举报进度 large title.
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPushedChrome(domain: .player)
-        .navigationTitle(memberReportProgressText("report.detail.title")).navigationBarTitleDisplayMode(.inline)
+        .cyLargeTitle("d7.channelReport.statusTitle")
         .cyRefreshable {
             guard let (original, intent) = readIntent(), original.accepts(intent) else { return }
             let hadRecord = original.detail != nil || kept != nil
@@ -220,12 +236,15 @@ import SwiftUI
         let meta = timelineMeta(time: event.createTime?.display(), note: trimmed(event.publicNote))
         return CYTimelineItem(first: index == 0, last: index == count - 1, symbol: "circle.fill",
                               tint: doing ? CYColor.infoText : CYColor.successText) {
-            VStack(alignment: .leading, spacing: 4) {
+            // MP components/cy/timeline index.wxss:59-70: title body 600; meta caption, text secondary, margin space-1.
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 Text(verbatim: timelineTitle(event))
+                    .cyText(.body, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
                 if let meta {
                     Text(verbatim: meta)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -239,22 +258,27 @@ import SwiftUI
             Label(shown(title), systemImage: systemImage)
         }
     }
-    /// Caption (13 pt medium text2) over one grouped card, the inset-grouped section it replaces.
+    /// MP index.wxss:4 `.rd-card` background `--cy-color-bg-surface` (rgb 10,10,11 on the dark page); no CYDS tone.
+    static let cardFill = MemberVF.rgba(10, 10, 11)
+    /// MP `.rd-section` (index.wxss:10-12): label (label size, text secondary) over the body text, gap space-2, no card.
     private func groupBlock<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         let rows = content()
         return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             Text(title)
-                .cyText(.meta, weight: .semibold)
+                .cyText(.label, weight: .regular)
                 .foregroundStyle(CYDS.Tone.text2)
-                .padding(.horizontal, CYDS.Space.x1)
                 .accessibilityAddTraits(.isHeader)
-            CYGroupedCard { rows }
+            VStack(alignment: .leading, spacing: 0) { rows }
+                .cyText(.body, weight: .regular)
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
     private var allReportsLabel: some View {
+        // MP index.wxss:16 `.rd-link` min-height 88rpx, body, text secondary.
         Text("member.report.viewAllMine")
-            .font(.body)
-            .foregroundStyle(.secondary)
+            .cyText(.body, weight: .regular)
+            .foregroundStyle(CYDS.Tone.text2)
             .frame(maxWidth: .infinity, alignment: .center)
             .frame(minHeight: CYSpacing.minTouchTarget)
     }
