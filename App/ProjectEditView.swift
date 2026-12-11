@@ -481,7 +481,8 @@ import UIKit
                             overviewStatusAndAuxiliaryModules(issueRows: issueRows)
                         }
                         .padding(.horizontal, CYDS.Space.pageX)
-                        .padding(.top, CYDS.Space.x3)
+                        // MP fabu .pd-title-field: the page title starts `--cy-space-2` (16rpx) under the nav bar.
+                        .padding(.top, CYDS.Space.x2)
                         .padding(.bottom, CYDS.Space.x8)
                     }
                 }
@@ -775,10 +776,12 @@ import UIKit
     }
 
     private var overviewHeaderSection: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x1) {
+        // MP fabu .pd-title-field: `*` (.g-req, danger) + 58rpx/700 title, row gap 8rpx, left edge 38rpx (6rpx
+        // outside the 32rpx cards), 48rpx (`--cy-space-5`) down to the first card.
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            HStack(alignment: .center, spacing: CYDS.Space.x1) {
                 Text(verbatim: "*")
-                    .cyText(.sectionTitle, weight: .bold)
+                    .cyText(.body)
                     .foregroundStyle(CYDS.Tone.danger)
                     .accessibilityHidden(true)
                 TextField(text: $model.draft.name, prompt: OpsR3Text.text("editor.topic.untitled"), axis: .vertical) {
@@ -796,6 +799,8 @@ import UIKit
                 EditorSaveChip(state: overviewSaveState, detail: overviewSaveDetail)
             }
         }
+        .padding(.leading, VFTP.rpx(6))
+        .padding(.bottom, VFTP.rpx(16))
     }
 
     private var quickModulesGrid: some View {
@@ -815,52 +820,58 @@ import UIKit
                         modeReview.open()
                     }
                 } label: {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    // MP fabu .pd-modecard: 69rpx round icon on the page grey (36rpx glyph), 34rpx down to the 22rpx
+                    // eyebrow, 28rpx/700 name 6rpx under it, 24rpx action 8rpx under that; card 263rpx high, padding
+                    // 34/34/38rpx, radius `--cy-radius-xl` (40rpx), white (`--cy-color-bg-surface`).
+                    VStack(alignment: .leading, spacing: 0) {
                         ZStack {
                             Circle()
                                 .fill(CYDS.Tone.bg)
-                                .frame(width: 40, height: 40)
+                                .frame(width: VFTP.rpx(69), height: VFTP.rpx(69))
                             Image(systemName: modeIcon)
-                                .cyText(.cardTitle, weight: .medium)
+                                .cyText(.sectionTitle, weight: .medium)
                                 .foregroundStyle(CYDS.Tone.text)
                                 .accessibilityHidden(true)
                         }
-                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                            Text(verbatim: isChinese ? "模式" : "Mode")
-                                .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.text2)
-                            Text(LocalizedStringKey(model.draft.product == .city ? "projectEdit.city" : "projectEdit.freeExplore"))
-                                .cyText(.cardTitle, weight: .bold)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .lineLimit(1)
-                                .accessibilityIdentifier("projectRemote.mode")
-                            HStack(spacing: CYDS.Space.x1) {
-                                if model.draft.preserved["publishMode"]?.text == "ai_simple" && !isMerchantLocked {
-                                    Text(verbatim: isChinese ? "升级到专业发布" : "Upgrade to the professional editor")
-                                        .cyText(.meta)
-                                        .foregroundStyle(CYDS.Tone.text2)
-                                        .accessibilityIdentifier("projectEdit.upgradeProfessional")
-                                } else if isMerchantLocked {
-                                    Text(verbatim: isChinese ? "商家发布固定" : "Locked for merchant")
-                                        .cyText(.meta)
-                                        .foregroundStyle(CYDS.Tone.text2)
-                                        .lineLimit(1)
-                                } else {
-                                    Text(verbatim: isChinese ? "切换" : "Switch")
-                                        .cyText(.meta)
-                                        .foregroundStyle(CYDS.Tone.text2)
-                                        .lineLimit(1)
-                                    Image(systemName: "chevron.right")
-                                        .cyText(.caption, weight: .semibold)
-                                        .foregroundStyle(CYDS.Tone.text3)
-                                        .accessibilityHidden(true)
-                                }
+                        .padding(.bottom, VFTP.rpx(34))
+                        Text(verbatim: isChinese ? "模式" : "Mode")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Text(LocalizedStringKey(model.draft.product == .city ? "projectEdit.city" : "projectEdit.freeExplore"))
+                            .cyText(.body, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                            .padding(.top, VFTP.rpx(6))
+                            .accessibilityIdentifier("projectRemote.mode")
+                        HStack(spacing: CYDS.Space.x1) {
+                            if model.draft.preserved["publishMode"]?.text == "ai_simple" && !isMerchantLocked {
+                                Text(verbatim: isChinese ? "升级到专业发布" : "Upgrade to the professional editor")
+                                    .cyText(.label, weight: .regular)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .accessibilityIdentifier("projectEdit.upgradeProfessional")
+                            } else if isMerchantLocked {
+                                Text(verbatim: isChinese ? "商家发布固定" : "Locked for merchant")
+                                    .cyText(.label, weight: .regular)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .lineLimit(1)
+                            } else {
+                                Text(verbatim: isChinese ? "切换" : "Switch")
+                                    .cyText(.label, weight: .regular)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .lineLimit(1)
+                                Image(systemName: "chevron.right")
+                                    .cyText(.label, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .accessibilityHidden(true)
                             }
                         }
+                        .padding(.top, CYDS.Space.x1)
                     }
-                    .padding(CYDS.Space.x4)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .padding(.top, VFTP.rpx(34))
+                    .padding(.horizontal, VFTP.rpx(34))
+                    .padding(.bottom, VFTP.rpx(38))
+                    .frame(maxWidth: .infinity, minHeight: VFTP.rpx(263), alignment: .topLeading)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -870,48 +881,54 @@ import UIKit
                 Button {
                     ticketSettingsRequest = ProjectEditTicketSettingsRequest(anchor: nil)
                 } label: {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    // MP fabu .pd-modecard 票务 (same metrics as the 模式 card; icon `coupon`).
+                    VStack(alignment: .leading, spacing: 0) {
                         ZStack {
                             Circle()
                                 .fill(CYDS.Tone.bg)
-                                .frame(width: 40, height: 40)
+                                .frame(width: VFTP.rpx(69), height: VFTP.rpx(69))
                             Image(systemName: "ticket")
-                                .cyText(.cardTitle, weight: .medium)
+                                .cyText(.sectionTitle, weight: .medium)
                                 .foregroundStyle(CYDS.Tone.text)
                                 .accessibilityHidden(true)
                         }
-                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                            Text(verbatim: isChinese ? "票务" : "Tickets")
+                        .padding(.bottom, VFTP.rpx(34))
+                        Text(verbatim: isChinese ? "票务" : "Tickets")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Text(verbatim: isChinese ? "票务设置" : "Ticket Settings")
+                            .cyText(.body, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                            .padding(.top, VFTP.rpx(6))
+                        // pp6 (MP fabu/index.wxml pd-modecard 票务, P-4 / V3-45): with required ticket fields still
+                        // empty the action reads 「* 还有 N 项未填」 in the .pd-missing style (22rpx danger, bold star,
+                        // 8rpx above) with no chevron.
+                        if ticketGapTotal > 0 {
+                            (Text(verbatim: "* ").bold() + Text("mpPublish.topicDetail.missing \(ticketGapTotal)"))
                                 .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.text2)
-                            Text(verbatim: isChinese ? "票务设置" : "Ticket Settings")
-                                .cyText(.cardTitle, weight: .bold)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .lineLimit(1)
-                            // pp6 (MP fabu/index.wxml pd-modecard 票务, P-4 / V3-45): with required ticket fields still
-                            // empty the action reads 「* 还有 N 项未填」 in the missing style with no chevron.
-                            if ticketGapTotal > 0 {
-                                Text("mpPublish.topicDetail.missing \(ticketGapTotal)")
-                                    .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.danger)
-                                    .accessibilityIdentifier("projectEdit.settings.tickets.missing")
-                            } else {
-                                HStack(spacing: CYDS.Space.x1) {
-                                    Text(verbatim: isChinese ? "编辑" : "Edit")
-                                        .cyText(.meta)
-                                        .foregroundStyle(CYDS.Tone.text2)
-                                        .lineLimit(1)
-                                    Image(systemName: "chevron.right")
-                                        .cyText(.caption, weight: .semibold)
-                                        .foregroundStyle(CYDS.Tone.text3)
-                                        .accessibilityHidden(true)
-                                }
+                                .foregroundStyle(CYDS.Tone.danger)
+                                .padding(.top, CYDS.Space.x1)
+                                .accessibilityIdentifier("projectEdit.settings.tickets.missing")
+                        } else {
+                            HStack(spacing: CYDS.Space.x1) {
+                                Text(verbatim: isChinese ? "编辑" : "Edit")
+                                    .cyText(.label, weight: .regular)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .lineLimit(1)
+                                Image(systemName: "chevron.right")
+                                    .cyText(.label, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .accessibilityHidden(true)
                             }
+                            .padding(.top, CYDS.Space.x1)
                         }
                     }
-                    .padding(CYDS.Space.x4)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .padding(.top, VFTP.rpx(34))
+                    .padding(.horizontal, VFTP.rpx(34))
+                    .padding(.bottom, VFTP.rpx(38))
+                    .frame(maxWidth: .infinity, minHeight: VFTP.rpx(263), alignment: .topLeading)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -935,18 +952,20 @@ import UIKit
                 guard model.fullEdit, !model.coordinator.isReadOnly else { return }
                 ProjectEditCastConfig.setEnabled(on, in: &model.draft.preserved)
             })
-        return HStack(spacing: CYDS.Space.x3) {
+        // MP fabu .pd-entry-card (角色): padding 24rpx / 28rpx, radius 40rpx, title 28rpx/700, 「N 位」 22rpx tertiary
+        // 8rpx under it, switch 16rpx from the text column (cast.wxss .cast-card__switch).
+        return HStack(spacing: CYDS.Space.x2) {
             Button {
                 focusedField = nil
                 topicDetailRequest = ProjectEditTopicDetailRequest(anchor: "project-issue-anchor-cast")
             } label: {
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     Text("fixr8.cast.title")
-                        .cyText(.cardTitle, weight: .bold)
+                        .cyText(.body, weight: .bold)
                         .foregroundStyle(CYDS.Tone.text)
                     if castCount > 0 {
                         Text("pp6.fabu.castCount \(castCount)")
-                            .cyText(.meta)
+                            .cyText(.caption)
                             .foregroundStyle(CYDS.Tone.text2)
                     }
                 }
@@ -961,9 +980,10 @@ import UIKit
                 .disabled(!model.fullEdit || model.coordinator.isReadOnly)
                 .accessibilityIdentifier("projectEdit.castCard.switch")
         }
-        .padding(CYDS.Space.x4)
+        .padding(.vertical, VFTP.rpx(24))
+        .padding(.horizontal, VFTP.rpx(28))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous))
     }
 
     private var hasCoverImage: Bool {
@@ -1222,8 +1242,9 @@ import UIKit
                     ContentUnavailableView {
                         Label { Text("fixr3.projectEdit.notLoaded") } icon: { Image(systemName: "exclamationmark.triangle") }
                     }
+                    // MP fabu .pd-edit-gate__bottom: 「重新加载」 is the page's one way out, a full-width primary cy-btn.
                     Button("action.reload") { Task { await model.load(force: true) } }
-                        .buttonStyle(.cy(.secondary))
+                        .buttonStyle(.cy(.primary))
                         .accessibilityIdentifier("projectEdit.reload")
                 }
             }
@@ -1244,13 +1265,15 @@ import UIKit
             CYHaptics.selection.play()
             canvas = target
         } label: {
-            VStack(spacing: CYDS.Space.x1) {
+            // MP fabu .slopes-tab: 46rpx icon, tertiary → primary when on, 10rpx above an 8rpx square dot (radius 4rpx)
+            // that always keeps its place.
+            VStack(spacing: VFTP.rpx(10)) {
                 Image(systemName: icon)
-                    .cyText(.sectionTitle, weight: active ? .semibold : .regular)
+                    .cyText(.sheetTitle, weight: active ? .semibold : .regular)
                     .foregroundStyle(active ? CYDS.Tone.text : CYDS.Tone.text2)
-                Circle()
+                RoundedRectangle(cornerRadius: VFTP.rpx(4), style: .continuous)
                     .fill(active ? CYDS.Tone.text : Color.clear)
-                    .frame(width: 4, height: 4)
+                    .frame(width: VFTP.rpx(8), height: VFTP.rpx(8))
             }
             .frame(minWidth: 36, minHeight: 36)
             .contentShape(Rectangle())
@@ -1264,13 +1287,16 @@ import UIKit
     private func bottomAuthoringDock(opening: ProjectEditStarterController.Lease?) -> some View {
         let _ = opening
         let canPublish = model.canReview && !aiPrecheck.isRunning
-        return HStack(spacing: CYDS.Space.x3) {
+        // MP fabu .slopes-tabbar: solid page-grey bar, padding 16rpx / 53rpx (8rpx over the home indicator), the
+        // 内容 / 地图 tabs 42rpx apart on the left, then the secondary 「保存草稿」 pill (40rpx sides) 16rpx before the
+        // black primary pill (53rpx sides, 88rpx high, 28rpx/700 + arrow).
+        return HStack(spacing: CYDS.Space.x2) {
             if model.coordinator.snapshot != nil {
-                HStack(spacing: CYDS.Space.x4) {
+                HStack(spacing: VFTP.rpx(42)) {
                     bottomCanvasTab(
                         target: .list,
                         icon: "text.alignleft",
-                        label: isChinese ? "清单" : "List"
+                        label: isChinese ? "内容" : "Content"
                     )
                     bottomCanvasTab(
                         target: .map,
@@ -1283,10 +1309,10 @@ import UIKit
             if model.coordinator.canSaveCloudDraft {
                 Button { focusedField = nil; model.review(intent: .saveCloudDraft) } label: {
                     Text("action.saveCloud", tableName: "ProjectCloudDraftReceipt")
-                        .cyText(.button, weight: .semibold)
+                        .cyText(.body, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text)
-                        .padding(.horizontal, CYDS.Space.x5)
-                        .padding(.vertical, CYDS.Space.x3)
+                        .padding(.horizontal, VFTP.rpx(40))
+                        .frame(minHeight: CYDS.Size.button)
                         .background(CYDS.Tone.raised, in: Capsule())
                 }
                 .buttonStyle(.plain)
@@ -1296,15 +1322,15 @@ import UIKit
             }
             if model.coordinator.canSubmitServerDraft {
                 Button { focusedField = nil; precheckThenReview(.submitServerDraft) } label: {
-                    HStack(spacing: CYDS.Space.x1) {
+                    HStack(spacing: VFTP.rpx(12)) {
                         Text("action.submitDraft", tableName: "ProjectCloudDraftReceipt")
                         Image(systemName: "arrow.right")
-                            .cyText(.caption, weight: .semibold)
+                            .cyText(.body, weight: .bold)
                     }
-                    .cyText(.button, weight: .semibold)
+                    .cyText(.body, weight: .bold)
                     .foregroundStyle(canPublish ? CYDS.Tone.onAccent : CYDS.Tone.disabledText)
-                    .padding(.horizontal, CYDS.Space.x5)
-                    .padding(.vertical, CYDS.Space.x3)
+                    .padding(.horizontal, VFTP.rpx(53))
+                    .frame(minHeight: CYDS.Size.button)
                     .background(canPublish ? CYDS.Tone.accent : CYDS.Tone.disabledFill, in: Capsule())
                 }
                 .buttonStyle(.plain)
@@ -1312,15 +1338,15 @@ import UIKit
                 .accessibilityIdentifier("projectEdit.submitServerDraft")
             } else {
                 Button { focusedField = nil; precheckThenReview(.ordinary) } label: {
-                    HStack(spacing: CYDS.Space.x1) {
+                    HStack(spacing: VFTP.rpx(12)) {
                         Text("projectEdit.review")
                         Image(systemName: "arrow.right")
-                            .cyText(.caption, weight: .semibold)
+                            .cyText(.body, weight: .bold)
                     }
-                    .cyText(.button, weight: .semibold)
+                    .cyText(.body, weight: .bold)
                     .foregroundStyle(canPublish ? CYDS.Tone.onAccent : CYDS.Tone.disabledText)
-                    .padding(.horizontal, CYDS.Space.x5)
-                    .padding(.vertical, CYDS.Space.x3)
+                    .padding(.horizontal, VFTP.rpx(53))
+                    .frame(minHeight: CYDS.Size.button)
                     .background(canPublish ? CYDS.Tone.accent : CYDS.Tone.disabledFill, in: Capsule())
                 }
                 .buttonStyle(.plain)
@@ -1328,9 +1354,9 @@ import UIKit
                 .accessibilityIdentifier("projectEdit.review")
             }
         }
-        .padding(.horizontal, CYDS.Space.pageX)
-        .padding(.top, CYDS.Space.x3)
-        .padding(.bottom, CYDS.Space.x3)
+        .padding(.horizontal, VFTP.rpx(53))
+        .padding(.top, CYDS.Space.x2)
+        .padding(.bottom, CYDS.Space.x1)
         .background(CYDS.Tone.bg)
     }
 
@@ -1448,10 +1474,11 @@ import UIKit
     private func chapterStructure(opening: ProjectEditStarterController.Lease?) -> some View {
         let removalCapture = chapterRemoval.capture()
         let chapters = model.draft.chapters
-        return VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+        // MP fabu .slopes-section: 「章节」 32rpx/800 section title, 27rpx down to the first card; chapter cards 20rpx apart.
+        return VStack(alignment: .leading, spacing: VFTP.rpx(27)) {
             HStack {
-                Text("projectEdit.structure")
-                    .cyText(.sectionTitle, weight: .bold)
+                Text("vfTP.fabu.chapters")
+                    .cyText(.cardTitle, weight: .heavy)
                     .foregroundStyle(CYDS.Tone.text)
                 Spacer()
                 if !chapters.isEmpty {
@@ -1464,69 +1491,70 @@ import UIKit
                 }
             }
             if chapters.isEmpty {
-                VStack(spacing: CYDS.Space.x3) {
+                // MP fabu .slopes-empty-card (Figma 4028:13880): centred 88rpx pin circle on the field grey, 16rpx to
+                // 「还没有章节」 (32rpx/700 primary), 32rpx to the primary starter button; card padding 36+24 / 28+24rpx,
+                // radius 40rpx.
+                VStack(spacing: 0) {
                     ZStack {
                         Circle()
                             .fill(CYDS.Tone.bg)
-                            .frame(width: 56, height: 56)
+                            .frame(width: VFTP.rpx(88), height: VFTP.rpx(88))
                         Image(systemName: "mappin")
-                            .cyText(.sectionTitle, weight: .semibold)
+                            .cyText(.sheetTitle, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text2)
                             .accessibilityHidden(true)
                     }
-                    Text(verbatim: isChinese ? "还没有章节" : "No chapters yet")
+                    .padding(.bottom, CYDS.Space.x2)
+                    Text("club.story.noChapters")
                         .cyText(.cardTitle, weight: .bold)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .accessibilityIdentifier("projectEdit.chapters.empty")
-                    Text(verbatim: isChinese ? "先写一章的故事，再往里放地点" : "Write a chapter story first, then place stops inside")
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .foregroundStyle(CYDS.Tone.text)
                         .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("projectEdit.chapters.empty")
                     Button {
                         createDefaultChapter(opening: opening)
                     } label: {
-                        HStack(spacing: CYDS.Space.x1) {
-                            Image(systemName: "plus")
-                                .cyText(.meta, weight: .semibold)
-                            Text("projectStarter.createChapter")
-                                .cyText(.button, weight: .semibold)
-                        }
-                        .foregroundStyle(CYDS.Tone.onAccent)
-                        .padding(.horizontal, CYDS.Space.x6)
-                        .padding(.vertical, CYDS.Space.x3)
-                        .background(CYDS.Tone.accent, in: Capsule())
+                        Text("projectStarter.createChapter")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cy(.primary))
                     .disabled(!model.fullEdit)
                     .accessibilityIdentifier("projectEdit.addChapter")
+                    .padding(.top, CYDS.Space.x4)
                     // cloud-1209 publish-pages: MP 录入地点 opens the place form (lease-checked) instead of saving an untitled material.
                     ProjectPlaceCaptureButton(model: model, identifier: "projectEdit.capturePlace")
                         .padding(.top, CYDS.Space.x2)
                 }
-                .padding(.horizontal, CYDS.Space.x4)
-                .padding(.vertical, CYDS.Space.x8)
+                .padding(.horizontal, VFTP.rpx(52))
+                .padding(.vertical, VFTP.rpx(60))
                 .frame(maxWidth: .infinity)
-                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous))
             } else {
-                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: VFTP.rpx(20)) {
                     ForEach(Array(chapters.enumerated()), id: \.element.id) { index, chapter in
                         chapterRowCard(index: index, chapter: chapter, chapters: chapters, removalCapture: removalCapture)
                     }
                 }
-                HStack(spacing: CYDS.Space.x2) {
+                // MP fabu .slopes-chapter-create-actions: the dashed white 「添加章节」 card (88rpx min, 32rpx vertical
+                // padding, radius 40rpx, 4rpx dashed `--cy-color-border-strong`, 28rpx/700, + 28rpx, gap 12rpx) and the
+                // grey .node-pill 序章 pill (88rpx, 24rpx/700) 24rpx to its right.
+                HStack(spacing: CYDS.Space.x3) {
                     Button {
                         createDefaultChapter(opening: opening)
                     } label: {
-                        HStack(spacing: CYDS.Space.x2) {
+                        HStack(spacing: VFTP.rpx(12)) {
                             Image(systemName: "plus")
-                                .cyText(.meta, weight: .semibold)
+                                .cyText(.body, weight: .semibold)
                             Text("projectStarter.createChapter")
-                                .cyText(.body, weight: .medium)
+                                .cyText(.body, weight: .bold)
                         }
                         .foregroundStyle(CYDS.Tone.text)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, CYDS.Space.x3)
-                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .padding(.vertical, CYDS.Space.x4)
+                        .frame(minHeight: CYDS.Size.button)
+                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous)
+                                .strokeBorder(CYDS.Tone.hairline, style: StrokeStyle(lineWidth: VFTP.rpx(4), dash: [VFTP.rpx(12), VFTP.rpx(8)]))
+                        )
                     }
                     .buttonStyle(.plain)
                     .disabled(!model.fullEdit)
@@ -1538,16 +1566,12 @@ import UIKit
                                 ProjectEditChapterView(model: model, chapterID: prologue.id)
                                     .cyCreatorAuthoringRoot()
                             } label: {
-                                HStack(spacing: CYDS.Space.x1) {
-                                    Image(systemName: "book.pages")
-                                        .cyText(.meta)
-                                    Text("fixr8.fabu.editPrologue")
-                                        .cyText(.body, weight: .medium)
-                                }
-                                .foregroundStyle(CYDS.Tone.text)
-                                .padding(.horizontal, CYDS.Space.x4)
-                                .padding(.vertical, CYDS.Space.x3)
-                                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                                Text("fixr8.fabu.editPrologue")
+                                    .cyText(.label, weight: .bold)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .padding(.horizontal, CYDS.Space.x3)
+                                    .frame(minHeight: CYDS.Size.button)
+                                    .background(CYDS.Tone.raised, in: Capsule())
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("projectEdit.editPrologue")
@@ -1559,16 +1583,12 @@ import UIKit
                                 chapter.blocks = []
                                 model.draft.chapters.insert(chapter, at: 0)
                             } label: {
-                                HStack(spacing: CYDS.Space.x1) {
-                                    Image(systemName: "book.pages")
-                                        .cyText(.meta)
-                                    Text("fixr8.fabu.addPrologue")
-                                        .cyText(.body, weight: .medium)
-                                }
-                                .foregroundStyle(CYDS.Tone.text)
-                                .padding(.horizontal, CYDS.Space.x4)
-                                .padding(.vertical, CYDS.Space.x3)
-                                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                                Text("fixr8.fabu.addPrologue")
+                                    .cyText(.label, weight: .bold)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .padding(.horizontal, CYDS.Space.x3)
+                                    .frame(minHeight: CYDS.Size.button)
+                                    .background(CYDS.Tone.raised, in: Capsule())
                             }
                             .buttonStyle(.plain)
                             .disabled(!model.fullEdit)
@@ -1631,29 +1651,33 @@ import UIKit
                             ProjectEditNodeView(model: model, chapterID: chapter.id, nodeID: node.id)
                                 .cyCreatorAuthoringRoot()
                         } label: {
+                            // MP fabu .slopes-node-loc: field-grey box, radius 16rpx, padding 16rpx / 20rpx, 28rpx/700
+                            // name with the 22rpx tertiary address 8rpx under it.
                             HStack(spacing: CYDS.Space.x2) {
                                 Image(systemName: "mappin.circle.fill")
-                                    .cyText(.caption)
+                                    .cyText(.body)
                                     .foregroundStyle(CYDS.Tone.text2)
-                                ProjectEditName(value: node.name, fallback: "projectEdit.untitledNode")
-                                    .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                    .lineLimit(1)
-                                Spacer(minLength: 0)
-                                if !node.address.isEmpty {
-                                    Text(verbatim: node.address)
-                                        .cyText(.caption)
-                                        .foregroundStyle(CYDS.Tone.text2)
+                                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                    ProjectEditName(value: node.name, fallback: "projectEdit.untitledNode")
+                                        .cyText(.body, weight: .bold)
+                                        .foregroundStyle(CYDS.Tone.text)
                                         .lineLimit(1)
+                                    if !node.address.isEmpty {
+                                        Text(verbatim: node.address)
+                                            .cyText(.caption)
+                                            .foregroundStyle(CYDS.Tone.text2)
+                                            .lineLimit(1)
+                                    }
                                 }
+                                Spacer(minLength: 0)
                                 Image(systemName: "chevron.right")
-                                    .cyText(.caption, weight: .semibold)
-                                    .foregroundStyle(CYDS.Tone.text3)
+                                    .cyText(.label, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text2)
                                     .accessibilityHidden(true)
                             }
-                            .padding(.horizontal, CYDS.Space.x3)
+                            .padding(.horizontal, VFTP.rpx(20))
                             .padding(.vertical, CYDS.Space.x2)
-                            .background(CYDS.Tone.bg, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                            .background(CYDS.Tone.bg, in: RoundedRectangle(cornerRadius: VFTP.rpx(16), style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
@@ -1664,26 +1688,29 @@ import UIKit
                 Button {
                     quickAddStop(chapterID: chapter.id)
                 } label: {
-                    HStack(spacing: CYDS.Space.x1) {
+                    // MP fabu .slopes-chapter-actions: primary sm cy-btn 「+ 创建节点」 (24rpx/700, 88rpx hit,
+                    // `--cy-comp-btn-radius` 24rpx).
+                    HStack(spacing: VFTP.rpx(12)) {
                         Image(systemName: "plus")
-                            .cyText(.caption, weight: .semibold)
-                        Text(verbatim: isChinese ? "添加站点" : "Add Stop")
-                            .cyText(.meta, weight: .medium)
+                            .cyText(.label, weight: .bold)
+                        Text("vfTP.fabu.createNode")
+                            .cyText(.label, weight: .bold)
                     }
-                    .foregroundStyle(CYDS.Tone.text)
-                    .padding(.horizontal, CYDS.Space.x3)
-                    .padding(.vertical, CYDS.Space.x2)
-                    .background(CYDS.Tone.bg, in: Capsule())
+                    .foregroundStyle(CYDS.Tone.onAccent)
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
+                    .background(CYDS.Tone.accent, in: RoundedRectangle(cornerRadius: VFTP.rpx(24), style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("projectEdit.chapter.quickAddNode." + chapter.id)
             }
         }
+        // MP fabu .slopes-chapter-block: white cy-card, radius `--cy-radius-xl` (40rpx), 32rpx content inset.
         .padding(CYDS.Space.x4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+            RoundedRectangle(cornerRadius: VFTP.rpx(40), style: .continuous)
                 .strokeBorder(isDropTarget ? CYDS.Tone.accent : Color.clear, lineWidth: isDropTarget ? 2 : 0)
         )
         if model.fullEdit {
@@ -1750,26 +1777,28 @@ import UIKit
         let nodeCount = chapter.nodes.count
         let nodeCountLabel: Text = Text("projectEdit.nodeCount") + Text(verbatim: ": \(nodeCount)")
         let blocked = model.coordinator.issues.contains { $0.id.contains(chapter.id) }
-        return VStack(alignment: .leading, spacing: 4) {
+        // MP fabu .slopes-chapter-hd / .slopes-chapter-name: 32rpx/800 primary name (line-height 1.25) with the
+        // 22rpx tertiary meta lines (.slopes-chapter-offer) under it.
+        return VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
                 Text("editor.chapter.ordinal \(ordinal)", tableName: OpsR3Text.table)
-                    .font(.footnote.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .cyText(.label, weight: .semibold, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text2)
                 if blocked {
                     Image(systemName: "exclamationmark.circle.fill")
-                        .font(.footnote)
+                        .cyText(.label)
                         .foregroundStyle(CYColor.dangerText)
                         .accessibilityLabel(OpsR3Text.text("editor.chapter.blocked"))
                 }
                 Spacer(minLength: CYSpacing.xs)
                 Text("projectEdit.nodeCountValue \(nodeCount)")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .cyText(.label, weight: .regular)
+                    .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityLabel(nodeCountLabel)
             }
             ProjectEditName(value: chapter.name, fallback: "projectEdit.untitledChapter")
-                .font(.headline)
-                .foregroundStyle(.primary)
+                .cyText(.cardTitle, weight: .heavy)
+                .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
             Group {
                 // The node count is in the line above; this line only adds what it does not say.
@@ -1779,31 +1808,48 @@ import UIKit
                     OpsR3Text.text("editor.chapter.empty")
                 }
             }
-            .font(.footnote)
-            .foregroundStyle(nodeCount == 0 && (chapter.blocks ?? []).isEmpty ? HierarchicalShapeStyle.tertiary : HierarchicalShapeStyle.secondary)
+            .cyText(.caption)
+            .foregroundStyle(nodeCount == 0 && (chapter.blocks ?? []).isEmpty ? CYDS.Tone.text3 : CYDS.Tone.text2)
             // C-F13 (MP fabu index.wxml:272-322): status in words, not only a red dot.
             let hasStory = chapter.hasRealStory || !(chapter.blocks ?? []).isEmpty
             let missingPlaces = chapter.nodes.filter { $0.longitude.isEmpty || $0.latitude.isEmpty }.count
             let gameplayCount = chapter.nodes.filter { ($0.templateID ?? 0) > 0 }.count
+            // MP fabu .slopes-chapter-tags: tags 16rpx apart, 24rpx above the card's lower part.
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: CYSpacing.md) { chapterStatus(hasStory: hasStory, missingPlaces: missingPlaces, gameplayCount: gameplayCount, nodeCount: nodeCount) }
-                VStack(alignment: .leading, spacing: 2) { chapterStatus(hasStory: hasStory, missingPlaces: missingPlaces, gameplayCount: gameplayCount, nodeCount: nodeCount) }
+                HStack(spacing: CYDS.Space.x2) { chapterStatus(hasStory: hasStory, missingPlaces: missingPlaces, gameplayCount: gameplayCount, nodeCount: nodeCount) }
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) { chapterStatus(hasStory: hasStory, missingPlaces: missingPlaces, gameplayCount: gameplayCount, nodeCount: nodeCount) }
             }
-            .font(.footnote)
+            .padding(.top, VFTP.rpx(16))
             .accessibilityElement(children: .combine)
         }
     }
+    /// MP fabu .slopes-tag: 24rpx label, 6rpx / 8rpx padding, radius `--cy-radius-sm` (16rpx) on the field grey;
+    /// 缺剧情 = danger (soft red, blocks publishing), 待选地点 = warning (soft amber), 剧情已写 = secondary text.
     @ViewBuilder private func chapterStatus(hasStory: Bool, missingPlaces: Int, gameplayCount: Int, nodeCount: Int) -> some View {
-        Label(LocalizedStringKey(hasStory ? "projectEdit.chip.storyDone" : "projectEdit.chip.storyMissing"), systemImage: hasStory ? "checkmark" : "text.badge.plus")
-            .foregroundStyle(hasStory ? CYColor.successText : CYColor.warningText)
+        chapterTag(fill: hasStory ? CYDS.Tone.bg : CYColor.dangerSoft) {
+            Label(LocalizedStringKey(hasStory ? "projectEdit.chip.storyDone" : "projectEdit.chip.storyMissing"), systemImage: hasStory ? "checkmark" : "exclamationmark.triangle")
+                .foregroundStyle(hasStory ? CYDS.Tone.text : CYColor.dangerText)
+        }
         if missingPlaces > 0 {
-            Label("projectEdit.chip.placesMissing \(missingPlaces)", systemImage: "mappin.slash")
-                .foregroundStyle(CYColor.dangerText)
+            chapterTag(fill: CYColor.warningSoft) {
+                Label("projectEdit.chip.placesMissing \(missingPlaces)", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(CYColor.warningText)
+            }
         }
         if nodeCount > 0 {
-            Label("projectEdit.chip.gameplay \(gameplayCount) \(nodeCount)", systemImage: "gamecontroller")
-                .foregroundStyle(.secondary)
+            chapterTag(fill: CYDS.Tone.bg) {
+                Label("projectEdit.chip.gameplay \(gameplayCount) \(nodeCount)", systemImage: "gamecontroller")
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
         }
+    }
+    private func chapterTag<Content: View>(fill: Color, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .labelStyle(VFTPFabuTagLabelStyle())
+            .cyText(.label, weight: .regular)
+            .padding(.vertical, VFTP.rpx(6))
+            .padding(.horizontal, CYDS.Space.x1)
+            .background(fill, in: RoundedRectangle(cornerRadius: VFTP.rpx(16), style: .continuous))
     }
     /// MP topic-detail-sheet.wxml order: 主题描述 → 主题类别 → 竖版封面 → 横版封面. The name is not edited here (MP: page 1).
     private var basicFields: some View {
@@ -2417,5 +2463,12 @@ extension ProjectEditModel {
             return ProjectEditPlaceTarget(chapterID: chapter.id, nodeID: nodeID)
         }
         return nil
+    }
+}
+
+/// MP fabu .slopes-tag: icon and words 6rpx apart (the tag's `gap`).
+private struct VFTPFabuTagLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: VFTP.rpx(6)) { configuration.icon; configuration.title }
     }
 }
