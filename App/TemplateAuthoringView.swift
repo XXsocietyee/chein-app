@@ -1514,7 +1514,6 @@ extension EnvironmentValues {
                 titleKey: "templateAuthor.r1209.gameplay",
                 actionKey: "club.channel.remove",
                 actionLabel: "vfTP.templateEditor.removeGameplay.a11y",
-                actionID: "templateAuthor.removeGameplay",
                 action: { if model.canEdit { model.draft.finishEnabled = false } }
             ) {
             TemplateGlassModuleCard {
@@ -2002,7 +2001,6 @@ private struct TemplateSectionTitle: View {
     var required: Bool = false
     var actionKey: LocalizedStringKey? = nil
     var actionLabel: LocalizedStringKey? = nil
-    var actionID: String? = nil
     var action: (() -> Void)? = nil
     var body: some View {
         HStack(spacing: CYDS.Space.x2) {
@@ -2030,7 +2028,7 @@ private struct TemplateSectionTitle: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(actionLabel ?? actionKey))
-                .accessibilityIdentifier(actionID ?? "templateAuthor.sectionAction")
+                .accessibilityIdentifier("templateAuthor.removeGameplay")  // the one section action (玩法 「移除」)
             }
         }
         .padding(.horizontal, VFTP.rpx(2))
@@ -2044,7 +2042,6 @@ private struct TemplateEditorSectionVF<Content: View>: View {
     var required: Bool
     var actionKey: LocalizedStringKey?
     var actionLabel: LocalizedStringKey?
-    var actionID: String?
     var action: (() -> Void)?
     let content: () -> Content
 
@@ -2053,7 +2050,6 @@ private struct TemplateEditorSectionVF<Content: View>: View {
         required: Bool = false,
         actionKey: LocalizedStringKey? = nil,
         actionLabel: LocalizedStringKey? = nil,
-        actionID: String? = nil,
         action: (() -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) {
@@ -2061,7 +2057,6 @@ private struct TemplateEditorSectionVF<Content: View>: View {
         self.required = required
         self.actionKey = actionKey
         self.actionLabel = actionLabel
-        self.actionID = actionID
         self.action = action
         self.content = content
     }
@@ -2073,7 +2068,6 @@ private struct TemplateEditorSectionVF<Content: View>: View {
                 required: required,
                 actionKey: actionKey,
                 actionLabel: actionLabel,
-                actionID: actionID,
                 action: action
             )
             content()

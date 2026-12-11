@@ -532,7 +532,7 @@ struct DiscoveryTemplateDetailView: View {
         let contentsCaption = parity.verificationMethodText ?? item.publisher
         let previewCount: Text? = parity.isTopicTemplate && !presentation.gallerySources.isEmpty
             ? Text("discovery.template.previewCount \(presentation.gallerySources.count)") : nil
-        TemplateXbBlock(titleKey, icon: MPAsset.FeatureIcon.explore, note: previewCount, noteIdentifier: "discovery.template.previewCount") {
+        TemplateXbBlock(titleKey, icon: MPAsset.FeatureIcon.explore, note: previewCount) {
             if presentation.gallerySources.count > 1 {
                 NativeMediaGalleryEntry(sources: presentation.gallerySources, scope: galleryScope,
                                         titleKey: "discovery.template.contents", reader: imageReader)
@@ -1748,16 +1748,14 @@ private struct TemplateXbBlock<Content: View>: View {
     private let icon: Image?
     private let bottom: CGFloat
     private let note: Text?
-    private let noteIdentifier: String?
     private let content: Content
 
     init(_ title: LocalizedStringKey?, icon: Image?, bottom: CGFloat = VFTP.rpx(88), note: Text? = nil,
-         noteIdentifier: String? = nil, @ViewBuilder content: () -> Content) {
+         @ViewBuilder content: () -> Content) {
         self.title = title
         self.icon = icon
         self.bottom = bottom
         self.note = note
-        self.noteIdentifier = noteIdentifier
         self.content = content()
     }
 
@@ -1779,7 +1777,7 @@ private struct TemplateXbBlock<Content: View>: View {
                         note
                             .cyText(.caption, weight: .medium)
                             .foregroundStyle(CYDS.Tone.text2)
-                            .accessibilityIdentifier(noteIdentifier ?? "")
+                            .accessibilityIdentifier("discovery.template.previewCount")  // the one note (「N 个预览」)
                     }
                 }
                 .padding(.bottom, VFTP.rpx(24))

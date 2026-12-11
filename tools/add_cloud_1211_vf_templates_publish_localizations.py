@@ -22,7 +22,7 @@ S = {
     "vfTP.templateEditor.removeGameplay.a11y": ("Remove the game module", "移除玩法模块", "VoiceOver label of the 「移除」 link beside the 玩法 section title in the template editor (MP pages/publish/temp/index.wxml:85 aria-label)"),
     "vfTP.templateEditor.participation.a11y": ("Choose how players join", "选择参与方式", "VoiceOver label of the 参与方式 field in the template editor (MP pages/publish/temp/index.wxml:110 aria-label)"),
     "vfTP.templateEditor.join.direct": ("Join directly", "直接参与", "参与方式 option: start without scanning or arriving (MP pages/publish/temp/r5-editor.js PARTICIPATION)"),
-    "vfTP.templateEditor.join.gps": ("Arrive at the spot", "定位到达", "参与方式 option: starts once the player reaches the stop (MP pages/publish/temp/r5-editor.js PARTICIPATION)"),
+    "vfTP.templateEditor.join.gps": ("Arrive on site", "定位到达", "参与方式 option: starts once the player reaches the stop (MP pages/publish/temp/r5-editor.js PARTICIPATION)"),
     "vfTP.templateEditor.saveAsMine": ("Save to my games first", "先保存为我的玩法", "Last row of the 模板信息 card in the template editor (MP pages/publish/temp/index.wxml:1387 .cg-sq-name)"),
 }
 
