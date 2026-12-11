@@ -538,10 +538,10 @@ struct SessionRootView: View {
     /// Native r2: the system tab bar (`TabView` + `Tab`, SF Symbols, system tint). No custom bar, pill or haptic.
     /// iOS 17 keeps the same five tabs through `.tabItem`. The UIKit identifier pass keeps `rootTabBar.tab.player.N`.
     /// 频道 has no tab of its own: it opens the existing square / channel browser (MP `pages/square/list`).
-    private var playerTabBarHost: CYPlayerTabBarHost<SessionSquareBrowserView> {
-        let avatar = URL(string: session.account?.avatar ?? "")
-        let name = session.account?.nickname ?? ""
-        return CYPlayerTabBarHost(selection: $selectedTab, avatarURL: avatar, avatarName: name) { close in
+    /// vf-home-search 12-11: the bar is the mini-program `components/tabBar` (`MPPlayerTabBar`); 频道 stays on the
+    /// 俱乐部 item's context menu.
+    private var playerTabBarHost: MPPlayerTabBarHost<SessionSquareBrowserView> {
+        MPPlayerTabBarHost(selection: $selectedTab) { close in
             SessionSquareBrowserView(session: session, onClose: close, onSignIn: { close(); requestSignIn() })
         }
     }
@@ -566,7 +566,7 @@ struct SessionRootView: View {
                 }
             }
         }
-                // G11 v2 (§6.9): the capsule tab bar floats over the system TabView, whose own bar is hidden.
+                // vf-home-search 12-11: the MP tab bar floats over the system TabView, whose own bar is hidden.
                 .modifier(playerTabBarHost)
                 // L1 P-002: no `.id(account)`; signing in keeps every tab's navigation and scroll state.
                 .environment(\.rootTabSwitch, RootTabSwitch { selectedTab = $0 })

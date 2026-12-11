@@ -44,17 +44,15 @@ class G8PagesHomeSearchParity(unittest.TestCase):
         view = read('App/HomeFeedView.swift')
         self.assertNotIn('Text("homeFeed.editorsPicksFootnote")', view)
 
-    # pages/index sec-feed: v3-disc search + chips sit above the 主题 / 活动 tabs, always shown.
-    def test_discovery_search_and_chips_precede_feed_tabs(self):
+    # pages/index sec-feed (12-08 redesign, vf-home-search 12-11): the 主题 / 活动 tabs head the feed directly; the
+    # wave-2 v3-disc local search and chip rail are gone from the mini-program, so the native feed drops them too.
+    def test_feed_tabs_head_the_stream_without_local_search(self):
         view = read('App/HomeFeedView.swift')
-        stream = view.split('@ViewBuilder private var streamSection: some View {', 1)[1]
-        search = stream.index('CYFormSearchRow(prompt: Text("homeFeed.localSearch.prompt")')
-        chips = stream.index('ForEach(HomeTopicChip.allCases')
-        picker = stream.index('Picker(selection: $kind)')
-        self.assertLess(search, chips)
-        self.assertLess(chips, picker)
-        self.assertNotIn('if kind == .topics, !model.pagination.items.isEmpty || !topicQuery.isEmpty {', stream)
-        self.assertEqual(self.zh('homeFeed.localSearch.prompt'), '搜索路线、地标或氛围')
+        stream = view.split('@ViewBuilder private var streamSection: some View {', 1)[1].split('private func homeFeedFooter', 1)[0]
+        self.assertIn('Picker(selection: $kind)', stream)
+        self.assertNotIn('homeFeed.localSearch.prompt', stream)
+        self.assertNotIn('HomeTopicChip.allCases', stream)
+        self.assertLess(stream.index('Picker(selection: $kind)'), stream.index('ForEach(model.pagination.items)'))
 
     # pages/index cy-empty 暂时没有主题 / 暂时没有活动: title only, no switch-tab action.
     def test_stream_empty_state_has_no_extra_action(self):
