@@ -194,7 +194,7 @@ import SwiftUI
 
     /// MP badge-row: art, name + description, and 颁发 for the owner.
     /// vf 12-11 (MP badges wxss:13-24): 24 rpx above and below, 24 rpx gaps; an 88 rpx art tile (radius 24 rpx,
-    /// `--cy-comp-field-idle-bg`, the MP star glyph when there is no art); name body 28 rpx title colour, description
+    /// `--cy-comp-field-idle-bg`; no art = the MC-30 crest); name body 28 rpx title colour, description
     /// caption 22 rpx text tertiary, two lines; 颁发 is a label 24 rpx 700 text link with an 88 rpx hit area. The
     /// hairline starts at the text column (88 rpx + 24 rpx).
     private func badgeRow(_ badge: ClubBadgeRecord, flow: ClubBadgeManagementFlow, divider: Bool) -> some View {
@@ -207,9 +207,9 @@ import SwiftUI
                         else { Color.clear }
                     }
                 } else {
-                    Image(systemName: "star")
-                        .cyText(.cardTitle)
-                        .foregroundStyle(CYDS.Tone.text)
+                    // HANDOFF-R1 MC-30: a club badge without uploaded art keeps the club crest family art (owner
+                    // decision; the MP draws a star glyph here), in the MP 88 rpx tile.
+                    ClubBadgeArt(name: shownName(badge) ?? "", seed: badge.badgeCode, category: .club, size: ClubMP.rpx(88))
                 }
             }
             .frame(width: ClubMP.rpx(88), height: ClubMP.rpx(88))

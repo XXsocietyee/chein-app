@@ -403,9 +403,11 @@ struct ClubOperationsWorkspaceView: View {
             // CLB-r9-create-03 (MP create wxml:6-8): 「n / 4」 at the bar's trailing end while a wizard step shows.
             if target == .create, let step = createStepBar.step, (1...4).contains(step) {
                 ToolbarItem(placement: .topBarTrailing) {
+                    // vf 12-11 (MP .cc-stepcount): 24 rpx in text-secondary.
                     Text(verbatim: "\(step) / 4")
+                        .cyText(.label)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(CYDS.Tone.text3)
                         .accessibilityLabel(Text(verbatim: ClubPlayerCopy.progressLabel(step, locale: locale)))
                         .accessibilityIdentifier("club.create.stepCount")
                 }
@@ -1807,9 +1809,11 @@ private struct ClubOperationsProfileForm: View {
             .cyText(.body)
             .foregroundStyle(editCopy ? CYDS.Tone.text2 : CYDS.Tone.text)
             .accessibilityLabel(Text(labelKey))
+            .accessibilityHint(editCopy && (key == "name" || key == "city") ? Text("club.host.requiredHint") : Text(verbatim: ""))
             .accessibilityIdentifier("club.ops.field." + key)
-        // CLB-r10-nat-create-05: one-line fields are system-labelled rows (label leading, field trailing); the MP `*`
-        // became the Section footer's required note (club.ops.requiredFooter / club.ops.nameRequired).
+        let editRequiredMark: Text = key == "name" || key == "city" ? Text(verbatim: "*").foregroundStyle(CYDS.Tone.danger) : Text(verbatim: "")
+        // CLB-r10-nat-create-05: one-line fields are system-labelled rows (label leading, field trailing). vf 12-11: the
+        // edit rows carry the MP red `*` again (VoiceOver hears 必填 as the hint); the flat create form keeps its footer note.
         return Group {
             if axis == .horizontal {
                 LabeledContent {
@@ -1817,7 +1821,7 @@ private struct ClubOperationsProfileForm: View {
                 } label: {
                     // vf 12-11 (MP .fl + .req): 32 rpx / 500 label, red `*` on 名称 / 城市.
                     if editCopy {
-                        (Text(labelKey) + (key == "name" || key == "city" ? Text(verbatim: "*").foregroundStyle(CYDS.Tone.danger) : Text(verbatim: "")))
+                        (Text(labelKey) + editRequiredMark)
                             .cyText(.cardTitle, weight: .medium)
                             .foregroundStyle(CYDS.Tone.text)
                             .accessibilityHidden(true)
