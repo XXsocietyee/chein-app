@@ -18,8 +18,13 @@ import SwiftUI
         let visible = loadedSession == reader.session ? topicFilter.filter(rows.filter { $0.direction == direction }, topic: \.topicID) : []
         Group {
             if loading || failed || !visible.isEmpty {
-                Section("cooperation.list.chapter.title") {
-                    if loading { Text("cooperation.list.chapter.loading").cyText(.label).foregroundStyle(CYColor.textSecondary) }
+                // vf 12-11: MP coop/list wxml:52-64 — 正在加载章节承接记录… inline state, the failure, then one `.inv` card per
+                // record, 12 pt apart (no section header). One Section, so the load task stays on one view.
+                Section {
+                    if loading {
+                        Text("cooperation.list.chapter.loading").cyText(.caption, weight: .medium).foregroundStyle(CYColor.textSecondary)
+                            .coopListInlineState()
+                    }
                     if failed {
                         CYSectionFailure {
                             Text("cooperation.list.chapter.failed")
@@ -30,9 +35,11 @@ import SwiftUI
                     ForEach(visible) { row in
                         if let topic = row.topicID, topic > 0, let topicDestination {
                             NavigationLink { topicDestination(topic) } label: { chapterRow(row) }
+                                .questifyHidesLinkIndicator()
                                 .accessibilityIdentifier("cooperation.list.chapter.open.\(row.id)")
+                                .coopListCardRow(gap: CoopInvMetric.cardGap)
                         } else {
-                            chapterRow(row)
+                            chapterRow(row).coopListCardRow(gap: CoopInvMetric.cardGap)
                         }
                     }
                 }
@@ -41,20 +48,24 @@ import SwiftUI
         .task(id: "\(reader.session?.accountID ?? 0):\(reader.session?.epoch ?? 0):\(refresh)") { await load() }
     }
     private func chapterRow(_ row: CoopChapterApplication) -> some View {
-                        // Mini `.inv` (chapter variant): status line, title, "chapter · merchant", secondary action label.
-                        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                            Text(LocalizedStringKey("cooperation.list.chapter.status." + row.status.rawValue)).cyText(.label).foregroundStyle(CYColor.textTertiary)
-                            Text(verbatim: row.topicName ?? "#" + String(row.topicID ?? 0)).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                            if let chapter = row.chapterName {
-                                Text(verbatim: row.leg == .owner && row.merchantName != nil ? chapter + " · " + (row.merchantName ?? "") : chapter).cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                            }
-                            // MP `.inv-acts` secondary label: 查看退出记录 / 查看承接 / 查看与补供给.
-                            Text(LocalizedStringKey("cooperation.list.chapter.action." + row.action.rawValue))
-                                .cyText(.label, weight: .semibold).foregroundStyle(CYColor.infoText)
-                                .frame(maxWidth: .infinity, alignment: .trailing)
-                            // MC7-30-3 / MC8-30-7: the whole row is the link when the host supplies the topic screen.
-                        }.padding(.vertical, CYSpacing.xs).accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("cooperation.list.chapter.\(row.id)")
+        // MP `.inv` (chapter variant): `.inv-top` status text, `.inv-title`, `.inv-sub` "chapter · merchant", then the
+        // `.inv-acts` secondary label (查看退出记录 / 查看承接 / 查看与补供给) right-aligned; gap 16.
+        VStack(alignment: .leading, spacing: CoopInvMetric.rowGap) {
+            Text(LocalizedStringKey("cooperation.list.chapter.status." + row.status.rawValue)).cyText(.caption, weight: .medium).foregroundStyle(CYColor.textTertiary)
+            VStack(alignment: .leading, spacing: CoopInvMetric.infoGap) {
+                Text(verbatim: row.topicName ?? "#" + String(row.topicID ?? 0)).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                if let chapter = row.chapterName {
+                    Text(verbatim: row.leg == .owner && row.merchantName != nil ? chapter + " · " + (row.merchantName ?? "") : chapter)
+                        .cyText(.caption, weight: .medium).foregroundStyle(CYColor.textTertiary)
+                }
+            }
+            // MC7-30-3 / MC8-30-7: the whole row is the link when the host supplies the topic screen.
+            CoopInvButtonLabel(title: LocalizedStringKey("cooperation.list.chapter.action." + row.action.rawValue))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("cooperation.list.chapter.\(row.id)")
     }
     private func load() async {
         rows = []; failed = false; loadedSession = nil
@@ -85,36 +96,55 @@ import SwiftUI
     var body: some View {
         Group {
             if failed || (loadedSession == reader.session && !rows.isEmpty) {
-                Section("cooperation.list.official.title") {
+                // vf 12-11: MP coop/list wxml:177-198 — one `.inv` card per official invite, 12 pt apart (no section header),
+                // the failure after the cards. One Section, so the load task stays on one view.
+                Section {
+                    ForEach(rows) { row in
+                        // MP `.inv` (official): badge + 来自 平台, cover box + title + deadline sub line, terms, acts.
+                        VStack(alignment: .leading, spacing: CoopInvMetric.rowGap) {
+                            HStack(alignment: .center, spacing: CoopInvMetric.actionGap) {
+                                CooperationStatus(key: "cooperation.list.official.stage." + row.stage.rawValue, symbol: row.actionable ? "clock" : "circle")
+                                    .fixedSize(horizontal: true, vertical: false)
+                                Spacer(minLength: 0)
+                                Text("cooperation.list.official.from").cyText(.caption, weight: .medium).foregroundStyle(CYColor.textTertiary)
+                            }
+                            HStack(alignment: .center, spacing: CoopInvMetric.mainGap) {
+                                CoopInvCover(url: nil)
+                                VStack(alignment: .leading, spacing: CoopInvMetric.infoGap) {
+                                    Text(verbatim: row.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                                    Text(verbatim: deadline(row.deadline)).cyText(.caption, weight: .medium).foregroundStyle(CYColor.textTertiary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            Text(verbatim: reward(row.reward)).cyText(.caption, weight: .medium).foregroundStyle(CYColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("cooperation.list.official.\(row.id)")
+                        .coopListCardRow(dim: !row.actionable, piece: row.actionable ? .top : .whole, gap: CoopInvMetric.cardGap)
+                        if row.actionable {
+                            // MP `.inv-acts--official` (wxml:191-194): 拒绝 (secondary) then 接受合作, the card's one solid action.
+                            // Each stays its own row (two links in one List row would share one tap).
+                            NavigationLink { CoopFlowHandleEditor(inviteID: row.id, action: .reject, currentStatus: 0) } label: { CoopInvButtonLabel(title: "cooperation.detail.reject") }
+                                .buttonStyle(.cyPressable)
+                                .questifyHidesLinkIndicator()
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .accessibilityIdentifier("cooperation.list.official.reject.\(row.id)")
+                                .coopListCardRow(piece: .middle)
+                            NavigationLink { CoopFlowRequestPreview(operation: .handle(inviteID: row.id, action: .accept, reason: "")) } label: { CoopInvButtonLabel(title: "cooperation.detail.accept", primary: true) }
+                                .buttonStyle(.cyPressable)
+                                .questifyHidesLinkIndicator()
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .accessibilityIdentifier("cooperation.list.official.accept.\(row.id)")
+                                .coopListCardRow(piece: .bottom, gap: CoopInvMetric.cardGap)
+                        }
+                    }
                     if failed {
                         CYSectionFailure {
                             Text("cooperation.list.official.failed").accessibilityIdentifier("cooperation.list.official.failed")
                         } actions: {
                             Button("cooperation.refresh") { refresh = UUID() }.accessibilityIdentifier("cooperation.list.official.retry")
-                        }
-                    }
-                    ForEach(rows) { row in
-                        // MP `.inv` (official): status badge + 来自 平台, title, deadline sub line, terms.
-                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                            Text(LocalizedStringKey("cooperation.list.official.stage." + row.stage.rawValue)).cyText(.meta, weight: .semibold).foregroundStyle(row.actionable ? CYColor.warningText : CYColor.textSecondary)
-                            Text("cooperation.list.official.from").cyText(.bodyCompact).foregroundStyle(CYColor.textTertiary)
-                            Text(verbatim: row.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                            Text(verbatim: deadline(row.deadline)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                            Text(verbatim: reward(row.reward)).cyText(.label).foregroundStyle(CYColor.textSecondary)
-                        }.padding(.vertical, CYSpacing.xxs)
-                            .opacity(row.actionable ? 1 : 0.6)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("cooperation.list.official.\(row.id)")
-                        if row.actionable {
-                            // MP `.inv-acts--official` (wxml:166-169): 拒绝 (secondary) then 接受合作, the card's one solid action.
-                            NavigationLink { CoopFlowHandleEditor(inviteID: row.id, action: .reject, currentStatus: 0) } label: { Text("cooperation.detail.reject") }
-                                .buttonStyle(.cy(.secondary))
-                                .listRowBackground(Color.clear)
-                                .accessibilityIdentifier("cooperation.list.official.reject.\(row.id)")
-                            NavigationLink { CoopFlowRequestPreview(operation: .handle(inviteID: row.id, action: .accept, reason: "")) } label: { Text("cooperation.detail.accept") }
-                                .buttonStyle(.cy(.primary))
-                                .listRowBackground(Color.clear)
-                                .accessibilityIdentifier("cooperation.list.official.accept.\(row.id)")
                         }
                     }
                 }
@@ -150,48 +180,57 @@ import SwiftUI
 /// Source list card summary lines: party direction, terms, viewer party, deposit due and an incomplete-decision notice.
 struct CooperationInviteCardDetails: View {
     let view: CooperationInvitePresentation
+    /// vf 12-11: false when the card draws the MP `.inv-main` (title, type · countdown) itself; then this view starts
+    /// at the viewer party and `.inv-terms`.
+    var showsHeadline = true
     var body: some View {
         let invite = view.invite
-        // Mini `.inv-main` / `.inv-terms` / `.deposit-due`: title, sub line, terms, then the owed strip.
-        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            if let name = invite.topicName { Text(verbatim: name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }
-            CooperationInvitePartyText(view: view).cyText(.meta).foregroundStyle(CYColor.textTertiary)
-            // MC8-30-8: MP `.inv-sub` countdown (pending invites only).
-            if let countdown = CoopInviteCountdown.value(status: invite.status, expire: invite.expireTime) {
-                CoopInviteCountdownText(value: countdown).cyText(.meta)
-                    .foregroundStyle(countdown == .expired ? CYColor.warningText : CYColor.textTertiary)
+        // Mini `.inv-terms` / `.inv-contact` / `.deposit-due` / `.inv-msg`: 12 pt label lines, gap 16 like the card rows.
+        VStack(alignment: .leading, spacing: showsHeadline ? CYSpacing.sm : CoopInvMetric.rowGap) {
+            if showsHeadline {
+                if let name = invite.topicName { Text(verbatim: name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }
+                CooperationInvitePartyText(view: view).cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                // MC8-30-8: MP `.inv-sub` countdown (pending invites only).
+                if let countdown = CoopInviteCountdown.value(status: invite.status, expire: invite.expireTime) {
+                    CoopInviteCountdownText(value: countdown).cyText(.meta)
+                        .foregroundStyle(countdown == .expired ? CYColor.warningText : CYColor.textTertiary)
+                }
             }
             if let party = invite.viewerPartyName {
-                Text(verbatim: party).cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                    .accessibilityLabel(Text(LocalizedStringKey(view.direction == .received ? "cooperation.detail.receivingClub" : "cooperation.detail.sendingClub")) + Text(verbatim: " " + party))
+                // MP `.inv-sub` 接收俱乐部：X / 发起俱乐部：X.
+                Group {
+                    if view.direction == .received { Text("vfo.coop.list.viewerParty.received \(party)") }
+                    else { Text("vfo.coop.list.viewerParty.sent \(party)") }
+                }
+                .cyText(.caption, weight: .medium).foregroundStyle(CYColor.textTertiary)
             }
-            CooperationInviteTermsText(terms: view.terms).cyText(.label).foregroundStyle(CYColor.textSecondary)
+            CooperationInviteTermsText(terms: view.terms).cyText(.caption, weight: .medium).foregroundStyle(CYColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             // MC7-30-4 (part): MP `.inv-terms` 核销据点 · {name} line.
             if let station = invite.supplyStationName {
-                Text("merchantCoop.list.supplyStation \(station)").cyText(.label).foregroundStyle(CYColor.textSecondary)
+                Text("merchantCoop.list.supplyStation \(station)").cyText(.caption, weight: .medium).foregroundStyle(CYColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             // MC7-30-5: MP `.inv-contact` (leaderName · phone) once the contact is released; 复制 is the row's context menu.
             if case .visible(let contact) = view.contact {
-                Text(verbatim: contact).cyText(.label).foregroundStyle(CYColor.textSecondary).monospacedDigit()
+                Text(verbatim: contact).cyText(.caption).foregroundStyle(CYColor.textSecondary).monospacedDigit()
+                    .frame(minHeight: CYSpacing.minTouchTarget)
             }
             if case .owed = view.deposit {
-                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-                    Image(systemName: "exclamationmark.circle.fill").foregroundStyle(CYColor.warningText).accessibilityHidden(true)
-                    CooperationInviteDepositText(deposit: view.deposit).cyText(.label).foregroundStyle(CYColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(CYSpacing.md).frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).fill(CYColor.warningSoft))
+                // MP `.deposit-due`: danger text on the danger soft strip, radius `--cy-radius-sm`.
+                CYMiniDueStrip { CooperationInviteDepositText(deposit: view.deposit).fixedSize(horizontal: false, vertical: true) }
             }
             // MC8-30-8: MP `.inv-msg` — the invite message under the terms.
             if let message = invite.message?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty {
-                Text(verbatim: message).cyText(.meta).foregroundStyle(CYColor.textSecondary).lineLimit(3)
+                Text(verbatim: message).cyText(.caption).foregroundStyle(CYColor.textSecondary).lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // MC8-30-6: the hint stays as the MP `.inv-terms` line; 再邀别人 is the row under the card when the host can open 找商家.
-            if view.direction == .sent && invite.status == 2 { Text("cooperation.list.sent.declinedHint").cyText(.meta).foregroundStyle(CYColor.textTertiary) }
+            if view.direction == .sent && invite.status == 2 {
+                Text("cooperation.list.sent.declinedHint").cyText(.caption, weight: .medium).foregroundStyle(CYColor.textSecondary)
+            }
             if invite.status == 0 && view.direction == .received && !invite.legacyReadonly && !view.decisionReady {
-                Label("cooperation.list.incomplete", systemImage: "exclamationmark.triangle").cyText(.meta).foregroundStyle(CYColor.warningText)
+                Label("cooperation.list.incomplete", systemImage: "exclamationmark.triangle").cyText(.caption, weight: .medium).foregroundStyle(CYColor.warningText)
             }
         }
     }

@@ -60,6 +60,8 @@ import SwiftUI
             }
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
+            // vf 12-11 `.agr-page`: padding-bottom --cy-space-7 (40 pt) = the scroll's 24 pt group gap + 16.
+            .padding(.bottom, CYDS.Space.x4)
         }
         .cyLiquidCanvas()
         .navigationTitle(Text(LocalizedStringKey(type.titleKey)))

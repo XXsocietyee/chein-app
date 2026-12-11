@@ -78,6 +78,10 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("clubTab.topTabs")
             .accessibilityLabel(Text("club.title"))
+            // vf 12-11 (MP talent/list .top-tabs + cy-tabs border-bottom): one full-width rule under the tab row,
+            // then 8 pt (`--cy-space-2`) before the tab body.
+            Divider()
+                .padding(.bottom, CYDS.Space.x2)
         }
         if topTab == .feed, let community {
             // 帖文: the existing community feed (like / comment / repost / share / follow). Not rebuilt.
@@ -86,6 +90,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 // one's own posts lives on 我的帖文 / 帖文详情 (A4-02).
                 MPPassExploreCard()
                     .padding(.horizontal, CYSpacing.pageHorizontal)
+                    .padding(.top, CYDS.Space.x2)
                     .padding(.bottom, CYSpacing.sm)
                 ClubCommunityFeedView(context: community, identity: reader.clubIdentity, onSignIn: onSignIn)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -99,7 +104,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             let page = loaded.page
             let nearby = locality.nearby(home.nearby, in: discoveryScope)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     if let adoptedTitle = adoptedAIPlanTitle, !discoveryScope.isMerchantViewer {
                         CYGroupedSectionCard {
                             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
@@ -137,9 +142,12 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                     // list is empty (the empty state owns 创建俱乐部). Merchants never see it.
                     let playerListEmpty = !discoveryScope.isMerchantViewer && ClubTabPresentation.isEmpty(home, nearby: nearby, merchant: false)
                     if !discoveryScope.isMerchantViewer, let operations = management?.operations, !playerListEmpty {
-                        CYGroupedSectionCard {
+                        // vf 12-11 (MP talent/list .club-create): a plain row on the page, no card — 18 pt bold
+                        // 创建你自己的俱乐部 and a small secondary 创建俱乐部 on the right. 16 pt above it; 4 pt + the
+                        // section's 24 pt (`--cy-space-5`) before the first club card.
+                        Group {
                             let prompt = Text("club.tab.createPrompt")
-                                .cyText(.cardTitle)
+                                .cyText(.sectionTitle, weight: .bold)
                                 .foregroundStyle(CYDS.Tone.text)
                                 .fixedSize(horizontal: false, vertical: true)
                             // pages/talent/list/index.js onClubApply: a player who is not a leader opens club/apply.
@@ -152,13 +160,17 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                                     ClubOperationsEntryButton(target: .create, identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management?.governance)
                                 }
                             }
-                            .buttonStyle(.cy(.primary, fullWidth: typeSize.isAccessibilitySize))
+                            // MP .club-create-btn is an outlined, unfilled pill: the secondary kind, not the page's primary.
+                            .buttonStyle(.cy(.secondary, fullWidth: typeSize.isAccessibilitySize))
                             if typeSize.isAccessibilitySize {
                                 VStack(alignment: .leading, spacing: CYDS.Space.x3) { prompt; create }
                             } else {
                                 HStack(spacing: CYDS.Space.x3) { prompt; Spacer(minLength: CYDS.Space.x2); create.fixedSize().layoutPriority(1) }
                             }
                         }
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, CYDS.Space.x4)
+                        .padding(.bottom, CYDS.Space.x4)
                     }
                     // Core page model facts: shown only when the server sent `leaderStatus`; counts it omitted stay an em dash.
                     if let page, !discoveryScope.isMerchantViewer, page.leader != .hidden {
@@ -171,7 +183,10 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                         localityStatus
                         merchantNearbySection(nearby, page: page)
                     } else if ClubTabPresentation.isEmpty(home, nearby: nearby, merchant: false) {
-                        CYGroupedSectionCard { playerEmpty }
+                        // vf 12-11 (MP cy-empty, no kind): centred title + CTA straight on the page, no card.
+                        playerEmpty
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .padding(.top, CYDS.Space.x4)
                     } else {
                         // MP UI-19 continuous club card stream: my created → my joined → nearby (no section header split).
                         clubRows(home.owned, identifier: "club.home.owned", section: .owned, page: page)
@@ -185,13 +200,13 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 .padding(.top, CYDS.Space.x2)
             }
             .scrollIndicators(.hidden)
-            .socialLiquidCanvas()
+            .clubHomeFlatCanvas()
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: locality.phase(in: discoveryScope))
         }
         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         }
         }
-        .socialLiquidCanvas()
+        .clubHomeFlatCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: topTab)
         .navigationDestination(item: $openedClubID) { id in
             ClubDetailView(id: id, reader: reader, onSignIn: onSignIn, actionCoordinator: actionCoordinator, management:management, community:community, publicRoster:publicRoster)
@@ -218,22 +233,24 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         .cyTransparentEdgeNav()
         .toolbar {
             // MP pages/talent/list/index.wxml:14-17: top-bar IM unread inbox entry with red count badge when imUnread > 0.
+            // vf 12-11 (MP P-13 .nav-left / .im-dot): the bell sits top-left; the 15 pt badge hangs off the bell's
+            // top-left corner in white bold caption.
             if let destination = resolvedInboxDestination {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarLeading) {
                     NavigationLink {
                         destination.cyPushedChrome()
                     } label: {
-                        ZStack(alignment: .topTrailing) {
+                        ZStack(alignment: .topLeading) {
                             Image(systemName: "bell")
                             if imUnreadCount > 0 {
                                 Text(verbatim: imUnreadCount > 99 ? "99+" : "\(imUnreadCount)")
-                                    .cyText(.caption, weight: .semibold)
+                                    .cyText(.caption, weight: .bold)
                                     .monospacedDigit()
                                     .foregroundStyle(Color.white)
                                     .padding(.horizontal, CYDS.Space.x1)
-                                    .frame(minWidth: 16, minHeight: 16)
+                                    .frame(minWidth: Self.mpIMDot, minHeight: Self.mpIMDot)
                                     .background(CYDS.Tone.danger, in: Capsule())
-                                    .offset(x: 8, y: -6)
+                                    .offset(x: -7, y: -7)
                                     .accessibilityIdentifier("club.im.unreadBadge")
                             }
                         }
@@ -250,7 +267,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                         CYHaptics.selection.play()
                         showingAIDesignSheet = true
                     } label: {
-                        Label("AI 策划", systemImage: "sparkles")
+                        Label("club.settings.aiDesign", systemImage: "sparkles")
                     }
                     .accessibilityIdentifier("club.openAIDesign")
                 }
@@ -317,13 +334,22 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             }
         }
     }
+    /// vf 12-11 MP literals with no CYDS token (rpx / 2 on the 375 pt design width).
+    /// `style/photo-card.wxss` `.photo-card`: 428rpx min height, 44rpx radius, 28rpx × 24rpx padding.
+    private static var mpCardHeight: CGFloat { 214 }
+    private static var mpCardRadius: CGFloat { 22 }
+    private static var mpCardPadV: CGFloat { 14 }
+    private static var mpCardPadH: CGFloat { 12 }
+    /// talent/list `.im-dot`: 30rpx.
+    private static var mpIMDot: CGFloat { 15 }
     private var aiCreateShown: Binding<Bool> {
         Binding(get: { aiCreateVisit != nil }, set: { shown in if !shown { aiCreateVisit = nil } })
     }
     private var playerEmpty: some View {
         let keys = ClubTabPresentation.emptyKeys(merchant: false)
+        // vf 12-11 (MP talent/list wxml:88 cy-empty without kind): no illustration and no sub line, just the title.
         return ContentUnavailableView {
-            Label { Text(LocalizedStringKey(keys.title)).accessibilityIdentifier("clubTab.empty") } icon: { Image(systemName: "person.3") }
+            Text(LocalizedStringKey(keys.title)).accessibilityIdentifier("clubTab.empty")
         } actions: {
             // MP talent/list wxml:88: an empty player list is 还没有俱乐部 with the 创建俱乐部 button, not a second banner.
             if keys.offersCreate, let operations = management?.operations {
@@ -368,14 +394,12 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 .accessibilityIdentifier("club.home.locality.ready")
         }
         if rows.isEmpty {
-            CYGroupedSectionCard {
-                ContentUnavailableView {
-                    Label {
-                        Text(LocalizedStringKey(locality.phase(in: discoveryScope) == .ready ? "club.tab.empty.merchant" : "club.emptyNearby"))
-                            .accessibilityIdentifier("club.home.nearby.empty")
-                    } icon: { Image(systemName: "mappin.and.ellipse") }
-                }
+            // vf 12-11 (MP cy-empty 本城还没有俱乐部, no kind): title only, straight on the page.
+            ContentUnavailableView {
+                Text(LocalizedStringKey(locality.phase(in: discoveryScope) == .ready ? "club.tab.empty.merchant" : "club.emptyNearby"))
+                    .accessibilityIdentifier("club.home.nearby.empty")
             }
+            .padding(.horizontal, CYDS.Space.pageX)
         }
         clubRows(rows, identifier: "club.home.nearby", section: .nearby, page: page)
     }
@@ -467,24 +491,34 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             .cyPageArrival("club-list", index: arrivalBase + offset)
         }
     }
-    /// MP `mp-23-club-list` 1:1 full-bleed 16:10 progressive-blur club cover card (`height: 210`,
-    /// `CYDS.Radius.card`, `0.5pt` specular hairline rim): top-right dark glass city badge,
-    /// bottom-left bold title + member/recent-group count + compact dark glass tag pills + trailing chevron.
+    /// vf 12-11 — MP `components/cy/club-card` on `style/photo-card.wxss`: 214 pt cover card, 22 pt radius, no rim;
+    /// the club-card four-stop black scrim (.24 / .14 / .70 / .94) over the progressive blur; top row = 已加入 glass
+    /// tag left + plain pin · city right; bottom = 18 pt bold name, members · recent-outings line, wrapping glass tags
+    /// (我创建的 first, 免费加入 / 需审核加入, 成员优先报名) and a small trailing chevron.
     private func clubPhotoCard(_ club: ClubRecord, action: CYClubCardAction,
                                section: ClubTabPresentation.Section, page: ClubTabPageModel?) -> some View {
-        let coverURL = QuestifyCardArtwork.safeURL(club.cover) ?? QuestifyCardArtwork.safeURL(club.logo)
+        // MP club-card: `club.coverUrl`, else the default cover (no logo fallback).
+        let coverURL = QuestifyCardArtwork.safeURL(club.cover)
         let topicCount: ClubTabPageModel.Count? = section == .nearby ? nil
             : page?.rows.first(where: { $0.id == club.id && $0.section == section })?.topicCount
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Self.mpCardRadius, style: .continuous)
         return Color.clear
             .frame(maxWidth: .infinity)
-            .frame(minHeight: 210, maxHeight: typeSize.isAccessibilitySize ? nil : 210)
+            .frame(minHeight: Self.mpCardHeight, maxHeight: typeSize.isAccessibilitySize ? nil : Self.mpCardHeight)
             .overlay {
                 ZStack {
                     clubCoverArtwork(url: coverURL)
-                    CYProgressiveCardBlur(start: 0.36) {
+                    CYProgressiveCardBlur(start: 0.36, darkScrim: true) {
                         clubCoverArtwork(url: coverURL)
                     }
+                    LinearGradient(stops: [
+                        .init(color: Color.black.opacity(0.24), location: 0),
+                        .init(color: Color.black.opacity(0.14), location: 0.32),
+                        .init(color: Color.black.opacity(0.70), location: 0.60),
+                        .init(color: Color.black.opacity(0.94), location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
             }
             .clipped()
@@ -492,10 +526,10 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             clubCardTopBar(club, action: action, section: section)
         }
         .overlay(alignment: .bottomLeading) {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 ClubName(value: club.name)
-                    .cyText(.sectionTitle)
-                    .foregroundStyle(CYDS.Tone.text)
+                    .cyText(.sectionTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.onMedia)
                     .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     .multilineTextAlignment(.leading)
                 if let data = clubDataLine(club, topicCount: topicCount) {
@@ -504,27 +538,26 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                             .cyText(.caption)
                             .accessibilityHidden(true)
                         data
-                            .cyText(.meta)
+                            .cyText(.caption)
                             .monospacedDigit()
                     }
-                    .foregroundStyle(CYDS.Tone.text.opacity(0.86))
+                    .foregroundStyle(CYDS.Tone.onMedia.opacity(0.84))
                 }
-                HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                HStack(alignment: .bottom, spacing: CYDS.Space.x2) {
                     clubTagPillRow(club, section: section)
                     Spacer(minLength: CYDS.Space.x2)
                     Image(systemName: "chevron.right")
                         .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text.opacity(0.82))
+                        .foregroundStyle(CYDS.Tone.onMedia)
                         .accessibilityHidden(true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(CYDS.Space.x4)
+            .padding(.horizontal, Self.mpCardPadH)
+            .padding(.vertical, Self.mpCardPadV)
         }
+        .background(CYDS.Tone.raised, in: shape)
         .clipShape(shape)
-        .overlay {
-            shape.strokeBorder(CYDS.Tone.text.opacity(0.10), lineWidth: CYDS.Size.hairline)
-        }
         .contentShape(shape)
         .cyPressTracking()
     }
@@ -545,22 +578,34 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         }
     }
 
+    /// MP `.cc__tag`: 3 × 7 pt padding, 12 pt radius (`--cy-radius-md`), white 12% glass, white 82% caption.
+    private func clubGlassTag(_ label: Text) -> some View {
+        label
+            .cyText(.caption)
+            .foregroundStyle(CYDS.Tone.onMedia2)
+            .lineLimit(1)
+            .padding(.horizontal, CYDS.Space.x2 - 1)
+            .padding(.vertical, CYDS.Space.x1 - 1)
+            .background(CYDS.Tone.onMedia.opacity(0.12), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+    }
+
     @ViewBuilder
     private func clubTagPillRow(_ club: ClubRecord, section: ClubTabPresentation.Section) -> some View {
         let pills = clubTagPillLabels(club, section: section)
         if !pills.isEmpty {
-            HStack(spacing: CYDS.Space.x2) {
-                ForEach(pills, id: \.self) { label in
-                    Text(verbatim: label)
-                        .cyText(.caption, weight: .medium)
-                        .foregroundStyle(CYDS.Tone.text.opacity(0.92))
-                        .lineLimit(1)
-                        .padding(.horizontal, CYDS.Space.x2 + 2)
-                        .padding(.vertical, CYDS.Space.x1)
-                        .background(Capsule().fill(CYDS.Tone.bg.opacity(0.52)))
-                        .overlay {
-                            Capsule().strokeBorder(CYDS.Tone.text.opacity(0.14), lineWidth: CYDS.Size.hairline)
-                        }
+            // MP `.cc__tags` wraps (flex-wrap, 6 pt gap); the system flow is the one-line row that falls back to a
+            // second row of the leftover tags.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CYDS.Space.x1 + 2) {
+                    ForEach(pills, id: \.self) { label in clubGlassTag(Text(verbatim: label)) }
+                }
+                VStack(alignment: .leading, spacing: CYDS.Space.x1 + 2) {
+                    HStack(spacing: CYDS.Space.x1 + 2) {
+                        ForEach(Array(pills.prefix(2)), id: \.self) { label in clubGlassTag(Text(verbatim: label)) }
+                    }
+                    HStack(spacing: CYDS.Space.x1 + 2) {
+                        ForEach(Array(pills.dropFirst(2)), id: \.self) { label in clubGlassTag(Text(verbatim: label)) }
+                    }
                 }
             }
             .accessibilityElement(children: .combine)
@@ -571,62 +616,47 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     private func clubTagPillLabels(_ club: ClubRecord, section: ClubTabPresentation.Section) -> [String] {
         let tags = ClubTabPresentation.tags(club, in: section)
         var labels = tags.labels
+        // MP club-card: 我创建的 leads an owner's tags; others not yet in get 需审核加入 / 免费加入.
+        if ClubTabPresentation.isOwner(club, in: section) {
+            labels.insert(String(localized: LocalizedStringResource("vfo.club.card.ownedTag", defaultValue: "Created by me", locale: locale,
+                                 comment: "Club list photo card tag on a club the viewer created (MP cy-club-card)")), at: 0)
+        }
         if tags.freeToJoin {
-            labels.append(String(localized: LocalizedStringResource("club.tab.freeToJoin", locale: locale)))
+            labels.append(club.needsApproval
+                ? String(localized: LocalizedStringResource("club.detail.joinPolicy.review", locale: locale))
+                : String(localized: LocalizedStringResource("club.tab.freeToJoin", locale: locale)))
         }
         if club.prioritySignupEnabled == true {
             labels.append(String(localized: LocalizedStringResource("club.tab.prioritySignup", locale: locale)))
         }
-        return Array(labels.prefix(4))
+        var seen = Set<String>()
+        return Array(labels.filter { seen.insert($0).inserted }.prefix(4))
     }
 
     private func clubCardTopBar(_ club: ClubRecord, action: CYClubCardAction,
                                 section: ClubTabPresentation.Section) -> some View {
         HStack(alignment: .center, spacing: CYDS.Space.x2) {
-            if section == .owned {
-                Text("club.role.creator")
-                    .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.onMedia)
-                    .padding(.horizontal, CYDS.Space.x2 + 2)
-                    .padding(.vertical, CYDS.Space.x1)
-                    .background(Capsule().fill(Color.black.opacity(0.45)))
-                    .cyGlass(in: Capsule())
-                    .overlay {
-                        Capsule().strokeBorder(CYDS.Tone.onMedia.opacity(0.14), lineWidth: CYDS.Size.hairline)
-                    }
-            } else if action == .joined || section == .joined {
-                Text("club.membership.joined")
-                    .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.onMedia)
-                    .padding(.horizontal, CYDS.Space.x2 + 2)
-                    .padding(.vertical, CYDS.Space.x1)
-                    .background(Capsule().fill(Color.black.opacity(0.45)))
-                    .cyGlass(in: Capsule())
-                    .overlay {
-                        Capsule().strokeBorder(CYDS.Tone.onMedia.opacity(0.14), lineWidth: CYDS.Size.hairline)
-                    }
+            // MP `.photo-card__top`: only 已加入 (as a `.cc__tag`) on the left; 我创建的 is the first bottom tag.
+            if action == .joined || section == .joined {
+                clubGlassTag(Text("club.membership.joined"))
             }
             Spacer(minLength: CYDS.Space.x2)
             if let place = clubPlace(club) {
+                // MP `.cc__city`: plain pin + city, label size, white 90%, no capsule.
                 HStack(spacing: CYDS.Space.x1) {
                     Image(systemName: "mappin")
                         .cyText(.caption)
                         .accessibilityHidden(true)
                     Text(verbatim: place)
-                        .cyText(.caption, weight: .medium)
+                        .cyText(.label)
                         .lineLimit(1)
                 }
-                .foregroundStyle(CYDS.Tone.onMedia)
-                .padding(.horizontal, CYDS.Space.x2 + 2)
-                .padding(.vertical, CYDS.Space.x1 + 1)
-                .background(Capsule().fill(Color.black.opacity(0.45)))
-                .cyGlass(in: Capsule())
-                .overlay {
-                    Capsule().strokeBorder(CYDS.Tone.onMedia.opacity(0.14), lineWidth: CYDS.Size.hairline)
-                }
+                .foregroundStyle(CYDS.Tone.onMedia.opacity(0.9))
             }
         }
-        .padding(CYDS.Space.x3)
+        .frame(minHeight: CYDS.Space.x6 + CYDS.Space.x1)
+        .padding(.horizontal, Self.mpCardPadH)
+        .padding(.top, Self.mpCardPadV)
     }
     /// Join / Apply for nearby clubs runs the inline join; a "your clubs" row's pill opens the detail, as the card did.
     @ViewBuilder private func clubRowTrailing(_ club: ClubRecord, action: CYClubCardAction, morph: CYMorphState,
@@ -954,7 +984,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             .accessibilityIdentifier("club.ai.generate")
 
             if isGenerating {
-                Button("取消") {
+                Button("common.cancel") {
                     generationTask?.cancel()
                     isGenerating = false
                 }
@@ -1125,5 +1155,14 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         CYMotion.animate(.snappy, reduceMotion: reduceMotion) {
             copiedPromo = true
         }
+    }
+}
+
+private extension View {
+    /// vf 12-11 (MP talent/list `page` / `.talent-v2` background): one flat page colour, no ambient glow. List and
+    /// scroll backgrounds are cleared so the page colour shows through.
+    func clubHomeFlatCanvas() -> some View {
+        scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg.ignoresSafeArea())
     }
 }

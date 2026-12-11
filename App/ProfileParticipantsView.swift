@@ -79,36 +79,45 @@ struct ProfileParticipantsView: View {
                     .listRowBackground(CYDS.Tone.card)
                 }
                 // MP pages/address `.dz_li`: one row per participant — name + phone, then 编辑 and the × delete.
-                // Liquid Dark: one big dark card, rows separated by spacing (no hairlines).
+                // vf 12-11: no card — rows sit on the page (--cy-page-x), name and phone on one line (body, 700,
+                // --cy-text-body, 16 pt apart), a 1rpx --cy-border-line under each row.
                 Section {
                     ForEach(page.cards) { card in
-                        let rowLabel = VStack(alignment: .leading, spacing: 2) {
-                            if card.fullName.isEmpty { Text("profile.participants.unnamed").cyText(.bodyMedium).foregroundStyle(CYDS.Tone.text) }
-                            else { Text(verbatim: card.fullName).cyText(.bodyMedium).foregroundStyle(CYDS.Tone.text) }
+                        let rowLabel = HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x4) {
+                            if card.fullName.isEmpty { Text("profile.participants.unnamed").cyText(.bodyCompact, weight: .bold).foregroundStyle(CYDS.Tone.text2) }
+                            else { Text(verbatim: card.fullName).cyText(.bodyCompact, weight: .bold).foregroundStyle(CYDS.Tone.text2) }
                             // Blank phone shows the model's em dash, never an empty line.
-                            Text(verbatim: card.phoneText).cyText(.numericBody).monospacedDigit().foregroundStyle(CYDS.Tone.text2)
+                            Text(verbatim: card.phoneText).cyText(.bodyCompact, weight: .bold).monospacedDigit().foregroundStyle(CYDS.Tone.text2)
                                 .accessibilityLabel(PageTemplateVoiceOver.spoken(card.phoneText, locale: locale))
                         }
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, CYDS.Space.x1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isButton)
-                        HStack(spacing: 8) {
+                        HStack(alignment: .top, spacing: CYDS.Space.x2) {
                             NavigationLink { ProfileParticipantDetailView(id: card.id, reader: reader, coordinator: coordinator) } label: { rowLabel }
                                 .accessibilityIdentifier("profile.participant.\(card.id)")
                             // Mini-program pages/address row: 编辑 and × stay visible beside each participant.
                             if let coordinator, coordinator.canPrepare, reader.identity != nil {
+                                // `.dz_li_edit`: 88rpx square, label size, --cy-text-body, underlined.
                                 Button { editing = ParticipantRowTarget(id: card.id) } label: {
                                     Text("participant.list.editShort")
-                                        .frame(minWidth: 44, minHeight: 44)
+                                        .cyText(.label, weight: .regular)
+                                        .underline()
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                                        .contentShape(Rectangle())
                                 }
-                                .buttonStyle(.cy(.link))
+                                .buttonStyle(.plain)
                                 .pageTemplateControl(label: Text("participant.list.editShort"), traits: .isButton)
                                 .accessibilityValue(card.fullName.isEmpty ? Text("profile.participants.unnamed") : Text(verbatim: card.fullName))
                                 .accessibilityIdentifier("participant.list.editInline.\(card.id)")
+                                // `.dz_li_right`: the thin d_close.png ×, 48rpx glyph in an 88rpx hit area.
                                 Button { deleting = ParticipantRowTarget(id: card.id) } label: {
-                                    Image(systemName: "xmark.circle.fill").symbolRenderingMode(.hierarchical).foregroundStyle(CYDS.Tone.text2)
-                                        .frame(minWidth: 44, minHeight: 44)
+                                    Image(systemName: "xmark").font(.title3.weight(.light)).foregroundStyle(CYDS.Tone.text2)
+                                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                                        .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                                 .pageTemplateControl(label: Text("participant.form.delete"), traits: .isButton)
@@ -116,8 +125,11 @@ struct ProfileParticipantsView: View {
                                 .accessibilityIdentifier("participant.list.deleteInline.\(card.id)")
                             }
                         }
-                        .listRowBackground(CYDS.Tone.card)
-                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: CYDS.Space.x3, leading: CYDS.Space.x2, bottom: CYDS.Space.x2, trailing: CYDS.Space.x2))
+                        .listRowSeparator(.visible)
+                        .listRowSeparatorTint(CYDS.Tone.hairline)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             if let coordinator, coordinator.canPrepare, reader.identity != nil {
                                 // Direct list entry only opens the existing review/confirm flows; nothing is written here.
@@ -249,13 +261,14 @@ enum ProfileParticipantDisplay {
             VStack(spacing: 0) {
                 if page.isRefreshing {
                     // Source: 正在更新参与人信息… shows above the kept list while a newer read runs.
-                    HStack(spacing: 8) {
-                        ProgressView()
-                        Text("profile.participants.refreshing")
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 8)
+                    // vf 12-11 `.dz-refreshing.cy-refresh-float`: a label-size pill on bg-elevated, no spinner.
+                    Text("profile.participants.refreshing")
+                        .cyText(.label, weight: .regular)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .padding(.vertical, CYDS.Space.x1)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .background(CYDS.Tone.card, in: Capsule())
+                        .padding(.vertical, CYDS.Space.x2)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("profile.participants.refreshing")
                 }

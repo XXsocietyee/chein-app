@@ -26,19 +26,20 @@ extension EnvironmentValues {
     @State private var showsSupport = false
 
     var body: some View {
-        List {
-            Section {
-                CYHeroHeader("cooperation.finance.title")
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
+        // vf 12-11 (MP coop/finance shell + subpackageA scene-merchant-profit): `cy-page-title` 分润明细 as the large
+        // left title, then the profit content on the flat page ground — stat cards, funds stages, the centred withdraw
+        // entry, 各主题结算 and one `.fc-card` per topic. No grouped list.
+        CYLargeTitleScroll(title: Text("cooperation.finance.title")) {
+            VStack(alignment: .leading, spacing: FinanceMP.cardGap) {
+                if reader.session == nil { failure(.authRequired) }
+                else if loadedSession != reader.session { loadingRow.accessibilityIdentifier("cooperation.finance.loading") }
+                else if let issue { failure(issue) }
+                else if let profit { content(profit) }
+                else { loadingRow }
             }
-            if reader.session == nil { failure(.authRequired) }
-            else if loadedSession != reader.session { loadingRow.accessibilityIdentifier("cooperation.finance.loading") }
-            else if let issue { failure(issue) }
-            else if let profit { content(profit) }
-            else { loadingRow }
+            .padding(.bottom, FinanceMP.pageBottom)
         }
+        .cyPageBackground()
         .cyGroupedSurface()
         .cyHeroScreen()
         .themeDomain(.merchant)
@@ -68,104 +69,126 @@ extension EnvironmentValues {
         // Parity coop/finance P1 (source k6 N-4): with no settlements the page is the empty state only — no
         // zero hero, no hand-off card, no disabled 提现.
         if profit.topics.isEmpty {
-            Section {
-                CYEmptyState(systemImage: "tray", "cooperation.finance.empty", messageIdentifier: "cooperation.finance.empty")
-            }
+            CYEmptyState(systemImage: "tray", "cooperation.finance.empty", messageIdentifier: "cooperation.finance.empty")
         } else {
             settledContent(profit)
         }
-        Section { CoopFlowSafetyNotice() }
+        CoopFlowSafetyNotice()
     }
 
     @ViewBuilder private func settledContent(_ profit: CoopFinanceProfit) -> some View {
-        Section {
+        // MP `cy-stat-card` columns=1 (`.stat-grid`): one card per stat, 16rpx apart — label (12 pt secondary) over a
+        // bold tabular amount; radius `--cy-radius-lg` (16 pt), padding 28rpx, no border.
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             ForEach(profit.stats, id: \.key) { stat in
-                Group {
-                    if stat.key == .income {
-                        VStack(alignment: .leading, spacing: Theme.Space.s2) {
-                            // Mini `.profit-hero`: caption label over one big tabular total.
-                            Text(LocalizedStringKey("cooperation.finance.stat." + stat.key.rawValue))
-                                .cyText(.label).foregroundStyle(CYColor.textSecondary)
-                            Text(verbatim: statText(stat)).cyText(.dataXL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }.padding(.vertical, Theme.Space.s2).accessibilityElement(children: .combine)
-                    } else {
-                        LabeledContent { Text(verbatim: statText(stat)).monospacedDigit().cyText(.numericBody).foregroundStyle(CYColor.textPrimary) } label: {
-                            Text(LocalizedStringKey("cooperation.finance.stat." + stat.key.rawValue)).cyText(.label).foregroundStyle(CYColor.textSecondary)
-                        }
-                    }
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text(LocalizedStringKey("cooperation.finance.stat." + stat.key.rawValue))
+                        .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    Text(verbatim: statText(stat)).cyText(.dataXL).monospacedDigit()
+                        .foregroundStyle(stat.amount == nil ? CYColor.textTertiary : CYColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                    .accessibilityIdentifier("cooperation.finance.stat.\(stat.key.rawValue)")
+                .modifier(FinanceMPCard(padding: FinanceMP.statPadding))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("cooperation.finance.stat.\(stat.key.rawValue)")
             }
         }
         // MP scene-merchant-profit order: stat card → owner funds stages → adjust reason → withdraw entry.
         if profit.isOwner, let walletReader { CoopFinanceFundsStagesSection(reader: walletReader) }
-        Section {
-            if let reason = profit.adjustReason { Text(verbatim: reason).cyText(.meta).foregroundStyle(CYColor.textTertiary) }
-            // HANDOFF-R1 MR-38 / MR-07 (owner Q-A): the support hand-off is named, with the next steps.
-            MerchantR1WithdrawalHandOff()
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            // MP withdraw-entry: one capsule `cy-btn` 联系平台客服提现 — primary when there is credited profit share,
-            // secondary (and disabled) otherwise. It only opens support; it does not pay out.
+        if let reason = profit.adjustReason {
+            // MP `.adjust-reason`: caption, secondary, 6 pt under the cards.
+            Text(verbatim: reason).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        // HANDOFF-R1 MR-38 / MR-07 (owner Q-A): the support hand-off is named, with the next steps.
+        MerchantR1WithdrawalHandOff()
+        // MP `.withdraw-entry` (centred, 48rpx below): one `cy-btn` 联系平台客服提现 — primary when there is credited
+        // profit share, secondary (and disabled) otherwise. It only opens support; it does not pay out.
+        VStack(spacing: CYDS.Space.x2) {
             Button {
                 if profit.canWithdraw, loadedSession == reader.session { showsSupport = true }
             } label: {
                 Text("cooperation.finance.withdraw").frame(maxWidth: .infinity)
             }
             .buttonStyle(CYDSButtonStyle(kind: profit.canWithdraw ? .primary : .secondary))
-            .listRowBackground(Color.clear)
             .disabled(!profit.canWithdraw)
             .accessibilityLabel(Text(LocalizedStringKey(withdrawAccessibilityKey(profit.withdrawState))))
             .accessibilityIdentifier("cooperation.finance.withdraw")
-            if profit.withdrawState == .unknown { Text("cooperation.finance.withdraw.unknown").cyText(.meta).foregroundStyle(CYColor.textTertiary).fixedSize(horizontal: false, vertical: true) }
-            else if profit.withdrawState == .zero { Text("cooperation.finance.withdraw.zero").cyText(.meta).foregroundStyle(CYColor.textTertiary).fixedSize(horizontal: false, vertical: true) }
+            // MP `.withdraw-reason`: centred caption under the button.
+            if profit.withdrawState == .unknown { Text("cooperation.finance.withdraw.unknown").cyText(.caption).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+            else if profit.withdrawState == .zero { Text("cooperation.finance.withdraw.zero").cyText(.caption).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
         }
-        Section {
-                ForEach(Array(profit.topics.enumerated()), id: \.offset) { index, topic in
-                    if let id = topic.topicID, topic.canOpenDetail {
-                        NavigationLink { CoopSettlementDetailView(reader: reader, source: .finance, id: id) } label: { row(topic) }
-                            .accessibilityIdentifier("coopflow.settlement.finance.\(id)")
-                    } else { row(topic).accessibilityIdentifier("cooperation.finance.topic.unavailable.\(index)") }
-                }
-            } header: { Text("cooperation.finance.topics").accessibilityAddTraits(.isHeader) } footer: { Text("cooperation.finance.explainer") }
+        .frame(maxWidth: .infinity)
+        // MP `.sec-title.cy-h2` 各主题结算 (18 pt 800; 28rpx above, 16rpx below) over the `.fc-list` (16rpx apart).
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text("cooperation.finance.topics")
+                .cyText(.sectionTitle, weight: .heavy).foregroundStyle(CYColor.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(Array(profit.topics.enumerated()), id: \.offset) { index, topic in
+                if let id = topic.topicID, topic.canOpenDetail {
+                    NavigationLink { CoopSettlementDetailView(reader: reader, source: .finance, id: id) } label: { row(topic) }
+                        .buttonStyle(.cyPressable)
+                        .accessibilityIdentifier("coopflow.settlement.finance.\(id)")
+                } else { row(topic).accessibilityIdentifier("cooperation.finance.topic.unavailable.\(index)") }
+            }
+            Text("cooperation.finance.explainer")
+                .cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.top, FinanceMP.sectionTop)
     }
 
+    /// MP `.fc-card`: name + income on top, the arrived status / merchant status with the status badge below, a chevron
+    /// on the right; `--cy-bg-card`, `--cy-radius-lg` (16 pt), padding 24rpx, min-height 88rpx.
     private func row(_ topic: CoopFinanceProfit.Topic) -> some View {
         let settled = topic.status != .unsettled && topic.status != .settlementUnknown
-        return VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            // Image parity: MP coop/finance rows carry no artwork, so no generated thumbnail here.
-            CYListRow(verbatim: topicName(topic), trailing: .none)
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+        return HStack(alignment: .center, spacing: CYDS.Space.x2) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                if dynamicTypeSize.isAccessibilitySize {
+                    Text(verbatim: topicName(topic)).cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                     topicAmount(topic)
-                    topicStatus(topic)
+                    topicStatus(topic, settled: settled)
                     CoopFinanceBadge(settled: settled, status: topic.status)
-                }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.md) {
-                    topicStatus(topic)
-                    Spacer(minLength: CYSpacing.sm)
-                    VStack(alignment: .trailing, spacing: CYSpacing.sm) {
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                        Text(verbatim: topicName(topic)).cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         topicAmount(topic)
+                    }
+                    HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                        topicStatus(topic, settled: settled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         CoopFinanceBadge(settled: settled, status: topic.status)
                     }
                 }
             }
+            Image(systemName: "chevron.right")
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYColor.textSecondary)
+                .accessibilityHidden(true)
         }
-        .padding(.vertical, CYSpacing.sm)
+        .frame(minHeight: FinanceMP.rowMinHeight)
+        .modifier(FinanceMPCard(padding: CYDS.Space.x3))
+        .contentShape(Rectangle())
         // One stop per topic (name, status, amount, badge), also when the row is not a link.
         .accessibilityElement(children: .combine)
     }
     private func topicAmount(_ topic: CoopFinanceProfit.Topic) -> some View {
+        // MP `.fc-income`: 14 pt 700 tabular, `—` until settled.
         Text(verbatim: topic.status != .unsettled && topic.status != .settlementUnknown ? topic.income.map { LocaleDisplay.money($0, negative: false, locale: locale) } ?? "—" : "—")
-            .cyText(.numericBody).monospacedDigit().foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true)
+            .cyText(.bodyCompact, weight: .bold).monospacedDigit().foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true)
     }
-    private func topicStatus(_ topic: CoopFinanceProfit.Topic) -> some View {
+    private func topicStatus(_ topic: CoopFinanceProfit.Topic, settled: Bool) -> some View {
+        // MP `.fc-state-copy`: `.fc-arrived-date` (the status, only once settled — the badge carries it before) over
+        // `.fc-meta` (merchant status), both 11 pt.
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(LocalizedStringKey("cooperation.finance.status." + topic.status.rawValue)).cyText(.label).foregroundStyle(CYColor.textSecondary)
+            if settled {
+                Text(LocalizedStringKey("cooperation.finance.status." + topic.status.rawValue)).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+            }
             Text(LocalizedStringKey("cooperation.finance.merchant." + topic.merchantStatus.rawValue))
-                .cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                .cyText(.caption).foregroundStyle(CYColor.textTertiary)
         }.fixedSize(horizontal: false, vertical: true)
     }
 
@@ -173,7 +196,7 @@ extension EnvironmentValues {
         let key: String = issue == .authRequired ? "auth" : issue == .accessDenied ? "denied" : "failed"
         // Sign-in is owned by the account entry; this page never presents credentials itself.
         let canRetry = issue != .authRequired || reader.session != nil
-        Section {
+        Group {
             if canRetry {
                 CYEmptyState(
                     systemImage: issue == .accessDenied ? "lock" : "exclamationmark.triangle",
@@ -245,8 +268,16 @@ struct CoopFinanceBadge: View {
     @State private var failed = false
     @State private var loadedScope: WalletCommerceScope?
     @State private var generation = 0
+    /// The card only shows when it has a row (a loaded read with nothing pending draws nothing, like the MP stages).
+    private var hasContent: Bool {
+        if let stages, loadedScope == reader.scope {
+            return stages.pendingSettlement.value > 0 || !stages.complaintPeriod.isEmpty || stages.disputed.value > 0 || !stages.amountsKnown
+        }
+        return failed || reader.scope != nil
+    }
     var body: some View {
-        Section {
+        // MP `cy-funds-stages` (`.funds`, 24rpx below): one card on the page ground, not a grouped-list section.
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             if let stages, loadedScope == reader.scope {
                 if stages.pendingSettlement.value > 0 { LabeledContent("cooperation.finance.stages.pending", value: amount(stages.pendingSettlement, stages.currency)) }
                 ForEach(Array(stages.complaintPeriod.enumerated()), id: \.offset) { _, item in
@@ -273,6 +304,9 @@ struct CoopFinanceBadge: View {
                     .accessibilityLabel(Text("cooperation.loading"))
             }
         }
+        .modifier(FinanceMPCard(padding: FinanceMP.statPadding))
+        .opacity(hasContent ? 1 : 0)
+        .frame(height: hasContent ? nil : 0)
         .task(id: reader.scope) { await load() }
         .accessibilityIdentifier("cooperation.finance.stages")
     }
@@ -288,5 +322,30 @@ struct CoopFinanceBadge: View {
             guard ticket == generation, reader.scope == scope, !Task.isCancelled else { return }
             stages = result; loadedScope = scope
         } catch { guard ticket == generation, reader.scope == scope, !Task.isCancelled else { return }; failed = true }
+    }
+}
+
+/// vf 12-11: mini-program `scene-merchant-profit` / `cy-stat-card` metrics at 375 pt (rpx ÷ 2).
+private enum FinanceMP {
+    /// `.stat-grid` / `.funds` margin-bottom `--cy-space-3` (24rpx).
+    static let cardGap: CGFloat = CYDS.Space.x3
+    /// `.sc__card` padding `--cy-space-3-5` (28rpx).
+    static let statPadding: CGFloat = 14
+    /// `.sec-title` 28rpx above (after the 48rpx under `.withdraw-entry`), less the stack gap.
+    static let sectionTop: CGFloat = 26
+    /// `.fc-card` min-height `--cy-btn-h` (88rpx).
+    static let rowMinHeight: CGFloat = 44
+    /// `.mp` padding-bottom `--cy-space-5` (48rpx), less the scroll's own 24 pt.
+    static let pageBottom: CGFloat = CYDS.Space.x6
+}
+
+/// MP `.sc__card` / `.fc-card`: `--cy-bg-card` (white on the merchant page), `--cy-radius-lg` (16 pt = `CYDS.Radius.card`), no border.
+private struct FinanceMPCard: ViewModifier {
+    let padding: CGFloat
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(padding)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
 }

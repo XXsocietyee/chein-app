@@ -291,55 +291,56 @@ struct ParticipantFormView: View {
     @ViewBuilder private var editForm: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                    CYRevolutField(
-                        label: appLocalized("profile.participants.name", locale: locale),
-                        text: $model.draft.fullName,
-                        placeholder: appLocalized("participant.form.namePrompt", locale: locale),
-                        errorMessage: validationMessage(for: .name)
-                    )
-                    .textContentType(.name)
-                    .textInputAutocapitalization(.words)
-                    .submitLabel(.next)
-                    .focused($focusedField, equals: .name)
-                    .onSubmit { focusedField = .phone }
-                    .accessibilityIdentifier("participant.form.name")
-                    .accessibilityHint(Text("participant.form.required"))
+                // vf 12-11 addressinfo `.add`: a hairline above the group, then `.add_li` rows (100rpx tall, 1rpx
+                // --cy-border-line under each, margin-top space-4): a 120rpx label column 姓名* / 手机号* (body size,
+                // required star in status-danger) and the input in --cy-text-body. Field errors sit under their row.
+                VStack(alignment: .leading, spacing: 0) {
+                    Divider().overlay(CYDS.Tone.hairline)
+                    mpFieldRow("profile.participants.name") {
+                        TextField("profile.participants.name", text: $model.draft.fullName,
+                                  prompt: Text("participant.form.namePrompt").foregroundStyle(CYDS.Tone.text3))
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .textContentType(.name)
+                            .textInputAutocapitalization(.words)
+                            .submitLabel(.next)
+                            .focused($focusedField, equals: .name)
+                            .onSubmit { focusedField = .phone }
+                            .accessibilityIdentifier("participant.form.name")
+                            .accessibilityHint(Text("participant.form.required"))
+                    }
+                    fieldError(.name)
 
-                    if let boundPhone, !ownPhone {
-                        // MP `<input type="number" disabled value="{{boundPhone}}">`: the same capsule, read-only
-                        // (floating label 手机号 over the bound number, dimmed like every disabled Liquid field).
-                        CYRevolutField(
-                            label: appLocalized("profile.participants.phone", locale: locale),
-                            text: .constant(boundPhone.text)
-                        )
-                        .disabled(true)
-                        .accessibilityIdentifier("participant.form.phone.bound")
-                    } else {
-                        // US launch r1: +86 / +1 picker; the draft keeps the server value (China bare digits, US E.164).
-                        PhoneCountryField(
-                            "profile.participants.phone",
-                            wire: $model.draft.mobilePhone,
-                            prompt: Text("participant.form.phonePrompt"),
-                            identifier: "participant.form.phone",
-                            focus: $focusedField,
-                            equals: .phone,
-                            errorMessage: validationMessage(for: .phone)
-                        )
-                        .submitLabel(.done)
-                        .onSubmit {
-                            focusedField = model.reviewForSave()
-                            if focusedField == nil, model.pendingIsSave { Task { await commitMutation() } }
+                    mpFieldRow("profile.participants.phone") {
+                        if let boundPhone, !ownPhone {
+                            // MP `<input type="number" disabled value="{{boundPhone}}">`: the bound number, read-only.
+                            Text(verbatim: boundPhone.text)
+                                .cyText(.bodyCompact)
+                                .monospacedDigit()
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityLabel(Text("profile.participants.phone"))
+                                .accessibilityValue(Text(verbatim: boundPhone.text))
+                                .accessibilityIdentifier("participant.form.phone.bound")
+                        } else {
+                            // US launch r1: +86 / +1 picker; the draft keeps the server value (China bare digits, US E.164).
+                            PhoneCountryField(
+                                "profile.participants.phone",
+                                wire: $model.draft.mobilePhone,
+                                prompt: Text("participant.form.phonePrompt"),
+                                identifier: "participant.form.phone",
+                                focus: $focusedField,
+                                equals: .phone
+                            )
+                            .submitLabel(.done)
+                            .onSubmit {
+                                focusedField = model.reviewForSave()
+                                if focusedField == nil, model.pendingIsSave { Task { await commitMutation() } }
+                            }
+                            .padding(.vertical, CYDS.Space.x1)
                         }
                     }
-
-                    if let field = model.validationIssue {
-                        Text(LocalizedStringKey(addressInfoFieldErrorKey(field)))
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.danger)
-                            .padding(.horizontal, CYDS.Space.x1)
-                            .accessibilityIdentifier("profile.participantValidation.issue." + field.rawValue)
-                    }
+                    fieldError(.phone)
                 }
                 .disabled(model.operation.preventsNewMutation)
 
@@ -387,6 +388,43 @@ struct ParticipantFormView: View {
             .accessibilityIdentifier("participant.form.save")
         }
     }
+
+    /// One addressinfo `.add_li` row: label column (min 120rpx, grows for longer English) + the input, hairline under.
+    private func mpFieldRow<Field: View>(_ label: LocalizedStringKey, @ViewBuilder field: () -> Field) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: CYDS.Space.x2) {
+                HStack(spacing: CYDS.Space.x1) {
+                    Text(label).foregroundStyle(CYDS.Tone.text)
+                    Text(verbatim: "*").foregroundStyle(CYDS.Tone.danger).accessibilityHidden(true)
+                }
+                .cyText(.bodyCompact)
+                .fixedSize()
+                .frame(minWidth: mpLabelColumn, alignment: .leading)
+                field()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: mpRowHeight)
+            Divider().overlay(CYDS.Tone.hairline)
+        }
+        .padding(.top, CYDS.Space.x4)
+    }
+
+    /// addressinfo.js validateForm: 请输入姓名 / 请输入手机号 / 请输入正确的手机号 under the row it belongs to
+    /// (`cy-inline-error kind="field"`, margin-top space-1).
+    @ViewBuilder private func fieldError(_ target: ProfileParticipantValidationField) -> some View {
+        if let field = model.validationIssue, field == target {
+            Text(LocalizedStringKey(addressInfoFieldErrorKey(field)))
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.danger)
+                .padding(.top, CYDS.Space.x1)
+                .accessibilityIdentifier("profile.participantValidation.issue." + field.rawValue)
+        }
+    }
+
+    /// addressinfo `.add_li_left` width 120rpx.
+    private var mpLabelColumn: CGFloat { 60 }
+    /// addressinfo `.add_li` height 100rpx.
+    private var mpRowHeight: CGFloat { 50 }
 
     /// mp-states r3 (MP global 登录): the root sign-in sheet cannot open over this sheet, so this sheet closes
     /// first and the root sheet opens once the dismissal has finished.
