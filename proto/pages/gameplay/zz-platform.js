@@ -389,7 +389,7 @@
           P.closeOverlays(); FE.done.add(id);
           const tile = grid.querySelector(`[data-fe-tile="${id}"]`); const node = FE.nodes.find((x) => x.id === id);
           if (tile) { tile.classList.add('flip'); setTimeout(() => { tile.outerHTML = feTile(node); const nt = grid.querySelector(`[data-fe-tile="${id}"]`); if (nt) nt.classList.add('dealt', 'just'); }, 300); }
-          ring(); P.toast(`${node.name} 已体验 · 盖了一枚章`);
+          ring(); if (P.seal) P.seal({ glyph: node.name.slice(0, 2), title: `${node.name} · 已体验`, sub: `${FE.done.size}/${FE.nodes.length} 枚印章`, label: '自由探索' }); else P.toast(`${node.name} 已体验 · 盖了一枚章`);
           if (FE.done.size === FE.nodes.length) setTimeout(() => { if (root.isConnected) P.nav.setState('all-done'); }, 1200);
         }, 900);
       };

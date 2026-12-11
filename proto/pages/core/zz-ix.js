@@ -1,0 +1,199 @@
+/* Interaction layer (owner refs 12-12: Messages, Telegram, Threads, X, Discord recordings)
+   1. Dynamic Island: live activities (route / timer), drop-down notifications (messages, friend invites, team-ups).
+      Tap = expand, long-press = expand with actions, swipe left/right on the island = switch activity,
+      swipe up on a banner = dismiss, drag the expanded island down = open the related page.
+   2. Swipe actions on list rows: drag left reveals 置顶 / 静音 / 删除, a long drag deletes (row stretches red);
+      drag right reveals 标为已读.
+   3. Long-press preview: the item lifts out over a blurred backdrop with a glass context menu
+      (chat messages also get a reactions row, like Discord/Telegram).
+   4. Long-press a floating ＋ → fan of round actions (X). */
+(function (P) {
+  'use strict';
+  const phone = document.getElementById('phone');
+  const I = P.icon;
+  const esc = P.esc;
+  const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const zoom = () => (phone.getBoundingClientRect().width / phone.offsetWidth) || 1;
+  const rel = (el) => { const pr = phone.getBoundingClientRect(); const r = el.getBoundingClientRect(); const z = zoom(); return { x: (r.left - pr.left) / z, y: (r.top - pr.top) / z, w: r.width / z, h: r.height / z }; };
+
+  /* ---------------- 1. Dynamic Island ---------------- */
+  const island = phone.querySelector('.island');
+  island.innerHTML = '<div class="di-c"></div>';
+  island.setAttribute('role', 'status');
+  const di = { acts: [], idx: 0, mode: 'idle', banner: null, timer: null };
+  const elapsed = (t0) => { const s = Math.max(0, Math.floor((Date.now() - t0) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function actRoute() {
+    const a = P.play && P.play.active;
+    if (!a) return null;
+    return { id: 'route', icon: '<i class="di-arrow">↑</i>', lead: '320 m', trail: () => elapsed(a.startedAt || Date.now()),
+      title: a.title, sub: (a.chapter ? a.chapter + ' · ' : '') + '下一站 老码头 · 步行 4 分钟', ring: a.progress || 0.4,
+      actions: [{ t: '暂停', on: () => { if (P.play.pause) P.play.pause(); P.toast('已暂停'); } }, { t: '提示', on: () => P.toast('沿中山东二路往南，路口左转') }, { t: '打开', primary: true, on: () => P.play.openActive() }] };
+  }
+  function render() {
+    const c = island.querySelector('.di-c');
+    island.className = 'island di-' + di.mode + (di.banner ? ' di-has-banner' : '');
+    if (di.banner) {
+      const b = di.banner;
+      c.innerHTML = `<div class="di-ban"><img src="${b.avatar}" alt=""><div class="tx"><small>${esc(b.app)} · 现在</small><b>${esc(b.title)}</b><span>${esc(b.body)}</span></div></div>${b.actions ? `<div class="di-acts">${b.actions.map((a, i) => `<button data-di-b="${i}" class="${a.primary ? 'p' : ''}">${esc(a.t)}</button>`).join('')}</div>` : ''}`;
+      return;
+    }
+    const a = di.acts[di.idx];
+    if (!a || di.mode === 'idle') { c.innerHTML = ''; return; }
+    if (di.mode === 'compact') {
+      c.innerHTML = `<span class="l">${a.icon}<b>${esc(a.lead)}</b></span><span class="r">${esc(typeof a.trail === 'function' ? a.trail() : a.trail)}</span>${di.acts.length > 1 ? `<i class="di-dots">${di.acts.map((_, i) => `<i class="${i === di.idx ? 'on' : ''}"></i>`).join('')}</i>` : ''}`;
+    } else {
+      c.innerHTML = `<div class="di-exp"><div class="di-ring" style="--p:${a.ring || 0}">${a.icon}</div><div class="tx"><b>${esc(a.title)}</b><span>${esc(a.sub)}</span></div><span class="t">${esc(typeof a.trail === 'function' ? a.trail() : a.trail)}</span></div><div class="di-acts">${a.actions.map((x, i) => `<button data-di-a="${i}" class="${x.primary ? 'p' : ''}">${esc(x.t)}</button>`).join('')}</div>`;
+    }
+  }
+  function refreshActs() { const r = actRoute(); di.acts = [r].concat(di.extra || []).filter(Boolean); if (di.idx >= di.acts.length) di.idx = 0; if (!di.acts.length && di.mode !== 'idle' && !di.banner) di.mode = 'idle'; else if (di.acts.length && di.mode === 'idle') di.mode = 'compact'; render(); }
+  P.island = {
+    refresh: refreshActs,
+    notify(b) { // {app, avatar, title, body, actions:[{t, primary, push, params, toast}], open:{push, params}}
+      clearTimeout(di.bt); di.banner = b; render();
+      if (!reduce()) island.animate([{ transform: 'translateX(-50%) scale(.6,.5)' }, { transform: 'translateX(-50%) scale(1.03,1.03)', offset: 0.7 }, { transform: 'translateX(-50%)' }], { duration: 520, easing: 'cubic-bezier(.3,1.2,.5,1)' });
+      di.bt = setTimeout(() => P.island.dismiss(), b.actions ? 7000 : 4200);
+    },
+    dismiss() { di.banner = null; render(); },
+    add(act) { di.extra = (di.extra || []).filter((x) => x.id !== act.id).concat([act]); refreshActs(); },
+  };
+  setInterval(() => { if (di.mode === 'compact' || di.mode === 'expanded') render(); }, 1000);
+  // gestures on the island
+  let g = null;
+  island.addEventListener('pointerdown', (e) => { g = { x: e.clientX, y: e.clientY, t: Date.now(), lp: setTimeout(() => { g && (g.long = true); di.mode = 'expanded'; render(); }, 450) }; });
+  island.addEventListener('pointerup', (e) => {
+    if (!g) return; clearTimeout(g.lp); const dx = (e.clientX - g.x) / zoom(); const dy = (e.clientY - g.y) / zoom(); const was = g; g = null;
+    if (was.long) return;
+    if (di.banner) { if (dy < -20) { P.island.dismiss(); return; } if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && !e.target.closest('[data-di-b]')) { const o = di.banner.open; P.island.dismiss(); if (o) P.nav.push(o.push, o.params || {}); } return; }
+    if (Math.abs(dx) > 30 && di.acts.length > 1) { di.idx = (di.idx + (dx < 0 ? 1 : -1) + di.acts.length) % di.acts.length; render(); return; }
+    if (di.mode === 'expanded' && dy > 30) { const a = di.acts[di.idx]; di.mode = 'compact'; render(); if (a && a.id === 'route') P.play.openActive(); return; }
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && !e.target.closest('[data-di-a]')) { di.mode = di.mode === 'expanded' ? 'compact' : (di.acts.length ? 'expanded' : 'idle'); render(); }
+  });
+  island.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-di-a]'); const b = e.target.closest('[data-di-b]');
+    if (a) { e.stopPropagation(); const x = di.acts[di.idx].actions[+a.dataset.diA]; di.mode = 'compact'; render(); x.on(); }
+    if (b) { e.stopPropagation(); const x = di.banner.actions[+b.dataset.diB]; P.island.dismiss(); if (x.push) P.nav.push(x.push, x.params || {}); if (x.toast) P.toast(x.toast); }
+  });
+  document.addEventListener('pointerdown', (e) => { if (di.mode === 'expanded' && !e.target.closest('.island')) { di.mode = 'compact'; render(); } });
+  // demo notifications (review panel + a gentle auto demo)
+  const DEMOS = {
+    message: { app: '频道', avatar: 'assets/member/memoji-2.webp', title: '阿柚 · 外滩夜行俱乐部', body: '今晚 19:30 老码头集合，你来吗？', actions: [{ t: '回复', push: 'channel-chat', params: { id: 'c1' } }, { t: '来', primary: true, toast: '已回复：来' }], open: { push: 'channel-chat', params: { id: 'c1' } } },
+    invite: { app: '好友', avatar: 'assets/member/memoji-1.webp', title: '林野邀请你一起玩', body: '「老建筑年份线索」· 周六 14:00 · 还差 1 人', actions: [{ t: '稍后', toast: '已稍后提醒' }, { t: '接受', primary: true, toast: '已加入林野的队伍' }], open: { push: 'topic-detail' } },
+    team: { app: '组队', avatar: 'assets/member/memoji-3.webp', title: '外滩夜行小队 · 3/5 人', body: '老周发起了组队，19:30 出发', actions: [{ t: '查看', push: 'team-detail' }, { t: '加入', primary: true, toast: '已加入小队' }], open: { push: 'team-detail' } },
+  };
+  P.island.demo = (k) => { if (k === 'route') { if (P.play && !P.play.active && P.play.start) P.play.start('orient', { title: '外滩夜行计划', chapter: '第 3 章', progress: 0.42 }); refreshActs(); di.mode = 'expanded'; render(); return; } P.island.notify(DEMOS[k]); };
+  setTimeout(() => { refreshActs(); if (P.play && P.play.onChange) P.play.onChange(refreshActs); }, 300);
+  setTimeout(() => { if (!/[?&](tour|sheet|di)=/.test(location.search)) P.island.notify(DEMOS.message); }, 6000);
+  const qd = location.search.match(/[?&]di=(\w+)/); if (qd) setTimeout(() => P.island.demo(qd[1]), 1600);
+  const pp = document.getElementById('pp-island');
+  if (pp) pp.addEventListener('click', (e) => { const b = e.target.closest('[data-di]'); if (b) P.island.demo(b.dataset.di); });
+
+  /* ---------------- 2. Swipe actions on rows ---------------- */
+  const SWIPE_PAGES = { 'im-list': 1, notifications: 1, channel: 1, 'order-list': 1, 'dc-notify': 1, 'ticket-wallet': 0 };
+  function swipeable(screen) {
+    if (!SWIPE_PAGES[screen.dataset.page]) return;
+    const W = screen.clientWidth;
+    screen.querySelectorAll('[data-push],[role="button"]').forEach((row) => {
+      if (row.dataset.sw || row.closest('.nav,.sheet,.tabbar,.di-c') || row.closest('[data-sw]')) return;
+      const r = row.getBoundingClientRect(); const h = r.height / zoom(); const w = r.width / zoom();
+      if (w < W * 0.8 || h < 48 || h > 130) return;
+      row.dataset.sw = '1';
+      const wrap = document.createElement('div'); wrap.className = 'sw-wrap'; row.parentNode.insertBefore(wrap, row); wrap.appendChild(row);
+      wrap.insertAdjacentHTML('afterbegin', `<div class="sw-l"><button class="b blue" data-sw-a="read">${I('check', 18)}<span>已读</span></button></div><div class="sw-r"><button class="b grey" data-sw-a="pin">${I('pin', 18)}<span>置顶</span></button><button class="b purple" data-sw-a="mute">${I('bell', 18)}<span>静音</span></button><button class="b red" data-sw-a="del">${I('trash', 18)}<span>删除</span></button></div>`);
+      let s = null;
+      row.addEventListener('pointerdown', (e) => { s = { x: e.clientX, y: e.clientY, dx: 0, base: +(row.dataset.off || 0), drag: false }; });
+      row.addEventListener('pointermove', (e) => {
+        if (!s) return; const dx = (e.clientX - s.x) / zoom(); const dy = (e.clientY - s.y) / zoom();
+        if (!s.drag) { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) { s.drag = true; row.setPointerCapture(e.pointerId); row.classList.add('sw-drag'); } else return; }
+        let x = s.base + dx; if (x > 90) x = 90 + (x - 90) * 0.3; s.dx = x;
+        row.style.transform = `translateX(${x}px)`; wrap.classList.toggle('sw-full', x < -W * 0.62); wrap.classList.toggle('sw-left', x > 0);
+      });
+      const end = () => {
+        if (!s) return; const was = s; s = null; row.classList.remove('sw-drag');
+        if (!was.drag) return; row._swiped = Date.now();
+        const x = was.dx; let to = 0;
+        if (x < -W * 0.62) { act('del'); return; }
+        if (x < -60) to = -216; else if (x > 60) to = 84;
+        row.dataset.off = to; row.style.transform = `translateX(${to}px)`; wrap.classList.toggle('sw-left', to > 0); wrap.classList.remove('sw-full');
+      };
+      row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
+      row.addEventListener('click', (e) => { if (row._swiped && Date.now() - row._swiped < 300) { e.stopPropagation(); e.preventDefault(); } else if (+(row.dataset.off || 0) !== 0) { e.stopPropagation(); e.preventDefault(); row.dataset.off = 0; row.style.transform = ''; } }, true);
+      function act(k) {
+        row.dataset.off = 0;
+        if (k === 'del') { row.style.transform = `translateX(-${W}px)`; wrap.classList.add('sw-gone'); setTimeout(() => { wrap.style.height = wrap.offsetHeight + 'px'; requestAnimationFrame(() => { wrap.style.height = '0px'; }); }, 180); setTimeout(() => wrap.remove(), 520); P.toast('已删除 · 可在设置里恢复'); return; }
+        row.style.transform = '';
+        if (k === 'read') { row.querySelectorAll('.badge,.dot,.unread').forEach((b) => b.remove()); P.toast('已标为已读'); }
+        if (k === 'pin') { wrap.parentNode.prepend(wrap); P.toast('已置顶'); }
+        if (k === 'mute') P.toast('已静音');
+      }
+      wrap.addEventListener('click', (e) => { const b = e.target.closest('[data-sw-a]'); if (b) { e.stopPropagation(); act(b.dataset.swA); } });
+    });
+  }
+
+  /* ---------------- 3. Long-press preview + context menu ---------------- */
+  const LP_SEL = '.th-post,.th2-post,.pcard,.club-card,.clubs-a-ev,.ticket,.dc-ch,.channel-row,.dc-msg,.lrow,[data-ctx]';
+  const ctx = document.createElement('div'); ctx.className = 'ctx'; ctx.setAttribute('role', 'menu'); phone.appendChild(ctx);
+  function menuFor(el) {
+    if (el.dataset.ctx) { try { return JSON.parse(el.dataset.ctx); } catch (_) { /* ignore */ } }
+    const msg = el.closest('.channel-row,.dc-msg');
+    if (msg) return { react: true, items: [['reply', '回复'], ['copy', '复制'], ['share', '转发'], ['star-o', '标记'], ['trash', '删除', 1]] };
+    if (el.matches('.th-post,.th2-post')) return { items: [['share', '分享'], ['star-o', '收藏'], ['copy', '复制链接'], ['xmark', '不感兴趣'], ['warn', '举报', 1]] };
+    if (el.matches('.dc-ch')) return { items: [['check', '标为已读'], ['bell-slash', '静音频道'], ['copy', '复制链接'], ['gear', '频道设置']] };
+    if (el.matches('.ticket')) return { items: [['qr', '出示核销码'], ['share', '转赠好友'], ['calendar', '加入日历'], ['trash', '申请退款', 1]] };
+    return { items: [['share', '分享'], ['star-o', '收藏'], ['copy', '复制链接'], ['eye', '预览'], ['xmark', '不感兴趣']] };
+  }
+  let lp = null, suppress = 0;
+  phone.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest(LP_SEL); if (!el || e.target.closest('.sheet,.ctx,.tabbar,.island,input,textarea,[data-ix-no-lp]')) return;
+    if (el.closest('.sw-wrap') && el.dataset.off && +el.dataset.off) return;
+    lp = { el, x: e.clientX, y: e.clientY, t: setTimeout(() => open(el), 480) };
+    el.classList.add('lp-press');
+  });
+  const cancel = () => { if (lp) { clearTimeout(lp.t); lp.el.classList.remove('lp-press'); lp = null; } };
+  phone.addEventListener('pointermove', (e) => { if (lp && (Math.abs(e.clientX - lp.x) > 8 || Math.abs(e.clientY - lp.y) > 8)) cancel(); });
+  phone.addEventListener('pointerup', cancel); phone.addEventListener('pointercancel', cancel);
+  phone.addEventListener('click', (e) => { if (Date.now() - suppress < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+  phone.addEventListener('contextmenu', (e) => { if (e.target.closest(LP_SEL)) e.preventDefault(); });
+  function open(el) {
+    el.classList.remove('lp-press'); lp = null; suppress = Date.now();
+    const m = menuFor(el); const r = rel(el); const H = phone.offsetHeight;
+    const clone = el.cloneNode(true); clone.classList.add('ctx-clone'); clone.removeAttribute('data-push');
+    const maxH = Math.min(r.h, H * 0.45);
+    clone.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${maxH}px`;
+    const menuH = 48 * m.items.length + (m.react ? 56 : 0) + 12;
+    let top = r.y; if (top + maxH + menuH + 20 > H - 30) top = Math.max(64, H - 30 - menuH - maxH - 12);
+    ctx.innerHTML = `<div class="ctx-bg" data-ctx-close></div>${m.react ? `<div class="ctx-react">${['❤️', '👍', '😂', '😮', '😢', '🔥', '🎉'].map((x) => `<button data-react="${x}">${x}</button>`).join('')}</div>` : ''}<div class="ctx-menu">${m.items.map(([ic, t, danger]) => `<button class="${danger ? 'danger' : ''}" data-ctx-item="${esc(t)}"><span>${esc(t)}</span>${I(ic, 18)}</button>`).join('')}</div>`;
+    ctx.appendChild(clone);
+    const menu = ctx.querySelector('.ctx-menu'); const react = ctx.querySelector('.ctx-react');
+    const left = Math.min(Math.max(16, r.x), phone.offsetWidth - 16 - 250);
+    if (react) { react.style.left = left + 'px'; react.style.top = (top - 62) + 'px'; }
+    menu.style.left = left + 'px'; menu.style.top = (top + maxH + 10) + 'px';
+    ctx.classList.add('on');
+    if (!reduce()) clone.animate([{ top: r.y + 'px', transform: 'scale(1)' }, { top: top + 'px', transform: 'scale(1.035)', offset: 0.6 }, { top: top + 'px', transform: 'scale(1.02)' }], { duration: 380, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'forwards' });
+    else clone.style.top = top + 'px';
+  }
+  function closeCtx() { ctx.classList.remove('on'); setTimeout(() => { if (!ctx.classList.contains('on')) ctx.innerHTML = ''; }, 260); }
+  ctx.addEventListener('click', (e) => {
+    const it = e.target.closest('[data-ctx-item]'); const rc = e.target.closest('[data-react]');
+    if (it) { P.toast(it.dataset.ctxItem === '删除' ? '已删除' : it.dataset.ctxItem === '举报' ? '已提交举报' : it.dataset.ctxItem.replace(/^(分享|转发)$/, '已打开分享').replace(/^复制(链接)?$/, '已复制')); closeCtx(); return; }
+    if (rc) { P.toast('已回应 ' + rc.dataset.react); closeCtx(); return; }
+    if (e.target.closest('[data-ctx-close]') || e.target === ctx) closeCtx();
+  });
+
+  /* ---------------- 4. Long-press ＋ → fan (X) ---------------- */
+  const FAN = [['pencil', '写帖文', { push: 'post-compose' }], ['camera', '发照片', { push: 'post-compose', params: { photo: 1 } }], ['sparkle', '发起投票', { push: 'post-compose', params: { poll: 1 } }]];
+  phone.addEventListener('pointerdown', (e) => {
+    const fab = e.target.closest('.th2-fab,[data-fan]'); if (!fab) return;
+    const t = setTimeout(() => {
+      suppress = Date.now(); const r = rel(fab);
+      ctx.innerHTML = `<div class="ctx-bg" data-ctx-close></div><div class="fan" style="left:${r.x + r.w / 2}px;top:${r.y + r.h / 2}px">${FAN.map(([ic, t2, on], i) => `<button style="--i:${i}" data-fan-i="${i}" aria-label="${t2}"><em>${t2}</em><span>${I(ic, 20)}</span></button>`).join('')}<button class="x" data-ctx-close aria-label="关闭">${I('xmark', 20)}</button></div>`;
+      ctx.classList.add('on');
+    }, 420);
+    const stop = () => { clearTimeout(t); phone.removeEventListener('pointerup', stop); };
+    phone.addEventListener('pointerup', stop);
+  });
+  ctx.addEventListener('click', (e) => { const b = e.target.closest('[data-fan-i]'); if (b) { const on = FAN[+b.dataset.fanI][2]; closeCtx(); P.nav.push(on.push, on.params || {}); } });
+
+  /* hook new screens */
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1 && n.classList.contains('screen')) setTimeout(() => swipeable(n), 120); })))
+    .observe(document.getElementById('stack'), { childList: true });
+})(window.Proto);

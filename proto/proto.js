@@ -407,7 +407,7 @@
     ct.querySelectorAll('[data-ct-font]').forEach((x) => x.addEventListener('click', () => { ct.querySelectorAll('[data-ct-font]').forEach((y) => y.classList.toggle('sel', y === x)); name.dataset.font = x.dataset.ctFont; }));
     const go = ct.querySelector('[data-ct-go]');
     const upd = () => go.classList.toggle('on', !!name.value.trim()); name.addEventListener('input', upd);
-    go.addEventListener('click', () => { if (!name.value.trim()) { name.focus(); toast('先给主题起个名字'); return; } closeOverlays(); setTimeout(() => { push('publish-topic'); toast('已创建「' + name.value.trim() + '」'); }, 250); });
+    go.addEventListener('click', () => { if (!name.value.trim()) { name.focus(); toast('先给主题起个名字'); return; } const col = sheetEl.style.getPropertyValue('--ct'); closeOverlays(); setTimeout(() => { const nm = name.value.trim(); if (P.tt && P.tt.pub) { const d = P.tt.pub.reset(); d.name = nm; d.color = col; } push('publish-topic'); toast('已创建「' + nm + '」'); }, 250); });
     requestAnimationFrame(() => { sw.scrollLeft = btns[0].offsetLeft + btns[0].offsetWidth / 2 - sw.clientWidth / 2; paint(); });
   }
   sheetEl.addEventListener('scroll', () => { if (!sheetEl.classList.contains('large') && sheetEl.scrollTop > 12 && sheetEl.scrollHeight > sheetEl.clientHeight + 40) sheetEl.classList.add('large'); }, { passive: true });

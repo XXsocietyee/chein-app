@@ -533,3 +533,65 @@ html{--fit:1}
 .lens{background:rgba(0,0,0,.55)!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.55),inset 0 0 0 .5px rgba(255,255,255,.1)!important;backdrop-filter:blur(6px) brightness(.85);-webkit-backdrop-filter:blur(6px) brightness(.85)}
 .lens.moving{background:rgba(255,255,255,.06)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.38),inset 0 6px 14px rgba(255,255,255,.12)!important}
 .avatar-btn.sel::before{background:rgba(0,0,0,.55);box-shadow:inset 0 1px 3px rgba(0,0,0,.55)}
+
+/* ---------- Dynamic Island ---------- */
+.island{cursor:pointer;overflow:hidden;transition:width .5s cubic-bezier(.3,1.25,.5,1),height .5s cubic-bezier(.3,1.25,.5,1),border-radius .5s var(--el),top .4s var(--el);touch-action:none}
+.island .di-c{position:absolute;inset:0;color:#fff;opacity:0;transition:opacity .2s .15s}
+.island.di-compact,.island.di-expanded,.island.di-has-banner{z-index:96}
+.island.di-compact{width:226px}
+.island.di-compact .di-c,.island.di-expanded .di-c,.island.di-has-banner .di-c{opacity:1}
+.di-c .l,.di-c .r{position:absolute;top:0;height:36px;display:flex;align-items:center;gap:6px;font:600 13px var(--sys)}
+.di-c .l{left:12px}.di-c .r{right:14px;color:#30D158;font-variant-numeric:tabular-nums}
+.di-arrow{display:grid;place-items:center;width:22px;height:22px;border-radius:11px;background:#0A84FF;font:700 14px var(--sys);font-style:normal}
+.di-dots{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);display:flex;gap:3px}
+.di-dots i{width:4px;height:4px;border-radius:2px;background:rgba(255,255,255,.35)}.di-dots i.on{background:#fff}
+.island.di-expanded,.island.di-has-banner{width:378px;height:auto;min-height:150px;border-radius:44px;top:9px}
+.island.di-has-banner{min-height:0}
+.di-exp{display:flex;align-items:center;gap:12px;padding:16px 20px 10px}
+.di-ring{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#30D158 calc(var(--p)*360deg),rgba(255,255,255,.14) 0);flex:0 0 auto;position:relative}
+.di-ring::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#000}
+.di-ring .di-arrow{position:relative;z-index:1}
+.di-exp .tx,.di-ban .tx{flex:1;min-width:0}
+.di-exp b,.di-ban b{display:block;font:600 16px var(--sysd)}
+.di-exp span,.di-ban span{display:block;font-size:13px;color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.di-exp .t{color:#30D158;font:600 15px var(--sys);font-variant-numeric:tabular-nums}
+.di-acts{display:flex;gap:8px;padding:6px 16px 16px}
+.di-acts button{flex:1;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.16);color:#fff;font:600 14px var(--sys);cursor:pointer}
+.di-acts button.p{background:#0A84FF}
+.di-ban{display:flex;gap:12px;align-items:center;padding:16px 18px 10px}
+.di-ban img{width:44px;height:44px;border-radius:50%;object-fit:cover}
+.di-ban small{display:block;font-size:11.5px;color:rgba(255,255,255,.55);margin-bottom:1px}
+.di-has-banner .di-acts{padding-top:2px}
+/* ---------- swipe rows ---------- */
+.sw-wrap{position:relative;overflow:hidden;transition:height .3s var(--ease)}
+.sw-wrap>[data-sw]{position:relative;z-index:1;background:var(--sw-bg,#0d0d10);transition:transform .35s cubic-bezier(.3,1.2,.5,1);touch-action:pan-y}
+.sw-wrap>[data-sw].sw-drag{transition:none}
+.sw-l,.sw-r{position:absolute;top:0;bottom:0;display:flex}
+.sw-l{left:0}.sw-r{right:0}
+.sw-wrap .b{width:72px;border:0;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 12px var(--sys);cursor:pointer}
+.sw-wrap .b.blue{background:#0A84FF}.sw-wrap .b.grey{background:#636366}.sw-wrap .b.purple{background:#5E5CE6}.sw-wrap .b.red{background:#FF3B30;transition:width .25s var(--el)}
+.sw-wrap.sw-full .b.red{width:100vw;position:absolute;right:0;top:0;bottom:0;align-items:flex-end;padding-right:24px}
+.sw-wrap.sw-gone .sw-l,.sw-wrap.sw-gone .sw-r{opacity:0}
+/* ---------- long-press preview ---------- */
+.lp-press{transform:scale(.97)!important;transition:transform .45s ease!important}
+.ctx{position:absolute;inset:0;z-index:80;pointer-events:none}
+.ctx.on{pointer-events:auto}
+.ctx-bg{position:absolute;inset:0;background:rgba(0,0,0,.35);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);opacity:0;transition:opacity .25s}
+.ctx.on .ctx-bg{opacity:1}
+.ctx-clone{position:absolute;margin:0!important;overflow:hidden;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.55);pointer-events:none;background:#1b1b1f}
+.ctx-menu{position:absolute;width:250px;border-radius:22px;overflow:hidden;background:rgba(40,40,44,.72);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);box-shadow:0 18px 40px rgba(0,0,0,.4);transform-origin:20% 0;animation:ctxIn .34s cubic-bezier(.3,1.25,.5,1)}
+.ctx-menu button{display:flex;align-items:center;justify-content:space-between;width:100%;height:48px;padding:0 16px;border:0;background:none;color:#fff;font:400 16px var(--sys);cursor:pointer}
+.ctx-menu button+button{border-top:.5px solid rgba(255,255,255,.1)}
+.ctx-menu button.danger{color:#FF453A}
+.ctx-menu button:active{background:rgba(255,255,255,.1)}
+.ctx-react{position:absolute;display:flex;gap:4px;padding:6px 8px;border-radius:26px;background:rgba(40,40,44,.78);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);animation:ctxIn .34s cubic-bezier(.3,1.25,.5,1)}
+.ctx-react button{width:40px;height:40px;border:0;background:none;font-size:24px;cursor:pointer;border-radius:20px;transition:transform .2s var(--el)}
+.ctx-react button:active{transform:scale(1.35)}
+@keyframes ctxIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+/* ---------- FAB fan ---------- */
+.fan{position:absolute;width:0;height:0}
+.fan button{position:absolute;left:-26px;top:-26px;width:52px;height:52px;border-radius:26px;border:0;background:#F8F8F8;color:#0A0A0A;display:grid;place-items:center;cursor:pointer;animation:fanOut .42s cubic-bezier(.3,1.3,.5,1) both;animation-delay:calc(var(--i) * 40ms);transform:translateY(calc((var(--i) + 1) * -66px))}
+.fan button em{position:absolute;right:62px;white-space:nowrap;font:600 15px var(--sys);font-style:normal;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.fan button.x{transform:none;background:rgba(255,255,255,.2);color:#fff;animation:none}
+@keyframes fanOut{from{transform:translateY(0) scale(.4);opacity:0}}
+.island.di-expanded .di-c,.island.di-has-banner .di-c{position:relative}

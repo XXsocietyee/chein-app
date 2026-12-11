@@ -92,6 +92,8 @@
     return STORE.pub;
   }
   const curS = () => getS(CUR.mode, CUR.params);
+  // shared with wizard.js (guided 5-step flow): same draft object as the full editor
+  tt.pub = { getS: (p) => getS('pub', p || {}), reset: (src) => { STORE.pub = src ? fromTemplate(src) : blank(); return STORE.pub; }, chapterFrom, nid, CATS };
 
   /* ---------------- validation ---------------- */
   function detailMissing(S) { return [!S.desc && '主题描述', !S.coverV && '竖版封面', !S.cats.length && '主题类别'].filter(Boolean); }
