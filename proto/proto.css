@@ -30,12 +30,15 @@ img{max-width:100%}
 .screen.enter{transform:translateX(100%)}
 .screen.under{transform:translateX(-28%);filter:brightness(.6)}
 .screen.leave{transform:translateX(100%)}
-.screen.fade{opacity:0}
+.screen.fade{opacity:0;transform:translateY(10px) scale(.995)}
+.screen.xfade{opacity:0}
+.screen.out{opacity:0;pointer-events:none;transition:opacity .3s ease,transform .36s var(--ease)}
+.screen.fade,.screen.xfade{transition:none}
 
 /* ---------- nav bar ---------- */
 .nav{position:sticky;top:0;z-index:20;height:106px;padding:54px 16px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .nav::before{content:"";position:absolute;inset:0;background:transparent;z-index:-1;pointer-events:none;transition:background .25s,backdrop-filter .25s}
-.screen.scrolled>.nav::before{bottom:-30px;background:linear-gradient(rgba(40,40,46,.30),rgba(40,40,46,.12) 70%,rgba(40,40,46,0));backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);-webkit-mask-image:linear-gradient(#000 50%,rgba(0,0,0,.6) 75%,transparent);mask-image:linear-gradient(#000 50%,rgba(0,0,0,.6) 75%,transparent)}
+.screen.scrolled>.nav::before{bottom:-30px;background:linear-gradient(rgba(26,26,30,.55),rgba(26,26,30,.28) 70%,rgba(26,26,30,0));backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);-webkit-mask-image:linear-gradient(#000 50%,rgba(0,0,0,.6) 75%,transparent);mask-image:linear-gradient(#000 50%,rgba(0,0,0,.6) 75%,transparent)}
 .nav.clear::before{background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0))}
 .nav .t{position:absolute;left:72px;right:72px;text-align:center;font:600 17px var(--sysd);pointer-events:none;top:54px;line-height:52px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .18s}
 .nav .side{display:flex;gap:8px;align-items:center;min-width:44px}
@@ -257,7 +260,7 @@ img{max-width:100%}
 /* ---------- overlays ---------- */
 .scrim{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .3s;z-index:60}
 .scrim.on{opacity:1;pointer-events:auto}
-.sheet{position:absolute;left:8px;right:8px;bottom:8px;max-height:86%;overflow-y:auto;border-radius:38px;background:var(--glass-strong);backdrop-filter:blur(30px) saturate(170%);-webkit-backdrop-filter:blur(30px) saturate(170%);border:.5px solid var(--glass-edge);z-index:61;padding:8px 0 26px;transform:translateY(110%);transition:transform .5s var(--spring);scrollbar-width:none}
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;max-height:62%;overflow-y:auto;border-radius:38px;background:rgba(30,30,34,.66);backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 -10px 40px rgba(0,0,0,.35);transition:transform .5s var(--spring),max-height .5s var(--el),opacity .3s,filter .3s;border:.5px solid var(--glass-edge);z-index:61;padding:8px 0 26px;transform:translateY(110%);transition:transform .5s var(--spring);scrollbar-width:none}
 .sheet.on{transform:none}
 .sheet.full{top:54px;bottom:0;left:0;right:0;max-height:none;border-radius:38px 38px 0 0}
 .grab{width:36px;height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin:0 auto 10px}
@@ -381,3 +384,40 @@ img{max-width:100%}
 .th-foot{color:var(--ink3);font-size:13.5px;margin-top:4px}
 .th-burst{position:absolute;pointer-events:none;width:80px;height:80px;margin:-40px 0 0 -40px;color:#FF3040;animation:burst .7s ease-out forwards;z-index:40}
 @keyframes burst{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.15);opacity:1}60%{transform:scale(.95);opacity:1}100%{transform:scale(1.4) translateY(-20px);opacity:0}}
+
+/* hero pages: once the hero scrolls away the nav turns to blurred glass and shows the hero title (club name etc.) */
+.nav.clear .t{opacity:0;transform:translateY(6px);transition:opacity .25s,transform .35s var(--el)}
+.screen.hero-past>.nav .t{opacity:1;transform:none}
+.screen.hero-past>.nav.clear::before{bottom:-30px;background:linear-gradient(rgba(40,40,46,.34),rgba(40,40,46,.12) 70%,rgba(40,40,46,0));backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);-webkit-mask-image:linear-gradient(#000 50%,rgba(0,0,0,.6) 75%,transparent);mask-image:linear-gradient(#000 50%,rgba(0,0,0,.6) 75%,transparent)}
+
+/* ---------- sheets: detents, layers, full-screen cover (review 4) ---------- */
+.sheet.large{max-height:92%}
+.grab{cursor:pointer;position:sticky;top:0;z-index:2}
+.sheet.behind{transform:translateY(calc(var(--depth,1) * -14px)) scale(calc(1 - var(--depth,1) * .05));filter:brightness(.62);pointer-events:none;z-index:60;transition:transform .45s var(--el),filter .3s}
+.sheet.cover{top:0;left:0;right:0;bottom:0;max-height:none;border-radius:0;padding-top:58px;background:rgba(14,14,16,.78);transform:translateY(100%)}
+.sheet.cover.on{transform:none}
+.cover-x{position:absolute;top:56px;right:16px;z-index:3}
+/* progressive blur on image cards: 4 stacked backdrop blurs, each masked lower than the last */
+.pcard{isolation:isolate}
+.pcard::after{background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.42))}
+.pb{position:absolute;left:0;right:0;bottom:0;height:58%;pointer-events:none;z-index:0;border-radius:inherit}
+.pb>i{position:absolute;inset:0;border-radius:inherit}
+.pb>i:nth-child(1){backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px);-webkit-mask-image:linear-gradient(transparent 0%,#000 30%);mask-image:linear-gradient(transparent 0%,#000 30%)}
+.pb>i:nth-child(2){backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);-webkit-mask-image:linear-gradient(transparent 25%,#000 55%);mask-image:linear-gradient(transparent 25%,#000 55%)}
+.pb>i:nth-child(3){backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);-webkit-mask-image:linear-gradient(transparent 45%,#000 75%);mask-image:linear-gradient(transparent 45%,#000 75%)}
+.pb>i:nth-child(4){backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);-webkit-mask-image:linear-gradient(transparent 65%,#000 95%);mask-image:linear-gradient(transparent 65%,#000 95%)}
+.pcard .cap,.pcard .tl{z-index:2}
+/* avatar status menu (Discord-like presence) */
+.status-pop{position:absolute;right:16px;bottom:104px;z-index:70;min-width:184px;padding:6px;border-radius:22px;background:rgba(36,36,40,.62);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border:.5px solid rgba(255,255,255,.16);box-shadow:0 18px 40px rgba(0,0,0,.4);transform-origin:90% 110%;transform:scale(.6);opacity:0;pointer-events:none;transition:transform .45s var(--el),opacity .2s}
+.status-pop.on{transform:none;opacity:1;pointer-events:auto}
+.status-pop button{display:flex;align-items:center;gap:10px;width:100%;height:42px;border:0;background:none;color:var(--ink);font:500 15px var(--sys);padding:0 12px;border-radius:14px;cursor:pointer;text-align:left}
+.status-pop button:active{background:rgba(255,255,255,.1)}
+.status-pop button svg{margin-left:auto;color:#0A84FF}
+.status-pop i{width:10px;height:10px;border-radius:50%}
+.status-pop hr{border:0;border-top:.5px solid rgba(255,255,255,.12);margin:4px 8px}
+/* toast drops out of the Dynamic Island */
+.toast{top:11px;min-width:124px;min-height:36px;padding:9px 18px;border-radius:20px;background:#000;border:0;text-align:center;transform:translate(-50%,0) scale(.6,.5);opacity:0;transition:transform .5s var(--el),opacity .2s,top .5s var(--el)}
+.toast.show{top:56px;transform:translate(-50%,0);opacity:1}
+/* uniform bottom confirm buttons (review 4): every bottom CTA and sheet primary is 52px */
+.cta .btn:not(.small),.sheet .btn.primary:not(.small),.sheet .btn.secondary:not(.small),.dialog .btn{height:52px!important;border-radius:100px;font:600 16px var(--sys)}
+.dialog .btn{height:48px!important}

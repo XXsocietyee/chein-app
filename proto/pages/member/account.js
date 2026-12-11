@@ -13,6 +13,7 @@
   const suggest = (base) => { const b = (base || '城瘾玩家').slice(0, 8); return [b + '_沪', b + '2026', '夜行' + b, b + '·漫游'].sort(() => Math.random() - 0.5).slice(0, 3); };
   P.page({
     id: 'profile-edit', title: '个人资料', area: '我的', route: '/pages/gerenziliao/gerenziliao',
+    bg: () => S.profile.hero || 'assets/member/profile-hero.jpg',
     states: ['normal', 'editing', 'empty', 'loading', 'error', 'submitting', 'success', 'failed', 'signed-out'],
     refs: { normal: 'A52-gerenziliao-default', editing: 'A53-gerenziliao-editing', empty: 'A52-gerenziliao-default' },
     nav: { title: '', clear: true, right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '预览我的公开主页', push: 'user-profile', params: { self: 1 } }, { t: '参与人信息', push: 'address-list' }, { t: '复制我的城瘾号', toast: '已复制城瘾号 CY208816' }] } } }] },
@@ -35,7 +36,7 @@
       return `<div class="member-hero"><img class="bg" src="${p.hero}" alt=""></div>
         <div class="member-head">
           <div class="member-ava${S.profile.uploading ? ' uploading' : ''}" role="button" tabindex="0" aria-label="修改头像" data-asheet='${esc(JSON.stringify({ title: '修改头像', items: [{ t: '拍照', push: 'crop', params: { round: 1, from: 'avatar' } }, { t: '从相册选择', push: 'crop', params: { round: 1, from: 'avatar' } }, { t: '使用微信头像', mact: 'wxAvatar' }] }))}'><img src="${p.avatar}" alt=""><span class="dot">${I('pencil', 13)}</span></div>
-          <div class="member-name">${esc(p.name || '城瘾玩家')}</div>
+          <div class="member-name" data-hero-title>${esc(p.name || '城瘾玩家')}</div>
           ${S.profile.avatarReview ? '<div class="member-review">新头像审核中，通过前他人仍看到旧头像</div>' : ''}
           <button class="member-bgbtn" data-asheet='${esc(JSON.stringify({ title: '更换背景', items: [{ t: '从相册选择', push: 'crop', params: { from: 'hero' } }, { t: '恢复默认背景', toast: '已恢复默认背景' }] }))}'>${I('m-image', 14)}更换背景</button>
         </div>
@@ -155,9 +156,9 @@
       const u = self ? { name: S.profile.name, a: S.profile.avatar, sub: 'Lv.1 城市探索者' } : (M.people.find((p) => p.id === params.id) || M.people[0]);
       const fid = u.id || 'u2';
       const on = !!S.following[fid];
-      if (state === 'blocked') return `<div class="member-ptop"><img src="${u.a}" alt="" style="filter:grayscale(1)"><b style="font:700 22px var(--sysd)">${esc(u.name)}</b></div>${ui.empty({ icon: 'lock', title: '你已拉黑对方', detail: '对方不能关注你或给你发消息', action: { label: '解除拉黑', on: { dialog: { title: '解除拉黑？', ok: '解除', then: { state: 'normal' } } } } })}`;
+      if (state === 'blocked') return `<div class="member-ptop"><img src="${u.a}" alt="" style="filter:grayscale(1)"><b style="font:700 22px var(--sysd)" data-hero-title>${esc(u.name)}</b></div>${ui.empty({ icon: 'lock', title: '你已拉黑对方', detail: '对方不能关注你或给你发消息', action: { label: '解除拉黑', on: { dialog: { title: '解除拉黑？', ok: '解除', then: { state: 'normal' } } } } })}`;
       const posts = state === 'empty' ? ui.empty({ icon: 'bubble', title: '还没有帖文' }) : P.data.posts.map((p) => `<div class="card" style="margin:0 16px 12px" data-push="post-detail" data-params='{"id":"${p.id}"}'><div class="tiny faint">${p.where} · ${p.when}</div><p style="margin:6px 0 10px">${p.text}</p><div class="pcard" style="height:150px;background-image:url(${p.img})"></div></div>`).join('');
-      return `<div class="member-ptop"><img src="${u.a}" alt="头像"><b style="font:700 22px var(--sysd)">${esc(u.name)}</b><span class="small muted">${esc(u.sub)}</span><span class="tiny faint">${I('pin', 12)} 上海</span></div>
+      return `<div class="member-ptop"><img src="${u.a}" alt="头像"><b style="font:700 22px var(--sysd)" data-hero-title>${esc(u.name)}</b><span class="small muted">${esc(u.sub)}</span><span class="tiny faint">${I('pin', 12)} 上海</span></div>
         <div class="stat" style="margin:0 16px 16px"><div data-push="follow-list"${A({ params: { who: u.name } })} style="cursor:pointer"><b>${self ? M.profileStats.following : 86}</b><span>关注</span></div><div data-push="follow-list"${A({ params: { who: u.name, tab: 1 } })} style="cursor:pointer"><b>${self ? M.profileStats.fans : 212 + (on ? 1 : 0)}</b><span>粉丝</span></div><div data-toast="获赞 1,024"><b>1,024</b><span>获赞</span></div></div>
         <div class="pad row" style="margin-bottom:18px">${self ? `<button class="btn primary" data-push="profile-edit">编辑资料</button>` : `<button class="btn ${on ? 'secondary' : 'primary'}" data-mact="followBig" data-id="${fid}">${on ? I('check', 16) + '已关注' : '关注'}</button><button class="btn secondary" data-push="im-chat"${A({ params: { name: u.name } })}>${I('bubble', 16)}发消息</button>`}</div>
         ${ui.seg(['帖文', '成就', '关于'], 0, 'ups')}<div style="height:14px"></div>

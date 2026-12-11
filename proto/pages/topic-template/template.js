@@ -477,8 +477,8 @@
           + navBtn('ellipsis', '更多', { asheet: { items: [{ t: '分享玩法', sheet: 'share' }, { t: '复制链接', toast: '链接已复制' }, out ? { t: '举报', push: 'login' } : { t: '举报', destructive: true, dialog: { title: '举报内容', msg: '确认举报这条内容？举报后将提交平台审核。', ok: '举报', danger: true, then: { sheet: 'report' } } }] } });
       // CTA
       const primary = mine
-        ? `<button class="btn primary" data-push="template-editor" data-params='${JSON.stringify({ id: g.id, scope: 'my' })}'>继续编辑</button>`
-        : `<button class="btn ghost"${attr(out ? login : { push: 'template-editor', params: { from: g.id } })}>应用</button>`;
+        ? `<button class="tt-fill" data-push="template-editor" data-params='${JSON.stringify({ id: g.id, scope: 'my' })}'>继续编辑</button>`
+        : `<button class="tt-fill"${attr(out ? login : { push: 'template-editor', params: { from: g.id } })}>应用</button>`;
       const own = state === 'off-shelf'
         ? `<div class="topic-template-xb-own"><span class="topic-template-xb-status orange">已下架</span>模板广场里看不到它<button class="btn primary small" data-dialog='${JSON.stringify({ title: '重新上架这个模板？', msg: '上架后其他人可以在模板广场看到并应用它。', ok: '上架', then: { state: 'mine' } })}'>重新上架</button></div>`
         : state === 'rejected'
@@ -672,7 +672,7 @@
         <div class="topic-template-xb">
           <div class="topic-template-xb-head"><div class="topic-template-xb-cover" data-ttact="viewer" data-img="${t.cover}" data-cap="${esc(t.title)}" data-sheet="viewer" role="button" aria-label="查看封面"><img src="${t.cover}" alt="${esc(t.title)} 的封面"></div>
             <div class="topic-template-xb-meta"><div class="topic-template-xb-title">${esc(t.title)}</div><button class="topic-template-xb-sub" data-push="template-shelf">${esc(t.author || '创作者')}</button>${t.official ? '<span class="topic-template-xb-badge">官方</span>' : ''}</div></div>
-          <div class="topic-template-xb-cta"><button class="btn primary" data-busy data-busy-then='${JSON.stringify({ push: 'publish-topic', params: { fromTemplate: t.id } })}'>用这个模板</button><button class="topic-template-xb-share" data-sheet="share" aria-label="分享主题模板">${I('share', 21)}</button></div>
+          <div class="topic-template-xb-cta"><button class="tt-fill" data-busy data-busy-then='${JSON.stringify({ push: 'publish-topic', params: { fromTemplate: t.id } })}'>用这个模板</button><button class="topic-template-xb-share" data-sheet="share" aria-label="分享主题模板">${I('share', 21)}</button></div>
           <div class="topic-template-xb-tabs">${tt.tabs(['详情', '能力'], params.tab === 'capabilities' ? 1 : 0, 'tdx')}</div>
           ${P.ui.pane('tdx', 0, details, params.tab === 'capabilities' ? 1 : 0)}${P.ui.pane('tdx', 1, caps, params.tab === 'capabilities' ? 1 : 0)}
           <div class="topic-template-xb-pad"></div>

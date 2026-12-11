@@ -44,11 +44,9 @@
 
   // App-wide sheets any page can open with data-sheet="publish" etc.
   P.sheets = {
-    publish: ({ icon }) => `<h4>发布</h4>
+    publish: ({ icon }) => `<h4>发布模板</h4>
       <div class="opt" data-push="publish-topic"><span class="ic">${icon('flag', 20)}</span><div><b>发布主题</b><span>用模板组织一条城市路线</span></div></div>
-      <div class="opt" data-push="publish-template"><span class="ic">${icon('sparkle', 20)}</span><div><b>发布玩法模板</b><span>设计谜题、任务和奖励</span></div></div>
-      <div class="opt" data-push="post-compose"><span class="ic">${icon('pencil', 20)}</span><div><b>发帖文</b><span>分享到俱乐部和广场</span></div></div>
-      <div class="opt" data-push="team-create"><span class="ic">${icon('people', 20)}</span><div><b>发起组队</b><span>约朋友一起走</span></div></div>`,
+      <div class="opt" data-push="publish-template"><span class="ic">${icon('sparkle', 20)}</span><div><b>发布玩法模板</b><span>设计谜题、任务和奖励</span></div></div>`,
     share: ({ icon }) => `<h4>分享</h4><div class="hscroll" style="padding-bottom:12px">${['微信好友', '朋友圈', '复制链接', '生成海报', '保存图片'].map((t, i) => `<button class="gap8" style="width:72px;align-items:center;background:none;border:0;cursor:pointer" data-toast="${t}"><span class="glass-btn" style="width:56px;height:56px;border-radius:16px">${icon(['bubble', 'sparkle', 'share', 'camera', 'down'][i], 24)}</span><span class="tiny muted">${t}</span></button>`).join('')}</div>`,
   };
 })(window.Proto);

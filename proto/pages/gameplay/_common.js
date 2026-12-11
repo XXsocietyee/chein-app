@@ -247,6 +247,7 @@ textarea.gameplay-input{height:96px;padding:12px 14px;resize:none}
 .gameplay-progress{height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
 .gameplay-progress i{display:block;height:100%;background:#fff;border-radius:3px;transition:width .6s var(--ease)}
 .gameplay-dock{position:sticky;bottom:0;padding:14px 16px 32px;z-index:15;display:flex;flex-direction:column;gap:10px;background:linear-gradient(transparent,var(--gp-bg,#000) 35%)}
+.gameplay-dock .btn:not(.small):not(.link),.gameplay-k~.cta .btn:not(.small){height:52px!important;min-height:52px;border-radius:100px!important;font:600 16px var(--sys)!important;padding-top:0;padding-bottom:0}
 .gameplay-ring{width:148px;height:148px;margin:0 auto;position:relative;display:grid;place-items:center}
 .gameplay-ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
 .gameplay-pack{width:230px;height:320px;margin:30px auto;border-radius:16px;background:linear-gradient(135deg,#c9d6ff,#e2e2e2 20%,#ffd1ff 40%,#c2ffd8 60%,#d4c2ff 80%,#e8e8e8);box-shadow:0 30px 60px rgba(0,0,0,.6);display:grid;place-items:center;color:#111;font:800 30px/1.2 var(--sysd);text-align:center;padding:24px;cursor:pointer;animation:gameplay-foil 4s ease-in-out infinite;background-size:300% 300%}

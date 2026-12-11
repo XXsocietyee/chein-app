@@ -48,8 +48,9 @@
 .clubs-b-input{margin:0 16px;width:calc(100% - 32px);height:48px;border-radius:14px;background:var(--elev);border:0;color:var(--ink);font:16px var(--sys);padding:0 16px;outline:none}
 .clubs-b-input:focus{background:var(--strong)}
 .clubs-b-ta{margin:10px 16px 0;width:calc(100% - 32px);min-height:110px;border-radius:14px;background:var(--elev);border:0;color:var(--ink);font:15px/1.5 var(--sys);padding:12px 14px;outline:none;resize:none}
-.clubs-b-cta{margin:18px 16px 0}
-.clubs-b-cta .btn+.btn{margin-top:10px}
+.clubs-b-cta{position:sticky;bottom:0;z-index:15;display:flex;gap:10px;margin:18px 0 0;padding:12px 16px 30px;background:linear-gradient(rgba(0,0,0,0),var(--bg) 35%)}
+.clubs-b-cta .btn+.btn{margin-top:0}
+.clubs-b-cta .btn:not(.small):not(.link){height:52px!important;min-height:52px;border-radius:100px!important;font:600 16px var(--sys)!important;padding-top:0;padding-bottom:0}
 .clubs-b-member{display:flex;align-items:center;gap:12px;padding:10px 16px;position:relative}
 .clubs-b-member+.clubs-b-member::before{content:"";position:absolute;top:0;left:64px;right:0;border-top:.5px solid var(--line)}
 .clubs-b-mark{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:600 15px var(--sysd);background:var(--raised);flex:0 0 auto;overflow:hidden}

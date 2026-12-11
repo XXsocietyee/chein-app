@@ -586,7 +586,7 @@
     return {
       detail: (ctx) => {
         const S = SS(ctx);
-        return { full: true, html: `<div class="topic-template-fabu-sheethd"><span style="width:64px"></span><b>主题详情</b><button class="btn primary"${act('close-re')} aria-label="完成主题详情编辑">完成</button></div>
+        return { full: true, html: `<div class="topic-template-fabu-sheethd"><span></span><b>主题详情</b><button class="tt-nb strong"${act('close-re')} aria-label="完成主题详情编辑">完成</button></div>
           <div class="topic-template-fabu-live" data-ttlive="cover" style="${S.coverV ? `background-image:url(${S.coverV})` : ''}"><span class="k">实时预览</span><div class="c"><b data-ttlive="name">${esc(S.name || '未命名主题')}</b><span data-ttlive="desc">${esc(S.desc || '主题描述会显示在这里')}</span></div></div>
           <div class="topic-template-fabu-sbox"><label>主题名称</label><input class="topic-template-fabu-in" maxlength="30" placeholder="未命名主题" data-ttin="S.name" value="${esc(S.name)}"></div>
           <div class="topic-template-fabu-sbox" id="fabu-desc"><label>主题描述 <span class="tiny faint" data-ttlive="descN">${S.desc.length}/200</span></label><textarea class="topic-template-fabu-in" maxlength="200" placeholder="填写主题描述" data-ttin="S.desc">${esc(S.desc)}</textarea></div>
@@ -610,20 +610,20 @@
       },
       covers: (ctx) => {
         const S = SS(ctx);
-        return `<div class="topic-template-fabu-sheethd"><button class="btn secondary" data-sheet="detail" data-full>返回</button><b>选择竖版封面</b><span style="width:64px"></span></div><div class="topic-template-fabu-presets" style="margin:0 16px">${COVERS.map((c) => `<button class="topic-template-fabu-cv v${S.coverV === c ? ' on' : ''}" style="width:auto;height:150px;background-image:url(${c})"${act('cover-v', { src: c })} aria-label="选用这张封面"></button>`).join('')}</div><div style="margin:14px 16px 0"><button class="btn secondary"${act('cover-v', { src: COVERS[Math.floor(Math.random() * COVERS.length)] })}>${I('camera', 16)}从相册选择</button></div>`;
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-sheet="detail" data-full>返回</button><b>选择竖版封面</b><span></span></div><div class="topic-template-fabu-presets" style="margin:0 16px">${COVERS.map((c) => `<button class="topic-template-fabu-cv v${S.coverV === c ? ' on' : ''}" style="width:auto;height:150px;background-image:url(${c})"${act('cover-v', { src: c })} aria-label="选用这张封面"></button>`).join('')}</div><div style="margin:14px 16px 0"><button class="btn secondary"${act('cover-v', { src: COVERS[Math.floor(Math.random() * COVERS.length)] })}>${I('camera', 16)}从相册选择</button></div>`;
       },
       mode: (ctx) => {
         const S = SS(ctx);
         const m = EDIT.mode;
         const opt = (v, icon, t, s) => `<div class="topic-template-fabu-opt${m === v ? ' on' : ''}"${act('mode-pick', { v })} role="button"><span class="ic">${I(icon, 20)}</span><div><b>${t}</b><span>${s}</span></div><span class="ck">${I('check', 18)}</span></div>`;
-        return `<div class="topic-template-fabu-sheethd"><button class="btn secondary" data-close aria-label="关闭模式选择">取消</button><b>主题模式</b><span style="width:64px"></span></div><div class="small muted" style="text-align:center;margin:-4px 16px 14px;font:700 20px var(--sysd);color:var(--ink)">这个主题怎么玩？</div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-close aria-label="关闭模式选择">取消</button><b>主题模式</b><span></span></div><div class="small muted" style="text-align:center;margin:-4px 16px 14px;font:700 20px var(--sysd);color:var(--ink)">这个主题怎么玩？</div>
           ${opt(1, 'flag', '城市定向', '按章节剧情一站站推进，适合重剧本路线')}${opt(2, 'compass', '自由探索', '先摆点，玩家自由决定顺序，商家可承接')}
           ${S.chapters.length && m !== S.mode ? '<div class="group-foot" style="margin:0 24px 10px">切换模式会保留章节与节点，剧情与玩法设置按新模式重新检查。</div>' : ''}
           <div style="margin:6px 16px 0"><button class="btn primary"${act('mode-use')} aria-label="确认创作模式">使用此模式</button></div>`;
       },
       cast: (ctx) => {
         const S = SS(ctx);
-        return `<div class="topic-template-fabu-sheethd"><button class="btn secondary"${act('close-re')} aria-label="关闭角色">关闭</button><b>角色</b><button class="btn primary"${act('close-re')} aria-label="完成角色">完成</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb"${act('close-re')} aria-label="关闭角色">关闭</button><b>角色</b><button class="tt-nb strong"${act('close-re')} aria-label="完成角色">完成</button></div>
           <div class="topic-template-fabu-group" style="margin-bottom:12px">${row({ icon: 'pencil', k: '玩家起名', sub: '开局时玩家给自己起一个名字', right: toggle(S.castNamed, 'tog', { k: 'castNamed', resheet: 'cast' }, '玩家起名'), chev: false, static: true })}</div>
           <div class="topic-template-fabu-sbox"><label>玩家身份</label>${S.idents.map((d, i) => `<div class="topic-template-fabu-ident${ins(S, d.k)}"><input class="topic-template-fabu-in" placeholder="身份，如：记者" data-ttin="ident.name" data-i="${i}" value="${esc(d.name)}" aria-label="第 ${i + 1} 个身份"><input class="topic-template-fabu-in" placeholder="一句话：来做什么" data-ttin="ident.note" data-i="${i}" value="${esc(d.note)}" aria-label="第 ${i + 1} 个身份的说明">${ib('trash', 'ident-del', { i }, '删除这个身份', 'del')}</div>`).join('')}<button class="btn secondary" style="height:38px;font-size:14px"${act('ident-add')}>${I('plus', 14)}添加身份</button></div>
           <div class="topic-template-fabu-sbox"><label>角色 <span class="tiny faint">${S.cast.length} 位</span></label>${S.cast.map((r, i) => `<div class="topic-template-fabu-role${ins(S, r.id)}"><span class="topic-template-fabu-face" style="background:${r.color};width:40px;height:40px;margin:0;font-size:15px">${esc((r.name || '?').slice(0, 1))}</span><div class="tx"${act('role-edit', { i })} role="button" aria-label="编辑${esc(r.name)}"><b>${esc(r.name || '未命名角色')}</b><span>${esc(r.identity || '还没有身份')}</span></div>${ib('up', 'role-move', { i, d: -1 }, '上移', '', i === 0)}${ib('ellipsis', 'role-more', { i }, '移动或删除' + r.name)}</div>`).join('')}<button class="btn secondary" style="height:38px;font-size:14px;margin-top:8px"${act('role-new')}>${I('plus', 14)}添加角色</button></div>`;
@@ -631,7 +631,7 @@
       role: () => {
         const r = EDIT.role && EDIT.role.data;
         if (!r) return '<h4>角色</h4>';
-        return `<div class="topic-template-fabu-sheethd"><button class="btn secondary" data-sheet="cast" aria-label="取消编辑角色">取消</button><b>${EDIT.role.i < 0 ? '添加角色' : '编辑角色'}</b><button class="btn primary"${act('role-save')} aria-label="完成编辑角色">完成</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-sheet="cast" aria-label="取消编辑角色">取消</button><b>${EDIT.role.i < 0 ? '添加角色' : '编辑角色'}</b><button class="tt-nb strong"${act('role-save')} aria-label="完成编辑角色">完成</button></div>
           <div style="display:flex;justify-content:center;margin-bottom:12px"><button class="topic-template-fabu-face" style="background:${r.color};width:72px;height:72px;font-size:28px;border:0;margin:0;cursor:pointer"${act('role-color')} aria-label="上传头像">${esc((r.name || '?').slice(0, 1))}</button></div>
           <div class="topic-template-fabu-sbox"><label>名字</label><input class="topic-template-fabu-in" placeholder="苏禾" data-ttin="role.name" value="${esc(r.name)}" aria-label="名字"></div>
           <div class="topic-template-fabu-sbox"><label>一句话身份</label><input class="topic-template-fabu-in" placeholder="主唱，三年前先走的人" data-ttin="role.identity" value="${esc(r.identity)}" aria-label="一句话身份"></div>
@@ -643,7 +643,7 @@
       look: (ctx) => {
         const S = SS(ctx);
         const lk = S.look;
-        return `<div class="topic-template-fabu-sheethd"><span style="width:64px"></span><b>画面风格</b><button class="btn primary"${act('close-re')} aria-label="完成画面风格">完成</button></div>
+        return `<div class="topic-template-fabu-sheethd"><span></span><b>画面风格</b><button class="tt-nb strong"${act('close-re')} aria-label="完成画面风格">完成</button></div>
           <div class="topic-template-fabu-look" style="background:${STYLE_BG[lk.style]};color:${lk.style === 'PAPER' ? '#2a2418' : '#fff'};height:120px;cursor:default"><b>永嘉路改名之前叫什么？</b><i style="background:${PALETTES[lk.palette][1]}"></i></div>
           <div class="topic-template-fabu-sbox"><label>一键预设</label><div class="topic-template-fabu-presets">${PRESETS.map(([k, l, st, pi]) => `<button class="topic-template-fabu-preset${lk.preset === k ? ' on' : ''}" style="background:${STYLE_BG[st]};${st === 'PAPER' ? 'color:#2a2418;text-shadow:none' : ''}"${act('look-preset', { k })} aria-label="套用预设${l}"><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${PALETTES[pi][1]};margin-right:5px"></span>${l}</button>`).join('')}</div></div>
           <div class="topic-template-fabu-sbox"><label>风格</label><div class="topic-template-fabu-segx">${STYLES.map(([k, l]) => `<button class="${lk.style === k ? 'on' : ''}"${act('look-style', { k })} aria-label="选择${l}风格">${l}</button>`).join('')}</div></div>
@@ -654,7 +654,7 @@
         const e = EDIT.ch;
         if (!e) return '<h4>章节</h4>';
         const c = e.data;
-        return `<div class="topic-template-fabu-sheethd"><button class="btn secondary" data-close aria-label="退出章节设置">退出</button><b>${e.i < 0 ? (c.opening ? '添加序章' : '添加章节') : '编辑章节'}</b><button class="btn primary"${act('ch-save')} aria-label="完成章节设置">完成</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-close aria-label="取消章节设置">取消</button><b>${e.i < 0 ? (c.opening ? '添加序章' : '添加章节') : '编辑章节'}</b><button class="tt-nb strong"${act('ch-save')} aria-label="完成章节设置">完成</button></div>
           <div class="topic-template-fabu-sbox"><label>章节名称</label><input class="topic-template-fabu-in" placeholder="章节名称" maxlength="30" data-ttin="ch.title" value="${esc(c.title)}"></div>
           <div class="topic-template-fabu-sbox"><label>章节奖励 <span class="tiny faint">选填</span></label><input class="topic-template-fabu-in" placeholder="选填" data-ttin="ch.reward" value="${esc(c.reward)}" aria-label="章节奖励"></div>
           <div class="topic-template-fabu-sbox"><label>章节剧情 <span class="tiny faint">选填</span></label><textarea class="topic-template-fabu-in" placeholder="这一章讲什么？（选填）" data-ttin="ch.story">${esc(c.story)}</textarea></div>
@@ -672,7 +672,7 @@
         const n = e.data;
         const g = D.findGame(n.gameId);
         const S = SS(ctx);
-        return `<div class="topic-template-fabu-sheethd"><button class="btn secondary" data-close aria-label="取消节点编辑">取消</button><b>${e.ni < 0 ? '新建节点' : '编辑节点'}</b><button class="btn primary"${act('node-save')} aria-label="完成节点编辑">完成</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-close aria-label="取消节点编辑">取消</button><b>${e.ni < 0 ? '新建节点' : '编辑节点'}</b><button class="tt-nb strong"${act('node-save')} aria-label="完成节点编辑">完成</button></div>
           <div class="topic-template-fabu-sbox"><label>名称</label><input class="topic-template-fabu-in" placeholder="给这个节点起个名字" data-ttin="node.name" value="${esc(n.name)}" aria-label="名称"></div>
           <div class="topic-template-fabu-group" style="margin-bottom:12px">
             ${row({ icon: 'pin', k: '地点', v: n.addr || '选择地点', set: !!n.addr, on: A({ sheet: 'loc' }) })}
@@ -689,7 +689,7 @@
         const e = EDIT.node;
         const q = EDIT.gameQ.trim();
         const list = D.games.filter((g) => (EDIT.gameTab === 0 || g.uses < 600) && (!q || g.title.includes(q) || g.cat.includes(q)));
-        return `<div class="topic-template-fabu-sheethd"><button class="btn secondary" data-sheet="node" aria-label="返回节点">返回</button><b>玩法模板</b><button class="btn secondary" data-push="template-editor">自己建一个</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-sheet="node" aria-label="返回节点">返回</button><b>玩法模板</b><button class="tt-nb" data-push="template-editor">自己建一个</button></div>
           <div class="topic-template-fabu-segx" style="margin:0 16px 10px">${['公共模板', '我的模板'].map((l, i) => `<button class="${EDIT.gameTab === i ? 'on' : ''}"${act('game-tab', { i })}>${l}</button>`).join('')}</div>
           <div class="searchf" style="margin-bottom:8px">${I('search', 16)}<input placeholder="搜索公共模板" data-ttin="gameq" value="${esc(EDIT.gameQ)}" aria-label="搜索公共模板"></div>
           <div class="topic-template-fabu-glist" data-ttlive="games">${gameList(list, e)}</div>`;
@@ -698,7 +698,7 @@
         const q = EDIT.locQ.trim();
         const list = PLACES.filter((p) => !q || p.name.includes(q) || p.addr.includes(q));
         const cur = EDIT.node && EDIT.node.data;
-        return `<div class="topic-template-fabu-sheethd"><button class="btn secondary"${EDIT.node && EDIT.node.direct ? ' data-close' : ' data-sheet="node"'}>返回</button><b>选择地点</b><span style="width:64px"></span></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb"${EDIT.node && EDIT.node.direct ? ' data-close' : ' data-sheet="node"'}>返回</button><b>选择地点</b><span></span></div>
           <div class="searchf" style="margin-bottom:8px">${I('search', 16)}<input placeholder="搜索地点" data-ttin="locq" value="${esc(EDIT.locQ)}" aria-label="搜索地点"></div>
           <div class="topic-template-fabu-glist" data-ttlive="locs">${locList(list, cur)}</div>`;
       },
@@ -707,7 +707,7 @@
         if (!e) return '<h4>票种</h4>';
         const t = e.data;
         const S = SS(ctx);
-        return `<div class="topic-template-fabu-sheethd"><button class="btn secondary" data-close>收起</button><b>${e.i >= 0 ? '编辑票种' : '添加票种'}</b><span style="width:64px"></span></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-close>收起</button><b>${e.i >= 0 ? '编辑票种' : '添加票种'}</b><span></span></div>
           <div class="topic-template-fabu-sbox"><label>票种名称</label><input class="topic-template-fabu-in" placeholder="例如：早鸟票、团体票" data-ttin="tk.name" value="${esc(t.name)}"></div>
           <div class="topic-template-fabu-sbox"><label>票单价格 (¥)</label><div class="between">${stepper(t.price, 'tkf-price', {}, money)}<div class="row" style="gap:6px">${[0, 19, 39, 59].map((v) => `<button class="btn secondary small" style="padding:0 10px"${act('tkf-set', { k: 'price', v })}>${v ? v : '免费'}</button>`).join('')}</div></div></div>
           <div class="topic-template-fabu-sbox"><label>发行数量 (张)</label><div class="between">${stepper(t.stock, 'tkf-stock', {}, (v) => v + ' 张')}<span class="small faint">每次 ±10</span></div><div class="topic-template-fabu-total"><span>满售预计收入</span><b>¥${(t.price * t.stock).toLocaleString('zh-CN')}</b></div></div>
@@ -737,7 +737,7 @@
           cells.push(`<button class="${on ? 'on' : ''}${+dt === +today ? ' today' : ''}"${past ? ' disabled' : act('date-day', { y, m, d })}>${d}</button>`);
         }
         const titles = { start: '选择开始时间', end: '选择结束时间', recruit: '招商截止日期', saleStart: '售票开始', saleEnd: '售票结束' };
-        return `<div class="topic-template-fabu-sheethd"><button class="btn secondary"${act('date-cancel')}>取消</button><b>${titles[e.target] || '选择时间'}</b><button class="btn primary"${act('date-ok')}>确定</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb"${act('date-cancel')}>取消</button><b>${titles[e.target] || '选择时间'}</b><button class="tt-nb strong"${act('date-ok')}>确定</button></div>
           <div class="topic-template-fabu-sbox"><div class="between" style="margin-bottom:8px"><button class="topic-template-fabu-ib"${act('date-month', { d: -1 })} aria-label="上个月">${I('back', 14)}</button><b>${y}年${m}月</b><button class="topic-template-fabu-ib"${act('date-month', { d: 1 })} aria-label="下个月">${I('chev', 14)}</button></div>
           <div class="topic-template-fabu-cal">${['日', '一', '二', '三', '四', '五', '六'].map((w) => `<span>${w}</span>`).join('')}${cells.join('')}</div></div>
           ${e.target === 'recruit' ? '' : `<div class="topic-template-fabu-sbox"><label>时间 <span class="tiny faint">${String(e.hh).padStart(2, '0')}:${String(e.mm).padStart(2, '0')}</span></label><div class="topic-template-fabu-wheel">${Array.from({ length: 16 }, (_, i) => i + 7).map((h) => `<button class="${e.hh === h ? 'on' : ''}"${act('date-hh', { v: h })}>${String(h).padStart(2, '0')}时</button>`).join('')}</div><div class="topic-template-fabu-wheel" style="margin-top:8px">${[0, 15, 30, 45].map((mm) => `<button class="${e.mm === mm ? 'on' : ''}"${act('date-mm', { v: mm })}>${String(mm).padStart(2, '0')}分</button>`).join('')}</div></div>`}`;
@@ -749,7 +749,7 @@
         const ci = Math.min(EDIT.read, S.chapters.length - 1);
         const c = S.chapters[ci];
         if (!c) return '<h4>剧情</h4>';
-        return `<div class="topic-template-fabu-sheethd"><button class="btn secondary" data-sheet="preview" data-full>返回</button><b>剧情</b><button class="btn secondary"${act('story-open', { ci })}>去修改</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-nb" data-sheet="preview" data-full>返回</button><b>剧情</b><button class="tt-nb"${act('story-open', { ci })}>去修改</button></div>
           <div class="topic-template-fabu-read"><h5>${esc(chTitle(c, ci))}</h5><p>${esc(c.story || '（这一章还没有开场白）')}</p>${c.blocks.filter((b) => b.type === 'text' && b.text && b.text !== c.story).map((b) => `<p>${esc(b.text)}</p>`).join('')}${c.nodes.map((n, i) => `<p class="small muted">第 ${i + 1} 站 · ${esc(n.name)} · ${esc(D.findGame(n.gameId).title)}</p>`).join('')}${c.outro ? `<p>${esc(c.outro)}</p>` : ''}</div>
           <div class="row" style="margin:10px 16px 0">${ci > 0 ? `<button class="btn secondary"${act('read', { ci: ci - 1 })}>上一章</button>` : ''}${ci < S.chapters.length - 1 ? `<button class="btn primary"${act('read', { ci: ci + 1 })}>下一章</button>` : '<button class="btn primary" data-sheet="preview" data-full>读完了</button>'}</div>`;
       },

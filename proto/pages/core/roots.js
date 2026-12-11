@@ -20,6 +20,7 @@
 
   P.page({
     id: 'roam', title: '漫游', area: '核心', route: '/pages/roam/index',
+    bind: (root, ctx) => { if (P.roamPassportBind) P.roamPassportBind(root, { state: ctx.state === 'signed-out' ? 'guest' : 'normal' }); },
     states: ['normal', 'no-permission', 'empty', 'signed-out'],
     refs: { normal: 'B01-roam-intro', 'no-permission': 'B03-roam-noperm', empty: 'B04-roam-notrack' },
     bg: 'map:assets/gameplay/map-9914601-dark.jpg',
@@ -31,7 +32,7 @@
       const tickets = state === 'empty'
         ? ui.empty({ icon: 'route', title: '还没有漫游路线', detail: '从附近活动或主题里选一条，开始你的第一次漫游', action: { label: '去看看主题', on: { push: 'topic-list' } } })
         : `<div class="hscroll">${data.topics.slice(0, 3).map((t, i) => `<div class="ticket" data-push="roam-start" data-params='{"id":"${t.id}"}'><div class="stub" style="background:${['#62B26F', '#5B8DEF', '#E8A23A'][i]}">${I(['route', 'compass', 'flag'][i], 26)}<small>NO.0${i + 1}</small></div><div class="body"><b>${t.title}</b><span>${t.sub}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>`;
-      return `${pins}<div class="roam-c"><div class="lt">漫游</div>${perm}<div class="roam-tabs">${ui.seg(['开始漫游', '漫游护照'], 0, 'roamseg', 'plain').replace('margin:0 16px', '')}</div>${ui.pane('roamseg', 0, tickets)}${ui.pane('roamseg', 1, `<div class="pad"><div class="card gap8" style="background:rgba(28,28,30,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)" data-push="roam-passport"><div class="between"><b>上海 · 已点亮 12%</b>${I('chev', 14)}</div><div class="muted small">38 个街区 · 6 枚城市印章 · 3 条路线</div></div></div>`)}
+      return `${pins}<div class="roam-c"><div class="lt">漫游</div>${perm}<div class="roam-tabs">${ui.seg(['开始漫游', '漫游护照'], 0, 'roamseg', 'plain').replace('margin:0 16px', '')}</div>${ui.pane('roamseg', 0, tickets)}${ui.pane('roamseg', 1, P.roamPassport ? P.roamPassport({ state, P, ui, data }, { state: state === 'signed-out' ? 'guest' : 'normal' }) : '')}
         <div style="height:300px"></div>
         <div class="sec"><h3>附近活动<span>本城推荐</span></h3><button class="link" data-push="activity-list">全部 ${I('chev', 14)}</button></div>
         <div class="hscroll">${data.activities.map((a) => `<div class="pcard" style="width:250px;height:170px;background-image:url(${a.img})" data-push="activity-detail" data-params='{"id":"${a.id}"}'><div class="cap"><b>${a.title}</b><span>${a.when} · ${a.where}</span></div></div>`).join('')}</div></div>`;

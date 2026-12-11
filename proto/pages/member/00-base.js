@@ -30,8 +30,8 @@
   /* ---------------- lane CSS ---------------- */
   const css = `
   .member-hero{position:relative;height:250px;margin-top:-106px;overflow:hidden}
-  .member-hero img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(1px) brightness(.55)}
-  .member-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.35) 50%,#000)}
+  .member-hero img.bg{position:absolute;inset:-20px;width:calc(100% + 40px);height:calc(100% + 40px);object-fit:cover;filter:blur(2px) brightness(.62) saturate(1.1);-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
+  .member-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.05) 60%,rgba(0,0,0,0))}
   .member-head{position:relative;margin-top:-140px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2;padding-bottom:18px}
   .member-ava{position:relative;width:111px;height:111px;border-radius:50%;cursor:pointer;transition:transform .2s var(--spring)}
   .member-ava:active{transform:scale(.96)}

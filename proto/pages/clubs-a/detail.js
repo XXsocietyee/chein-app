@@ -183,7 +183,7 @@
         : `<button class="clubs-a-joinbtn" data-ca="join" aria-label="加入俱乐部"><span class="ck">${I('check', 18)}</span><span data-jl>${cl.joinPolicy === 1 ? (state === 'rejected' ? '重新申请' : '申请加入') : '加入'}</span></button>`}</div>`;
       return `${state === 'offline' ? `<div style="position:relative;z-index:25;margin-top:-50px">${ui.offline()}</div>` : ''}
         <div class="clubs-a-cover" style="background-image:url(${cl.cover || A.img('club_cover_default.jpg')})" data-ca="img" data-img="${cl.cover || A.img('club_cover_default.jpg')}" role="img" aria-label="${esc(cl.name)} 封面"></div>
-        <div class="clubs-a-profile"><div class="clubs-a-id"><img class="clubs-a-logo" src="${cl.logo || A.img('d_logo.png')}" alt="${esc(cl.name)} Logo" data-ca="img" data-img="${cl.logo || A.img('d_logo.png')}"><div class="clubs-a-name">${esc(cl.name)}</div>
+        <div class="clubs-a-profile"><div class="clubs-a-id"><img class="clubs-a-logo" src="${cl.logo || A.img('d_logo.png')}" alt="${esc(cl.name)} Logo" data-ca="img" data-img="${cl.logo || A.img('d_logo.png')}"><div class="clubs-a-name" data-hero-title>${esc(cl.name)}</div>
           <button class="glass-btn" data-sheet="share" aria-label="分享俱乐部">${I('share', 19)}</button></div>
           <div class="clubs-a-meta"><div>${I('people', 16)}<span>${esc(cl.type)} · ${cl.members} 名成员</span></div>
             <div>${I(cl.joinPolicy === 1 ? 'lock' : 'check', 16)}<span class="grow">${policyText}加入</span>${c.joined && !c.owner ? '<button class="clubs-a-quit" data-ca="quit" aria-label="退出俱乐部">退出</button>' : ''}</div></div>

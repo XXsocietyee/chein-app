@@ -115,7 +115,7 @@
 .${K}copy{position:absolute;left:22px;right:22px;bottom:16%;z-index:2;display:flex;flex-direction:column;align-items:flex-start}
 .${K}copy .lead{font:800 27px/1.25 var(--sysd);margin-bottom:11px}
 .${K}copy .bd{font-size:15.5px;line-height:1.7;color:rgba(255,255,255,.82)}
-.${K}wbtn{margin-top:19px;height:49px;padding:0 29px;border-radius:25px;background:#fff;color:#000;border:0;font:700 16.5px var(--sys);cursor:pointer;transition:transform .18s var(--spring)}
+.${K}wbtn{margin-top:19px;height:52px;padding:0 29px;border-radius:26px;background:#fff;color:#000;border:0;font:700 16.5px var(--sys);cursor:pointer;transition:transform .18s var(--spring)}
 .${K}wbtn:active{transform:scale(.96)}
 .${K}dots{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .${K}dots i{position:absolute;width:10px;height:10px;border-radius:50%;opacity:.85;animation:${K}pop 2.4s var(--spring) infinite alternate}
@@ -214,7 +214,7 @@
 .${K}wcol{flex:1;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;padding:90px 0;position:relative}
 .${K}wcol::-webkit-scrollbar{display:none}
 .${K}wcol div{height:36px;line-height:36px;text-align:center;font:400 20px var(--sys);scroll-snap-align:center;cursor:pointer}
-.${K}rtabs{position:sticky;top:106px;z-index:10;background:var(--bg);padding:8px 0 10px}
+.${K}rtabs{position:sticky;top:106px;z-index:10;background:rgba(20,20,24,.35);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);padding:8px 0 10px}
 .${K}rlist{padding:4px 16px 0;display:flex;flex-direction:column;gap:12px}
 .${K}fly{animation:${K}rise .45s var(--spring) both}
 .${K}tcard{border-radius:16px;overflow:hidden;background:var(--elev);cursor:pointer;transition:transform .2s var(--spring)}
@@ -411,6 +411,7 @@
 .${K}stcard{margin:0 16px;padding:18px;border-radius:20px;background:var(--elev);display:flex;flex-direction:column;gap:6px;animation:${K}rise .45s var(--spring) both}
 .${K}stcard b{font:700 19px var(--sysd)}
 .${K}cta{position:sticky;bottom:0;padding:12px 16px 30px;background:linear-gradient(rgba(0,0,0,0),#000 35%);z-index:10;display:flex;flex-direction:column;gap:8px;align-items:center}
+.${K}cta .btn:not(.small):not(.link){height:52px!important;min-height:52px;border-radius:100px!important;font:600 16px var(--sys)!important;padding-top:0;padding-bottom:0}
 @media (prefers-reduced-motion: reduce){
   [class*="${K}"],[class*="${K}"]::before,[class*="${K}"]::after,[class*="${K}"] *{animation:none!important;transition:none!important}
 }`;

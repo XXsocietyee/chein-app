@@ -152,6 +152,19 @@
     if (bg && bg.indexOf('map:') === 0) return `<div class="amb" aria-hidden="true"><i class="map"><b style="background-image:url(${bg.slice(4)})"></b></i></div>`;
     return `<div class="amb" aria-hidden="true"><i class="${bg ? 'img' : ''}">${bg ? `<b style="background-image:url(${bg})"></b>` : ''}</i></div>`;
   }
+  function bindHeroTitle(el, def) {
+    const t = el.querySelector(':scope > .nav .t');
+    const clear = el.querySelector(':scope > .nav.clear');
+    let src = null, at = 200;
+    const onScroll = () => {
+      const y = el.scrollTop;
+      el.classList.toggle('scrolled', y > 4);
+      if (!clear || !t) return;
+      if (!src) { src = el.querySelector('[data-hero-title]'); at = src ? Math.max(80, src.offsetTop - 70) : 200; if (!t.textContent.trim()) t.textContent = src ? src.textContent.trim() : (def.title || ''); }
+      el.classList.toggle('hero-past', y > at);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+  }
   function bindLargeTitle(el) {
     const navEl = el.querySelector(':scope > .nav');
     const lt = el.querySelector(':scope > .lt') || el.querySelector('.lt');
@@ -201,13 +214,17 @@
       }
       lastY = y;
     }, { passive: true });
-    if (wantsLarge(def, ctx)) bindLargeTitle(el); else el.addEventListener('scroll', () => el.classList.toggle('scrolled', el.scrollTop > 4), { passive: true });
-    stagger(el);
+    if (wantsLarge(def, ctx)) bindLargeTitle(el); else bindHeroTitle(el, def);
+    stagger(el); progressive(el);
     initControls(el);
     if (def.bind) { try { def.bind(el, ctx); } catch (e) { console.error(e); } }
     return el;
   }
   /* motion: list items rise in with a short stagger (Threads/Discord feel); reduced-motion skips via CSS */
+  function progressive(root) {
+    root.querySelectorAll('.pcard').forEach((c) => { if (!c.querySelector(':scope > .pb')) c.insertAdjacentHTML('beforeend', '<i class="pb" aria-hidden="true"><i></i><i></i><i></i><i></i></i>'); });
+  }
+  P.ui.progressive = progressive;
   function stagger(root) {
     const items = root.querySelectorAll(':scope > .card, :scope > .lrow, :scope > .pcard, :scope > .group, :scope > .th-post, [data-pane-for] > .card, [data-pane-for] > .pcard, [data-pane-for] > .lrow, [data-pane-for] > .th-post');
     let i = 0;
@@ -249,11 +266,13 @@
     const id = ROOTS[tab] || tab;
     currentTab = Object.keys(ROOTS).find((k) => ROOTS[k] === id) || tab;
     if (['home', 'roam', 'clubs', 'posts'].includes(currentTab)) setExpanded(false);
-    stackEl.innerHTML = '';
     const entry = { id, params: (opts && opts.params) || {}, state: (opts && opts.state) || 'normal' };
     const el = render(entry, true); if (!el) return;
+    // smooth cross-fade between tabs (no blank flash): old screens fade + sink while the new one rises in
+    const old = [...stackEl.children];
+    old.forEach((o) => { o.classList.add('out'); setTimeout(() => o.remove(), 360); });
     el.classList.add('fade'); stackEl.appendChild(el); entry.el = el;
-    requestAnimationFrame(() => el.classList.remove('fade'));
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('fade')));
     stack = [entry];
     updateTabbar(); syncHash();
   }
@@ -278,23 +297,57 @@
     const top = stack[stack.length - 1]; if (!top) return;
     top.state = state;
     const el = render(top, stack.length === 1); if (!el) return;
-    stackEl.replaceChild(el, top.el); top.el = el; syncHash();
+    const prev = top.el; const y = prev.scrollTop;
+    el.classList.add('xfade'); stackEl.insertBefore(el, prev.nextSibling); top.el = el;
+    el.scrollTop = Math.min(y, 40);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('xfade')));
+    prev.classList.add('out'); setTimeout(() => prev.remove(), 300);
+    syncHash();
   }
   P.nav = { push, pop, switchTab, setState };
 
   /* ---------------- overlays ---------------- */
-  function closeOverlays() { scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); }
-  function openSheet(name, full) {
+  /* Sheets (owner refs 12-11): clear glass, resizable medium ↔ large detents, layered (a sheet opened from a sheet
+     pushes the first one back, scaled), and a full-screen cover type. closeOverlays() closes everything;
+     data-close / scrim tap closes only the top layer. */
+  const sheetStack = []; // ghost layers holding the moved DOM of covered sheets
+  function closeOverlays() {
+    sheetStack.splice(0).forEach((g) => g.remove());
+    scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'cover', 'large'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
+  }
+  function closeTop() {
+    if (dialogEl.classList.contains('on') || asheetEl.classList.contains('on')) { dialogEl.classList.remove('on'); asheetEl.classList.remove('on'); if (!sheetEl.classList.contains('on')) scrim.classList.remove('on'); return; }
+    if (sheetStack.length) {
+      const g = sheetStack.pop();
+      sheetEl.classList.remove('on');
+      setTimeout(() => { sheetEl.replaceChildren(...g.childNodes); sheetEl.className = g.dataset.cls; g.remove(); sheetEl.classList.add('on'); }, 260);
+      return;
+    }
+    closeOverlays();
+  }
+  P.closeTop = closeTop;
+  function openSheet(name, full, cover) {
     const top = stack[stack.length - 1]; const def = top && P.pages[top.id];
     const fn = (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]);
     if (!fn) { toast('未定义的弹层：' + name); return; }
     const res = fn(ctxFor(top));
     const html = typeof res === 'string' ? res : res.html;
-    sheetEl.innerHTML = `<div class="grab"></div>${html}`;
+    if (sheetEl.classList.contains('on')) { // layer: move current sheet into a ghost that sits behind, scaled back
+      const g = document.createElement('div'); g.className = sheetEl.className + ' behind'; g.dataset.cls = sheetEl.className.replace(/\bon\b/, '').trim();
+      g.append(...sheetEl.childNodes); phone.insertBefore(g, sheetEl); sheetStack.push(g);
+      sheetStack.forEach((x, i) => x.style.setProperty('--depth', String(sheetStack.length - i)));
+      sheetEl.className = 'sheet';
+    }
+    const isCover = !!(cover || (res && res.cover));
+    sheetEl.innerHTML = isCover ? `<button class="glass-btn cover-x" data-close aria-label="关闭">${P.icon('xmark', 18)}</button>${html}` : `<div class="grab" role="button" aria-label="调整高度"></div>${html}`;
     sheetEl.classList.toggle('full', !!(full || (res && res.full)));
-    initControls(sheetEl);
-    scrim.classList.add('on'); requestAnimationFrame(() => sheetEl.classList.add('on'));
+    sheetEl.classList.toggle('cover', isCover);
+    sheetEl.scrollTop = 0;
+    initControls(sheetEl); progressive(sheetEl);
+    scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => sheetEl.classList.add('on')));
   }
+  sheetEl.addEventListener('scroll', () => { if (!sheetEl.classList.contains('large') && sheetEl.scrollTop > 12 && sheetEl.scrollHeight > sheetEl.clientHeight + 40) sheetEl.classList.add('large'); }, { passive: true });
+  sheetEl.addEventListener('click', (e) => { if (e.target.closest('.grab')) sheetEl.classList.toggle('large'); });
   function openActionSheet(cfg) {
     const items = (cfg.items || []).map((it) => typeof it === 'string' ? { t: it, toast: it } : it);
     asheetEl.innerHTML = `<div class="grp">${cfg.title ? `<div class="hd">${esc(cfg.title)}</div>` : ''}${items.map((it) => `<button class="${it.destructive ? 'destructive' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('')}</div><div class="grp"><button class="cancel" data-close>取消</button></div>`;
@@ -315,11 +368,11 @@
   function run(d, el) {
     const inOverlay = el && el.closest('.sheet,.asheet,.dialog');
     const next = () => {
-      if (inOverlay && !('keep' in d)) closeOverlays();
+      if (inOverlay && !('keep' in d) && !d.sheet) closeOverlays();
       if ('back' in d) return pop();
       if (d.tab) return switchTab(d.tab, { state: d.state });
       if (d.push) return push(d.push, parse(d.params) || {}, d.pstate || 'normal');
-      if (d.sheet) return setTimeout(() => openSheet(d.sheet, 'full' in d), inOverlay ? 320 : 0);
+      if (d.sheet) return openSheet(d.sheet, 'full' in d, 'cover' in d);
       if (d.asheet) return openActionSheet(parse(d.asheet));
       if (d.dialog) return setTimeout(() => openDialog(parse(d.dialog)), inOverlay ? 320 : 0);
       if (d.state) return setState(d.state);
@@ -336,8 +389,8 @@
   document.addEventListener('click', (e) => {
     if (!phone.contains(e.target)) return;
     const closer = e.target.closest('[data-close]');
-    if (closer) { closeOverlays(); return; }
-    if (e.target === scrim) { closeOverlays(); return; }
+    if (closer) { closeTop(); return; }
+    if (e.target === scrim) { closeTop(); return; }
     const tog = e.target.closest('[data-toggle]');
     if (tog) { tog.classList.toggle('on'); tog.setAttribute('aria-pressed', String(tog.classList.contains('on'))); if (tog.dataset.toggle) toast(tog.classList.contains('on') ? tog.dataset.toggle : '已取消'); e.stopPropagation(); return; }
     const t = e.target.closest('[data-push],[data-tab],[data-back],[data-sheet],[data-asheet],[data-dialog],[data-toast],[data-state],[data-busy]');
@@ -349,7 +402,24 @@
 
   /* tab bar */
   document.querySelectorAll('.ti').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
-  avatar.addEventListener('click', () => { if (!expanded) setExpanded(true); else switchTab('me'); });
+  const statusPop = document.createElement('div'); statusPop.className = 'status-pop'; statusPop.setAttribute('role', 'menu');
+  const STATUS = [['online', '在线', '#30D158'], ['idle', '闲置', '#FFD60A'], ['dnd', '请勿打扰', '#FF453A'], ['invisible', '隐身', '#8E8E93']];
+  let status = 'online';
+  const drawStatus = () => { statusPop.innerHTML = STATUS.map(([k, t, c]) => `<button data-st-k="${k}" role="menuitemradio" aria-checked="${k === status}"><i style="background:${c}"></i>${t}${k === status ? P.icon('check', 14) : ''}</button>`).join('') + '<hr><button data-st-k="me">查看我的主页</button>'; };
+  drawStatus(); phone.appendChild(statusPop);
+  statusPop.addEventListener('click', (e) => { const b = e.target.closest('[data-st-k]'); if (!b) return; e.stopPropagation(); const k = b.dataset.stK;
+    if (k !== 'me') { status = k; const c = STATUS.find((x) => x[0] === k); avatar.querySelector('.presence').style.background = c[2]; avatar.querySelector('.presence').setAttribute('aria-label', c[1]); drawStatus(); toast('状态：' + c[1]); }
+    statusPop.classList.remove('on'); });
+  let pressT;
+  avatar.addEventListener('pointerdown', () => { pressT = setTimeout(() => { pressT = 'fired'; statusPop.classList.add('on'); }, 450); });
+  avatar.addEventListener('pointerup', () => { if (pressT !== 'fired') clearTimeout(pressT); });
+  avatar.addEventListener('click', () => {
+    if (pressT === 'fired') { pressT = null; return; }
+    if (currentTab !== 'me') { switchTab('me'); setExpanded(true); }
+    else if (!expanded) setExpanded(true);
+    else statusPop.classList.toggle('on');
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.status-pop,#tab-avatar')) statusPop.classList.remove('on'); });
 
   /* mini player (the game you were last playing) + online/offline */
   const mp = document.getElementById('miniplayer');

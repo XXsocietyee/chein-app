@@ -143,7 +143,7 @@
         : st === 'refunding' ? 'paused' : st === 'completed' ? 'issued' : 'can';
       const sec = (t) => `<div class="ticketing-b-sec">${t}</div>`;
       let h = `<div class="ticketing-b-hero" style="background-image:url(${o.img})"><div class="tx">
-          <div class="amt">${B.money(st === 'pending_payment' ? wechat : wechat)}</div><div class="tt">${esc(o.title)}</div><div class="wh">${esc(o.when)}</div>
+          <div class="amt">${B.money(st === 'pending_payment' ? wechat : wechat)}</div><div class="tt" data-hero-title>${esc(o.title)}</div><div class="wh">${esc(o.when)}</div>
           <span class="ticketing-b-pill ${tone}">${s.text}</span></div></div>`;
       h += `<div class="ticketing-b-notice"><div class="h"><b>${s.title}</b><span class="ticketing-b-tone-${s.tone} small">${s.text}</span></div><p>${s.sub}</p></div>`;
       h += sec('订单明细') + `<div class="ticketing-b-rows">${row('订单号', `${o.no}`, { tb: 'copy', text: o.no, label: '订单号已复制' })}${row('票种', `${esc(o.ticket)} × ${o.qty}`)}${row('日期与时间', esc(o.when))}${o.addr ? row('集合点', `${esc(o.addr)} <span class="lnk">· 查看</span>`, { asheet: B.mapSheet(o.addr) }) : ''}</div>`;

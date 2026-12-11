@@ -217,6 +217,7 @@
 .ticketing-a-wl .links{display:flex;gap:18px}
 .ticketing-a-link{background:none;border:0;color:#64A8FF;font:500 14px var(--sys);padding:4px 0;cursor:pointer;text-align:left}
 .ticketing-a-pay{position:sticky;bottom:0;z-index:15;padding:12px 16px 28px;background:rgba(0,0,0,.86);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border-top:.5px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.ticketing-a-pay .btn:not(.small):not(.link),.ticketing-a-bar .btn:not(.small):not(.link){height:52px!important;min-height:52px;border-radius:100px!important;font:600 16px var(--sys)!important;padding-top:0;padding-bottom:0}
 .ticketing-a-consent{display:flex;gap:10px;align-items:center;font-size:12.5px;color:var(--ink2);cursor:pointer;background:none;border:0;padding:0;text-align:left}
 .ticketing-a-consent.alert{animation:taShake .4s}.ticketing-a-consent.alert .ticketing-a-radio{border-color:var(--red)}
 .ticketing-a-payrow{display:flex;gap:14px;align-items:center}
@@ -347,7 +348,7 @@
 .ticketing-a-ky .eb{font-size:12px;letter-spacing:.32em;color:rgba(255,255,255,.72);margin-bottom:13px}
 .ticketing-a-ky .h{font:700 27px/1.2 var(--sysd);margin-bottom:11px}
 .ticketing-a-ky .p{font-size:15px;line-height:1.5;color:rgba(255,255,255,.78);margin-bottom:24px;max-width:290px}
-.ticketing-a-ky .go{align-self:stretch;height:54px;border-radius:27px;background:#fff;color:#111;font:600 17px var(--sys);border:0;cursor:pointer;transition:transform .18s var(--spring),opacity .55s,translate .55s}
+.ticketing-a-ky .go{align-self:stretch;height:52px;border-radius:26px;background:#fff;color:#111;font:600 17px var(--sys);border:0;cursor:pointer;transition:transform .18s var(--spring),opacity .55s,translate .55s}
 .ticketing-a-ky .go:active{transform:scale(.96)}
 .ticketing-a-ky .skip{position:absolute;right:20px;top:110px;z-index:6;background:none;border:0;color:rgba(255,255,255,.75);font-size:15px;cursor:pointer;opacity:0;transition:opacity .5s}
 .ticketing-a-ky .skip.on{opacity:1}

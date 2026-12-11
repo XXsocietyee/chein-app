@@ -206,6 +206,7 @@
   const ROLE = { owner: ['群主', '#FFB340'], admin: ['管理员', '#64A8FF'], bot: ['官方', '#F8F8F8'], member: ['', ''] };
   const chIcon = (type, size) => I(type === 'announce' ? 'megaphone' : type === 'voice' ? 'speaker' : 'hash', size || 19);
   const dcav = (k) => CH.avatarHtml(k, 'dcav');
+  Object.assign(DC, { look, servers, chIcon, dcav, online, subConvs, cap, ROLE });
 
   // reading a channel clears its @ too; any badge change re-renders the live 频道 root
   const markRead = CH.markRead;
@@ -224,7 +225,7 @@
     return `<nav class="dc-rail" aria-label="服务器">
       <button class="dc-sv dm${DC.sel === 'dm' ? ' sel' : ''}${dmUnread ? ' unread' : ''}" ${CH.act('dcServer', 'dm')} aria-label="私信${dmUnread ? `，${dmUnread} 条未读` : ''}"><i class="pill"></i><span class="ic">${I('bubble', 24)}</span>${dmUnread ? `<em class="mb">${cap(dmUnread)}</em>` : ''}</button>
       <hr>${svs.map(sv).join('')}
-      <button class="dc-sv act" data-push="channel-create" aria-label="创建频道"><span class="ic">${I('plus', 22)}</span></button>
+      <button class="dc-sv act" data-push="dc-server-create" aria-label="创建或加入服务器"><span class="ic">${I('plus', 22)}</span></button>
       <button class="dc-sv act" data-tab="clubs" aria-label="发现俱乐部"><span class="ic">${I('compass', 22)}</span></button>
     </nav>`;
   }
@@ -244,28 +245,42 @@
     const L = look(c); const members = (c.members || []).length;
     const on = (c.members || []).filter((k) => online[k]).length;
     const menu = { items: [
-      { t: '邀请好友', push: 'channel-info', params: JSON.stringify({ id: c.id }) },
+      ...(c.club ? [{ t: '查看俱乐部主页', push: 'club-detail', params: JSON.stringify({ id: c.club }) }] : []),
+      { t: '创建频道', push: 'dc-channel-create', params: JSON.stringify({ id: c.id }) },
+      { t: '创建分类', push: 'dc-category-create', params: JSON.stringify({ id: c.id }) },
+      { t: '活动与日历', push: 'dc-events', params: JSON.stringify({ id: c.id }) },
+      { t: '邀请好友', sheet: 'dc-invite' },
       { t: c.muted ? '恢复通知' : '服务器免打扰', chanact: 'dcMute', chanarg: c.id },
       { t: '全部标为已读', chanact: 'dcReadAll', chanarg: c.id },
       { t: '服务器设置', push: 'channel-info', params: JSON.stringify({ id: c.id }) },
+      { t: '通知中心', push: 'dc-notify', params: JSON.stringify({ id: c.id }) },
       { t: '退出服务器', destructive: true, dialog: { title: `退出「${c.name}」？`, msg: '退出后不会再收到这个服务器的消息，可以随时重新加入。', ok: '退出', danger: true, then: { chanact: 'leaveChannel', chanarg: c.id } } },
     ] };
     const chRow = (it) => {
       if (it.type === 'voice') {
         const dlg = { title: `加入「${it.name}」？`, msg: it.inVoice.length ? `${it.inVoice.map((k) => CH.person(k).name).join('、')} 正在语音中` : '现在没有人，开个头吧', ok: '加入语音', then: { toast: '已加入语音频道 · 麦克风已静音' } };
-        return `<div class="dc-ch${it.inVoice.length ? ' unread' : ''}" role="button" ${ui.attrs({ dialog: dlg })}>${chIcon('voice')}<span class="n">${esc(it.name)}</span>${it.inVoice.length ? `<span class="ro">${it.inVoice.length} 人</span>` : ''}</div>${it.inVoice.length ? `<div class="dc-vu">${it.inVoice.map((k) => `<span>${dcav(k)}${esc(CH.person(k).name)}${k === it.inVoice[0] ? '<em class="live">● 说话中</em>' : ''}</span>`).join('')}</div>` : ''}`;
+        return `<div class="dc-ch${it.inVoice.length ? ' unread' : ''}${DC.justAdded === c.id + '~' + it.key ? ' dc-new' : ''}" role="button" ${ui.attrs({ dialog: dlg })}>${chIcon('voice')}<span class="n">${esc(it.name)}</span>${it.inVoice.length ? `<span class="ro">${it.inVoice.length} 人</span>` : ''}</div>${it.inVoice.length ? `<div class="dc-vu">${it.inVoice.map((k) => `<span>${dcav(k)}${esc(CH.person(k).name)}${k === it.inVoice[0] ? '<em class="live">● 说话中</em>' : ''}</span>`).join('')}</div>` : ''}`;
       }
       const s = CH.convs[it.id];
       const un = !!s.unread && !s.muted;
-      return `<div class="dc-ch${un ? ' unread' : ''}${s.mention ? ' men' : ''}" role="button" data-push="channel-chat" data-params='${esc(JSON.stringify({ id: it.id }))}' data-dc-name="${esc(it.name)}"><i class="dot"></i>${chIcon(it.type)}<span class="n">${esc(it.name)}</span>${it.type === 'announce' ? `<span class="ro">${I('lock', 12)}</span>` : ''}${s.mention ? `<em class="mb" aria-label="${s.mention} 条提及">${cap(s.mention)}</em>` : ''}</div>`;
+      return `<div class="dc-ch${un ? ' unread' : ''}${s.mention ? ' men' : ''}${DC.justAdded === it.id ? ' dc-new' : ''}" role="button" data-push="channel-chat" data-params='${esc(JSON.stringify({ id: it.id }))}' data-dc-name="${esc(it.name)}"><i class="dot"></i>${chIcon(it.type)}<span class="n">${esc(it.name)}</span>${it.type === 'announce' ? `<span class="ro">${I('lock', 12)}</span>` : ''}${s.mention ? `<em class="mb" aria-label="${s.mention} 条提及">${cap(s.mention)}</em>` : ''}</div>`;
     };
     const cats = CH.subsFor(c).map((g, gi) => {
       const k = c.id + ':' + gi; const closed = !!DC.closed[k];
-      return `<section class="dc-cat${closed ? ' closed' : ''}"><button class="dc-cath" ${CH.act('dcCat', k)} aria-expanded="${!closed}">${I('down', 12)}<span>${esc(g.cat)}</span></button>${g.items.map(chRow).join('')}</section>`;
+      return `<section class="dc-cat${closed ? ' closed' : ''}"><div class="dc-cathw"><button class="dc-cath" ${CH.act('dcCat', k)} aria-expanded="${!closed}">${I('down', 12)}<span>${esc(g.cat)}</span></button><button class="dc-catadd" data-push="dc-channel-create" data-params='${esc(JSON.stringify({ id: c.id, cat: gi }))}' aria-label="在${esc(g.cat)}中创建频道">${I('plus', 14)}</button></div>${g.items.map(chRow).join('')}</section>`;
     }).join('');
-    return `<div class="dc-banner" style="background-image:url(${L.banner})"><div style="min-width:0"><b>${esc(c.name)}${c.muted ? I('bell-slash', 15) : ''}</b><span><i></i>${on} 在线 · ${members} 位成员</span></div><button class="glass-btn" ${ui.attrs({ asheet: menu })} aria-label="服务器菜单">${I('ellipsis', 20)}</button></div>
+    const evN = (DC.eventsOf ? DC.eventsOf(c.id).length : 0);
+    const P1 = (o) => esc(JSON.stringify(o));
+    return `<div class="dc-banner" style="background-image:url(${L.banner})"><button class="dc-sname" ${ui.attrs({ sheet: 'dc-server' })} aria-label="服务器信息"><b>${esc(c.name)}${c.muted ? I('bell-slash', 15) : ''}${I('chev', 13)}</b><span><i></i>${on} 在线 · ${members} 位成员</span></button><button class="glass-btn" ${ui.attrs({ asheet: menu })} aria-label="服务器菜单">${I('ellipsis', 20)}</button></div>
+      <div class="dc-hbtns">
+        <button data-push="dc-search" data-params='${P1({ id: c.id })}'>${I('search', 18)}<span>搜索</span></button>
+        <button ${ui.attrs({ sheet: 'dc-invite' })}>${I('person-plus', 18)}<span>邀请</span></button>
+        <button data-push="dc-events" data-params='${P1({ id: c.id })}'>${I('calendar', 18)}<span>${evN ? evN + ' 个活动' : '活动'}</span></button>
+        ${c.club ? `<button data-push="club-detail" data-params='${P1({ id: c.club })}'>${I('people', 18)}<span>俱乐部</span></button>` : `<button data-push="dc-notify" data-params='${P1({ id: c.id })}'>${I('bell', 18)}<span>通知</span></button>`}
+      </div>
+      ${DC.boostHtml ? DC.boostHtml(c) : ''}
       ${state === 'offline' ? `<div class="banner err" style="margin:12px 12px 0">${I('wifioff', 16)}网络未连接，显示的是缓存内容</div>` : ''}
-      <div class="dc-acts"><div class="searchf">${I('search', 15)}<input placeholder="搜索频道" aria-label="搜索频道" data-dc-search=".dc-ch[data-dc-name]"></div><button class="glass-btn" data-push="channel-info" data-params='${esc(JSON.stringify({ id: c.id }))}' aria-label="邀请好友">${I('person-plus', 18)}</button></div>
+      <div class="dc-acts"><div class="searchf">${I('search', 15)}<input placeholder="搜索频道" aria-label="搜索频道" data-dc-search=".dc-ch[data-dc-name]"></div><button class="glass-btn" data-push="dc-channel-create" data-params='${esc(JSON.stringify({ id: c.id }))}' aria-label="创建频道">${I('plus', 18)}</button></div>
       ${cats}
       <div class="state-box" data-dc-none hidden style="margin:20px 12px;padding:20px"><b style="font-size:16px">没有找到频道</b><p>换个关键词试试</p></div>`;
   }
@@ -380,7 +395,7 @@
     large: false,
     nav: (ctx) => {
       const c = CH.conv(ctx.params, 'channel'); const s = CH.server(c);
-      return { title: '', left: `<button class="glass-btn" data-back aria-label="返回">${I('back', 21)}</button><div class="dc-title" role="button" data-push="channel-info" data-params='${esc(JSON.stringify({ id: s.id }))}'><b>${chIcon(c.chType || 'text', 17)}${esc(label(c))}</b><small>${esc(s.name)} ›</small></div>`, right: [{ icon: 'search', label: '搜索消息', on: { sheet: 'chanSearch' } }, { icon: 'people', label: '成员', on: { sheet: 'dcRoster' } }] };
+      return { title: '', left: `<button class="glass-btn" data-back aria-label="返回">${I('back', 21)}</button><div class="dc-title" role="button" data-push="dc-channel-settings" data-params='${esc(JSON.stringify({ id: c.id }))}'><b>${chIcon(c.chType || 'text', 17)}${esc(label(c))}</b><small>${esc(s.name)} ›</small></div>`, right: [{ icon: 'search', label: '搜索消息', on: { push: 'dc-search', params: JSON.stringify({ id: s.id }) } }, { icon: 'people', label: '成员', on: { sheet: 'dcRoster' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '频道设置', push: 'dc-channel-settings', params: JSON.stringify({ id: c.id }) }, { t: '活动与日历', push: 'dc-events', params: JSON.stringify({ id: s.id }) }].concat(s.club ? [{ t: '查看俱乐部主页', push: 'club-detail', params: JSON.stringify({ id: s.club }) }] : []).concat([{ t: '在当前频道中搜索', sheet: 'chanSearch' }, { t: c.muted ? '恢复通知' : '频道免打扰', chanact: 'dcMute', chanarg: c.id }]) } } }] };
     },
     sheets: Object.assign({}, chat.sheets, {
       dcRoster: roster,
@@ -401,7 +416,7 @@
       const pinned = s.notice && !['loading', 'error', 'not-member', 'empty'].includes(state) && !c.sub ? `<div class="channel-pinned" data-sheet="chanNotice" role="button" aria-label="置顶公告">${I('megaphone', 18)}<div class="tx"><b>置顶公告</b><span>${esc(s.notice)}</span></div>${I('chev', 14)}</div>` : '';
       const muted = (state === 'muted' || c.muted || s.muted) ? `<div class="banner info" style="margin:0 12px 6px">${I('bell-slash', 16)}已开启免打扰，@提及仍会提醒 <button class="link" style="margin-left:auto" ${CH.act('muteConv', c.id)}>恢复提醒</button></div>` : '';
       const offline = state === 'offline' ? ui.offline() : '';
-      const ro = state === 'readonly' || c.readonly ? `${I('lock', 14)}你没有在此频道发言的权限` : state === 'ended' ? '频道已归档，不能再发送消息' : '';
+      const ro = state === 'readonly' || c.readonly ? (c.chType === 'announce' ? `<span style="display:flex;flex-direction:column;gap:8px;align-items:center;width:100%"><span>${I('megaphone', 14)} 关注此公告频道，在你的服务器里也能收到更新</span><button class="btn ${c.followed ? 'secondary' : 'primary'} small" style="height:40px;width:100%" ${CH.act('dcFollow', c.id)}>${c.followed ? '已关注' : '关注'}</button></span>` : `${I('lock', 14)}你没有在此频道发言的权限`) : state === 'ended' ? '频道已归档，不能再发送消息' : '';
       const comp = CH.composer(state === 'empty' || state === 'muted' ? 'normal' : state, { readonly: ro ? ' ' : '', placeholder: `发消息到 #${name}` }).replace('<div class="channel-tip"> </div>', `<div class="channel-tip">${ro}</div>`);
       return `${pinned}${muted}<div class="channel-wrap">${offline}<div class="channel-msgs" aria-live="polite">${body}</div><button class="dc-jump" hidden ${CH.act('dcJump')}>${I('down', 14)}跳到最新消息</button>${comp}</div>`;
     },
@@ -412,5 +427,6 @@
       if (pill) r.addEventListener('scroll', () => { pill.hidden = r.scrollHeight - r.scrollTop - r.clientHeight < 260; }, { passive: true });
     },
   });
+  CH.acts.dcFollow = (id, el) => { const c = CH.convs[id]; if (!c) return; c.followed = !c.followed; el.className = 'btn ' + (c.followed ? 'secondary' : 'primary') + ' small'; el.textContent = c.followed ? '已关注' : '关注'; P.toast(c.followed ? '已关注 · 新公告会同步到你的私信' : '已取消关注'); };
   CH.acts.dcJump = (a, el, top) => CH.scrollBottom(top, true);
 })(window.Proto);

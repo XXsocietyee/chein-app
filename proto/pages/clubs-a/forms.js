@@ -132,7 +132,7 @@
   const createCan = (m) => m.step === 1 ? !!m.clubType : m.step === 2 ? true : m.step === 3 ? !!(m.name.trim() && !m.nameError) : !!m.city.trim();
   const dirty = (m) => !!(m.clubType || m.name || m.logo || m.cover || m.description || m.city || m.keywords || m.style || m.prefs.length);
   function createView(m) {
-    if (m.mode === 'intro') return `<div style="height:520px"></div><div class="pad clubs-a-rise"><h1 style="font:800 30px var(--sysd);margin:0 0 22px">建一个俱乐部</h1><button class="btn primary" data-ca="start">开始创建</button></div>`;
+    if (m.mode === 'intro') return `<div style="position:relative;height:470px;margin-top:-106px;border-radius:0 0 28px 28px;overflow:hidden"><div class="clubs-a-introhero" style="background-image:url(assets/club_apply_hero.jpg)"></div></div><div class="pad clubs-a-rise" style="margin-top:28px"><p class="muted" style="margin:0 0 6px">召集同好，带大家去走城市主题</p><h1 style="font:800 30px var(--sysd);margin:0 0 22px">建一个俱乐部</h1><button class="btn primary" data-ca="start">开始创建</button></div>`;
     if (m.mode === 'done') return `<div class="state-box clubs-a-rise" style="margin-top:120px"><span class="ico" style="background:rgba(48,209,88,.16);color:var(--green)">${I('check', 28)}</span><b>${m.review ? '已重新提交，等待审核' : '俱乐部已创建'}</b><p>${esc(m.name)} · ${esc(m.city)}</p><button class="btn primary" ${at({ push: 'club-detail', params: { id: 'c1' }, pstate: 'owner' })}>进入俱乐部管理</button></div>`;
     let body = '';
     if (m.step === 1) body = TYPES.map((t) => `<div class="clubs-a-opt${m.clubType === t ? ' on' : ''}" data-ca="type" data-v="${t}" role="radio" aria-checked="${m.clubType === t}"><b>${t}</b><span class="clubs-a-radio"></span></div>`).join('') + `<div style="margin:0 16px">${A.fieldErr(m.typeError)}</div>`;
