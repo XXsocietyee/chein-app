@@ -268,7 +268,7 @@ private struct PP5LedgerDayGroup: Identifiable {
                 .accessibilityIdentifier("merchant.redemptionProgress")
                 .pp5LedgerCardRow()
             } header: {
-                PP5LedgerGroupTitle(key: "merchant.redemptionProgress.title")
+                PP5LedgerGroupTitle(title: Text("merchant.redemptionProgress.title"))
             }
         }
     }
@@ -276,10 +276,9 @@ private struct PP5LedgerDayGroup: Identifiable {
 
 /// vf 12-11 `.fin-group__title`: 24 rpx regular secondary label over a group card.
 struct PP5LedgerGroupTitle: View {
-    let key: LocalizedStringKey
-    var tableName: String? = nil
+    let title: Text
     var body: some View {
-        Text(key, tableName: tableName)
+        title
             .cyText(.meta)
             .foregroundStyle(MerchantMP.Palette.text2)
             .textCase(nil)
@@ -413,14 +412,14 @@ struct PP5LedgerTimeline: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .pp5LedgerCardRow()
             } header: {
-                PP5LedgerGroupTitle(key: "merchant.settlementOverview.statement", tableName: "MerchantSettlementOverview")
+                PP5LedgerGroupTitle(title: Text("merchant.settlementOverview.statement", tableName: "MerchantSettlementOverview"))
             }
             if let progress, !progress.steps.isEmpty {
                 Section {
                     MerchantSettlementProgressView(progress: progress, reader: reader, currentSnapshot: currentSnapshot, parts: .steps)
                         .pp5LedgerCardRow()
                 } header: {
-                    PP5LedgerGroupTitle(key: "merchant.settlementProgress.title")
+                    PP5LedgerGroupTitle(title: Text("merchant.settlementProgress.title"))
                 }
             }
         }
