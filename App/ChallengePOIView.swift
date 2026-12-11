@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 #if canImport(QuestifyCore)
 import QuestifyCore
 #endif
@@ -47,6 +48,8 @@ import QuestifyCore
                     // MP poi-challenge loading is the skeleton alone (no line of text); VoiceOver keeps the label.
                     CYSkeleton()
                 }
+                // MP .pc-page__state: 240 rpx above the state.
+                .padding(.top, POIMP.rpx(240))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text("playx.poi.loading"))
 
@@ -64,16 +67,20 @@ import QuestifyCore
 
             case .photo, .quiz:
                 if let node = coordinator.node {
-                    placeCard(node)
-                    checklistCard(node)
-
-                    if !coordinator.errorMessage.isEmpty {
-                        note(readable(coordinator.errorMessage), symbol: "exclamationmark.triangle.fill", tone: .danger)
-                    }
+                    // vf 12-11: the MP page is one kit per screen (cy-playkit-photocheck / cy-playkit-qa) with no place
+                    // card or step checklist above it; the place name is the bar title, the distance is the floating
+                    // 还差 … 米 · 导航 capsule (`.pc-page__gap`, ChallengePOIGapCapsule on the host).
 
                     // mp-journey r3 (MP poi-challenge: 一次一屏): the photo step and the quiz step never share a screen.
-                    // A confirmed photo moves the coordinator on to .quiz; the photo stays in the checklist above.
+                    // A confirmed photo moves the coordinator on to .quiz.
                     if coordinator.state == .photo {
+                        // MP photocheck title: templateTitle || name.
+                        let place = node.title.isEmpty ? node.name : node.title
+                        if !place.isEmpty, !isRawKey(place) {
+                            Text(verbatim: place).cyText(.sheetTitle).foregroundStyle(palette.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityAddTraits(.isHeader)
+                        }
                         photoCard
                     } else {
                         // MP onShoot (validationMethod 3): 照片已保存，接下来答一道题 before the question.
@@ -82,6 +89,10 @@ import QuestifyCore
                                 .accessibilityIdentifier("playx.poi.photoSavedNext")
                         }
                         quizCard(node)
+                    }
+
+                    if !coordinator.errorMessage.isEmpty {
+                        note(readable(coordinator.errorMessage), symbol: "exclamationmark.triangle.fill", tone: .danger)
                     }
 
                     // The photo screen of a node that still has a question has no submit: the quiz screen sends both.
@@ -98,71 +109,6 @@ import QuestifyCore
         .cyHaptic(.success, trigger: coordinator.state == .done, where: CYHapticTransition.turnedOn)
     }
 
-    private func placeCard(_ node: ChallengePOINode) -> some View {
-        VStack(alignment: .leading, spacing: CYSpacing.md) {
-            let place = node.title.isEmpty ? node.name : node.title
-            CYImageCard(
-                verbatim: isRawKey(place) ? "" : place,
-                fallback: "playx.poi.title",
-                meta: node.description.isEmpty || isRawKey(node.description) ? nil : node.description
-            )
-            if let dist = coordinator.distanceMeters {
-                // a11y-dt r3: at accessibility sizes 导航 goes under the distance line instead of squeezing it.
-                (typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
-                    : AnyLayout(HStackLayout(spacing: CYSpacing.sm))) {
-                    HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-                        Image(systemName: coordinator.withinRange ? "checkmark.circle.fill" : "location")
-                            .accessibilityHidden(true)
-                        Group {
-                            if coordinator.withinRange { Text("playx.poi.inRange \(dist)") }
-                            else { Text("playx.poi.distance \(dist)") }
-                        }
-                        .cyText(.caption)
-                        .foregroundStyle(coordinator.withinRange ? palette.success : palette.warning)
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if !coordinator.withinRange, let url = Self.navigationURL(for: node) {
-                        if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                        Button {
-                            openURL(url)
-                        } label: {
-                            Label("playx.poi.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
-                                .cyText(.caption, weight: .semibold)
-                                .foregroundStyle(palette.brand)
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("playx.poi.navigate")
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func checklistCard(_ node: ChallengePOINode) -> some View {
-        let items = ChallengePOIChecklist.items(
-            node: node,
-            withinRange: coordinator.withinRange,
-            distanceMeters: coordinator.distanceMeters,
-            photoConfirmed: !coordinator.uploadedPhotoUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-            answerProvided: ChallengePOIChecklist.hasAnswerInput(
-                node: node, selectedOptionIndex: coordinator.selectedOptionIndex, textAnswer: coordinator.textAnswer))
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                ProgressView(value: ChallengePOIChecklist.progress(items))
-                    .tint(palette.textPrimary)
-                    .accessibilityLabel(Text("playx.poi.progress"))
-                    // a11y-dt r3: the raw fraction was read "0.5"; spoken "2 of 4" (done of applicable steps).
-                    .accessibilityValue(Text("a11y.value.ofTotal \(items.filter(\.isDone).count) \(items.count)"))
-                ChallengePOIChecklistView(items: items)
-            }
-            .cyDomainCard()
-        }
-    }
-
     static func hasQuiz(_ node: ChallengePOINode) -> Bool { !node.question.isEmpty || !node.options.isEmpty }
 
     private var photoCard: some View {
@@ -174,29 +120,36 @@ import QuestifyCore
         )
     }
 
+    /// MP cy-playkit-qa (mode pick, dark): the question in sheet-title type (22 px / 700 / 1.5, 35 rpx under it), then
+    /// the option rows of the play kit (`.gk-opt`: tile fill, ≥108 rpx, 27/35 rpx inset, a 20 px ring on the left;
+    /// selected = white fill, dark ink, thick ring). No card around it.
     @ViewBuilder
     private func quizCard(_ node: ChallengePOINode) -> some View {
         if !node.question.isEmpty || !node.options.isEmpty {
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            VStack(alignment: .leading, spacing: 0) {
                 if !node.question.isEmpty {
                     Text(verbatim: readable(node.question))
-                        .cyText(.cardTitle)
+                        .cyText(.sheetTitle)
                         .foregroundStyle(palette.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, POIMP.rpx(35))
+                        .accessibilityAddTraits(.isHeader)
                 }
                 // MP cy-playkit-qa pick mode lists the options inline; no extra 选择答案 sheet.
                 if !node.options.isEmpty {
-                    ForEach(Array(node.options.enumerated()), id: \.offset) { idx, option in
-                        CYChoiceRow(label: readable(option), selected: coordinator.selectedOptionIndex == idx) {
-                            coordinator.selectedOptionIndex = idx
-                            // L02-002: an unknown result only toasts. The options stay up, and the next tap submits again.
-                            if coordinator.unknownSubmission {
-                                Task { await onSubmit() }
+                    VStack(spacing: POIMP.rpx(20)) {
+                        ForEach(Array(node.options.enumerated()), id: \.offset) { idx, option in
+                            optionRow(readable(option), selected: coordinator.selectedOptionIndex == idx) {
+                                coordinator.selectedOptionIndex = idx
+                                // L02-002: an unknown result only toasts. The options stay up, and the next tap submits again.
+                                if coordinator.unknownSubmission {
+                                    Task { await onSubmit() }
+                                }
                             }
+                            .accessibilityLabel(Text(verbatim: readable(option)))
+                            // a11y-dt r3: the value repeated the option and an empty question was hinted "dash"; the hint is the question only.
+                            .accessibilityHint(questionHint(node))
                         }
-                        .accessibilityLabel(Text(verbatim: readable(option)))
-                        // a11y-dt r3: the value repeated the option and an empty question was hinted "dash"; the hint is the question only.
-                        .accessibilityHint(questionHint(node))
                     }
                 } else {
                     // pq-publish: Liquid Dark pill field (std-api CYField) instead of a raw TextField.
@@ -206,8 +159,36 @@ import QuestifyCore
                         .accessibilityHint(questionHint(node))
                 }
             }
-            .cyDomainCard()
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// One MP `.qa__opt.gk-opt` row.
+    private func optionRow(_ label: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: POIMP.rpx(23)) {
+                ZStack {
+                    Circle().strokeBorder(selected ? POIMP.optionOnInk : palette.textPrimary.opacity(0.55),
+                                          lineWidth: selected ? POIMP.rpx(12) : POIMP.rpx(3))
+                }
+                .frame(width: POIMP.rpx(40), height: POIMP.rpx(40))
+                .accessibilityHidden(true)
+                Text(verbatim: label)
+                    .cyText(.body, weight: selected ? .semibold : .regular)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(selected ? POIMP.optionOnInk : palette.textPrimary)
+            .padding(.horizontal, POIMP.rpx(35)).padding(.vertical, POIMP.rpx(27))
+            .frame(maxWidth: .infinity, minHeight: POIMP.rpx(108), alignment: .leading)
+            .background(selected ? Color.white : POIMP.tile,
+                        in: RoundedRectangle(cornerRadius: POIMP.optionRadius, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.cyPressable)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .sensoryFeedback(.selection, trigger: selected)
     }
 
     /// The question as the answer controls' hint; no hint when the node has no question text.
@@ -231,7 +212,8 @@ import QuestifyCore
                     .accessibilityIdentifier("playx.poi.readyBlocked")
             }
 
-            CYPillButton("playx.poi.submit", systemImage: "paperplane.fill") {
+            // MP cy-playkit-qa `.g-btn`: the one white pill, word only.
+            CYPillButton("playx.poi.submit") {
                 Task { await onSubmit() }
             }
             .disabled(coordinator.submitting)
@@ -242,36 +224,46 @@ import QuestifyCore
         }
     }
 
+    /// MP cy-medal-screen (v13): the hexagon medal (place cover, else the `mic_key` glyph), medal name over the place,
+    /// the headline and its grey line, then two equal pills — secondary 查看徽章墙 left, white 写一张城市签 right.
     private var doneCard: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.md) {
-            Label(
-                coordinator.alreadyClaimed ? "playx.poi.alreadyClaimed" : "playx.poi.medalDone",
-                systemImage: "medal.fill")
-                .cyText(.sectionTitle)
-                .foregroundStyle(palette.warning)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-
-            if let medal = coordinator.medal {
-                // A3.5: prefer the landmark cover image; fall back to medal icon / key icon.
-                let coverURL = coordinator.node.flatMap { Self.validImageURL($0.coverUrl) } ?? Self.validImageURL(medal.iconUrl)
-                CYImageCard(
-                    verbatim: isRawKey(medal.name) ? "" : medal.name,
-                    fallback: "playx.poi.completed",
-                    meta: medal.description.isEmpty || isRawKey(medal.description) ? nil : medal.description,
-                    imageURL: coverURL
-                )
-                // MP cy-medal-screen: the place cover, else the `mic_key.svg` medal glyph (_finish mic: 'key').
-                .fallbackArtwork(MPAsset.BadgeMedal.micKey)
+        let place = coordinator.node.map { $0.title.isEmpty ? $0.name : $0.title }.flatMap { isRawKey($0) ? nil : $0 } ?? ""
+        let medalName = coordinator.medal.flatMap { isRawKey($0.name) || $0.name.isEmpty ? nil : $0.name }
+        let coverURL = coordinator.node.flatMap { Self.validImageURL($0.coverUrl) }
+            ?? coordinator.medal.flatMap { Self.validImageURL($0.iconUrl) }
+        let name = medalName ?? (place.isEmpty ? appLocalized("playx.poi.completed", locale: locale) : place)
+        let item = CYMedalItem(id: "poi", name: name, subtitle: place.isEmpty ? nil : place,
+                               imageURL: coverURL?.absoluteString, systemImage: "key")
+        return VStack(spacing: 0) {
+            CYMedalFace(item: item, side: POIMP.rpx(288))
+                .padding(.top, POIMP.rpx(96))
+            // MP .mname: 29 rpx bold name, 23 rpx hex 8E8E93 place under it.
+            VStack(spacing: POIMP.rpx(6)) {
+                Text(verbatim: name).cyText(.label, weight: .bold).foregroundStyle(palette.textPrimary)
+                if !place.isEmpty, place != name {
+                    Text(verbatim: place).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                }
             }
-            // MP _finish sub: 勋章已放进徽章墙, or 再完成一次不会重复发放 when it was already collected.
-            Text(LocalizedStringKey(coordinator.alreadyClaimed ? "playx.poi.claimedAgain" : "playx.poi.medalStored"))
-                .cyText(.bodyCompact).foregroundStyle(palette.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            .padding(.top, POIMP.rpx(36))
+            // MP .md__txt: 50 rpx bold headline, 25 rpx hex 8E8E93 line (勋章已放进徽章墙 / 再完成一次不会重复发放).
+            VStack(spacing: POIMP.rpx(12)) {
+                Text(LocalizedStringKey(coordinator.alreadyClaimed ? "playx.poi.alreadyClaimed" : "playx.poi.medalDone"))
+                    .cyText(.pageTitle).foregroundStyle(palette.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(LocalizedStringKey(coordinator.alreadyClaimed ? "playx.poi.claimedAgain" : "playx.poi.medalStored"))
+                    .cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, POIMP.rpx(40))
             // MP medal screen: primary 写一张城市签 (citystamp kind=sign), secondary 查看徽章墙.
             ChallengePOIDoneActions(onWriteCitySlip: onWriteCitySlip, onOpenBadgeWall: onOpenBadgeWall)
+                .padding(.top, POIMP.rpx(96))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 
     private static func validImageURL(_ raw: String) -> URL? {
@@ -280,7 +272,7 @@ import QuestifyCore
         return url
     }
 
-    private static func navigationURL(for node: ChallengePOINode) -> URL? {
+    fileprivate static func navigationURL(for node: ChallengePOINode) -> URL? {
         guard let lat = node.latitude, let lng = node.longitude, lat.isFinite, lng.isFinite else { return nil }
         var components = URLComponents(string: "https://maps.apple.com/")
         components?.queryItems = [
@@ -295,7 +287,7 @@ import QuestifyCore
         let foreground: Color = tone == .danger ? palette.danger : tone == .success ? palette.success : palette.textPrimary
         return Label {
             Text(verbatim: text)
-                .font(.subheadline)
+                .cyText(.bodyCompact)
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: symbol).accessibilityHidden(true)
@@ -392,6 +384,9 @@ import QuestifyCore
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            if let coordinator { ChallengePOIGapCapsule(coordinator: coordinator) }
+        }
         .cyDomainPageBackground()
         .themeDomain(.player)
         // PLAYPOI-3: one inline bar title, the place name once it is known.
@@ -515,16 +510,81 @@ private struct ChallengePOIDoneActions: View {
     let onWriteCitySlip: (() -> Void)?
     let onOpenBadgeWall: (() -> Void)?
 
+    /// MP `.md__btns`: one row, 19 rpx apart; `.pill` 96 rpx tall, 31 rpx semibold; `.pill--s` hex 2C2C2E, `.pill--w` white.
     var body: some View {
-        if let onWriteCitySlip {
-            CYPillButton("playx.poi.writeCitySlip", style: .primary, systemImage: "signature", action: onWriteCitySlip)
-                .accessibilityIdentifier("playx.poi.writeCitySlip")
-        }
-        if let onOpenBadgeWall {
-            CYPillButton("playx.poi.openBadgeWall", style: .secondary, systemImage: "medal", action: onOpenBadgeWall)
-                .accessibilityIdentifier("playx.poi.openBadgeWall")
+        HStack(spacing: POIMP.rpx(19)) {
+            if let onOpenBadgeWall {
+                pill("playx.poi.openBadgeWall", fill: CYDS.Tone.raised, ink: CYDS.Tone.text, action: onOpenBadgeWall)
+                    .accessibilityIdentifier("playx.poi.openBadgeWall")
+            }
+            if let onWriteCitySlip {
+                pill("playx.poi.writeCitySlip", fill: Color.white, ink: POIMP.optionOnInk, action: onWriteCitySlip)
+                    .accessibilityIdentifier("playx.poi.writeCitySlip")
+            }
         }
     }
+
+    private func pill(_ title: LocalizedStringKey, fill: Color, ink: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).cyText(.bodyCompact, weight: .semibold).foregroundStyle(ink)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, POIMP.rpx(24))
+                .frame(maxWidth: .infinity, minHeight: POIMP.rpx(96))
+                .background(fill, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.cyPressable)
+    }
+}
+
+/// MP `.pc-page__gap` (A3.6): still too far — a floating capsule, play-elevated fill, label-size bold 还差 N 米 and a
+/// white 导航 that opens the place in Maps. Only on the photo and quiz screens.
+@available(macOS 14.0, *)
+@MainActor private struct ChallengePOIGapCapsule: View {
+    let coordinator: ChallengePOICoordinator
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        if coordinator.state == .photo || coordinator.state == .quiz,
+           !coordinator.withinRange, let node = coordinator.node, let distance = coordinator.distanceMeters {
+            let gap = max(1, distance - Int(node.radiusM.rounded()))
+            let url = ChallengePOIView.navigationURL(for: node)
+            Button { if let url { openURL(url) } } label: {
+                HStack(spacing: POIMP.rpx(24)) {
+                    Text("playx.poi.gap \(gap)").foregroundStyle(CYColor.textPrimary)
+                    Text("playx.poi.navigate").foregroundStyle(Color.white)
+                }
+                .cyText(.caption, weight: .bold)
+                .padding(.horizontal, POIMP.rpx(32))
+                .frame(minHeight: POIMP.rpx(88))
+                .background(POIMP.elevated, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.cyPressable)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("playx.poi.navigate")
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, POIMP.rpx(32))
+        }
+    }
+}
+
+/// Mini-program pages/play/poi-challenge + playkit-qa / medal-screen values with no shared token.
+fileprivate enum POIMP {
+    /// Mini-program rpx → pt (screen width / 750; 375 pt board fallback).
+    static func rpx(_ v: CGFloat) -> CGFloat { v * scale }
+    static var scale: CGFloat { MainActor.assumeIsolated { () -> CGFloat in
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let w = scenes.first.map { min($0.screen.bounds.width, $0.screen.bounds.height) } ?? 375
+        return (w > 0 ? w : 375) / 750 } }
+    /// `--gk-tile` (no look): rgba(255,255,255,.09).
+    static let tile = Color.white.opacity(0.09)
+    /// `--gk-on` hex 0B0B0F, ink on the white selected row / white pill.
+    static let optionOnInk = CYDS.Tone.onAccent
+    /// `--cy-color-play-elevated` hex 181818.
+    static let elevated = CYColor.bgSurfaceSubtle
+    /// `--gk-tr` 31 rpx.
+    static var optionRadius: CGFloat { rpx(31) }
 }
 
 private struct ChallengePOITitle: ViewModifier {

@@ -74,17 +74,9 @@ struct TopicXcxCinematicHero: View {
     @Environment(\.locale) private var locale
     @State private var selectedCoverIndex = 0
 
+    /// vf 12-11 (MP `.topic .det1.dt`): the hero is `height: 90vh; min-height: 1300rpx`, the photo melting into #000.
     private var heroHeight: CGFloat {
-        typeSize.isAccessibilitySize ? 460 : 420
-    }
-
-    private var heroRating: Double? {
-        let value = topic.reviews.averageRating ?? topic.averageRating ?? 0
-        return value > 0 ? value : nil
-    }
-
-    private var badgeName: String? {
-        TopicXcxThemeBadgeCell.medalName(topic)
+        max(TopicXcxMP.rpx(1300), TopicXcxMP.screenHeight * 0.9)
     }
 
     private var showsCarousel: Bool {
@@ -96,10 +88,11 @@ struct TopicXcxCinematicHero: View {
             if showsCarousel {
                 carouselHero
             } else {
-                CYFullBleedHero(height: heroHeight, blurStart: 0.42) {
+                // MP `dt__shade`: clear until ~48 %, then black by 90 % (no extra blur band above the caption).
+                CYFullBleedHero(height: heroHeight, blurStart: 0.6) {
                     heroArtwork
                 } caption: {
-                    heroCaption
+                    captionBlock
                 }
             }
         }
@@ -117,28 +110,20 @@ struct TopicXcxCinematicHero: View {
                         .tag(index)
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: .automatic))
+            // MP `dt__dots` are drawn above the caption, not the system page dots.
+            .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(maxWidth: .infinity)
             .frame(height: heroHeight)
 
+            // MP `dt__shade`: rgba(0,0,0,.2) at the top, clear 12–48 %, .58 at 68 %, .92 at 82 %, #000 from 90 %.
             LinearGradient(
                 stops: [
-                    .init(color: CYDS.Tone.bg.opacity(0.38), location: 0),
-                    .init(color: .clear, location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 112)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0.35),
-                    .init(color: CYDS.Tone.bg.opacity(0.75), location: 0.82),
-                    .init(color: CYDS.Tone.bg, location: 1.0)
+                    .init(color: CYDS.Tone.bg.opacity(0.2), location: 0),
+                    .init(color: .clear, location: 0.12),
+                    .init(color: .clear, location: 0.48),
+                    .init(color: CYDS.Tone.bg.opacity(0.58), location: 0.68),
+                    .init(color: CYDS.Tone.bg.opacity(0.92), location: 0.82),
+                    .init(color: CYDS.Tone.bg, location: 0.9)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -147,110 +132,128 @@ struct TopicXcxCinematicHero: View {
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                heroCaption
+                coverDots
+                    .padding(.bottom, TopicXcxMP.rpx(40))
+                captionBlock
             }
             .foregroundStyle(CYDS.Tone.text)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.bottom, CYDS.Space.x8)
-            .allowsHitTesting(false)
+            .padding(.bottom, CYDS.Space.x5)
         }
         .frame(maxWidth: .infinity)
         .frame(height: heroHeight)
         .clipped()
     }
 
-    @ViewBuilder private var heroCaption: some View {
-        heroBadges
-        if !topic.categoryNames.isEmpty {
-            categoryChipsRow
+    /// MP `dt__dot`: 6 pt dots, the current one a 15.5 pt white pill, others white .4.
+    private var coverDots: some View {
+        HStack(spacing: TopicXcxMP.rpx(10)) {
+            ForEach(covers.indices, id: \.self) { index in
+                let on = index == selectedCoverIndex
+                Capsule()
+                    .fill(on ? Color.white : Color.white.opacity(0.4))
+                    .frame(width: on ? TopicXcxMP.rpx(31) : TopicXcxMP.rpx(12), height: TopicXcxMP.rpx(12))
+            }
         }
+        .frame(maxWidth: .infinity)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// MP `hero-info dt__txt`: 23 pt side inset, 27 pt from the bottom (the hero container adds its own 16 / 20 pt).
+    private var captionBlock: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            heroCaption
+        }
+        .padding(.horizontal, max(0, TopicXcxMP.rpx(46) - CYDS.Space.pageX))
+        .padding(.bottom, max(0, TopicXcxMP.rpx(54) - CYDS.Space.x5))
+        .allowsHitTesting(false)
+    }
+
+    /// vf 12-11 (MP index.wxml:88-95): publisher → place → title → one-line intro. The type, rating, medal, category
+    /// and club chips are not on the MP hero (the stat bar carries rating and medal; the lineup carries the club).
+    @ViewBuilder private var heroCaption: some View {
         // pp7 (MP index.wxml:89-92, 102): publisher (avatar + name + 发布) over the title; the owner sees the review state.
         if topic.publisher != nil || topic.ownerReviewLabel != nil {
             publisherRow
+                .padding(.bottom, TopicXcxMP.rpx(23))
         }
+        if let place = Self.placeLine(topic.addressName) {
+            // MP `hero-place`: 12 pt secondary line over the title.
+            Text(verbatim: place)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .padding(.bottom, TopicXcxMP.rpx(8))
+                .accessibilityIdentifier("topic.hero.place")
+        }
+        // MP `hero-title`: 69rpx, weight 600, line-height 1.08.
         Text(verbatim: topic.name)
-            .cyText(.display)
+            .cyText(.display, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.text)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("topic.detail.title")
             .cyHeroTitleRise()
         if let intro = TopicXcxFacts.heroIntro(topic.subtitle) {
+            // MP `hero-desc`: 27rpx, white .8, 27rpx under the title.
             Text(verbatim: intro)
-                .cyText(.bodyCompact)
-                .opacity(0.85)
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text.opacity(0.8))
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                .padding(.top, TopicXcxMP.rpx(27))
         }
-        if let club = topic.clubName?.trimmingCharacters(in: .whitespacesAndNewlines), !club.isEmpty {
-            clubAttributionPill(club)
+    }
+
+    /// MP `placeLine(addressName)` (topic-detail-facts.js): 「城市 · 区」 from the address head, else nothing.
+    /// The pattern is written with escapes: 省 / 自治区 / 特别行政区 / 市 / 区 / 县 / 旗 / 城.
+    static func placeLine(_ addressName: String?) -> String? {
+        guard let raw = addressName, !raw.isEmpty else { return nil }
+        let head = String(raw.split(whereSeparator: { $0 == "\u{B7}" || $0 == "\u{30FB}" }).first ?? "")
+            .filter { !$0.isWhitespace }
+        let pattern = "^(?:[^\u{7701}]{2,8}\u{7701}|[^\u{533A}]{2,8}\u{81EA}\u{6CBB}\u{533A})?([^\u{5E02}]{2,8}?)"
+            + "(?:\u{7279}\u{522B}\u{884C}\u{653F}\u{533A}|\u{5E02})"
+            + "(.{1,8}?(?:\u{533A}|\u{53BF}|\u{65D7})|.{1,8}?(?:\u{5E02}|\u{57CE}))?"
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: head, range: NSRange(head.startIndex..., in: head)),
+              let cityRange = Range(match.range(at: 1), in: head) else { return nil }
+        let city = String(head[cityRange])
+        if let districtRange = Range(match.range(at: 2), in: head) {
+            return city + " \u{B7} " + String(head[districtRange])
         }
+        return city
     }
 
     private var publisherRow: some View {
         (typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x1))
-            : AnyLayout(HStackLayout(spacing: CYDS.Space.x2))) {
+            : AnyLayout(HStackLayout(spacing: TopicXcxMP.rpx(15)))) {
             if let publisher = topic.publisher {
-                HStack(spacing: CYDS.Space.x2) {
+                HStack(spacing: TopicXcxMP.rpx(15)) {
+                    // MP `.hero-by cy-avatar`: xs avatar with a 3rpx white .6 ring.
                     CYAvatarView(url: publisher.avatar.flatMap(URL.init(string:)), name: publisher.name, size: .xs)
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: TopicXcxMP.rpx(3)))
                         .accessibilityHidden(true)
                     Text(verbatim: publisher.name)
                         .cyText(.caption, weight: .semibold)
-                        .lineLimit(1)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(2)
                     Text("topicXcx.publisher.posted")
                         .cyText(.caption)
-                        .opacity(0.85)
+                        .foregroundStyle(CYDS.Tone.text.opacity(0.6))
                         .fixedSize()
                 }
             }
             if let review = topic.ownerReviewLabel {
+                // MP `hero-type--held`: 25rpx semibold warning text, no chip.
                 Text(LocalizedStringKey(TopicXcxHero.reviewKey(review)))
                     .cyText(.caption, weight: .semibold)
-                    .padding(.horizontal, CYDS.Space.x2)
-                    .padding(.vertical, CYDS.Space.x1)
-                    .cyGlass(in: Capsule())
+                    .foregroundStyle(CYDS.Tone.warning)
                     .accessibilityIdentifier("topic.ownerReviewState")
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("topic.publisher")
-    }
-
-    private var categoryChipsRow: some View {
-        HStack(spacing: CYDS.Space.x2) {
-            ForEach(Array(topic.categoryNames.prefix(4).enumerated()), id: \.offset) { _, name in
-                Text(verbatim: name)
-                    .cyText(.caption, weight: .medium)
-                    .lineLimit(1)
-                    .padding(.horizontal, CYDS.Space.x2)
-                    .padding(.vertical, CYDS.Space.x1)
-                    .cyGlass(in: Capsule())
-            }
-        }
-        .accessibilityIdentifier("topic.hero.categories")
-    }
-
-    private func clubAttributionPill(_ clubName: String) -> some View {
-        HStack(spacing: CYDS.Space.x1) {
-            Image(systemName: "person.3.fill")
-                .cyText(.micro)
-                .accessibilityHidden(true)
-            Text(verbatim: clubName)
-                .cyText(.caption, weight: .semibold)
-                .lineLimit(1)
-            Text(verbatim: "·")
-                .cyText(.caption)
-                .opacity(0.75)
-            Text(verbatim: PlayCloseCopy.text("承接俱乐部", "Host Club", locale))
-                .cyText(.caption)
-                .opacity(0.85)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, CYDS.Space.x3)
-        .padding(.vertical, CYDS.Space.x1)
-        .cyGlass(in: Capsule())
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("topic.hero.clubAttribution")
     }
 
     @ViewBuilder private func coverPhoto(_ source: String) -> some View {
@@ -294,50 +297,20 @@ struct TopicXcxCinematicHero: View {
             MPAsset.BannerCover.routeCityCover.resizable().scaledToFill()
         }
     }
+}
 
-    private var heroBadges: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x1))
-            : AnyLayout(HStackLayout(spacing: CYDS.Space.x2))
-        return layout {
-            Label {
-                Text(topic.productType == 2 ? "topicXcx.type.explore" : "topicXcx.type.orienteering")
-            } icon: {
-                Image(systemName: topic.productType == 2 ? "safari.fill" : "flag.checkered")
-                    .accessibilityHidden(true)
-            }
-            .cyText(.caption)
-            .padding(.horizontal, CYDS.Space.x2)
-            .padding(.vertical, CYDS.Space.x1)
-            .cyGlass(in: Capsule())
-
-            if let rating = heroRating {
-                HStack(spacing: CYDS.Space.x1) {
-                    Image(systemName: "star.fill")
-                        .accessibilityHidden(true)
-                    Text(verbatim: String(format: "%.1f", rating))
-                        .cyNumericRoll(rating)
-                }
-                .cyText(.caption)
-                .padding(.horizontal, CYDS.Space.x2)
-                .padding(.vertical, CYDS.Space.x1)
-                .cyGlass(in: Capsule())
-            }
-
-            if let medal = badgeName {
-                HStack(spacing: CYDS.Space.x1) {
-                    CYBadgeMedal(seed: medal, symbol: TopicXcxThemeBadgeCell.symbol(productType: topic.productType), size: 18)
-                        .accessibilityHidden(true)
-                    Text(verbatim: medal)
-                        .lineLimit(1)
-                }
-                .cyText(.caption)
-                .padding(.horizontal, CYDS.Space.x2)
-                .padding(.vertical, CYDS.Space.x1)
-                .cyGlass(in: Capsule())
-            }
-        }
-    }
+/// Mini-program rpx → pt (screen width / 750; 375 pt board fallback). View code on the main actor only.
+fileprivate enum TopicXcxMP {
+    static func rpx(_ v: CGFloat) -> CGFloat { v * scale }
+    static var scale: CGFloat { MainActor.assumeIsolated { () -> CGFloat in
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let w = scenes.first.map { min($0.screen.bounds.width, $0.screen.bounds.height) } ?? 375
+        return (w > 0 ? w : 375) / 750 } }
+    /// Portrait screen height (812 pt board fallback), for the MP `vh` units.
+    static var screenHeight: CGFloat { MainActor.assumeIsolated { () -> CGFloat in
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let h = scenes.first.map { max($0.screen.bounds.width, $0.screen.bounds.height) } ?? 812
+        return h > 0 ? h : 812 } }
 }
 
 struct TopicXcxHero: View {
@@ -588,9 +561,11 @@ struct TopicXcxLineup: View {
             .scaledToFill()
     }
 
+    /// vf 12-11 (MP `cy-avatar size="88"`): a 44 pt round image.
     @ViewBuilder private func partnerAvatar(_ member: TopicXcxFacts.LineupMember) -> some View {
+        let side = TopicXcxMP.rpx(88)
         Color.clear
-            .frame(width: 56, height: 56)
+            .frame(width: side, height: side)
             .overlay {
                 if let raw = imageSource(for: member),
                    TopicChapterCards.isDisplayable(raw),
@@ -606,53 +581,61 @@ struct TopicXcxLineup: View {
                 }
             }
             .clipped()
-            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .clipShape(Circle())
             .accessibilityHidden(true)
     }
 
+    /// vf 12-11 (MP `.topic .lineup-card`): one brand per row — avatar, name 29rpx/600 white, role 23rpx grey,
+    /// 23rpx vertical padding and a white .08 hairline under each row.
     private func partnerCard(_ member: TopicXcxFacts.LineupMember) -> some View {
-        VStack(spacing: CYDS.Space.x2) {
+        HStack(alignment: .center, spacing: TopicXcxMP.rpx(23)) {
             partnerAvatar(member)
-            Text(verbatim: member.name)
-                .cyText(.meta, weight: .semibold)
-                .foregroundStyle(CYDS.Tone.text)
-                .lineLimit(1)
-            Text(member.kind == .club ? "topicXcx.lineup.club" : "topicXcx.lineup.merchant")
-                .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.text2)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: member.name)
+                    .cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Text(member.kind == .club ? "topicXcx.lineup.club" : "topicXcx.lineup.merchant")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            Spacer(minLength: 0)
         }
-        .frame(width: 80)
+        .padding(.vertical, TopicXcxMP.rpx(23))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Color.white.opacity(0.08))
+                .frame(height: CYDS.Size.hairline)
+                .accessibilityHidden(true)
+        }
         .contentShape(Rectangle())
     }
 
     var body: some View {
-        // Mini-program `lineup-row`: horizontal rail of partner avatar cards (56×56 cover + 1-line name + role caption).
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: CYDS.Space.x3) {
-                ForEach(Array(members.enumerated()), id: \.offset) { _, member in
-                    UGCBlockedFilterContainer(authorName: member.name) {
-                        Group {
-                            if opens(member) {
-                                NavigationLink { destination(member) } label: { partnerCard(member) }
-                                    .buttonStyle(.plain)
-                                    .accessibilityIdentifier("topic.lineup.\(member.kind == .club ? "club" : "merchant").\(member.targetID)")
-                            } else {
-                                partnerCard(member)
-                            }
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(members.enumerated()), id: \.offset) { _, member in
+                UGCBlockedFilterContainer(authorName: member.name) {
+                    Group {
+                        if opens(member) {
+                            NavigationLink { destination(member) } label: { partnerCard(member) }
+                                .buttonStyle(CYPressScaleStyle())
+                                .accessibilityIdentifier("topic.lineup.\(member.kind == .club ? "club" : "merchant").\(member.targetID)")
+                        } else {
+                            partnerCard(member)
                         }
-                        .accessibilityElement(children: .combine)
-                        .contextMenu {
-                            UGCReviewSafetyFooter(
-                                target: lineupReportTarget,
-                                subjectTitle: member.name,
-                                authorName: member.name
-                            )
-                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .contextMenu {
+                        UGCReviewSafetyFooter(
+                            target: lineupReportTarget,
+                            subjectTitle: member.name,
+                            authorName: member.name
+                        )
                     }
                 }
             }
-            .padding(.vertical, CYDS.Space.x1)
         }
     }
 }
@@ -1410,18 +1393,29 @@ struct TopicDepartSection: View {
 
     var body: some View {
         if !items.isEmpty {
-            CYGroupedSectionCard("topic.depart") {
+            // vf 12-11 (MP `.topic-includes`): no card — a 24rpx/600 title over 「·」 lines (24rpx, body grey, 12rpx apart).
+            VStack(alignment: .leading, spacing: TopicXcxMP.rpx(12)) {
+                Text("topic.depart")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, TopicXcxMP.rpx(4))
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    if index > 0 {
-                        Divider().overlay(CYDS.Tone.hairline)
+                    HStack(alignment: .firstTextBaseline, spacing: TopicXcxMP.rpx(16)) {
+                        Text(verbatim: "\u{B7}")
+                            .accessibilityHidden(true)
+                        row(item)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    row(item)
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("topic.depart.\(index)")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.leading, TopicXcxMP.rpx(16))
+                    .accessibilityIdentifier("topic.depart.\(index)")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, TopicXcxMP.rpx(24))
+            .padding(.horizontal, TopicXcxMP.rpx(31))
         }
     }
 
@@ -1561,7 +1555,7 @@ struct TopicMerchantCardsBlock: View {
     var onSelect: ((TopicFreeExploreMerchantCard) -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+        VStack(alignment: .leading, spacing: TopicXcxMP.rpx(23)) {
             Group {
                 if counted {
                     Text("topic.merchant.count \(cards.count)")
@@ -1571,9 +1565,10 @@ struct TopicMerchantCardsBlock: View {
                         .accessibilityIdentifier("topic.route.merchants")
                 }
             }
-                .cyText(.meta, weight: .semibold)
-                .foregroundStyle(CYDS.Tone.text2)
-                .padding(.horizontal, CYDS.Space.pageX)
+                // vf 12-11 (MP `.topic .det-type`): 33rpx/600 light grey section heading, 31rpx page gutter.
+                .cyText(.cardTitle, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text.opacity(0.87))
+                .padding(.horizontal, TopicXcxMP.rpx(31))
                 .accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CYDS.Space.x3) {
@@ -1581,7 +1576,7 @@ struct TopicMerchantCardsBlock: View {
                         TopicMerchantCardFace(card: card, owned: owned, onSelect: onSelect)
                     }
                 }
-                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.horizontal, TopicXcxMP.rpx(31))
             }
         }
         .accessibilityIdentifier("topic.merchants")
