@@ -3,6 +3,9 @@ import Observation
 import CoreImage.CIFilterBuiltins
 import UIKit
 
+/// vf 12-11: MP rpx → pt (rpx × screen width / 750) for coupon-qr / cy-qr-voucher values no CYDS token covers.
+fileprivate func couponCodeRpx(_ v: CGFloat) -> CGFloat { v * UIScreen.main.bounds.width / 750 }
+
 private struct CouponCodeFactoryKey: EnvironmentKey {
     static let defaultValue: (@MainActor (Int) -> CouponCodeCoordinator)? = nil
 }
@@ -29,7 +32,8 @@ extension EnvironmentValues {
         let appearance = viewPresentation
         let presentation = appearance.permit
         return ScrollView {
-            VStack(spacing: 24) {
+            // vf 12-11: `.cq-card` margin-bottom `--cy-space-5`.
+            VStack(spacing: CYDS.Space.x6) {
                 if model.historyID <= 0 {
                     // MP coupon-qr missing-param (index.wxml:31-39): 链接已失效 · 返回, full page.
                     MemberMissingLinkState(identifier: "couponCode.missing")
@@ -39,25 +43,25 @@ extension EnvironmentValues {
                     if model.ownerIsCurrent, isResult { resultCard }
                     content(presentation: presentation, appearance: appearance)
                 } else {
-                    // The voucher (cy-qr-voucher): loading, live code, or its error with 重试.
-                    CYGroupedCard {
-                        VStack(spacing: 16) {
-                            content(presentation: presentation, appearance: appearance)
-                        }
-                        .frame(maxWidth: .infinity)
+                    // The voucher (cy-qr-voucher): loading, live code, or its error with 重试. vf 12-11: the MP panel
+                    // sits straight on the dark page (no grouped card); title, code card and 刷新二维码 are 48 rpx apart.
+                    VStack(spacing: CYDS.Space.x6) {
+                        content(presentation: presentation, appearance: appearance)
                     }
+                    .frame(maxWidth: .infinity)
                     // coupon-qr cy-inline-error under the voucher: 核销状态暂未更新 while a ready code is on screen.
                     // No action; polling keeps running. The coordinator only exposes that the poll slipped, not the server sub.
                     if model.phase == .ready, model.canDisplay, model.pollDelayed {
                         Label("couponCode.pollDelayed", systemImage: "wifi.exclamationmark")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("couponCode.pollDelayed")
                     }
                 }
             }
+            // vf 12-11: `.cq-page` padding `--cy-space-5` `--cy-page-x`.
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, 16)
+            .padding(.vertical, CYDS.Space.x6)
         }
             .cyLiquidCanvas()
             .cyPageTitle("couponCode.title")
@@ -110,19 +114,26 @@ extension EnvironmentValues {
     private var isResult: Bool { model.phase == .used || model.phase == .expired || model.phase == .invalid }
     /// coupon-qr result `cy-card`: name (or 优惠券), description, and 有效期至 {day} on the expired result only.
     private var resultCard: some View {
+        // vf 12-11: cy-card (`--cy-comp-card-pad` `--cy-space-4`); name card-title 600, description label text2
+        // (+`--cy-space-2`), 有效期至 caption text3 (+`--cy-space-3`).
         CYGroupedCard {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 0) {
                 AccountCollectionTitle(value: model.couponName, fallback: "accountCollection.coupon.untitled")
-                    .font(.headline)
+                    .cyText(.cardTitle, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
                 if let description = model.couponDescription, !description.isEmpty {
-                    Text(verbatim: description).font(.subheadline).foregroundStyle(.secondary)
+                    Text(verbatim: description).cyText(.label, weight: .regular).foregroundStyle(CYDS.Tone.text2)
+                        .padding(.top, CYDS.Space.x2)
                 }
                 if model.phase == .expired, let end = AccountCollectionCoupon.calendarDay(model.endTime) {
                     Text("couponWallet.validUntil \(end)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .padding(.top, CYDS.Space.x3)
                 }
             }
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
@@ -149,34 +160,19 @@ extension EnvironmentValues {
         case .ready:
             if model.canDisplay {
                 // coupon-qr cy-qr-voucher title is the coupon name, or 优惠券. This page does not pass desc.
+                // vf 12-11: the scene-sheet title, `--cy-comp-sheet-title-size` (section title) weight 700.
                 AccountCollectionTitle(value: model.couponName, fallback: "accountCollection.coupon.untitled")
-                    .font(.headline)
+                    .cyText(.sectionTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("couponCode.voucherHead")
-                if let token = model.displayToken { CouponLocalQRImage(token: token).frame(maxWidth: .infinity) }
-                else if let bytes = model.imageBytes, let image = qrBytesMemo.image(for: bytes) {
-                    Image(uiImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 240, height: 240)
-                        .overlay { CouponQRLogoMark() }
-                        .padding(24).cyQRQuietZone(cornerRadius: CYDS.Radius.inner).accessibilityLabel("couponCode.image")
+                if let token = model.displayToken {
+                    CouponLocalQRImage(token: token) { countdownLine }.frame(maxWidth: .infinity)
+                } else if let bytes = model.imageBytes, let image = qrBytesMemo.image(for: bytes) {
+                    CouponVoucherCard(image: image) { countdownLine }
                         .frame(maxWidth: .infinity)
                 } else { CouponQRErrorCard() }
-                // Source: 二维码 Ns 后自动刷新 under the code. Page model countdown: hidden or unknown is an em dash, a displayed 0 stays 0.
-                Group {
-                    if model.remainingText == "—" {
-                        LabeledContent("couponCode.remaining") {
-                            Text(verbatim: model.remainingText).accessibilityLabel(Text("topic.countUnknown"))
-                        }
-                    } else {
-                        // a11y-dt r3: a live countdown, so VoiceOver re-reads the current seconds.
-                        Text("u9cde.coupon.autoRefresh \(model.remainingText)").monospacedDigit()
-                            .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
-                            .animation(reduceMotion ? nil : CYMotion.smooth, value: model.remainingText)
-                            .accessibilityAddTraits(.updatesFrequently)
-                    }
-                }
-                .font(.footnote).foregroundStyle(.secondary)
-                .accessibilityIdentifier("couponCode.remaining")
                 retryButton("couponCode.refresh", identifier: "couponCode.refresh", presentation: presentation, appearance: appearance)
             }
         case .loading:
@@ -204,36 +200,50 @@ extension EnvironmentValues {
                          actionStyle: .primary,
                          action: { dismiss() })
         case .failed:
-            // cy-qr-voucher error: no_data, 二维码暂时没能生成，请稍后重试, and 重试.
-            CouponQRErrorCard(message: "u9cde.coupon.failed")
-                .accessibilityIdentifier("couponCode.failed")
-            retryButton("action.retry", identifier: "couponCode.retry", presentation: presentation, appearance: appearance)
+            // cy-qr-voucher error: no_data, 二维码暂时没能生成，请稍后重试, and 重试 (solid white pill, `--cy-space-2` under).
+            VStack(spacing: CYDS.Space.x2) {
+                CouponQRErrorCard(message: "u9cde.coupon.failed")
+                    .accessibilityIdentifier("couponCode.failed")
+                retryPrimaryButton("action.retry", identifier: "couponCode.retry", presentation: presentation, appearance: appearance)
+            }
+            .modifier(CouponQRErrorFrame())
         case .used:
             // Result: a 120rpx success disc with a check, 已核销, then the redemption minute.
-            VStack(spacing: 8) {
+            // vf 12-11: `.cq-result` margin-top `--cy-space-6`; words section title 600 (+`--cy-space-4`), the minute
+            // label text3 (+`--cy-space-2`).
+            VStack(spacing: 0) {
                 CouponRedeemedMark()
-                Text("u9cde.coupon.used").font(.headline)
+                Text("u9cde.coupon.used").cyText(.sectionTitle, weight: .semibold).foregroundStyle(CYDS.Tone.text)
+                    .padding(.top, CYDS.Space.x4)
                 if let time = model.useTime {
                     Text(verbatim: couponRedemptionClock(time, locale: locale))
-                        .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                        .cyText(.label, weight: .regular, monospacedDigit: true).foregroundStyle(CYDS.Tone.text3)
+                        .padding(.top, CYDS.Space.x2)
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical)
+            .padding(.top, CYDS.Space.x8)
             .accessibilityElement(children: .combine)
-        case .expired: Text("couponCode.expired").font(.headline).foregroundStyle(CYDS.Tone.text2).frame(maxWidth: .infinity)
-        case .invalid: Text("couponCode.invalid").font(.headline).foregroundStyle(CYDS.Tone.text2).frame(maxWidth: .infinity)
+        case .expired:
+            Text("couponCode.expired").cyText(.sectionTitle, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
+                .frame(maxWidth: .infinity).padding(.top, CYDS.Space.x8)
+        case .invalid:
+            Text("couponCode.invalid").cyText(.sectionTitle, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
+                .frame(maxWidth: .infinity).padding(.top, CYDS.Space.x8)
         case .unavailable:
             AccountCollectionTitle(value: model.couponName, fallback: "accountCollection.coupon.untitled")
-                .font(.headline)
+                .cyText(.sectionTitle, weight: .bold)
                 .frame(maxWidth: .infinity)
             Label("couponCode.unavailable", systemImage: "nosign")
         case .disabled: Text("couponCode.disabled")
         case .serviceDisabled:
             // One sentence: 优惠券出示码暂不可用，请联系管理员, then 重试.
-            CouponQRErrorCard(message: "couponCode.serviceDisabled.detail")
-                .accessibilityIdentifier("couponCode.serviceDisabled")
-            retryButton("action.retry", identifier: "couponCode.serviceDisabled.retry", presentation: presentation, appearance: appearance)
+            VStack(spacing: CYDS.Space.x2) {
+                CouponQRErrorCard(message: "couponCode.serviceDisabled.detail")
+                    .accessibilityIdentifier("couponCode.serviceDisabled")
+                retryPrimaryButton("action.retry", identifier: "couponCode.serviceDisabled.retry", presentation: presentation, appearance: appearance)
+            }
+            .modifier(CouponQRErrorFrame())
         case .login:
             // mp-states r3: MP scene-qr-coupon/index.js:108 登录已过期，请重新进入, plus the app's 登录 (no dead end).
             CYEmptyState(systemImage: "person.crop.circle", "couponCode.login",
@@ -248,11 +258,39 @@ extension EnvironmentValues {
 }
 extension CouponCodeView {
     /// Manual re-issue (source retryNow). Captures the offer before creating its task.
+    /// vf 12-11: MP `.qr__secondary` 刷新二维码 is a content-width capsule under the code card, not a full-width bar.
     @ViewBuilder func retryButton(_ title: LocalizedStringKey, identifier: String, presentation: CouponCodePresentationPermit?,
                                   appearance: CouponCodeViewPresentation) -> some View {
         Button(title) { retry(presentation: presentation, appearance: appearance) }
-            .buttonStyle(.cy(.secondary))
+            .buttonStyle(.cy(.secondary, fullWidth: false))
             .accessibilityIdentifier(identifier)
+    }
+    /// vf 12-11: MP `.qr__err-retry` 重试 is the solid white pill (`--cy-btn-solid-*`), content width, in the error state.
+    @ViewBuilder func retryPrimaryButton(_ title: LocalizedStringKey, identifier: String, presentation: CouponCodePresentationPermit?,
+                                         appearance: CouponCodeViewPresentation) -> some View {
+        Button(title) { retry(presentation: presentation, appearance: appearance) }
+            .buttonStyle(.cy(.primary, fullWidth: false))
+            .accessibilityIdentifier(identifier)
+    }
+    /// coupon-qr `countdown`: 二维码 Ns 后自动刷新 under the code, inside the light card (Caption, dark grey on white).
+    /// Page model countdown: hidden or unknown is an em dash, a displayed 0 stays 0.
+    @ViewBuilder var countdownLine: some View {
+        Group {
+            if model.remainingText == "—" {
+                LabeledContent("couponCode.remaining") {
+                    Text(verbatim: model.remainingText).accessibilityLabel(Text("topic.countUnknown"))
+                }
+            } else {
+                // a11y-dt r3: a live countdown, so VoiceOver re-reads the current seconds.
+                Text("u9cde.coupon.autoRefresh \(model.remainingText)").monospacedDigit()
+                    .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
+                    .animation(reduceMotion ? nil : CYMotion.smooth, value: model.remainingText)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+        // `.qr__count` slate grey on the white card: a fixed dark grey, as the card itself never follows the theme.
+        .cyText(.caption).foregroundStyle(Color.black.opacity(0.6))
+        .accessibilityIdentifier("couponCode.remaining")
     }
     func retry(presentation: CouponCodePresentationPermit?, appearance: CouponCodeViewPresentation) {
         guard let offer = model.offerRetry(presentation: presentation) else { return }
@@ -294,8 +332,9 @@ private func couponRedemptionClock(_ raw: String, locale: Locale) -> String {
 
 /// Core Image encodes only the exact ephemeral token supplied by a validated issue receipt.
 /// Never encode the qrcodeUrl as a new credential, invent an entitlement, or persist pixels.
-@MainActor private struct CouponLocalQRImage: View {
+@MainActor private struct CouponLocalQRImage<Footer: View>: View {
     let token: String
+    @ViewBuilder var footer: Footer
     @State private var memo = CYQRCodeMemo()
     private var image: UIImage? {
         // "H": the MP voucher covers the centre with the brand mark, so keep the highest error correction.
@@ -310,10 +349,39 @@ private func couponRedemptionClock(_ raw: String, locale: Locale) -> String {
     }
     var body: some View {
         if let image {
-            Image(uiImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 240, height: 240)
-                .overlay { CouponQRLogoMark() }
-                .padding(24).cyQRQuietZone(cornerRadius: CYDS.Radius.inner).accessibilityLabel("couponCode.image").accessibilityIdentifier("couponCode.qr")
+            CouponVoucherCard(image: image, qrIdentifier: "couponCode.qr") { footer }
         } else { CouponQRErrorCard() }
+    }
+}
+
+/// MP `qr__card`: the always-light code card (`--cy-space-5` padding, `--cy-radius-lg`, max 600 rpx wide) holding the
+/// 440 rpx code with its centre mark, then the countdown `--cy-space-3` below. The white is the scanner's quiet zone.
+private struct CouponVoucherCard<Footer: View>: View {
+    let image: UIImage
+    var qrIdentifier: String? = nil
+    @ViewBuilder var footer: Footer
+    var body: some View {
+        VStack(spacing: CYDS.Space.x3) {
+            Image(uiImage: image).resizable().interpolation(.none).scaledToFit()
+                .frame(width: couponCodeRpx(440), height: couponCodeRpx(440))
+                .overlay { CouponQRLogoMark() }
+                .accessibilityLabel("couponCode.image")
+                .accessibilityIdentifier(qrIdentifier ?? "")
+            footer
+        }
+        .frame(maxWidth: .infinity)
+        .padding(CYDS.Space.x6)
+        .cyQRQuietZone(cornerRadius: CYDS.Radius.card)
+        .frame(maxWidth: couponCodeRpx(600))
+    }
+}
+
+/// MP `qr__error` area: at least the code's 440 rpx tall, `--cy-space-5` padding, centred on the dark page.
+private struct CouponQRErrorFrame: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(CYDS.Space.x6)
+            .frame(maxWidth: .infinity, minHeight: couponCodeRpx(440))
     }
 }
 
@@ -325,25 +393,32 @@ private struct CouponQRLogoMark: View {
             .resizable()
             .renderingMode(.template)
             .scaledToFit()
-            .foregroundStyle(CYDS.Tone.onAccent)
+            .foregroundStyle(Color.black)
             .accessibilityHidden(true)
-            .frame(width: 28, height: 28)
-            .frame(width: 48, height: 48)
-            .background(Circle().fill(CYDS.Tone.accent))
+            .frame(width: couponCodeRpx(56), height: couponCodeRpx(56))
+            .frame(width: couponCodeRpx(96), height: couponCodeRpx(96))
+            // `box-shadow: 0 0 0 6rpx #FFF`: a white ring around the white disc (the card never follows the theme).
+            .padding(couponCodeRpx(6))
+            .background(Circle().fill(Color.white))
     }
 }
 
 /// MP `qr__error`: `/images/no_data.svg` above the error sentence. Default copy is 二维码未加载.
+/// vf 12-11: 240 rpx art at 0.9, `--cy-space-4` gap, the sentence as the section title (600) in primary text.
 private struct CouponQRErrorCard: View {
     var message: LocalizedStringKey = "couponCode.renderFailed"
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: CYDS.Space.x4) {
             MPAsset.EmptyState.noData
                 .resizable()
                 .scaledToFit()
                 .accessibilityHidden(true)
-                .frame(width: 64, height: 64)
-            Text(message).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .frame(width: couponCodeRpx(240), height: couponCodeRpx(240))
+                .opacity(0.9)
+            Text(message).cyText(.sectionTitle, weight: .semibold).foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CYDS.Space.x3)
         }
         .accessibilityElement(children: .combine)
     }
@@ -355,9 +430,9 @@ private struct CouponRedeemedMark: View {
     @State private var shown = false
     var body: some View {
         Image(systemName: "checkmark")
-            .font(.title.weight(.semibold))
+            .cyText(.pageTitle, weight: .semibold)
             .foregroundStyle(CYColor.textInverse)
-            .frame(width: 60, height: 60)
+            .frame(width: couponCodeRpx(120), height: couponCodeRpx(120))
             .background(Circle().fill(CYColor.successText))
             .scaleEffect(reduceMotion || shown ? 1 : 0.4)
             .opacity(reduceMotion || shown ? 1 : 0)

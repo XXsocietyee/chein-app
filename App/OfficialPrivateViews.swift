@@ -1,4 +1,14 @@
 import SwiftUI
+import UIKit
+
+/// vf 12-11: MP literals for official-inbox / official-mine (rpx → pt = rpx × screen width / 750) and the two MP
+/// surfaces no CYDS token carries: `--cy-color-bg-surface` (oi-card / om-card) and
+/// `--cy-color-bg-surface-subtle` (oi-status / oi-scope / om-sub / om-stat / om-organizer) on the black page.
+fileprivate enum OfficialPrivateMP {
+    @MainActor static func rpx(_ v: CGFloat) -> CGFloat { v * UIScreen.main.bounds.width / 750 }
+    static var surface: Color { Color.white.opacity(0.04) }
+    static var surfaceSubtle: Color { Color.white.opacity(0.08) }
+}
 
 @MainActor struct OfficialInboxView: View {
     let reader: any OfficialEventReading
@@ -22,8 +32,21 @@ import SwiftUI
             // collapsing into the bar), then cy-empty fill size="lg" or one oi-card per invite with its buttons inside.
             CYLargeTitleScroll(title: Text("official.inbox.title")) {
                 if page == .empty {
-                    CYLiquidEmptyState(systemImage: "tray", title: "official.inbox.empty")
-                        .accessibilityIdentifier("official.inbox" + ".empty")
+                    // MP cy-empty fill size="lg" kind="empty": the empty-state art (520 rpx), then the title at
+                    // --cy-type-section-title 600 in --cy-text-title, centred, no card.
+                    VStack(spacing: CYDS.Space.x3) {
+                        CYEmptyIllustration(kind: .generic, size: OfficialPrivateMP.rpx(520) / 1.2)
+                        Text("official.inbox.empty")
+                            .cyText(.sectionTitle, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, CYDS.Space.x6)
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("official.inbox" + ".empty")
                 }
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -42,50 +65,47 @@ import SwiftUI
         .cyTransparentEdgeNav()
     }
     /// R7-PC-C5-3 (MP official-inbox/index.wxml:14-32): one oi-card per invite, its buttons inside it; the invite
-    /// title is plain text, not a tappable-looking row. Liquid Dark: a big-radius card, rows separated by spacing.
+    /// title is plain text, not a tappable-looking row. vf 12-11 (index.wxss .oi-card): padding --cy-space-4,
+    /// radius --cy-radius-lg, fill --cy-color-bg-surface; head row gap --cy-space-2-5, status top-aligned on the right.
     private func inviteCard(_ row: OfficialPartyInvite) -> some View {
-        CYGroupedCard {
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    // pages/activity/official-inbox/index.wxml: title + city · role, status on the right.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                inviteTitle(row)
-                                inviteCityRole(row)
-                            }
-                            Spacer(minLength: CYDS.Space.x2)
-                            inviteStatus(row)
-                        }
-                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                            inviteTitle(row)
-                            inviteCityRole(row)
-                            inviteStatus(row)
-                        }
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            VStack(alignment: .leading, spacing: 0) {
+                // pages/activity/official-inbox/index.wxml: title + city · role, status on the right.
+                HStack(alignment: .top, spacing: OfficialPrivateMP.rpx(20)) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        inviteTitle(row)
+                        inviteCityRole(row)
                     }
-                    inviteRoleNote(row)
-                    inviteScopeLine(row)
-                    if row.isPaused {
-                        Text("official.inbox.paused")
-                            .cyText(.caption)
-                            .foregroundStyle(CYColor.warningText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let summary = row.responsibilitySummary, !summary.isEmpty {
-                        Text(verbatim: summary)
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text3)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    inviteStatus(row)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine).accessibilityIdentifier("official.invite.\(row.id)")
-                // MP oi-actions: 拒绝 / 接受职责, or 退出本场职责 (the organizer's 先邀请对方接受 line) inside the card.
-                if let actions { OfficialInviteResponseActions(coordinator: actions, invite: row, publisher: publisher, embedded: true) }
+                inviteRoleNote(row)
+                inviteScopeLine(row)
+                if row.isPaused {
+                    // .oi-paused: --cy-type-label, line-height 1.6, --cy-color-text-primary.
+                    Text("official.inbox.paused")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, CYDS.Space.x2)
+                }
+                if let summary = row.responsibilitySummary, !summary.isEmpty {
+                    // .oi-summary: --cy-type-label, line-height 1.6, --cy-color-text-secondary.
+                    Text(verbatim: summary)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, CYDS.Space.x2)
+                }
             }
-            .padding(.horizontal, CYDS.Liquid.cardPadding)
-            .padding(.vertical, CYDS.Space.x2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine).accessibilityIdentifier("official.invite.\(row.id)")
+            // MP oi-actions: 拒绝 / 接受职责, or 退出本场职责 (the organizer's 先邀请对方接受 line) inside the card.
+            if let actions { OfficialInviteResponseActions(coordinator: actions, invite: row, publisher: publisher, embedded: true) }
         }
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(OfficialPrivateMP.surface, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
     /// Event title (未命名官方活动 when blank).
     private func inviteTitle(_ row: OfficialPartyInvite) -> some View {
@@ -93,9 +113,9 @@ import SwiftUI
             if let title = row.eventTitle, !title.isEmpty { Text(verbatim: title) }
             else { Text("official.privateParity.published.untitledEvent") }
         }
-        .cyText(.cardTitle)
+        .cyText(.cardTitle, weight: .bold)
         .foregroundStyle(CYDS.Tone.text)
-        .lineLimit(1)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityAddTraits(.isHeader)
     }
     /// Source cityRole: city or 全国, then the role only when it is a known role (unknown stays "—" and is omitted).
@@ -104,43 +124,64 @@ import SwiftUI
             if row.roleKey != nil { cityText(row) + Text(verbatim: " · ") + roleText(row) }
             else { cityText(row) }
         }
-        .cyText(.meta)
-        .foregroundStyle(CYDS.Tone.text2)
+        .cyText(.caption)
+        .foregroundStyle(CYDS.Tone.text3)
         .fixedSize(horizontal: false, vertical: true)
     }
     /// `{role}：{note}` when invite-card.js has a note for this role.
     @ViewBuilder private func inviteRoleNote(_ row: OfficialPartyInvite) -> some View {
         if let note = row.roleNoteTuple, let key = row.roleKey {
             Text(verbatim: appLocalized("g6a11y.labelValue \(appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)) \(locale.pick(note.zh, note.en))", locale: locale))
-                .cyText(.caption)
+                .cyText(.meta)
                 .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, CYDS.Space.x2)
         }
     }
     /// Scope, service window, and 承接名额 N only when capacity is a positive count. Zero and blank stay hidden.
+    /// .oi-scope: space-between and wrapping, gap --cy-space-2, inset --cy-space-2 on --cy-color-bg-surface-subtle,
+    /// radius --cy-radius-md, --cy-type-caption in --cy-color-text-secondary; stacked when it doesn't fit one line.
     @ViewBuilder private func inviteScopeLine(_ row: OfficialPartyInvite) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
-            Text(LocalizedStringKey(row.scopeKey))
-            if let facts = row.windowFacts {
-                OfficialPrivateFactsText.window(facts.window)
-                    .accessibilityLabel(OfficialPrivateFactsText.spokenWindow(facts.window))
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                inviteScopeText(row)
+                Spacer(minLength: 0)
+                inviteWindowText(row)
+                if let capacity = row.capacity, capacity > 0 {
+                    Spacer(minLength: 0)
+                    Text("official.inbox.capacity \(capacity)")
+                }
             }
-            if let capacity = row.capacity, capacity > 0 {
-                Text("official.inbox.capacity \(capacity)")
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                inviteScopeText(row)
+                inviteWindowText(row)
+                if let capacity = row.capacity, capacity > 0 {
+                    Text("official.inbox.capacity \(capacity)")
+                }
             }
         }
         .cyText(.caption)
-        .foregroundStyle(CYDS.Tone.text3)
+        .foregroundStyle(CYDS.Tone.text2)
         .fixedSize(horizontal: false, vertical: true)
+        .padding(CYDS.Space.x2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(OfficialPrivateMP.surfaceSubtle, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .padding(.top, OfficialPrivateMP.rpx(20))
+    }
+    private func inviteScopeText(_ row: OfficialPartyInvite) -> some View {
+        Text(LocalizedStringKey(row.scopeKey))
+    }
+    @ViewBuilder private func inviteWindowText(_ row: OfficialPartyInvite) -> some View {
+        if let facts = row.windowFacts {
+            OfficialPrivateFactsText.window(facts.window)
+                .accessibilityLabel(OfficialPrivateFactsText.spokenWindow(facts.window))
+        }
     }
     /// MP oi-status: 待你确认 / 已接受 / 履约中 / 状态待确认.
     private func inviteStatus(_ row: OfficialPartyInvite) -> some View {
-        CYStatusChip(
-            LocalizedStringKey(row.sourceStatusKey),
-            tone: row.status == "INVITED" ? .info : (row.status == "ACTIVE" ? .success : .neutral),
-            isSelected: row.status == "INVITED"
-        )
-        .singleLine()
+        // vf 12-11: the MP oi-status is one neutral tag for every status (no per-status hue).
+        CYStatusChip(LocalizedStringKey(row.sourceStatusKey), tone: .neutral)
+            .singleLine()
     }
     private func cityText(_ row: OfficialPartyInvite) -> Text {
         // A null city is a nationwide event in the source, not a missing value.
@@ -173,10 +214,11 @@ import SwiftUI
             let broadcasts = value.broadcasts.filter { $0.id > 0 }
             // pp1 (MP official-mine/index.wxml top to bottom): cy-page-title 我发布的, 我发起的活动 · N (cy-empty or
             // om-cards), 我发的通知 · N (cy-empty or om-cards). Liquid Dark: large title, one card per row.
+            // vf 12-11 (index.wxss): om-sec, then om-cards 24 rpx apart; a 96 rpx om-bottom after the last section.
             CYLargeTitleScroll(title: Text("official.published.title")) {
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     sectionHeader(Text("official.published.eventsHeader \(events.count)"))
-                    if events.isEmpty { emptyRow("official.published.eventsEmpty", systemImage: "calendar") }
+                    if events.isEmpty { emptyRow("official.published.eventsEmpty") }
                     ForEach(events) { event in
                         publishedEventCard(event)
                     }
@@ -184,45 +226,42 @@ import SwiftUI
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     sectionHeader(Text("official.published.broadcastsHeader \(broadcasts.count)"))
                     // R9-PC-C6-1: MP cy-empty title only (pages/activity/official-mine/index.wxml:23).
-                    if broadcasts.isEmpty { emptyRow("official.published.broadcastsEmpty", systemImage: "megaphone") }
+                    if broadcasts.isEmpty { emptyRow("official.published.broadcastsEmpty") }
                     ForEach(Array(broadcasts.enumerated()), id: \.offset) { _, broadcast in
                         if broadcast.id > 0 {
-                            CYGroupedCard {
+                            publishedCard {
                                 // R7-PC-C6-3 (MP official-mine/index.wxml:25-29): tapping the card reads its 复盘 in place.
                                 OfficialBroadcastInlineStatsRow(id: broadcast.id, reader: reader,
                                                                 recoverPrompt: $recoverPrompt, toast: $recoverToast) {
                                     // pages/activity/official-mine: title + status, then mode · 发给 audience · city.
-                                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                    VStack(alignment: .leading, spacing: 0) {
                                         titleWithStatus {
                                             if broadcast.title.isEmpty { Text("activityR3.official.mine.untitledBroadcast") }
                                             else { Text(verbatim: broadcast.title) }
                                         } status: {
-                                            Text(OfficialPrivateFactsText.broadcastStatusKey(broadcast.facts?.status ?? .unknown))
+                                            // MP cy-badge type="status" variant="neutral".
+                                            CYStatusChip(OfficialPrivateFactsText.broadcastStatusKey(broadcast.facts?.status ?? .unknown), tone: .neutral)
                                         }
                                         if let facts = broadcast.facts {
                                             OfficialPrivateFactsText.broadcastLine(facts)
-                                                .cyText(.meta)
-                                                .foregroundStyle(CYDS.Tone.text2)
-                                                .fixedSize(horizontal: false, vertical: true)
+                                                .modifier(OfficialPublishedInsetLine())
                                         }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 } idle: {
                                     // _reach paints 0 when reachedCount is missing. Stats text replaces this line.
+                                    // .om-stat / .om-reach: --cy-font-label 600 on the inset surface.
                                     Text("official.published.reach \(broadcast.reach ?? 0)")
-                                        .cyText(.caption)
-                                        .foregroundStyle(CYDS.Tone.text3)
                                         .monospacedDigit()
-                                        .fixedSize(horizontal: false, vertical: true)
+                                        .modifier(OfficialPublishedInsetLine(weight: .semibold))
                                 }
-                                .padding(.horizontal, CYDS.Liquid.cardPadding)
-                                .padding(.vertical, CYDS.Space.x2)
                             }
                             .accessibilityIdentifier("official.broadcast.\(broadcast.id)")
                         }
                     }
                 }
                 OfficialReadOnlyNotice(offline: reader.isOfflineExample)
+                Color.clear.frame(height: OfficialPrivateMP.rpx(96)).accessibilityHidden(true)
             }
             .cyLiquidCanvas()
             .themeDomain(.player)
@@ -250,46 +289,53 @@ import SwiftUI
     }
     /// MP om-card for an event: the card opens the detail; v2 rows add 主办控制台 · 发布 / 暂停 / 恢复 inside it.
     private func publishedEventCard(_ event: OfficialEvent) -> some View {
-        CYGroupedCard {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                // pages/activity/official-mine/index.wxml: title + owner status, then city · category.
-                NavigationLink { OfficialEventDetailView(id: event.id, reader: reader, actions: actions, onLogin: onLogin) } label: {
-                    publishedEventRow(event).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("official.published.event.\(event.id)")
-                // MP om-organizer: every v2 row offers 主办控制台 · 发布 / 暂停 / 恢复; the console's own
-                // publish-check decides whether this account may manage it.
-                if event.isV2, let access = actions?.organizer, access.enabled {
-                    NavigationLink {
-                        OfficialOrganizerConsoleView(eventID: event.id, access: access)
-                    } label: {
-                        Label("activityR3.official.mine.organizerEntry", systemImage: "slider.horizontal.3")
-                            .cyText(.meta)
-                            .foregroundStyle(CYDS.Tone.link)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("official.published.organizer.\(event.id)")
-                }
+        publishedCard {
+            // pages/activity/official-mine/index.wxml: title + owner status, then city · category.
+            NavigationLink { OfficialEventDetailView(id: event.id, reader: reader, actions: actions, onLogin: onLogin) } label: {
+                publishedEventRow(event).contentShape(Rectangle())
             }
-            .padding(.horizontal, CYDS.Liquid.cardPadding)
-            .padding(.vertical, CYDS.Space.x2)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("official.published.event.\(event.id)")
+            // MP om-organizer: every v2 row offers 主办控制台 · 发布 / 暂停 / 恢复; the console's own
+            // publish-check decides whether this account may manage it.
+            if event.isV2, let access = actions?.organizer, access.enabled {
+                NavigationLink {
+                    OfficialOrganizerConsoleView(eventID: event.id, access: access)
+                } label: {
+                    // .om-organizer: min-height --cy-btn-h, inset --cy-space-2, radius --cy-radius-md on
+                    // --cy-bg-card-2, --cy-font-label 600 in --cy-text-title; no glyph.
+                    Text("activityR3.official.mine.organizerEntry")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .frame(maxWidth: .infinity, minHeight: max(OfficialPrivateMP.rpx(88), 44), alignment: .leading)
+                        .background(OfficialPrivateMP.surfaceSubtle, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.cyPressable)
+                .padding(.top, CYDS.Space.x2)
+                .accessibilityIdentifier("official.published.organizer.\(event.id)")
+            }
         }
     }
-    /// MP om-sec: the section title with its count, above its cards.
+    /// .om-card: padding --cy-space-3, radius --cy-radius-lg, fill --cy-bg-card.
+    private func publishedCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .padding(CYDS.Space.x3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(OfficialPrivateMP.surface, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+    /// MP om-sec: --cy-font-body 800 in --cy-text-title (the large-title scroll's group gap stands in for its margin).
     private func sectionHeader(_ title: Text) -> some View {
         title
-            .cyText(.label)
-            .foregroundStyle(CYDS.Tone.text2)
+            .cyText(.body, weight: .heavy)
+            .foregroundStyle(CYDS.Tone.text)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, CYDS.Space.x1)
             .accessibilityAddTraits(.isHeader)
     }
     private func publishedEventRow(_ event: OfficialEvent) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+        VStack(alignment: .leading, spacing: 0) {
             titleWithStatus {
                 if let title = OfficialPublishedPresentation.nonBlank(event.title) {
                     Text(verbatim: title).foregroundStyle(CYDS.Tone.text)
@@ -297,21 +343,21 @@ import SwiftUI
                     Text("official.privateParity.published.untitledEvent").foregroundStyle(CYDS.Tone.text)
                 }
             } status: {
-                OfficialEventStatusLabel(status: event.status, key: OfficialPublishedPresentation.ownerStatusKey(event.status))
+                // MP cy-badge type="status" variant="neutral" (no per-status hue).
+                CYStatusChip(LocalizedStringKey(OfficialPublishedPresentation.ownerStatusKey(event.status)), tone: .neutral)
                     .accessibilityIdentifier("official.published.eventStatus.\(event.id)")
             }
             // city, then " · category" only when the server sent one. A missing city is "—".
             let city = OfficialPublishedPresentation.nonBlank(event.city).map { Text(verbatim: $0) } ?? Text(verbatim: "—")
             Group {
+                // .om-sub: its own inset line under the title row.
                 if OfficialPublishedPresentation.nonBlank(event.category) != nil {
                     city + Text(verbatim: " · ") + Text(LocalizedStringKey(event.categoryKey))
                 } else {
                     city
                 }
             }
-            .cyText(.meta)
-            .foregroundStyle(CYDS.Tone.text2)
-            .fixedSize(horizontal: false, vertical: true)
+            .modifier(OfficialPublishedInsetLine())
             .accessibilityLabel(publishedEventSourceSpoken(event))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -324,16 +370,15 @@ import SwiftUI
         if OfficialPublishedPresentation.nonBlank(event.category) == nil { return city }
         return city + Text(verbatim: ", ") + Text(LocalizedStringKey(event.categoryKey))
     }
-    /// MP om-row: a headline title and its status badge on one row; stacked when a long title or English copy
-    /// doesn't fit.
+    /// MP om-row: the title (flex 1, --cy-font-subtitle 700) and its status badge centred on one row, gap
+    /// --cy-space-2; stacked when a long title or English copy doesn't fit.
     private func titleWithStatus<Title: View, Status: View>(@ViewBuilder _ title: () -> Title,
                                                             @ViewBuilder status: () -> Status) -> some View {
-        let titleView = title().cyText(.cardTitle).lineLimit(1)
-        let statusView = status().cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text2).lineLimit(1)
+        let titleView = title().cyText(.cardTitle, weight: .bold).fixedSize(horizontal: false, vertical: true)
+        let statusView = status()
         return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
-                titleView
-                Spacer(minLength: CYDS.Space.x2)
+            HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                titleView.frame(maxWidth: .infinity, alignment: .leading)
                 statusView
             }
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
@@ -342,9 +387,32 @@ import SwiftUI
             }
         }
     }
-    /// Mini-program `cy-empty` with a title only: the Liquid empty state (symbol in a circle + title).
-    private func emptyRow(_ title: LocalizedStringKey, systemImage: String) -> some View {
-        CYLiquidEmptyState(systemImage: systemImage, title: title)
+    /// Mini-program `cy-empty` with a title only (no kind ⇒ no art): --cy-font-body 600 in --cy-text-title, centred,
+    /// padding --cy-space-5 / --cy-space-4.
+    private func emptyRow(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .cyText(.body, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.text)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, CYDS.Space.x6)
+            .padding(.horizontal, CYDS.Space.x4)
+    }
+}
+/// .om-sub / .om-stat: margin-top --cy-space-2, inset --cy-space-2 on --cy-bg-card-2, radius --cy-radius-md,
+/// --cy-font-label in --cy-text-secondary.
+fileprivate struct OfficialPublishedInsetLine: ViewModifier {
+    var weight: Font.Weight? = nil
+    func body(content: Content) -> some View {
+        content
+            .cyText(.meta, weight: weight)
+            .foregroundStyle(CYDS.Tone.text3)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(CYDS.Space.x2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(OfficialPrivateMP.surfaceSubtle, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            .padding(.top, CYDS.Space.x2)
     }
 }
 @MainActor struct OfficialBroadcastStatsView: View {
@@ -435,32 +503,34 @@ struct OfficialRecoverPrompt: Identifiable {
     @State private var recoverError: String?
     @Environment(\.locale) private var locale
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             Button { load() } label: {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 0) {
                     label()
+                    // vf 12-11: MP om-stat shows `_statsText || _reach` in the same inset line (--cy-font-label 600,
+                    // --cy-text-secondary), whichever phase the read is in.
                     switch phase {
                     case .idle:
                         idle()
                     case .loading:
-                        Text("official.published.statsLoading").font(.caption).foregroundStyle(.secondary)
+                        Text("official.published.statsLoading")
+                            .modifier(OfficialPublishedInsetLine(weight: .semibold))
                     case .loaded(let stats):
                         if let line = stats.presentedSummaryLine(locale: locale) {
-                            Text(verbatim: line).font(.caption).foregroundStyle(.secondary)
+                            Text(verbatim: line)
+                                .modifier(OfficialPublishedInsetLine(weight: .semibold))
                                 .accessibilityIdentifier("official.broadcast.summary")
                         } else if let counts = OfficialBroadcastStatsText.counts(stats) {
-                            Text("official.published.statsLine \(counts.reached) \(counts.clicked)").font(.caption).monospacedDigit()
-                                .foregroundStyle(.secondary)
+                            Text("official.published.statsLine \(counts.reached) \(counts.clicked)").monospacedDigit()
+                                .modifier(OfficialPublishedInsetLine(weight: .semibold))
                         } else {
                             // A 200 with no recap sentence still replaces the reach line (复盘没读到，点一下重试).
                             Text(verbatim: OfficialBroadcastStats.failureLine(serverMessage: nil, locale: locale))
-                                .font(.caption)
-                                .foregroundStyle(CYColor.dangerText)
+                                .modifier(OfficialPublishedInsetLine(weight: .semibold))
                         }
                     case .failed(let note):
                         Text(verbatim: OfficialBroadcastStats.failureLine(serverMessage: note, locale: locale))
-                            .font(.caption)
-                            .foregroundStyle(CYColor.dangerText)
+                            .modifier(OfficialPublishedInsetLine(weight: .semibold))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -471,20 +541,38 @@ struct OfficialRecoverPrompt: Identifiable {
             .accessibilityHint(Text("official.published.statsHint"))
             // pages/activity/official-mine/index.wxml: 安全恢复原投递 when the stats say canRecoverInapp.
             if case .loaded(let stats) = phase, stats.canRecoverInapp {
+                // .om-recover: cy-btn variant="secondary", --cy-space-2 below the stats line.
                 Button("official.broadcast.recover") {
                     recoverPrompt = OfficialRecoverPrompt(id: id, confirm: { recover() })
                 }
                     .buttonStyle(.cy(.secondary))
                     .disabled(recovering)
+                    .padding(.top, CYDS.Space.x2)
                     .accessibilityIdentifier("official.broadcast.recover")
             }
             if let recoverError {
-                // official-mine wxml: title 这次恢复没有完成, reason underneath.
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("official.broadcast.recoverFailed").font(.caption.weight(.semibold))
-                    Text(verbatim: recoverError).font(.caption)
+                // official-mine wxml cy-inline-error kind="data": info glyph, title 这次恢复没有完成 (--cy-type-body
+                // 600, text-primary), the reason underneath (--cy-type-caption, text-secondary), on the info soft fill.
+                HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(CYColor.infoText)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        Text("official.broadcast.recoverFailed")
+                            .cyText(.body, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Text(verbatim: recoverError)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .foregroundStyle(CYColor.dangerText)
+                .padding(.vertical, CYDS.Space.x2)
+                .padding(.horizontal, CYDS.Space.x3)
+                .frame(minHeight: OfficialPrivateMP.rpx(88))
+                .background(CYColor.infoSoft, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                .padding(.top, CYDS.Space.x2)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("official.broadcast." + "recoverError")
             }

@@ -1,6 +1,13 @@
 import SwiftUI
 import UIKit
 
+/// vf 12-11: MP literals for pages/activity/official-organizer (rpx → pt = rpx × screen width / 750) and the one MP
+/// surface no CYDS token carries: `--cy-bg-card` (.oo-card) on the black page.
+fileprivate enum OfficialOrganizerMP {
+    @MainActor static func rpx(_ v: CGFloat) -> CGFloat { v * UIScreen.main.bounds.width / 750 }
+    static var surface: Color { Color.white.opacity(0.04) }
+}
+
 /// Official activity V2 organizer console (`pages/activity/official-organizer`): publish / pause / resume.
 /// Not a top-level page: it is pushed from the official event detail and from 我发布的 rows. Permission
 /// truth is the server's `publish-check`; every command is idempotent through a stored request id, and
@@ -277,17 +284,21 @@ struct OfficialOrganizerConsoleView: View {
     }
 
     /// MP official-organizer/index.wxml:30-91 top to bottom: recovery card, sync line, head card, result, 发布活动,
-    /// 暂停与恢复, attendance. Liquid Dark: grouped dark cards on the canvas, no system List.
+    /// 暂停与恢复, attendance. vf 12-11 (index.wxss): flat black page, 32 rpx sides, .oo-card 24 rpx apart, .oo-sec
+    /// titles outside their cards, a 96 rpx .oo-bottom.
     private var content: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 // MP order: the command-recovery card sits at the top of the page, above the head card.
                 if model.hasPendingIntent, !(model.freshSubmit && model.busy) { recoverySection }
-                // PC-C-7-3: say why controls are locked while the platform record is re-read (MP oo-sync line).
+                // PC-C-7-3: say why controls are locked while the platform record is re-read (MP oo-sync line:
+                // min-height --cy-btn-h, --cy-font-caption in --cy-text-secondary).
                 if model.refreshing {
-                    Label("official.organizer.refreshing", systemImage: "arrow.triangle.2.circlepath")
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
+                    Text("official.organizer.refreshing")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: OfficialOrganizerMP.rpx(88), alignment: .leading)
                         .padding(.horizontal, CYDS.Space.pageX)
                         .accessibilityIdentifier("official.organizer.refreshing")
                 }
@@ -302,7 +313,7 @@ struct OfficialOrganizerConsoleView: View {
                 }
             }
             .padding(.top, CYDS.Space.x2)
-            .padding(.bottom, CYDS.Space.x8)
+            .padding(.bottom, OfficialOrganizerMP.rpx(96))
             // The identifier sits on the contained stack (a ScrollView's identifier is not exposed on iOS 27).
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("official.organizer.content")
@@ -311,12 +322,63 @@ struct OfficialOrganizerConsoleView: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
-    private var headerSection: some View {
-        CYGroupedSectionCard {
+    /// .oo-card: padding --cy-space-4, radius --cy-radius-lg, fill --cy-bg-card; lines 16 rpx apart (.oo-meta margin).
+    private func organizerCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) { content() }
+            .padding(CYDS.Space.x4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(OfficialOrganizerMP.surface, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .padding(.horizontal, CYDS.Space.pageX)
+    }
+    /// .oo-sec (--cy-font-body 800, --cy-text-title; 48 rpx above, 16 rpx below) over its .oo-card.
+    private func organizerSection<Content: View>(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(title)
+                .cyText(.body, weight: .heavy)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityAddTraits(.isHeader)
+            organizerCard(content)
+        }
+        .padding(.top, CYDS.Space.x3)
+    }
+    /// .oo-meta / .oo-item (--cy-font-label, line-height 1.5, --cy-text-secondary).
+    private func metaLine(_ text: Text) -> some View {
+        text
+            .cyText(.meta)
+            .foregroundStyle(CYDS.Tone.text3)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+    /// MP cy-inline-error: glyph, title (--cy-type-body 600, text-primary), sub (--cy-type-caption, text-secondary),
+    /// inset --cy-space-2 / --cy-space-3, min-height --cy-btn-h, radius --cy-radius-md on the kind's soft fill.
+    private func inlineError<Sub: View>(systemImage: String, tint: Color, fill: Color, title: Text,
+                                        @ViewBuilder sub: () -> Sub) -> some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            Image(systemName: systemImage)
+                .foregroundStyle(tint)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                title
+                    .cyText(.body, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                sub()
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, CYDS.Space.x2)
+        .padding(.horizontal, CYDS.Space.x3)
+        .frame(minHeight: OfficialOrganizerMP.rpx(88))
+        .background(fill, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+    }
+
+    private var headerSection: some View {
+        organizerCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 // MP oo-head: title with the control badge on one row (stacked when it doesn't fit), then 生命周期.
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                    HStack(alignment: .center, spacing: CYDS.Space.x2) {
                         headerTitle
                         Spacer(minLength: CYDS.Space.x2)
                         controlBadge
@@ -326,32 +388,25 @@ struct OfficialOrganizerConsoleView: View {
                         controlBadge
                     }
                 }
-                (Text("activityR3.official.organizer.lifecycle")
+                metaLine(Text("activityR3.official.organizer.lifecycle")
                     + Text(LocalizedStringKey(OfficialPublishedPresentation.ownerStatusKey(model.state?.status))))
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
                 // R7-PC-C7-2 (MP index.wxml:38-39): 暂停原因 while paused; 最近恢复说明 while running.
                 if model.state?.control == .paused {
                     if let r = model.state?.pausedReason, !r.isEmpty {
-                        Text(verbatim: appLocalized("activityR3.official.organizer.pausedReasonPrefix", locale: locale) + r)
-                            .cyText(.meta)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .fixedSize(horizontal: false, vertical: true)
+                        metaLine(Text(verbatim: appLocalized("activityR3.official.organizer.pausedReasonPrefix", locale: locale) + r))
                     }
                 } else if let n = model.state?.resumeNote, !n.isEmpty {
-                    Text(verbatim: appLocalized("activityR3.official.organizer.resumeNotePrefix", locale: locale) + n)
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .fixedSize(horizontal: false, vertical: true)
+                    metaLine(Text(verbatim: appLocalized("activityR3.official.organizer.resumeNotePrefix", locale: locale) + n))
                 }
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("official.organizer.header")
         }
+        .padding(.top, CYDS.Space.x2)
     }
     private var headerTitle: some View {
         Text(verbatim: model.state?.title.isEmpty == false ? model.state!.title : appLocalized("activityR3.official.organizer.untitled", locale: locale))
-            .cyText(.cardTitle)
+            .cyText(.cardTitle, weight: .bold)
             .foregroundStyle(CYDS.Tone.text)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -365,17 +420,13 @@ struct OfficialOrganizerConsoleView: View {
     @ViewBuilder private var snapshotSection: some View {
         let snapshot = model.snapshot
         if snapshot.state == .empty {
-            CYGroupedSectionCard {
-                Label("official.organizer.emptyNotice", systemImage: "tray")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
+            organizerCard {
+                metaLine(Text("official.organizer.emptyNotice"))
                     .accessibilityIdentifier(snapshot.accessibilityIdentifier ?? "")
             }
         } else if snapshot.state == .unknown {
-            CYGroupedSectionCard {
-                Label("official.organizer.unknownNotice", systemImage: "questionmark.circle")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
+            organizerCard {
+                metaLine(Text("official.organizer.unknownNotice"))
                     .accessibilityIdentifier(snapshot.accessibilityIdentifier ?? "")
             }
         }
@@ -388,45 +439,55 @@ struct OfficialOrganizerConsoleView: View {
         }
     }
 
-    /// MP `oo-result`: a success line, or an inline error card, with the request id and the acknowledge action.
+    /// MP `oo-result`: the success box (.oo-result-ok: --cy-space-3 inset, --cy-radius-lg, success soft fill, title
+    /// --cy-font-body 700 in success, 原请求号 below), or cy-inline-error kind="data" with 知道了.
     @ViewBuilder private func outcomeSection(_ outcome: OfficialOrganizerConsoleModel.Outcome) -> some View {
-        CYGroupedSectionCard {
+        Group {
             switch outcome {
             case .applied(let action, let message):
-                Label(appliedTitle(action, message: message), systemImage: "checkmark.circle.fill")
-                    .cyText(.body, weight: .medium)
-                    .foregroundStyle(CYColor.successText)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(verbatim: appliedTitle(action, message: message))
+                        .cyText(.body, weight: .bold)
+                        .foregroundStyle(CYColor.successText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    outcomeFooter
+                }
+                .padding(CYDS.Space.x3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CYColor.successSoft, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
             case .notConfirmed(let a):
-                Label(String(format: appLocalized("activityR3.official.organizer.result.notConfirmed %@", locale: locale), actionName(a)),
-                      systemImage: "exclamationmark.triangle.fill")
-                    .cyText(.body, weight: .medium)
-                    .foregroundStyle(CYColor.warningText)
-                    .fixedSize(horizontal: false, vertical: true)
+                inlineError(systemImage: "exclamationmark.triangle.fill", tint: CYColor.warningText, fill: CYColor.warningSoft,
+                            title: Text(verbatim: String(format: appLocalized("activityR3.official.organizer.result.notConfirmed %@", locale: locale), actionName(a)))) {
+                    outcomeFooter
+                }
             case .rejected(let message):
-                Label(message.isEmpty ? appLocalized("activityR3.official.organizer.result.rejected", locale: locale) : c.tr(message),
-                      systemImage: "xmark.octagon.fill")
-                    .cyText(.body, weight: .medium)
-                    .foregroundStyle(CYColor.dangerText)
-                    .fixedSize(horizontal: false, vertical: true)
+                inlineError(systemImage: "info.circle", tint: CYColor.infoText, fill: CYColor.infoSoft,
+                            title: Text(verbatim: message.isEmpty ? appLocalized("activityR3.official.organizer.result.rejected", locale: locale) : c.tr(message))) {
+                    outcomeFooter
+                }
             case .cancelled:
-                Label(appLocalized("activityR3.official.organizer.result.cancelled", locale: locale), systemImage: "minus.circle")
-                    .cyText(.body, weight: .medium)
-                    .foregroundStyle(CYDS.Tone.text)
+                inlineError(systemImage: "info.circle", tint: CYColor.infoText, fill: CYColor.infoSoft,
+                            title: Text(verbatim: appLocalized("activityR3.official.organizer.result.cancelled", locale: locale))) {
+                    outcomeFooter
+                }
             }
-            if let id = model.recoveryRequestID { requestIDRow(id, showsIdentifier: true) }
-            Button { model.acknowledgeRecovery() } label: {
-                Text(verbatim: appLocalized("activityR3.official.organizer.recovery.acknowledge", locale: locale))
-            }
-            .buttonStyle(.cy(.secondary))
-            .accessibilityIdentifier("official.organizer.recovery.acknowledge")
         }
+        .padding(.horizontal, CYDS.Space.pageX)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("official.organizer.result")
     }
+    /// 原请求号 + 复制请求号, then the acknowledge action, under every result.
+    @ViewBuilder private var outcomeFooter: some View {
+        if let id = model.recoveryRequestID { requestIDRow(id, showsIdentifier: true) }
+        Button { model.acknowledgeRecovery() } label: {
+            Text(verbatim: appLocalized("activityR3.official.organizer.recovery.acknowledge", locale: locale))
+        }
+        .buttonStyle(.cy(.secondary))
+        .accessibilityIdentifier("official.organizer.recovery.acknowledge")
+    }
 
     private var recoverySection: some View {
-        CYGroupedSectionCard {
+        organizerCard {
             Text(verbatim: recoveryLabel)
                 .cyText(.meta, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text2)
@@ -467,7 +528,7 @@ struct OfficialOrganizerConsoleView: View {
             if showsIdentifier {
                 Text(verbatim: locale.pick("原请求号：\(id)", "Original request ID: \(id)"))
                     .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
+                    .foregroundStyle(CYDS.Tone.text3)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("official.organizer.recovery.request")
             }
@@ -484,36 +545,25 @@ struct OfficialOrganizerConsoleView: View {
     }
 
     private var publishSection: some View {
-        CYGroupedSectionCard(LocalizedStringKey("activityR3.official.organizer.action.schedule")) {
+        organizerSection(LocalizedStringKey("activityR3.official.organizer.action.schedule")) {
             // MP oo-card: intro, then the check result (passed, or 未通过 + blockers), then 风险 lines.
-            Text("activityR3.official.organizer.publishIntro")
-                .cyText(.meta)
-                .foregroundStyle(CYDS.Tone.text2)
-                .fixedSize(horizontal: false, vertical: true)
+            metaLine(Text("activityR3.official.organizer.publishIntro"))
             if !model.check.known {
-                Label("activityR3.official.organizer.checkUnknown", systemImage: "questionmark.circle")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
+                metaLine(Text("activityR3.official.organizer.checkUnknown"))
             } else if model.check.pass {
-                Label(appLocalized("activityR3.official.organizer.checkPassed", locale: locale), systemImage: "checkmark.seal")
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.successText)
+                metaLine(Text(verbatim: appLocalized("activityR3.official.organizer.checkPassed", locale: locale)))
             } else {
-                Text("activityR3.official.organizer.checkFailed")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text)
+                metaLine(Text("activityR3.official.organizer.checkFailed"))
             }
             ForEach(Array(model.check.blockers.enumerated()), id: \.offset) { _, text in
-                Label(text, systemImage: "xmark.circle")
+                // .oo-item--block: --cy-color-status-danger.
+                Text(verbatim: text)
                     .cyText(.meta)
                     .foregroundStyle(CYColor.dangerText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(model.check.risks.enumerated()), id: \.offset) { _, text in
-                Label { Text("activityR3.official.organizer.risk \(text)") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.warningText)
-                    .fixedSize(horizontal: false, vertical: true)
+                metaLine(Text("activityR3.official.organizer.risk \(text)"))
             }
             hintText(.schedule)
             actionButton(.schedule)
@@ -521,15 +571,17 @@ struct OfficialOrganizerConsoleView: View {
     }
 
     private var pauseSection: some View {
-        CYGroupedSectionCard("activityR3.official.organizer.pauseResumeHeader") {
-            ForEach(OfficialOrganizerRules.pauseFields, id: \.self) { field in pauseField(field) }
+        organizerSection("activityR3.official.organizer.pauseResumeHeader") {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                ForEach(OfficialOrganizerRules.pauseFields, id: \.self) { field in pauseField(field) }
+            }
             formErrorText(.pause)
             hintText(.pause)
             actionButton(.pause)
         }
     }
     private var resumeSection: some View {
-        CYGroupedSectionCard("activityR3.official.organizer.pauseResumeHeader") {
+        organizerSection("activityR3.official.organizer.pauseResumeHeader") {
             // MP official-organizer/index.wxml:71 cy-field label 风险处理说明 (required) above the textarea.
             CYField(label: appLocalized("activityR3.official.organizer.resume.label", locale: locale),
                     placeholder: appLocalized("activityR3.official.organizer.resume.placeholder", locale: locale),
@@ -550,16 +602,17 @@ struct OfficialOrganizerConsoleView: View {
         let binding = Binding(get: { model.pause[field] ?? OfficialOrganizerPauseEntry() }, set: { model.pause[field] = $0 })
         let selected = binding.wrappedValue.preset
         return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            // .oo-pause-label: --cy-font-label 700 in --cy-text-title.
             Text(verbatim: fieldLabel(field))
-                .cyText(.meta, weight: .medium)
-                .foregroundStyle(CYDS.Tone.text2)
+                .cyText(.meta, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CYDS.Space.x1) {
-                    ForEach(Array(presets.enumerated()), id: \.offset) { i, zh in
-                        CYFilterChip(verbatim: presetLabel(field, i, zh), systemImage: "", isSelected: selected == zh) {
-                            binding.wrappedValue.preset = selected == zh ? "" : zh
-                        }
+            // .oo-chips: wrapping, gap --cy-space-2 (not a sideways scroller).
+            TemplateChipFlow(spacing: CYDS.Space.x2) {
+                ForEach(Array(presets.enumerated()), id: \.offset) { i, zh in
+                    CYFilterChip(verbatim: presetLabel(field, i, zh), systemImage: "", isSelected: selected == zh) {
+                        binding.wrappedValue.preset = selected == zh ? "" : zh
                     }
                 }
             }
@@ -592,25 +645,28 @@ struct OfficialOrganizerConsoleView: View {
         }
         .modifier(OfficialOrganizerActionButtonStyle(action: action, busy: model.busy))
         .disabled(!model.canStart(action))
+        // .oo-btn: margin-top --cy-space-3 (the card's 16 rpx line gap + 8 rpx).
+        .padding(.top, CYDS.Space.x1)
         .accessibilityIdentifier("official.organizer.\(action.rawValue)")
     }
     @ViewBuilder private func hintText(_ action: OfficialOrganizerAction) -> some View {
         if let hint = model.availability[action]?.hint {
+            // .oo-hint: --cy-font-label in --cy-text-tertiary.
             Text(hintCopy(hint))
                 .cyText(.meta)
-                .foregroundStyle(CYDS.Tone.text2)
+                .foregroundStyle(CYDS.Tone.text3)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
     @ViewBuilder private func formErrorText(_ action: OfficialOrganizerAction) -> some View {
         if let (a, e) = model.formError, a == action {
-            // MP cy-inline-error title="还不能提交" + the rule that failed.
-            VStack(alignment: .leading, spacing: 2) {
-                Text("activityR3.official.organizer.formErrorTitle").cyText(.meta, weight: .semibold)
-                Text(formErrorCopy(e)).cyText(.meta)
+            // MP cy-inline-error kind="error" title="还不能提交" + the rule that failed.
+            inlineError(systemImage: "exclamationmark.circle", tint: CYColor.dangerText, fill: CYColor.dangerSoft,
+                        title: Text("activityR3.official.organizer.formErrorTitle")) {
+                Text(formErrorCopy(e))
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
             }
-            .foregroundStyle(CYColor.dangerText)
-            .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("official.organizer.formError")
         }
@@ -745,21 +801,35 @@ struct OfficialOrganizerEntryRow: View {
     var body: some View {
         Group {
             if allowed, let access, detailSection {
-                // MP official-detail od-organizer-entry: heading, explanation, then the 打开主办控制台 capsule.
-                CYGroupedSectionCard("official.organizer.title") {
+                // MP official-detail `.od-section.od-section--divided`: a full-width surface section (28 / 26 rpx
+                // inset, the system hairline on top), `.od-heading` (--cy-type-card-title 800), `.od-copy` (--cy-type-body,
+                // text-secondary), then the `.od-organizer-entry` pill (--cy-btn-h, 20 rpx above, no glyph).
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("official.organizer.title")
+                        .cyText(.cardTitle, weight: .heavy)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                     Text("activityR3.official.detail.organizerEntry.copy")
-                        .cyText(.meta)
+                        .cyText(.body)
                         .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, OfficialOrganizerMP.rpx(18 + 14))
                     NavigationLink {
                         OfficialOrganizerConsoleView(eventID: eventID, access: access)
                     } label: {
-                        Label("activityR3.official.detail.organizerEntry.open", systemImage: "slider.horizontal.3")
+                        Text("activityR3.official.detail.organizerEntry.open")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.cy(.secondary))
+                    .padding(.top, OfficialOrganizerMP.rpx(20))
                     .accessibilityIdentifier("official.organizer.entry.\(eventID)")
                 }
+                .padding(.vertical, OfficialOrganizerMP.rpx(28))
+                .padding(.horizontal, OfficialOrganizerMP.rpx(26))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(OfficialOrganizerMP.surface)
+                .overlay(alignment: .top) { Divider() }
             } else if allowed, let access {
                 NavigationLink {
                     OfficialOrganizerConsoleView(eventID: eventID, access: access)

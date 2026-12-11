@@ -39,8 +39,8 @@ import SwiftUI
     /// R7-PC-C3-1: no own NavigationStack. The deep link pushes this into the caller's stack; the 首页 sheet wraps it.
     var body: some View {
         Group {
-            VStack(spacing: CYDS.Space.x2) {
-                // Source order: search (hidden on "mine"), icon-bearing filter chips, then the summary row.
+            VStack(spacing: 0) {
+                // Source order: search (hidden on "mine"), the text filter pills, then the summary row.
                 // R10-PC-C-N10: the search is the system `.searchable` bar (applied below only while
                 // `bucket.isSearchable`), hidden on 我的 like the MP cy-search (pages/activity/list/index.wxml).
                 filterChipRail
@@ -51,7 +51,10 @@ import SwiftUI
                         Spacer(minLength: 0)
                         publishedLink
                     }
+                    // MP `.oe-row-links` margin-right: -space-2 (the link's own hit padding meets the page edge).
+                    .padding(.trailing, -CYDS.Space.x2)
                     .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.bottom, CYDS.Space.x1)
                 }
                 OfficialReadScreen(reader: reader, isPrivate: privateList, requestID: privateList ? "mine" : "public", onLogin: onLogin,
                                    issueLabel: mineIssueLabelIfPrivate, retriesForbidden: privateList,
@@ -62,7 +65,10 @@ import SwiftUI
                 }
             }
             .background(CYDS.Tone.bg)
-            .cyLargePageTitle("official.title")
+            // MP `cy-nav-bar title="官方活动"`: a centred inline title over the flat page, no large title.
+            .appNavigationTitle("official.title")
+            .navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
             .modifier(OfficialEventsSearchModifier(enabled: bucket.isSearchable, keyword: $keyword))
             .cyHideTabBar()
             .toolbar {
@@ -84,57 +90,61 @@ import SwiftUI
         }
     }
 
-    /// MP `cy-tabs variant="chip"` filter rail: icon-bearing `CYChip`s in a horizontal rail.
+    /// MP `cy-tabs variant="chip"` filter rail (`.oe-tabs` padding space-3 / space-2): text-only pills,
+    /// `--cy-color-bg-elevated` idle and the inverted primary fill when selected.
     private var filterChipRail: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CYDS.Space.x2) {
                 ForEach(OfficialEventBucket.allCases) { value in
-                    CYChip(
-                        LocalizedStringKey(value.tabTitleKey),
-                        systemImage: Self.bucketIcon(value),
-                        isSelected: bucket == value
-                    ) {
+                    OfficialEventsFilterPill(titleKey: LocalizedStringKey(value.tabTitleKey), isSelected: bucket == value) {
                         bucket = value
                     }
                 }
             }
             .padding(.horizontal, CYDS.Space.pageX)
         }
+        .padding(.top, CYDS.Space.x3)
+        .padding(.bottom, CYDS.Space.x2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("official.filter"))
         .accessibilityIdentifier("official.filter")
         .cyHaptic(.selection, trigger: bucket)
     }
 
-    private static func bucketIcon(_ value: OfficialEventBucket) -> String {
-        switch value {
-        case .live: return "flame.fill"
-        case .upcoming: return "calendar"
-        case .ended: return "checkmark.circle"
-        case .mine: return "person"
-        }
-    }
-
     /// pages/activity/list/index.wxml `oe-manage-link`: 我发布的, with the source arrow.
     private var publishedLink: some View {
         NavigationLink { OfficialPublishedView(reader: reader, actions: actions, onLogin: onLogin) } label: {
-            HStack(spacing: 2) {
+            // MP `.oe-manage-link`: caption text-primary + arrow, hit area at least 44 x 44 pt.
+            HStack(spacing: CYDS.Space.x1) {
                 Text("official.publishedLink")
-                Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+                Image(systemName: "chevron.right").accessibilityHidden(true)
             }
+            .cyText(.caption)
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, CYDS.Space.x2)
+            .frame(minWidth: CYDS.Size.touch)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .frame(minHeight: 44)
+        .buttonStyle(.plain)
         .accessibilityIdentifier("official.publishedLink")
     }
     /// pages/activity/list/index.wxml `oe-inbox-link`: 邀约, only once the list has loaded without error.
     private var inboxLink: some View {
         NavigationLink { OfficialInboxView(reader: reader, actions: actions, publisher: canPublish && publisherScope == reader.scope, onLogin: onLogin) } label: {
-            HStack(spacing: 2) {
+            // MP `.oe-inbox-link`: caption text-primary + arrow, hit area at least 44 x 44 pt.
+            HStack(spacing: CYDS.Space.x1) {
                 Text("official.inboxLink")
-                Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+                Image(systemName: "chevron.right").accessibilityHidden(true)
             }
+            .cyText(.caption)
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, CYDS.Space.x2)
+            .frame(minWidth: CYDS.Size.touch)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .frame(minHeight: 44)
+        .buttonStyle(.plain)
         .accessibilityIdentifier("official.inboxLink")
     }
     private func eventList(_ rows: [OfficialEvent]) -> some View {
@@ -142,17 +152,20 @@ import SwiftUI
         let page = OfficialActivityListCoordinator.project(query: query, list: .success(rows),
                                                           canPublish: canPublish && publisherScope == reader.scope)
         let visible = page.visible
-        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+        return VStack(alignment: .leading, spacing: 0) {
             summaryHeader(page: page, visible: visible)
+                .padding(.bottom, CYDS.Space.x1)
             ScrollView {
-            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            // MP `.oe-list` padding space-2 page-x; `.oe-card` margin-bottom space-3.
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 if page.phase == .empty {
-                    CYGroupedSectionCard {
-                        // pages/activity/list/index.js EMPTY_COPY: one title; search keeps its hint; no second action.
-                        emptyState(LocalizedStringKey(query.emptyTitleKey),
-                                   systemImage: bucket == .upcoming && !query.isSearching ? "clock" : "sparkles",
-                                   detail: query.isSearching ? LocalizedStringKey(query.emptyDetailKey) : nil)
-                    }
+                    // pages/activity/list/index.js EMPTY_COPY: one title; search keeps its hint; no second action.
+                    // MP `cy-empty fill size="lg"`: centred on the page, no card around it.
+                    emptyState(LocalizedStringKey(query.emptyTitleKey),
+                               systemImage: bucket == .upcoming && !query.isSearching ? "clock" : "sparkles",
+                               detail: query.isSearching ? LocalizedStringKey(query.emptyDetailKey) : nil)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CYDS.Space.x8)
                 }
                 ForEach(Array(visible.enumerated()), id: \.element.id) { index, event in
                     NavigationLink {
@@ -187,7 +200,8 @@ import SwiftUI
     private func summaryHeader(page: OfficialActivityListPage, visible: [OfficialEvent]) -> some View {
         // pages/activity/list/index.wxml:22-28. Summary text only when the list has rows (`events.length ? summary : ''`).
         // 我发布的 whenever this account can publish; 邀约 because this row is the loaded list.
-        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
+        // MP `.oe-summary-row`: centred row, caption tertiary summary, links grouped at the trailing edge.
+        HStack(alignment: .center, spacing: CYDS.Space.x2) {
             Group {
                 if let count = page.summaryCount, !visible.isEmpty {
                     if query.isSearching { Text("official.summary.search \(query.trimmedKeyword) \(count)") }
@@ -201,12 +215,15 @@ import SwiftUI
                     }
                 }
             }
-            .cyText(.meta)
-            .foregroundStyle(CYDS.Tone.text2)
+            .cyText(.caption)
+            .foregroundStyle(CYDS.Tone.text3)
             .accessibilityIdentifier("officialList.summary")
             Spacer(minLength: 0)
-            if canPublish && publisherScope == reader.scope { publishedLink }
-            inboxLink
+            HStack(spacing: CYDS.Space.x1) {
+                if canPublish && publisherScope == reader.scope { publishedLink }
+                inboxLink
+            }
+            .padding(.trailing, -CYDS.Space.x2)
         }
         .padding(.horizontal, CYDS.Space.pageX)
     }
@@ -242,30 +259,73 @@ private struct OfficialEventsSearchModifier: ViewModifier {
     }
 }
 
-/// Progressive-blur `CYPhotoCard` for official event feed rows (MP `pages/activity/list/index.wxml` `oe-card`).
+/// MP `cy-tabs variant="chip"` item: 14 rpx x `--cy-space-3-5` padding, `--cy-type-label`, a pill on
+/// `--cy-color-bg-elevated`; selected = `--cy-color-action-primary-bg/fg` at weight 500. The hit area is 44 pt tall.
+private struct OfficialEventsFilterPill: View {
+    let titleKey: LocalizedStringKey
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(titleKey)
+                .cyText(.meta, weight: isSelected ? .medium : .regular)
+                .foregroundStyle(isSelected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                .padding(.horizontal, vfOfficialListRpx(28))
+                .padding(.vertical, vfOfficialListRpx(14))
+                .background(isSelected ? CYDS.Tone.accent : CYDS.Tone.card, in: Capsule())
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.cyPressable)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// MP `pages/activity/list/index` uses rpx literals where no token exists: rpx -> pt on the 375 pt design width.
+fileprivate func vfOfficialListRpx(_ value: CGFloat) -> CGFloat { value * 0.5 }
+
+/// MP `pages/activity/list/index.wxml` `oe-card` (`cy-card cy-card--media`): a 4:3 cover on top, then the body
+/// (`.oe-body` padding space-3) on the `--cy-comp-card-bg` card, `--cy-comp-card-radius`, no overlay caption.
 private struct OfficialEventPhotoCard: View {
     let event: OfficialEvent
     var offline: Bool = false
+    @Environment(\.cyPalette) private var palette
 
     var body: some View {
-        CYPhotoCard(aspectRatio: 4.0 / 3.0) {
-            coverArtwork
-        } caption: {
-            titleRow
-            if let subtitle = event.subtitle, !subtitle.isEmpty {
-                Text(verbatim: subtitle)
-                    .cyText(.meta)
-                    .opacity(0.85)
-                    .lineLimit(2)
+        VStack(alignment: .leading, spacing: 0) {
+            // `.oe-cover`: padding-top 75% on `--cy-color-bg-surface-subtle`, background-size cover.
+            Color.clear
+                .aspectRatio(4.0 / 3.0, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .overlay { coverArtwork }
+                .background(palette.bgSurfaceSubtle)
+                .clipped()
+            VStack(alignment: .leading, spacing: 0) {
+                titleRow
+                if let subtitle = event.subtitle, !subtitle.isEmpty {
+                    Text(verbatim: subtitle)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, CYDS.Space.x1)
+                }
+                if event.recruitmentBlocked == true {
+                    recruitmentGapRow
+                        .padding(.top, CYDS.Space.x1)
+                }
+                metaRow
+                    .padding(.top, CYDS.Space.x2)
+                if event.collectivePercentShown {
+                    collectiveRow
+                        .padding(.top, CYDS.Space.x2)
+                }
             }
-            if event.recruitmentBlocked == true {
-                recruitmentGapRow
-            }
-            metaRow
-            if event.collectivePercentShown {
-                collectiveRow
-            }
+            .padding(CYDS.Space.x3)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .background(CYDS.Tone.card)
+        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
 
     @ViewBuilder private var coverArtwork: some View {
@@ -280,46 +340,53 @@ private struct OfficialEventPhotoCard: View {
         }
     }
 
+    /// `.oe-title-row`: `--cy-type-card-title` 700 title, then the `cy-badge type="status"` capsule
+    /// (activity-status.js: 报名中 info, 进行中 success, the rest neutral; play icon while live).
     private var titleRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
-            if event.title.isEmpty {
-                Text("official.untitled")
-                    .cyText(.cardTitle)
-                    .lineLimit(2)
-            } else {
-                Text(verbatim: event.title)
-                    .cyText(.cardTitle)
-                    .lineLimit(2)
+        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+            Group {
+                if event.title.isEmpty {
+                    Text("official.untitled")
+                } else {
+                    Text(verbatim: event.title)
+                }
             }
-            Spacer(minLength: CYDS.Space.x2)
+            .cyText(.cardTitle, weight: .bold)
+            .foregroundStyle(CYDS.Tone.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if event.status != 0 {
-                OfficialEventStatusLabel(status: event.status, key: event.statusKey)
-                    .cyText(.caption)
-                    .padding(.horizontal, CYDS.Space.x2)
-                    .padding(.vertical, CYDS.Space.x1)
-                    .cyGlass(in: Capsule())
+                CYStatusChip(LocalizedStringKey(event.statusKey), tone: Self.statusTone(event.status),
+                             systemImage: OfficialEventStatusStyle.symbol(event.status))
+                    .singleLine()
             }
         }
     }
 
-    private var recruitmentGapRow: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Label("official.informationIncomplete", systemImage: "exclamationmark.triangle")
-                .cyText(.caption, weight: .semibold)
-            if let reason = event.recruitmentWarningReason {
-                Text(verbatim: reason).cyText(.caption)
-            } else {
-                Text("official.informationReasonUnknown").cyText(.caption)
-            }
+    private static func statusTone(_ status: Int?) -> CYStatusTone {
+        switch status {
+        case 2: return .info
+        case 3: return .success
+        default: return .neutral
         }
-        .foregroundStyle(CYColor.warningText)
-        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// `.oe-gap`: label 700 then the reason, wrapping inline, `--cy-type-label` in the warning colour.
+    private var recruitmentGapRow: some View {
+        let reason: Text = event.recruitmentWarningReason.map { Text(verbatim: $0) } ?? Text("official.informationReasonUnknown")
+        return (Text("official.informationIncomplete").bold() + Text(verbatim: " ") + reason)
+            .cyText(.meta)
+            .foregroundStyle(CYDS.Tone.warning)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// pages/activity/list/index.js `timeText` plus one fact line: time · city · N 人参与 / —参与.
+    /// `.oe-meta`: `.oe-time` warning 600, `.oe-fact` tertiary, `--cy-type-label`.
     private var metaRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             timePiece
+                .foregroundStyle(CYDS.Tone.warning)
+                .fontWeight(.semibold)
             if let city = event.city, !city.isEmpty {
                 Text(verbatim: " · \(city)")
             }
@@ -331,14 +398,13 @@ private struct OfficialEventPhotoCard: View {
             }
         }
         .cyText(.meta)
-        .foregroundStyle(CYDS.Tone.onMedia2)
+        .foregroundStyle(CYDS.Tone.text3)
         .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var timePiece: some View {
         if let countdown = event.countdown(now: Date()) {
             countdownText(countdown)
-                .foregroundStyle(CYColor.warningText)
         } else if let status = event.status, status >= 5 {
             Text("official.status.ended")
         } else if event.statusKey == "official.status.unknown" {
@@ -372,18 +438,28 @@ private struct OfficialEventPhotoCard: View {
     @ViewBuilder private var collectiveRow: some View {
         if let percent = event.collective?.percent {
             let clamped = min(100, max(0, percent))
+            // `.oe-collective`: a `--cy-space-1-5` pill track on `--cy-color-border-subtle`, text-primary fill.
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                ProgressView(value: Double(clamped), total: 100)
-                    .tint(CYDS.Tone.onMedia)
+                Capsule()
+                    .fill(CYDS.Tone.hairline)
+                    .frame(height: vfOfficialListRpx(12))
+                    .overlay(alignment: .leading) {
+                        GeometryReader { proxy in
+                            Capsule()
+                                .fill(CYDS.Tone.text)
+                                .frame(width: proxy.size.width * CGFloat(clamped) / 100)
+                        }
+                    }
+                    .clipShape(Capsule())
                     .accessibilityHidden(true)
                 Text("official.card.collective \(clamped)")
                     .cyText(.caption)
-                    .opacity(0.85)
+                    .foregroundStyle(CYDS.Tone.text)
             }
         } else {
             Text("official.card.collectiveUnknown")
                 .cyText(.caption)
-                .opacity(0.85)
+                .foregroundStyle(CYDS.Tone.text)
         }
     }
 }

@@ -197,12 +197,13 @@ struct RegistrationSheetView: View {
         .task(id: flow.identity) { await reloadCoupons() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsCheckoutBar {
+                // vf 12-11 (MP `.bmbottom`): the bar is the flat page black with no top rule; 20 rpx above the first
+                // line, `--cy-space-3` above the home indicator.
                 VStack(spacing: 0) {
-                    Divider().overlay(CYDS.Tone.hairline)
                     checkoutBar
                         .padding(.horizontal, CYDS.Space.pageX)
-                        .padding(.top, CYDS.Space.x3)
-                        .padding(.bottom, CYDS.Space.x2)
+                        .padding(.top, registrationRpx(20))
+                        .padding(.bottom, CYDS.Space.x3)
                 }
                 .background(CYDS.Tone.bg.ignoresSafeArea(edges: .bottom))
             }
@@ -262,7 +263,8 @@ struct RegistrationSheetView: View {
     private var ticketSheetContent: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(spacing: CYDS.Space.x3) {
+                // vf 12-11 (MP cy-option-sheet `.os__row`): flat 112 rpx rows with a hairline between, radio dot right.
+                LazyVStack(spacing: 0) {
                     ForEach(ReleaseCommerce.selectableTickets(flow.activity.tickets, paymentOpen: paymentsOpen)) { ticket in
                         let selected = ticket.id == flow.selectedTicketID
                         Button {
@@ -313,7 +315,8 @@ struct RegistrationSheetView: View {
                         CYInlineError("mpr3.baoming.participants.stale", retryTitle: "action.retry") { Task { await flow.loadParticipants() } }
                     }
                     if !flow.participants.isEmpty {
-                        CYGroupedCard {
+                        // vf 12-11 (MP `.address-item`): flat rows on the sheet, 112 rpx min, 1 rpx border-strong under each.
+                        VStack(spacing: 0) {
                             ForEach(flow.participants, id: \.id) { row in
                                 Button {
                                     showingParticipantSheet = false
@@ -322,8 +325,11 @@ struct RegistrationSheetView: View {
                                 } label: {
                                     RegistrationPickerRow(title: row.fullName, subtitle: row.mobilePhone,
                                                           selected: row.id == flow.selectedParticipantID)
-                                        .padding(.horizontal, CYDS.Space.x4)
-                                        .frame(minHeight: CYLiquid.rowHeight)
+                                        .padding(.vertical, CYDS.Space.x2)
+                                        .frame(minHeight: registrationRpx(112))
+                                        .overlay(alignment: .bottom) {
+                                            Rectangle().fill(Color.white.opacity(0.16)).frame(height: CYDS.Size.hairline)
+                                        }
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityIdentifier("registration.participantSheet.row.\(row.id)")
@@ -425,14 +431,35 @@ struct RegistrationSheetView: View {
     @ViewBuilder private var alreadyRegisteredSection: some View {
         if RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket).viewerAlreadyRegistered {
             Section {
-                Label("registrationParity.alreadyRegistered", systemImage: "checkmark.seal")
-                    .cyText(.cardTitle)
-                    .accessibilityIdentifier("registration.alreadyRegistered")
-                // Source goMySignups: an entry only, never an automatic redirect.
-                if let mySignupsDestination {
-                    NavigationLink { mySignupsDestination() } label: { Text("registration.w206.viewMySignups") }
+                // vf 12-11 (MP baoming.wxss `.bm-signed`): one success-soft strip, radius-md, 24/32 rpx padding —
+                // 28 rpx / 600 success text left, the 22 rpx blue 查看我的报名 link right.
+                HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                    Label("registrationParity.alreadyRegistered", systemImage: "checkmark.seal")
+                        .labelStyle(.titleOnly)
+                        .cyText(.bodyCompact, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.success)
+                        .accessibilityIdentifier("registration.alreadyRegistered")
+                    Spacer(minLength: CYDS.Space.x2)
+                    // Source goMySignups: an entry only, never an automatic redirect.
+                    if let mySignupsDestination {
+                        NavigationLink { mySignupsDestination() } label: {
+                            Text("registration.w206.viewMySignups")
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.link)
+                                .multilineTextAlignment(.trailing)
+                                .frame(minHeight: CYDS.Size.touch)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.cyPressable)
                         .accessibilityIdentifier("registration.viewMySignups")
+                    }
                 }
+                .frame(minHeight: CYDS.Size.touch)
+                .padding(.horizontal, CYDS.Space.x4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CYDS.Tone.success.opacity(0.14),
+                            in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                .registrationBareRow()
             }
         }
     }
@@ -444,15 +471,17 @@ struct RegistrationSheetView: View {
         let start = summary.startDate.flatMap { $0.isEmpty ? nil : $0 }
         let dateText = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
         return Section {
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                // MP sec-title 活动信息 (the section title sits outside the card, like 参与人信息 / 费用明细).
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                // MP `.setbox_tit` 活动信息: 36 rpx / 700 primary, 16 pt above the row (vf 12-11: no card under it).
                 Text("registration.sheet.activityHeader")
-                    .cyText(.sectionTitle)
+                    .cyText(.sectionTitle, weight: .bold)
                     .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("registration.sheet.headerTitle")
 
-                HStack(alignment: .top, spacing: CYDS.Space.x3) {
-                    Color.clear.frame(width: 72, height: 72)
+                // MP `.setbox_lb_li_top`: 160×120 rpx poster (radius-sm), text column 32 rpx to its right.
+                HStack(alignment: .top, spacing: CYDS.Space.x4) {
+                    Color.clear.frame(width: registrationRpx(160), height: registrationRpx(120))
                         .overlay {
                             if QuestifyCardArtwork.safeURL(summary.imageURL) == nil, let fixtureCover {
                                 fixtureCover.resizable().scaledToFill().accessibilityHidden(true)
@@ -461,36 +490,41 @@ struct RegistrationSheetView: View {
                                            fallbackImage: MPAsset.BannerCover.coverRoute, fallbackFills: false) // MP baoming.wxml:85
                             }
                         }
-                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        .clipShape(RoundedRectangle(cornerRadius: registrationRpx(16), style: .continuous))
+                    // MP order 标题 → 时间 → 集合点 → 地点; the meta lines are 22 rpx secondary with a tertiary poi icon.
+                    VStack(alignment: .leading, spacing: registrationRpx(6)) {
                         if name.isEmpty {
                             Text("registrationParity.activityNamePending")
-                                .cyText(.cardTitle)
+                                .cyText(.cardTitle, weight: .bold)
                                 .foregroundStyle(CYDS.Tone.text)
+                                .padding(.bottom, registrationRpx(6))
                         } else {
                             Text(verbatim: name)
-                                .cyText(.cardTitle)
+                                .cyText(.cardTitle, weight: .bold)
                                 .foregroundStyle(CYDS.Tone.text)
                                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                                .padding(.bottom, registrationRpx(6))
                         }
                         if let dateText {
-                            Label { Text(verbatim: dateText) } icon: { Image(systemName: "calendar") }
-                                .cyText(.meta)
+                            Text(verbatim: dateText)
+                                .cyText(.caption)
                                 .foregroundStyle(CYDS.Tone.text2)
                         }
                         // Source: the session's 集合点 row appears only when the selected ticket supplies it.
                         if let meetingPoint = checkout.meetingPoint {
-                            Label { Text("registrationParity.meetingPointValue \(meetingPoint)") } icon: { Image(systemName: "flag") }
-                                .cyText(.meta)
+                            Label { Text("registrationParity.meetingPointValue \(meetingPoint)") } icon: { registrationPoiIcon }
+                                .cyText(.caption)
                                 .foregroundStyle(CYDS.Tone.text2)
                                 .accessibilityIdentifier("registration.activity.meetingPoint")
                         }
                         // MP baoming.wxml:100 `onAddressTap`: the venue line opens the map when the activity has a place.
                         if let venue = checkout.venue, let mapURL = venueMapURL(venue) {
                             Link(destination: mapURL) {
-                                Label { Text(verbatim: venue) } icon: { Image(systemName: "mappin.and.ellipse") }
-                                    .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.link)
+                                Label { Text(verbatim: venue) } icon: { registrationPoiIcon }
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .frame(minHeight: CYDS.Size.touch, alignment: .leading)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityHint(Text(verbatim: appLocalized("registration.sheet.opensInMaps", locale: locale)))
@@ -498,20 +532,14 @@ struct RegistrationSheetView: View {
                         } else {
                             Label {
                                 if let venue = checkout.venue { Text(verbatim: venue) } else { Text("activityParity.header.meetingPointUnconfirmed") }
-                            } icon: { Image(systemName: "mappin.and.ellipse") }
-                                .cyText(.meta)
+                            } icon: { registrationPoiIcon }
+                                .cyText(.caption)
                                 .foregroundStyle(CYDS.Tone.text2)
                                 .accessibilityIdentifier("registration.activity.venue")
                         }
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(CYDS.Space.x4)
-                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                        .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
-                )
             }
             .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x1, trailing: 0))
             .listRowBackground(Color.clear)
@@ -520,6 +548,13 @@ struct RegistrationSheetView: View {
         }
     }
 
+    /// MP `cy-icon poi-landmark` 24 rpx in `--cy-color-text-tertiary`, 6 rpx before the text.
+    private var registrationPoiIcon: some View {
+        Image(systemName: "mappin.and.ellipse")
+            .cyText(.caption)
+            .foregroundStyle(CYDS.Tone.text3)
+            .accessibilityHidden(true)
+    }
     /// Formats time / session meta for a ticket card from its session timestamps, meeting point, or description.
     private func ticketSessionMeta(_ ticket: ActivityTicket) -> String? {
         var parts: [String] = []
@@ -860,9 +895,10 @@ struct RegistrationSheetView: View {
                 if flow.creationPolicy.permitsCreation {
                     // v3 §4.1: the native green switch (never pre-checked); the label keeps the consent sentence.
                     Toggle(isOn: Binding(get: { flow.consented }, set: flow.setConsent)) {
+                        // MP `.bmbottom_box_txt`: 22 rpx primary text, leading 1.6.
                         Text(LocalizedStringKey("registration.r3.hostShareConsent"))
                             .cyText(.caption)
-                            .foregroundStyle(flow.consented ? CYDS.Tone.text : CYDS.Tone.text2)
+                            .foregroundStyle(CYDS.Tone.text)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -890,16 +926,17 @@ struct RegistrationSheetView: View {
                 }
                 // MP `cy-session-picker` `.sp-foot` sticky bottom checkout bar: left total price, right full-pill primary CTA.
                 HStack(alignment: .center, spacing: CYDS.Space.x4) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: PlayCloseCopy.text("合计", "Total", locale))
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text2)
+                    // MP `.bmbottom-sum`: the 46 rpx / 800 amount on top, 合计 (22 rpx secondary) 4 rpx under it.
+                    VStack(alignment: .leading, spacing: registrationRpx(4)) {
                         Text(verbatim: checkoutTotalDisplayText)
-                            .cyText(.numericTitle, weight: .bold)
+                            .cyText(.sheetTitle, weight: .heavy)
                             .monospacedDigit()
                             .foregroundStyle(CYDS.Tone.text)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
+                        Text(verbatim: PlayCloseCopy.text("合计", "Total", locale))
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
                     }
                     .fixedSize(horizontal: true, vertical: false)
                     .accessibilityElement(children: .combine)
@@ -987,8 +1024,34 @@ struct RegistrationSheetView: View {
                     .listRowBackground(Color.clear)
                     .registrationBareRow()
             }
-        } header: { E1IconHeader(systemImage: "person.crop.circle", title: appLocalized("registration.sheet.participantHeader", locale: locale)) }
+        } header: { participantHeader }
         .disabled(!flow.canEdit)
+    }
+    /// MP baoming.wxml:31-34 `.set`: 参与人信息 + red required star, arrow-right (tertiary) on the right; the line opens the popup.
+    @ViewBuilder private var participantHeader: some View {
+        let title = HStack(alignment: .center, spacing: CYDS.Space.x1) {
+            Text(verbatim: appLocalized("registration.sheet.participantHeader", locale: locale))
+            Text(verbatim: "*")
+                .foregroundStyle(CYDS.Tone.danger)
+                .accessibilityHidden(true)
+            Spacer(minLength: CYDS.Space.x2)
+            Image(systemName: "chevron.right")
+                .cyText(.bodyCompact, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text3)
+                .accessibilityHidden(true)
+        }
+        if flow.participantProjectionIsCurrent, !flow.participants.isEmpty {
+            Button {
+                focusedField = nil
+                showingParticipantSheet = true
+            } label: {
+                title.contentShape(Rectangle())
+            }
+            .buttonStyle(.cyPressable)
+            .frame(minHeight: CYDS.Size.touch)
+        } else {
+            title
+        }
     }
     private var inlineParticipantFields: some View {
         let phoneError = !flow.draft.phone.isEmpty && flow.draft.validation == .invalidPhone
@@ -1087,10 +1150,16 @@ struct RegistrationSheetView: View {
     /// pp1: drawn inside the bottom bar (MP `.bmbottom`), between the submit error and the consent row.
     @ViewBuilder private var merchantClosedLine: some View {
         if flow.activity.merchantClosed {
-            Label("topicXcx.merchantClosed", systemImage: "exclamationmark.triangle.fill")
-                .cyText(.bodyCompact)
-                .foregroundStyle(CYColor.warningText)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // MP `.bm-closed`: warning-soft strip, radius-md, 16/24 rpx padding, 24 rpx warning text, centred.
+            Text("topicXcx.merchantClosed")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.warning)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, CYDS.Space.x3)
+                .padding(.vertical, CYDS.Space.x2)
+                .frame(maxWidth: .infinity)
+                .background(CYDS.Tone.warning.opacity(0.18),
+                            in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("registration.merchantClosed")
         }
@@ -1347,13 +1416,18 @@ struct RegistrationSheetView: View {
                     if flow.isReadingWaitlist || flow.isMutatingWaitlist { CYLoadingStateView(rows: 1, label: "registration.waitlist.loading") }
                     if flow.waitlistOutcomeUnknown { Text("registration.waitlist.unknown").foregroundStyle(.secondary) }
                     if let status = flow.waitlistStatus {
+                        // MP `.waitlist-card__status`: 28 rpx / 600 primary; a held place (`is-offered`) is success green.
                         Text(LocalizedStringKey("registration.waitlist.state." + status.state.rawValue))
+                            .cyText(.bodyCompact, weight: .semibold)
+                            .foregroundStyle(status.state == .offered ? CYDS.Tone.success : CYDS.Tone.text)
                         // MP baoming.wxml:247-268: each live state carries one explanatory line under its title.
                         if RegistrationWaitlistCardCopy.hasDetail(status.state) {
-                            Text(LocalizedStringKey("registration.waitlist.detail." + status.state.rawValue)).foregroundStyle(.secondary)
+                            Text(LocalizedStringKey("registration.waitlist.detail." + status.state.rawValue))
+                                .cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                         }
                         if status.eligibility != .eligible {
-                            Text(LocalizedStringKey("registration.waitlist.eligibility." + status.eligibility.rawValue)).foregroundStyle(.secondary)
+                            Text(LocalizedStringKey("registration.waitlist.eligibility." + status.eligibility.rawValue))
+                                .cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                         }
                         if status.state == .offered, let deadline = status.expiresAt {
                             TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -1390,7 +1464,15 @@ struct RegistrationSheetView: View {
                                      kind: .failure) { Task { await flow.loadWaitlist() } }
                             .disabled(!flow.canEdit)
                     } else {
-                        CYPillButton("registration.waitlist.refresh", style: .secondary) { Task { await flow.loadWaitlist() } }
+                        // MP `.waitlist-card__link` 刷新状态: 28 rpx status-info text link, 24 rpx above and below.
+                        Button { Task { await flow.loadWaitlist() } } label: {
+                            Text("registration.waitlist.refresh")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.link)
+                                .frame(minHeight: CYDS.Size.touch)
+                                .contentShape(Rectangle())
+                        }
+                            .buttonStyle(.cyPressable)
                             .disabled(!flow.canEdit || flow.isReadingWaitlist)
                             .accessibilityIdentifier("registration.waitlist.refresh")
                     }
@@ -1410,11 +1492,19 @@ struct RegistrationSheetView: View {
                             Button("registration.waitlist.releaseOffer", role: .destructive) {
                                 if flow.prepareWaitlistCancellation() { showingWaitlistCancellation = true }
                             }
+                                // MP `.waitlist-card__link` 放弃名额 is a blue text link; the review dialog carries the red.
+                                .buttonStyle(.plain)
+                                .foregroundStyle(CYDS.Tone.link)
+                                .frame(minHeight: CYDS.Size.touch)
                                 .accessibilityIdentifier("registration.waitlist.cancel")
                         } else {
                             Button("registration.waitlist.cancel", role: .destructive) {
                                 if flow.prepareWaitlistCancellation() { showingWaitlistCancellation = true }
                             }
+                                // MP `.waitlist-card__link` 退出候补 is a blue text link; the review dialog carries the red.
+                                .buttonStyle(.plain)
+                                .foregroundStyle(CYDS.Tone.link)
+                                .frame(minHeight: CYDS.Size.touch)
                                 .accessibilityIdentifier("registration.waitlist.cancel")
                         }
                     }
@@ -1527,8 +1617,8 @@ struct RegistrationSheetView: View {
                             .accessibilityIdentifier("registration.fees.passCoversOrder")
                     }
                     RegistrationAmountRow(key: "registration.form.total", amount: quote.payAmount,
-                                           currencyCode: RegistrationUIMoney.quoteDisplayCode(quote.currency))
-                        .cyText(.cardTitle).monospacedDigit().accessibilityIdentifier("registration.form.total")
+                                           currencyCode: RegistrationUIMoney.quoteDisplayCode(quote.currency), stacked: true)
+                        .monospacedDigit().accessibilityIdentifier("registration.form.total")
                     if let refundNotice = NonRefundable24hNotice.feeRowNotice(for: quote) {
                         Text(verbatim: CoreLoopCopy(locale: locale).tr(refundNotice))
                             .cyText(.meta)
@@ -1547,7 +1637,7 @@ struct RegistrationSheetView: View {
             CYPillButton("registration.form.refreshQuote", style: .secondary) { Task { await flow.requestQuote() } }
                 .disabled(!flow.quoteEnabled || !flow.canEdit || flow.isQuoting)
                 .accessibilityIdentifier("registration.form.refreshQuote")
-        } header: { E1IconHeader(systemImage: "yensign.circle", title: appLocalized("registration.sheet.priceDetailsHeader", locale: locale)) }
+        } header: { Text(verbatim: appLocalized("registration.sheet.priceDetailsHeader", locale: locale)) }
     }
     private static func positive(_ amount: Decimal?) -> Bool { (amount ?? .zero) > .zero }
     private func showsPointsRow(_ quote: RegistrationQuote) -> Bool {
@@ -1577,7 +1667,7 @@ struct RegistrationSheetView: View {
                 } label: { Text("mpfresh.registration.refund.afterStart", tableName: "MpFresh") }
                 .accessibilityElement(children: .combine).accessibilityIdentifier("registration.refundTiers.afterStart")
             } header: {
-                E1IconHeader(systemImage: "arrow.uturn.backward.circle", title: String(localized: LocalizedStringResource("mpfresh.registration.refund.title", table: "MpFresh", locale: locale)))
+                Text(verbatim: String(localized: LocalizedStringResource("mpfresh.registration.refund.title", table: "MpFresh", locale: locale)))
             }
         }
     }
@@ -1588,19 +1678,24 @@ struct RegistrationSheetView: View {
         if let price = flow.selectedTicket?.price, price > .zero {
             Section {
                 if let applied = appliedPromoCode {
-                    HStack(alignment: .center, spacing: CYDS.Space.x3) {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.title3)
-                            .foregroundStyle(CYColor.successText)
+                    // MP `.pm-applied`: surface-subtle card (radius-md, 20/24 rpx padding) — 44 rpx success seal,
+                    // 「CODE 已生效」 28 rpx / 600, saving 22 rpx success, 56 rpx round clear button.
+                    HStack(alignment: .center, spacing: registrationRpx(20)) {
+                        Image(systemName: "checkmark")
+                            .cyText(.caption, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.onAccent)
+                            .frame(width: registrationRpx(44), height: registrationRpx(44))
+                            .background(CYDS.Tone.success, in: Circle())
                             .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        VStack(alignment: .leading, spacing: registrationRpx(4)) {
                             Text("pqsocial.registration.promo.applied \(applied)")
-                                .cyText(.bodyCompact)
+                                .cyText(.bodyCompact, weight: .semibold)
                                 .foregroundStyle(CYDS.Tone.text)
                                 .fixedSize(horizontal: false, vertical: true)
                             promoSavingText
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
+                                .cyText(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(CYDS.Tone.success)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: CYDS.Space.x2)
@@ -1608,9 +1703,11 @@ struct RegistrationSheetView: View {
                             promoDraft = ""
                             Task { await flow.clearPromoCode() }
                         } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.title3)
-                                .foregroundStyle(CYDS.Tone.text3)
+                            Image(systemName: "xmark")
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .frame(width: registrationRpx(56), height: registrationRpx(56))
+                                .background(Color.white.opacity(0.08), in: Circle())
                                 .frame(minWidth: 44, minHeight: 44)
                                 .contentShape(Rectangle())
                         }
@@ -1619,33 +1716,69 @@ struct RegistrationSheetView: View {
                         .accessibilityLabel(Text("pqsocial.registration.promo.clear"))
                         .accessibilityIdentifier("registration.promo.clear")
                     }
+                    .padding(.vertical, registrationRpx(4))
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .background(Color.white.opacity(0.08),
+                                in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("registration.promo.applied")
                 } else {
-                    CYField(label: appLocalized("topicPurchase.promo", locale: locale),
-                            placeholder: appLocalized("topicPurchase.promoPlaceholder", locale: locale),
-                            text: $promoDraft,
-                            maxLength: 32,
-                            errorText: promoErrorText,
-                            isDisabled: !flow.canEdit || flow.isApplyingPromoCode)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .submitLabel(.done)
-                        .onSubmit { Task { await flow.applyPromoCode(promoDraft) } }
-                        .onChange(of: promoDraft) { _, _ in flow.clearPromoIssue() }
-                        .accessibilityIdentifier("registration.promo.field")
-                    Button {
-                        focusedField = nil
-                        Task { await flow.applyPromoCode(promoDraft) }
-                    } label: {
-                        Text(LocalizedStringKey(flow.isApplyingPromoCode ? "topicPurchase.promoBusy" : "topicPurchase.promoApply"))
+                    // MP `.promo-row`: 优惠码 left; a 60 rpx right-aligned input (≤ 300 rpx, radius-sm, surface-subtle)
+                    // and a 60 rpx 使用 pill on the right; the refusal sits under it, 22 rpx danger, right-aligned.
+                    VStack(alignment: .trailing, spacing: CYDS.Space.x2) {
+                        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                            Text("topicPurchase.promo")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text)
+                            Spacer(minLength: CYDS.Space.x2)
+                            TextField("topicPurchase.promoPlaceholder", text: $promoDraft)
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .multilineTextAlignment(.trailing)
+                                .padding(.horizontal, CYDS.Space.x2)
+                                .frame(maxWidth: registrationRpx(300), minHeight: registrationRpx(60))
+                                .background(Color.white.opacity(0.08),
+                                            in: RoundedRectangle(cornerRadius: registrationRpx(16), style: .continuous))
+                                .disabled(!flow.canEdit || flow.isApplyingPromoCode)
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                                .submitLabel(.done)
+                                .onSubmit { Task { await flow.applyPromoCode(promoDraft) } }
+                                .onChange(of: promoDraft) { _, value in
+                                    if value.count > 32 { promoDraft = String(value.prefix(32)) }
+                                    flow.clearPromoIssue()
+                                }
+                                .accessibilityLabel(Text("topicPurchase.promoPlaceholder"))
+                                .accessibilityIdentifier("registration.promo.field")
+                            Button {
+                                focusedField = nil
+                                Task { await flow.applyPromoCode(promoDraft) }
+                            } label: {
+                                Text(LocalizedStringKey(flow.isApplyingPromoCode ? "topicPurchase.promoBusy" : "topicPurchase.promoApply"))
+                                    .cyText(.caption, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .padding(.horizontal, CYDS.Space.x3)
+                                    .frame(minHeight: registrationRpx(60))
+                                    .background(CYDS.Tone.raised, in: Capsule())
+                                    .opacity(flow.isApplyingPromoCode ? 0.55 : 1)
+                                    .frame(minHeight: CYDS.Size.touch)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.cyPressable)
+                            .disabled(!flow.canEdit || flow.isApplyingPromoCode)
+                            .accessibilityIdentifier("registration.promo.apply")
+                        }
+                        if let promoErrorText {
+                            Text(verbatim: promoErrorText)
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.danger)
+                                .multilineTextAlignment(.trailing)
+                                .accessibilityAddTraits(.isStaticText)
+                        }
                     }
-                    .buttonStyle(CYDSButtonStyle(kind: .secondary, isLoading: flow.isApplyingPromoCode))
-                    .disabled(!flow.canEdit || flow.isApplyingPromoCode)
-                    .accessibilityIdentifier("registration.promo.apply")
                 }
             } header: {
-                E1IconHeader(systemImage: "ticket", title: appLocalized("topicPurchase.promo", locale: locale))
+                Text(verbatim: appLocalized("topicPurchase.promo", locale: locale))
             }
         }
     }
@@ -1721,10 +1854,10 @@ private struct RegistrationTicketCard: View {
     let locale: Locale
 
     var body: some View {
-        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+        HStack(alignment: .center, spacing: CYDS.Space.x2) {
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 Text(verbatim: title)
-                    .cyText(.cardTitle)
+                    .cyText(.bodyCompact)
                     .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
@@ -1747,27 +1880,22 @@ private struct RegistrationTicketCard: View {
 
             Spacer(minLength: CYDS.Space.x2)
 
-            VStack(alignment: .trailing, spacing: CYDS.Space.x2) {
-                Text(verbatim: formattedAmount)
-                    .cyText(.numericTitle, weight: .bold)
-                    .monospacedDigit()
-                    .foregroundStyle(CYDS.Tone.text)
-                    .lineLimit(1)
+            Text(verbatim: formattedAmount)
+                .cyText(.bodyCompact)
+                .monospacedDigit()
+                .foregroundStyle(CYDS.Tone.text)
+                .lineLimit(1)
 
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .cyText(.body)
-                    .foregroundStyle(selected ? CYDS.Tone.text : CYDS.Tone.hairline)
-                    .accessibilityHidden(true)
-            }
+            RegistrationMPRadioDot(selected: selected)
         }
-        .padding(CYDS.Space.x4)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                .stroke(selected ? CYDS.Tone.text : CYDS.Tone.hairline, lineWidth: selected ? 1.5 : 1)
-        )
-        .opacity((isSoldOut || isLocked) && !selected ? 0.45 : 1)
-        .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .padding(.vertical, CYDS.Space.x2)
+        .frame(minHeight: registrationRpx(112))
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.white.opacity(0.16)).frame(height: CYDS.Size.hairline)
+        }
+        // MP `.os__row--off`: an unavailable ticket reads in the disabled text colour (white 40 %).
+        .opacity((isSoldOut || isLocked) && !selected ? 0.4 : 1)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -1789,25 +1917,29 @@ private struct RegistrationPickerRow: View {
     let subtitle: String?
     let selected: Bool
     var body: some View {
-        HStack(spacing: CYDS.Space.x3) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: title)
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text)
-                if let subtitle, !subtitle.isEmpty {
-                    Text(verbatim: subtitle)
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
-                }
+        // MP `.address-item-header`: name 28 rpx / 600 and phone 22 rpx secondary on one wrapping line, radio on the right.
+        HStack(spacing: CYDS.Space.x2) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) { nameText; phoneText }
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) { nameText; phoneText }
             }
-            Spacer()
-            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                .cyText(.body)
-                .foregroundStyle(selected ? CYDS.Tone.text : CYDS.Tone.hairline)
-                .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            RegistrationMPRadioDot(selected: selected)
         }
         .contentShape(Rectangle())
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+    private var nameText: some View {
+        Text(verbatim: title)
+            .cyText(.bodyCompact, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.text)
+    }
+    @ViewBuilder private var phoneText: some View {
+        if let subtitle, !subtitle.isEmpty {
+            Text(verbatim: subtitle)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+        }
     }
 }
 
@@ -1958,23 +2090,47 @@ private struct RegistrationAmountRow: View {
     var verbatimLabel: String? = nil
     /// MP baoming.wxml 订单金额 is the ticket's listed price: always shown like 票种价格 (¥ amount, 免费, 价格待定), never a bare dash.
     var listedPrice = false
+    /// vf 12-11 (MP `.setly_li--total`): the 总计 row stacks a 24 rpx secondary label over the 56 rpx / 800 amount.
+    var stacked = false
     var body: some View {
-        LabeledContent {
-            if listedPrice {
-                Text(verbatim: listedText).monospacedDigit().foregroundStyle(CYColor.textPrimary).accessibilityIdentifier(key + ".amount")
-            } else if let text = RegistrationUIMoney.display(amount, locale: locale, currencyCode: currencyCode) {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(verbatim: deduction && amount != .zero ? "−\(text)" : text)
-                        .monospacedDigit().foregroundStyle(CYColor.textPrimary).accessibilityIdentifier(key + ".amount")
-                    if currencyCode == nil { Text("registration.form.currencyUnknown").cyText(.meta).foregroundStyle(.primary) }
-                }
-            } else {
-                // Unknown amount: 价格待定, never a bare dash. Paid amounts stay visible while online payment is closed;
-                // the sheet's block reason (registration.sheet.block.paymentRequired) says why paying is unavailable.
-                Text("registration.sheet.priceTBC").foregroundStyle(CYColor.textSecondary).accessibilityIdentifier(key + ".amount")
+        if stacked {
+            VStack(alignment: .leading, spacing: registrationRpx(12)) {
+                label
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                value
+                    .cyText(.display, weight: .heavy, monospacedDigit: true)
             }
-        } label: {
-            if let verbatimLabel { Text(verbatim: verbatimLabel) } else { Text(LocalizedStringKey(key)) }
+            .padding(.top, CYDS.Space.x1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        } else {
+            LabeledContent {
+                value
+            } label: {
+                label
+            }
+        }
+    }
+    @ViewBuilder private var label: some View {
+        if let verbatimLabel { Text(verbatim: verbatimLabel) } else { Text(LocalizedStringKey(key)) }
+    }
+    @ViewBuilder private var value: some View {
+        if listedPrice {
+            Text(verbatim: listedText).monospacedDigit().foregroundStyle(CYColor.textPrimary).accessibilityIdentifier(key + ".amount")
+        } else if let text = RegistrationUIMoney.display(amount, locale: locale, currencyCode: currencyCode) {
+            VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
+                // MP `.setly_li_right_span`: a deduction (-¥…) drops to the secondary text colour, never red.
+                Text(verbatim: deduction && amount != .zero ? "−\(text)" : text)
+                    .monospacedDigit()
+                    .foregroundStyle(deduction ? CYDS.Tone.text2 : CYColor.textPrimary)
+                    .accessibilityIdentifier(key + ".amount")
+                if currencyCode == nil { Text("registration.form.currencyUnknown").cyText(.meta).foregroundStyle(.primary) }
+            }
+        } else {
+            // Unknown amount: 价格待定, never a bare dash. Paid amounts stay visible while online payment is closed;
+            // the sheet's block reason (registration.sheet.block.paymentRequired) says why paying is unavailable.
+            Text("registration.sheet.priceTBC").foregroundStyle(CYColor.textSecondary).accessibilityIdentifier(key + ".amount")
         }
     }
     private var listedText: String {
@@ -2286,31 +2442,23 @@ private struct RegistrationChoiceRow: View {
     var detail: String? = nil
 
     var body: some View {
-        LabeledContent {
-            HStack(spacing: 6) {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(verbatim: value)
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYDS.Tone.text2)
-                    if let detail, !detail.isEmpty {
-                        Text(verbatim: detail)
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .monospacedDigit()
-                    }
-                }
-                .multilineTextAlignment(.trailing)
-                Image(systemName: "chevron.right")
-                    .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text3)
-                    .accessibilityHidden(true)
+        // vf 12-11 (MP baoming.wxss `.dz_li_left_name text`): name and phone side by side, 28 rpx / 700 secondary,
+        // 32 rpx apart, no row label or chevron (the 参与人信息 title line carries the arrow).
+        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x4) {
+            Text(verbatim: value)
+            if let detail, !detail.isEmpty {
+                Text(verbatim: detail)
+                    .monospacedDigit()
             }
-        } label: {
-            Text(title)
-                .cyText(.body)
-                .foregroundStyle(CYDS.Tone.text)
+            Spacer(minLength: 0)
         }
+        .cyText(.bodyCompact, weight: .bold)
+        .foregroundStyle(CYDS.Tone.text2)
+        .frame(minHeight: CYDS.Size.touch, alignment: .leading)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(verbatim: [value, detail ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")))
     }
 }
 
@@ -2352,6 +2500,29 @@ enum RegistrationWaitlistCardCopy {
 
 // MARK: - pq-social Liquid sections
 
+/// vf 12-11: MP rpx → pt on the 375 pt design width (rpx × 375 / 750), for MP values no CYDS token covers.
+fileprivate func registrationRpx(_ value: CGFloat) -> CGFloat { value * 0.5 }
+
+/// MP `.address-point` / cy-option-sheet `.os__dot`: 40 rpx ring (2 rpx border-strong); picked = filled primary with a 12 rpx inverse dot.
+private struct RegistrationMPRadioDot: View {
+    let selected: Bool
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(selected ? CYDS.Tone.text : Color.clear)
+            Circle()
+                .strokeBorder(selected ? CYDS.Tone.text : Color.white.opacity(0.16), lineWidth: registrationRpx(2))
+            if selected {
+                Circle()
+                    .fill(CYDS.Tone.onAccent)
+                    .frame(width: registrationRpx(12), height: registrationRpx(12))
+            }
+        }
+        .frame(width: registrationRpx(40), height: registrationRpx(40))
+        .accessibilityHidden(true)
+    }
+}
+
 @available(iOS 18.0, *)
 private struct RegistrationBareRowKey: ContainerValueKey {
     static let defaultValue = false
@@ -2389,17 +2560,19 @@ private struct RegistrationLiquidSections<Content: View>: View {
     var body: some View {
         if #available(iOS 18.0, *) {
             ScrollView {
-                VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                // vf 12-11 (MP baoming.wxss `.sec-title` / `.setly`): no grey cards. Content sits on the black page,
+                // grouped only by the 36 rpx / 700 section title (16 pt above the rows) and 80 rpx between sections.
+                VStack(alignment: .leading, spacing: registrationRpx(80)) {
                     ForEach(sections: content) { section in
                         let bareOnly = !section.content.isEmpty
                             && section.content.allSatisfy { $0.containerValues.registrationBareRow }
-                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        VStack(alignment: .leading, spacing: 0) {
                             if !section.header.isEmpty {
                                 section.header
-                                    .font(.footnote.weight(.medium))
-                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .cyText(.sectionTitle, weight: .bold)
+                                    .foregroundStyle(CYDS.Tone.text)
                                     .textCase(nil)
-                                    .padding(.horizontal, CYDS.Space.x1)
+                                    .padding(.bottom, CYDS.Space.x4)
                                     .accessibilityAddTraits(.isHeader)
                             }
                             if bareOnly {
@@ -2407,27 +2580,27 @@ private struct RegistrationLiquidSections<Content: View>: View {
                                     row.frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             } else if !section.content.isEmpty {
-                                CYGroupedCard {
-                                    ForEach(section.content) { row in
-                                        let bare = row.containerValues.registrationBareRow
-                                        row
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                            .padding(.horizontal, bare ? 0 : CYDS.Space.x4)
-                                            .padding(.vertical, bare ? CYDS.Space.x1 : CYDS.Space.x3)
-                                    }
+                                // MP `.setly_li`: 28 rpx primary text, 24 rpx above and below, no row lines.
+                                ForEach(section.content) { row in
+                                    let bare = row.containerValues.registrationBareRow
+                                    row
+                                        .cyText(.bodyCompact)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.vertical, bare ? CYDS.Space.x1 : CYDS.Space.x3)
                                 }
                             }
                             if !section.footer.isEmpty {
                                 section.footer
-                                    .font(.footnote)
+                                    .cyText(.caption)
                                     .foregroundStyle(CYDS.Tone.text2)
-                                    .padding(.horizontal, CYDS.Space.x1)
+                                    .padding(.top, CYDS.Space.x2)
                             }
                         }
                     }
                 }
                 .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.top, CYDS.Space.x2)
+                // MP `.set`: the first section title starts `--cy-space-4` under the nav bar.
+                .padding(.top, CYDS.Space.x4)
                 .padding(.bottom, CYDS.Space.x6)
             }
         } else {
