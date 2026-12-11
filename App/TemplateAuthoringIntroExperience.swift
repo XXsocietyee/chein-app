@@ -151,7 +151,7 @@ import Combine
                             }
                         }
                         .frame(width:circleSide,height:circleSide)
-                        .background(CYColor.bgElevated) // MP FALLBACK_FILL #1C1C1E under a cover still loading
+                        .background(CYColor.bgElevated) // MP FALLBACK_FILL (elevated grey) under a cover still loading
                         .clipShape(.circle)
                         .overlay { Circle().strokeBorder(CYColor.borderSubtle, lineWidth: 1) }
                         .scaleEffect(spot.scale)

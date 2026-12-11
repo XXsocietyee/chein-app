@@ -1060,7 +1060,7 @@ extension EnvironmentValues {
     private func incomeBadge(_ row: WalletLedgerRow) -> some View {
         let key = WalletReadFailurePresentation.incomeSourceBadge(for: row)
         let reason = row.changeReason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let yen = WalletCurrencySymbol.symbol("CNY") ?? ""
+        let yen = (WalletCurrencySymbol.symbol("CNY", locale: locale)?.last).map { String($0) } ?? "" // ¥ (CN¥ in some locales)
         let word = key.map { appLocalized(String.LocalizationValue(stringLiteral: $0), locale: locale) } ?? (reason.isEmpty ? yen : reason)
         return Text(verbatim: word.first.map { String($0) } ?? yen)
             .cyText(.body, weight: .bold)
