@@ -227,42 +227,35 @@ import SwiftUI
     private var memberAtmosphericHeader: some View {
         ZStack(alignment: .bottom) {
             Color.clear
+                // vf 12-11: MP .pc-hero-bg-img — blur(10rpx), opacity .92, scale 1.02; .pc-page-fade stops on top.
                 .overlay {
                     MPAsset.BannerCover.feNight
                         .resizable()
                         .scaledToFill()
-                        .blur(radius: 26)
+                        .blur(radius: ProfileSettingsMP.profileHeroBlur)
+                        .opacity(0.92)
+                        .scaleEffect(1.02)
                 }
                 .clipped()
-                .overlay {
-                    LinearGradient(
-                        stops: [
-                            .init(color: CYDS.Tone.bg.opacity(0.16), location: 0.0),
-                            .init(color: CYDS.Tone.bg.opacity(0.28), location: 0.42),
-                            .init(color: CYDS.Tone.bg.opacity(0.62), location: 0.70),
-                            .init(color: CYDS.Tone.bg.opacity(0.88), location: 0.88),
-                            .init(color: CYDS.Tone.bg, location: 1.0)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
+                .overlay { ProfileSettingsMP.profileHeroFade }
                 .accessibilityHidden(true)
 
-            VStack(spacing: CYDS.Space.x5) {
+            // MP .pc-idcard: --cy-space-2 top padding, --cy-space-4 under the card; .pc-gamer → .pc-stats → .pc-actions.
+            VStack(spacing: 0) {
                 headerIdentityRow
                 headerStatsRow
                 headerTicketButton
             }
             .padding(.top, 112)
-            .padding(.bottom, CYDS.Space.x2)
+            .padding(.bottom, ProfileSettingsMP.space2)
         }
     }
 
     private var headerIdentityRow: some View {
-        HStack(alignment: .center, spacing: 14) {
+        // MP .pc-gamer: --cy-space-3 gap, top-aligned, padding --cy-space-2-5 --cy-space-1 --cy-space-3-5.
+        HStack(alignment: .top, spacing: ProfileSettingsMP.space3) {
             headerAvatarButton
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: ProfileSettingsMP.space1) {
                 Group {
                     if headerNickname.isEmpty {
                         // resolveSelfIdentity, non-merchant: nickname trim or 探索者. 城瘾玩家 is the post composer, not this header.
@@ -271,9 +264,10 @@ import SwiftUI
                         Text(verbatim: headerNickname)
                     }
                 }
-                .cyText(.pageTitle, weight: .bold)
+                // MP .pc-gamer-name: --cy-type-section-title, 700, line-height 1.2.
+                .cyText(.sectionTitle, weight: .bold)
                 .foregroundStyle(CYDS.Tone.text)
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("member.card.name")
                 HStack(spacing: CYDS.Space.x2) {
                     // roleBadge: player paints nothing; P-50 drops 商家 on this player host. club → CLUB, official → 官方.
@@ -295,7 +289,8 @@ import SwiftUI
                         Text("member.card.levelTitle", tableName: "MemberProfile")
                             .cyText(.label, weight: .semibold)
                     }
-                    .foregroundStyle(CYDS.Tone.text.opacity(0.92))
+                    // MP .pc-gamer-lv: --cy-type-label 600 --cy-color-text-secondary.
+                    .foregroundStyle(CYDS.Tone.text2)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("member.card.level")
@@ -310,7 +305,10 @@ import SwiftUI
             .accessibilityLabel(Text("member.card.more"))
             .accessibilityIdentifier("member.card.more")
         }
-        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, ProfileSettingsMP.rpx(20))
+        .padding(.bottom, ProfileSettingsMP.rpx(28))
+        .padding(.horizontal, ProfileSettingsMP.space1)
+        .padding(.horizontal, ProfileSettingsMP.pageX)
     }
 
     /// `roleBadge`: `club` → CLUB, `official` → 官方. A player paints nothing. This host is the player
@@ -341,34 +339,29 @@ import SwiftUI
                     }
                 }
             }
-            .frame(width: 68, height: 68)
+            // vf 12-11: MP .pc-avatar inside the self ring (.pc-player.pc-self: solid hex 7A5CFF, 132rpx, 4rpx padding,
+            // 3rpx --cy-color-bg-page border); .pc-avatar-edit 36rpx at the top-right; green .pc-avatar-dot 22rpx.
+            .frame(width: ProfileSettingsMP.profileAvatarRing - 2 * ProfileSettingsMP.profileAvatarRingPad,
+                   height: ProfileSettingsMP.profileAvatarRing - 2 * ProfileSettingsMP.profileAvatarRingPad)
             .clipShape(Circle())
-            .overlay(
-                Circle()
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [CYColor.avatarRing, CYColor.medalGold.opacity(0.88), CYColor.avatarRing.opacity(0.65)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 2.5
-                    )
-            )
+            .overlay(Circle().strokeBorder(CYDS.Tone.bg, lineWidth: ProfileSettingsMP.profileAvatarBorder))
+            .padding(ProfileSettingsMP.profileAvatarRingPad)
+            .frame(width: ProfileSettingsMP.profileAvatarRing, height: ProfileSettingsMP.profileAvatarRing)
+            .background(ProfileSettingsMP.profileSelfRing, in: Circle())
             .overlay(alignment: .topTrailing) {
-                AccountPublishMPGlyph(MPAsset.FeatureIcon.iconPen, side: 12)
+                AccountPublishMPGlyph(MPAsset.FeatureIcon.iconPen, side: ProfileSettingsMP.rpx(18))
                     .foregroundStyle(CYDS.Tone.text)
-                    .frame(width: 22, height: 22)
-                    .background(CYDS.Tone.card, in: Circle())
-                    .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5))
-                    .offset(x: 2, y: -2)
+                    .frame(width: ProfileSettingsMP.profileAvatarEdit, height: ProfileSettingsMP.profileAvatarEdit)
+                    .background(CYDS.Tone.bg, in: Circle())
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: ProfileSettingsMP.rpx(2)))
                     .accessibilityHidden(true)
             }
             .overlay(alignment: .bottomTrailing) {
                 Circle()
-                    .fill(CYDS.Tone.text)
-                    .frame(width: 14, height: 14)
-                    .overlay(Circle().strokeBorder(CYDS.Tone.bg, lineWidth: 2))
-                    .offset(x: 1, y: 1)
+                    .fill(CYDS.Tone.success)
+                    .frame(width: ProfileSettingsMP.profileAvatarDot, height: ProfileSettingsMP.profileAvatarDot)
+                    .overlay(Circle().strokeBorder(CYDS.Tone.bg, lineWidth: ProfileSettingsMP.rpx(4)))
+                    .padding(ProfileSettingsMP.rpx(6))
                     .accessibilityHidden(true)
             }
             .contentShape(Circle())
@@ -390,14 +383,16 @@ import SwiftUI
         if headerCityName != nil || heroStreakReady {
             HStack(spacing: CYDS.Space.x2) {
                 if let city = headerCityName {
-                    Image(systemName: "paperplane")
-                        .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .accessibilityHidden(true)
-                    Text(verbatim: city)
-                        .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .accessibilityIdentifier("member.card.city")
+                    // MP .pc-gamer-loc: cy-icon gps 24rpx + city, --cy-type-caption --cy-color-text-primary.
+                    HStack(spacing: ProfileSettingsMP.space1) {
+                        Image(systemName: "location")
+                            .cyText(.caption)
+                            .accessibilityHidden(true)
+                        Text(verbatim: city)
+                            .cyText(.caption)
+                            .accessibilityIdentifier("member.card.city")
+                    }
+                    .foregroundStyle(CYDS.Tone.text)
                 }
                 // `连续探索：{{streakDays || 0}}天` only when `profileMetricState === 'ready'`. A missing ready value is 0.
                 if heroStreakReady {
@@ -407,11 +402,12 @@ import SwiftUI
                         Text("member.card.days", tableName: "MemberProfile")
                     }
                     .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text.opacity(0.88))
+                    .foregroundStyle(CYDS.Tone.text)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("member.card.streak")
                 }
             }
+            .padding(.top, ProfileSettingsMP.rpx(10) - ProfileSettingsMP.space1)
         }
     }
 
@@ -430,13 +426,16 @@ import SwiftUI
         if showsHeaderStats {
             HStack(spacing: 0) {
                 headerStatColumn(value: String(headerSocialCount(aboutSnapshot?.followCountFact)), labelKey: "member.card.following", id: "member.card.following")
-                Divider()
-                    .frame(height: 26)
-                    .overlay(CYDS.Tone.text.opacity(0.28))
+                // MP .pc-stat-div: 52rpx × 1px --cy-color-text-tertiary.
+                Rectangle()
+                    .fill(CYDS.Tone.text3)
+                    .frame(width: 1, height: ProfileSettingsMP.profileStatDivider)
                     .accessibilityHidden(true)
                 headerStatColumn(value: String(headerSocialCount(aboutSnapshot?.fansCountFact)), labelKey: "member.card.fans", id: "member.card.fans")
             }
-            .padding(.horizontal, CYDS.Space.pageX)
+            // MP .pc-stats: padding --cy-space-3 0.
+            .padding(.vertical, ProfileSettingsMP.space3)
+            .padding(.horizontal, ProfileSettingsMP.pageX)
         }
     }
 
@@ -446,9 +445,10 @@ import SwiftUI
                 .cyText(.sectionTitle, weight: .bold)
                 .monospacedDigit()
                 .foregroundStyle(CYDS.Tone.text)
+            // MP .pc-stat-l: --cy-type-caption --cy-color-text-primary.
             Text(labelKey, tableName: "MemberProfile")
                 .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.text2)
+                .foregroundStyle(CYDS.Tone.text)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -460,15 +460,19 @@ import SwiftUI
             CYHaptics.selection.play()
             showsTicketPass = true
         } label: {
-            HStack(spacing: CYDS.Space.x2) {
-                Image(systemName: "ticket.fill")
+            // vf 12-11: MP .pc-primary.pc-ticket — --cy-btn-h, --cy-radius-lg, rgba(255,255,255,.8) on #000,
+            // cy-icon coupon 32rpx + 票夹 with --cy-space-1 between; .pc-actions margin --cy-space-1-5 0 --cy-space-2-5.
+            HStack(spacing: ProfileSettingsMP.space1) {
+                Image(systemName: "ticket")
                     .accessibilityHidden(true)
                 Text("member.card.tickets", tableName: "MemberProfile")
             }
-            .frame(maxWidth: .infinity)
+            .profileMPActionPill(.light)
         }
-        .buttonStyle(.cy(.primary))
-        .padding(.horizontal, CYDS.Space.pageX)
+        .buttonStyle(.cyPressable)
+        .padding(.top, ProfileSettingsMP.rpx(12))
+        .padding(.bottom, ProfileSettingsMP.rpx(20))
+        .padding(.horizontal, ProfileSettingsMP.pageX)
         .accessibilityIdentifier("member.card.tickets")
     }
 
@@ -477,7 +481,7 @@ import SwiftUI
             mineTabs.map { CYTabBarItem($0, $0.titleKey) },
             selection: $mineTab
         )
-        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.horizontal, ProfileSettingsMP.pageX)
         .onChange(of: mineTab) { _, _ in
             CYHaptics.selection.play()
         }
@@ -695,7 +699,8 @@ import SwiftUI
     /// (no 暂无订单, no extra subtitle). The header arrow has no words (P-47: 不写「查看详情」).
     @ViewBuilder private var ordersPreviewSection: some View {
         if !openOrderPreviews.isEmpty || showsOrderPreviewError {
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            // MP .pc-sec-head (--cy-space-1 above, 14rpx under) + .pc-hscroll (--cy-space-3 under).
+            VStack(alignment: .leading, spacing: ProfileSettingsMP.rpx(14)) {
                 HStack(alignment: .center) {
                     Text("profile.orders.title")
                         .cyText(.cardTitle, weight: .bold)
@@ -704,9 +709,11 @@ import SwiftUI
                     NavigationLink {
                         SessionOwnedOrdersView(session: session).cyPushedChrome()
                     } label: {
-                        Image(systemName: "arrow.right")
+                        Image(systemName: "chevron.right")
                             .cyText(.caption, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text2)
+                            .frame(minWidth: ProfileSettingsMP.buttonHeight, minHeight: ProfileSettingsMP.buttonHeight, alignment: .trailing)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(verbatim: ChannelCopy.text("查看全部订单", "All orders", locale: locale)))
@@ -722,7 +729,7 @@ import SwiftUI
                     )
                 } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: CYDS.Space.x3) {
+                    LazyHStack(spacing: ProfileSettingsMP.rpx(20)) {
                         ForEach(Array(openOrderPreviews.enumerated()), id: \.element.id) { index, preview in
                             NavigationLink {
                                 SessionOwnedOrdersView(session: session).cyPushedChrome()
@@ -761,58 +768,79 @@ import SwiftUI
         .padding(.horizontal, CYDS.Space.pageX)
     }
 
+    /// vf 12-11: MP `.pc-ord-card` — a 500×300rpx photo card (40rpx corners, slate gradient under the cover), the
+    /// `.pc-ord-shade` fade over its lower 88%, the status pill top-left (rgba(255,255,255,.92) on hex 141414), and the
+    /// 40rpx/800 white title + caption meta at the bottom (--cy-space-4 inset).
     private func orderPreviewCard(_ order: ProfileOrder, status: String, index: Int) -> some View {
         let titleText = (order.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let displayTitle = titleText.isEmpty ? ChannelCopy.text("探索订单", "Explore order", locale: locale) : titleText
         let cover = index.isMultiple(of: 2) ? MPAsset.BannerCover.routeCityCover : MPAsset.BannerCover.feNight
-        return HStack(spacing: CYDS.Space.x3) {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                Text(verbatim: status)
-                    .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .lineLimit(1)
+        let shape = RoundedRectangle(cornerRadius: ProfileSettingsMP.rpx(40), style: .continuous)
+        return ZStack(alignment: .bottomLeading) {
+            LinearGradient(colors: [Color(.sRGB, red: 0x5B / 255.0, green: 0x66 / 255.0, blue: 0x70 / 255.0, opacity: 1),
+                                    Color(.sRGB, red: 0x2A / 255.0, green: 0x2F / 255.0, blue: 0x35 / 255.0, opacity: 1)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            cover
+                .resizable()
+                .scaledToFill()
+                .frame(width: ProfileSettingsMP.rpx(500), height: ProfileSettingsMP.rpx(300))
+                .clipped()
+                .accessibilityHidden(true)
+            // MP .pc-ord-shade covers the lower 88% under the title: v3 §8 draws it as the progressive card blur.
+            CYProgressiveCardBlur(start: 0.12, scrimOpacity: 0.85) {
+                cover
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: ProfileSettingsMP.rpx(500), height: ProfileSettingsMP.rpx(300))
+                    .clipped()
+            }
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: ProfileSettingsMP.rpx(6)) {
                 Text(verbatim: displayTitle)
-                    .cyText(.bodyMedium, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text)
+                    .cyText(.sectionTitle, weight: .heavy) // MP .pc-ord-title 40rpx / 800
+                    .foregroundStyle(Color.white)
                     .lineLimit(1)
                 if let meta = orderPreviewMeta(order) {
                     Text(verbatim: meta)
                         .cyText(.caption)
                         .monospacedDigit()
-                        .foregroundStyle(CYDS.Tone.text3)
+                        .foregroundStyle(Color.white.opacity(0.72))
                         .lineLimit(1)
                 }
             }
-            Spacer(minLength: 0)
-            cover
-                .resizable()
-                .scaledToFill()
-                .frame(width: 68, height: 68)
-                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            .padding(ProfileSettingsMP.space4)
         }
-        .padding(CYDS.Space.x4)
-        .frame(width: 292, alignment: .leading)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
-        )
+        .frame(width: ProfileSettingsMP.rpx(500), height: ProfileSettingsMP.rpx(300))
+        .overlay(alignment: .topLeading) {
+            Text(verbatim: status)
+                .cyText(.caption, weight: .bold)
+                .foregroundStyle(Color(white: 0x14 / 255.0))
+                .lineLimit(1)
+                .padding(.horizontal, ProfileSettingsMP.space2)
+                .padding(.vertical, ProfileSettingsMP.rpx(6))
+                .background(Color.white.opacity(0.92), in: Capsule())
+                .padding(ProfileSettingsMP.space3)
+        }
+        .clipShape(shape)
+        .contentShape(shape)
+        .accessibilityElement(children: .combine)
     }
 
     private var projectsPreviewSection: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+        VStack(alignment: .leading, spacing: ProfileSettingsMP.rpx(14)) {
             HStack(alignment: .center) {
                 HStack(spacing: CYDS.Space.x2) {
                     Text("profile.selfProjects.title")
                         .cyText(.cardTitle, weight: .bold)
                         .foregroundStyle(CYDS.Tone.text)
                     if pendingProjectCount > 0 {
+                        // MP .pc-sec-badge: --cy-space-4 tall pill, --cy-color-status-danger on --cy-color-text-inverse, micro.
                         Text(verbatim: ChannelCopy.text("待处理 \(pendingProjectCount)", "\(pendingProjectCount) Pending", locale: locale))
-                            .cyText(.caption, weight: .semibold)
+                            .cyText(.micro)
                             .foregroundStyle(CYDS.Tone.bg)
-                            .padding(.horizontal, CYDS.Space.x2)
-                            .padding(.vertical, 3)
-                            .background(CYDS.Tone.text, in: Capsule())
+                            .padding(.horizontal, ProfileSettingsMP.space1)
+                            .frame(minWidth: ProfileSettingsMP.space4, minHeight: ProfileSettingsMP.space4)
+                            .background(CYDS.Tone.danger, in: Capsule())
                     }
                 }
                 Spacer(minLength: 0)
@@ -821,11 +849,13 @@ import SwiftUI
                 } label: {
                     HStack(spacing: CYDS.Space.x1) {
                         Text(verbatim: ChannelCopy.text("管理全部", "Manage All", locale: locale))
-                            .cyText(.label, weight: .medium)
-                        Image(systemName: "arrow.right")
+                            .cyText(.meta)
+                        Image(systemName: "chevron.right")
                             .cyText(.caption, weight: .semibold)
                     }
                     .foregroundStyle(CYDS.Tone.text2)
+                    .frame(minHeight: ProfileSettingsMP.buttonHeight)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("profile.selfProjects.all")
@@ -841,7 +871,7 @@ import SwiftUI
                 )
             } else if !previewProjects.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: CYDS.Space.x3) {
+                    LazyHStack(spacing: ProfileSettingsMP.rpx(20)) {
                         ForEach(previewProjects) { project in
                             NavigationLink {
                                 SessionCreatorProjectsView(session: session).cyPushedChrome(domain: .topicEditor)
@@ -862,8 +892,9 @@ import SwiftUI
         let status = (project.stateText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let started = project.startTime.map { LocaleDisplay.civil($0, locale: locale).trimmingCharacters(in: .whitespacesAndNewlines) }
         let timeLabel = (started?.isEmpty == false ? started : nil) ?? ChannelCopy.text("未设置项目时间", "Project dates not set", locale: locale)
-        let statusLine = [status, timeLabel].filter { !$0.isEmpty }.joined(separator: " · ")
-        return HStack(spacing: CYDS.Space.x3) {
+        // vf 12-11: MP .pc-xbox-proj — 640rpx wide, --cy-space-3 padding, --cy-color-bg-surface, --cy-radius-md;
+        // 120rpx cover (--cy-radius-sm), name body 700 + time caption tertiary, status pill trailing.
+        return HStack(spacing: ProfileSettingsMP.rpx(20)) {
             ZStack {
                 MPAsset.BannerCover.routeCityCover
                     .resizable()
@@ -876,23 +907,32 @@ import SwiftUI
                     }
                 }
             }
-            .frame(width: 64, height: 64)
-            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            .frame(width: ProfileSettingsMP.rpx(120), height: ProfileSettingsMP.rpx(120))
+            .clipShape(RoundedRectangle(cornerRadius: ProfileSettingsMP.rpx(16), style: .continuous))
+            VStack(alignment: .leading, spacing: ProfileSettingsMP.space1) {
                 Text(verbatim: titleText)
-                    .cyText(.bodyMedium, weight: .semibold)
+                    .cyText(.body, weight: .bold)
                     .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(1)
-                Text(verbatim: statusLine)
+                Text(verbatim: timeLabel)
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text3)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
+            if !status.isEmpty {
+                Text(verbatim: status)
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, ProfileSettingsMP.rpx(20))
+                    .padding(.vertical, ProfileSettingsMP.space1)
+                    .background(Color(.sRGB, red: 0x14 / 255.0, green: 0x14 / 255.0, blue: 0x16 / 255.0, opacity: 1), in: Capsule())
+            }
         }
-        .padding(CYDS.Space.x4)
-        .frame(width: 292, alignment: .leading)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .padding(ProfileSettingsMP.space3)
+        .frame(width: ProfileSettingsMP.rpx(640), alignment: .leading)
+        .background(Color(.sRGB, red: 0x0A / 255.0, green: 0x0A / 255.0, blue: 0x0B / 255.0, opacity: 1),
+                    in: RoundedRectangle(cornerRadius: ProfileSettingsMP.radiusMD, style: .continuous))
     }
 
     /// pp3: MP `pc-asset-grid` (2026-12-03 走查2): 账户余额 and 通行证与礼品 are two equal tiles side by side under 我的资产;
@@ -908,14 +948,14 @@ import SwiftUI
                 .padding(.horizontal, CYDS.Space.pageX)
             VStack(spacing: CYDS.Space.x2) {
                 if showsBalance || showsPasses {
-                    (dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYDS.Space.x3)) : AnyLayout(HStackLayout(alignment: .top, spacing: CYDS.Space.x3))) {
+                    (dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: ProfileSettingsMP.rpx(20))) : AnyLayout(HStackLayout(alignment: .top, spacing: ProfileSettingsMP.rpx(20)))) {
                         if showsBalance {
                             NavigationLink {
                                 SessionWalletCommerceView().id(session.walletCommerceScope).cyPushedChrome()
                             } label: {
                                 memberAssetTile(Text("member.card.balance", tableName: "MemberProfile")) {
                                     Text(verbatim: MemberBalanceDisplay.text(aboutSnapshot?.balanceText ?? "0", locale: locale))
-                                        .cyText(.sectionTitle, weight: .bold)
+                                        .cyText(.dataXL, weight: .bold)
                                         .monospacedDigit()
                                         .foregroundStyle(CYDS.Tone.text)
                                 }
@@ -950,24 +990,30 @@ import SwiftUI
         }
     }
     /// One MP `pc-asset` tile: the label with a trailing arrow on top, the value (or the symbol) under it.
+    /// vf 12-11: 176rpx min height, padding --cy-space-3-5 --cy-space-3, --cy-radius-lg, --cy-color-bg-surface-subtle
+    /// with a 1rpx --cy-color-border-subtle edge; label --cy-type-label tertiary, value --cy-type-data-xl 700.
     private func memberAssetTile<Value: View>(_ title: Text, @ViewBuilder value: () -> Value) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            HStack(spacing: CYDS.Space.x2) {
+        let shape = RoundedRectangle(cornerRadius: ProfileSettingsMP.radiusLG, style: .continuous)
+        return VStack(alignment: .leading, spacing: ProfileSettingsMP.space2) {
+            HStack(spacing: ProfileSettingsMP.space1) {
                 title
-                    .cyText(.label, weight: .medium)
-                    .foregroundStyle(CYDS.Tone.text2)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text3)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
-                    .cyText(.meta, weight: .semibold)
+                    .cyText(.caption, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text3)
                     .accessibilityHidden(true)
             }
+            Spacer(minLength: 0)
             value()
         }
-        .padding(CYDS.Space.x4)
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous))
-        .contentShape(Rectangle())
+        .padding(.vertical, ProfileSettingsMP.rpx(28))
+        .padding(.horizontal, ProfileSettingsMP.space3)
+        .frame(maxWidth: .infinity, minHeight: ProfileSettingsMP.rpx(176), alignment: .topLeading)
+        .background(Color(.sRGB, red: 0x14 / 255.0, green: 0x14 / 255.0, blue: 0x16 / 255.0, opacity: 1), in: shape)
+        .overlay(shape.strokeBorder(ProfileSettingsMP.hairline, lineWidth: 0.5))
+        .contentShape(shape)
         .accessibilityElement(children: .combine)
     }
     /// MP 帖文: the member's own posts (and bookmarks), shown only when the community bundle is readable.

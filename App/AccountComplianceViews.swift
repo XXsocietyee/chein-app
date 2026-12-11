@@ -339,7 +339,8 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     }
                 }
             }
-            .listRowBackground(CYDS.Tone.card)
+            // vf 12-11: MP marketing-consent .mc--page .mc-merchant is transparent on the page (no card).
+            .listRowBackground(destination == .marketing ? Color.clear : CYDS.Tone.card)
         }
         .scrollContentBackground(.hidden)
         .cyLiquidCanvas()
@@ -972,7 +973,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                             .cyText(.cardTitle)
                             .accessibilityAddTraits(.isHeader)
                     }
-                    .padding(.bottom, 8)
+                    .frame(minHeight: ProfileSettingsMP.rpx(128), alignment: .leading) // MP .mc-head min-height 128rpx
                     ForEach(ComplianceMarketingChannel.allCases, id: \.rawValue) { channel in
                         Toggle(isOn: Binding(get: { row.value(channel) }, set: { value in
                             guard scenePhase == .active, model.marketingRead() != nil else { return }
@@ -984,6 +985,8 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                         .tint(nil)
                         .disabled(!designModeAllowsToggles && model.coordinator.reviewMarketing(row, channel: channel, optedIn: !row.value(channel)) == nil)
                         .accessibilityIdentifier("compliance.marketing.\(row.id).\(channel.rawValue)")
+                        .frame(minHeight: ProfileSettingsMP.rpx(128)) // MP .mc--page .mc-channel min-height 128rpx
+                        .overlay(alignment: .bottom) { ProfileSettingsMPHairline() }
                         .padding(.leading, merchantMarkSide + CYSpacing.lg)
                     }
                 }

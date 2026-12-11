@@ -711,9 +711,12 @@ struct ProfileEditView: View {
         .cyLiquidCanvas()
     }
 
-    /// std-refs §6: rows inside the card are separated by spacing, not hairlines.
+    /// vf 12-11: gerenziliao.wxss `.rv-row + .rv-row::before` — a 1rpx --cy-border-line hairline from --cy-space-4 to the edge.
     private var rowDivider: some View {
-        Color.clear.frame(height: CYDS.Space.x1).accessibilityHidden(true)
+        Divider()
+            .overlay(Color.white.opacity(0.16))
+            .padding(.leading, ProfileSettingsMP.space4)
+            .accessibilityHidden(true)
     }
 
     private var trailingPencilBadge: some View {
@@ -731,10 +734,7 @@ struct ProfileEditView: View {
 
     /// gerenziliao.wxml rv-row__cv: the whole row is the tap target and ends in a chevron (owner P-2: no per-row pen circle).
     private var rowChevron: some View {
-        Image(systemName: "chevron.right")
-            .cyText(.meta, weight: .semibold)
-            .foregroundStyle(CYDS.Tone.text3)
-            .accessibilityHidden(true)
+        ProfileSettingsMPChevron() // .rv-row__cv: chevron-right 32rpx --cy-text-tertiary
     }
 
     @ViewBuilder private var loadedProfileSections: some View {
@@ -759,7 +759,7 @@ struct ProfileEditView: View {
 
         // gerenziliao.wxml:39-78 (rv-group ×3): [昵称 · 个人介绍] / [手机号] / [探索作品 · 联系二维码 · 路线偏好].
         // Liquid Dark: each MP group is one CYGroupedCard; rows are separated by spacing, not hairlines.
-        CYGroupedCard {
+        ProfileEditMPGroup {
             // 1. 昵称
             dividerTextFieldRow(.name, title: Text("profile.edit.name"), value: model.displayedName)
                 .disabled(!model.canBeginTextEdit)
@@ -770,13 +770,13 @@ struct ProfileEditView: View {
         }
         .padding(.horizontal, CYDS.Space.pageX)
 
-        CYGroupedCard {
+        ProfileEditMPGroup {
             // 3. 手机号 (gerenziliao.wxml:53-56). Gated: the bound phone stays read-only here (no rebind route).
             phoneRow
         }
         .padding(.horizontal, CYDS.Space.pageX)
 
-        CYGroupedCard {
+        ProfileEditMPGroup {
             // 4. 探索作品
             worksRow
             rowDivider
@@ -793,7 +793,7 @@ struct ProfileEditView: View {
         // gerenziliao.wxml:54 `手机号 · 尾号 / 未绑定` on one line. No trailing edit icon: rebinding stays gated.
         HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
             Text("profile.phone.title")
-                .cyText(.body, weight: .semibold)
+                .cyText(.body)
                 .foregroundStyle(CYDS.Tone.text)
             Spacer(minLength: CYDS.Space.x3)
             Group {
@@ -818,9 +818,10 @@ struct ProfileEditView: View {
             .foregroundStyle(CYDS.Tone.text2)
             .multilineTextAlignment(.trailing)
         }
-        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
-        .padding(.vertical, CYDS.Space.x4)
-        .padding(.horizontal, CYDS.Space.x4)
+        .frame(maxWidth: .infinity, minHeight: ProfileSettingsMP.rpx(104), alignment: .leading)
+        // vf 12-11: .rv-row padding 0 --cy-space-3 0 --cy-space-4, min-height 104rpx.
+        .padding(.leading, ProfileSettingsMP.space4)
+        .padding(.trailing, ProfileSettingsMP.space3)
         .privacySensitive()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("profile.phone.value")
@@ -840,7 +841,7 @@ struct ProfileEditView: View {
             Button { model.beginTextEdit(.casePictures) } label: {
                 HStack(alignment: .center, spacing: CYDS.Space.x3) {
                     Text("profile.case.title")
-                        .cyText(.body, weight: .semibold)
+                        .cyText(.body)
                         .foregroundStyle(CYDS.Tone.text)
                     Spacer(minLength: CYDS.Space.x3)
                     if model.draft.removesCasePictures {
@@ -868,7 +869,7 @@ struct ProfileEditView: View {
                     }
                     rowChevron
                 }
-                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: ProfileSettingsMP.rpx(104), alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -895,7 +896,7 @@ struct ProfileEditView: View {
                     }
                     rowChevron
                 }
-                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: ProfileSettingsMP.rpx(104), alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -905,8 +906,9 @@ struct ProfileEditView: View {
                 ProfileMediaUploadRows(model: model, dependencies: avatarDependencies, kind: .casePicture)
             }
         }
-        .padding(.vertical, CYDS.Space.x4)
-        .padding(.horizontal, CYDS.Space.x4)
+        // vf 12-11: .rv-row padding 0 --cy-space-3 0 --cy-space-4, min-height 104rpx.
+        .padding(.leading, ProfileSettingsMP.space4)
+        .padding(.trailing, ProfileSettingsMP.space3)
     }
 
     /// gerenziliao.wxml:65-70 rv-row: `联系二维码 · QR thumbnail (or 未填写) · ›` on one line.
@@ -919,7 +921,7 @@ struct ProfileEditView: View {
             Button { model.beginTextEdit(.contactQR) } label: {
                 HStack(alignment: .center, spacing: CYDS.Space.x3) {
                     Text("profile.contactQR.title")
-                        .cyText(.body, weight: .semibold)
+                        .cyText(.body)
                         .foregroundStyle(CYDS.Tone.text)
                     Spacer(minLength: CYDS.Space.x3)
                     if let stagedPreviewImage {
@@ -953,7 +955,7 @@ struct ProfileEditView: View {
                     }
                     rowChevron
                 }
-                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: ProfileSettingsMP.rpx(104), alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -964,8 +966,9 @@ struct ProfileEditView: View {
                 ProfileMediaUploadRows(model: model, dependencies: avatarDependencies, kind: .contactQR)
             }
         }
-        .padding(.vertical, CYDS.Space.x4)
-        .padding(.horizontal, CYDS.Space.x4)
+        // vf 12-11: .rv-row padding 0 --cy-space-3 0 --cy-space-4, min-height 104rpx.
+        .padding(.leading, ProfileSettingsMP.space4)
+        .padding(.trailing, ProfileSettingsMP.space3)
     }
 
     private var routePreferencesRow: some View {
@@ -975,18 +978,20 @@ struct ProfileEditView: View {
             Button { model.beginPreferencePicker(reader: categoryReader) } label: {
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     Text("context.preferences.title")
-                        .cyText(.body, weight: .semibold)
+                        .cyText(.body)
                         .foregroundStyle(CYDS.Tone.text)
                     if !named.isEmpty {
                         // gerenziliao.wxml:73 rv-chips: one small grey capsule per selected category name.
-                        TemplateChipFlow(spacing: CYDS.Space.x2) {
+                        // vf 12-11: .rv-chip — 4rpx × --cy-space-2 padding, pill, --cy-bg-subtle, --cy-font-caption secondary;
+                        // --cy-space-1-5 between chips.
+                        TemplateChipFlow(spacing: ProfileSettingsMP.rpx(12)) {
                             ForEach(Array(named.enumerated()), id: \.offset) { _, name in
                                 Text(verbatim: name)
-                                    .cyText(.meta)
+                                    .cyText(.caption)
                                     .foregroundStyle(CYDS.Tone.text2)
-                                    .padding(.horizontal, CYDS.Space.x2)
-                                    .padding(.vertical, CYDS.Space.x1)
-                                    .background(Capsule().fill(CYDS.Tone.raised))
+                                    .padding(.horizontal, ProfileSettingsMP.space2)
+                                    .padding(.vertical, ProfileSettingsMP.rpx(4))
+                                    .background(Capsule().fill(Color.white.opacity(0.04)))
                             }
                         }
                         .accessibilityElement(children: .ignore)
@@ -1003,7 +1008,7 @@ struct ProfileEditView: View {
                             .foregroundStyle(CYDS.Tone.text3)
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: ProfileSettingsMP.rpx(104), alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1020,8 +1025,9 @@ struct ProfileEditView: View {
             .accessibilityLabel(Text("profile.preferenceRemoval.open"))
             .accessibilityIdentifier("profile.preferenceRemoval.open")
         }
-        .padding(.vertical, CYDS.Space.x4)
-        .padding(.horizontal, CYDS.Space.x4)
+        // vf 12-11: .rv-row padding 0 --cy-space-3 0 --cy-space-4, min-height 104rpx.
+        .padding(.leading, ProfileSettingsMP.space4)
+        .padding(.trailing, ProfileSettingsMP.space3)
     }
 
     @ViewBuilder private var editorStatusAndReloadSections: some View {
@@ -1211,44 +1217,50 @@ struct ProfileEditView: View {
         Button { model.beginTextEdit(field) } label: {
             Group {
                 if stacked, !value.isEmpty {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                    // .rv-row--stack: --cy-space-1 between the title line and the intro, --cy-space-3 above and below;
+                    // .rv-row__intro --cy-font-label secondary, three lines at most.
+                    VStack(alignment: .leading, spacing: ProfileSettingsMP.space1) {
+                        HStack(alignment: .center, spacing: ProfileSettingsMP.space2) {
                             title
-                                .cyText(.body, weight: .semibold)
+                                .cyText(.body)
                                 .foregroundStyle(CYDS.Tone.text)
-                            Spacer(minLength: CYDS.Space.x3)
+                            Spacer(minLength: ProfileSettingsMP.space2)
                             rowChevron
                         }
                         Text(verbatim: value)
-                            .cyText(.bodyCompact)
+                            .cyText(.meta)
                             .foregroundStyle(CYDS.Tone.text2)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(3)
                     }
-                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                    .padding(.vertical, ProfileSettingsMP.space3)
+                    .frame(maxWidth: .infinity, minHeight: ProfileSettingsMP.rpx(104), alignment: .leading)
                 } else {
-                    HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                    // .rv-row: --cy-space-2 gap; key --cy-font-body title colour, value --cy-font-body secondary
+                    // (未填写 tertiary), right-aligned.
+                    HStack(alignment: .center, spacing: ProfileSettingsMP.space2) {
                         title
-                            .cyText(.body, weight: .semibold)
+                            .cyText(.body)
                             .foregroundStyle(CYDS.Tone.text)
-                        Spacer(minLength: CYDS.Space.x3)
+                        Spacer(minLength: ProfileSettingsMP.space2)
                         if value.isEmpty {
                             Text("profile.fieldEdit.empty")
-                                .cyText(.bodyCompact)
+                                .cyText(.body)
                                 .foregroundStyle(CYDS.Tone.text3)
                         } else {
                             Text(verbatim: value)
-                                .cyText(.bodyCompact)
+                                .cyText(.body)
                                 .foregroundStyle(CYDS.Tone.text2)
                                 .multilineTextAlignment(.trailing)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         rowChevron
                     }
-                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: ProfileSettingsMP.rpx(104), alignment: .leading)
                 }
             }
-            .padding(.vertical, CYDS.Space.x4)
-            .padding(.horizontal, CYDS.Space.x4)
+            // vf 12-11: .rv-row padding 0 --cy-space-3 0 --cy-space-4, min-height 104rpx.
+            .padding(.leading, ProfileSettingsMP.space4)
+            .padding(.trailing, ProfileSettingsMP.space3)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1338,16 +1350,28 @@ struct ProfileEditView: View {
     }
 }
 
+/// vf 12-11: gerenziliao.wxss `.rv-group` — --cy-bg-card (hex 0A0A0B), --cy-radius-lg corners, no inner padding; the rows
+/// draw their own .rv-row padding and the 1rpx hairline between them.
+private struct ProfileEditMPGroup<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.sRGB, red: 0x0A / 255.0, green: 0x0A / 255.0, blue: 0x0B / 255.0, opacity: 1))
+            .clipShape(RoundedRectangle(cornerRadius: ProfileSettingsMP.radiusLG, style: .continuous))
+    }
+}
+
 /// gerenziliao.wxml:21-24 `.rv-bg` + wxss:134-137: page-top hero image, blurred, darkened and fading into the page.
 /// The live default is `/pages/gerenziliao/images/mer1.jpg` (js:78); a personal hero is the 更换背景 local cover. Decorative.
 @MainActor private struct ProfileEditHeroBackdrop: View {
     var body: some View {
         let photo = MPAsset.BannerCover.pagesGerenziliaoImagesMer1.resizable().scaledToFill().scaleEffect(1.06)
+        // vf 12-11: .rv-bg 640rpx tall; .rv-bg__img blur(40rpx) over the whole image, scale 1.06.
         Color.clear
             .frame(maxWidth: .infinity)
-            .frame(height: 320)
-            .overlay { photo }
-            .overlay { CYProgressiveBlur(start: 0.2) { photo } }
+            .frame(height: ProfileSettingsMP.rpx(640))
+            .overlay { photo.blur(radius: ProfileSettingsMP.rpx(40)) }
             .overlay {
                 LinearGradient(
                     stops: [
@@ -1476,15 +1500,17 @@ private struct ProfileRowThumbnail: View {
         model.avatarPreview.flatMap { UIImage(data: $0.jpeg) }
     }
 
+    /// vf 12-11: gerenziliao.wxss `.rv-ava-edit__dot` — a 56rpx solid --cy-btn-solid-bg (hex F8F8F8) dot with the dark pen
+    /// (--cy-btn-solid-fg), 4rpx --cy-bg-page border, pulled 44rpx up over the avatar's bottom edge.
     private var editBadge: some View {
         ZStack {
             Circle()
-                .fill(CYDS.Tone.bg)
-                .frame(width: 26, height: 26)
-                .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+                .fill(CYDS.Tone.text)
+                .frame(width: ProfileSettingsMP.rpx(56), height: ProfileSettingsMP.rpx(56))
+                .overlay(Circle().strokeBorder(CYDS.Tone.bg, lineWidth: ProfileSettingsMP.rpx(4)))
             Image(systemName: "pencil")
                 .cyText(.caption, weight: .semibold)
-                .foregroundStyle(CYDS.Tone.text)
+                .foregroundStyle(CYDS.Tone.bg)
         }
         .accessibilityHidden(true)
     }
@@ -1509,11 +1535,10 @@ private struct ProfileRowThumbnail: View {
                 }
             }
             // gerenziliao.wxml:25-30: a 208 rpx (104 pt) avatar with its edit pen centred right under it.
-            .frame(width: 104, height: 104)
+            .frame(width: ProfileSettingsMP.rpx(208), height: ProfileSettingsMP.rpx(208))
             .clipShape(Circle())
-            .overlay(Circle().strokeBorder(CYDS.Tone.warning, lineWidth: 2))
-            .overlay(alignment: .bottom) { editBadge.offset(y: 13) }
-            .padding(.bottom, CYDS.Space.x2)
+            .overlay(alignment: .bottom) { editBadge.offset(y: ProfileSettingsMP.rpx(56) / 2) }
+            .padding(.bottom, ProfileSettingsMP.rpx(56) / 2)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("profile.currentAvatar.saved", tableName: "ProfileCurrentMediaUI"))
             .accessibilityIdentifier("profile.avatar.current")
@@ -1525,13 +1550,15 @@ private struct ProfileRowThumbnail: View {
                     Text(verbatim: shownName)
                 }
             }
-            .cyText(.sectionTitle, weight: .semibold)
+            // .rv-name: --cy-font-title 700, --cy-space-3 under the avatar.
+            .cyText(.sectionTitle, weight: .bold)
             .foregroundStyle(CYDS.Tone.text)
             .multilineTextAlignment(.center)
             .accessibilityIdentifier("profile.avatar.current.name")
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, CYDS.Space.x5)
+        // .rv-head padding-top --cy-space-4.
+        .padding(.top, ProfileSettingsMP.space4)
         .privacySensitive()
         .task(id: load) {
             guard !Task.isCancelled, visibility.matches(load.lifetime), self.key == load.key else { return }

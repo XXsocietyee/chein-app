@@ -770,16 +770,18 @@ extension RoamGoalState {
                             (typeSize.isAccessibilitySize
                                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
                                 : AnyLayout(HStackLayout())) {
+                                // MP .gl-row__t: --cy-type-button 700.
                                 CYChecklistTitle(title: goalCount(row), done: row.state == .achieved)
-                                    .cyText(.cardTitle).monospacedDigit()
+                                    .cyText(.cardTitle, weight: .bold).monospacedDigit()
                                     .accessibilityLabel(goalCountSpoken(row.metric, progress: row.progress, target: row.target))
                                 if !typeSize.isAccessibilitySize { Spacer() }
                                 CYStatusChip(row.state.titleKey, tone: row.state == .achieved ? .success : .neutral)
                             }
                             if let percent = row.knownPercent {
-                                ProgressView(value: Double(percent), total: 100)
+                                ProgressView(value: Double(percent), total: 100).tint(CYDS.Tone.text)
                             }
-                            (Text(verbatim: "\(row.startDate) – \(row.endDateExclusive) · ") + Text(row.metric.titleKey)).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                            // MP .gl-m: --cy-type-label, white .80.
+                            (Text(verbatim: "\(row.startDate) – \(row.endDateExclusive) · ") + Text(row.metric.titleKey)).cyText(.meta).foregroundStyle(ProfileSettingsMP.toolTextSecondary)
                         }.accessibilityElement(children: .combine)
                     }.buttonStyle(.plain).accessibilityIdentifier("roam.goals.row")
                 }
@@ -813,9 +815,10 @@ extension RoamGoalState {
         .contentMargins(.bottom, CYDS.Liquid.buttonHeight + CYDS.Liquid.margin * 2, for: .scrollContent)
         .overlay(alignment: .bottomTrailing) {
             if page.acceptsInput && !creating && tools.allowsWrites {
+                // MP .tu-fab: right 38rpx, bottom 66rpx (+ safe area).
                 RoamGoalsNewButton { startCreating() }
-                    .padding(.trailing, CYDS.Liquid.margin)
-                    .padding(.bottom, CYDS.Liquid.margin)
+                    .padding(.trailing, ProfileSettingsMP.rpx(38))
+                    .padding(.bottom, ProfileSettingsMP.rpx(66))
                     .transition(.scale(scale: 0.92).combined(with: .opacity))
             }
         }
@@ -935,22 +938,28 @@ extension RoamGoalState {
     @ViewBuilder private func detailSection(_ detail: RoamExplorationGoal) -> some View {
         Section {
             (Text(detail.metric.titleKey) + Text(verbatim: " · ") + Text(detail.state.titleKey)).cyText(.meta).foregroundStyle(.secondary)
-            (Text(verbatim: "\(detail.progress ?? 0)").cyText(.dataXL) + Text(verbatim: " / \(detail.target)").cyText(.sheetTitle))
+            // vf 12-11: MP .gl-big (92rpx 900 italic) + .gl-of (--cy-type-sheet-title 700, white .80, upright).
+            (Text(verbatim: "\(detail.progress ?? 0)").cyText(.dataXL, weight: .black).italic()
+                + Text(verbatim: " / \(detail.target)").cyText(.sheetTitle, weight: .bold).foregroundStyle(ProfileSettingsMP.toolTextSecondary))
                 .monospacedDigit()
                 .accessibilityLabel(goalCountSpoken(detail.metric, progress: detail.progress ?? 0, target: detail.target))
                 .accessibilityIdentifier("roam.goals.detail.progress")
-            ProgressView(value: Double(detail.percent), total: 100).accessibilityLabel(Text(detail.metric.titleKey))
+            // MP .tu-bar: white fill (--cy-comp-sheet-player-text).
+            ProgressView(value: Double(detail.percent), total: 100).tint(CYDS.Tone.text).accessibilityLabel(Text(detail.metric.titleKey))
             Text("roam.goals.range \(detail.startDate) \(detail.endDateExclusive)").cyText(.meta).foregroundStyle(.secondary)
             // pp12: MP `gl-acts` (wxml:23) — 收起 and 取消此目标 sit side by side as two small capsules in the card.
             (typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
                 : AnyLayout(HStackLayout(spacing: CYSpacing.sm))) {
-                Button("roam.goals.collapse") { model.closeDetail() }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                // vf 12-11: both are MP `.tu-sbtn` capsules (hex 3A3A3C); 取消此目标 keeps the .gl-cancel hex F87171 ink.
+                Button { model.closeDetail() } label: { Text("roam.goals.collapse").roamToolMPSmallPill() }
+                    .buttonStyle(.cyPressable)
                     .accessibilityIdentifier("roam.goals.collapse")
                 if detail.state.isCancellable && model.canWrite {
-                    Button("roam.goals.cancelThis", role: .destructive) { guard page.acceptsInput, !page.settlementInFlight else { return }; model.prepareCancel() }
-                        .buttonStyle(.cy(.destructive, .l, fullWidth: false))
+                    Button(role: .destructive) { guard page.acceptsInput, !page.settlementInFlight else { return }; model.prepareCancel() } label: {
+                        Text("roam.goals.cancelThis").roamToolMPSmallPill(foreground: ProfileSettingsMP.toolDanger)
+                    }
+                        .buttonStyle(.cyPressable)
                         .accessibilityIdentifier("roam.goals.cancelThis")
                 }
             }
@@ -1013,11 +1022,12 @@ extension RoamGoalState {
 /// pp12: the mini-program's floating 定一个新目标 button (`tu-fab`): a round white "+" with the Liquid press.
 private struct RoamGoalsNewButton: View {
     let action: () -> Void
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = CYDS.Liquid.buttonHeight
+    /// vf 12-11: MP .tu-fab — 108rpx white circle, cy-icon plus 46rpx (light). The MP drop shadow is left out (v3: no card shadows).
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = ProfileSettingsMP.rpx(108)
     var body: some View {
         Button(action: action) {
             Image(systemName: "plus")
-                .cyText(.body, weight: .semibold)
+                .cyText(.sectionTitle, weight: .light)
                 .foregroundStyle(CYDS.Tone.onAccent)
                 .frame(width: side, height: side)
                 .background(CYDS.Tone.accent, in: Circle())
