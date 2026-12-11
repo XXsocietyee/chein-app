@@ -127,6 +127,8 @@ import SwiftUI
         }
         .onChange(of: model.homeAccess?.canReadMarketing) { _, canRead in if canRead == false, selected == .insight { selected = .dashboard } }
         .scrollContentBackground(.hidden)
+        // vf 12-11: MP `.page` canvas = flat `--cy-color-bg-page` (merchant-light), no glow or gradient.
+        .merchantMPPage()
         .cyDomainScreen(.merchant)
         .merchantRootHidesBarTitle()
         .refreshable { await loadSurface() }
@@ -285,8 +287,10 @@ import SwiftUI
         // low-sample note and the source line.
         if let ai = insight.ai, insight.opportunity != nil || insight.problem != nil {
             Section {
+                // ai-insight/index.wxml:187: `.sec-head` 经营解读 above the 机会 / 问题 row.
+                mpSecHead("merchantMarketing.suggestions")
                 if ai["summary"].text != nil {
-                    Text(ai["summary"].text ?? "—").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    Text(ai["summary"].text ?? "—").cyText(.meta).foregroundStyle(MerchantMP.Palette.text2)
                 }
                 if !model.busy, model.service.scope != nil, loadedRecommendationOrigin != nil,
                    loadedRecommendationOrigin == recommendationOrigin, model.insight == insight {
@@ -311,23 +315,29 @@ import SwiftUI
                     .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
                     .listRowBackground(Color.clear)
                     if insight.facts["lowSample"].isTrue {
-                        Text("merchantMarketing.lowSample").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                        Text("merchantMarketing.lowSample").cyText(.caption).foregroundStyle(MerchantMP.Palette.text3)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
                     }
                 }
                 ForEach(Array((ai["audiences"].array ?? []).enumerated()), id: \.offset) { _, audience in
                     VStack(alignment: .leading) { Text(audience["label"].text ?? "—"); if let reason = audience["reason"].text { Text(reason) } }
                 }
                 if let error = insight.aiError, !error.isEmpty { Text(error) }
-            } header: {
-                Text("merchantMarketing.suggestions")
-            } footer: {
-                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                    // MC7-11-9 (ai-insight/index.wxml:205): the source line replaces the 生成时间 row.
+                // `.ai-note` (22 rpx tertiary, on the canvas): MC7-11-9 (ai-insight/index.wxml:205) the source line replaces
+                // the 生成时间 row; the AI disclosure line stays under it.
+                VStack(alignment: .leading, spacing: MerchantMP.rpx(8)) {
                     if let date = insight.generatedAt {
                         Text("merchant.insight.aiSource \(date)").accessibilityIdentifier("merchant.insight.aiSource")
                     }
                     Text("merchantMarketing.suggestionNotice")
                 }
+                .cyText(.caption)
+                .foregroundStyle(MerchantMP.Palette.text3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .listRowInsets(EdgeInsets(top: MerchantMP.rpx(8), leading: 0, bottom: 0, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
         }
         // MC8-11-7: 经营优化 cards the current role can act on.
@@ -344,6 +354,17 @@ import SwiftUI
         // The source page has no store profile block (owner 2026-10-22); the cooperation-settings entry stays
         // reachable here, after the last source section, because it is the only native way into those settings.
         insightProfile(insight)
+    }
+    /// ai-insight `.sec-head` / `.sec-title`: 28 rpx bold text-primary on the canvas, 16 rpx above the block it heads.
+    private func mpSecHead(_ key: LocalizedStringKey) -> some View {
+        Text(key)
+            .cyText(.bodyCompact, weight: .bold)
+            .foregroundStyle(MerchantMP.Palette.text)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .listRowInsets(EdgeInsets(top: MerchantMP.rpx(16), leading: 0, bottom: MerchantMP.rpx(16), trailing: 0))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
     private func recommendationRows(_ rows: [MerchantMarketingValue], kind: MerchantInsightRecommendationRoute.Kind, insight: MerchantMarketingInsight) -> some View {
         let scope = model.service.scope
