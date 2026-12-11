@@ -326,13 +326,12 @@ fileprivate enum OfficialPrivateMP {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(OfficialPrivateMP.surface, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
-    /// MP om-sec: --cy-font-body 800 in --cy-text-title; 32 rpx above (20 rpx below, against the 24 rpx stack gap).
+    /// MP om-sec: --cy-font-body 800 in --cy-text-title (the large-title scroll's group gap stands in for its margin).
     private func sectionHeader(_ title: Text) -> some View {
         title
             .cyText(.body, weight: .heavy)
             .foregroundStyle(CYDS.Tone.text)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, CYDS.Space.x4)
             .accessibilityAddTraits(.isHeader)
     }
     private func publishedEventRow(_ event: OfficialEvent) -> some View {
