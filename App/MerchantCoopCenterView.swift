@@ -175,20 +175,30 @@ func mcc(_ key: String, _ locale: Locale) -> String {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker(selection: $tab) {
-                Text(mcc("merchantCoopCenter.tab.official", locale)).tag(MerchantCoopCenterTab.official)
-                Text(mcc("merchantCoopCenter.tab.plaza", locale)).tag(MerchantCoopCenterTab.plaza)
-            } label: { Text(mcc("merchantCoopCenter.title", locale)) }
-            .cyAdaptiveSegmented().padding(.horizontal, 16).padding(.vertical, 8)
-            .accessibilityIdentifier("merchantCoopCenter.tabs")
+            // vf 12-11 (MP coop-center wxml:11-16 `.cc-tabbar`): the cy-tabs row (官方活动 / 广场) with the bell on its
+            // trailing side, 28 rpx under the title, 24 rpx side padding (wxss:116-121).
+            HStack(spacing: VFM2.rpx(16)) {
+                CYTabs(items: [
+                    CYTabItem(id: MerchantCoopCenterTab.official, title: mcc("merchantCoopCenter.tab.official", locale)),
+                    CYTabItem(id: MerchantCoopCenterTab.plaza, title: mcc("merchantCoopCenter.tab.plaza", locale))
+                ], selection: $tab, variant: .underline)
+                .padding(.horizontal, -CYSpacing.pageHorizontal)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("merchantCoopCenter.tabs")
+                inboxBell
+            }
+            .padding(.top, VFM2.rpx(28)).padding(.horizontal, VFM2.rpx(24))
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
+                    // vf 12-11 (MP wxss:15-21 `.cc-scroll`, 45-49 `.cc-list`): 24 rpx page padding, 24 rpx card gap,
+                    // 48 rpx bottom spacer (`.cc-bottom`).
+                    VStack(alignment: .leading, spacing: VFM2.rpx(24)) {
                         switch tab {
                         case .plaza: plaza
                         case .official: officialList
                         }
-                    }.padding(16)
+                    }
+                    .padding([.top, .horizontal], VFM2.rpx(24)).padding(.bottom, VFM2.rpx(48))
                 }
                 .refreshable { model.loadAll() }
                 .onChange(of: model.focusedRouteID) { _, id in
@@ -199,21 +209,6 @@ func mcc(_ key: String, _ locale: Locale) -> String {
         }
         .navigationTitle(mcc("merchantCoopCenter.title", locale)).navigationBarTitleDisplayMode(.inline)
         .cyDomainScreen(.merchant)
-        .toolbar {
-            if let messagesDestination {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { messagesDestination() } label: { Image(systemName: "bell") }
-                        .accessibilityLabel(mcc("merchantCoopCenter.inbox", locale))
-                        .accessibilityIdentifier("merchantCoopCenter.inbox")
-                }
-            } else if inboxDestination != nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showsInbox = true } label: { Image(systemName: "bell") }
-                        .accessibilityLabel(mcc("merchantCoopCenter.inbox", locale))
-                        .accessibilityIdentifier("merchantCoopCenter.inbox")
-                }
-            }
-        }
         .cySheet(isPresented: $showsInbox) {
             inboxDestination?({ showsInbox = false })
                 .cyDomainSheet(detents: [.half, .full])
@@ -229,6 +224,27 @@ func mcc(_ key: String, _ locale: Locale) -> String {
         .cyToast(message: $refreshToast)
     }
 
+    /// MP `.cc-bell` (wxss:128-137): an 88 rpx square bell (cy-icon 48 rpx) beside the tabs, not in the nav bar.
+    @ViewBuilder private var inboxBell: some View {
+        if let messagesDestination {
+            NavigationLink { messagesDestination() } label: { bellIcon }
+                .buttonStyle(.plain)
+                .accessibilityLabel(mcc("merchantCoopCenter.inbox", locale))
+                .accessibilityIdentifier("merchantCoopCenter.inbox")
+        } else if inboxDestination != nil {
+            Button { showsInbox = true } label: { bellIcon }
+                .buttonStyle(.plain)
+                .accessibilityLabel(mcc("merchantCoopCenter.inbox", locale))
+                .accessibilityIdentifier("merchantCoopCenter.inbox")
+        }
+    }
+
+    private var bellIcon: some View {
+        Image(systemName: "bell").font(.title2).foregroundStyle(CYDS.Tone.text)
+            .frame(width: max(VFM2.rpx(88), CYSpacing.minTouchTarget), height: max(VFM2.rpx(88), CYSpacing.minTouchTarget))
+            .contentShape(Rectangle())
+    }
+
     // MARK: 广场
     @ViewBuilder private var plaza: some View {
         if model.routesLoading && model.routes.isEmpty {
@@ -239,6 +255,7 @@ func mcc(_ key: String, _ locale: Locale) -> String {
         } else {
             if model.routesLoading {
                 Text(mcc("merchantCoopCenter.plaza.refreshing", locale)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    .frame(minHeight: VFM2.rpx(64), alignment: .leading)
                     .accessibilityIdentifier("merchantCoopCenter.plaza.refreshing")
             }
             ForEach(Array(model.routes.enumerated()), id: \.offset) { _, route in
@@ -272,6 +289,7 @@ func mcc(_ key: String, _ locale: Locale) -> String {
         } else {
             if model.eventsLoading {
                 Text(mcc("merchantCoopCenter.official.refreshing", locale)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    .frame(minHeight: VFM2.rpx(64), alignment: .leading)
                     .accessibilityIdentifier("merchantCoopCenter.official.refreshing")
             }
             ForEach(model.events) { event in
@@ -340,15 +358,10 @@ func mcc(_ key: String, _ locale: Locale) -> String {
 
 private struct MerchantCoopCenterSkeleton: View {
     @Environment(\.locale) private var locale
+    /// vf 12-11 (MP `cy-skeleton type="card" count="2"`): the shared card skeleton (cover + two lines, twice).
     var body: some View {
-        VStack(spacing: 12) {
-            ForEach(0..<2, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).fill(.quaternary).frame(height: 148)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(mcc("merchantCoopCenter.loading", locale))
-        .accessibilityIdentifier("merchantCoopCenter.loading")
+        CYSkeleton(variant: .card, labelText: Text(verbatim: mcc("merchantCoopCenter.loading", locale)))
+            .accessibilityIdentifier("merchantCoopCenter.loading")
     }
 }
 
@@ -377,83 +390,106 @@ struct MerchantCoopCenterRouteCard: View {
     /// MP 2026-10-22 card: a big cover with the type / seat chips on top and the title, open slots, "city · dates ·
     /// terms", the stop / deadline facts and 看详情 laid on its progressive blur. No cover: the same text on a dark backing
     /// that hugs the text (MP M-17 `cc-route-cover--bare`).
+    /// vf 12-11 (MP coop-center wxss:140-283): 40 rpx radius, 520 rpx cover (bare: hugs the text, 96 rpx top room for
+    /// the chips), chips 24 rpx in from the top corners, text block 36 rpx left / 32 rpx right / 32 rpx bottom with 8 rpx
+    /// gaps, the MP shade gradient (not a blur), and the black 80 rpx 看详情 capsule.
     private var card: some View {
-        let shape = RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: VFM2.rpx(40), style: .continuous)
         let hasCover = QuestifyCardArtwork.safeURL(route.cover) != nil
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                if let mode = modeText {
-                    Text(mode).cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text)
-                        .padding(.horizontal, CYDS.Space.x3).padding(.vertical, CYDS.Space.x1)
-                        .cyGlass(in: Capsule())
+        return VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
+            Text(route.title).cyText(.sheetTitle, weight: .heavy).foregroundStyle(CYDS.Tone.onMedia)
+                .lineLimit(1).truncationMode(.tail)
+            if let slots = slotText {
+                Text(verbatim: slots).cyText(.meta, weight: .medium).foregroundStyle(VFM2.onPhotoDim)
+            }
+            if let line = dateLine {
+                Text(verbatim: line).cyText(.meta, weight: .medium).foregroundStyle(VFM2.onPhotoDim)
+            }
+            HStack(alignment: .center, spacing: VFM2.rpx(24)) {
+                HStack(alignment: .center, spacing: VFM2.rpx(20)) {
+                    if let stations = stationText {
+                        fact(stations, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    }
+                    if stationText != nil, deadlineText != nil {
+                        Rectangle().fill(CYDS.Tone.onMedia.opacity(0.3)).frame(width: 1, height: VFM2.rpx(32))
+                            .accessibilityHidden(true)
+                    }
+                    if let deadline = deadlineText {
+                        fact(deadline, systemImage: "clock")
+                            .accessibilityIdentifier("merchantCoopCenter.route.deadline." + route.id)
+                    }
                 }
-                Spacer(minLength: CYDS.Space.x2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if route.topicID != nil {
+                    Text(mcc("merchantCoopCenter.detail", locale))
+                        .cyText(.bodyCompact, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.onMedia)
+                        .padding(.horizontal, VFM2.rpx(40))
+                        .frame(minHeight: VFM2.rpx(80))
+                        .background(VFM2.photoInk, in: Capsule())
+                        .fixedSize()
+                        .accessibilityHidden(true)
+                        .accessibilityIdentifier("merchantCoopCenter.route.detail." + route.id)
+                }
+            }
+            .padding(.top, VFM2.rpx(20) - VFM2.rpx(8))
+        }
+        .padding(.top, VFM2.rpx(96))
+        .padding(.leading, VFM2.rpx(36)).padding(.trailing, VFM2.rpx(32)).padding(.bottom, VFM2.rpx(32))
+        .frame(maxWidth: .infinity, minHeight: hasCover ? VFM2.rpx(520) : nil, alignment: .bottomLeading)
+        .overlay(alignment: .top) {
+            HStack(alignment: .center, spacing: VFM2.rpx(16)) {
+                if let mode = modeText { photoChip(mode, tint: VFM2.photoInk) }
+                Spacer(minLength: 0)
                 if let seat = seatText {
-                    CYStatusChip(verbatim: seat.text, tone: seat.tight ? .warning : .success).singleLine()
-                        .padding(.horizontal, CYDS.Space.x3).padding(.vertical, CYDS.Space.x1)
-                        .cyGlass(in: Capsule())
+                    photoChip(seat.text, tint: seat.tight ? VFM2.seatTight : VFM2.photoInk)
                         .accessibilityIdentifier("merchantCoopCenter.route.seat." + route.id)
                 }
             }
-            Spacer(minLength: hasCover ? 112 : CYDS.Space.x6)
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text(route.title).cyText(.sectionTitle).foregroundStyle(CYDS.Tone.onMedia)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let slots = slotText {
-                    Text(verbatim: slots).cyText(.meta).foregroundStyle(CYDS.Tone.onMedia2)
-                }
-                if let line = dateLine {
-                    Text(verbatim: line).cyText(.meta).foregroundStyle(CYDS.Tone.onMedia2)
-                }
-                HStack(alignment: .center, spacing: CYDS.Space.x3) {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                        if let stations = stationText {
-                            Label(stations, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                                .cyText(.label, weight: .semibold).foregroundStyle(CYDS.Tone.onMedia)
-                        }
-                        if let deadline = deadlineText {
-                            Label(deadline, systemImage: "clock")
-                                .cyText(.label, weight: .semibold).foregroundStyle(CYDS.Tone.onMedia)
-                                .accessibilityIdentifier("merchantCoopCenter.route.deadline." + route.id)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    if route.topicID != nil {
-                        Text(mcc("merchantCoopCenter.detail", locale))
-                            .cyText(.label, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.onAccent)
-                            .padding(.horizontal, CYSpacing.md).padding(.vertical, CYSpacing.xs)
-                            .background(CYDS.Tone.accent, in: Capsule())
-                            .accessibilityHidden(true)
-                            .accessibilityIdentifier("merchantCoopCenter.route.detail." + route.id)
-                    }
-                }
-                .padding(.top, CYDS.Space.x2)
-            }
+            .padding(VFM2.rpx(24))
         }
-        .padding(CYDS.Space.x4)
-        .frame(maxWidth: .infinity, minHeight: hasCover ? 260 : nil, alignment: .leading)
         .background { cover }
         .clipShape(shape)
-        .overlay { if focused { shape.stroke(Color.accentColor, lineWidth: 2) } }
+        .overlay { if focused { shape.stroke(CYDS.Tone.accent, lineWidth: 1) } }
         .contentShape(shape)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("merchantCoopCenter.route." + route.id + (focused ? ".focused" : ""))
     }
+    /// MP `.cc-mode` / `.cc-seat`: a 92 % white capsule, caption 700, 44 rpx line, 18 rpx side padding.
+    private func photoChip(_ text: String, tint: Color) -> some View {
+        Text(verbatim: text).cyText(.caption, weight: .bold).foregroundStyle(tint).lineLimit(1)
+            .padding(.horizontal, VFM2.rpx(18)).frame(minHeight: VFM2.rpx(44))
+            .background(Color.white.opacity(0.92), in: Capsule())
+    }
+    /// MP `.cc-fact`: a 30 rpx icon and body 700 white text, 10 rpx apart.
+    private func fact(_ text: String, systemImage: String) -> some View {
+        HStack(spacing: VFM2.rpx(10)) {
+            Image(systemName: systemImage).font(.footnote.weight(.semibold)).accessibilityHidden(true)
+            Text(verbatim: text).cyText(.bodyCompact, weight: .bold).lineLimit(1)
+        }
+        .foregroundStyle(CYDS.Tone.onMedia)
+        .accessibilityElement(children: .combine)
+    }
+    /// MP `.cc-route-cover`: the photo under the `.cc-route-shade` gradient; no photo (or a failed one) shows the dark
+    /// per-mode gradient (城市定向 blue-green, 自由探索 warm) with no shade.
     @ViewBuilder private var cover: some View {
         if let url = QuestifyCardArtwork.safeURL(route.cover) {
-            let photo = CYAsyncImage(url: url) { phase in
-                if let image = phase.image { image.resizable().scaledToFill() } else { CYDS.Tone.mediaScrim }
-            }
             ZStack {
-                CYDS.Tone.mediaScrim
-                photo
-                CYProgressiveCardBlur(start: 0.30, scrimOpacity: 0.78, darkScrim: true) { photo }
+                bareBacking
+                CYAsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                            .overlay { VFM2.routeShade }
+                    } else { bareBacking }
+                }
             }
             .accessibilityHidden(true)
         } else {
-            CYDS.Tone.mediaScrim.accessibilityHidden(true)
+            bareBacking.accessibilityHidden(true)
         }
+    }
+    private var bareBacking: LinearGradient {
+        route.mode == .freeExploration ? VFM2.freeBacking : VFM2.orientBacking
     }
     private var modeText: String? {
         switch route.mode {
@@ -518,35 +554,68 @@ struct MerchantCoopCenterRouteCard: View {
 }
 
 /// Official recruitment card with the source copy (全城 fallback, 信息不全 gap marker, 查看活动).
+/// vf 12-11 (MP coop-center wxss:51-100 `.cc-card`): white card, 32 rpx radius, 24 rpx padding, 12 rpx gaps; caption
+/// tertiary city eyebrow, card-title 700 title, body secondary copy, warning gap line (label 700 + reason on one
+/// baseline), label-size 查看活动 with a 28 rpx arrow 16 rpx after it.
 struct MerchantCoopCenterEventCard: View {
     let event: OfficialEvent
     @Environment(\.locale) private var locale
     var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.s1_5) {
-            Text(cityText).cyText(.meta, weight: .semibold).foregroundStyle(CYColor.textSecondary)
-            Text(event.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: VFM2.rpx(12)) {
+            Text(cityText).cyText(.caption).foregroundStyle(CYColor.textTertiary)
+            Text(event.title).cyText(.cardTitle, weight: .bold).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true)
             if let subtitle = event.subtitle, !subtitle.isEmpty {
-                Text(subtitle).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                Text(subtitle).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if event.recruitmentBlocked == true {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label(mcc("merchantCoopCenter.official.gap", locale), systemImage: "exclamationmark.triangle").cyText(.meta, weight: .semibold)
+                HStack(alignment: .firstTextBaseline, spacing: VFM2.rpx(8)) {
+                    Text(mcc("merchantCoopCenter.official.gap", locale)).cyText(.meta, weight: .bold)
                     Text(event.recruitmentWarningReason ?? mcc("merchantCoopCenter.official.gapFallback", locale)).cyText(.meta)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(CYColor.warningText).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(CYColor.warningText)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("merchantCoopCenter.event.gap." + String(event.id))
             }
-            HStack(spacing: CYSpacing.xs) {
+            HStack(spacing: VFM2.rpx(16)) {
                 Text(mcc("merchantCoopCenter.official.open", locale))
-                Image(systemName: "chevron.forward").accessibilityHidden(true)
-            }.cyText(.meta, weight: .semibold).foregroundStyle(CYColor.textPrimary)
+                Image(systemName: "arrow.right").accessibilityHidden(true)
+            }.cyText(.meta).foregroundStyle(CYColor.textPrimary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cyDomainCard()
+        .frame(maxWidth: .infinity, minHeight: VFM2.rpx(88), alignment: .leading)
+        .cyDomainCard(radius: VFM2.rpx(32), padding: VFM2.rpx(24))
     }
     private var cityText: String {
         if let city = event.city, !city.isEmpty { return city }
         return mcc("merchantCoopCenter.official.cityAll", locale)
     }
+}
+
+/// vf 12-11: mini-program page literals for the coop-center (pages/merchant/coop-center/index.wxss) that no CYDS
+/// token covers. rpx → pt on the 390 pt design width (rpx × 390 / 750).
+private enum VFM2 {
+    static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 }
+    /// `.cc-route-date` rgba(255,255,255,.72).
+    static let onPhotoDim = Color.white.opacity(0.72)
+    /// The near-black ink of the photo chips and the 看详情 capsule (MP 141414).
+    static let photoInk = Color(red: 20 / 255, green: 20 / 255, blue: 20 / 255)
+    /// `.cc-seat--tight` (MP B5621C).
+    static let seatTight = Color(red: 181 / 255, green: 98 / 255, blue: 28 / 255)
+    /// `.cc-route-cover` no-photo backing, 135deg (MP 2F4A58 → 16222A).
+    static var orientBacking: LinearGradient { LinearGradient(colors: [Color(red: 47 / 255, green: 74 / 255, blue: 88 / 255),
+                                                       Color(red: 22 / 255, green: 34 / 255, blue: 42 / 255)],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing) }
+    /// `.cc-route-cover--free` (MP 6B4A33 → 2A1E17).
+    static var freeBacking: LinearGradient { LinearGradient(colors: [Color(red: 107 / 255, green: 74 / 255, blue: 51 / 255),
+                                                     Color(red: 42 / 255, green: 30 / 255, blue: 23 / 255)],
+                                            startPoint: .topLeading, endPoint: .bottomTrailing) }
+    /// `.cc-route-shade`: a light top veil, clear middle, the lower half pressed to dark grey.
+    static var routeShade: LinearGradient { LinearGradient(stops: [
+        .init(color: Color.black.opacity(0.12), location: 0),
+        .init(color: Color.black.opacity(0), location: 0.22),
+        .init(color: Color.black.opacity(0), location: 0.38),
+        .init(color: Color(white: 48 / 255).opacity(0.5), location: 0.62),
+        .init(color: Color(white: 58 / 255).opacity(0.82), location: 1)
+    ], startPoint: .top, endPoint: .bottom) }
 }

@@ -139,13 +139,25 @@ struct MerchantDecorPublicHomeRow: View {
     var body: some View {
         if access.identity.active, let preview,
            let owner = (access.identity.ownerMemberID ?? access.identity.principalMemberID).flatMap(PublicMerchantOwnerID.init) {
-            Section {
-                NavigationLink { preview(owner) } label: {
-                    Label("merchantCoop.decor.previewPublicHome", systemImage: "eye")
+            // vf-merchant2 12-11: MP `dc-public` — right-aligned 看公开主页 + chevron-right (24rpx) inside the status row.
+            NavigationLink { preview(owner) } label: {
+                HStack(spacing: 2) {
+                    Text("merchantCoop.decor.previewPublicHome")
+                    Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true)
                 }
-                .accessibilityIdentifier("merchant.operations.entry.publicHome")
+                .font(.caption)
+                .foregroundStyle(CYColor.textPrimary)
+                .frame(minHeight: CYSpacing.minTouchTarget)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(CYListRowButtonStyle())
+            .accessibilityIdentifier("merchant.operations.entry.publicHome")
         }
+    }
+    /// Whether `body` draws the link (so the hub can skip an empty status row).
+    static func isVisible(access: MerchantOperationsAccess, preview: (@MainActor (PublicMerchantOwnerID) -> AnyView)?) -> Bool {
+        access.identity.active && preview != nil
+            && (access.identity.ownerMemberID ?? access.identity.principalMemberID).flatMap(PublicMerchantOwnerID.init) != nil
     }
 }
 
@@ -158,7 +170,7 @@ struct MerchantDecorGalleryCount: View {
     @State private var count: Int?
     var body: some View {
         Group {
-            if let count { Text("merchantCoop.decor.galleryCount \(count)").foregroundStyle(CYColor.textSecondary).monospacedDigit() }
+            if let count { Text("merchantCoop.decor.galleryCount \(count)").foregroundStyle(CYColor.textTertiary).monospacedDigit() }
         }
         .task(id: reader.scope) {
             let scope = reader.scope
@@ -275,10 +287,11 @@ struct MerchantDecorGalleryCount: View {
 struct MerchantContactOperationsRow: View {
     @State private var showsSupport = false
     var body: some View {
+        // vf-merchant2 12-11: a decor cy-cell (13pt title, chevron) like the MP 升级权益 row it stands in for.
         Button { showsSupport = true } label: {
-            Label("merchantCoop.decor.contactOps", systemImage: "bubble.left.and.bubble.right")
-                .frame(minHeight: CYSpacing.minTouchTarget)
+            VFM2BDecorCell(title: "merchantCoop.decor.contactOps")
         }
+        .buttonStyle(CYListRowButtonStyle())
         .accessibilityIdentifier("merchant.operations.contactOps")
         .cySheet(isPresented: $showsSupport) {
             WithdrawalSupportContactView()

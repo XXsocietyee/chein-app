@@ -3,7 +3,10 @@ import SwiftUI
 /// Copy lives in its own table; Core returns catalog keys or already-safe server text.
 enum MerchantGameNodeCopy {
     static let table = "MerchantGameNode"
-    static func text(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: table) }
+    /// vf 12-11: `vfm2.*` keys (lane vf-merchant2) live in the main catalog.
+    static func text(_ key: String) -> Text {
+        key.hasPrefix("vfm2.") ? Text(LocalizedStringKey(key)) : Text(LocalizedStringKey(key), tableName: table)
+    }
     static func string(_ key: String) -> String { String(localized: String.LocalizationValue(key), table: table) }
     static func text(_ message: MerchantGameNodeMessage) -> Text {
         switch message { case .key(let key): return text(key); case .server(let value): return Text(verbatim: value) }
@@ -125,9 +128,11 @@ enum MerchantGameNodeCopy {
             MerchantGameNodeCopy.text(command.action == .pause ? "merchantGameNode.pause.noFallbackCancel" : "merchantGameNode.cancel")
         }
     }
+    /// vf 12-11 (MP game-node wxss:21-23 `.gn-content`, 49-50 `.gn-card`): 16 rpx top / 32 rpx side / 96 rpx bottom
+    /// padding, 24 rpx between cards, on the merchant page grey (no system grouped background).
     private var page: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: VFM2.rpx(24)) {
                 if c.writeState == .unknown { unknownBanner }
                 switch c.viewState {
                 // pp5: MP game-node/index.wxml:20 `cy-skeleton type="card" count="3"`.
@@ -145,9 +150,9 @@ enum MerchantGameNodeCopy {
                         .accessibilityIdentifier("gameNode.networkError")
                 case .ready: if let station = c.station { ready(station) }
                 }
-            }.padding()
+            }
+            .padding(.top, VFM2.rpx(16)).padding(.horizontal, VFM2.rpx(32)).padding(.bottom, VFM2.rpx(96))
         }
-        .background(Color(.systemGroupedBackground))
         .navigationTitle(MerchantGameNodeCopy.string("merchantGameNode.title")).navigationBarTitleDisplayMode(.inline)
         .task { await c.start() }
         .refreshable { if c.writeState == .idle { await c.load() } }
@@ -177,11 +182,15 @@ enum MerchantGameNodeCopy {
     }
 
     // MARK: States
+    /// vf 12-11 (MP wxss:96-108 `.gn-unknown`): warning-soft panel, 24 rpx radius and padding; label 600 warning title,
+    /// caption body-colour message, then the two secondary actions side by side.
     private var unknownBanner: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            MerchantGameNodeCopy.text("merchantGameNode.unknown.title").cyText(.bodyMedium).foregroundStyle(CYColor.warningText)
-            if let message = c.writeMessage { MerchantGameNodeCopy.text(message).cyText(.bodyCompact) }
-            HStack {
+        VStack(alignment: .leading, spacing: VFM2.rpx(24)) {
+            VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
+                MerchantGameNodeCopy.text("merchantGameNode.unknown.title").cyText(.meta, weight: .semibold).foregroundStyle(CYColor.warningText)
+                if let message = c.writeMessage { MerchantGameNodeCopy.text(message).cyText(.caption).foregroundStyle(CYColor.textSecondary) }
+            }
+            adaptiveRow(spacing: VFM2.rpx(16)).callAsFunction {
                 Button { Task { await c.confirmUnknownWrite() } } label: { MerchantGameNodeCopy.text("merchantGameNode.unknown.confirm") }
                     .buttonStyle(.cy(.secondary, .l)).accessibilityIdentifier("gameNode.unknown.confirm")
                 if c.canRetryUnknownWrite {
@@ -190,8 +199,8 @@ enum MerchantGameNodeCopy {
                 }
             }
         }
-        .padding().frame(maxWidth: .infinity, alignment: .leading)
-        .background(CYColor.warningText.opacity(0.12), in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+        .padding(VFM2.rpx(24)).frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYColor.warningSoft, in: RoundedRectangle(cornerRadius: VFM2.rpx(24), style: .continuous))
         .accessibilityElement(children: .contain).accessibilityIdentifier("gameNode.unknown")
     }
     private func stateView(icon: String, title: String, message: MerchantGameNodeMessage, retry: Bool) -> some View {
@@ -224,16 +233,33 @@ enum MerchantGameNodeCopy {
     // MARK: Ready layout
     @ViewBuilder private func ready(_ station: MerchantGameNodeStation) -> some View {
         if let projection = c.projection, projection.stations.count > 1 {
-            Picker(selection: Binding(get: { c.stationIndex }, set: { c.selectStation($0) })) {
-                ForEach(Array(projection.stations.enumerated()), id: \.offset) { index, item in
-                    Text(verbatim: item.nodeName.isEmpty ? MerchantGameNodeCopy.string("merchantGameNode.hero.untitled") : item.nodeName).tag(index)
+            // vf 12-11 (MP wxss:25-37 `.gn-station-picker`): a white 64 rpx row, 24 rpx radius and side padding, the
+            // station name on the left and 切换 › (secondary) on the right; it opens the station list.
+            Menu {
+                Picker(selection: Binding(get: { c.stationIndex }, set: { c.selectStation($0) })) {
+                    ForEach(Array(projection.stations.enumerated()), id: \.offset) { index, item in
+                        Text(verbatim: item.nodeName.isEmpty ? MerchantGameNodeCopy.string("merchantGameNode.hero.untitled") : item.nodeName).tag(index)
+                    }
+                } label: { MerchantGameNodeCopy.text("merchantGameNode.switchStation") }
+            } label: {
+                HStack(spacing: VFM2.rpx(16)) {
+                    Text(verbatim: station.nodeName).cyText(.meta).foregroundStyle(CYColor.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: VFM2.rpx(8)) {
+                        MerchantGameNodeCopy.text("merchantGameNode.switchStation")
+                        Image(systemName: "arrow.right").accessibilityHidden(true)
+                    }.cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 }
-            } label: { MerchantGameNodeCopy.text("merchantGameNode.switchStation") }
-                .pickerStyle(.menu).disabled(c.writeState != .idle).accessibilityIdentifier("gameNode.stationPicker")
+                .padding(.horizontal, VFM2.rpx(24)).frame(minHeight: max(VFM2.rpx(64), CYSpacing.minTouchTarget))
+                .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: VFM2.rpx(24), style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(c.writeState != .idle).accessibilityIdentifier("gameNode.stationPicker")
         }
         hero(station)
         if c.writeState != .unknown, let message = c.writeMessage {
-            MerchantGameNodeCopy.text(message).cyText(.bodyCompact).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("gameNode.inlineError")
+            MerchantGameNodeCopy.text(message).cyText(.caption).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("gameNode.inlineError")
         }
         if !c.permitsWrites {
             MerchantGameNodeCopy.text("merchantGameNode.writesDisabledNotice").cyText(.bodyCompact).foregroundStyle(.secondary)
@@ -254,15 +280,19 @@ enum MerchantGameNodeCopy {
         receiptsCard
         recapCard(station)
     }
+    /// vf 12-11 (MP wxss:41-50 `.gn-card`, 117-118 `.gn-section-head`): white card, 32 rpx radius and padding; the
+    /// section title is body 600 with 24 rpx under it; blocks inside sit 16 rpx apart (`.gn-verify-actions`).
     private func card<Content: View>(_ title: String, _ subtitle: String, id: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: VFM2.rpx(16)) {
             // pp5: MP section heads carry the title only (game-node/index.wxml `gn-section-head`); `subtitle` is kept
             // in the signature for call-site stability and not drawn.
-            MerchantGameNodeCopy.text(title).cyText(.cardTitle).accessibilityAddTraits(.isHeader)
+            MerchantGameNodeCopy.text(title).cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYColor.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, VFM2.rpx(8))
             content()
         }
-        .padding().frame(maxWidth: .infinity, alignment: .leading)
-        .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cyDomainCard(radius: VFM2.rpx(32), padding: VFM2.rpx(32))
         .accessibilityElement(children: .contain).accessibilityIdentifier(id)
     }
     private func toneColor(_ tone: MerchantGameNodeSummary.Tone) -> Color {
@@ -274,33 +304,58 @@ enum MerchantGameNodeCopy {
             ? MerchantGameNodeCopy.format("merchantGameNode.summary.playablePending", Int64(c.summary.pendingVerificationCount))
             : MerchantGameNodeCopy.string(key)
     }
+    /// vf 12-11 (MP wxss:41-92 `.gn-hero`): 32 rpx padding; section-title 700 name with the caption status pill (tone
+    /// text on its soft fill, 8/16 rpx padding); body summary in the body grey 24 rpx under it; the three facts 32 rpx
+    /// lower over a hairline, left-aligned, split by hairlines, value body 600 over a caption label.
     private func hero(_ station: MerchantGameNodeStation) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: VFM2.rpx(24)) {
                 // pp5: MP hero head is the station name and the status pill only (index.wxml:40-45).
-                VStack(alignment: .leading, spacing: 4) {
-                    if station.nodeName.isEmpty { MerchantGameNodeCopy.text("merchantGameNode.hero.untitled").cyText(.sheetTitle) }
-                    else { Text(verbatim: station.nodeName).cyText(.sheetTitle) }
+                Group {
+                    if station.nodeName.isEmpty { MerchantGameNodeCopy.text("merchantGameNode.hero.untitled") }
+                    else { Text(verbatim: station.nodeName) }
                 }
-                Spacer()
-                MerchantGameNodeCopy.text(station.statusTextKey).cyText(.meta, weight: .semibold)
-                    .padding(.horizontal, CYSpacing.sm).padding(.vertical, CYSpacing.xs)
-                    .foregroundStyle(toneColor(c.summary.tone)).background(toneColor(c.summary.tone).opacity(0.14), in: Capsule())
+                .cyText(.sectionTitle, weight: .bold).foregroundStyle(CYColor.textPrimary)
+                .padding(.top, VFM2.rpx(8))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                MerchantGameNodeCopy.text(station.statusTextKey).cyText(.caption)
+                    .padding(.horizontal, VFM2.rpx(16)).padding(.vertical, VFM2.rpx(8))
+                    .foregroundStyle(toneColor(c.summary.tone)).background(toneFill(c.summary.tone), in: Capsule())
+                    .fixedSize()
                     .accessibilityIdentifier("gameNode.status")
             }
-            Text(verbatim: summaryText).font(.subheadline).accessibilityIdentifier("gameNode.summary")
-            adaptiveRow().callAsFunction {
-                fact(Text(verbatim: station.capacity.map(String.init) ?? "—"), "merchantGameNode.fact.capacity")
-                fact(Text(verbatim: String(station.pendingVerificationCount)), "merchantGameNode.fact.pending")
-                fact(MerchantGameNodeCopy.text(station.playable ? "merchantGameNode.fact.playable" : "merchantGameNode.fact.notPlayable"), "merchantGameNode.fact.playerState")
+            Text(verbatim: summaryText).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                .padding(.top, VFM2.rpx(24)).accessibilityIdentifier("gameNode.summary")
+            adaptiveRow(spacing: 0).callAsFunction {
+                fact(Text(verbatim: station.capacity.map(String.init) ?? "—"), "merchantGameNode.fact.capacity", first: true)
+                fact(Text(verbatim: String(station.pendingVerificationCount)), "merchantGameNode.fact.pending", first: false)
+                fact(MerchantGameNodeCopy.text(station.playable ? "merchantGameNode.fact.playable"
+                                                : (station.status == "READY" ? "vfm2.gameNode.fact.awaiting" : "merchantGameNode.fact.notPlayable")),
+                     "merchantGameNode.fact.playerState", first: false)
             }
+            .padding(.top, VFM2.rpx(24))
+            .overlay(alignment: .top) { Divider() }
+            .padding(.top, VFM2.rpx(32))
         }
-        .padding(CYSpacing.lg).background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cyDomainCard(radius: VFM2.rpx(32), padding: VFM2.rpx(32))
         .accessibilityElement(children: .contain).accessibilityIdentifier("gameNode.hero")
     }
-    private func fact(_ value: Text, _ label: String) -> some View {
-        VStack(spacing: CYSpacing.xxs) { value.cyText(.numericBody).monospacedDigit(); MerchantGameNodeCopy.text(label).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-            .frame(maxWidth: .infinity)
+    private func toneFill(_ tone: MerchantGameNodeSummary.Tone) -> Color {
+        switch tone { case .ready: return CYColor.successSoft; case .paused: return CYColor.warningSoft; case .pending: return CYColor.infoSoft; case .muted: return CYColor.bgSurfaceSubtle; case .error: return CYColor.dangerSoft }
+    }
+    private func fact(_ value: Text, _ label: String, first: Bool) -> some View {
+        VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
+            value.cyText(.bodyCompact, weight: .semibold).monospacedDigit().foregroundStyle(CYColor.textPrimary)
+            MerchantGameNodeCopy.text(label).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+        }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, first || dynamicTypeSize.isAccessibilitySize ? 0 : VFM2.rpx(24))
+            .overlay(alignment: .leading) {
+                if !first && !dynamicTypeSize.isAccessibilitySize {
+                    Rectangle().fill(CYColor.borderSubtle).frame(width: 0.5).accessibilityHidden(true)
+                }
+            }
             // One stop per fact, label first: "Capacity, 12".
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(MerchantGameNodeCopy.text(label))
@@ -315,20 +370,34 @@ enum MerchantGameNodeCopy {
     private func runbook(_ station: MerchantGameNodeStation) -> some View {
         card("merchantGameNode.runbook.title", "merchantGameNode.runbook.sub", id: "gameNode.runbook") {
             if let task = station.playerTask {
-                row("merchantGameNode.runbook.yours", station.merchantInstruction, fallback: "merchantGameNode.runbook.yoursDefault")
-                row("merchantGameNode.runbook.players", task.prompt, fallback: "merchantGameNode.runbook.yoursDefault")
-                row("merchantGameNode.runbook.guard", station.hiddenInfoReminder, fallback: "merchantGameNode.runbook.guardDefault")
-                MerchantGameNodeCopy.text("merchantGameNode.runbook.why").cyText(.bodyCompact).foregroundStyle(.secondary)
+                // vf 12-11 (MP wxss:120-135, 214-223): hairline-topped rows (24 rpx vertical padding, caption grey
+                // label, label-size copy at 1.6, the guard copy in warning), then the caption tertiary closing line.
+                VStack(alignment: .leading, spacing: 0) {
+                    row("merchantGameNode.runbook.yours", station.merchantInstruction, fallback: "merchantGameNode.runbook.yoursDefault")
+                    row("merchantGameNode.runbook.players", task.prompt, fallback: "merchantGameNode.runbook.yoursDefault")
+                    row("merchantGameNode.runbook.guard", station.hiddenInfoReminder, fallback: "merchantGameNode.runbook.guardDefault", guarded: true)
+                    MerchantGameNodeCopy.text("merchantGameNode.runbook.why").cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, VFM2.rpx(24))
+                        .overlay(alignment: .top) { Divider() }
+                        .padding(.top, VFM2.rpx(24))
+                }
             } else {
-                MerchantGameNodeCopy.text("merchantGameNode.runbook.missing").cyText(.bodyCompact).foregroundStyle(.secondary)
+                MerchantGameNodeCopy.text("merchantGameNode.runbook.missing").cyText(.caption).foregroundStyle(CYColor.textSecondary)
             }
         }
     }
-    private func row(_ label: String, _ value: String, fallback: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            MerchantGameNodeCopy.text(label).cyText(.meta, weight: .semibold).foregroundStyle(.secondary)
-            if value.isEmpty { MerchantGameNodeCopy.text(fallback) } else { Text(verbatim: value) }
+    private func row(_ label: String, _ value: String, fallback: String, guarded: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
+            MerchantGameNodeCopy.text(label).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+            Group { if value.isEmpty { MerchantGameNodeCopy.text(fallback) } else { Text(verbatim: value) } }
+                .cyText(.meta).foregroundStyle(guarded ? CYColor.warningText : CYColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, VFM2.rpx(24))
+        .overlay(alignment: .top) { Divider() }
     }
     private func invitation(_ station: MerchantGameNodeStation) -> some View {
         card("merchantGameNode.invite.title", "merchantGameNode.invite.sub", id: "gameNode.invitation") {
@@ -346,18 +415,39 @@ enum MerchantGameNodeCopy {
     }
     private func readyCard(_ station: MerchantGameNodeStation) -> some View {
         card("merchantGameNode.ready.title", "merchantGameNode.ready.sub", id: "gameNode.readyCard") {
-            ForEach(Array(c.readyDraft.checklist.enumerated()), id: \.element.code) { index, item in
-                Button { c.toggleChecklist(index) } label: {
-                    Label { Text(verbatim: item.label) } icon: { Image(systemName: item.checked ? "checkmark.square.fill" : "square") }
-                }.buttonStyle(.plain).disabled(c.writeState != .idle)
-                    .accessibilityAddTraits(item.checked ? .isSelected : []).accessibilityIdentifier("gameNode.check." + item.code)
+            // vf 12-11 (MP wxss:137-161 `.gn-check-row`): hairline-topped 64 rpx rows, a 36 rpx box (16 rpx radius,
+            // strong border; checked = selection fill with an inverse check), label-size body-grey text 16 rpx after it.
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(c.readyDraft.checklist.enumerated()), id: \.element.code) { index, item in
+                    Button { c.toggleChecklist(index) } label: {
+                        HStack(spacing: VFM2.rpx(16)) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: VFM2.rpx(16), style: .continuous)
+                                    .fill(item.checked ? CYColor.selection : Color.clear)
+                                RoundedRectangle(cornerRadius: VFM2.rpx(16), style: .continuous)
+                                    .strokeBorder(item.checked ? CYColor.selection : CYColor.borderStrong, lineWidth: 1)
+                                if item.checked {
+                                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(CYColor.textInverse)
+                                }
+                            }
+                            .frame(width: VFM2.rpx(36), height: VFM2.rpx(36))
+                            .accessibilityHidden(true)
+                            Text(verbatim: item.label).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(minHeight: max(VFM2.rpx(64), CYSpacing.minTouchTarget))
+                        .overlay(alignment: .top) { Divider() }
+                        .contentShape(Rectangle())
+                    }.buttonStyle(.plain).disabled(c.writeState != .idle)
+                        .accessibilityAddTraits(item.checked ? .isSelected : []).accessibilityIdentifier("gameNode.check." + item.code)
+                }
             }
             readyIssue(.checklist)
             labeled("merchantGameNode.ready.capacity", required: true) {
                 TextField(MerchantGameNodeCopy.string("merchantGameNode.ready.capacityPlaceholder"), text: Binding(
                     get: { c.readyDraft.capacity },
                     set: { c.readyDraft.capacity = String($0.filter(\.isASCII).filter(\.isNumber).prefix(4)) }))
-                    .keyboardType(.numberPad).textFieldStyle(.roundedBorder).accessibilityIdentifier("gameNode.ready.capacity")
+                    .keyboardType(.numberPad).modifier(MerchantGameNodeFieldBox()).accessibilityIdentifier("gameNode.ready.capacity")
                 readyIssue(.capacity)
             }
             labeled("merchantGameNode.ready.date", required: true) {
@@ -368,16 +458,20 @@ enum MerchantGameNodeCopy {
             }
             labeled("merchantGameNode.ready.window", required: true) {
                 Button { showsServiceTime = true } label: {
-                    if !c.readyDraft.serviceStartTime.isEmpty && !c.readyDraft.serviceEndTime.isEmpty {
-                        Text(verbatim: MerchantGameNodeCopy.format("merchantGameNode.ready.windowValue", c.readyDraft.serviceStartTime, c.readyDraft.serviceEndTime))
-                    } else { MerchantGameNodeCopy.text("merchantGameNode.ready.windowPlaceholder") }
-                }.disabled(c.writeState != .idle).accessibilityIdentifier("gameNode.ready.window")
+                    Group {
+                        if !c.readyDraft.serviceStartTime.isEmpty && !c.readyDraft.serviceEndTime.isEmpty {
+                            Text(verbatim: MerchantGameNodeCopy.format("merchantGameNode.ready.windowValue", c.readyDraft.serviceStartTime, c.readyDraft.serviceEndTime))
+                        } else { MerchantGameNodeCopy.text("merchantGameNode.ready.windowPlaceholder") }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .modifier(MerchantGameNodeFieldBox())
+                }.buttonStyle(.plain).disabled(c.writeState != .idle).accessibilityIdentifier("gameNode.ready.window")
                 readyIssue(.timeWindow)
             }
             labeled("merchantGameNode.ready.note", required: false) {
                 TextField(MerchantGameNodeCopy.string("merchantGameNode.ready.notePlaceholder"), text: Binding(
                     get: { c.readyDraft.note }, set: { c.readyDraft.note = String($0.prefix(200)) }))
-                    .textFieldStyle(.roundedBorder).accessibilityIdentifier("gameNode.ready.note")
+                    .modifier(MerchantGameNodeFieldBox()).accessibilityIdentifier("gameNode.ready.note")
             }
             // MC7-26-4 (round 3 re-apply): per-field errors render under each field (`readyIssue`) once 确认准备完成
             // is tapped, so the merged always-on list of the same issues is not repeated here.
@@ -394,113 +488,116 @@ enum MerchantGameNodeCopy {
                 .accessibilityIdentifier("gameNode.ready.issue." + kind.rawValue)
         }
     }
+    /// vf 12-11 (MP wxss:163-164 `.gn-field` / `.gn-label`): caption grey label, 12 rpx above the field, the red `*`
+    /// 8 rpx after it; 24 rpx under each field.
     private func labeled<Content: View>(_ key: String, required: Bool, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 2) { MerchantGameNodeCopy.text(key).font(.subheadline); if required { Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityLabel(Text("creator.field.required")) } }
+        VStack(alignment: .leading, spacing: VFM2.rpx(12)) {
+            HStack(spacing: VFM2.rpx(8)) { MerchantGameNodeCopy.text(key).cyText(.caption).foregroundStyle(CYColor.textSecondary); if required { Text(verbatim: "*").cyText(.caption).foregroundStyle(CYColor.dangerText).accessibilityLabel(Text("creator.field.required")) } }
                 .accessibilityElement(children: .combine)
             content()
         }
     }
     private func pauseInfo(_ station: MerchantGameNodeStation) -> some View {
         card("merchantGameNode.pauseInfo.title", "merchantGameNode.pauseInfo.sub", id: "gameNode.pauseInfo") {
-            info("merchantGameNode.pauseInfo.reason", station.pauseReason.isEmpty ? station.pauseReasonCode : station.pauseReason, fallback: "merchantGameNode.pauseInfo.reasonMissing")
-            info("merchantGameNode.pauseInfo.eta", station.resumeEta, fallback: "merchantGameNode.pauseInfo.etaMissing")
-            info("merchantGameNode.pauseInfo.fallback", station.fallbackPlanCode.isEmpty ? "" : station.fallbackPlanCode + (station.fallbackPlanVersion.map { " v\($0)" } ?? ""),
-                 fallback: "merchantGameNode.pauseInfo.fallbackMissing")
-            MerchantGameNodeCopy.text("merchantGameNode.pauseInfo.refund").cyText(.bodyCompact).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 0) {
+                info("merchantGameNode.pauseInfo.reason", station.pauseReason.isEmpty ? station.pauseReasonCode : station.pauseReason, fallback: "merchantGameNode.pauseInfo.reasonMissing")
+                info("merchantGameNode.pauseInfo.eta", station.resumeEta, fallback: "merchantGameNode.pauseInfo.etaMissing")
+                info("merchantGameNode.pauseInfo.fallback", station.fallbackPlanCode.isEmpty ? "" : station.fallbackPlanCode + (station.fallbackPlanVersion.map { " v\($0)" } ?? ""),
+                     fallback: "merchantGameNode.pauseInfo.fallbackMissing")
+            }
+            MerchantGameNodeCopy.text("merchantGameNode.pauseInfo.refund").cyText(.caption).foregroundStyle(CYColor.textSecondary)
             if station.canResume && c.permitsWrites {
                 Button { c.prepareResume() } label: { MerchantGameNodeCopy.text("merchantGameNode.pauseInfo.resume").frame(maxWidth: .infinity) }
                     .buttonStyle(.cy(.primary, .l)).disabled(writeBlocked).accessibilityIdentifier("gameNode.resume")
             }
         }
     }
+    /// vf 12-11 (MP wxss:191-200 `.gn-info-row`): hairline-topped 64 rpx row, label-size; key grey, value black right.
     private func info(_ label: String, _ value: String, fallback: String) -> some View {
         let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .center, spacing: VFM2.rpx(24)))
         return layout {
-            MerchantGameNodeCopy.text(label).foregroundStyle(.secondary)
-            Spacer()
-            if value.isEmpty { MerchantGameNodeCopy.text(fallback) } else { Text(verbatim: value) }
-        }.font(.subheadline)
-            .accessibilityElement(children: .combine)
+            MerchantGameNodeCopy.text(label).foregroundStyle(CYColor.textSecondary)
+            Spacer(minLength: 0)
+            Group { if value.isEmpty { MerchantGameNodeCopy.text(fallback) } else { Text(verbatim: value) } }
+                .foregroundStyle(CYColor.textPrimary).multilineTextAlignment(.trailing)
+        }
+        .cyText(.meta)
+        .frame(maxWidth: .infinity, minHeight: VFM2.rpx(64))
+        .overlay(alignment: .top) { Divider() }
+        .accessibilityElement(children: .combine)
     }
+    /// vf 12-11 (MP game-node wxml:57-65 / 159-166): the MP order — 出示打卡码 (primary) when playable, 暂停接待
+    /// (secondary), then 输入核验编号 (secondary) | 扫码核验 (primary) side by side, 16 rpx apart.
     private func runCard(_ station: MerchantGameNodeStation) -> some View {
-        // verify-r1 3.6 / Figma 233:9703 (MR-30): one primary, 核验 N 位玩家 (scan); the two other ways in as a pair of
-        // secondaries (出示打卡码 · 输入核验编号); 暂停接待 is a quiet row at the end, not a third button.
         card("merchantGameNode.run.title", "merchantGameNode.run.sub", id: "gameNode.runCard") {
-            if station.canVerify && c.permitsWrites {
-                Button { openSubmissionImport() } label: {
-                    Group {
-                        if station.pendingVerificationCount > 0 {
-                            Text("r3merchant.station.verifyCount \(station.pendingVerificationCount)", tableName: OpsR3Text.table)
-                        } else {
-                            MerchantGameNodeCopy.text("merchantGameNode.run.scanVerify")
-                        }
-                    }
-                    .monospacedDigit()
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.cy(.primary, .l)).disabled(writeBlocked).accessibilityIdentifier("gameNode.verify.scan")
-            }
-            if station.playable || (station.canVerify && c.permitsWrites) {
-                adaptiveRow(spacing: CYSpacing.sm).callAsFunction {
-                    if station.playable {
-                        Button { Task { await c.showCheckin() } } label: { MerchantGameNodeCopy.text("merchantGameNode.run.checkin").frame(maxWidth: .infinity) }
-                            .buttonStyle(CYPillButtonStyle(style: .secondary, compact: true))
-                            .disabled(c.writeState != .idle).accessibilityIdentifier("gameNode.checkin")
-                    }
-                    if station.canVerify && c.permitsWrites {
-                        Button { c.openVerify() } label: { MerchantGameNodeCopy.text("merchantGameNode.run.manualVerify").frame(maxWidth: .infinity) }
-                            .buttonStyle(CYPillButtonStyle(style: .secondary, compact: true))
-                            .disabled(writeBlocked).accessibilityIdentifier("gameNode.verify.manual")
-                    }
-                }
+            if station.playable {
+                Button { Task { await c.showCheckin() } } label: { MerchantGameNodeCopy.text("merchantGameNode.run.checkin").frame(maxWidth: .infinity) }
+                    .buttonStyle(.cy(.primary, .l))
+                    .disabled(c.writeState != .idle).accessibilityIdentifier("gameNode.checkin")
             }
             if station.canPause && c.permitsWrites {
-                Button(role: .destructive) { c.openPause() } label: {
-                    Label { MerchantGameNodeCopy.text("merchantGameNode.run.pause") } icon: { Image(systemName: "pause.circle") }
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
-                        .contentShape(Rectangle())
+                Button { c.openPause() } label: { MerchantGameNodeCopy.text("merchantGameNode.run.pause").frame(maxWidth: .infinity) }
+                    .buttonStyle(.cy(.secondary, .l))
+                    .disabled(writeBlocked).accessibilityIdentifier("gameNode.pause")
+            }
+            if station.canVerify && c.permitsWrites {
+                adaptiveRow(spacing: VFM2.rpx(16)).callAsFunction {
+                    Button { c.openVerify() } label: { MerchantGameNodeCopy.text("merchantGameNode.run.manualVerify").frame(maxWidth: .infinity) }
+                        .buttonStyle(.cy(.secondary, .l))
+                        .disabled(writeBlocked).accessibilityIdentifier("gameNode.verify.manual")
+                    Button { openSubmissionImport() } label: {
+                        MerchantGameNodeCopy.text("merchantGameNode.run.scanVerify").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.cy(.primary, .l)).disabled(writeBlocked).accessibilityIdentifier("gameNode.verify.scan")
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(CYColor.dangerText)
-                .disabled(writeBlocked).accessibilityIdentifier("gameNode.pause")
             }
         }
     }
     private var receiptsCard: some View {
         card("merchantGameNode.receipts.title", "merchantGameNode.receipts.sub", id: "gameNode.receipts") {
             if c.recentReceipts.isEmpty {
-                MerchantGameNodeCopy.text("merchantGameNode.receipts.empty").cyText(.bodyCompact).foregroundStyle(.secondary)
-            }
-            ForEach(c.recentReceipts) { receipt in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        MerchantGameNodeCopy.text(receipt.actionKey).font(.subheadline)
-                        Text(verbatim: MerchantGameNodeCopy.format("merchantGameNode.receipts.revision", Int64(receipt.revision))
-                             + (receipt.replayed ? MerchantGameNodeCopy.string("merchantGameNode.receipts.replayed") : ""))
-                            .cyText(.meta).foregroundStyle(.secondary)
+                // MP `cy-empty size="sm"`: the one centred line.
+                MerchantGameNodeCopy.text("merchantGameNode.receipts.empty").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, VFM2.rpx(24))
+            } else {
+                // vf 12-11 (MP wxss:191-203 `.gn-receipt`): hairline-topped 64 rpx rows; action (label, black) over
+                // 已处理过 (caption grey) when replayed, the outcome on the right in the success colour.
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(c.recentReceipts) { receipt in
+                        HStack(alignment: .center, spacing: VFM2.rpx(24)) {
+                            VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
+                                MerchantGameNodeCopy.text(receipt.actionKey).cyText(.meta).foregroundStyle(CYColor.textPrimary)
+                                if receipt.replayed {
+                                    Text("vfm2.gameNode.receipts.replayed").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            MerchantGameNodeCopy.text(receipt.outcomeKey).cyText(.meta).foregroundStyle(CYColor.successText)
+                        }
+                        .frame(minHeight: VFM2.rpx(64))
+                        .overlay(alignment: .top) { Divider() }
+                        .accessibilityElement(children: .combine).accessibilityIdentifier("gameNode.receipt." + receipt.action)
                     }
-                    Spacer()
-                    MerchantGameNodeCopy.text(receipt.outcomeKey).cyText(.meta, weight: .semibold)
-                }.accessibilityElement(children: .combine).accessibilityIdentifier("gameNode.receipt." + receipt.action)
+                }
             }
         }
     }
     private func recapCard(_ station: MerchantGameNodeStation) -> some View {
         card("merchantGameNode.recap.title", "merchantGameNode.recap.sub", id: "gameNode.recap") {
             if let recap = station.recap {
-                info("merchantGameNode.recap.arrived", String(recap.arrivedPlayers), fallback: "merchantGameNode.recap.pending")
-                info("merchantGameNode.recap.submissions", String(recap.submissionCount), fallback: "merchantGameNode.recap.pending")
-                info("merchantGameNode.recap.verified", "\(recap.approvedCount) / \(recap.rejectedCount)", fallback: "merchantGameNode.recap.pending")
-                info("merchantGameNode.recap.recorded", String(recap.recordedCount), fallback: "merchantGameNode.recap.pending")
-                info("merchantGameNode.recap.completed", "\(recap.normalCompletedCount) / \(recap.fallbackCompletedCount)", fallback: "merchantGameNode.recap.pending")
-                info("merchantGameNode.recap.pauses", String(recap.pauseEventCount), fallback: "merchantGameNode.recap.pending")
-                info("merchantGameNode.recap.authorized", String(recap.authorizedContentCount), fallback: "merchantGameNode.recap.pending")
-                MerchantGameNodeCopy.text("merchantGameNode.recap.policy").cyText(.bodyCompact).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 0) {
+                    info("merchantGameNode.recap.arrived", String(recap.arrivedPlayers), fallback: "merchantGameNode.recap.pending")
+                    info("merchantGameNode.recap.submissions", String(recap.submissionCount), fallback: "merchantGameNode.recap.pending")
+                    info("merchantGameNode.recap.verified", "\(recap.approvedCount) / \(recap.rejectedCount)", fallback: "merchantGameNode.recap.pending")
+                    info("merchantGameNode.recap.recorded", String(recap.recordedCount), fallback: "merchantGameNode.recap.pending")
+                    // MP wxml:197 reads 正常完成 / 保底完成.
+                    info("vfm2.gameNode.recap.completed", "\(recap.normalCompletedCount) / \(recap.fallbackCompletedCount)", fallback: "merchantGameNode.recap.pending")
+                    info("merchantGameNode.recap.pauses", String(recap.pauseEventCount), fallback: "merchantGameNode.recap.pending")
+                    info("merchantGameNode.recap.authorized", String(recap.authorizedContentCount), fallback: "merchantGameNode.recap.pending")
+                }
             } else {
-                MerchantGameNodeCopy.text("merchantGameNode.recap.pending").cyText(.bodyCompact).foregroundStyle(.secondary)
+                MerchantGameNodeCopy.text("merchantGameNode.recap.pending").cyText(.caption).foregroundStyle(CYColor.textSecondary)
             }
         }
     }
@@ -552,7 +649,8 @@ struct MerchantGameNodeCivilDateField: View {
     @ViewBuilder let content: () -> Content
     var body: some View {
         NavigationStack {
-            ScrollView { VStack(alignment: .leading, spacing: 16) { content() }.padding() }
+            // vf 12-11 (MP wxss:205-206 `.gn-sheet`): 32 rpx side padding, blocks 24 rpx apart.
+            ScrollView { VStack(alignment: .leading, spacing: VFM2.rpx(24)) { content() }.padding(.horizontal, VFM2.rpx(32)).padding(.vertical, VFM2.rpx(16)) }
                 .navigationTitle(MerchantGameNodeCopy.string(title)).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) {
                     Button { model.coordinator.closeSheet() } label: { MerchantGameNodeCopy.text("merchantGameNode.cancel") }
@@ -565,18 +663,22 @@ struct MerchantGameNodeCivilDateField: View {
     let reasons: [MerchantGameNodeReason]
     let selected: String?
     let pick: (MerchantGameNodeReason) -> Void
+    /// vf 12-11 (MP wxss:207-215 `.gn-choice`): wrapping pills 16 rpx apart, 16/24 rpx padding, label size; idle on the
+    /// subtle grey with body-grey text, chosen in the selection fill with inverse text.
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], spacing: 8) {
+        TemplateChipFlow(spacing: VFM2.rpx(16)) {
             ForEach(reasons) { reason in
+                let on = selected == reason.code
                 Button { pick(reason) } label: {
-                    // The chosen reason also shows a checkmark, not only the tint.
-                    HStack(spacing: 4) {
-                        if selected == reason.code { Image(systemName: "checkmark").accessibilityHidden(true) }
-                        MerchantGameNodeCopy.text(reason.labelKey)
-                    }.frame(maxWidth: .infinity)
+                    MerchantGameNodeCopy.text(reason.labelKey).cyText(.meta)
+                        .foregroundStyle(on ? CYColor.textInverse : CYColor.textSecondary)
+                        .padding(.horizontal, VFM2.rpx(24)).padding(.vertical, VFM2.rpx(16))
+                        .frame(minHeight: CYSpacing.minTouchTarget)
+                        .background(on ? CYColor.selection : CYColor.bgSurfaceSubtle, in: Capsule())
+                        .contentShape(Capsule())
                 }
-                    .buttonStyle(.cy(selected == reason.code ? .primary : .secondary, .l))
-                    .accessibilityAddTraits(selected == reason.code ? .isSelected : [])
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
                     .accessibilityIdentifier("gameNode.reason." + reason.code)
             }
         }
@@ -587,7 +689,7 @@ struct MerchantGameNodeCivilDateField: View {
     var body: some View {
         let c = model.coordinator
         MerchantGameNodeSheetFrame(title: "merchantGameNode.decline.title", model: model) {
-            MerchantGameNodeCopy.text("merchantGameNode.decline.tip").cyText(.bodyCompact).foregroundStyle(.secondary)
+            MerchantGameNodeCopy.text("merchantGameNode.decline.tip").cyText(.meta).foregroundStyle(CYColor.textSecondary)
             MerchantGameNodeChoices(reasons: MerchantGameNodeReason.decline, selected: c.declineDraft.reason?.code) { c.declineDraft.reason = $0 }
             Button(role: .destructive) { Task { await c.submitDecline() } } label: {
                 HStack { if c.writeState == .submitting { ProgressView() }; MerchantGameNodeCopy.text("merchantGameNode.decline.submit") }.frame(maxWidth: .infinity)
@@ -600,9 +702,9 @@ struct MerchantGameNodeCivilDateField: View {
     var body: some View {
         let c = model.coordinator, options = c.fallbackOptions
         MerchantGameNodeSheetFrame(title: "merchantGameNode.pause.title", model: model) {
-            MerchantGameNodeCopy.text("merchantGameNode.pause.tip").cyText(.bodyCompact).foregroundStyle(.secondary)
+            MerchantGameNodeCopy.text("merchantGameNode.pause.tip").cyText(.meta).foregroundStyle(CYColor.textSecondary)
             MerchantGameNodeChoices(reasons: MerchantGameNodeReason.pause, selected: c.pauseDraft.reason?.code) { c.pauseDraft.reason = $0 }
-            HStack(spacing: 2) { MerchantGameNodeCopy.text("merchantGameNode.pause.eta").font(.subheadline); Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityLabel(Text("creator.field.required")) }
+            HStack(spacing: VFM2.rpx(8)) { MerchantGameNodeCopy.text("merchantGameNode.pause.eta").cyText(.caption).foregroundStyle(CYColor.textSecondary); Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityLabel(Text("creator.field.required")) }
                 .accessibilityElement(children: .combine)
             HStack {
                 MerchantGameNodeCivilDateField(value: Binding(get: { c.pauseDraft.resumeDate }, set: { c.pauseDraft.resumeDate = $0 }),
@@ -610,20 +712,24 @@ struct MerchantGameNodeCivilDateField: View {
                 MerchantGameNodeCivilDateField(value: Binding(get: { c.pauseDraft.resumeTime }, set: { c.pauseDraft.resumeTime = $0 }),
                                                placeholder: "merchantGameNode.pause.time", mode: .time).accessibilityIdentifier("gameNode.pause.time")
             }
-            MerchantGameNodeCopy.text("merchantGameNode.pause.fallback").font(.subheadline)
+            MerchantGameNodeCopy.text("merchantGameNode.pause.fallback").cyText(.caption).foregroundStyle(CYColor.textSecondary)
             if !options.isEmpty {
                 Menu {
                     ForEach(options, id: \.self) { option in Button { c.pauseDraft.fallback = option } label: { Text(verbatim: option.nodeName) } }
                 } label: {
-                    if let chosen = c.pauseDraft.fallback { Text(verbatim: chosen.nodeName) } else { MerchantGameNodeCopy.text("merchantGameNode.pause.fallbackPlaceholder") }
-                }.accessibilityIdentifier("gameNode.pause.fallbackMenu")
+                    Group {
+                        if let chosen = c.pauseDraft.fallback { Text(verbatim: chosen.nodeName) } else { MerchantGameNodeCopy.text("merchantGameNode.pause.fallbackPlaceholder") }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .modifier(MerchantGameNodeFieldBox())
+                }.buttonStyle(.plain).accessibilityIdentifier("gameNode.pause.fallbackMenu")
             }
             if let chosen = c.pauseDraft.fallback {
-                Text(verbatim: MerchantGameNodeCopy.format("merchantGameNode.pause.playerMessage", chosen.playerMessage)).cyText(.bodyCompact).foregroundStyle(.secondary)
+                Text(verbatim: MerchantGameNodeCopy.format("merchantGameNode.pause.playerMessage", chosen.playerMessage)).cyText(.caption).foregroundStyle(CYColor.textSecondary)
             } else if options.isEmpty {
-                MerchantGameNodeCopy.text("merchantGameNode.pause.noOptions").cyText(.bodyCompact).foregroundStyle(.secondary)
+                MerchantGameNodeCopy.text("merchantGameNode.pause.noOptions").cyText(.caption).foregroundStyle(CYColor.textSecondary)
             } else {
-                MerchantGameNodeCopy.text("merchantGameNode.pause.optional").cyText(.bodyCompact).foregroundStyle(.secondary)
+                MerchantGameNodeCopy.text("merchantGameNode.pause.optional").cyText(.caption).foregroundStyle(CYColor.textSecondary)
             }
             Button(role: .destructive) { Task { await c.submitPause() } } label: {
                 HStack { if c.writeState == .submitting { ProgressView() }; MerchantGameNodeCopy.text("merchantGameNode.pause.submit") }.frame(maxWidth: .infinity)
@@ -636,12 +742,12 @@ struct MerchantGameNodeCivilDateField: View {
     var body: some View {
         let c = model.coordinator
         MerchantGameNodeSheetFrame(title: "merchantGameNode.verify.title", model: model) {
-            HStack(spacing: 2) { MerchantGameNodeCopy.text("merchantGameNode.verify.id").font(.subheadline); Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityLabel(Text("creator.field.required")) }
+            HStack(spacing: VFM2.rpx(8)) { MerchantGameNodeCopy.text("merchantGameNode.verify.id").cyText(.caption).foregroundStyle(CYColor.textSecondary); Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityLabel(Text("creator.field.required")) }
                 .accessibilityElement(children: .combine)
             TextField(MerchantGameNodeCopy.string("merchantGameNode.verify.idPlaceholder"), text: Binding(
                 get: { c.verifyDraft.submissionID },
                 set: { c.verifyDraft.submissionID = String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(19)) }))
-                .keyboardType(.numberPad).textFieldStyle(.roundedBorder).accessibilityIdentifier("gameNode.verify.id")
+                .keyboardType(.numberPad).modifier(MerchantGameNodeFieldBox()).accessibilityIdentifier("gameNode.verify.id")
             Picker(selection: Binding(get: { c.verifyDraft.approve }, set: { c.verifyDraft.approve = $0; c.verifyDraft.rejectReason = nil })) {
                 MerchantGameNodeCopy.text("merchantGameNode.verify.approve").tag(true)
                 MerchantGameNodeCopy.text("merchantGameNode.verify.reject").tag(false)
@@ -794,4 +900,23 @@ struct MerchantGameNodeCivilDateField: View {
                 .background(Color(.secondarySystemBackground)).accessibilityIdentifier("gameNode.checkin.qr")
         }
     }
+}
+
+/// vf 12-11 (MP game-node wxss:165-177 `.gn-input` / `.gn-picker-value`): a 64 rpx field, 24 rpx side padding and
+/// radius, the input grey fill with a 2 rpx subtle inset border, label-size black text.
+private struct MerchantGameNodeFieldBox: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: VFM2.rpx(24), style: .continuous)
+        content
+            .cyText(.meta).foregroundStyle(CYColor.textPrimary)
+            .padding(.horizontal, VFM2.rpx(24))
+            .frame(minHeight: max(VFM2.rpx(64), CYSpacing.minTouchTarget))
+            .background(CYColor.inputIdleBg, in: shape)
+            .overlay { shape.strokeBorder(CYColor.borderSubtle, lineWidth: 1) }
+    }
+}
+
+/// vf 12-11: rpx → pt on the 390 pt design width for the game-node page literals (rpx × 390 / 750).
+private enum VFM2 {
+    static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 }
 }

@@ -161,14 +161,14 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
             VStack(spacing: CYSpacing.sm) {
                 Image(systemName: "lock")
                     .cyText(.display)
-                    .foregroundStyle(CYColor.textSecondary)
+                    .foregroundStyle(VFM2.palette.textTertiary)
                     .accessibilityHidden(true)
                 t("storeCharacter.gate.deniedTitle")
                     .cyText(.cardTitle)
-                    .foregroundStyle(CYColor.textPrimary)
+                    .foregroundStyle(VFM2.palette.textPrimary)
                 denyText(reason)
                     .cyText(.meta)
-                    .foregroundStyle(CYColor.textSecondary)
+                    .foregroundStyle(VFM2.palette.textTertiary)
                     .multilineTextAlignment(.center)
             }
             .padding(CYSpacing.lg)
@@ -179,14 +179,14 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
             VStack(spacing: CYSpacing.md) {
                 Image(systemName: "lock")
                     .cyText(.display)
-                    .foregroundStyle(CYColor.textSecondary)
+                    .foregroundStyle(VFM2.palette.textTertiary)
                     .accessibilityHidden(true)
                 t("storeCharacter.gate.deniedTitle")
                     .cyText(.cardTitle)
-                    .foregroundStyle(CYColor.textPrimary)
+                    .foregroundStyle(VFM2.palette.textPrimary)
                 denyText(reason)
                     .cyText(.meta)
-                    .foregroundStyle(CYColor.textSecondary)
+                    .foregroundStyle(VFM2.palette.textTertiary)
                     .multilineTextAlignment(.center)
                 CYPillButton("storeCharacter.action.retry", style: .primary, tableName: "StoreCharacter") {
                     Task { await c.load() }
@@ -200,16 +200,16 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
             VStack(spacing: CYSpacing.md) {
                 Image(systemName: "exclamationmark.triangle")
                     .cyText(.display)
-                    .foregroundStyle(CYColor.textSecondary)
+                    .foregroundStyle(VFM2.palette.textTertiary)
                     .accessibilityHidden(true)
                 t("storeCharacter.load.failedTitle")
                     .cyText(.cardTitle)
-                    .foregroundStyle(CYColor.textPrimary)
+                    .foregroundStyle(VFM2.palette.textPrimary)
                 Group {
                     if let message { Text(verbatim: message) } else { t("storeCharacter.error.network") }
                 }
                 .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
+                .foregroundStyle(VFM2.palette.textTertiary)
                 .multilineTextAlignment(.center)
                 CYPillButton("storeCharacter.action.retry", style: .primary, tableName: "StoreCharacter") {
                     Task { await c.load() }
@@ -220,22 +220,29 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityIdentifier("aiNPC.load.failed")
         case .ready:
-            List {
-                if let notice = c.notice { Section { StoreCharacterNoticeText(notice: notice) } }
-                // MC7-23-1 (until the npc/save review): say up front that saving is closed, instead of only on a tap.
-                else if !c.canSave {
-                    Section { StoreCharacterNoticeText(notice: .writesDisabled) }.accessibilityIdentifier("aiNPC.writesClosed")
+            // vf 12-11: MP `.dc-content` — one scroll column on the page grey, 38.5rpx side / 31rpx top padding,
+            // 38.5rpx between blocks; white 38.5rpx-radius `cy-cell` cards; the 编辑 button sits in the column.
+            ScrollView {
+                VStack(alignment: .leading, spacing: VFM2.rpx(38.5)) {
+                    if let notice = c.notice { StoreCharacterNoticeText(notice: notice).frame(maxWidth: .infinity, alignment: .leading) }
+                    // MC7-23-1 (until the npc/save review): say up front that saving is closed, instead of only on a tap.
+                    else if !c.canSave {
+                        VStack { StoreCharacterNoticeText(notice: .writesDisabled) }.frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityElement(children: .contain).accessibilityIdentifier("aiNPC.writesClosed")
+                    }
+                    hero
+                    if c.screen == .home { homeRows } else { avatarRows }
+                    if c.showsReformScopes, let reform = model.reform {
+                        VStack(alignment: .leading, spacing: VFM2.rpx(16)) { StoreCharacterReformSection(context: reform) }
+                            .padding(VFM2.rpx(31)).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(VFM2.palette.bgSurface, in: RoundedRectangle(cornerRadius: VFM2.rpx(38.5), style: .continuous))
+                    }
                 }
-                Section { hero }
-                if c.screen == .home { homeRows } else { avatarRows }
-                if c.showsReformScopes, let reform = model.reform { StoreCharacterReformSection(context: reform) }
+                .padding(.horizontal, VFM2.rpx(38.5)).padding(.top, VFM2.rpx(31)).padding(.bottom, VFM2.rpx(46))
             }
-            .scrollContentBackground(.hidden)
+            .scrollIndicators(.hidden)
             .cyDomainScreen(.merchant)
             .accessibilityIdentifier("aiNPC.list")
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if c.screen == .home { editBar }
-            }
         }
     }
 
@@ -247,44 +254,69 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
         }
     }
 
-    private var hero: some View {
-        VStack(spacing: CYSpacing.s2_5) {
-            StoreCharacterPreview(avatar: c.selection, side: c.screen == .home ? 128 : 192)
-            if c.screen == .home {
-                if c.home.name.isEmpty {
-                    t("storeCharacter.hero.namePlaceholder")
-                        .cyText(.sectionTitle)
-                        .foregroundStyle(CYColor.textSecondary)
-                } else {
-                    Text(verbatim: c.home.name)
-                        .cyText(.sectionTitle)
-                        .foregroundStyle(CYColor.textPrimary)
-                        .accessibilityIdentifier("aiNPC.hero.name")
+    /// MP `.npc-hero` (home: 277rpx preview, 42rpx bold name, status badge, muted lines; 23rpx gaps) and
+    /// `.npc-stage` (avatar: surface-subtle 46rpx-radius panel, 338rpx preview, caption and the two source pills).
+    @ViewBuilder private var hero: some View {
+        if c.screen == .home {
+            VStack(spacing: VFM2.rpx(23)) {
+                StoreCharacterPreview(avatar: c.selection, side: VFM2.rpx(277))
+                Group {
+                    if c.home.name.isEmpty {
+                        t("storeCharacter.hero.namePlaceholder")
+                    } else {
+                        Text(verbatim: c.home.name).accessibilityIdentifier("aiNPC.hero.name")
+                    }
                 }
+                .cyText(.sheetTitle).foregroundStyle(VFM2.palette.textPrimary).multilineTextAlignment(.center)
                 if let badge = c.saved.badge {
-                    CYStatusChip(LocalizedStringKey(badgeKey(badge)), tone: badgeTone(badge), tableName: "StoreCharacter")
-                        .accessibilityIdentifier("aiNPC.hero.badge")
-                    if let reason = c.saved.rejectionReason {
-                        (t("storeCharacter.hero.rejectReason") + Text(verbatim: reason))
-                            .cyText(.meta)
-                            .foregroundStyle(CYColor.textSecondary)
-                            .accessibilityIdentifier("aiNPC.hero.rejectReason")
+                    VStack(spacing: VFM2.rpx(8)) {
+                        StoreCharacterBadgeView(key: badgeKey(badge), tone: badge)
+                            .accessibilityIdentifier("aiNPC.hero.badge")
+                        if let reason = c.saved.rejectionReason {
+                            (t("storeCharacter.hero.rejectReason") + Text(verbatim: reason))
+                                .cyText(.caption)
+                                .foregroundStyle(VFM2.palette.textTertiary)
+                                .multilineTextAlignment(.center)
+                                .accessibilityIdentifier("aiNPC.hero.rejectReason")
+                        }
                     }
                 }
                 if !c.reviewText.isEmpty {
                     Text(verbatim: c.reviewText)
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.textSecondary)
+                        .cyText(.caption)
+                        .foregroundStyle(VFM2.palette.textTertiary)
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("aiNPC.hero.review")
                 }
-            } else {
-                t("storeCharacter.avatar.previewCaption")
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.textSecondary)
             }
+            .frame(maxWidth: .infinity).padding(.bottom, VFM2.rpx(8))
+        } else {
+            VStack(spacing: VFM2.rpx(23)) {
+                StoreCharacterPreview(avatar: c.selection, side: VFM2.rpx(338))
+                t("storeCharacter.avatar.previewCaption")
+                    .cyText(.caption)
+                    .foregroundStyle(VFM2.palette.textTertiary)
+                avatarButtonsLayout {
+                    sourceButton(t("storeCharacter.avatar.uploadPhoto"), id: "aiNPC.avatar.photo") { c.choosePhoto() }
+                    sourceButton(t("storeCharacter.avatar.presets"), id: "aiNPC.avatar.presets") { c.openPresets() }
+                }
+            }
+            .padding(VFM2.rpx(46))
+            .frame(maxWidth: .infinity)
+            .background(VFM2.palette.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: VFM2.rpx(46), style: .continuous))
         }
-        .frame(maxWidth: .infinity).padding(.vertical, CYSpacing.sm)
+    }
+    /// MP `.npc-sources > view` (`cy-spr`): white 85rpx pill, 25rpx label.
+    private func sourceButton(_ title: Text, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            title.cyText(.meta).foregroundStyle(VFM2.palette.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: VFM2.rpx(85))
+                .background(VFM2.palette.bgSurface, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(c.saving)
+        .accessibilityIdentifier(id)
     }
     private func badgeKey(_ badge: StoreCharacterBadge) -> String {
         switch badge {
@@ -293,33 +325,29 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
         case .reviewing: return "storeCharacter.badge.reviewing"
         }
     }
-    private func badgeTone(_ badge: StoreCharacterBadge) -> CYStatusTone {
-        switch badge { case .online: return .success; case .rejected: return .warning; case .reviewing: return .neutral }
-    }
 
     @ViewBuilder private var homeRows: some View {
-        Section {
+        StoreCharacterCard {
             StoreCharacterRow(title: t("storeCharacter.row.avatar"), value: avatarValue, id: "aiNPC.row.avatar", editing: editing) { c.openAvatar() }
-            StoreCharacterRow(title: t("storeCharacter.row.voice"), value: voiceValue, id: "aiNPC.row.voice", editing: editing) { Task { await c.openVoice() } }
+            StoreCharacterRow(title: t("storeCharacter.row.voice"), value: voiceValue, id: "aiNPC.row.voice", editing: editing, hairline: false) { Task { await c.openVoice() } }
         }
-        Section {
+        StoreCharacterCard {
             StoreCharacterRow(title: t("storeCharacter.row.name"), required: true, value: fieldValue(.name), id: "aiNPC.row.name", editing: editing) { c.editField(.name) }
             StoreCharacterRow(title: t("storeCharacter.row.greeting"), value: fieldValue(.greeting), id: "aiNPC.row.greeting", editing: editing) { c.editField(.greeting) }
             StoreCharacterRow(title: t("storeCharacter.row.persona"), value: fieldValue(.persona), id: "aiNPC.row.persona", editing: editing) { c.editField(.persona) }
             StoreCharacterRow(title: t("storeCharacter.row.knowledge"), value: fieldValue(.knowledge), id: "aiNPC.row.knowledge", editing: editing) { c.editField(.knowledge) }
-            StoreCharacterRow(title: t("storeCharacter.row.mapPoint"), value: mapPointValue, id: "aiNPC.row.mapPoint", editing: editing) { c.chooseStorePoint() }
+            StoreCharacterRow(title: t("storeCharacter.row.mapPoint"), value: mapPointValue, id: "aiNPC.row.mapPoint", editing: editing, hairline: false) { c.chooseStorePoint() }
         }
+        editBar
     }
-    /// MP `toggleEditing`: one floating bottom button, 编辑 (secondary) / 完成编辑 (primary); off while saving.
+    /// MP `toggleEditing`: the default (primary, black) `cy-btn` under the cards, 编辑 / 完成编辑; off while saving.
     private var editBar: some View {
-        CYPillButton(editing ? "pqm.aiNpc.doneEditing" : "pqm.aiNpc.edit", style: editing ? .primary : .secondary) {
+        CYPillButton(editing ? "pqm.aiNpc.doneEditing" : "pqm.aiNpc.edit", style: .primary) {
             guard !c.saving else { return }
             editing.toggle()
         }
         .disabled(c.saving)
         .accessibilityIdentifier("aiNPC.edit")
-        .padding(.horizontal, CYSpacing.pageHorizontal)
-        .padding(.vertical, CYSpacing.md)
     }
     /// MP: 已设置 / 未设置 while read-only, 上传 / 更换 while editing.
     private var avatarValue: Text {
@@ -352,36 +380,65 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
 
     /// Upload / presets side by side; stacked at accessibility text sizes so neither title truncates.
     private var avatarButtonsLayout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: VFM2.rpx(19))) : AnyLayout(HStackLayout(spacing: VFM2.rpx(19)))
     }
+    /// MP avatar view after the stage: `cy-inline-error kind="error"` 暂未完成, then the primary 保存形象 / 重试保存.
     @ViewBuilder private var avatarRows: some View {
-        Section {
-            avatarButtonsLayout {
-                Button { c.choosePhoto() } label: { t("storeCharacter.avatar.uploadPhoto").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.secondary, .l)).disabled(c.saving).accessibilityIdentifier("aiNPC.avatar.photo")
-                Button { c.openPresets() } label: { t("storeCharacter.avatar.presets").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.secondary, .l)).disabled(c.saving).accessibilityIdentifier("aiNPC.avatar.presets")
-            }
-        }
-        if let issue = c.saveIssue { Section { StoreCharacterSaveIssueView(model: model, issue: issue) } }
+        if let issue = c.saveIssue { StoreCharacterSaveIssueView(model: model, issue: issue) }
         if let confirmation = c.saveConfirmation, confirmation.origin == .avatar {
             StoreCharacterSaveConfirmationSection(model: model, confirmation: confirmation)
         } else {
-            Section {
-                Button { c.saveAvatar() } label: {
-                    HStack {
-                        Spacer()
-                        if c.saving { ProgressView() }
-                        (c.saveIssue == nil ? t("storeCharacter.avatar.save") : t("storeCharacter.avatar.retrySave")).bold()
-                        Spacer()
-                    }
+            Button { c.saveAvatar() } label: {
+                HStack {
+                    Spacer()
+                    if c.saving { ProgressView() }
+                    (c.saveIssue == nil ? t("storeCharacter.avatar.save") : t("storeCharacter.avatar.retrySave")).bold()
+                    Spacer()
                 }
-                .buttonStyle(.cy(.primary, .l)).disabled(c.saving || c.saveLocked).accessibilityIdentifier("aiNPC.avatar.save")
             }
+            .buttonStyle(.cy(.primary, .l)).disabled(c.saving || c.saveLocked).accessibilityIdentifier("aiNPC.avatar.save")
         }
     }
 }
 
+/// vf 12-11: mini-program rpx → pt on the 390 pt design width (MP 750 rpx); merchant pages are the light domain.
+private enum VFM2 {
+    static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 }
+    static var palette: CYDomainPalette { CYDomainPalette(.merchant) }
+}
+
+/// MP `.dc-card.dc-fields`: white card, 38.5rpx radius, rows stacked with their own hairlines.
+private struct StoreCharacterCard<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(VFM2.palette.bgSurface, in: RoundedRectangle(cornerRadius: VFM2.rpx(38.5), style: .continuous))
+    }
+}
+
+/// MP `cy-badge type="status"`: soft capsule, variant icon (success check / warning clock), 24rpx medium label.
+private struct StoreCharacterBadgeView: View {
+    let key: String
+    let tone: StoreCharacterBadge
+    var body: some View {
+        let palette = VFM2.palette
+        let fg: Color = tone == .online ? palette.success : tone == .rejected ? palette.warning : palette.textTertiary
+        let bg: Color = tone == .online ? palette.successSoft : tone == .rejected ? palette.warningSoft : palette.bgSurfaceSubtle
+        return HStack(spacing: VFM2.rpx(8)) {
+            if tone != .reviewing { Image(systemName: tone == .online ? "checkmark" : "clock").accessibilityHidden(true) }
+            Text(LocalizedStringKey(key), tableName: "StoreCharacter")
+        }
+        .cyText(.caption, weight: .medium)
+        .foregroundStyle(fg)
+        .padding(.horizontal, VFM2.rpx(18))
+        .frame(minHeight: VFM2.rpx(40))
+        .background(bg, in: Capsule())
+    }
+}
+
+/// MP `cy-cell` inside `.dc-fields`: 104rpx row, 31rpx side padding, 192rpx label column (25rpx primary, red `*`),
+/// right-aligned one-line 23rpx tertiary value, chevron only while editing, 1px hairline inset 31rpx both sides.
 private struct StoreCharacterRow: View {
     let title: Text
     var required = false
@@ -389,36 +446,43 @@ private struct StoreCharacterRow: View {
     let id: String
     /// MP M-28: read-only rows show no chevron and ignore taps until 编辑 is on.
     var editing = true
+    var hairline = true
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         Button { if editing { action() } } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: VFM2.rpx(8)) {
                 if dynamicTypeSize.isAccessibilitySize {
                     // Accessibility sizes: the value goes under the title instead of being cut to one line beside it.
                     VStack(alignment: .leading, spacing: 4) {
                         titleLine
-                        value.foregroundStyle(.secondary).lineLimit(3)
+                        value.cyText(.caption).foregroundStyle(VFM2.palette.textTertiary).lineLimit(3)
                     }
                     Spacer(minLength: 0)
                 } else {
-                    titleLine
-                    Spacer(minLength: 12)
-                    value.foregroundStyle(.secondary).lineLimit(1)
+                    titleLine.frame(minWidth: VFM2.rpx(192), alignment: .leading)
+                    value.cyText(.caption).foregroundStyle(VFM2.palette.textTertiary).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 if editing {
-                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
+                    Image(systemName: "chevron.right").cyText(.meta).foregroundStyle(VFM2.palette.textTertiary).accessibilityHidden(true)
                 }
             }
-            .frame(minHeight: 44).contentShape(Rectangle())
+            .padding(.horizontal, VFM2.rpx(31))
+            .frame(minHeight: VFM2.rpx(104)).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityIdentifier(id)
+        .overlay(alignment: .bottom) {
+            if hairline {
+                Rectangle().fill(VFM2.palette.borderSubtle).frame(height: 1).padding(.horizontal, VFM2.rpx(31)).accessibilityHidden(true)
+            }
+        }
     }
     private var titleLine: some View {
-        HStack(spacing: 8) {
-            title.foregroundStyle(.primary)
+        HStack(spacing: 0) {
+            title.cyText(.meta).foregroundStyle(VFM2.palette.textPrimary)
             // The red asterisk is spoken as "Required".
-            if required { Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityLabel(Text("creator.field.required")) }
+            if required { Text(verbatim: " *").cyText(.meta).foregroundStyle(VFM2.palette.danger).accessibilityLabel(Text("creator.field.required")) }
         }
     }
 }
@@ -437,7 +501,8 @@ struct StoreCharacterPreview: View {
             } else { photoPlaceholder }
         }
         .frame(width: side, height: side)
-        .clipShape(RoundedRectangle(cornerRadius: side * 0.16))
+        // MP `.npc-preview`: 46rpx radius at both sizes.
+        .clipShape(RoundedRectangle(cornerRadius: VFM2.rpx(46), style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("aiNPC.preview")
     }
@@ -448,7 +513,7 @@ struct StoreCharacterPreview: View {
     }
     private var photoPlaceholder: some View {
         ZStack {
-            Color.secondary.opacity(0.15)
+            VFM2.palette.bgSurfaceSubtle
             VStack(spacing: 6) {
                 Image(systemName: "person.crop.square").font(.largeTitle).accessibilityHidden(true)
                 t("storeCharacter.hero.photoSaved").cyText(.meta)
@@ -492,49 +557,82 @@ struct StoreCharacterSaveIssueView: View {
     @ObservedObject var model: StoreCharacterModel
     let issue: StoreCharacterCoordinator.SaveIssue
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            t("storeCharacter.issue.title").cyText(.bodyMedium)
-            switch issue {
-            case .rejected(let message):
-                if let message { Text(verbatim: message) } else { t("storeCharacter.error.request") }
-            case .unknown: t("storeCharacter.issue.unknown")
-            case .readbackFailed:
-                t("storeCharacter.issue.readbackFailed")
-                Button { Task { await model.coordinator.readbackSave() } } label: { t("storeCharacter.action.readback") }
+        // MP `cy-inline-error kind="error"` 暂未完成: soft red panel, ⚠ glyph, 28rpx semibold title, 22rpx sub.
+        HStack(alignment: .top, spacing: VFM2.rpx(24)) {
+            Image(systemName: "exclamationmark.triangle").font(.body).foregroundStyle(VFM2.palette.danger)
+                .frame(width: VFM2.rpx(48), height: VFM2.rpx(48)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
+                t("storeCharacter.issue.title").cyText(.bodyCompact, weight: .semibold).foregroundStyle(VFM2.palette.textPrimary)
+                Group {
+                    switch issue {
+                    case .rejected(let message):
+                        if let message { Text(verbatim: message) } else { t("storeCharacter.error.request") }
+                    case .unknown: t("storeCharacter.issue.unknown")
+                    case .readbackFailed: t("storeCharacter.issue.readbackFailed")
+                    }
+                }
+                .cyText(.caption).foregroundStyle(VFM2.palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+                if case .readbackFailed = issue {
+                    Button { Task { await model.coordinator.readbackSave() } } label: {
+                        t("storeCharacter.action.readback").cyText(.caption, weight: .semibold).foregroundStyle(VFM2.palette.textPrimary)
+                            .frame(minHeight: CYSpacing.minTouchTarget)
+                    }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("aiNPC.save.readback")
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .cyText(.bodyCompact).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("aiNPC.save.issue")
+        .padding(.vertical, VFM2.rpx(16)).padding(.horizontal, VFM2.rpx(24))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(VFM2.palette.dangerSoft, in: RoundedRectangle(cornerRadius: VFM2.rpx(24), style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("aiNPC.save.issue")
     }
 }
 
 struct StoreCharacterSaveConfirmationSection: View {
     @ObservedObject var model: StoreCharacterModel
     let confirmation: StoreCharacterCoordinator.SaveConfirmation
+    /// Native-only confirm step (no MP counterpart), drawn in the page's card language: white card, 25rpx bold heading,
+    /// label / value lines, then the MP `.dc-sheet-actions` pair (退路 left, 确认 right).
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: VFM2.rpx(16)) {
+            t("storeCharacter.confirm.title").cyText(.meta, weight: .bold).foregroundStyle(VFM2.palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
             line(t("storeCharacter.row.name"), confirmation.payload.name)
             line(t("storeCharacter.row.greeting"), confirmation.payload.greeting)
             line(t("storeCharacter.row.persona"), confirmation.payload.persona)
             line(t("storeCharacter.row.knowledge"), confirmation.payload.knowledge)
             HStack {
-                t("storeCharacter.row.avatar")
+                t("storeCharacter.row.avatar").cyText(.caption).foregroundStyle(VFM2.palette.textTertiary)
                 Spacer()
-                if let avatar = StoreCharacterAvatar(code: confirmation.payload.avatar), let preset = avatar.preset {
-                    Text(LocalizedStringKey(preset.titleKey))
-                } else { t("storeCharacter.hero.photoSaved") }
+                Group {
+                    if let avatar = StoreCharacterAvatar(code: confirmation.payload.avatar), let preset = avatar.preset {
+                        Text(LocalizedStringKey(preset.titleKey))
+                    } else { t("storeCharacter.hero.photoSaved") }
+                }.cyText(.meta).foregroundStyle(VFM2.palette.textPrimary)
             }
-            t("storeCharacter.confirm.reviewHint").cyText(.bodyCompact).foregroundStyle(.secondary)
-            Button { Task { await model.coordinator.confirmSave(confirmation.id) } } label: { t("storeCharacter.action.confirmSave").bold() }
-                .accessibilityIdentifier("aiNPC.save.confirm")
-            Button(role: .cancel) { model.coordinator.cancelSave() } label: { t("storeCharacter.action.cancel") }
-                .accessibilityIdentifier("aiNPC.save.cancel")
-        } header: { t("storeCharacter.confirm.title") }
+            t("storeCharacter.confirm.reviewHint").cyText(.caption).foregroundStyle(VFM2.palette.textTertiary)
+            HStack(spacing: VFM2.rpx(16)) {
+                Button(role: .cancel) { model.coordinator.cancelSave() } label: { t("storeCharacter.action.cancel") }
+                    .buttonStyle(.cy(.secondary, .l))
+                    .accessibilityIdentifier("aiNPC.save.cancel")
+                Button { Task { await model.coordinator.confirmSave(confirmation.id) } } label: { t("storeCharacter.action.confirmSave") }
+                    .buttonStyle(.cy(.primary, .l))
+                    .accessibilityIdentifier("aiNPC.save.confirm")
+            }
+        }
+        .padding(VFM2.rpx(31))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(VFM2.palette.bgSurface, in: RoundedRectangle(cornerRadius: VFM2.rpx(38.5), style: .continuous))
     }
     private func line(_ title: Text, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            title.cyText(.meta).foregroundStyle(.secondary)
-            if value.isEmpty { t("storeCharacter.confirm.empty").foregroundStyle(.secondary) } else { Text(verbatim: value) }
+            title.cyText(.caption).foregroundStyle(VFM2.palette.textTertiary)
+            Group {
+                if value.isEmpty { t("storeCharacter.confirm.empty").foregroundStyle(VFM2.palette.textTertiary) } else { Text(verbatim: value) }
+            }.cyText(.meta).foregroundStyle(VFM2.palette.textPrimary)
         }
     }
 }
@@ -544,60 +642,80 @@ private struct StoreCharacterFieldSheet: View {
     private var c: StoreCharacterCoordinator { model.coordinator }
     var body: some View {
         NavigationStack {
-            Form {
-                if let edit = c.field, edit.field == .persona {
-                    // MC7-23-4: MP M-28 性格三选一 (温柔 / 可爱 / 毒舌), no free text. The Chinese label is the saved
-                    // value (MP writes the label into `persona`; the `personality` enum is a Core follow-up).
-                    Section {
-                        ForEach(Self.personas.indices, id: \.self) { index in
-                            let option = Self.personas[index]
-                            Button {
-                                c.updateField(option.value)
-                                c.saveField()
-                            } label: {
-                                HStack {
-                                    Text(option.title).foregroundStyle(CYColor.textPrimary)
-                                    Spacer()
-                                    if edit.value == option.value {
-                                        Image(systemName: c.saving ? "clock" : "checkmark").foregroundStyle(CYColor.brand).accessibilityHidden(true)
+            // vf 12-11: MP `cy-sheet` > `.dc-sheet-content` (16rpx gaps) — persona is the Threads-style `.tm-group`
+            // menu (tap = pick and save); text fields are the surface-subtle `.dc-input` / `.dc-textarea`, counter, 保存.
+            ScrollView {
+                VStack(alignment: .leading, spacing: VFM2.rpx(16)) {
+                    if let edit = c.field, edit.field == .persona {
+                        // MC7-23-4: MP M-28 性格三选一 (温柔 / 可爱 / 毒舌), no free text. The Chinese label is the saved
+                        // value (MP writes the label into `persona`; the `personality` enum is a Core follow-up).
+                        VStack(spacing: 0) {
+                            ForEach(Self.personas.indices, id: \.self) { index in
+                                let option = Self.personas[index]
+                                let picked = edit.value == option.value
+                                Button {
+                                    c.updateField(option.value)
+                                    c.saveField()
+                                } label: {
+                                    HStack(spacing: VFM2.rpx(24)) {
+                                        Text(option.title).cyText(.meta, weight: picked ? .bold : .medium).foregroundStyle(VFM2.palette.textPrimary)
+                                        Spacer()
+                                        if picked {
+                                            Image(systemName: c.saving ? "clock" : "checkmark").cyText(.cardTitle).foregroundStyle(VFM2.palette.textPrimary).accessibilityHidden(true)
+                                        }
                                     }
+                                    .padding(.horizontal, VFM2.rpx(32))
+                                    .frame(minHeight: VFM2.rpx(112))
+                                    .contentShape(Rectangle())
                                 }
-                                .frame(minHeight: CYSpacing.minTouchTarget)
-                                .contentShape(Rectangle())
+                                .buttonStyle(.plain)
+                                .disabled(c.saving || c.saveLocked)
+                                .accessibilityAddTraits(picked ? [.isSelected] : [])
+                                .accessibilityIdentifier("aiNPC.persona." + option.id)
+                                if index < Self.personas.count - 1 {
+                                    Rectangle().fill(VFM2.palette.borderSubtle).frame(height: 0.5).accessibilityHidden(true)
+                                }
                             }
-                            .disabled(c.saving || c.saveLocked)
-                            .accessibilityAddTraits(edit.value == option.value ? [.isSelected] : [])
-                            .accessibilityIdentifier("aiNPC.persona." + option.id)
                         }
-                    }
-                    if let notice = c.notice { Section { StoreCharacterNoticeText(notice: notice) } }
-                    if let issue = c.saveIssue { Section { StoreCharacterSaveIssueView(model: model, issue: issue) } }
-                    if let confirmation = c.saveConfirmation, case .field = confirmation.origin {
-                        StoreCharacterSaveConfirmationSection(model: model, confirmation: confirmation)
-                    }
-                } else if let edit = c.field {
-                    Section {
+                        .background(VFM2.palette.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: VFM2.rpx(40), style: .continuous))
+                        if let notice = c.notice { StoreCharacterNoticeText(notice: notice) }
+                        if let issue = c.saveIssue { StoreCharacterSaveIssueView(model: model, issue: issue) }
+                        if let confirmation = c.saveConfirmation, case .field = confirmation.origin {
+                            StoreCharacterSaveConfirmationSection(model: model, confirmation: confirmation)
+                        }
+                    } else if let edit = c.field {
                         TextField(text: Binding(get: { c.field?.value ?? "" }, set: { c.updateField($0) }),
                                   prompt: prompt(edit.field),
                                   axis: edit.field.multiline ? .vertical : .horizontal) { label(edit.field) }
                             .lineLimit(edit.field.multiline ? 6...14 : 1...1)
+                            .textFieldStyle(.plain)
+                            .cyText(.meta)
+                            .foregroundStyle(VFM2.palette.textPrimary)
+                            .padding(.horizontal, VFM2.rpx(23))
+                            .padding(.vertical, edit.field.multiline ? VFM2.rpx(23) : 0)
+                            .frame(minHeight: edit.field.multiline ? VFM2.rpx(338) : VFM2.rpx(88), alignment: edit.field.multiline ? .topLeading : .leading)
+                            .background(VFM2.palette.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: VFM2.rpx(23), style: .continuous))
                             .disabled(c.saving).accessibilityIdentifier("aiNPC.field.input")
-                        HStack { Spacer(); Text(verbatim: edit.counter).cyText(.meta).foregroundStyle(.secondary).accessibilityIdentifier("aiNPC.field.counter") }
-                    }
-                    if let notice = c.notice { Section { StoreCharacterNoticeText(notice: notice) } }
-                    if let issue = c.saveIssue { Section { StoreCharacterSaveIssueView(model: model, issue: issue) } }
-                    if let confirmation = c.saveConfirmation, case .field = confirmation.origin {
-                        StoreCharacterSaveConfirmationSection(model: model, confirmation: confirmation)
-                    } else {
-                        Section {
+                        Text(verbatim: edit.counter).cyText(.caption).foregroundStyle(VFM2.palette.textTertiary)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .accessibilityIdentifier("aiNPC.field.counter")
+                        if let notice = c.notice { StoreCharacterNoticeText(notice: notice) }
+                        if let issue = c.saveIssue { StoreCharacterSaveIssueView(model: model, issue: issue) }
+                        if let confirmation = c.saveConfirmation, case .field = confirmation.origin {
+                            StoreCharacterSaveConfirmationSection(model: model, confirmation: confirmation)
+                        } else {
                             Button { c.saveField() } label: {
                                 HStack { Spacer(); if c.saving { ProgressView() }; t("storeCharacter.action.save").bold(); Spacer() }
                             }
+                            .buttonStyle(.cy(.primary, .l))
                             .disabled(c.saving || c.saveLocked).accessibilityIdentifier("aiNPC.field.save")
                         }
                     }
                 }
+                .padding(.horizontal, VFM2.rpx(32)).padding(.top, VFM2.rpx(8)).padding(.bottom, VFM2.rpx(48))
             }
+            .scrollIndicators(.hidden)
+            .background(VFM2.palette.bgSurface.ignoresSafeArea())
             .navigationTitle(c.field.map { label($0.field) } ?? Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -640,26 +758,36 @@ private struct StoreCharacterPresetSheet: View {
     private var c: StoreCharacterCoordinator { model.coordinator }
     var body: some View {
         NavigationStack {
+            // vf 12-11: MP `.npc-grid` — four columns, 15rpx gaps, 156rpx tiles with a 23rpx radius and a 4rpx black
+            // ring on the pick, 21rpx tertiary names; then the primary 使用这个形象 (`.dc-sheet-content`, 16rpx gaps).
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 16) {
-                    ForEach(MerchantNPCPresetAvatar.all) { preset in
-                        Button { c.pickPreset(preset.id) } label: {
-                            VStack(spacing: 6) {
-                                MerchantNPCPresetArtwork(avatar: preset).frame(width: 88, height: 88)
-                                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).stroke(c.presetPick == preset.id ? Color.accentColor : .clear, lineWidth: 3))
-                                Text(LocalizedStringKey(preset.titleKey)).cyText(.meta)
+                VStack(spacing: VFM2.rpx(16)) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: VFM2.rpx(15)), count: 4), spacing: VFM2.rpx(15)) {
+                        ForEach(MerchantNPCPresetAvatar.all) { preset in
+                            Button { c.pickPreset(preset.id) } label: {
+                                VStack(spacing: VFM2.rpx(6)) {
+                                    MerchantNPCPresetArtwork(avatar: preset)
+                                        .frame(maxWidth: .infinity).frame(height: VFM2.rpx(156))
+                                        .clipShape(RoundedRectangle(cornerRadius: VFM2.rpx(23), style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: VFM2.rpx(23), style: .continuous)
+                                            .strokeBorder(c.presetPick == preset.id ? VFM2.palette.actionPrimaryBg : .clear, lineWidth: VFM2.rpx(4)))
+                                    Text(LocalizedStringKey(preset.titleKey)).cyText(.caption).foregroundStyle(VFM2.palette.textTertiary)
+                                        .multilineTextAlignment(.center)
+                                }
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(c.presetPick == preset.id ? [.isSelected] : [])
+                            .accessibilityIdentifier("aiNPC.preset." + preset.id)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(c.presetPick == preset.id ? [.isSelected] : [])
-                        .accessibilityIdentifier("aiNPC.preset." + preset.id)
                     }
+                    Button { c.confirmPreset() } label: { t("storeCharacter.preset.use").frame(maxWidth: .infinity) }
+                        .buttonStyle(.cy(.primary, .l)).accessibilityIdentifier("aiNPC.preset.use")
                 }
-                .padding()
-                Button { c.confirmPreset() } label: { t("storeCharacter.preset.use").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary, .l)).padding(.horizontal).accessibilityIdentifier("aiNPC.preset.use")
+                .padding(.horizontal, VFM2.rpx(32)).padding(.top, VFM2.rpx(8)).padding(.bottom, VFM2.rpx(48))
             }
+            .scrollIndicators(.hidden)
+            .background(VFM2.palette.bgSurface.ignoresSafeArea())
             .navigationTitle(t("storeCharacter.preset.title")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button { c.closePresets() } label: { t("storeCharacter.action.close") } }
@@ -690,58 +818,76 @@ private struct StoreCharacterVoiceSheet: View {
     }
     var body: some View {
         NavigationStack {
-            List {
-                Section { t("storeCharacter.voice.heading").cyText(.cardTitle).accessibilityAddTraits(.isHeader) }
-                if status != .pending {
-                    Section {
-                        Toggle(isOn: Binding(get: { c.voiceConsent }, set: { c.setVoiceConsent($0) })) { t("storeCharacter.voice.consent").cyText(.bodyCompact) }
-                            .accessibilityIdentifier("aiNPC.voice.consent")
-                    }
-                }
-                switch status {
-                case .pending:
-                    Section {
-                        ProgressView()
-                        t("storeCharacter.voice.pendingBody")
-                        Button { Task { await c.refreshVoice() } } label: { t("storeCharacter.voice.refresh") }.accessibilityIdentifier("aiNPC.voice.refresh")
-                    }
-                case .ready:
-                    Section {
-                        t("storeCharacter.voice.readyBody").accessibilityIdentifier("aiNPC.voice.ready")
-                        if sampleURL != nil {
-                            Button { toggleSample() } label: {
-                                Label(samplePlaying ? "merchantCoop.npc.voice.pauseSample" : "merchantCoop.npc.voice.playSample",
-                                      systemImage: samplePlaying ? "pause.circle" : "play.circle")
-                            }
-                            .frame(minHeight: CYSpacing.minTouchTarget)
-                            .accessibilityIdentifier("aiNPC.voice.playSample")
+            // vf 12-11: MP `cy-sheet` > `.dc-sheet-content.npc-voice` — one white column with 16rpx gaps: 25rpx bold
+            // heading, consent, then the state block; paired actions sit side by side (`.dc-sheet-actions`).
+            ScrollView {
+                VStack(alignment: .leading, spacing: VFM2.rpx(16)) {
+                    t("storeCharacter.voice.heading").cyText(.meta, weight: .bold).foregroundStyle(VFM2.palette.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    if status != .pending {
+                        Toggle(isOn: Binding(get: { c.voiceConsent }, set: { c.setVoiceConsent($0) })) {
+                            t("storeCharacter.voice.consent").cyText(.caption).foregroundStyle(VFM2.palette.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        Button { samplePlayer?.pause(); samplePlaying = false; c.resetRecording() } label: { t("storeCharacter.voice.rerecord") }.accessibilityIdentifier("aiNPC.voice.rerecord")
-                        if canClearVoice { clearVoiceButton }
+                        .frame(minHeight: VFM2.rpx(88))
+                        .accessibilityIdentifier("aiNPC.voice.consent")
                     }
-                case .none, .failed:
-                    if status == .failed {
-                        Section {
-                            t("storeCharacter.voice.failedBody").foregroundStyle(CYColor.dangerText)
+                    switch status {
+                    case .pending:
+                        ProgressView().frame(maxWidth: .infinity)
+                        t("storeCharacter.voice.pendingBody").cyText(.caption).foregroundStyle(VFM2.palette.textTertiary)
+                        Button { Task { await c.refreshVoice() } } label: { t("storeCharacter.voice.refresh") }
+                            .buttonStyle(.cy(.secondary, .l)).accessibilityIdentifier("aiNPC.voice.refresh")
+                    case .ready:
+                        t("storeCharacter.voice.readyBody").cyText(.caption).foregroundStyle(VFM2.palette.textTertiary)
+                            .accessibilityIdentifier("aiNPC.voice.ready")
+                        HStack(spacing: VFM2.rpx(16)) {
+                            if sampleURL != nil {
+                                Button { toggleSample() } label: {
+                                    Text(LocalizedStringKey(samplePlaying ? "merchantCoop.npc.voice.pauseSample" : "merchantCoop.npc.voice.playSample"))
+                                }
+                                .buttonStyle(.cy(.secondary, .l))
+                                .accessibilityIdentifier("aiNPC.voice.playSample")
+                            }
+                            Button { samplePlayer?.pause(); samplePlaying = false; c.resetRecording() } label: { t("storeCharacter.voice.rerecord") }
+                                .buttonStyle(.cy(.primary, .l)).accessibilityIdentifier("aiNPC.voice.rerecord")
+                        }
+                        if canClearVoice { clearVoiceButton }
+                    case .none, .failed:
+                        if status == .failed {
+                            t("storeCharacter.voice.failedBody").cyText(.caption).foregroundStyle(VFM2.palette.danger)
                             if canClearVoice, c.recording == nil { clearVoiceButton }
                         }
+                        if let recording = c.recording { recorded(recording) } else { voiceMode }
                     }
-                    if let recording = c.recording { recorded(recording) } else { voiceMode }
-                }
-                if let confirmation = c.voiceConfirmation { consentDialog(confirmation) }
-                if let confirmation = c.voiceClear { clearDialog(confirmation) }
-                if let issue = c.voiceIssue {
-                    Section {
-                        VStack(alignment: .leading, spacing: 4) { t("storeCharacter.issue.title").bold(); issueText(issue) }
-                            .cyText(.bodyCompact).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("aiNPC.voice.issue")
+                    if let confirmation = c.voiceConfirmation { consentDialog(confirmation) }
+                    if let confirmation = c.voiceClear { clearDialog(confirmation) }
+                    if let issue = c.voiceIssue {
+                        // MP `cy-inline-error kind="error"` 暂未完成 (+ 查询原请求 when the result is unknown).
+                        HStack(alignment: .top, spacing: VFM2.rpx(24)) {
+                            Image(systemName: "exclamationmark.triangle").font(.body).foregroundStyle(VFM2.palette.danger)
+                                .frame(width: VFM2.rpx(48), height: VFM2.rpx(48)).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
+                                t("storeCharacter.issue.title").cyText(.bodyCompact, weight: .semibold).foregroundStyle(VFM2.palette.textPrimary)
+                                issueText(issue).cyText(.caption).foregroundStyle(VFM2.palette.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.vertical, VFM2.rpx(16)).padding(.horizontal, VFM2.rpx(24))
+                        .background(VFM2.palette.dangerSoft, in: RoundedRectangle(cornerRadius: VFM2.rpx(24), style: .continuous))
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("aiNPC.voice.issue")
+                    }
+                    if c.voiceUnknown {
+                        Button { Task { await c.refreshVoice() } } label: { t("storeCharacter.voice.queryStatus") }
+                            .buttonStyle(.cy(.secondary, .l)).accessibilityIdentifier("aiNPC.voice.query")
                     }
                 }
-                if c.voiceUnknown {
-                    Section {
-                        Button { Task { await c.refreshVoice() } } label: { t("storeCharacter.voice.queryStatus") }.accessibilityIdentifier("aiNPC.voice.query")
-                    }
-                }
+                .padding(.horizontal, VFM2.rpx(32)).padding(.top, VFM2.rpx(8)).padding(.bottom, VFM2.rpx(48))
             }
+            .scrollIndicators(.hidden)
+            .background(VFM2.palette.bgSurface.ignoresSafeArea())
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -763,70 +909,142 @@ private struct StoreCharacterVoiceSheet: View {
         default: return t("storeCharacter.voice.titleRecord")
         }
     }
+    /// MP `.npc-voice-mode`: surface-subtle 28rpx-radius card — 32rpx bold title, 6rpx progress segments (current info),
+    /// a white 520rpx stage with the 34rpx bold sentence over the two rings and the waveform orb, and the 104rpx
+    /// dark hold button.
     @ViewBuilder private var voiceMode: some View {
-        Section {
-            t("storeCharacter.voice.mode").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
+            t("storeCharacter.voice.mode").cyText(.cardTitle, weight: .bold).foregroundStyle(VFM2.palette.textPrimary).accessibilityAddTraits(.isHeader)
+            HStack(spacing: VFM2.rpx(8)) {
                 ForEach(0..<StoreCharacterVoiceScript.sentenceCount, id: \.self) { index in
-                    Capsule().fill(index == 0 ? Color.accentColor : Color.secondary.opacity(0.3)).frame(height: 4)
+                    Capsule().fill(index == 0 ? VFM2.palette.info : VFM2.palette.borderSubtle).frame(height: VFM2.rpx(6))
                 }
             }
+            .padding(.vertical, VFM2.rpx(16))
             .accessibilityElement().accessibilityLabel(t("storeCharacter.voice.progress"))
             .accessibilityValue(Text("merchant.onboarding.progress \(1) \(StoreCharacterVoiceScript.sentenceCount)"))
-            t("storeCharacter.voice.sentence1")
-            Button {} label: { t("storeCharacter.voice.hold").frame(maxWidth: .infinity) }
-                .buttonStyle(.cy(.primary, .l)).disabled(true).accessibilityIdentifier("aiNPC.voice.hold")
-            t("storeCharacter.voice.recordingUnavailable").cyText(.bodyCompact).foregroundStyle(.secondary)
+            ZStack {
+                GeometryReader { proxy in
+                    let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height * 0.7)
+                    ZStack {
+                        Circle().stroke(VFM2.palette.borderStrong, lineWidth: VFM2.rpx(2)).opacity(0.2)
+                            .frame(width: VFM2.rpx(430), height: VFM2.rpx(430)).position(center)
+                        Circle().stroke(VFM2.palette.borderStrong, lineWidth: VFM2.rpx(2)).opacity(0.45)
+                            .frame(width: VFM2.rpx(300), height: VFM2.rpx(300)).position(center)
+                        Circle().fill(VFM2.palette.bgSurface)
+                            .overlay(Circle().stroke(VFM2.palette.textTertiary, lineWidth: VFM2.rpx(2)))
+                            .overlay(StoreCharacterWaveform().foregroundStyle(VFM2.palette.textPrimary))
+                            .frame(width: VFM2.rpx(196), height: VFM2.rpx(196)).position(center)
+                    }
+                }
+                .accessibilityHidden(true)
+                VStack {
+                    t("storeCharacter.voice.sentence1").cyText(.sectionTitle, weight: .bold).foregroundStyle(VFM2.palette.textPrimary)
+                        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                    Spacer(minLength: 0)
+                }
+                .padding(VFM2.rpx(24))
+            }
+            .frame(height: VFM2.rpx(520))
+            .background(VFM2.palette.bgSurface, in: RoundedRectangle(cornerRadius: VFM2.rpx(32), style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: VFM2.rpx(32), style: .continuous))
+            Button {} label: {
+                t("storeCharacter.voice.hold").cyText(.bodyCompact, weight: .bold).foregroundStyle(VFM2.palette.textInverse)
+                    .frame(maxWidth: .infinity, minHeight: VFM2.rpx(104))
+                    .background(VFM2.palette.textPrimary, in: RoundedRectangle(cornerRadius: VFM2.rpx(32), style: .continuous))
+            }
+            .buttonStyle(.plain).disabled(true).opacity(0.58).padding(.top, VFM2.rpx(16))
+            .accessibilityIdentifier("aiNPC.voice.hold")
+        }
+        .padding(VFM2.rpx(24))
+        .background(VFM2.palette.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: VFM2.rpx(28), style: .continuous))
+        Group {
+            t("storeCharacter.voice.recordingUnavailable").cyText(.caption).foregroundStyle(VFM2.palette.textTertiary)
             // MC8-23-8 (ai-npc index.wxml:303): a denied microphone grant offers 去设置开启麦克风.
             if AVAudioApplication.shared.recordPermission == .denied {
                 Button {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 } label: {
-                    Label("merchantCoop.npc.voice.openMicSettings", systemImage: "mic.slash").frame(minHeight: CYSpacing.minTouchTarget)
+                    Text("merchantCoop.npc.voice.openMicSettings")
                 }
+                .buttonStyle(.cy(.secondary, .l))
                 .accessibilityIdentifier("aiNPC.voice.openMicSettings")
             }
             if c.canRecord {
                 Button { c.useSyntheticRecording() } label: { t("storeCharacter.voice.useSample") }
+                    .buttonStyle(.cy(.secondary, .l))
                     .disabled(c.voiceBusy || c.voiceUnknown).accessibilityIdentifier("aiNPC.voice.useSample")
             }
         }
     }
+    /// MP L09: the same voice card, progress full, `.npc-voice-complete` (32rpx bold title + muted line, centred),
+    /// then `.dc-sheet-actions` 重新录音 (secondary) · 确认并生成声音 (primary).
     @ViewBuilder private func recorded(_ recording: StoreCharacterRecordedSample) -> some View {
-        Section {
-            t("storeCharacter.voice.recordedTitle").cyText(.cardTitle).accessibilityAddTraits(.isHeader).accessibilityIdentifier("aiNPC.voice.recorded")
-            (Text(verbatim: String(recording.durationSeconds)) + t("storeCharacter.voice.recordedHint")).cyText(.bodyCompact).foregroundStyle(.secondary)
-            Button { c.resetRecording() } label: { t("storeCharacter.voice.rerecord") }
-                .disabled(c.voiceBusy || c.voiceUnknown).accessibilityIdentifier("aiNPC.voice.reset")
-            if canClearVoice { clearVoiceButton }
-            Button { c.prepareEnroll() } label: {
-                HStack { if c.voiceBusy { ProgressView() }; t("storeCharacter.voice.enroll").bold() }
+        VStack(alignment: .leading, spacing: 0) {
+            t("storeCharacter.voice.mode").cyText(.cardTitle, weight: .bold).foregroundStyle(VFM2.palette.textPrimary)
+            HStack(spacing: VFM2.rpx(8)) {
+                ForEach(0..<StoreCharacterVoiceScript.sentenceCount, id: \.self) { _ in
+                    Capsule().fill(VFM2.palette.success).frame(height: VFM2.rpx(6))
+                }
             }
-            .disabled(c.voiceBusy || c.voiceUnknown || !c.voiceConsent).accessibilityIdentifier("aiNPC.voice.enroll")
+            .padding(.vertical, VFM2.rpx(16)).accessibilityHidden(true)
+            VStack(spacing: VFM2.rpx(8)) {
+                t("storeCharacter.voice.recordedTitle").cyText(.cardTitle, weight: .bold).foregroundStyle(VFM2.palette.textPrimary)
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("aiNPC.voice.recorded")
+                (Text(verbatim: String(recording.durationSeconds)) + t("storeCharacter.voice.recordedHint")).cyText(.caption).foregroundStyle(VFM2.palette.textTertiary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, VFM2.rpx(32))
         }
+        .padding(VFM2.rpx(24))
+        .background(VFM2.palette.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: VFM2.rpx(28), style: .continuous))
+        HStack(spacing: VFM2.rpx(16)) {
+            Button { c.resetRecording() } label: { t("storeCharacter.voice.rerecord") }
+                .buttonStyle(.cy(.secondary, .l))
+                .disabled(c.voiceBusy || c.voiceUnknown).accessibilityIdentifier("aiNPC.voice.reset")
+            Button { c.prepareEnroll() } label: { t("storeCharacter.voice.enroll") }
+                .buttonStyle(.cy(.primary, .l, isLoading: c.voiceBusy))
+                .disabled(c.voiceBusy || c.voiceUnknown || !c.voiceConsent).accessibilityIdentifier("aiNPC.voice.enroll")
+        }
+        if canClearVoice { clearVoiceButton }
     }
     private var canClearVoice: Bool { c.canEnroll && (status == .ready || status == .failed) }
     private var clearVoiceButton: some View {
         Button { c.prepareClearVoice() } label: { t("storeCharacter.voice.clear") }
+            .buttonStyle(.cy(.secondary, .l))
             .accessibilityIdentifier("aiNPC.voice.clear")
     }
+    /// In-sheet confirm blocks (native-only steps): surface-subtle panel, 25rpx bold title, 22rpx body, then the
+    /// `.dc-sheet-actions` pair — 退路 left (secondary), 确认 right.
+    private func confirmPanel<Actions: View>(_ title: Text, _ message: Text, @ViewBuilder actions: () -> Actions) -> some View {
+        VStack(alignment: .leading, spacing: VFM2.rpx(16)) {
+            title.cyText(.meta, weight: .bold).foregroundStyle(VFM2.palette.textPrimary).accessibilityAddTraits(.isHeader)
+            message.cyText(.caption).foregroundStyle(VFM2.palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: VFM2.rpx(16)) { actions() }
+        }
+        .padding(VFM2.rpx(24))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(VFM2.palette.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: VFM2.rpx(28), style: .continuous))
+    }
     @ViewBuilder private func clearDialog(_ confirmation: StoreCharacterCoordinator.VoiceClearConfirmation) -> some View {
-        Section {
-            t("storeCharacter.voice.clearBody").cyText(.bodyCompact)
-            Button(role: .destructive) { Task { await c.confirmClearVoice(confirmation.id) } } label: { t("storeCharacter.voice.clearConfirm").bold() }
-                .accessibilityIdentifier("aiNPC.voice.clearConfirm")
+        confirmPanel(t("storeCharacter.voice.clearTitle"), t("storeCharacter.voice.clearBody")) {
             Button(role: .cancel) { c.cancelClearVoice() } label: { t("storeCharacter.voice.clearCancel") }
+                .buttonStyle(.cy(.secondary, .l))
                 .accessibilityIdentifier("aiNPC.voice.clearCancel")
-        } header: { t("storeCharacter.voice.clearTitle") }
+            Button(role: .destructive) { Task { await c.confirmClearVoice(confirmation.id) } } label: { t("storeCharacter.voice.clearConfirm") }
+                .buttonStyle(.cy(.destructive, .l))
+                .accessibilityIdentifier("aiNPC.voice.clearConfirm")
+        }
     }
     @ViewBuilder private func consentDialog(_ confirmation: StoreCharacterCoordinator.VoiceConfirmation) -> some View {
-        Section {
-            t("storeCharacter.consent.body").cyText(.bodyCompact)
-            Button { Task { await c.agreeAndEnroll(confirmation.id) } } label: { t("storeCharacter.consent.agree").bold() }
-                .accessibilityIdentifier("aiNPC.consent.agree")
+        confirmPanel(t("storeCharacter.consent.title"), t("storeCharacter.consent.body")) {
             Button(role: .cancel) { c.declineVoiceConsent() } label: { t("storeCharacter.consent.decline") }
+                .buttonStyle(.cy(.secondary, .l))
                 .accessibilityIdentifier("aiNPC.consent.decline")
-        } header: { t("storeCharacter.consent.title") }
+            Button { Task { await c.agreeAndEnroll(confirmation.id) } } label: { t("storeCharacter.consent.agree") }
+                .buttonStyle(.cy(.primary, .l))
+                .accessibilityIdentifier("aiNPC.consent.agree")
+        }
     }
     private func issueText(_ issue: StoreCharacterCoordinator.VoiceIssue) -> Text {
         switch issue {
@@ -838,6 +1056,19 @@ private struct StoreCharacterVoiceSheet: View {
         case .enrollUnknown: return t("storeCharacter.voiceIssue.enrollUnknown")
         case .writesDisabled: return t("storeCharacter.voiceIssue.writesDisabled")
         }
+    }
+}
+
+/// MP `.npc-wave`: eleven 5rpx bars, 22–62rpx tall, symmetric, 5rpx apart (static; no idle animation).
+private struct StoreCharacterWaveform: View {
+    private static let heights: [CGFloat] = [22, 32, 42, 54, 46, 62, 46, 54, 42, 32, 22]
+    var body: some View {
+        HStack(spacing: VFM2.rpx(5)) {
+            ForEach(Self.heights.indices, id: \.self) { index in
+                Capsule().frame(width: VFM2.rpx(5), height: VFM2.rpx(Self.heights[index]))
+            }
+        }
+        .frame(height: VFM2.rpx(64))
     }
 }
 
@@ -951,8 +1182,9 @@ private struct StoreCharacterReformSection: View {
             HStack(spacing: CYSpacing.xs) {
                 ForEach(steps.indices, id: \.self) { index in
                     Capsule(style: .continuous)
-                        .fill(index == step ? CYColor.textPrimary : CYColor.textTertiary.opacity(0.4))
-                        .frame(width: index == step ? 20 : 8, height: 6)
+                        // MP `.ni-dot`: 36×12rpx, idle scaled to 0.34 in `--cy-bg-card-2`, current in the title colour.
+                        .fill(index == step ? VFM2.palette.textPrimary : VFM2.palette.bgSurfaceSubtle)
+                        .frame(width: VFM2.rpx(index == step ? 36 : 12.24), height: VFM2.rpx(12))
                 }
             }
             .accessibilityHidden(true)
@@ -970,17 +1202,17 @@ private struct StoreCharacterReformSection: View {
     private func page(_ item: Step) -> some View {
         VStack(spacing: CYSpacing.md) {
             HStack(alignment: .bottom, spacing: CYSpacing.sm) {
-                item.a.resizable().scaledToFit().frame(width: 120, height: 120)
-                item.b.resizable().scaledToFit().frame(width: 64, height: 64)
+                item.a.resizable().scaledToFit().frame(width: VFM2.rpx(240), height: VFM2.rpx(240))
+                item.b.resizable().scaledToFit().frame(width: VFM2.rpx(128), height: VFM2.rpx(128))
             }
             .accessibilityHidden(true)
             Text(item.title)
-                .cyText(.sectionTitle)
-                .foregroundStyle(CYColor.textPrimary)
+                .cyText(.sheetTitle)
+                .foregroundStyle(VFM2.palette.textPrimary)
                 .multilineTextAlignment(.center)
             Text(item.line)
-                .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
+                .cyText(.caption)
+                .foregroundStyle(VFM2.palette.textTertiary)
                 .multilineTextAlignment(.center)
         }
         .accessibilityElement(children: .combine)

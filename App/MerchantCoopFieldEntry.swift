@@ -16,22 +16,60 @@ import SwiftUI
                     guard scenePhase == .active, route == nil else { return }
                     route = .init(document: document, field: field)
                 } label: {
-                    HStack(alignment: .top) {
-                        Text(LocalizedStringKey(field.titleKey))
-                        Spacer()
-                        if editable, case .cooperation(let settings) = document.coordinator.draft {
-                            let value = field.value(in: settings)
-                            // pq-merchant 12-10: MP coop-setting row values — 「N 人」 and the per-field 填写… placeholders.
-                            if value.isEmpty { Text(LocalizedStringKey(Self.placeholderKey(field))).foregroundStyle(.secondary) }
-                            else if field == .capacity { Text("pqm.coop.capacityValue \(value)").foregroundStyle(.secondary) }
-                            else { Text(verbatim: value).lineLimit(2).foregroundStyle(.secondary) }
-                        }
-                        if !readOnly { Image(systemName: "chevron.right").accessibilityHidden(true) }
-                    }.frame(minHeight: 44).contentShape(Rectangle())
+                    if field == .demand { demandBox(field) } else { cell(field) }
                 }.buttonStyle(.plain).disabled(!editable || readOnly)
                     .accessibilityIdentifier("merchant.coopField.open." + field.rawValue)
             }
         }
+    }
+    /// vf-merchant2 12-11: MP coop-setting `dc-fields` cy-cell — 13pt label in a 192rpx column, 12pt tertiary value
+    /// right-aligned, chevron only while editing, 54pt tall with the 16pt card inset.
+    private func cell(_ field: MerchantCoopField) -> some View {
+        HStack(alignment: .center, spacing: VFM2BDecor.cellGap) {
+            Text(LocalizedStringKey(field.titleKey))
+                .font(.footnote)
+                .foregroundStyle(CYColor.textPrimary)
+                .frame(minWidth: VFM2BDecor.rpx(192), alignment: .leading)
+            Spacer(minLength: 0)
+            if editable, case .cooperation(let settings) = document.coordinator.draft {
+                let value = field.value(in: settings)
+                // pq-merchant 12-10: MP coop-setting row values — 「N 人」 and the per-field 填写… placeholders.
+                Group {
+                    if value.isEmpty { Text(LocalizedStringKey(Self.placeholderKey(field))) }
+                    else if field == .capacity { Text("pqm.coop.capacityValue \(value)") }
+                    else { Text(verbatim: value).lineLimit(2) }
+                }
+                .font(.caption)
+                .foregroundStyle(CYColor.textTertiary)
+                .multilineTextAlignment(.trailing)
+            }
+            if !readOnly {
+                Image(systemName: "chevron.right").font(.footnote.weight(.medium))
+                    .foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, VFM2BDecor.cellPadX)
+        .frame(minHeight: VFM2BDecor.cellHeight)
+        .contentShape(Rectangle())
+    }
+    /// MP `.dc-textarea.cs-demand`: the 合作诉求 text (or 想要什么样的合作) in a 200rpx subtle box, 23rpx radius and
+    /// padding, 13pt type; tappable only while editing.
+    private func demandBox(_ field: MerchantCoopField) -> some View {
+        Group {
+            if editable, case .cooperation(let settings) = document.coordinator.draft, !field.value(in: settings).isEmpty {
+                Text(verbatim: field.value(in: settings))
+            } else {
+                Text(LocalizedStringKey(Self.placeholderKey(field)))
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(CYColor.textPrimary)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(VFM2BDecor.rpx(23))
+        .frame(minHeight: VFM2BDecor.rpx(200), alignment: .topLeading)
+        .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: VFM2BDecor.rpx(23), style: .continuous))
+        .contentShape(Rectangle())
     }
     static func placeholderKey(_ field: MerchantCoopField) -> String {
         switch field {

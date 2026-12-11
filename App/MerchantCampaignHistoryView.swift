@@ -80,8 +80,12 @@ struct MerchantCampaignHistoryView: View {
 
     @ViewBuilder private var content: some View {
         if model.campaigns.isEmpty && model.loading && !refreshing {
-            List { ForEach(0..<4, id: \.self) { _ in CYSkeleton(variant: .row) } }
-                .accessibilityIdentifier("merchant.campaigns.loading")
+            // vf 12-11 (MP `cy-skeleton type="list"`): placeholder rows on the page grey, 24 rpx / page-x padding.
+            ScrollView {
+                CYSkeleton(variant: .row)
+                    .padding(.vertical, VFM2.rpx(24)).padding(.horizontal, VFM2.rpx(32))
+            }
+            .accessibilityIdentifier("merchant.campaigns.loading")
         } else if model.campaigns.isEmpty, let issue = model.issue {
             if issue == MerchantBusinessFailure.denied.key {
                 MerchantDeniedState(title: "merchant.campaigns.denied", identifier: "merchant.campaigns.denied")
@@ -105,17 +109,26 @@ struct MerchantCampaignHistoryView: View {
             }
             .refreshable { await refresh() }
         } else {
-            List {
-                Section {
-                    ForEach(model.campaigns) { task in
-                        Button { selected = task } label: { row(task) }
-                            .tint(CYColor.textPrimary)
-                            .listRowSeparator(.hidden)
-                            .accessibilityIdentifier("merchant.campaigns.row.\(task.id)")
+            // vf 12-11 (MP crm-campaigns wxss:6-12 + merchant-finance `.fin-card` / `.fin-row`): one white card (32 rpx
+            // radius and padding) on the page grey with page-x sides, rows 48 rpx apart with no dividers, then the
+            // centred caption 仅显示最近 20 条 with 32 rpx above and below.
+            ScrollView {
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: VFM2.rpx(48)) {
+                        ForEach(model.campaigns) { task in
+                            Button { selected = task } label: { row(task) }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("merchant.campaigns.row.\(task.id)")
+                        }
                     }
-                } footer: {
-                    Text("merchant.campaigns.recentOnly").accessibilityIdentifier("merchant.campaigns.recentOnly")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .cyDomainCard(radius: VFM2.rpx(32), padding: VFM2.rpx(32))
+                    Text("merchant.campaigns.recentOnly").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                        .padding(.vertical, VFM2.rpx(32))
+                        .accessibilityIdentifier("merchant.campaigns.recentOnly")
                 }
+                .padding(.horizontal, VFM2.rpx(32)).padding(.bottom, VFM2.rpx(96))
             }
             .refreshable { await refresh() }
         }
@@ -131,38 +144,44 @@ struct MerchantCampaignHistoryView: View {
         }
     }
 
+    /// vf 12-11 (MP `.fin-row` / `.ccl-row`): an 88 rpx row; title card-title 600 on one line, then "time · channel ·"
+    /// in label grey with the status word in its tone colour (no chip), then the caption 送达 N / M 人; the 24 rpx
+    /// arrow-right 20 rpx after the text.
     private func row(_ task: MerchantCampaignTask) -> some View {
         let delivered = task.counts["deliveredCount"] ?? 0
         let total = task.counts["recipientCount"] ?? 0
-        return HStack(spacing: CYSpacing.sm) {
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+        return HStack(spacing: VFM2.rpx(20)) {
+            VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
                 Text(verbatim: task.title.flatMap { $0.isEmpty ? nil : $0 } ?? appLocalized("merchant.campaigns.untitled", locale: locale))
-                    .cyText(.bodyMedium)
+                    .cyText(.cardTitle, weight: .semibold)
                     .foregroundStyle(CYColor.textPrimary)
-                HStack(spacing: CYSpacing.xs) {
+                    .lineLimit(1)
+                HStack(spacing: VFM2.rpx(8)) {
                     if let time = MerchantCampaignHistoryCopy.time(task.source, "createTime") {
-                        Text(verbatim: time).monospacedDigit()
+                        Text(verbatim: time + " ·").monospacedDigit()
                     }
                     if let channel = MerchantCampaignHistoryCopy.channelKey(task.channel) {
-                        Text(LocalizedStringKey(channel))
+                        HStack(spacing: VFM2.rpx(8)) { Text(LocalizedStringKey(channel)); Text(verbatim: "·") }
                     }
-                    CYStatusChip(LocalizedStringKey(MerchantCampaignHistoryCopy.statusKey(task.status)),
-                                 tone: MerchantCampaignHistoryCopy.statusTone(task.status))
+                    Text(LocalizedStringKey(MerchantCampaignHistoryCopy.statusKey(task.status)))
+                        .foregroundStyle(VFM2.toneColor(MerchantCampaignHistoryCopy.statusTone(task.status)))
                 }
                 .cyText(.meta)
                 .foregroundStyle(CYColor.textSecondary)
                 Text("merchant.campaigns.summary \(delivered) \(total)")
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.textTertiary)
+                    .cyText(.caption)
+                    .foregroundStyle(CYColor.textSecondary)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // MP ccl-arrow: every row opens its per-customer results.
-            Image(systemName: "chevron.forward")
-                .cyText(.meta, weight: .semibold)
+            Image(systemName: "arrow.right")
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(CYColor.textSecondary)
                 .accessibilityHidden(true)
         }
-        .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+        .frame(minHeight: max(VFM2.rpx(88), CYSpacing.minTouchTarget), alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }
@@ -179,61 +198,50 @@ private struct MerchantCampaignDetailSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                switch phase {
-                case .loading:
-                    ForEach(0..<3, id: \.self) { _ in CYSkeleton(variant: .row) }
-                case .failed(let key):
-                    MerchantLoadFailedState(title: "merchant.campaigns.detailFailed",
-                                            message: appLocalized(String.LocalizationValue(key), locale: locale),
-                                            identifier: "merchant.campaigns.detailFailed") { Task { await load() } }
-                        .listRowBackground(Color.clear)
-                case .ready:
-                    if let detail {
-                        Section {
+            // vf 12-11 (MP crm-campaigns wxss:17-21 `.ccl-detail` / `.ccl-metrics`, wxml:51-82): the sheet body on its
+            // own white panel — the five-figure strip (card-title 700 number over a caption label, 16 rpx apart, 24 rpx
+            // under it), then the recipients in the same no-divider `.fin-card` rows, or the centred caption line.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    switch phase {
+                    case .loading:
+                        CYSkeleton(variant: .row)
+                    case .failed(let key):
+                        MerchantLoadFailedState(title: "merchant.campaigns.detailFailed",
+                                                message: appLocalized(String.LocalizationValue(key), locale: locale),
+                                                identifier: "merchant.campaigns.detailFailed") { Task { await load() } }
+                    case .ready:
+                        if let detail {
                             // MP ccl-metrics: one strip of five figures, number over label.
-                            HStack(alignment: .top, spacing: CYSpacing.sm) {
+                            HStack(alignment: .top, spacing: VFM2.rpx(16)) {
                                 count("merchant.campaigns.count.recipients", detail.counts["recipientCount"] ?? 0)
                                 count("merchant.campaigns.count.delivered", detail.counts["deliveredCount"] ?? 0)
                                 count("merchant.campaigns.count.noConsent", detail.counts["noConsentCount"] ?? 0)
                                 count("merchant.campaigns.count.frequency", detail.counts["frequencySkippedCount"] ?? 0)
                                 count("merchant.campaigns.count.undelivered", (detail.counts["failedCount"] ?? 0) + (detail.counts["retryableCount"] ?? 0))
                             }
-                        }
-                        Section {
+                            .padding(.bottom, VFM2.rpx(24))
                             if detail.recipients.isEmpty {
                                 Text("merchant.campaigns.noRecipients")
-                                    .foregroundStyle(CYColor.textSecondary)
+                                    .cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                                    .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                                    .padding(.vertical, VFM2.rpx(32))
                                     .accessibilityIdentifier("merchant.campaigns.noRecipients")
-                            }
-                            ForEach(detail.recipients) { recipient in
-                                let status = recipient.source.mbText("status")
-                                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                                    // MP shapeRecipient: a missing nickname reads 客户.
-                                    Text(verbatim: recipient.source.mbText("customerName")
-                                         ?? appLocalized("merchant.aftercareProgress.customer", locale: locale))
-                                        .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
-                                    HStack(spacing: CYSpacing.xs) {
-                                        // MP shapeRecipient timeText = deliveredAt.
-                                        if let time = MerchantCampaignHistoryCopy.time(recipient.source, "deliveredAt") {
-                                            Text(verbatim: time).monospacedDigit()
-                                        }
-                                        CYStatusChip(LocalizedStringKey(MerchantCampaignHistoryCopy.recipientStatusKey(status)),
-                                                     tone: MerchantCampaignHistoryCopy.recipientTone(status))
-                                    }
-                                    .cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                                    // MP: the reason shows only for the warning statuses (暂未送达 / 投递失败).
-                                    if MerchantCampaignHistoryCopy.recipientTone(status) == .warning,
-                                       let reason = recipient.source.mbText("failureMessage") {
-                                        Text(verbatim: reason).cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                            } else {
+                                VStack(alignment: .leading, spacing: VFM2.rpx(48)) {
+                                    ForEach(detail.recipients) { recipient in
+                                        recipientRow(recipient)
                                     }
                                 }
-                                .listRowSeparator(.hidden)
-                                .accessibilityElement(children: .combine)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                // MP `.fin-card` is the sheet's own white (merchant `--cy-comp-sheet-bg` = bg-surface):
+                                // only its 32 rpx inset shows.
+                                .padding(VFM2.rpx(32))
                             }
                         }
                     }
                 }
+                .padding(.horizontal, VFM2.rpx(32)).padding(.top, VFM2.rpx(16)).padding(.bottom, VFM2.rpx(64))
             }
             .navigationTitle(Text(verbatim: sheetTitle))
             .navigationBarTitleDisplayMode(.inline)
@@ -250,11 +258,38 @@ private struct MerchantCampaignDetailSheet: View {
         return detail.title.flatMap { $0.isEmpty ? nil : $0 } ?? appLocalized("merchant.campaigns.untitled", locale: locale)
     }
 
+    /// MP `.fin-row` without the arrow: name (card-title 600), "deliveredAt ·" + tone status (label), warning reason.
+    private func recipientRow(_ recipient: MerchantCampaignRecipient) -> some View {
+        let status = recipient.source.mbText("status")
+        return VStack(alignment: .leading, spacing: VFM2.rpx(8)) {
+            // MP shapeRecipient: a missing nickname reads 客户.
+            Text(verbatim: recipient.source.mbText("customerName")
+                 ?? appLocalized("merchant.aftercareProgress.customer", locale: locale))
+                .cyText(.cardTitle, weight: .semibold).foregroundStyle(CYColor.textPrimary).lineLimit(1)
+            HStack(spacing: VFM2.rpx(8)) {
+                // MP shapeRecipient timeText = deliveredAt.
+                if let time = MerchantCampaignHistoryCopy.time(recipient.source, "deliveredAt") {
+                    Text(verbatim: time + " ·").monospacedDigit()
+                }
+                Text(LocalizedStringKey(MerchantCampaignHistoryCopy.recipientStatusKey(status)))
+                    .foregroundStyle(VFM2.toneColor(MerchantCampaignHistoryCopy.recipientTone(status)))
+            }
+            .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            // MP: the reason shows only for the warning statuses (暂未送达 / 投递失败).
+            if MerchantCampaignHistoryCopy.recipientTone(status) == .warning,
+               let reason = recipient.source.mbText("failureMessage") {
+                Text(verbatim: reason).cyText(.caption).foregroundStyle(CYColor.textSecondary).lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: VFM2.rpx(88), alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
     private func count(_ key: LocalizedStringKey, _ value: Int) -> some View {
-        VStack(spacing: CYSpacing.xs) {
+        VStack(spacing: VFM2.rpx(8)) {
             Text(value, format: .number).cyText(.cardTitle, weight: .bold).monospacedDigit()
                 .foregroundStyle(CYColor.textPrimary)
-            Text(key).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            Text(key).cyText(.caption).foregroundStyle(CYColor.textSecondary)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
@@ -280,5 +315,20 @@ struct MerchantCampaignHistoryHost: View {
     var body: some View {
         MerchantCampaignHistoryView(model: model)
             .task { await model.load() }
+    }
+}
+
+/// vf 12-11: rpx → pt on the 390 pt design width for the crm-campaigns page literals (rpx × 390 / 750), and the MP
+/// `.ccl-status--*` tone colours.
+private enum VFM2 {
+    static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 }
+    static func toneColor(_ tone: CYStatusTone) -> Color {
+        switch tone {
+        case .success: return CYColor.successText
+        case .warning: return CYColor.warningText
+        case .danger: return CYColor.dangerText
+        case .info: return CYColor.infoText
+        case .neutral, .rare: return CYColor.textSecondary
+        }
     }
 }

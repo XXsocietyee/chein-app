@@ -26,19 +26,23 @@ struct MerchantOperationsHomeView: View {
         ("merchant.decor.section.character", [.character, .assets]),
         ("merchant.decor.section.coop", [.cooperation, .cityNodes, .templates]),
     ]
-    /// 常备权益 stays in the brand card (not a pp4 row).
-    private static let perksGroupIndex = 1
-    /// MP coop view lists 口碑 in 合作经营, after 承接设置.
-    private static let reviewsGroupIndex = 4
+    /// MC8-19-1: 看公开主页 sits on the right of the store card's status row (MP `dc-public`).
+    @Environment(\.merchantPublicHomePreview) private var publicHomePreview
     var body: some View {
         let readPermit = readLifetime.permit
-        List {
+        // vf-merchant2 12-11: MP decor home is a scroll of white `dc-card`s (20pt radius, 20pt gaps) on the #F3F4F4
+        // page, rows are cy-cells (54pt, 16pt inset, 13pt title, 12pt tertiary value, chevron, hairline between).
+        ScrollView {
+          VStack(alignment: .leading, spacing: VFM2BDecor.cardGap) {
             MerchantOperationsBoundary(isExample: reader.isOfflineExample)
             if loadedScope == reader.scope, let access {
                 if access.identity.active && access.profileWrite && access.identity.allows(.basicRead), let cityMerchantFactory {
                     NavigationLink { SessionCityMerchantIntentView(factory: cityMerchantFactory) } label: {
-                        Label { Text("cityMerchant.entry", tableName: "CityMerchantOperations") } icon: { Image(systemName: "storefront") }
-                    }.accessibilityIdentifier("merchant.operations.cityEntry")
+                        VFM2BDecorCell(titleText: Text("cityMerchant.entry", tableName: "CityMerchantOperations"))
+                    }
+                    .buttonStyle(CYListRowButtonStyle())
+                    .vfm2bDecorCard()
+                    .accessibilityIdentifier("merchant.operations.cityEntry")
                 }
                 let blocked = MerchantOperationsHomeState.resolve(active: access.identity.active, visibleEntryCount: groups.reduce(0) { total, group in total + group.destinations.filter { access.allows($0) }.count })
                 // MC7-19-3 / MC7-19-5: inactive identity → 去商家入驻; no decor grant → 当前身份不能装修店铺.
@@ -46,10 +50,8 @@ struct MerchantOperationsHomeView: View {
                 case .empty:
                     MerchantCoopApplyState(title: "merchant.decor.state.empty.title", message: "merchant.decor.state.empty.message",
                                            actionTitle: "merchantCoop.decor.openApplication", identifier: "merchantCoop.decor.inactive")
-                        .listRowBackground(Color.clear)
                 case .denied:
                     MerchantCoopActionState(systemImage: "lock", title: "merchantCoop.decor.denied.title", identifier: "closew5d.state.denied")
-                        .listRowBackground(Color.clear)
                 case .content:
                     EmptyView()
                 default:
@@ -61,44 +63,32 @@ struct MerchantOperationsHomeView: View {
                 // pq-merchant 12-10: MP decor home opens on the identity header (logo + name), then the store card
                 // (cover image, 营业中 / 已打烊 switch, then 看公开主页) above the entry cards. Logo / cover edits open
                 // the existing profile / decor editors (profile writers only); no new write.
+                let showsStatusRow = access.allows(.businessStatus) || MerchantDecorPublicHomeRow.isVisible(access: access, preview: publicHomePreview)
                 if case .content = blocked {
                     MerchantDecorIdentityHeader(reader: reader, fallbackName: access.identity.merchantName,
                                                 canEdit: access.profileWrite,
                                                 profileEditor: { destinationView(.profile, access: access) },
                                                 coverEditor: { destinationView(.decor, access: access) },
-                                                statusRow: { if access.allows(.businessStatus) { entry(.businessStatus, access: access) } })
-                } else if access.allows(.businessStatus) {
-                    Section { entry(.businessStatus, access: access) }
+                                                statusRow: { if showsStatusRow { storeStatusRow(access) } })
+                } else if showsStatusRow {
+                    storeStatusRow(access).vfm2bDecorCard()
                 }
-                // MC8-19-1: MP 看公开主页 under the store header.
-                MerchantDecorPublicHomeRow(access: access)
-                ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
-                    let visible = group.destinations.filter { access.allows($0) }
-                    let listed = visible.filter { $0 != .businessStatus }
-                    // pp4 12-10: MP 合作经营 order — 承接设置, 口碑, 升级权益, then 成为城市节点 (templates stay last).
-                    let trailing = listed.filter { $0 == .cityNodes || $0 == .templates }
-                    let leading = listed.filter { $0 != .cityNodes && $0 != .templates }
-                    let perks = index == Self.perksGroupIndex && access.identity.active ? perkTemplatesDestination : nil
-                    // MC9-19-4: 口碑 for any operator holding merchant:marketing:read, and for the owner (MP: in 合作经营).
-                    let reviews = index == Self.reviewsGroupIndex && (access.marketingRead || access.identity.isOwner) ? reviewsDestination : nil
-                    if !listed.isEmpty || perks != nil || reviews != nil {
-                        Section(group.titleKey) {
-                            ForEach(leading) { destination in entry(destination, access: access) }
-                            if let reviews {
-                                NavigationLink { reviews() } label: {
-                                    Label("merchantCoop.decor.reviews", systemImage: "star.bubble")
-                                }
-                                .accessibilityIdentifier("merchant.operations.entry.reviews")
-                            }
-                            if let perks {
-                                NavigationLink { perks() } label: {
-                                    Label("merchant.perks.title", systemImage: "gift")
-                                }
-                                .accessibilityIdentifier("merchant.operations.entry.perks")
-                            }
-                            // MC8-19-5: MP 升级权益 · 联系运营开通 (profile writers only, L07-020).
-                            if index == groups.count - 1, access.profileWrite { MerchantContactOperationsRow() }
-                            ForEach(trailing) { destination in entry(destination, access: access) }
+                // MP home cards: 门店信息 · 品牌介绍 · 门店相册, then AI 店铺角色. The MP 合作经营 view's rows
+                // (承接设置 · 口碑 · 常备权益, then 升级权益 · 成为城市节点) stay one tap away under the 合作经营 heading.
+                let rows = hubCards(access)
+                hubCard(rows.store, access: access)
+                hubCard(rows.character, access: access)
+                if !rows.coop.isEmpty || !rows.coopMore.isEmpty {
+                    VStack(alignment: .leading, spacing: VFM2BDecor.rpx(15)) {
+                        // MP `dc-heading` type (13pt bold) for the 合作经营 group label.
+                        Text("merchant.decor.section.coop")
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(CYColor.textPrimary)
+                            .padding(.horizontal, VFM2BDecor.rpx(8))
+                            .accessibilityAddTraits(.isHeader)
+                        VStack(spacing: VFM2BDecor.cardGap) {
+                            hubCard(rows.coop, access: access)
+                            hubCard(rows.coopMore, access: access)
                         }
                     }
                 }
@@ -122,10 +112,17 @@ struct MerchantOperationsHomeView: View {
                 }
                 .padding(CYSpacing.lg)
                 .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
-            } else { CYSkeleton(variant: .formSection).listRowBackground(Color.clear) }
+                .padding(.top, VFM2BDecor.rpx(120))
+            } else {
+                // MP `dc-skel-card`: the detail skeleton inside one white 20pt card.
+                CYSkeleton(variant: .detail).vfm2bDecorCard()
+            }
+          }
+          .padding(.horizontal, VFM2BDecor.pageX)
+          .padding(.top, VFM2BDecor.rpx(46))
+          .padding(.bottom, VFM2BDecor.rpx(46))
         }
-        .scrollContentBackground(.hidden)
+        .scrollIndicators(.hidden)
         .cyToast(verbatimMessage: $toast)
         .cyDomainScreen(.merchant)
         .cyPageTitle("merchant.operations.title")
@@ -147,18 +144,97 @@ struct MerchantOperationsHomeView: View {
             NavigationLink {
                 destinationView(destination, access: access)
             } label: {
-                if destination == .gallery {
-                    // MC8-19-8: MP 门店相册 · N 张照片.
-                    LabeledContent {
-                        MerchantDecorGalleryCount(reader: reader)
-                    } label: {
-                        Label(LocalizedStringKey(destination.titleKey), systemImage: symbol(destination))
+                if destination == .businessStatus {
+                    // Inside the MP `dc-status` row (12pt): the status page opens from its title.
+                    HStack(spacing: VFM2BDecor.cellGap) {
+                        Text(LocalizedStringKey(destination.titleKey))
+                        Image(systemName: "chevron.right").foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
                     }
+                    .font(.caption)
+                    .foregroundStyle(CYColor.textPrimary)
+                    .frame(minHeight: CYSpacing.minTouchTarget)
+                } else if destination == .gallery {
+                    // MC8-19-8: MP 门店相册 · N 张照片.
+                    VFM2BDecorCell(title: rowTitleKey(destination)) { MerchantDecorGalleryCount(reader: reader) }
                 } else {
-                    Label(LocalizedStringKey(destination.titleKey), systemImage: symbol(destination))
+                    VFM2BDecorCell(title: rowTitleKey(destination))
                 }
             }
+            .buttonStyle(CYListRowButtonStyle())
             .accessibilityIdentifier("merchant.operations.entry." + destination.id)
+        }
+    }
+    /// vf-merchant2 12-11: MP home cell titles — 门店信息 / 品牌介绍 / 门店相册 / 成为城市节点; the rest keep their page titles.
+    private func rowTitleKey(_ destination: MerchantOperationsDestination) -> LocalizedStringKey {
+        switch destination {
+        case .profile: return "merchant.decor.section.store"
+        case .decor: return "merchant.decor.section.brand"
+        case .gallery: return "merchant.decor.section.gallery"
+        case .cityNodes: return "vfm2.decor.cityNode"
+        default: return LocalizedStringKey(destination.titleKey)
+        }
+    }
+    /// MP `dc-status`: 营业中 / 已打烊 + switch on the left, 看公开主页 › on the right (50pt, 14pt inset, 12pt type).
+    private func storeStatusRow(_ access: MerchantOperationsAccess) -> some View {
+        HStack(spacing: VFM2BDecor.rpx(19)) {
+            if access.allows(.businessStatus) { entry(.businessStatus, access: access) }
+            Spacer(minLength: 0)
+            MerchantDecorPublicHomeRow(access: access)
+        }
+        .font(.caption)
+        .padding(.horizontal, VFM2BDecor.rpx(27))
+        .frame(minHeight: VFM2BDecor.rpx(96))
+    }
+    private enum HubRow { case destination(MerchantOperationsDestination), reviews, perks, contactOps }
+    /// The home cards in MP order. Every pushed page keeps its own entry and accessibility identifier.
+    private func hubCards(_ access: MerchantOperationsAccess) -> (store: [HubRow], character: [HubRow], coop: [HubRow], coopMore: [HubRow]) {
+        func visible(_ destinations: [MerchantOperationsDestination]) -> [HubRow] {
+            destinations.filter { access.allows($0) }.map { HubRow.destination($0) }
+        }
+        let store = visible([.profile, .decor, .story, .gallery])
+        let character = visible([.character, .assets])
+        var coop = visible([.cooperation])
+        // MC9-19-4: 口碑 for any operator holding merchant:marketing:read, and for the owner (MP: in 合作经营).
+        let showsReviews = (access.marketingRead || access.identity.isOwner) && reviewsDestination != nil
+        if showsReviews { coop.append(.reviews) }
+        // MP 合作经营 card: 常备权益 follows 口碑 (active identities only, as before).
+        if access.identity.active && perkTemplatesDestination != nil { coop.append(.perks) }
+        let trailing = visible([.cityNodes, .templates])
+        var coopMore: [HubRow] = []
+        // MC8-19-5: MP 升级权益 · 联系运营开通 (profile writers only, L07-020), above 成为城市节点.
+        if access.profileWrite && (!visible([.cooperation]).isEmpty || !trailing.isEmpty || showsReviews) { coopMore.append(.contactOps) }
+        coopMore += trailing
+        return (store, character, coop, coopMore)
+    }
+    @ViewBuilder private func hubCard(_ rows: [HubRow], access: MerchantOperationsAccess) -> some View {
+        if !rows.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                    hubRow(row, access: access)
+                    if index < rows.count - 1 { VFM2BDecorHairline() }
+                }
+            }
+            .vfm2bDecorCard()
+        }
+    }
+    @ViewBuilder private func hubRow(_ row: HubRow, access: MerchantOperationsAccess) -> some View {
+        switch row {
+        case .destination(let destination):
+            entry(destination, access: access)
+        case .reviews:
+            if let reviewsDestination {
+                NavigationLink { reviewsDestination() } label: { VFM2BDecorCell(title: "merchantCoop.decor.reviews") }
+                    .buttonStyle(CYListRowButtonStyle())
+                    .accessibilityIdentifier("merchant.operations.entry.reviews")
+            }
+        case .perks:
+            if let perkTemplatesDestination {
+                NavigationLink { perkTemplatesDestination() } label: { VFM2BDecorCell(title: "merchant.perks.title") }
+                    .buttonStyle(CYListRowButtonStyle())
+                    .accessibilityIdentifier("merchant.operations.entry.perks")
+            }
+        case .contactOps:
+            MerchantContactOperationsRow()
         }
     }
     /// The pushed page for a hub destination (shared by the entry rows and the identity header).
@@ -347,7 +423,8 @@ struct MerchantOperationsDocumentView: View {
             } else if let issue = coordinator.issue, coordinator.loadedScope == reader.scope {
                 VStack(spacing: CYSpacing.md) {
                     // MC8-20-3: MP gallery cy-error icon="empty-state" → the shared MP empty art above the title.
-                    if destination == .gallery { CYEmptyIllustration(kind: .generic, size: 96) }
+                    // vf-merchant2 12-11: MP coop-setting cy-error carries the same icon="empty-state" art.
+                    if destination == .gallery || destination == .cooperation { CYEmptyIllustration(kind: .generic, size: 96) }
                     // Parity decor P1: say which page failed, as the source does (品牌中心 / 相册 / 承接设置加载失败).
                     Text(Self.failureTitle(destination))
                         .cyText(.cardTitle)
@@ -589,11 +666,20 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
     @State private var busy = false
     let onResult: (String) -> Void
     var body: some View {
-        Toggle(isOn: Binding(get: { status == .open }, set: { on in Task { await save(on ? .open : .closed) } })) {
-            Label {
-                Text(LocalizedStringKey((status ?? .open).titleKey))
-            } icon: { Image(systemName: "storefront") }
+        // vf-merchant2 12-11: MP `dc-status` — the 营业中 / 已打烊 word, then the cy-switch right after it (no icon).
+        HStack(spacing: VFM2BDecor.rpx(19)) {
+            Text(LocalizedStringKey((status ?? .open).titleKey))
+                .font(.caption)
+                .foregroundStyle(CYColor.textPrimary)
+                .accessibilityHidden(true)
+            toggle
         }
+    }
+    private var toggle: some View {
+        Toggle(isOn: Binding(get: { status == .open }, set: { on in Task { await save(on ? .open : .closed) } })) {
+            Text(LocalizedStringKey((status ?? .open).titleKey))
+        }
+        .labelsHidden()
         .disabled(status == nil || busy)
         .accessibilityLabel(Text("merchantCoop.decor.businessStatus.toggle"))
         .accessibilityValue(Text(LocalizedStringKey((status ?? .closed).titleKey)))
@@ -654,16 +740,17 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
     }
 
     var body: some View {
-        Group {
-            Section {
-                identityRow
-                    .task(id: reader.scope) { await load() }
-            }
-            .listRowBackground(Color.clear)
-            Section {
+        // vf-merchant2 12-11: MP `dc-identity` sits on the page (no card), 8rpx above the store `dc-card`
+        // that holds the cover flush to its edges and the `dc-status` row.
+        VStack(alignment: .leading, spacing: VFM2BDecor.cardGap) {
+            identityRow
+                .task(id: reader.scope) { await load() }
+                .padding(.bottom, VFM2BDecor.rpx(8))
+            VStack(spacing: 0) {
                 coverRow
                 statusRow()
             }
+            .vfm2bDecorCard()
         }
     }
 
@@ -676,6 +763,7 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
     @ViewBuilder private var identityRow: some View {
         if canEdit {
             NavigationLink { profileEditor() } label: { identityLabel }
+                .buttonStyle(CYListRowButtonStyle())
                 .accessibilityHint(Text("pqm.decor.editLogo"))
                 .accessibilityIdentifier("merchant.operations.identity.logo")
         } else {
@@ -685,22 +773,22 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
     }
 
     private var identityLabel: some View {
-        HStack(spacing: CYSpacing.md) {
+        // MP `.dc-name`: 42rpx bold (22pt → title2), 23rpx after the 138rpx avatar; the placeholder keeps the same ink.
+        HStack(spacing: VFM2BDecor.rpx(23)) {
             avatar
             if let displayName {
                 Text(verbatim: displayName)
-                    .cyText(.sectionTitle)
+                    .font(.title2.weight(.bold))
                     .foregroundStyle(CYColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("pqm.decor.namePlaceholder")
-                    .cyText(.sectionTitle)
-                    .foregroundStyle(CYColor.textTertiary)
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(CYColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, CYSpacing.sm)
         .accessibilityElement(children: .combine)
     }
 
@@ -715,26 +803,37 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
                     avatarFallback
                 }
             }
-            .frame(width: 64, height: 64)
+            .frame(width: VFM2BDecor.rpx(138), height: VFM2BDecor.rpx(138))
             .clipShape(Circle())
-            if canEdit { editBadge }
+            // MP `dc-edit-hit--avatar` (right -12px, bottom -8px, 44px hit) centres the badge 4pt past the edge.
+            if canEdit { editBadge.offset(x: VFM2BDecor.rpx(8)) }
         }
         .accessibilityHidden(true)
     }
 
-    /// MP shows the name's first character; the app uses the store symbol so no text is invented.
+    /// MP `.dc-avatar`: surface-strong circle with the name's first character (62rpx bold); the store symbol
+    /// stands in only when there is no name yet, so no text is invented.
     private var avatarFallback: some View {
         Circle()
-            .fill(CYColor.bgSurfaceSubtle)
-            .overlay { Image(systemName: "storefront").foregroundStyle(CYColor.textSecondary).accessibilityHidden(true) }
+            .fill(CYColor.bgSurfaceStrong)
+            .overlay {
+                Group {
+                    if let initial = displayName?.first { Text(verbatim: String(initial)).font(.title.weight(.bold)) }
+                    else { Image(systemName: "storefront").font(.title2) }
+                }
+                .foregroundStyle(CYColor.textPrimary)
+                .accessibilityHidden(true)
+            }
     }
 
+    /// MP `.dc-edit-badge`: 54rpx white circle, 2rpx subtle border, 30rpx edit glyph.
     private var editBadge: some View {
         Image(systemName: "pencil")
             .font(.footnote.weight(.semibold))
             .foregroundStyle(CYColor.textPrimary)
-            .frame(width: 24, height: 24)
+            .frame(width: VFM2BDecor.rpx(54), height: VFM2BDecor.rpx(54))
             .background(Circle().fill(CYColor.bgSurface))
+            .overlay(Circle().stroke(CYColor.borderSubtle, lineWidth: 1))
             .accessibilityHidden(true)
     }
 
@@ -742,6 +841,7 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
     @ViewBuilder private var coverRow: some View {
         if canEdit {
             NavigationLink { coverEditor() } label: { coverArt }
+                .buttonStyle(CYListRowButtonStyle())
                 .accessibilityLabel(Text("pqm.decor.editCover"))
                 .accessibilityIdentifier("merchant.operations.identity.cover")
         } else if coverURL != nil {
@@ -752,16 +852,17 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
         }
     }
 
+    /// MP `.dc-cover`: full card width, 403.8rpx tall (5:3 of the 673rpx content width), 31rpx radius; the edit
+    /// badge sits 16pt in from the bottom-right corner (`dc-edit-hit--cover`).
     private var coverArt: some View {
         Color.clear
             .aspectRatio(5.0 / 3.0, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .overlay { coverFill }
-            .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                if canEdit { editBadge.padding(CYSpacing.sm) }
+            .clipShape(RoundedRectangle(cornerRadius: VFM2BDecor.rpx(31), style: .continuous))
+            .overlay(alignment: .bottomTrailing) {
+                if canEdit { editBadge.padding(VFM2BDecor.rpx(31)) }
             }
-            .padding(.vertical, CYSpacing.xs)
     }
 
     @ViewBuilder private var coverFill: some View {
@@ -770,11 +871,12 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
                 if let image = phase.image { image.resizable().scaledToFill() } else { CYColor.bgSurfaceSubtle }
             }
         } else {
+            // MP `.dc-placeholder`: subtle fill, 23rpx tertiary 添加店铺封面 centred, no icon.
             ZStack {
                 CYColor.bgSurfaceSubtle
-                Label("pqm.decor.addCover", systemImage: "photo.badge.plus")
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(CYColor.textSecondary)
+                Text("pqm.decor.addCover")
+                    .font(.caption)
+                    .foregroundStyle(CYColor.textTertiary)
                     .multilineTextAlignment(.center)
                     .padding(CYSpacing.md)
             }
@@ -802,9 +904,10 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
 @MainActor fileprivate struct MerchantDecorQualificationRow: View {
     @Environment(\.merchantOpenApplication) private var openApplication
     var body: some View {
-        Section {
+        Group {
             if let openApplication {
                 Button(action: openApplication) { label }
+                    .buttonStyle(CYListRowButtonStyle())
                     .accessibilityIdentifier("merchant.operations.entry.qualification")
             } else {
                 // No injected application hook (player release gate): show the row read-only, no direct apply route.
@@ -812,13 +915,94 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
                     .accessibilityIdentifier("merchant.operations.entry.qualification")
             }
         }
+        .vfm2bDecorCard()
     }
+    /// MP cy-cell 入驻资料 · 执照 · 品牌材料 in its own `dc-card`.
     private var label: some View {
-        LabeledContent {
-            Text("pqm.decor.qualification.value").foregroundStyle(CYColor.textSecondary)
-        } label: {
-            Label("pqm.decor.qualification", systemImage: "doc.text")
+        VFM2BDecorCell(title: "pqm.decor.qualification", showsArrow: openApplication != nil) {
+            Text("pqm.decor.qualification.value")
         }
-        .frame(minHeight: CYSpacing.minTouchTarget)
+    }
+}
+
+// MARK: - vf-merchant2 12-11: MP decor `dc-*` metrics shared by the decor home, gallery and coop-setting
+
+/// The MP decor pages are drawn on a 390pt Figma frame (`design.wxss`): rpx → pt = rpx × 390 / 750.
+enum VFM2BDecor {
+    static func rpx(_ value: CGFloat) -> CGFloat { value * 390 / 750 }
+    /// `.dc-content` side padding and gap, `.dc-card` radius (38.5rpx = 20pt).
+    static let pageX = rpx(38.5)
+    static let cardGap = rpx(38.5)
+    static let cardRadius = rpx(38.5)
+    /// cy-cell inside `.dc-page`: 104rpx min height, 31rpx side padding, 8rpx gaps (`--cy-comp-cell-*`).
+    static let cellHeight = rpx(104)
+    static let cellPadX = rpx(31)
+    static let cellGap = rpx(8)
+}
+
+extension View {
+    /// MP `.dc-card`: white surface, 20pt continuous radius, content clipped, no border or shadow.
+    func vfm2bDecorCard() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: VFM2BDecor.cardRadius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: VFM2BDecor.cardRadius, style: .continuous))
+    }
+}
+
+/// MP cy-cell on the decor pages: 13pt primary title, 12pt tertiary value aligned right next to the chevron,
+/// 54pt min height, 16pt side inset. Pass `showsArrow: false` for the read-only state (MP `arrow="{{false}}"`).
+struct VFM2BDecorCell<Value: View>: View {
+    let title: Text
+    var showsArrow = true
+    let value: Value
+
+    init(title: LocalizedStringKey, showsArrow: Bool = true, @ViewBuilder value: () -> Value) {
+        self.title = Text(title); self.showsArrow = showsArrow; self.value = value()
+    }
+    init(titleText: Text, showsArrow: Bool = true, @ViewBuilder value: () -> Value) {
+        self.title = titleText; self.showsArrow = showsArrow; self.value = value()
+    }
+
+    var body: some View {
+        HStack(spacing: VFM2BDecor.cellGap) {
+            title
+                .font(.footnote)
+                .foregroundStyle(CYColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: VFM2BDecor.cellGap)
+            value
+                .font(.caption)
+                .foregroundStyle(CYColor.textTertiary)
+                .multilineTextAlignment(.trailing)
+            if showsArrow {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(CYColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, VFM2BDecor.cellPadX)
+        .frame(maxWidth: .infinity, minHeight: VFM2BDecor.cellHeight, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+extension VFM2BDecorCell where Value == EmptyView {
+    init(title: LocalizedStringKey, showsArrow: Bool = true) {
+        self.init(title: title, showsArrow: showsArrow) { EmptyView() }
+    }
+    init(titleText: Text, showsArrow: Bool = true) {
+        self.init(titleText: titleText, showsArrow: showsArrow) { EmptyView() }
+    }
+}
+
+/// MP `.cell__hairline`: 1px `border-subtle`, inset 31rpx on both sides inside a decor card.
+struct VFM2BDecorHairline: View {
+    var body: some View {
+        Rectangle()
+            .fill(CYColor.borderSubtle)
+            .frame(height: 1)
+            .padding(.horizontal, VFM2BDecor.cellPadX)
+            .accessibilityHidden(true)
     }
 }

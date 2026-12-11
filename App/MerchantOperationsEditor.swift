@@ -180,7 +180,9 @@ struct MerchantOperationsEditor: View {
                 .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
             }
         case .gallery(let value):
-            Section("merchant.operations.gallery") {
+            // vf-merchant2 12-11: MP gallery has no card or heading (the nav title says 门店相册): the grid sits
+            // straight on the page.
+            Section {
                 // pq-merchant 12-10: MP gallery/index.wxml `dg-add` — the add tile sits in the grid while under 9.
                 MerchantGalleryGrid(gallery: value.gallery, isExample: isExample, remove: { index in
                     guard case .gallery(var value) = coordinator.draft,
@@ -190,32 +192,74 @@ struct MerchantOperationsEditor: View {
                    addEnabled: isExample ? value.gallery.count < 9 : gallerySelectionAvailable)
                 imageControls(.gallery)
             }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         case .story:
             Section("merchant.operations.story") {
                 MerchantStoreFieldEntry(document: model, presentation: storeFieldPresentation, field: .description)
             }
         case .cooperation(let value):
             // pq-merchant 12-10: MP coop-setting first card has no heading; the page title (承接设置) carries it.
+            // vf-merchant2 12-11: MP `dc-card dc-fields` — three cy-cells (54pt, 16pt inset, 13pt label in a 100pt
+            // column, 12pt tertiary value right-aligned, chevron only while editing) with hairlines between.
             Section {
-                coopField("merchant.operations.capacity", \.capacity, "capacity", number: true)
-                if value.clearsCapacity { Text("merchant.coopCapacityClear.draftHint").font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("merchant.coopCapacityClear.draftHint") }
-                coopField("merchant.operations.availableTime", \.availableTime, "availableTime")
-                Picker("merchant.operations.chargeType", selection: Binding<Int?>(get: {
-                    guard case .cooperation(let value) = coordinator.draft else { return nil }; return value.chargeType
-                }, set: { selected in
-                    guard case .cooperation(var value) = coordinator.draft else { return }; value.chargeType = selected; model.edit(.cooperation(value))
-                })) {
-                    // pq-merchant 12-10: MP coop-setting 收费方式 placeholder 请选择.
-                    Text("pqm.coop.chargeChoose").tag(Int?.none)
-                    Text("merchant.operations.charge.free").tag(Int?.some(0))
-                    Text("merchant.operations.charge.paid").tag(Int?.some(1))
-                    if let raw = value.chargeType, ![0, 1].contains(raw) { Text("merchant.operations.review.unknown").tag(Int?.some(raw)) }
-                }.disabled(coopReadOnly).accessibilityIdentifier("merchant.operations.chargeType")
+                VStack(spacing: 0) {
+                    coopField("merchant.operations.capacity", \.capacity, "capacity", number: true)
+                    if value.clearsCapacity {
+                        Text("merchant.coopCapacityClear.draftHint").font(.footnote).foregroundStyle(CYColor.textTertiary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, VFM2BDecor.cellPadX).padding(.bottom, CYSpacing.sm)
+                            .accessibilityIdentifier("merchant.coopCapacityClear.draftHint")
+                    }
+                    VFM2BDecorHairline()
+                    coopField("merchant.operations.availableTime", \.availableTime, "availableTime")
+                    VFM2BDecorHairline()
+                    HStack(spacing: VFM2BDecor.cellGap) {
+                        Text("merchant.operations.chargeType")
+                            .font(.footnote)
+                            .foregroundStyle(CYColor.textPrimary)
+                            .frame(minWidth: VFM2BDecor.rpx(192), alignment: .leading)
+                        Spacer(minLength: 0)
+                        Picker("merchant.operations.chargeType", selection: Binding<Int?>(get: {
+                            guard case .cooperation(let value) = coordinator.draft else { return nil }; return value.chargeType
+                        }, set: { selected in
+                            guard case .cooperation(var value) = coordinator.draft else { return }; value.chargeType = selected; model.edit(.cooperation(value))
+                        })) {
+                            // pq-merchant 12-10: MP coop-setting 收费方式 placeholder 请选择.
+                            Text("pqm.coop.chargeChoose").tag(Int?.none)
+                            Text("merchant.operations.charge.free").tag(Int?.some(0))
+                            Text("merchant.operations.charge.paid").tag(Int?.some(1))
+                            if let raw = value.chargeType, ![0, 1].contains(raw) { Text("merchant.operations.review.unknown").tag(Int?.some(raw)) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .tint(CYColor.textTertiary)
+                        .disabled(coopReadOnly).accessibilityIdentifier("merchant.operations.chargeType")
+                    }
+                    .padding(.horizontal, VFM2BDecor.cellPadX)
+                    .frame(minHeight: VFM2BDecor.cellHeight)
+                }
+                .vfm2bDecorCard()
             }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listSectionSpacing(.custom(VFM2BDecor.cardGap))
             // pp4 12-10: MP coop-setting keeps 合作诉求 in its own card under 接待人数 / 可承接时间 / 收费方式.
-            Section("merchant.operations.demand") {
-                coopField("merchant.operations.demand", \.demand, "demand")
+            // vf-merchant2 12-11: MP `dc-card dc-inset` — 13pt bold 合作诉求 heading over the 200rpx text box.
+            Section {
+                VStack(alignment: .leading, spacing: VFM2BDecor.rpx(23)) {
+                    Text("merchant.operations.demand")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(CYColor.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    coopField("merchant.operations.demand", \.demand, "demand")
+                }
+                .padding(VFM2BDecor.rpx(31))
+                .vfm2bDecorCard()
             }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
         case .character(let value):
             if !value.avatar.hasPrefix("px1:") {
                 MerchantOperationsMediaPreview(source: value.avatar, title: "merchant.operations.avatar", isExample: isExample)

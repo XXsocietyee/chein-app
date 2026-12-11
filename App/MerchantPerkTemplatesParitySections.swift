@@ -12,11 +12,13 @@ struct PP5PerkCard: View {
     let deleteDisabled: Bool
     let onDelete: () -> Void
 
+    // vf-merchant2 12-11: MP `.dp-card` — white, 38.5rpx radius, 20rpx × 24rpx padding, centred row; the name is
+    // 27rpx semibold, the facts 23rpx tertiary (`--cy-text-secondary` maps to tertiary on merchant pages).
     var body: some View {
-        HStack(alignment: .top, spacing: CYSpacing.md) {
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-                    Text(verbatim: row.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+        HStack(alignment: .center, spacing: VFM2BDecor.rpx(16)) {
+            VStack(alignment: .leading, spacing: VFM2BDecor.rpx(8)) {
+                HStack(alignment: .firstTextBaseline, spacing: VFM2BDecor.rpx(12)) {
+                    Text(verbatim: row.name).font(.subheadline.weight(.semibold)).foregroundStyle(CYColor.textPrimary)
                     if row.usable {
                         CYStatusChip(typeKey, tone: row.typeIndex == 1 ? .success : .neutral)
                     } else {
@@ -24,19 +26,19 @@ struct PP5PerkCard: View {
                     }
                 }
                 // CU-M-172: one fact per chunk, wrapping as a whole (never splits 「有效期至 2100-01-01」).
-                PP5PerkFactFlow(spacing: CYSpacing.md, lineSpacing: CYSpacing.xs) {
+                PP5PerkFactFlow(spacing: VFM2BDecor.rpx(20), lineSpacing: VFM2BDecor.rpx(12)) {
                     if let retail = row.retailValue { fact("merchant.perks.retail", MerchantPerkTemplatesView.yuan(retail)) }
                     if let cost = row.unitCost { fact("merchant.perks.cost", MerchantPerkTemplatesView.yuan(cost)) }
                     if let quota = row.quota, quota >= 0 { Text("merchant.perks.meta.quota \(quota)") }
                     if let end = row.validEnd { fact("merchant.perks.validUntil", end) }
                 }
-                .cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textSecondary)
+                .font(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             if writesEnabled {
                 Button(role: .destructive, action: onDelete) {
-                    Text("merchant.perks.delete").cyText(.bodyCompact).foregroundStyle(CYColor.dangerText)
+                    Text("merchant.perks.delete").font(.caption).foregroundStyle(CYColor.dangerText)
                 }
                 .buttonStyle(.cy(.text, fullWidth: false))
                 .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
@@ -44,6 +46,9 @@ struct PP5PerkCard: View {
                 .accessibilityIdentifier("merchant.perks.row.delete")
             }
         }
+        .padding(.vertical, VFM2BDecor.rpx(20))
+        .padding(.horizontal, VFM2BDecor.rpx(24))
+        .vfm2bDecorCard()
     }
 
     private func fact(_ key: LocalizedStringKey, _ value: String) -> some View {
@@ -58,19 +63,22 @@ struct PP5PerkBottomBar: View {
     let onAdd: () -> Void
 
     var body: some View {
-        VStack(spacing: CYSpacing.sm) {
+        // vf-merchant2 12-11: MP `.dp-cta` — white bar with a 2rpx top border, 23rpx × 38.5rpx padding; the receipt
+        // line is 44pt tall, centred, caption success ink.
+        VStack(spacing: 0) {
             if let receipt {
-                Text(receipt).cyText(.meta).foregroundStyle(CYColor.successText)
-                    .frame(maxWidth: .infinity)
+                Text(receipt).font(.caption).foregroundStyle(CYColor.successText)
+                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("merchant.perks.receipt")
             }
             CYPillButton("merchant.perks.add", style: .primary, action: onAdd)
                 .disabled(disabled)
                 .accessibilityIdentifier("merchant.perks.add")
         }
-        .padding(.horizontal, CYSpacing.pageHorizontal)
-        .padding(.vertical, CYSpacing.sm)
-        .background(.bar)
+        .padding(.horizontal, VFM2BDecor.pageX)
+        .padding(.vertical, VFM2BDecor.rpx(23))
+        .background { CYColor.bgSurface.ignoresSafeArea(edges: .bottom) }
+        .overlay(alignment: .top) { Rectangle().fill(CYColor.borderSubtle).frame(height: 1).accessibilityHidden(true) }
     }
 }
 
@@ -81,15 +89,28 @@ struct PP5PerkFormField<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            HStack(spacing: CYSpacing.xxs) {
-                Text(label).cyText(.label).foregroundStyle(CYColor.textSecondary)
+        // vf-merchant2 12-11: MP `.dp-field-label` — 23rpx regular tertiary, red * 4rpx after it, 8rpx above the box.
+        VStack(alignment: .leading, spacing: VFM2BDecor.rpx(8)) {
+            HStack(spacing: VFM2BDecor.rpx(4)) {
+                Text(label).font(.caption).foregroundStyle(CYColor.textTertiary)
                 if required {
-                    Text(verbatim: "*").cyText(.label).foregroundStyle(CYColor.dangerText).accessibilityHidden(true)
+                    Text(verbatim: "*").font(.caption).foregroundStyle(CYColor.dangerText).accessibilityHidden(true)
                 }
             }
             content
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    /// MP `.dp-input`: 81rpx tall subtle box, 23rpx side padding and radius, 25rpx type.
+    func pp5PerkInput() -> some View {
+        font(.footnote)
+            .foregroundStyle(CYColor.textPrimary)
+            .padding(.horizontal, VFM2BDecor.rpx(23))
+            .frame(maxWidth: .infinity, minHeight: VFM2BDecor.rpx(81), alignment: .leading)
+            .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: VFM2BDecor.rpx(23), style: .continuous))
     }
 }
 
