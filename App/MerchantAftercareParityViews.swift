@@ -5,8 +5,9 @@ import SwiftUI
 struct MerchantAftercareRowLabel: View {
     let row: MerchantAftercareParity.ListRow
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// MP `.acl-status--*`: warning / success colour the status word, neutral stays text-secondary.
     private var toneColor: Color {
-        switch row.tone { case .warning: return CYColor.warningText; case .success: return CYColor.successText; case .danger: return CYColor.dangerText; case .neutral: return CYColor.textTertiary }
+        switch row.tone { case .warning: return MerchantMP.Palette.warning; case .success: return MerchantMP.Palette.success; case .danger: return MerchantMP.Palette.danger; case .neutral: return MerchantMP.Palette.text3 }
     }
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
@@ -15,22 +16,35 @@ struct MerchantAftercareRowLabel: View {
         let metadataLayout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CYSpacing.xs))
-        layout {
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: row.isManualCase ? MerchantOpsCopy.text("merchantOps.aftercare.manualCase.title") + " " + row.title : row.title)
-                    .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
-                metadataLayout {
-                    if let time = row.timeText { Text(verbatim: time + " ·").monospacedDigit().foregroundStyle(CYColor.textSecondary) }
-                    Text(verbatim: MerchantOpsCopy.text(row.statusKey)).foregroundStyle(toneColor)
-                    if row.isTakenOver { Text(verbatim: "· " + MerchantOpsCopy.text("merchantOps.aftercare.takenOver")).foregroundStyle(CYColor.textSecondary) }
-                }.cyText(.meta)
-                if let activity = row.activityTitle { Text(verbatim: activity).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+        // vf 12-11 (aftercare/index.wxml .fin-row.acl-row): 88 rpx subtle finance avatar, 32 rpx 600 title, 24 rpx
+        // "HH:mm · 状态" line, 22 rpx activity, 32 rpx 600 amount on the right (muted placeholder when unknown).
+        HStack(alignment: .center, spacing: MerchantMP.rpx(20)) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                Image(systemName: "yensign")
+                    .cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(MerchantMP.Palette.text)
+                    .frame(width: MerchantMP.Metric.buttonHeight, height: MerchantMP.Metric.buttonHeight)
+                    .background(MerchantMP.Palette.subtle, in: Circle())
+                    .accessibilityHidden(true)
             }
-            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
-            if row.isManualCase { EmptyView() }
-            else if let amount = row.amountDisplay { Text(verbatim: amount).cyText(.numericBody).monospacedDigit().foregroundStyle(CYColor.textPrimary) }
-            else { Text(verbatim: MerchantOpsCopy.text("merchantOps.aftercare.amountPending")).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+            layout {
+                VStack(alignment: .leading, spacing: MerchantMP.rpx(8)) {
+                    Text(verbatim: row.isManualCase ? MerchantOpsCopy.text("merchantOps.aftercare.manualCase.title") + " " + row.title : row.title)
+                        .cyText(.cardTitle).foregroundStyle(MerchantMP.Palette.text)
+                    metadataLayout {
+                        if let time = row.timeText { Text(verbatim: time + " ·").monospacedDigit().foregroundStyle(MerchantMP.Palette.text3) }
+                        Text(verbatim: MerchantOpsCopy.text(row.statusKey)).foregroundStyle(toneColor)
+                        if row.isTakenOver { Text(verbatim: "· " + MerchantOpsCopy.text("merchantOps.aftercare.takenOver")).foregroundStyle(MerchantMP.Palette.text3) }
+                    }.cyText(.meta)
+                    if let activity = row.activityTitle { Text(verbatim: activity).cyText(.caption, weight: .regular).foregroundStyle(MerchantMP.Palette.text3) }
+                }
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: MerchantMP.rpx(16)) }
+                if row.isManualCase { EmptyView() }
+                else if let amount = row.amountDisplay { Text(verbatim: amount).cyText(.numericBody, weight: .semibold).monospacedDigit().foregroundStyle(MerchantMP.Palette.text) }
+                else { Text(verbatim: MerchantOpsCopy.text("merchantOps.aftercare.amountPending")).cyText(.numericBody, weight: .medium).foregroundStyle(MerchantMP.Palette.placeholder) }
+            }
         }
+        .frame(minHeight: MerchantMP.Metric.buttonHeight)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("merchantOps.aftercare.row.\(row.id)")
@@ -45,11 +59,14 @@ struct MerchantAftercareDayHeader: View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        // vf 12-11 (.acl-group-head): day label 32 rpx 700 text-title, the total 24 rpx text-secondary on the right.
         layout {
-            Text(verbatim: Self.label(group.label)).cyText(.label)
-            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
-            if group.rows.count > 1, let total = group.total { Text(verbatim: total).cyText(.numericBody).monospacedDigit() }
-        }.foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("merchantOps.aftercare.day.\(group.id)")
+            Text(verbatim: Self.label(group.label)).cyText(.cardTitle, weight: .bold).foregroundStyle(MerchantMP.Palette.text)
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: MerchantMP.rpx(16)) }
+            if group.rows.count > 1, let total = group.total {
+                Text(verbatim: total).cyText(.meta).monospacedDigit().foregroundStyle(MerchantMP.Palette.text3)
+            }
+        }.accessibilityIdentifier("merchantOps.aftercare.day.\(group.id)")
     }
     static func label(_ label: MerchantAftercareParity.DayLabel) -> String {
         switch label {
@@ -67,7 +84,7 @@ struct MerchantAftercareReadOnlyNote: View {
     let reason: MerchantAftercareParity.ReadOnlyReason
     var body: some View {
         Text(verbatim: MerchantOpsCopy.text(reason == .roleViewOnly ? "merchantOps.aftercare.readOnly.role" : "merchantOps.aftercare.readOnly.closed"))
-            .cyText(.meta).foregroundStyle(CYColor.textTertiary).accessibilityIdentifier("merchantOps.aftercare.readOnly")
+            .cyText(.meta).foregroundStyle(MerchantMP.Palette.text3).accessibilityIdentifier("merchantOps.aftercare.readOnly")
     }
 }
 
@@ -86,14 +103,14 @@ struct MerchantManualCaseDetailView: View {
     var body: some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                VStack(alignment: .leading, spacing: MerchantMP.rpx(16)) {
                     Text(verbatim: MerchantOpsCopy.text("merchantOps.aftercare.manualCase.title") + " " + row.title)
-                        .cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                        .cyText(.cardTitle).foregroundStyle(MerchantMP.Palette.text)
                     CYStatusChip(verbatim: MerchantOpsCopy.text(row.statusKey), tone: completed ? .neutral : .warning)
                     Text(verbatim: MerchantOpsCopy.text("merchantOps.aftercare.manualCase.note"))
-                        .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        .cyText(.meta).foregroundStyle(MerchantMP.Palette.text3)
                 }
-                .padding(.vertical, CYSpacing.xs)
+                .padding(.vertical, MerchantMP.rpx(8))
                 if let loadedCase {
                     LabeledContent {
                         Text(verbatim: loadedCase.numberText)
@@ -119,6 +136,10 @@ struct MerchantManualCaseDetailView: View {
             // MC8-17-2: the same 联系平台客服 row on a manual refund case.
             MerchantAftercareSupportSection()
         }
+        .listRowSeparatorTint(MerchantMP.Palette.border)
+        // vf 12-11: the same flat merchant page (bg-page canvas, white cards) as aftercare/detail; set inside the
+        // domain screen so its own page fill sits under this one.
+        .merchantMPPage()
         .navigationTitle(Text(verbatim: MerchantOpsCopy.text("merchantOps.aftercare.manualCase.title")))
         .navigationBarTitleDisplayMode(.inline)
         .cyDomainScreen(.merchant)
@@ -133,11 +154,11 @@ struct MerchantManualCaseDetailView: View {
     private func timelineNode(title: String, time: String?, done: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: CYSpacing.md) {
             Image(systemName: done ? "checkmark.circle.fill" : "clock")
-                .foregroundStyle(done ? CYColor.successText : CYColor.warningText)
+                .foregroundStyle(done ? MerchantMP.Palette.success : MerchantMP.Palette.warning)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: title).cyText(.body).foregroundStyle(CYColor.textPrimary)
-                if let time, !time.isEmpty { Text(verbatim: time).cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textTertiary) }
+                Text(verbatim: title).cyText(.bodyCompact, weight: .semibold).foregroundStyle(MerchantMP.Palette.text)
+                if let time, !time.isEmpty { Text(verbatim: time).cyText(.caption, weight: .regular).monospacedDigit().foregroundStyle(MerchantMP.Palette.text2) }
             }
         }
         .accessibilityElement(children: .combine)
@@ -149,13 +170,16 @@ struct MerchantAftercareSupportSection: View {
     var body: some View {
         Section {
             NavigationLink { ParticipationSupportView() } label: {
-                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                    Text("merchantR8.aftercare.contactSupport").cyText(.body).foregroundStyle(CYColor.textPrimary)
-                    Text(verbatim: MerchantOpsCopy.text("merchantOps.aftercare.help")).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                // vf 12-11 (cy-cell in .fin-card.ac-help): 28 rpx title, 24 rpx text-tertiary description, 96 rpx row.
+                VStack(alignment: .leading, spacing: MerchantMP.rpx(8)) {
+                    Text("merchantR8.aftercare.contactSupport").cyText(.bodyCompact).foregroundStyle(MerchantMP.Palette.text)
+                    Text(verbatim: MerchantOpsCopy.text("merchantOps.aftercare.help")).cyText(.meta).foregroundStyle(MerchantMP.Palette.text3)
                 }
-                .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+                .frame(minHeight: MerchantMP.Metric.cellMinHeight, alignment: .leading)
             }
             .accessibilityIdentifier("merchantOps.aftercare.help")
+            .merchantMPListRow()
         }
+        .listSectionSpacing(.compact)
     }
 }
