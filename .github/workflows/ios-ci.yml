@@ -123,6 +123,7 @@ jobs:
         run: |
           test -f tools/check_design_lint.py
           python3 -B tools/check_design_lint.py
+          python3 -B tools/check_mp_tokens.py
 
   a11y-lint:
     runs-on: ubuntu-24.04

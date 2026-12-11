@@ -403,9 +403,12 @@ extension EnvironmentValues {
     }
 }
 
-/// Panel fill for the map scaffold: system regular material when the screen opts in, else the elevated surface.
+/// Panel fill for the map scaffold: the MP glass tint of the current appearance when the screen opts in
+/// (`--cy-color-bg-glass` dark, the MP tab bar's rgba(255,255,255,.78) light; owner 12-11), else the elevated surface.
 func cyMapPanelFill(followsAppearance: Bool) -> AnyShapeStyle {
-    followsAppearance ? AnyShapeStyle(Material.regularMaterial) : AnyShapeStyle(cyMapPanelColor)
+    followsAppearance
+        ? AnyShapeStyle(CYColor.dynamic(light: CYRGB(hex: 0xFFFFFF, alpha: 0.78), dark: CYMP.Color.colorBgGlass))
+        : AnyShapeStyle(cyMapPanelColor)
 }
 
 /// Panel height as a fraction of the available height. The grabber drags between them.

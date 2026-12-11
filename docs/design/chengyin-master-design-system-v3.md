@@ -223,6 +223,8 @@
 
 业主 2026-12-10 发来 31 张参考截图（Revolut 美国开户流程·深色；Trip Way 行程规划·主题色与浅色），要求「水一样的质感」：OLED 纯黑画布 + 底部居中一团柔和暖灰环境光，所有元素都是漂浮在上面的胶囊或大圆角卡片；**卡片内不画分隔线**（靠间距分行），**不用默认 iOS Form**；层次只靠模糊、光晕和弹簧，不靠颜色。颜色只用于状态、链接与当前主题色（主题编辑器的调色板给光晕、卡片底和文字染色；无主题时纯灰阶）。与前文冲突时，**以本节为准**。规则原文：`docs/cloud-1209/std-refs.md`（分支 `cloud/1209-briefs`），截图：`docs/cloud-1209/refs-1210/`。
 
+> **2026-12-11 业主改口：本节的「外观数值」（暖灰环境光、胶囊高度、大圆角、液态玻璃、`#3A3A3C` 聚焦等）已被 §12 小程序令牌对齐取代；`std-refs.md` 与小程序不一致处一律以小程序为准。** 本节保留的是组件结构与 API（名字、参数、层级），数值看 §12。
+
 ### 11.1 令牌（`CYDS.Liquid`，`App/DesignSystem/CYLiquidTokens.swift`）
 
 | 令牌 | 值 | 用途 |
@@ -291,3 +293,72 @@
 ### 11.5 夹具
 
 `--design-fixture liquid-dark-gallery`（`App/DesignFixtures/LiquidDarkGalleryFixture.swift`）在一页深色画布上展示全部组件与状态（默认 / 聚焦 / 有值 / 错误 / 禁用 / 加载）；`liquid-dark-gallery-dialog`、`-sheet`、`-search` 启动即打开对应弹层，`-keypad` 滚到键盘。中英文案见 `tools/add_cloud1209_std_components_localizations.py`；截图流程 `.maestro/liquid-dark-gallery.yaml`（每种语言各跑一次）。
+
+## 12. Mini-program token parity (12-11)
+
+业主 2026-12-11：「界面要和小程序一致……背景模糊和现在的样式差别很大……相似度至少 98%」。**唯一真源**改为小程序 `XXsocietyee/chengyin` master 的 `chengyinhub-xcx/style/tokens.wxss`（`page { }` 玩家暗色块，521 个 `--cy-*` 令牌）。与 §1–§11（含 `std-refs.md` 的 Liquid Dark 数值）冲突时，**以本节为准**；§7 弹层五档、§10 按压/弹簧/奖励的结构规则不变。
+
+### 12.1 生成与校验
+
+- `python3 tools/gen_mp_tokens.py --tokens <chengyin>/chengyinhub-xcx/style/tokens.wxss`：解析 `page { }`、展开 `var()` 链（含前向引用；`--cy-type-scale` = 1），生成 `App/DesignSystem/CYMPTokens.generated.swift`，并把源文件快照到 `docs/design/mp-tokens.snapshot.wxss`。
+- 类型：`CYMP.Color`（`CYRGB`，含 rgba）、`CYMP.Length`（pt）、`CYMP.Number`（行高、透明度、缩放、层级）、`CYMP.Duration`（秒）、`CYMP.Curve`（`cubic-bezier`）、`CYMP.Shadow`（`box-shadow` 多层）、`CYMP.Gradient`（`linear-gradient`）、`CYMP.Viewport`（vh / 100）、`CYMP.Raw`（含 `env()` 的 calc、字体栈、transition 原文）；`CYMP.color(named:)` 按 CSS 名取色。
+- **单位**：`rpx → pt = 值 × 屏宽 / 750`（`CYMP.scale`，读首个 window scene 的屏宽并缓存，未连接前按 375 pt），`px → pt` 1:1。375 pt 屏上 1 rpx = 0.5 pt，390 pt 屏上 0.52 pt。
+- `python3 tools/check_mp_tokens.py`（已进 `ios-ci.yml` design-lint 作业）：在内存里重新生成并与已提交文件比对；有 chengyin 检出（同级目录或 `$CHENGYIN_DIR`）时同时比对真源，没有时只比快照。小程序改了令牌 → 跑生成器 → 提交两份文件。
+
+### 12.2 映射（左：App 令牌；右：小程序令牌）
+
+| App | 小程序令牌 | 值 |
+| :--- | :--- | :--- |
+| `CYDS.Tone.bg` | `--cy-color-bg-page` | `#000000` |
+| `CYDS.Tone.card` / `Liquid.card` | `--cy-comp-card-bg` = `--cy-color-bg-elevated` | `#1C1C1E` |
+| `CYDS.Tone.raised` / `Liquid.iconCircle` | `--cy-color-bg-raised` | `#2A2A2C` |
+| `CYDS.Tone.fieldFocused` / `Liquid.fieldFocused` | `--cy-comp-field-filled-bg` = `--cy-color-bg-surface-strong` | `#3B3B3D` |
+| `Liquid.field` | `--cy-comp-field-idle-bg` | `#1C1C1E` |
+| `CYDS.Tone.fieldError` / `Liquid.fieldError` | `--cy-color-status-danger-soft` | `rgba(229,72,77,.14)` |
+| `CYDS.Tone.disabledFill` / `disabledText` | `.btn--disabled` = `--cy-bg-subtle` / `--cy-text-placeholder` | `rgba(255,255,255,.04)` / `#9E9E9E` |
+| `CYDS.Tone.hairline` / `Liquid.stroke` | `--cy-color-border-subtle` | `rgba(255,255,255,.08)` |
+| `CYDS.Tone.text` / `text2` / `text3` | `--cy-color-text-primary` / `-secondary` / `-tertiary` | `#F8F8F8` / `#C7C7C7` / `#A8A8A8` |
+| `CYDS.Tone.accent` / `onAccent` | `--cy-color-action-primary-bg` / `-fg` | `#F8F8F8` / `#0A0A0A` |
+| `CYDS.Tone.danger` / `success` / `warning` / `info` / `link` | `--cy-color-status-*` | `#E5484D` / `#22C55E` / `#D58300` / `#4C86FF` / `#4C86FF` |
+| `CYDS.Tone.neutral` | `.tag--mono` = `--cy-color-text-tertiary` | `#A8A8A8` |
+| `CYDS.Tone.scrim` | `--cy-color-overlay` | `rgba(0,0,0,.56)` |
+| `CYDomainPalette`（玩家侧的 surface / text / separator） | 同名 `--cy-color-*`（`CYMP.color(named:)`，不再用 iOS 语义色；商家侧不变） | — |
+| `CYMPSurface.glass`（`cyGlass`、`cyNightGlass`、地图/封面玻璃、浮动底栏） | `--cy-color-bg-glass` | `rgba(28,28,30,.82)` + 背景模糊 |
+| `CYMPSurface.sheet`（`cyPopSurface`、原生 sheet、`CYGlassSheetCard`、Liquid 弹层） | `--cy-comp-sheet-player-glass` + `--cy-comp-sheet-player-lift` | `rgba(44,44,46,.98)`，顶边 1px 白 .18 + 上投影 |
+| Liquid 弹层遮罩 / 居中弹窗遮罩 | `--cy-comp-sheet-player-overlay` / `--cy-color-overlay` | `.50` / `.56`（不再模糊背景页） |
+| 轻提示胶囊 | `.ct` = `--cy-comp-modal-panel` | `#4D4D4D` 实底 |
+| `CYDS.Space.x1…x8` / `pageX` | `--cy-space-1…6` / `--cy-page-x` | 8 / 16 / 24 / 32 / (40) / 48 / 64 rpx；32 rpx |
+| `Theme.Space.*`（→ `CYSpacing`） | `--cy-space-*` | rpx × scale |
+| `CYDS.Radius.card`、`Theme.Radius.card`、`CYLiquid.cardRadius` | `--cy-comp-card-radius` = `--cy-radius-lg` | 32 rpx |
+| `Theme.Radius.hero`、照片卡 | `--cy-radius-2xl`（`.photo-card`、`.cy-card--media`） | 44 rpx |
+| `CYDS.Radius.inner`、输入框 | `--cy-radius-md` | 24 rpx |
+| `CYDS.Radius.button`（页内按钮） | `--cy-comp-btn-radius` | 24 rpx |
+| 底部动作条按钮 | `--cy-comp-bottom-btn-radius` + `--cy-comp-pill-btn-press` | 胶囊 + scale(1.02, .95) |
+| `CYDS.Radius.sheet` / `CYLiquid.sheetRadius` | `--cy-comp-sheet-radius` | 24 px |
+| `CYDS.Radius.floatingSheet` / `Liquid.insetSheetRadius` | `--cy-comp-sheet-float-radius-top` | 48 rpx |
+| `CYDS.Radius.popover`（`CYFluidSelect/Menu/Popover`） | `--cy-comp-popover-radius` | 28 rpx |
+| `Liquid.dialogRadius` | `--cy-comp-result-fail-panel-radius` | 28 px |
+| `CYDS.Size.button` / `Liquid.buttonHeight` / `fieldHeight` | `--cy-btn-h` | 88 rpx |
+| `CYDS.Size.chip` | `--cy-btn-h-sm` | 64 rpx |
+| `CYDS.Size.row` / `CYLiquid.rowHeight` | `--cy-comp-cell-min-h` | 96 rpx |
+| `CYDS.Size.sheetInset` / `Liquid.sheetInset` | `--cy-comp-sheet-float-inset` | 24 rpx |
+| `CYDS.Size.glassIcon` / `touch` | `--cy-comp-icon-pair-standard-circle` / `-hit`（玻璃圆 = `--cy-comp-nav-back-size` 64 rpx） | 88 rpx |
+| `CYDS.Size.modalMaxWidth` | `.mo__card` | 640 rpx |
+| `CYTextStyle`（`.cyText`） | `--cy-type-display / page-title / sheet-title / section-title / card-title / button / body / label / caption / micro / data-xl / data-2xl` | 56 / 58 / 44 / 36 / 32 / 32(700) / 28 / 24 / 22 / 20 / 64 / 84 rpx，仍随 Dynamic Type 缩放 |
+| 按钮颜色 | `--cy-comp-btn-primary-*`、`--cy-color-action-secondary-bg` + `--cy-comp-btn-secondary-fg`、`--cy-color-action-danger-*` | 主 `#F8F8F8/#0A0A0A`（按下 `#C7C7C7`）；次 `rgba(255,255,255,.08)/#C7C7C7`；危险实心 `#D0323B/#FFF` |
+| `CYField` | `cy-field`：`.fd__control` | 88 rpx、无描边、空 `#1C1C1E` / 填 `#3B3B3D`、聚焦 2 pt 白环、错误 1 pt 红环 |
+| `CYListRow` | `cy-cell` | 标题 body 主文字、说明/值 label 三级文字、三级色箭头、按压 `--cy-comp-cell-press-bg` |
+| `CYStatusChip` | `cy-tag` | 胶囊 40 rpx 高、18 rpx 内距、caption 600、状态色 + 软底 |
+| 卡片顶边 | `--cy-comp-card-highlight` | 1 rpx 白 .08（仅暗色） |
+| `CYNavBar` | `cy-nav-bar` | 标题 `--cy-font-title` 36 rpx 700；暗色背景 `--cy-comp-nav-scrim` 渐变；玻璃返回圆 64 rpx |
+| 底栏 | `components/tabBar` | `.82` 玻璃、未选中 60 % 透明、选中软胶囊 `--cy-comp-tabbar-pill` |
+| `cyFloatingPrimary` | `cy-footer-bar` | 页底色、上下 `--cy-comp-footer-pad-y`、无分隔线、胶囊按钮 |
+| `CYProgressiveCardBlur` | `--cy-comp-cover-scrim` | 照片保持清晰，只叠 `.82 → .28 → 0` 渐变 |
+| `.cyLiquidCanvas()` | `--cy-color-bg-page` | 纯黑平铺，**去掉暖灰环境光** |
+
+### 12.3 未对齐 / 有意保留
+
+- 背景模糊半径：SwiftUI 不开放 backdrop 模糊半径，玻璃面用最薄的系统材质 + 小程序色调（.82 / .98 不透明度下半径差异几乎不可见）。
+- 底栏形态：小程序是整宽、仅图标的底栏；App 保留现有胶囊 + 头像展开的结构（导航结构不是本 lane 的范围），只换了颜色、透明度与选中胶囊。
+- 原生导航栏 / iOS 26 系统工具栏按钮的玻璃由系统绘制，未改。
+- 商家（浅色）域与主题游玩（`cyThemePlay` look）不变。
