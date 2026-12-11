@@ -73,10 +73,14 @@ import SwiftUI
             }
         }
         .cyAnimation(CYMotion.smooth, value: page.phase)
-        // pp8: player domain, dark only: the Liquid canvas shows through the card list.
+        // vf-member (12-11): MP character/index.wxss .character-page background var(--cy-color-bg-page): flat black, no
+        // ambient glow. Player domain, dark only.
         .scrollContentBackground(.hidden)
-        .cyLiquidCanvas()
-        .cyPageTitle("characterCard.title")
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        // MP cy-page-title 我的角色卡: the large left title under the bare cy-nav-bar.
+        .cyLargePageTitle("characterCard.title")
         .sheet(isPresented: $login, onDismiss: { Task { await model.load() } }) {
             LoginView(intent: .player).environmentObject(session)
         }

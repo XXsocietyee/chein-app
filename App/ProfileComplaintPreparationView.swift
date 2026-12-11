@@ -125,7 +125,8 @@ private struct ProfileComplaintPresentationKey: Hashable {
     }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            // vf 12-11: MP cp-field margin-bottom var(--cy-space-3) (24rpx) between stacked blocks.
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 // PLY-27-2: the page title is the bar's inline title (投诉与建议). MP complaint/index.wxml:16 has only the
                 // cy-page-title, no subtitle line, so the content starts with the form.
                 if !model.contextMatches {
@@ -137,19 +138,21 @@ private struct ProfileComplaintPresentationKey: Hashable {
                 } else if let review = model.review {
                     reviewSection(review)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    inlineComplaintAction
                 } else {
                     if model.isLoading && model.topics == nil {
                         // Source copy: 正在加载可投诉的活动. k60 #128 (P42): the first read is the form's own skeleton.
-                        CYGroupedSectionCard { CYSkeleton(variant: .formSection, label: "profile.complaint.loadingTopics").accessibilityIdentifier("profile.complaint.loading") }
+                        // vf 12-11: MP cy-skeleton type="form-section" sits straight on the page (no card), cp-content padding 0 page-x.
+                        CYSkeleton(variant: .formSection, label: "profile.complaint.loadingTopics").accessibilityIdentifier("profile.complaint.loading")
+                            .padding(.horizontal, CYDS.Space.pageX)
                     } else if model.isLoading {
                         // Re-read above the kept topics: inline busy row (P10).
-                        CYGroupedSectionCard {
-                            ProgressView { Text("profile.complaint.loadingTopics").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
-                                .frame(maxWidth: .infinity).accessibilityIdentifier("profile.complaint.loading")
-                        }
+                        ProgressView { Text("profile.complaint.loadingTopics").cyText(.meta).foregroundStyle(CYDS.Tone.text3) }
+                            .frame(maxWidth: .infinity).accessibilityIdentifier("profile.complaint.loading")
+                            .padding(.horizontal, CYDS.Space.pageX)
                     }
                     if let issue = model.issue {
-                        CYGroupedSectionCard {
+                        complaintFillState {
                             // mp-states r3 (MP complaint wxml:19-31): 登录后发起投诉与查看进展 · 登录, or 可投诉活动加载失败 with the
                             // reason under it and 重试 — the one state pattern (ContentUnavailableView, one system button).
                             ContentUnavailableView {
@@ -184,11 +187,11 @@ private struct ProfileComplaintPresentationKey: Hashable {
                     }
                     if let topics = model.topics {
                         if topics.isEmpty && model.issue == nil && !model.isLoading {
-                            CYGroupedSectionCard {
-                                // Native restyle r1 (spec §3.5): empty source list as a ContentUnavailableView.
+                            complaintFillState {
+                                // MP index.wxml:36 cy-empty kind="empty" size="lg": the two-layer empty art (360rpx), title only.
                                 ContentUnavailableView {
                                     Label { Text("profile.complaint.sourceEmpty").accessibilityIdentifier("profile.complaint.empty") } icon: {
-                                        Image(systemName: "tray")
+                                        CYEmptyIllustration(kind: .generic, size: MemberVF.rpx(300))
                                     }
                                 }
                             }
@@ -196,27 +199,29 @@ private struct ProfileComplaintPresentationKey: Hashable {
                         } else if !topics.isEmpty {
                             editor(topics).disabled(!model.canEdit)
                                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                            inlineComplaintAction
                         }
                     }
                     // K50 (MP complaint wxml:85 `cp-history wx:if="{{!readAccess}}"`): 我的处理进展 is hidden while the page
                     // asks to sign in or the identity is denied; a topics read failure still shows it.
                     if model.contextMatches && model.issue != .signIn && model.issue != .denied {
-                        CYGroupedSectionCard {
-                            ProfileComplaintProgressSection(model: progress)
-                        }
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        // vf 12-11: MP index.wxss:34 .cp-history padding var(--cy-space-4) var(--cy-page-x), no card; it follows
+                        // .cp-content's padding-bottom var(--cy-space-7) (80rpx).
+                        ProfileComplaintProgressSection(model: progress)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .padding(.top, MemberVF.rpx(80) + CYDS.Space.x4 - CYDS.Space.x3)
+                            .padding(.bottom, CYDS.Space.x4)
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                 }
             }
-            .padding(.vertical, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x3)
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.review != nil)
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.topics?.count ?? -1)
         }
-        .cyLiquidCanvas()
-        .cyFloatingPrimary {
-            floatingComplaintAction
-        }
+        // vf 12-11: MP index.wxss:1 page { background: var(--cy-bg-page) } — flat black, no ambient glow.
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPushedChrome(domain: .player)
         .cyPageTitle("profile.complaint.pageTitle")
         // PLY-27-2 / X12: pushed page keeps the system back only; pull-down refresh replaces the toolbar ↻.
@@ -258,39 +263,59 @@ private struct ProfileComplaintPresentationKey: Hashable {
         guard let id = model.draft.topicID else { return nil }
         return topics.first { $0.id == id }
     }
-    /// MP cp-field: 13 pt top label (required mark `*`), then the raised capsule value row with a trailing arrow.
-    private func complaintPickerRow(label: LocalizedStringKey, isRequired: Bool, value: Text, isPlaceholder: Bool,
-                                    identifier: String, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            HStack(spacing: CYDS.Space.x1) {
-                Text(label).cyText(.label).foregroundStyle(CYDS.Tone.text2)
+    /// MP index.wxss:7-9 `.cp-field`: one grey group (bg elevated, filled → surface-strong) with radius 24rpx and
+    /// padding 24rpx 32rpx; the 24rpx label (`.cp-label`, text-secondary, 8rpx below) and the red `*` (6rpx gap) on top.
+    private func complaintField<Content: View>(label: LocalizedStringKey, isRequired: Bool, isFilled: Bool,
+                                               @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            HStack(spacing: MemberVF.rpx(6)) { // MP index.wxss:12 .cp-req margin-left var(--cy-legacy-6)
+                Text(label).cyText(.meta).foregroundStyle(CYDS.Tone.text3)
                 if isRequired {
-                    Text(verbatim: "*").cyText(.label).foregroundStyle(CYDS.Tone.danger).accessibilityHidden(true)
+                    Text(verbatim: "*").cyText(.meta).foregroundStyle(CYDS.Tone.danger).accessibilityHidden(true)
                 }
             }
-            Button(action: action) {
+            content()
+        }
+        .padding(.vertical, CYDS.Space.x3)
+        .padding(.horizontal, CYDS.Space.x4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(isFilled ? CYDS.Tone.fieldFocused : CYDS.Tone.card,
+                    in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+    }
+    /// MP index.wxss:13-16 `.cp-picker`: min-height 64rpx, 28rpx value (input-placeholder colour), arrow-right 32rpx.
+    private func complaintPickerRow(label: LocalizedStringKey, isRequired: Bool, value: Text, isPlaceholder: Bool,
+                                    identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            complaintField(label: label, isRequired: isRequired, isFilled: !isPlaceholder) {
                 HStack(spacing: CYDS.Space.x2) {
                     value
                         .cyText(.body)
-                        .foregroundStyle(isPlaceholder ? CYDS.Tone.text2 : CYDS.Tone.text)
+                        .foregroundStyle(isPlaceholder ? Self.inputPlaceholder : Self.inputText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                     Image(systemName: "chevron.right")
-                        .cyText(.meta, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text3)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(Self.inputPlaceholder)
                         .accessibilityHidden(true)
                 }
-                .padding(.horizontal, CYDS.Space.x4)
-                .padding(.vertical, CYDS.Space.x3)
-                .frame(minHeight: CYDS.Size.button)
-                .background(CYDS.Tone.raised, in: Capsule())
-                .contentShape(Capsule())
+                .frame(minHeight: MemberVF.rpx(64))
             }
-            .buttonStyle(CYPressScaleStyle())
-            .accessibilityLabel(Text(label))
-            .accessibilityValue(value)
-            .accessibilityIdentifier(identifier)
+            .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
         }
+        .buttonStyle(CYPressScaleStyle())
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(value)
+        .accessibilityIdentifier(identifier)
+    }
+    /// MP tokens.wxss:95 `--cy-color-input-text` rgb(242,242,244) and :122 `--cy-color-input-placeholder` rgb(163,163,165).
+    private static let inputText = MemberVF.rgba(242, 242, 244)
+    private static let inputPlaceholder = MemberVF.rgba(163, 163, 165)
+    /// MP cy-empty / cy-error `fill`: the state sits centred in the space under the title, with no card around it.
+    private func complaintFillState<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .frame(maxWidth: .infinity)
+            .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.7 }
+            .padding(.horizontal, CYDS.Space.pageX)
     }
     /// The two MP cy-sheets (index.wxml:102-113): picking an option selects it and closes the sheet.
     @ViewBuilder private func complaintPickerSheet(_ picker: ProfileComplaintPickerSheet) -> some View {
@@ -321,13 +346,14 @@ private struct ProfileComplaintPresentationKey: Hashable {
     /// 清除选择 keeps the type optional once one is picked.
     private var complaintKindSheet: some View {
         ScrollView {
-            VStack(spacing: CYDS.Space.x4) {
+            // MP cy-sheet .sh__head padding 24rpx 0 8rpx, .sh__title 36rpx/700 left-aligned, .sh__body padding-top 8rpx.
+            VStack(spacing: CYDS.Space.x2) {
                 Text("profile.complaint.pickKindTitle")
-                    .cyText(.sheetTitle)
+                    .cyText(.sectionTitle, weight: .bold)
                     .foregroundStyle(CYDS.Tone.text)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
-                CYGroupedCard {
+                VStack(spacing: 0) {
                     ForEach(ProfileComplaintKind.allCases) { kind in
                         complaintKindOption(Text(LocalizedStringKey(kind.titleKey)), isSelected: model.draft.kind == kind) {
                             noteDraftEdit { $0.kind = kind }
@@ -345,7 +371,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
                 }
             }
             .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.top, CYDS.Space.x5)
+            .padding(.top, CYDS.Space.x3)
             .padding(.bottom, CYDS.Space.x4)
         }
         .background(CYDS.Tone.card.ignoresSafeArea())
@@ -354,29 +380,22 @@ private struct ProfileComplaintPresentationKey: Hashable {
     }
     private func complaintKindOption(_ title: Text, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: CYDS.Space.x2) {
-                title
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .cyText(.bodyCompact, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .accessibilityHidden(true)
+            // MP index.wxss:19-28 `.cp-sheet-option`: min-height 88rpx, padding 0 24rpx, radius 24rpx, 28rpx text;
+            // the chosen one fills var(--cy-bg-card-2) rgb(20,20,22) at weight 600, no check mark.
+            title
+                .cyText(.body, weight: isSelected ? .semibold : .regular)
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CYDS.Space.x3)
+                .frame(minHeight: max(CYDS.Size.touch, MemberVF.rpx(88)))
+                .background {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                            .fill(MemberVF.rgba(20, 20, 22))
+                    }
                 }
-            }
-            .padding(.horizontal, CYDS.Space.x4)
-            .frame(minHeight: CYLiquid.rowHeight)
-            .background {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                        .fill(CYDS.Tone.raised)
-                        .padding(.horizontal, CYDS.Space.x2)
-                }
-            }
-            .contentShape(Rectangle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(CYPressScaleStyle())
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -430,46 +449,81 @@ private struct ProfileComplaintPresentationKey: Hashable {
         }
     }
 
+    /// MP index.wxml:75-76 cy-btn primary (submit) in the form flow (index.wxss:31 `.cp-submit` margin-top 32rpx), not a
+    /// floating bar; the history section follows it.
+    private var inlineComplaintAction: some View {
+        floatingComplaintAction
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, MemberVF.rpx(32))
+    }
+
     private func editor(_ topics: [ProfileComplaintTopic]) -> some View {
         Group {
             // MP complaint/index.wxml:39-61: 投诉活动* and 投诉类型 are top-labelled picker rows; each tap opens its
             // cy-sheet (选择投诉活动 / 选择投诉类型) — here the Liquid Dark picker sheet.
-            CYGroupedSectionCard {
-                complaintPickerRow(label: "profile.complaint.topic", isRequired: true,
-                                   value: selectedTopic(topics).map { topicLabel($0) } ?? Text("profile.complaint.chooseTopicPrompt"),
-                                   isPlaceholder: selectedTopic(topics) == nil, identifier: "profile.complaint.topic") {
-                    focused = nil; complaintPicker = .topic
-                }
-                complaintPickerRow(label: "profile.complaint.kind", isRequired: false,
-                                   value: model.draft.kind.map { Text(LocalizedStringKey($0.titleKey)) } ?? Text("profile.complaint.chooseKindPrompt"),
-                                   isPlaceholder: model.draft.kind == nil, identifier: "profile.complaint.kind") {
-                    focused = nil; complaintPicker = .kind
+            // vf 12-11: each row is its own `.cp-field` group on the page (index.wxss:7-9), not one shared card.
+            complaintPickerRow(label: "profile.complaint.topic", isRequired: true,
+                               value: selectedTopic(topics).map { topicLabel($0) } ?? Text("profile.complaint.chooseTopicPrompt"),
+                               isPlaceholder: selectedTopic(topics) == nil, identifier: "profile.complaint.topic") {
+                focused = nil; complaintPicker = .topic
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            complaintPickerRow(label: "profile.complaint.kind", isRequired: false,
+                               value: model.draft.kind.map { Text(LocalizedStringKey($0.titleKey)) } ?? Text("profile.complaint.chooseKindPrompt"),
+                               isPlaceholder: model.draft.kind == nil, identifier: "profile.complaint.kind") {
+                focused = nil; complaintPicker = .kind
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            // MP index.wxss:17 `.cp-textarea` min-height 200rpx, padding-top 8rpx, 28rpx text at leading 1.6.
+            complaintField(label: "profile.complaint.reason", isRequired: true, isFilled: !model.draft.reason.isEmpty) {
+                ZStack(alignment: .topLeading) {
+                    if model.draft.reason.isEmpty {
+                        Text("profile.complaint.reasonPlaceholder")
+                            .cyText(.body)
+                            .foregroundStyle(Self.inputPlaceholder)
+                            .padding(.top, CYDS.Space.x2)
+                            .padding(.leading, CYDS.Space.x1)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    TextEditor(text: Binding(get: { model.draft.reason }, set: { value in noteDraftEdit { $0.reason = value } }))
+                        .cyText(.body)
+                        .foregroundStyle(Self.inputText)
+                        .scrollContentBackground(.hidden)
+                        .frame(minHeight: MemberVF.rpx(200))
+                        .focused($focused, equals: .reason)
+                        .accessibilityLabel(Text("profile.complaint.reason"))
+                        .accessibilityIdentifier("profile.complaint.reason")
                 }
             }
-            CYRevolutTextArea(
-                label: appLocalized("profile.complaint.reason", locale: locale) + " *",
-                text: Binding(get: { model.draft.reason }, set: { value in noteDraftEdit { $0.reason = value } }),
-                placeholder: appLocalized("profile.complaint.reasonPlaceholder", locale: locale),
-                errorMessage: reasonErrorMessage,
-                maxLength: 500,
-                minHeight: 132
-            )
-            .focused($focused, equals: .reason)
-            .accessibilityLabel(Text("profile.complaint.reason"))
-            .accessibilityIdentifier("profile.complaint.reason")
             .padding(.horizontal, CYDS.Space.pageX)
-            CYRevolutField(
-                label: appLocalized("profile.complaint.contact", locale: locale),
-                text: Binding(get: { model.draft.contact }, set: { value in noteDraftEdit { $0.contact = value } }),
-                placeholder: appLocalized("profile.complaint.contactPlaceholder", locale: locale),
-                errorMessage: contactErrorMessage
-            )
-            .focused($focused, equals: .contact)
-            .textInputAutocapitalization(.never)
-            .submitLabel(.done)
-            .accessibilityLabel(Text("profile.complaint.contact"))
-            .accessibilityIdentifier("profile.complaint.contact")
+            if let reasonErrorMessage {
+                Text(verbatim: reasonErrorMessage)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .padding(.horizontal, CYDS.Space.pageX)
+            }
+            // MP index.wxss:18 `.cp-input` height 64rpx, 28rpx text.
+            complaintField(label: "profile.complaint.contact", isRequired: false, isFilled: !model.draft.contact.isEmpty) {
+                TextField("profile.complaint.contact",
+                          text: Binding(get: { model.draft.contact }, set: { value in noteDraftEdit { $0.contact = value } }),
+                          prompt: Text("profile.complaint.contactPlaceholder").foregroundStyle(Self.inputPlaceholder))
+                .cyText(.body)
+                .foregroundStyle(Self.inputText)
+                .frame(minHeight: MemberVF.rpx(64))
+                .focused($focused, equals: .contact)
+                .textInputAutocapitalization(.never)
+                .submitLabel(.done)
+                .accessibilityLabel(Text("profile.complaint.contact"))
+                .accessibilityIdentifier("profile.complaint.contact")
+            }
             .padding(.horizontal, CYDS.Space.pageX)
+            if let contactErrorMessage {
+                Text(verbatim: contactErrorMessage)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .padding(.horizontal, CYDS.Space.pageX)
+            }
             if let validation = model.validation, validation == .topic {
                 Text(LocalizedStringKey(validation.titleKey))
                     .cyText(.meta)

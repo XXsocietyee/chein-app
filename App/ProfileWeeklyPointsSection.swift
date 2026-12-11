@@ -162,11 +162,18 @@ import Observation
     /// Trimmed TOP0%, or userRank 0, paints 0. Any other percentage is shown as sent.
     /// weekPoints is not experience and is not this card.
     @ViewBuilder private func statistics(_ value: ProfileWeeklyPoints) -> some View {
+        // vf 12-11: drawn as one MP points-history `.ph-row` (subpackageMember/points-history/index.wxss:5-12):
+        // reason body / text primary on the left, the figure body 700 tabular on the right (the host list row keeps
+        // its ~12 pt vertical inset, the MP padding space-3).
         LabeledContent {
-            Text(verbatim: rankLine(value)).monospacedDigit()
+            Text(verbatim: rankLine(value))
+                .cyText(.body, weight: .bold, monospacedDigit: true)
+                .foregroundStyle(CYDS.Tone.text)
         } label: {
             // MP cy/profile pc-rank-title 总积分排名.
             Text("pp10.points.rank.title")
+                .cyText(.body, weight: .regular)
+                .foregroundStyle(CYDS.Tone.text)
         }
         .accessibilityIdentifier("profile.weekly.rank")
     }
