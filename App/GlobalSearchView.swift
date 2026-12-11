@@ -276,18 +276,23 @@ import SwiftUI
             categoryRecovery.loadIfNeeded(in: context)
         }
     }
+    /// vf-home-search 12-11, MP search2: `cy-page-title` 搜索 (58rpx / 800, 48rpx under the back row, 16rpx above the
+    /// content, page-x inset), then `.wp` (24rpx inset) `.sousuo`: the `cy-search` pill and the ghost xs 筛选, 24rpx apart.
     private var topSearchHeader: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             if hostsField {
                 Text("searchMap.title")
-                    .cyText(.display)
+                    .cyText(.pageTitle, weight: .heavy)
                     .foregroundStyle(CYDS.Tone.text)
                     .accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: CYDS.Space.x2) {
+                    .padding(.top, MPMetrics.rpx(48))
+                    .padding(.bottom, MPMetrics.rpx(16) - CYDS.Space.x3)
+                HStack(spacing: MPMetrics.rpx(24)) {
                     inlineSearchField
                     inlineFilterButton
                 }
+                .padding(.horizontal, Self.wpInset - CYDS.Space.pageX)
             } else {
                 HStack(spacing: CYDS.Space.x2) {
                     inlineFilterButton
@@ -332,49 +337,69 @@ import SwiftUI
         )
     }
 
+    /// MP `cy-btn variant=ghost size=xs` 筛选: glass fill (`--cy-bg-glass` rgba(28,28,30,.82)), `--cy-comp-btn-radius`
+    /// 24rpx, 8rpx side padding, 24rpx / 600 label after the 32rpx `icon_cat` glyph (8rpx gap), 88rpx tall.
     private var inlineFilterButton: some View {
         Button { openFilters() } label: {
-            HStack(spacing: CYDS.Space.x1) {
+            HStack(spacing: MPMetrics.rpx(8)) {
                 Image(systemName: "square.grid.2x2")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
+                    .cyText(.caption, weight: .semibold)
+                    .frame(width: MPMetrics.rpx(32), height: MPMetrics.rpx(32))
                     .accessibilityHidden(true)
                 Text("searchMap.filters")
-                    .cyText(.meta, weight: .medium)
-                    .foregroundStyle(CYDS.Tone.text)
+                    .cyText(.caption, weight: .semibold)
             }
-            .padding(.horizontal, CYDS.Space.x3)
-            .frame(minHeight: CYDS.Size.control)
-            .background(CYDS.Tone.card, in: Capsule())
-            .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
-            .contentShape(Capsule())
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, MPMetrics.rpx(16))
+            .frame(minWidth: CYDS.Size.touch, minHeight: max(MPMetrics.rpx(88), CYDS.Size.touch))
+            .background(Self.ghostFill, in: RoundedRectangle(cornerRadius: MPMetrics.rpx(24), style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: MPMetrics.rpx(24), style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
         .fixedSize(horizontal: true, vertical: false)
         .pageTemplateControl(label: Text("searchMap.filters"), traits: .isButton)
         .accessibilityIdentifier("searchMap.filters")
     }
 
     private var categoryGridColumns: [GridItem] {
+        // MP `.type-list .li { width: 50% }` with 12rpx item margins: 24rpx between tiles.
         dynamicTypeSize.isAccessibilitySize
-            ? [GridItem(.flexible(), spacing: CYDS.Space.x3)]
+            ? [GridItem(.flexible(), spacing: MPMetrics.rpx(24))]
             : [
-                GridItem(.flexible(), spacing: CYDS.Space.x3),
-                GridItem(.flexible(), spacing: CYDS.Space.x3)
+                GridItem(.flexible(), spacing: MPMetrics.rpx(24)),
+                GridItem(.flexible(), spacing: MPMetrics.rpx(24))
             ]
     }
 
+    /// MP search2 literal values (search2/index.wxss + cy-btn / common.wxss), vf-home-search 12-11.
+    /// `.wp`: 24rpx page inset under the page title.
+    private static var wpInset: CGFloat { MPMetrics.rpx(24) }
+    /// `cy-btn--ghost` on the player side: `--cy-bg-glass` rgba(28,28,30,.82).
+    private static var ghostFill: Color { CYDS.Tone.card.opacity(0.82) }
+    /// `.hot-keys .li` border: 1rpx `--cy-border-line` (= `--cy-color-border-strong` rgba(255,255,255,.16)).
+    private static var chipStroke: Color { Color.white.opacity(0.16) }
+    /// `.type-list .item` fill: `--cy-bg-card` (= `--cy-color-bg-surface`, a near-black step above the page).
+    private static var tileFill: Color { Color.white.opacity(0.04) }
+
     @ViewBuilder private var suggestions: some View {
         let context = categoryRecovery.context(for: categoryOwner)
+        VStack(alignment: .leading, spacing: 0) {
         // Mini-program 搜索历史 (`hot-keys` block, search2 wxml:19-34): recent keywords as the same wrapping chips as
         // 推荐搜索, with 清空 on the header line. A single keyword is removed from its chip's context menu / VoiceOver action.
+        // MP `.hot-keys { margin: 64rpx 0 }` (adjacent margins collapse to one 64rpx gap).
         if !history.isEmpty {
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                HStack {
+            VStack(alignment: .leading, spacing: MPMetrics.rpx(30)) {
+                HStack(alignment: .firstTextBaseline) {
                     sectionTitle("search.r3.recent")
                     Spacer()
-                    Button("search.r3.history.clearAll") { if historyStore.clear(namespace: historyNamespace) { history = [] }; historyFailure = historyStore.failed }
-                        .textCase(nil).buttonStyle(.cy(.text, fullWidth: false))
+                    Button { if historyStore.clear(namespace: historyNamespace) { history = [] }; historyFailure = historyStore.failed } label: {
+                        Text("search.r3.history.clearAll")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch, alignment: .trailing)
+                            .contentShape(Rectangle())
+                    }
+                        .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
                         .accessibilityIdentifier("searchMap.clearHistory")
                         .accessibilityLabel(Text("searchMap.clearHistory.a11y"))
                 }
@@ -383,7 +408,7 @@ import SwiftUI
                         Button { setKeyword(keyword); Task { await search() } } label: {
                             keywordChip(keyword)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
                         .disabled(!reader.isConfigured)
                         .cyFluidSearchBead(index: index, isVisible: isVisible)
                         .contextMenu {
@@ -397,12 +422,13 @@ import SwiftUI
                     }
                 }
             }
-            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.horizontal, Self.wpInset)
+            .padding(.top, MPMetrics.rpx(64))
         }
         if !recommendedKeywords.isEmpty {
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            VStack(alignment: .leading, spacing: MPMetrics.rpx(30)) {
                 sectionTitle("searchMap.recommended")
-                // MP `hot-keys .li` chips: wrapping flow of individual dark rounded-rectangle outlined chips directly on canvas.
+                // MP `hot-keys .li` chips: wrapping flow of outlined 88rpx chips directly on the page.
                 capsuleLayout {
                     ForEach(Array(recommendedKeywords.enumerated()), id: \.offset) { index, keyword in
                         Button {
@@ -410,7 +436,7 @@ import SwiftUI
                         } label: {
                             keywordChip(keyword)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
                         .disabled(!reader.isConfigured)
                         .cyFluidSearchBead(index: index, isVisible: isVisible)
                         .accessibilityLabel(Text(verbatim: keyword))
@@ -418,11 +444,12 @@ import SwiftUI
                     }
                 }
             }
-            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.horizontal, Self.wpInset)
+            .padding(.top, MPMetrics.rpx(64))
         }
         // 类别 hides once the directory is known to be empty; loading and failure still show.
         if categoryPending || categoryFailed || !categories.isEmpty {
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            VStack(alignment: .leading, spacing: MPMetrics.rpx(30)) {
                 sectionTitle("searchMap.categories")
                 if categoryPending {
                     // MP search2 §3.12: the 类别 first load draws the 2-column cards' own shape (skeleton), not loading text.
@@ -437,49 +464,55 @@ import SwiftUI
                     .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                 }
                 if !categories.isEmpty {
-                    // MP `type-list`: 2-column grid of individual dark card-tone rounded tiles with leading icon + name.
-                    LazyVGrid(columns: categoryGridColumns, spacing: CYDS.Space.x3) {
+                    // MP `type-list`: 50 %-wide tiles with 12rpx margins: `--cy-bg-card` fill, 10rpx padding, 16rpx
+                    // corners, a 68 × 72rpx icon box 20rpx before the 24rpx bold name.
+                    LazyVGrid(columns: categoryGridColumns, spacing: MPMetrics.rpx(24)) {
                         ForEach(Array(categories.enumerated()), id: \.element.id) { index, category in
                             let isSelected = filter.categoryID == category.id
                             Button {
                                 guard !showsFilters, let context, categoryRecovery.accepts(context) else { return }
                                 var next = filter; next.categoryID = category.id; applyFilter(next)
                             } label: {
-                                HStack(spacing: CYDS.Space.x3) {
-                                    Image(systemName: SearchCategorySymbol.name(for: category.name))
-                                        .cyText(.body)
-                                        .foregroundStyle(CYDS.Tone.text)
-                                        .frame(width: 24, alignment: .center)
-                                        .accessibilityHidden(true)
-                                    Text(verbatim: category.name)
-                                        .cyText(.bodyCompact, weight: .medium)
-                                        .foregroundStyle(CYDS.Tone.text)
-                                        .lineLimit(1)
-                                    Spacer(minLength: 0)
-                                }
-                                .padding(.horizontal, CYDS.Space.x4)
-                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.row, alignment: .leading)
-                                .background(
-                                    isSelected ? CYDS.Tone.raised : CYDS.Tone.card,
-                                    in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                                        .strokeBorder(isSelected ? CYDS.Tone.accent : Color.clear, lineWidth: 1.5)
-                                )
-                                .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                                categoryTile(name: category.name, symbol: SearchCategorySymbol.name(for: category.name), isSelected: isSelected)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
                             .cyFluidSearchBead(index: index, isVisible: isVisible)
                             .accessibilityLabel(Text(verbatim: category.name))
                             .accessibilityAddTraits(isSelected ? .isSelected : [])
                             .accessibilityIdentifier("searchMap.category.\(category.id)")
                         }
                     }
+                    .padding(.horizontal, MPMetrics.rpx(12))
                 }
             }
-            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.horizontal, Self.wpInset)
+            .padding(.top, MPMetrics.rpx(64))
         }
+        }
+    }
+    /// One MP `.type-list .li .item`: the icon box, the name; the selected tile is outlined (MP `.li.active`).
+    private func categoryTile(name: String, symbol: String, isSelected: Bool) -> some View {
+        HStack(spacing: MPMetrics.rpx(20)) {
+            Image(systemName: symbol)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(width: MPMetrics.rpx(68), height: MPMetrics.rpx(72))
+                .accessibilityHidden(true)
+            Text(verbatim: name)
+                .cyText(.caption, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(MPMetrics.rpx(10))
+        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+        .background(isSelected ? CYDS.Tone.card : Self.tileFill,
+                    in: RoundedRectangle(cornerRadius: MPMetrics.rpx(16), style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: MPMetrics.rpx(16), style: .continuous)
+                .strokeBorder(isSelected ? CYDS.Tone.text : Color.clear, lineWidth: CYDS.Size.hairline)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: MPMetrics.rpx(16), style: .continuous))
     }
     private var mapExplorerCompactButton: some View {
         Button { openMapExplorer() } label: {
@@ -592,21 +625,31 @@ import SwiftUI
         list.insert(route.rawValue, at: 0)
         UserDefaults.standard.set(Array(list.prefix(4)), forKey: globalSearchRecentRoutesKey)
     }
-    /// Mini-program `search-actions` (search2 wxml:82-87): one ghost capsule 在地图上找 as the page's last block.
-    /// Liquid Dark: the stroked dark secondary capsule; the native nearby / shops / map-explorer entries stay reachable
-    /// from the compact 更多查找方式 circle beside it (no card, no divider).
+    /// Mini-program `search-actions` (search2 wxml:82-87): one full-width ghost `cy-btn` 在地图上找 (gps 32rpx glyph,
+    /// glass fill, 24rpx corners, 88rpx tall, 28rpx / 700) as the page's last block, 48rpx below 类别. The native nearby /
+    /// shops / map-explorer entries stay reachable from the compact 更多查找方式 square beside it.
     private var mapSection: some View {
-        HStack(spacing: CYDS.Space.x2) {
+        HStack(spacing: MPMetrics.rpx(24)) {
             Button { mapRoute = .city } label: {
-                Label("searchMap.citySearch", systemImage: "location.north.line")
-                    .frame(maxWidth: .infinity)
+                HStack(spacing: MPMetrics.rpx(12)) {
+                    Image(systemName: "location.north.line")
+                        .cyText(.bodyCompact, weight: .bold)
+                        .accessibilityHidden(true)
+                    Text("searchMap.citySearch")
+                        .cyText(.bodyCompact, weight: .bold)
+                }
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(maxWidth: .infinity, minHeight: max(MPMetrics.rpx(88), CYDS.Size.touch))
+                .background(Self.ghostFill, in: RoundedRectangle(cornerRadius: MPMetrics.rpx(24), style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: MPMetrics.rpx(24), style: .continuous))
             }
-            .buttonStyle(.cy(.secondary))
+            .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
             .pageTemplateControl(label: Text("searchMap.citySearch"), traits: .isButton)
             .accessibilityIdentifier("searchMap.citySearch")
             moreWaysMenu(includesNearby: true)
         }
-        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.horizontal, Self.wpInset)
+        .padding(.top, MPMetrics.rpx(48) - CYDS.Space.x5)
     }
     private func moreWaysMenu(includesNearby: Bool) -> some View {
         Menu {
@@ -625,10 +668,9 @@ import SwiftUI
             Image(systemName: "ellipsis")
                 .cyText(.body, weight: .medium)
                 .foregroundStyle(CYDS.Tone.text)
-                .frame(width: CYDS.Size.button, height: CYDS.Size.button)
-                .background(CYDS.Tone.card, in: Circle())
-                .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
-                .contentShape(Circle())
+                .frame(width: max(MPMetrics.rpx(88), CYDS.Size.touch), height: max(MPMetrics.rpx(88), CYDS.Size.touch))
+                .background(Self.ghostFill, in: RoundedRectangle(cornerRadius: MPMetrics.rpx(24), style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: MPMetrics.rpx(24), style: .continuous))
         }
         .pageTemplateControl(
             label: Text(LocalizedStringResource("searchMap.moreWays", defaultValue: "More ways to find")),
@@ -638,22 +680,12 @@ import SwiftUI
     }
     /// P42: redacted 2-column cards in the same grid as the loaded 类别, no shimmer, not hittable.
     private var categorySkeleton: some View {
-        LazyVGrid(columns: categoryGridColumns, spacing: CYDS.Space.x3) {
+        LazyVGrid(columns: categoryGridColumns, spacing: MPMetrics.rpx(24)) {
             ForEach(0..<4, id: \.self) { _ in
-                HStack(spacing: CYDS.Space.x3) {
-                    Image(systemName: "square.grid.2x2")
-                        .cyText(.body)
-                        .frame(width: 24, alignment: .center)
-                    Text(verbatim: "Category")
-                        .cyText(.bodyCompact, weight: .medium)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, CYDS.Space.x4)
-                .frame(maxWidth: .infinity, minHeight: CYDS.Size.row, alignment: .leading)
-                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                categoryTile(name: "Category", symbol: "square.grid.2x2", isSelected: false)
             }
         }
+        .padding(.horizontal, MPMetrics.rpx(12))
         .redacted(reason: .placeholder)
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
@@ -664,31 +696,33 @@ import SwiftUI
     private var capsuleLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
-            : AnyLayout(TemplateChipFlow(spacing: CYDS.Space.x2))
+            : AnyLayout(TemplateChipFlow(spacing: MPMetrics.rpx(20)))
     }
     private func removeHistory(_ keyword: String) {
         history = historyStore.remove(keyword, namespace: historyNamespace, current: history)
         historyFailure = historyStore.failed
     }
     /// MP `hot-keys .li`: one outlined dark chip, shared by 搜索历史 and 推荐搜索 (user data, so verbatim).
+    /// MP `.hot-keys .li`: 24rpx label, 88rpx tall, 24rpx side padding, `--cy-radius-md` 24rpx corners, 1rpx
+    /// `--cy-border-line` outline, no fill; 20rpx between chips.
     private func keywordChip(_ keyword: String) -> some View {
         Text(verbatim: keyword)
-            .cyText(.bodyCompact)
+            .cyText(.caption)
             .foregroundStyle(CYDS.Tone.text)
             .lineLimit(1)
-            .padding(.horizontal, CYDS.Space.x4)
-            .padding(.vertical, CYDS.Space.x2 + 2)
-            .background(CYDS.Tone.bg, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            .padding(.horizontal, MPMetrics.rpx(24))
+            .frame(minHeight: max(MPMetrics.rpx(88), CYDS.Size.touch))
             .overlay(
-                RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                    .strokeBorder(CYDS.Tone.hairline, lineWidth: 1)
+                RoundedRectangle(cornerRadius: MPMetrics.rpx(24), style: .continuous)
+                    .strokeBorder(Self.chipStroke, lineWidth: CYDS.Size.hairline)
             )
-            .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: MPMetrics.rpx(24), style: .continuous))
     }
+    /// MP `.g-type1`: 28rpx bold in the title ink, 30rpx above the content.
     private func sectionTitle(_ key: LocalizedStringKey) -> some View {
         Text(key)
-            .cyText(.bodyCompact, weight: .semibold)
-            .foregroundStyle(CYDS.Tone.text2)
+            .cyText(.bodyCompact, weight: .bold)
+            .foregroundStyle(CYDS.Tone.text)
             .accessibilityAddTraits(.isHeader)
     }
     @ViewBuilder private func results(_ value: GlobalSearchResults, retainedKinds: [GlobalSearchKind]) -> some View {

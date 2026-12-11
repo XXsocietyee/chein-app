@@ -115616,6 +115616,78 @@
         }
       }
     },
+    "homeFeed.mp.themesLabel": {
+      "comment": "Home: small label above the 推荐主题 and 附近活动 card rails (MP pages/index hx-label).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "THEMES"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题 THEMES"
+          }
+        }
+      }
+    },
+    "homeFeed.mp.recoFailed": {
+      "comment": "Home: failure line of the 推荐主题 rail with a retry button (MP pages/index sec-reco cy-error).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Featured topics didn't load"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐主题加载失败"
+          }
+        }
+      }
+    },
+    "homeFeed.mp.recoUpdating": {
+      "comment": "Home: status line while the 推荐主题 rail refreshes (MP pages/index sec-reco v3-sec-sync).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating featured topics…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在更新推荐主题…"
+          }
+        }
+      }
+    },
+    "homeFeed.mp.avatar.a11y": {
+      "comment": "Home hero: VoiceOver label of the avatar button at the top right (MP pages/index hx-avatar aria-label).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open my profile"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开我的主页"
+          }
+        }
+      }
+    },
     "homeFeed.nearbyActivities": {
       "localizations": {
         "en": {

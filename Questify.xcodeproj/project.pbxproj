@@ -7185,6 +7185,26 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "91DA894A678D56686BE90986";
 		};
+		"769A38B5EF118BA2303BAAC1" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/HomeMPPages.swift";
+			"sourceTree" = "<group>";
+		};
+		"18130A7DDCE3E6924B3C1322" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "769A38B5EF118BA2303BAAC1";
+		};
+		"A8098B7AC8FFE50AE386EFD9" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/MPPlayerTabBar.swift";
+			"sourceTree" = "<group>";
+		};
+		"D53A9C3B3B53890A8E09D4FF" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A8098B7AC8FFE50AE386EFD9";
+		};
 		"A886D392243F9CDE07BA0814" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -46832,6 +46852,8 @@
 				"46BC0CB2FA34B9F37EBD8563",
 				"91DA894A678D56686BE90986",
 				"A886D392243F9CDE07BA0814",
+				"769A38B5EF118BA2303BAAC1",
+				"A8098B7AC8FFE50AE386EFD9",
 				"710FF8CB842EA27B177E9720",
 				"ED4DB01987061E75B8BAB5E7",
 				"2357D1A104794C271D0BAB6F",
@@ -52779,6 +52801,8 @@
 				"06C8318ECE73A10ECC146FA9",
 				"5EB7561BAFC08F7EF0E4EDF3",
 				"A2887A3A36E990F335D99B01",
+				"18130A7DDCE3E6924B3C1322",
+				"D53A9C3B3B53890A8E09D4FF",
 				"3C65B12F3BC633E7A069C17C",
 				"3A8A01E1DD56B132CD4BCA25",
 				"A84FC57B7C61256949A74D2E",
