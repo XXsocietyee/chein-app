@@ -320,7 +320,7 @@ struct CYHeaderCircleLabel: View {
             .accessibilityHidden(true).font(.body.weight(.semibold))
             .foregroundStyle(palette.textPrimary)
             .frame(width: 36, height: 36)
-            .background(reduceTransparency ? AnyShapeStyle(palette.bgElevated) : AnyShapeStyle(.ultraThinMaterial), in: Circle())
+            .background { CYMPGlassFill(shape: Circle()) }
             .overlay(alignment: .topTrailing) {
                 if let badge, badge > 0 {
                     CYCountBadge(count: badge).offset(x: 6, y: -4)

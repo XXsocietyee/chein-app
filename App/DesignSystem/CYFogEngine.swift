@@ -49,7 +49,7 @@ struct CYFogCoverageBadge: View {
             .padding(.vertical, CYSpacing.xs)
         }
         .padding(.horizontal, CYSpacing.md).frame(minHeight: 36)
-        .background(.regularMaterial, in: Capsule(style: .continuous))
+        .background { CYMPGlassFill(shape: Capsule(style: .continuous)) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("roam.fog.coverage.explored"))
         .accessibilityValue(Text(verbatim: reading.percentText))

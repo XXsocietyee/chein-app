@@ -94,7 +94,8 @@ class TestDesignTokenUnificationContract(unittest.TestCase):
         self.assertIn('case .body: return CYTypeSpec(.body, .regular', code)
         self.assertIn('case .micro: return CYTypeSpec(.caption,', code)
         self.assertIn('case .dataXL: return CYTypeSpec(.largeTitle, .bold', code)
-        self.assertIn('case .button: return CYTypeSpec(.headline, .semibold)', code)
+        # mp-tokens (owner 12-11): the button label takes the mini-program 700 weight and --cy-type-button size.
+        self.assertIn('case .button: return CYTypeSpec(.headline, .bold', code)
         self.assertIn('.system(spec.textStyle, design: spec.design', code)
         self.assertNotIn('CYTypeSpec(.caption2', code)
 
@@ -111,6 +112,7 @@ class TestDesignTokenUnificationContract(unittest.TestCase):
     def test_violet_7a5cff_restricted_to_three_allowed_roles_and_accent_retired(self):
         app_files = sorted((ROOT / "App").rglob("*.swift"))
         allowed_raw_violet_files = {
+            "App/DesignSystem/CYMPTokens.generated.swift",
             "App/Theme/Theme+Generated.swift",
             "App/Theme/Theme+MiniProgramReference.swift",
             "App/DesignSystem/CYDomainTabBar.swift",

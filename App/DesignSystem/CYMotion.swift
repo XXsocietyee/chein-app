@@ -803,7 +803,7 @@ private struct CYStickyHeader<Header: View>: ViewModifier {
                     .frame(maxWidth: .infinity)
                     .background {
                         ZStack {
-                            if reduceTransparency { palette.bgElevated } else { Rectangle().fill(.ultraThinMaterial) }
+                            if reduceTransparency { palette.bgElevated } else { CYMPGlassFill(shape: Rectangle()) }
                         }
                         .opacity(scrolled ? 1 : 0)
                         .overlay(alignment: .bottom) { Divider().opacity(scrolled ? 1 : 0) }

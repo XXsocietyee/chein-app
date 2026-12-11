@@ -298,7 +298,7 @@ struct CYRevealToast: View {
             CYCountUpPercent(percent: percent).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
         }
         .padding(.horizontal, CYSpacing.lg).frame(minHeight: 44)
-        .background(.regularMaterial, in: Capsule(style: .continuous))
+        .background { CYMPGlassFill(shape: Capsule(style: .continuous)) }
         .overlay(Capsule(style: .continuous).strokeBorder(CYColor.borderSubtle, lineWidth: 1))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(percent.map { Text("roam.fog.toast.a11y \($0)") } ?? Text("roam.fog.toast.a11yUnknown"))
