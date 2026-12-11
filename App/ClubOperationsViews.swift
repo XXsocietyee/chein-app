@@ -1684,7 +1684,7 @@ private struct ClubOperationsProfileForm: View {
         }
     }
     /// Mini-program cy-scene-club-edit order: 基础信息 → 俱乐部介绍 → 定位 → 会员经营配置.
-    /// vf 12-11 (MP scene-club-edit + club-apply-form.wxss): sec-label headers (24 rpx, text-secondary) over #1C1C1E cards
+    /// vf 12-11 (MP scene-club-edit + club-apply-form.wxss): sec-label headers (24 rpx, text-secondary) over bg-elevated cards
     /// (radius 32 rpx, 32 rpx side padding) of 104 rpx rows: label 32 rpx / 500 at the leading edge, the value 28 rpx in
     /// text-body at the trailing edge, red `*` on required labels (no footer note).
     @ViewBuilder private var editSections: some View {
@@ -1843,7 +1843,7 @@ private struct ClubOperationsProfileForm: View {
     }
 }
 
-/// vf 12-11 (MP club-apply-form .card / .frow): a row of an edit card — #1C1C1E ground, 32 rpx side padding, 1 rpx
+/// vf 12-11 (MP club-apply-form .card / .frow): a row of an edit card — bg-elevated ground, 32 rpx side padding, 1 rpx
 /// subtle separators.
 private struct ClubEditCardRow: ViewModifier {
     func body(content: Content) -> some View {

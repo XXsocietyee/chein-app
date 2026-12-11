@@ -314,7 +314,7 @@ import SwiftUI
     /// shows 「名称 · 起止日期 · 自有/合作」 and a down chevron; the menu lists the same labels.
     private var topicPicker: some View {
         VStack(alignment: .leading, spacing: ClubMP.rpx(12)) {
-            ClubOpsEventMPFieldLabel(text: Text("club.vf.eventOps.topicLabel"), required: true)
+            ClubOpsEventMPFieldLabel(text: Text("club.gov.field.topicName"), required: true)
             Menu {
                 Picker(selection: $pickedTopicID) {
                     ForEach(topicFacts) { fact in

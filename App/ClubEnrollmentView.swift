@@ -408,17 +408,23 @@ extension EnvironmentValues {
     @ViewBuilder private func detail(_ team: ClubEnrollmentTeam) -> some View {
         if reader.detailLoading.contains(team.id) {
             CYSkeleton(variant: .row, label: "club.enroll.detailLoading")
+                .padding(.vertical, CYDS.Space.x3)
                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         }
         if let issue = reader.detailFailures[team.id], reader.rosters[team.id] == nil, Self.isLoadFailure(issue) {
-            // MP enroll wxml:48 cy-error 报名详情加载失败 · 重试 inside the expanded team.
+            // MP enroll wxml:48-49 cy-error 报名详情加载失败 (a network failure: 网络连接失败) · 重试 inside the expanded team.
             ContentUnavailableView {
-                Label("club.enroll.detailFailed", systemImage: "exclamationmark.triangle")
+                if ClubOpsNetworkFailureClassifier.kind(issue) == .network {
+                    Label("clubR8b.notify.networkFailed", systemImage: "wifi.exclamationmark")
+                } else {
+                    Label("club.enroll.detailFailed", systemImage: "exclamationmark.triangle")
+                }
             } description: {
                 if let message = issue.message { Text(verbatim: message) }
             } actions: { CYStateActions {
+                // vf 12-11: MP `.cy-error-retry` is the solid pill.
                 Button("club.enroll.detailRetry") { Task { if canRead { await reader.loadDetail(topicID: team.id) } } }
-                    .buttonStyle(.cy(.secondary))
+                    .buttonStyle(.cy(.primary))
                     .disabled(reader.detailLoading.contains(team.id))
                     .accessibilityIdentifier("club.enroll.retry.\(team.id)")
             } }
