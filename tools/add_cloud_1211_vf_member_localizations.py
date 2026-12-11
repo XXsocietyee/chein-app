@@ -13,6 +13,10 @@ CATALOG = ROOT / 'Resources/Localizable.xcstrings'
 
 # key: (en, zh-Hans). A plural English value is a dict of plural cases.
 S = {
+    "vfMember.appealMine.title": ("My appeals", "我的申诉"),
+    "vfMember.myinvite.issuing": ("On its way", "发放中"),
+    "vfMember.myinvite.locked": ("Locked", "待解锁"),
+    "vfMember.reportMine.title": ("My reports", "我的举报"),
 }
 
 
