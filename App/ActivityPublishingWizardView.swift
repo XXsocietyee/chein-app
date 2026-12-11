@@ -45,27 +45,27 @@ enum ActivityPublishingStatusHelper {
     var body: some View {
         let current = ActivityPublishingWizard.clamp(step)
         let items = ActivityPublishingWizard.progress(current)
-        VStack(alignment: .leading, spacing: 10) {
-            // Design pass me (P4, R-steps): where the publisher is, as "1 of 3 complete" + ring, titled by the
-            // current step; the step buttons below keep the jump-back to a visited step.
-            CYStepProgressHeader(Text(Self.titleKey(items[min(current, items.count - 1)].key)),
-                                 systemImage: "square.and.pencil", done: current, total: items.count,
-                                 identifier: "publishModes.activity.wizard.header")
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            // vf 12-11 (MP publish/activity index.wxml:24-29, index.wxss `.step-dots`): one row of step dots under the
+            // title — a 12rpx dot (done / current: primary text colour; todo: strong border) + the step name in caption,
+            // the current one 600; 16rpx between steps, left-aligned. A visited step stays tappable to jump back.
             let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                : AnyLayout(HStackLayout(spacing: 8))
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2))
+                : AnyLayout(HStackLayout(spacing: CYDS.Space.x2))
             layout {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     Button { if index < current { onSelectStep?(index) } } label: {
-                        Label {
+                        HStack(spacing: CYDS.Space.x1) {
+                            Circle()
+                                .fill(item.state == "todo" ? CYDS.Tone.text3.opacity(0.5) : CYDS.Tone.text)
+                                .frame(width: VFTP.rpx(12), height: VFTP.rpx(12))
+                                .accessibilityHidden(true)
                             Text(Self.titleKey(item.key))
-                                .fontWeight(item.state == "current" ? .semibold : .regular)
-                        } icon: {
-                            Image(systemName: item.state == "todo" ? "circle" : (item.state == "current" ? "circle.inset.filled" : "checkmark.circle.fill"))
+                                .cyText(.caption, weight: item.state == "current" ? .semibold : .regular)
+                                .foregroundStyle(item.state == "current" ? CYDS.Tone.text : CYDS.Tone.text3)
                         }
-                        .font(.footnote)
-                        .foregroundStyle(item.state == "todo" ? Color.secondary : Color.primary)
-                        .frame(maxWidth: .infinity, alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .center)
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(index >= current)
@@ -73,14 +73,15 @@ enum ActivityPublishingStatusHelper {
                     .accessibilityIdentifier("publishModes.activity.wizard.progress." + item.key)
                     .accessibilityAddTraits(item.state == "current" ? .isSelected : [])
                 }
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
             }
-            HStack(spacing: 8) {
+            HStack(spacing: CYDS.Space.x2) {
                 Label { EditorKitText.text(chipState.key) } icon: { Image(systemName: chipState.symbol) }
-                    .font(.footnote)
-                    .foregroundStyle(chipState.usesErrorColour ? CYColor.dangerText : Color.secondary)
+                    .cyText(.caption)
+                    .foregroundStyle(chipState.usesErrorColour ? CYColor.dangerText : CYDS.Tone.text3)
                     .accessibilityIdentifier("editorKit.saveChip")
                 if let chipDetail {
-                    chipDetail.font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    chipDetail.cyText(.caption).foregroundStyle(CYDS.Tone.text3).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if let onRetry = retryAction {
@@ -97,7 +98,7 @@ enum ActivityPublishingStatusHelper {
                     .accessibilityIdentifier("publishModes.activity.wizard.validation")
             }
         }
-        .padding(.vertical, 4)
+        .padding(.bottom, CYDS.Space.x3)
         .accessibilityIdentifier("publishModes.activity.wizard.step." + String(current))
     }
     private var chipState: EditorSaveState {
@@ -140,9 +141,10 @@ enum ActivityPublishingStatusHelper {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         let current = ActivityPublishingWizard.clamp(step)
+        // vf 12-11 (MP `.fabu-btn .wrap`): a content-width secondary (取消 / 上一步, MP 170rpx) then the primary taking the rest, 16rpx apart.
         let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 12))
+            ? AnyLayout(VStackLayout(spacing: CYDS.Space.x2))
+            : AnyLayout(HStackLayout(spacing: CYDS.Space.x2))
         layout {
             secondary(current, fullWidth: dynamicTypeSize.isAccessibilitySize)
             primary(current)
@@ -151,12 +153,12 @@ enum ActivityPublishingStatusHelper {
     @ViewBuilder private func secondary(_ current: Int, fullWidth: Bool) -> some View {
         if current == 0 {
             Button(action: onCancel) { Text("publishModes.cancel").frame(maxWidth: fullWidth ? CGFloat.infinity : nil) }
-                .buttonStyle(.cy(.secondary, .l))
+                .buttonStyle(.cy(.secondary, .l, fullWidth: fullWidth))
                 .disabled(!enabled)
                 .accessibilityIdentifier("publishModes.activity.wizard.cancel")
         } else {
             Button(action: onBack) { Text("publishModes.wizard.back").frame(maxWidth: fullWidth ? CGFloat.infinity : nil) }
-                .buttonStyle(.cy(.secondary, .l))
+                .buttonStyle(.cy(.secondary, .l, fullWidth: fullWidth))
                 .disabled(!enabled)
                 .accessibilityIdentifier("publishModes.activity.wizard.back")
         }
@@ -187,15 +189,17 @@ enum ActivityPublishingStatusHelper {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        // vf 12-11 (MP `.publish-review`): heading label-size 700 primary, body lines caption secondary.
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             Text(verbatim: summary.heading)
-                .font(.headline)
+                .cyText(.label, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
                 .accessibilityIdentifier("publishModes.activity.reviewSummary.heading")
 
             if merchantHost {
                 Text(verbatim: copy.merchantFreeTicketOnlyNotice)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("publishModes.activity.reviewSummary.merchantFreeNotice")
             }
 
@@ -208,11 +212,12 @@ enum ActivityPublishingStatusHelper {
             }
 
             Text(verbatim: summary.visibilityNotice)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("publishModes.activity.reviewSummary.visibility")
         }
+        .padding(.vertical, VFTP.rpx(20))
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier("publishModes.activity.reviewSummary")
     }
@@ -221,16 +226,20 @@ enum ActivityPublishingStatusHelper {
     private func summaryRow(label: String, value: String, id: String) -> some View {
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: label).font(.footnote).foregroundStyle(.secondary)
-                Text(verbatim: value).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: label).cyText(.caption).foregroundStyle(CYDS.Tone.text3)
+                Text(verbatim: value).cyText(.caption).foregroundStyle(CYDS.Tone.text2).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityIdentifier("publishModes.activity.reviewSummary.\(id)")
         } else {
             LabeledContent {
                 Text(verbatim: value)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
                     .fixedSize(horizontal: false, vertical: true)
             } label: {
                 Text(verbatim: label)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
             }
             .accessibilityIdentifier("publishModes.activity.reviewSummary.\(id)")
         }

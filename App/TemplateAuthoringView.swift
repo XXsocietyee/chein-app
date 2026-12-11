@@ -1432,11 +1432,14 @@ extension EnvironmentValues {
     private var addModuleSheetContent: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                // vf 12-11 (MP `.cg-sheet-list`): module cards 20rpx apart; 「全部模块已添加」 centred, secondary.
+                VStack(alignment: .leading, spacing: VFTP.rpx(20)) {
                     if model.draft.finishEnabled && model.draft.rewardEnabled {
-                        Text(verbatim: locale.pick("全部模块已添加", "Every module is already added"))
+                        Text("templateAuthor.r1209.allModulesAdded")
                             .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text2)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, CYDS.Space.x6)
                     }
                     if !model.draft.finishEnabled {
                         addModuleCard(title: appLocalized("templateAuthor.finish", locale: locale), detail: "") { model.draft.finishEnabled = true }
@@ -1454,11 +1457,11 @@ extension EnvironmentValues {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { addModuleSheet = false } label: { Text(verbatim: locale.pick("退出", "Leave")) }
+                    Button { addModuleSheet = false } label: { Text("templateAuthor.r1209.leave") }
                         .accessibilityLabel(Text("templateAuthor.addModule.leave.a11y"))
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { addModuleSheet = false } label: { Text(verbatim: locale.pick("完成", "Done")) }
+                    Button { addModuleSheet = false } label: { Text("templateAuthor.r1209.done") }
                         .accessibilityLabel(Text("templateAuthor.addModule.done.a11y"))
                 }
             }
@@ -1468,25 +1471,29 @@ extension EnvironmentValues {
 
     private func addModuleCard(title: String, detail: String, add: @escaping () -> Void) -> some View {
         Button(action: add) {
-            HStack(spacing: CYDS.Space.x3) {
-                VStack(alignment: .leading, spacing: 2) {
+            // MP `.cg-sheet-card`: 28rpx padding, radius lg, card fill + hairline; name body 700, description label
+            // secondary 6rpx under it; a secondary ＋ at the right.
+            HStack(spacing: VFTP.rpx(26)) {
+                VStack(alignment: .leading, spacing: VFTP.rpx(6)) {
                     Text(verbatim: title)
-                        .cyText(.bodyMedium, weight: .semibold)
+                        .cyText(.body, weight: .bold)
                         .foregroundStyle(CYDS.Tone.text)
                     if !detail.isEmpty {
                         Text(verbatim: detail)
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text2)
+                            .cyText(.label)
+                            .foregroundStyle(CYDS.Tone.text3)
                     }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "plus")
-                    .cyText(.bodyMedium, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text)
+                    .cyText(.cardTitle, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text3)
                     .accessibilityHidden(true)
             }
-            .padding(CYDS.Space.x4)
+            .padding(VFTP.rpx(28))
             .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous).strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)

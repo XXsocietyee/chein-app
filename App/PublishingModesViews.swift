@@ -887,6 +887,8 @@ extension QuickPublishingView {
                         merchantHost: PlayerLaunch.merchantCenterEnabled && account?.role == "merchant"
                     )
                 }
+                // vf 12-11 (MP `.publish-review`): the summary box sits on surface-subtle, not the white field card.
+                .listRowBackground(CYDS.Tone.raised)
                 Section {
                     EditorAddRow(title: Text("publishModes.addTicket"), accessibilityID: "editorKit.activity.addTicket") { draft.tickets.append(.init()) }
                         .disabled(!editable)
