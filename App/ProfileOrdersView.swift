@@ -79,11 +79,19 @@ struct ProfileOrdersView: View {
             // the map hand-off stays reachable as a named action on the card.
             .accessibilityActions { orderRowMapAction(order) }
             .accessibilityIdentifier("profile.order.\(order.id)")
+            // vf 12-11: MP `.orderbox_li_bot_right` (scene-member-order-history wxml:83-95) sits on the card's
+            // 实付款 row, right-aligned: 取消订单 · 立即支付, or 取消报名 / 取消并退款 · 查看详情.
+            .overlay(alignment: .bottomTrailing) {
+                if hasCardAction(order), !payButtonsTypeSize.isAccessibilitySize {
+                    cardBottomActions(order, now: now)
+                }
+            }
         }
         // pp10 (12-10): MP order-history card bottom row (index.wxml:83-95) draws its buttons on the card, never in a
         // menu: pending → 取消订单 then 立即支付; registered and refundable → 取消报名 / 取消并退款 beside the card's
         // 查看详情. They open the same reviewed lifecycle sheet, which owns the gated pay section and the refund confirm.
-        if hasCardAction(order) {
+        // vf 12-11: at accessibility sizes the row has no room, so the buttons stack under the card instead.
+        if hasCardAction(order), payButtonsTypeSize.isAccessibilitySize {
             payButtonsLayout {
                 if let key = order.cardExitKey {
                     Button(role: .destructive) { cardExit = ProfileOrderCardExit(id: order.id) } label: {
@@ -114,8 +122,35 @@ struct ProfileOrdersView: View {
             }
         }
     }
+    /// The card's own footer drops its right-hand label while the list draws the action row (`cardBottomActions`).
     private func showsPayButtons(_ order: ProfileOrder) -> Bool {
-        hasCardAction(order) && order.cardPayNowShown
+        hasCardAction(order) && (order.cardPayNowShown || !payButtonsTypeSize.isAccessibilitySize)
+    }
+    /// vf 12-11: MP `.orderbut1` (outlined 148 rpx, 56 rpx visual pill in an 88 rpx hit box, radius-lg) and `.orderbut2`
+    /// (solid white 160 rpx); on a registered card the secondary `.orderbut-play` 查看详情 pill stays a label, so its tap
+    /// falls through to the card link underneath.
+    @ViewBuilder private func cardBottomActions(_ order: ProfileOrder, now: Date) -> some View {
+        HStack(spacing: vfOrdersRpx(16)) {
+            if let key = order.cardExitKey {
+                Button(role: .destructive) { cardExit = ProfileOrderCardExit(id: order.id) } label: {
+                    VFOrderCardButtonLabel(title: Text(LocalizedStringKey(key)), solid: false, minWidth: vfOrdersRpx(148))
+                }
+                .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
+                .accessibilityIdentifier("profile.order.rowCancel.\(order.id)")
+            }
+            if order.cardPayNowShown {
+                Button { cardExit = ProfileOrderCardExit(id: order.id) } label: {
+                    VFOrderCardButtonLabel(title: Text("profile.orderExit.payNow"), solid: true, minWidth: vfOrdersRpx(160))
+                }
+                .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
+                .accessibilityIdentifier("profile.order.rowPay.\(order.id)")
+            } else if let title = ProfileOrderRow.detailPillTitle(order: order, state: order.historyState(now: now), locale: rowLocale) {
+                VFOrderDetailPill(title: title)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.bottom, vfOrdersRpx(8))
     }
     private func hasCardAction(_ order: ProfileOrder) -> Bool {
         guard let lifecycleCoordinator,
@@ -196,7 +231,8 @@ struct ProfileOrdersView: View {
                     // G-052: local search over the rows already on screen (no request); filter first, then search.
                     let matches = ProfileOrderSearch.matches(visible, query: orderQuery)
                     ScrollView {
-                        LazyVStack(spacing: CYDS.Space.x3) {
+                        // vf 12-11: MP card gap `--cy-scene-card-gap` fallback `--cy-space-5` (48 rpx).
+                        LazyVStack(spacing: CYDS.Space.x6) {
                             // MP 当前筛选暂无订单 under the chips (scene-member-order-history wxml:24-25).
                             ProfileOrderFilteredEmpty(selection: Binding(
                                 get: { filterSelection.value(for: filterOwner) },
@@ -209,7 +245,7 @@ struct ProfileOrdersView: View {
                                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                             }
                             ForEach(matches) { order in
-                                CYGroupedSectionCard {
+                                VFOrderHistoryCard {
                                     orderListRow(order, now: clock.date)
                                 }
                             }
@@ -236,7 +272,8 @@ struct ProfileOrdersView: View {
                                 .accessibilityIdentifier("profile.orders.more")
                             }
                         }
-                        .padding(.top, CYDS.Space.x3)
+                        // vf 12-11: MP `.order-tabs-wrap` padding-bottom space-4 between the chips and the first card.
+                        .padding(.top, CYDS.Space.x4)
                         .padding(.bottom, CYDS.Space.x8)
                     }
                     .background(CYDS.Tone.bg)
@@ -389,7 +426,8 @@ private struct ProfileOrderChipTabs: View {
     @Binding var selection: ProfileOrderHistoryFilter
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CYDS.Space.x1) {
+            // vf 12-11: MP `.cy-tabs--chip`: item gap 16 rpx, 14 rpx above and below for the 88 rpx hit box.
+            HStack(spacing: vfOrdersRpx(16)) {
                 ForEach(ProfileOrderHistoryFilter.allCases) { filter in
                     CYFilterChip(LocalizedStringKey(filter.chipTitleKey), systemImage: "", isSelected: selection == filter) {
                         selection = filter
@@ -399,7 +437,7 @@ private struct ProfileOrderChipTabs: View {
             }
             .padding(.horizontal, CYDS.Space.pageX)
         }
-        .padding(.vertical, CYDS.Space.x1)
+        .padding(.vertical, vfOrdersRpx(14))
         .background(CYDS.Tone.bg)
         .sensoryFeedback(.selection, trigger: selection)
         .accessibilityElement(children: .contain)
@@ -451,8 +489,8 @@ private struct ProfileOrderRow: View {
     var showsPayButtons: Bool = false
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// a11y-dt r3: the MP order-card icons grow with the .subheadline text beside them (were fixed 16 pt at AX5).
-    @ScaledMetric(relativeTo: .subheadline) private var metaIconSide: CGFloat = 16
+    /// a11y-dt r3: the MP order-card icons grow with the text beside them. vf 12-11: MP `.moh-ico` 24 rpx.
+    @ScaledMetric(relativeTo: .footnote) private var metaIconSide: CGFloat = 12
     @Environment(\.openURL) private var openURL
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     static func spokenTimeRange(start: String?, end: String?) -> Text? {
@@ -471,49 +509,76 @@ private struct ProfileOrderRow: View {
     var body: some View {
         // Source V3-22 card: cover | mode tag + state / name / time / place, then the 实付款 (待付款) line and its action.
         // The order number lives on the detail page only.
-        VStack(alignment: .leading, spacing: 10) {
+        // vf 12-11: MP `.orderbox_li_con` (margin-bottom space-3), then `.orderbox_li_bot` (2 rpx top border,
+        // space-1 vertical padding) under it.
+        VStack(alignment: .leading, spacing: 0) {
             content
             if let explanation = UnknownPaymentState.explanation(payment: order.paymentStatus, registration: order.registrationStatus) {
-                Text(verbatim: explanation).font(.subheadline).foregroundStyle(.secondary)
+                Text(verbatim: explanation).cyText(.meta).foregroundStyle(CYDS.Tone.text3)
+                    .padding(.top, vfOrdersRpx(16))
                     .accessibilityIdentifier("profile.orders.history.unknownPayment")
             }
-            // Liquid Dark (std-refs): no divider inside the card; spacing separates the 实付款 line.
-            footer.padding(.top, CYDS.Space.x1)
+            Rectangle().fill(CYDS.Tone.hairline).frame(height: vfOrdersRpx(2))
+                .padding(.top, vfOrdersRpx(24))
+                .accessibilityHidden(true)
+            footer.padding(.vertical, vfOrdersRpx(8))
         }
-        .padding(.vertical, 4)
     }
+    /// vf 12-11: MP `.moh-state`: the state word in its colour only, no chip (caption, 600).
     private var stateChip: some View {
-        OrderStatusChip(title: LocalizedStringKey(statusKey),
-                        systemImage: Self.symbol(historyState),
-                        emphasized: historyState == .pendingPayment || historyState == .notStarted || historyState == .inProgress)
+        Text(LocalizedStringKey(statusKey))
+            .cyText(.caption, weight: .semibold)
+            .foregroundStyle(Self.stateColor(historyState))
+            .fixedSize(horizontal: false, vertical: true)
+            .layoutPriority(1)
+    }
+    /// MP `.moh-state.order-state-*` colours.
+    private static func stateColor(_ state: OrderLifecycleState) -> Color {
+        switch state {
+        case .pendingPayment: return CYDS.Tone.danger
+        case .notStarted: return CYDS.Tone.info
+        case .inProgress, .refunded: return CYDS.Tone.success
+        case .completed: return CYDS.Tone.text2
+        case .refunding: return CYColor.rare
+        case .nonRefundable: return CYDS.Tone.text3
+        default: return CYDS.Tone.text
+        }
     }
     private var content: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: vfOrdersRpx(24)) {
             if !typeSize.isAccessibilitySize {
+                // vf 12-11: MP `.orderbox_li_con_tu` 176 rpx square, radius-md, `--cy-bg-subtle` under the image.
                 OrderCoverTile(systemImage: order.sourceMode == .freeExplore ? "figure.walk" : "map",
-                               url: QuestifyCardArtwork.safeURL(order.coverURL), size: 60, seed: order.title ?? "")
+                               url: QuestifyCardArtwork.safeURL(order.coverURL), size: vfOrdersRpx(176), seed: order.title ?? "")
+                    .background(Color.white.opacity(0.04))
+                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
             }
-            VStack(alignment: .leading, spacing: 6) {
-                // Source moh-head: mode tag on the left, order state on the right.
+            VStack(alignment: .leading, spacing: 0) {
+                // Source moh-head: mode tag on the left, order state on the right (min-height 40 rpx).
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) { modeTag; Spacer(minLength: 4); stateChip }
+                    HStack(alignment: .center, spacing: vfOrdersRpx(16)) { modeTag; Spacer(minLength: 4); stateChip }
                     VStack(alignment: .leading, spacing: 4) { modeTag; stateChip }
                 }
+                .frame(minHeight: vfOrdersRpx(40))
                 Group {
                     if let title = order.title, !title.isEmpty { Text(verbatim: title) }
                     // FIN-16-7: MP OR-034 writes 已下架 when neither the activity nor the topic reads back.
                     else if order.title == nil { Text(verbatim: c.t("已下架", "No longer available")) }
                     else { Text("profile.orders.untitled") }
                 }
-                .font(.headline).foregroundStyle(.primary)
+                // vf 12-11: MP `.orderbox_li_con_info_name`: font-title (36 rpx), bold, margin-top space-2.
+                .cyText(.sectionTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, vfOrdersRpx(16))
                 // Source row shows the owner's MM.dd HH:mm range; otherwise keep the literal date.
                 if let range = ProfileOrderTimeRangeText.text(start: order.startDate, end: order.endDate) {
                     meta(Text(verbatim: range).monospacedDigit(), mp: MPAsset.FeatureIcon.dOrderIcon).accessibilityIdentifier("profile.orderRow.timeRange")
                         // G6-a11y: "05.01 10:00 - 05.03 18:00" is spoken with month-day names ("… to …"), not as decimals.
                         .accessibilityLabel(Self.spokenTimeRange(start: order.startDate, end: order.endDate) ?? Text(verbatim: range))
+                        .padding(.top, vfOrdersRpx(12))
                 } else if let date = order.participateDate ?? order.startDate, !date.isEmpty {
                     meta(Text(verbatim: LocaleDisplay.civil(date, locale: locale)), mp: MPAsset.FeatureIcon.dOrderIcon)
+                        .padding(.top, vfOrdersRpx(12))
                 }
                 if let location = order.addressName?.trimmingCharacters(in: .whitespaces), !location.isEmpty, location.lowercased() != "null" {
                     // FIN-16-7: MP onAddressTap opens the address in the map app; the card tap still opens the detail.
@@ -525,6 +590,7 @@ private struct ProfileOrderRow: View {
                             .accessibilityIdentifier("profile.orderRow.address")
                     } else {
                         meta(Text(verbatim: location), mp: MPAsset.FeatureIcon.dOrderIcon2)
+                            .padding(.top, vfOrdersRpx(8))
                     }
                 }
                 // Owner 2026-12-01 (v1 without IAP): the 待付款 status stands alone; no payment note or pointer is added.
@@ -533,24 +599,34 @@ private struct ProfileOrderRow: View {
     }
     @ViewBuilder private var modeTag: some View {
         switch order.sourceMode {
+        // vf 12-11: MP `.order-mode-tag`: 34 rpx pill on `--cy-bg-subtle`, caption 800, info blue (城市定向) or
+        // success green (`.green`, 自由探索).
         case .cityOrienteering?:
-            // HANDOFF-R1 MC-35 / §2 Status: blue is not used for status or tags.
-            Text("profile.orders.mode.city").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            modePill(Text("profile.orders.mode.city"), color: CYDS.Tone.info)
         case .freeExplore?:
-            Text("profile.orders.mode.free").font(.caption.weight(.semibold)).foregroundStyle(CYColor.successText)
+            modePill(Text("profile.orders.mode.free"), color: CYDS.Tone.success)
         case nil: EmptyView()
         }
+    }
+    private func modePill(_ title: Text, color: Color) -> some View {
+        title.cyText(.caption, weight: .heavy)
+            .foregroundStyle(color)
+            .padding(.horizontal, vfOrdersRpx(12))
+            .frame(minHeight: vfOrdersRpx(34))
+            .background(Color.white.opacity(0.04), in: Capsule())
     }
     private func meta(_ text: Text, _ symbol: String) -> some View {
         Label { text.fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: symbol).accessibilityHidden(true) }
             .font(.subheadline).foregroundStyle(.secondary)
     }
     /// MP order card icons (`d_orderIcon.png` time, `d_orderIcon2.png` address), drawn as shipped.
+    /// vf 12-11: MP `.orderbox_li_con_info_time` / `_txt`: font-label (24 rpx), `--cy-text-secondary`, 6 rpx icon gap.
     private func meta(_ text: Text, mp icon: Image) -> some View {
-        Label { text.fixedSize(horizontal: false, vertical: true) } icon: {
+        HStack(alignment: .firstTextBaseline, spacing: vfOrdersRpx(6)) {
             icon.resizable().scaledToFit().frame(width: metaIconSide, height: metaIconSide).accessibilityHidden(true)
+            text.fixedSize(horizontal: false, vertical: true)
         }
-        .font(.subheadline).foregroundStyle(.secondary)
+        .cyText(.meta).foregroundStyle(CYDS.Tone.text3)
     }
     /// Paid line uses `money.amount(actualPaidAmount)`. Pending uses it only when a payable amount exists.
     private var footerShownAmount: Decimal? {
@@ -565,10 +641,11 @@ private struct ProfileOrderRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 // Source: 待付款 while registrationStatus == 1, otherwise 实付款.
                 // MP OR-021: 待付款 reads pendingPayAmount and hides the whole line when it is missing.
+                // vf 12-11: MP `.orderbox_li_bot_left`: label font-label `--cy-text-body`; amount font-display bold white.
                 if order.registrationStatus != 1 || order.pendingPayAmount != nil {
-                Text(order.registrationStatus == 1 ? "u9cde.orders.payable" : "profile.orders.paid").font(.subheadline).foregroundStyle(.secondary)
+                Text(order.registrationStatus == 1 ? "u9cde.orders.payable" : "profile.orders.paid").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 Text(verbatim: LocaleDisplay.yuanAmounts(in: footerAmountText, locale: locale))
-                    .cyText(.numericTitle).foregroundStyle(.primary)
+                    .cyText(.numericTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
                     .cyWrapText()
                     .accessibilityLabel(Text(verbatim: LocaleDisplay.yuanAmounts(in: footerAmountText, locale: locale)))
                 }
@@ -579,15 +656,20 @@ private struct ProfileOrderRow: View {
             // mp-mine r3: with payment on, the pending card's 取消订单 / 立即支付 are drawn by the list under the card.
             if showsPayButtons {
                 EmptyView()
-            } else if historyState == .refunding || historyState == .refunded {
-                OrderPillLabel(title: Text(verbatim: c.t("查看退款详情", "View refund details")))
-            } else if historyState == .manualRefund {
-                // FIN-16-7: MP manual_refund reads 查看处理进度.
-                OrderPillLabel(title: Text(verbatim: c.t("查看处理进度", "View progress")))
-            } else if order.registrationStatus == 1 || order.registrationStatus == 2 {
-                OrderPillLabel(title: Text(verbatim: c.t("查看详情", "View details")))
+            } else if let title = Self.detailPillTitle(order: order, state: historyState, locale: locale) {
+                VFOrderDetailPill(title: title)
             }
         }
+        .frame(minHeight: CYDS.Size.touch)
+    }
+    /// Source shows 查看详情 for pending/registered orders, 查看退款详情 for refunds (FIN-16-7: 查看处理进度 for
+    /// manual_refund), and nothing on closed orders.
+    static func detailPillTitle(order: ProfileOrder, state: OrderLifecycleState, locale: Locale) -> Text? {
+        let c = CoreLoopCopy(locale: locale)
+        if state == .refunding || state == .refunded { return Text(verbatim: c.t("查看退款详情", "View refund details")) }
+        if state == .manualRefund { return Text(verbatim: c.t("查看处理进度", "View progress")) }
+        if order.registrationStatus == 1 || order.registrationStatus == 2 { return Text(verbatim: c.t("查看详情", "View details")) }
+        return nil
     }
     /// The symbol and label carry the state together, never colour alone.
     private static func symbol(_ state: OrderLifecycleState) -> String {
@@ -713,7 +795,7 @@ struct ProfileOrderDetailView: View {
     /// 日期与时间 / 集合点 · 查看. Title and status are on the hero, the hint is on the state card, the amount is 合计
     /// under 支付明细, the organizer is in 退款与客服, and 复制订单号 sits with 联系客服 at the foot.
     private func orderDetailsCard<MeetingEntry: View>(_ order: ProfileOrder, meetingPointEntry: MeetingEntry) -> some View {
-        CYGroupedSectionCard(LocalizedStringKey("profile.orderParity.section.order")) {
+        VFOrderDetailSection(LocalizedStringKey("profile.orderParity.section.order")) {
             ProfileOptionalRow(key: "profile.orders.number", value: order.registrationNo)
             ProfileOptionalRow(key: "profile.orders.ticket", value: order.sourceTicketQuantityText)
             if !order.isSelfPlayPass { ProfileOrderTicketScheduleRows(order: order) }
@@ -733,7 +815,7 @@ struct ProfileOrderDetailView: View {
     /// G8 wallet-orders: MP 支付明细 / 费用明细 (wxml:92-117): 积分抵扣（N 积分）, 微信实付 / 微信待付, 合计, and 退款
     /// only while no 退款进度 block carries the amount.
     private func orderPaymentCard(_ order: ProfileOrder) -> some View {
-        CYGroupedSectionCard(LocalizedStringKey(order.paymentSectionTitleKey)) {
+        VFOrderDetailSection(LocalizedStringKey(order.paymentSectionTitleKey)) {
             // V-20 / D-119: 票价 is always on the card. A missing snapshot, including a free signup, paints ¥0.
             LabeledContent {
                 Text(verbatim: order.sourceTicketPriceLine(locale: detailLocale)).monospacedDigit()
@@ -770,7 +852,7 @@ struct ProfileOrderDetailView: View {
     /// G8 wallet-orders: MP 退款进度 (wxml:120-133) follows 支付明细 directly, before team and the timeline.
     @ViewBuilder private func orderSettlementCard(_ order: ProfileOrder) -> some View {
         if order.settlementView.show {
-            CYGroupedSectionCard("profile.order.settlement") {
+            VFOrderDetailSection("profile.order.settlement") {
                 if !order.settlementView.stage.isEmpty {
                     ProfileOrderSettlementCopy.stage(order.settlementView.stage)
                         .accessibilityIdentifier("profile.order.settlement.stage")
@@ -789,7 +871,7 @@ struct ProfileOrderDetailView: View {
         // reviewed confirm sheet) opens when a reviewed writer is mounted for this reader; payment stays gated
         // inside it. Without a writer the support section says where to go instead of staying silent.
         if let lifecycleCoordinator, lifecycleCoordinator.hasReviewedWriter || lifecycleCoordinator.canDispatch || lifecycleCoordinator.canSimulate {
-            CYGroupedSectionCard {
+            VFOrderDetailSection {
                 NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycleCoordinator).id(lifecycleCoordinator.scope) } label: {
                     HStack {
                         if let key = order.selfServiceExitKey {
@@ -809,13 +891,13 @@ struct ProfileOrderDetailView: View {
             }
         }
         if let ticketReader {
-            CYGroupedSectionCard { ticketEntry(order: order, tickets: ticketReader) }
+            VFOrderDetailSection { ticketEntry(order: order, tickets: ticketReader) }
         }
     }
 
     @ViewBuilder private func orderSupportCard(_ order: ProfileOrder) -> some View {
         // Source 退款与客服 (报名与客服 when free): 联系客服 opens the read-only support page.
-        CYGroupedSectionCard(LocalizedStringKey(order.isSourceFreeOrder ? "profile.orderP2.supportSection.free" : "profile.orderP2.supportSection")) {
+        VFOrderDetailSection(LocalizedStringKey(order.isSourceFreeOrder ? "profile.orderP2.supportSection.free" : "profile.orderP2.supportSection"), titleInside: true) {
             // R7-MEM-17-2: MP refund-main / refund-sub text (D:328-329) instead of a bare 退款截止 row.
             ProfileOrderRefundPolicyText(order: order)
             Divider().overlay(CYDS.Tone.hairline)
@@ -844,7 +926,7 @@ struct ProfileOrderDetailView: View {
             }
         }
         if orderSupport != nil, order.id == id {
-            CYGroupedSectionCard {
+            VFOrderDetailSection {
                 LabeledContent("profile.orders.number") {
                     if let lookedUpOrderID, lookedUpOrderID == Int64(id) {
                         Text(verbatim: String(lookedUpOrderID))
@@ -964,29 +1046,35 @@ private struct ProfileOrderHeroSection: View {
         }
     }
     var body: some View {
-        CYFullBleedHero(height: typeSize.isAccessibilitySize ? 310 : 250, blurStart: 0.36) {
+        // vf 12-11: MP `.hero` 474 rpx tall.
+        CYFullBleedHero(height: typeSize.isAccessibilitySize ? 310 : vfOrdersRpx(474), blurStart: 0.36) {
             heroCover
         } caption: {
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            // vf 12-11: MP `.hero-text`: amount (80 rpx, 600), route name (font-title, 600, 8 rpx above), then the
+            // status pill 16 rpx below, all constant white over the photo.
+            VStack(alignment: .leading, spacing: vfOrdersRpx(8)) {
                 // D-119: hero amount is money.amount(actualPaidAmount). Missing and 0 paint ¥0.
                 // Whole yuan has no fraction. A missing time is not painted as money.
                 Text(verbatim: profileOrderHeroAmount(order.actualPaidAmount, locale: heroLocale))
-                    .cyText(.dataXL).foregroundStyle(CYDS.Tone.text)
+                    .cyText(.dataXL, weight: .semibold).foregroundStyle(CYDS.Tone.onMedia)
                 if let title {
-                    Text(verbatim: title).cyText(.cardTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
+                    Text(verbatim: title).cyText(.sectionTitle, weight: .semibold).foregroundStyle(CYDS.Tone.onMedia)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
                 }
                 // G8 wallet-orders: MP hero pill is `info.statusText = summary.text` (index.js:1019), the same
                 // utils/order-status word as the list card (待支付 / 未开始 / 正在退款 / 退款成功 …), not the raw registration state.
+                // vf 12-11: MP `.hero-pill`: micro 600 on rgba(0,0,0,.55), min-height 56 rpx, side padding space-2-5.
                 Text(LocalizedStringKey(order.historyTagKey()))
-                    .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text.opacity(0.86))
-                    .padding(.horizontal, CYDS.Space.x2)
-                    .padding(.vertical, CYDS.Space.x1)
-                    .cyGlass(in: Capsule())
+                    .cyText(.micro, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.onMedia)
+                    .padding(.horizontal, vfOrdersRpx(20))
+                    .frame(minHeight: vfOrdersRpx(56))
+                    .background(Color.black.opacity(0.55), in: Capsule())
+                    .padding(.top, vfOrdersRpx(8))
                     .accessibilityIdentifier("profile.order.detail.statusPill")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, max(0, vfOrdersRpx(40) - CYDS.Space.pageX))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("profile.order.detail.hero")
         }
@@ -1045,18 +1133,19 @@ private struct ProfileOrderStateNoticeSection: View {
     var body: some View {
         // Evaluated on render like the source detail; the card never triggers a read.
         if let notice = order.stateNotice() {
-            CYGroupedSectionCard {
-                // Native r2: system text styles; the state tag is secondary text, not a capsule.
-                VStack(alignment: .leading, spacing: 4) {
+            VFOrderDetailSection {
+                // vf 12-11: MP `.state-notice` (稿 578:2313): title font-body 600 primary, the tag caption 600 on the
+                // right, the hint caption tertiary space-2 below.
+                VStack(alignment: .leading, spacing: vfOrdersRpx(16)) {
                     headerLayout {
-                        Text(LocalizedStringKey(notice.titleKey)).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                        Text(LocalizedStringKey(notice.titleKey)).cyText(.bodyCompact, weight: .semibold).foregroundStyle(CYDS.Tone.text)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("profile.order.detail.stateTitle")
                         if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-                        Text(LocalizedStringKey(notice.tagKey)).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                        Text(LocalizedStringKey(notice.tagKey)).cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
                             .accessibilityIdentifier("profile.order.detail.stateTag")
                     }
-                    if let hint = notice.hint { Text(verbatim: hint).cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                    if let hint = notice.hint { Text(verbatim: hint).cyText(.caption).foregroundStyle(CYDS.Tone.text3) }
                 }.accessibilityElement(children: .contain)
             }
         }
@@ -1236,12 +1325,14 @@ extension EnvironmentValues {
 
     var body: some View {
         if let state = order.invoiceState, !order.isSourceFreeOrder {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            // vf 12-11: MP 发票 `.sec-title` + `.ocard` (scene-member-order-detail wxml:217-237).
+            VStack(alignment: .leading, spacing: vfOrdersRpx(24)) {
                 Text("profile.orderInvoice.section")
-                    .cyText(.meta, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .padding(.horizontal, CYDS.Space.x1)
-                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    .cyText(.cardTitle, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, max(0, vfOrdersRpx(48) - CYDS.Space.x4))
+                VStack(alignment: .leading, spacing: vfOrdersRpx(28)) {
                     LabeledContent("profile.orderInvoice.state") { Text(stateKey(state)) }
                         .accessibilityIdentifier("profile.order.invoice.state")
                     if state == .issued, let number = order.invoiceNo {
@@ -1280,9 +1371,12 @@ extension EnvironmentValues {
                         }
                     }
                 }
+                .cyText(.meta, weight: .medium)
+                .labeledContentStyle(VFOrderDetailRowStyle())
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(CYDS.Space.x4)
-                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .padding(.horizontal, vfOrdersRpx(32))
+                .padding(.vertical, vfOrdersRpx(28))
+                .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: vfOrdersRpx(40), style: .continuous))
             }
         }
     }
@@ -1294,5 +1388,132 @@ extension EnvironmentValues {
         case .issued: return "profile.orderInvoice.issued"
         case .paused: return "profile.orderInvoice.paused"
         }
+    }
+}
+
+/// vf 12-11: mini-program rpx to points on the 375 pt design width (rpx × 375 / 750).
+fileprivate func vfOrdersRpx(_ v: CGFloat) -> CGFloat { v * 0.5 }
+
+/// vf 12-11: MP `.orderbox_li` (scene-member-order-history index.wxss) on the order page: `--cy-bg-card`
+/// (`--cy-color-bg-surface`, a 4 % white lift on the black page), radius-lg 32 rpx, 2 rpx `--cy-border-card`, padding space-4 at
+/// the top and sides and none at the foot (the 实付款 row brings its own), page-x from the screen edge.
+private struct VFOrderHistoryCard<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: vfOrdersRpx(32), style: .continuous)
+        content
+            .padding(.top, vfOrdersRpx(32))
+            .padding(.horizontal, vfOrdersRpx(32))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white.opacity(0.04), in: shape)
+            .overlay {
+                shape.strokeBorder(CYDS.Tone.hairline, lineWidth: vfOrdersRpx(2))
+                    .allowsHitTesting(false)
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+    }
+}
+
+/// vf 12-11: MP `.orderbut1` / `.orderbut2` visual pill: 56 rpx tall, radius-lg, weight 500, inside an 88 rpx hit box.
+/// Outlined (`--cy-border-line`, `--cy-text-body`) for 取消订单 / 取消报名 / 取消并退款, solid white for 立即支付.
+private struct VFOrderCardButtonLabel: View {
+    let title: Text
+    let solid: Bool
+    let minWidth: CGFloat
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: vfOrdersRpx(32), style: .continuous)
+        title
+            .cyText(.bodyCompact, weight: .medium)
+            .foregroundStyle(solid ? CYDS.Tone.onAccent : CYDS.Tone.text2)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, vfOrdersRpx(16))
+            .frame(minWidth: minWidth, minHeight: vfOrdersRpx(56))
+            .background(solid ? CYDS.Tone.accent : Color.clear, in: shape)
+            .overlay {
+                if !solid {
+                    shape.strokeBorder(Color.white.opacity(0.16), lineWidth: vfOrdersRpx(2))
+                }
+            }
+            .frame(minHeight: CYDS.Size.touch)
+            .contentShape(Rectangle())
+    }
+}
+
+/// vf 12-11: MP `.orderbut2.orderbut-play` 查看详情 / 查看退款详情 / 查看处理进度: a 52 rpx secondary pill
+/// (`--cy-color-bg-surface-strong`, caption 600, space-3 side padding) in the card's 88 rpx row.
+private struct VFOrderDetailPill: View {
+    let title: Text
+    var body: some View {
+        title
+            .cyText(.caption, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.text)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, vfOrdersRpx(24))
+            .frame(minHeight: vfOrdersRpx(52))
+            .background(CYDS.Tone.fieldFocused, in: Capsule())
+            .frame(minHeight: CYDS.Size.touch)
+    }
+}
+
+/// vf 12-11: MP order detail section (scene-member-order-detail index.wxss, 稿 578:2298 D07): `.sec-title` outside the
+/// card (34 rpx, 600, primary; space-5 above, space-3 below), then `.ocard` (`--cy-color-bg-surface`, radius 36 → xl
+/// 40 rpx, 32 rpx side padding) whose `.orow` rows are label (font-label 500 secondary) left and value (font-label 500
+/// primary) right with 28 rpx above and below. A `cy-card` section (退款与客服) keeps its title inside (font-body 700).
+private struct VFOrderDetailSection<Content: View>: View {
+    private let title: LocalizedStringKey?
+    private let titleInside: Bool
+    private let content: Content
+
+    init(_ title: LocalizedStringKey? = nil, titleInside: Bool = false, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.titleInside = titleInside
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: vfOrdersRpx(24)) {
+            if let title, !titleInside {
+                Text(title)
+                    .cyText(.cardTitle, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, max(0, vfOrdersRpx(48) - CYDS.Space.x4))
+            }
+            VStack(alignment: .leading, spacing: vfOrdersRpx(28)) {
+                if let title, titleInside {
+                    Text(title)
+                        .cyText(.bodyCompact, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                content
+            }
+            .cyText(.meta, weight: .medium)
+            .labeledContentStyle(VFOrderDetailRowStyle())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, vfOrdersRpx(32))
+            .padding(.vertical, vfOrdersRpx(28))
+            .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: vfOrdersRpx(40), style: .continuous))
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+}
+
+/// vf 12-11: MP `.orow`: label secondary on the left, value primary and right-aligned (it wraps, never truncates).
+private struct VFOrderDetailRowStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: vfOrdersRpx(24)) {
+            configuration.label
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            configuration.content
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

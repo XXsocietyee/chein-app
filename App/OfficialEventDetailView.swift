@@ -636,7 +636,7 @@ extension OfficialEventDetailView {
                 // R3: no reward footnote: the MP shows none (each reward line already states its condition).
                 safetyNotice(event: event)
                 // MP order: 主办控制台 follows 安全须知 (official-detail/index.wxml od-organizer-entry).
-                // The entry row draws its own grouped card (page margins included).
+                // The entry row draws its own full-width section (hairline, heading, pill button; vf 12-11).
                 OfficialOrganizerEntryRow(eventID: event.id, access: actions?.organizer, detailSection: true)
                 participationSection(event: event, page: page)
                 if reader.isAuthenticated, let actions {

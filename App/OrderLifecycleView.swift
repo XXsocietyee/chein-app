@@ -59,13 +59,13 @@ import SwiftUI
         ScrollView {
             VStack(spacing: CYDS.Space.x4) {
                 if coordinator.isOfflineExample {
-                    CYGroupedSectionCard {
+                    VFOrderInfoSection {
                         Text("orderLifecycle.offline").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                             .accessibilityIdentifier("orderLifecycle.offline")
                     }
                 }
                 if let issue = coordinator.issue, coordinator.accountID != nil, !showsLoadFailureState(issue) {
-                    CYGroupedSectionCard {
+                    VFOrderInfoSection {
                         Label {
                             if let serverMessage = coordinator.serverMessage, !serverMessage.isEmpty { Text(verbatim: serverMessage) }
                             else if issue == .reconsentRequired { Text("orderLifecycle.reconsent.message") }
@@ -84,7 +84,7 @@ import SwiftUI
                     }
                 }
                 lifecyclePhaseContent
-                CYGroupedSectionCard {
+                VFOrderInfoSection {
                     OrderDeliverySection(delivery: coordinator.detail?.id == id ? coordinator.detail?.delivery : nil)
                     OrderPaymentReturnSection(loading: coordinator.isLoading,
                                                payment: coordinator.detail?.id == id ? coordinator.detail?.paymentStatus : nil,
@@ -167,7 +167,7 @@ import SwiftUI
                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         } else if coordinator.issue == nil {
             // No accepted detail and no issue: unknown, never an empty order or a zero amount.
-            CYGroupedSectionCard {
+            VFOrderInfoSection {
                 Text(verbatim: OrderInfoPageModel.unknownMark).cyText(.sectionTitle).foregroundStyle(CYDS.Tone.text2)
                     .accessibilityLabel(Text("orderLifecycle.amount"))
                     .accessibilityValue(Text("activity.priceUnknown"))
@@ -212,7 +212,7 @@ import SwiftUI
                                       onSettled: { reloadAfterPayment(detail.id) }, onPaid: { reloadAfterPayment(detail.id) })
                 } else {
                     // G2-launch 3.1.1: a self-play pass is a digital good; no WeChat / Alipay re-pay in the app.
-                    CYGroupedSectionCard {
+                    VFOrderInfoSection {
                         Label("profile.orders.payElsewhere", systemImage: "info.circle")
                             .cyText(.caption)
                             .foregroundStyle(CYDS.Tone.text2)
@@ -223,7 +223,7 @@ import SwiftUI
             refund(detail)
             teamEntry(detail)
             timeline(detail)
-            CYGroupedSectionCard {
+            VFOrderInfoSection {
                 NavigationLink { OrderPassPreviewView(orderID: id, coordinator: coordinator) } label: {
                     HStack {
                         Label("orderLifecycle.pass.title", systemImage: "ticket")
@@ -247,7 +247,7 @@ import SwiftUI
     /// MP 和队友一起出发 sits after 支付明细 / 退款进度 and before 订单进度.
     @ViewBuilder private func teamEntry(_ detail: OrderLifecycleDetail) -> some View {
             if detail.teamOpen, let ownerID = detail.ownerID, let makeTeam = orderTeamCreate {
-                CYGroupedSectionCard {
+                VFOrderInfoSection {
                     if detail.teamStartedNow {
                         Text("orderDetail.team.started")
                             .cyText(.caption)
@@ -274,7 +274,7 @@ import SwiftUI
 
     /// MP hero (稿 578:2298 D07): the amount first, then the route name, the 日期与时间 line and one status pill.
     private func summary(_ detail: OrderLifecycleDetail) -> some View {
-        CYGroupedSectionCard {
+        VFOrderInfoSection {
             VStack(alignment: .leading, spacing: 12) {
                 // money.wxs amount: a missing figure is ¥0, the same as the live hero. Whole yuan has no fraction.
                 amountFigure(detail.payableAmount)
@@ -290,12 +290,20 @@ import SwiftUI
                     .accessibilityAddTraits(.isHeader)
                 }
                 if let when = whenText(detail) {
-                    Text(verbatim: when).cyText(.meta).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
+                    // vf 12-11: MP `.hero-when`: font-label 500, muted.
+                    Text(verbatim: when).cyText(.meta, weight: .medium).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("orderLifecycle.when")
                 }
                 // scene-member-order-detail hero pill: summarizeOrderState `statusText`.
-                OrderStatusChip(title: statusKey(detail), systemImage: "ticket", emphasized: true)
+                // vf 12-11: MP `.hero-pill`: micro 600 pill, min-height 56 rpx, side padding space-2-5, word in the
+                // state tone.
+                Text(statusKey(detail))
+                    .cyText(.micro, weight: .semibold)
+                    .foregroundStyle(statusTone(detail))
+                    .padding(.horizontal, vfOrderInfoRpx(20))
+                    .frame(minHeight: vfOrderInfoRpx(56))
+                    .background(CYDS.Tone.raised, in: Capsule())
                     .accessibilityIdentifier("orderLifecycle.state")
             }
         }
@@ -311,19 +319,20 @@ import SwiftUI
         let title = noticeTitleKey(detail)
         let sub = statusSub(detail)
         if title != nil || sub != nil || fulfillment.fulfillmentNotice != nil {
-            CYGroupedSectionCard {
+            VFOrderInfoSection {
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     // State card title (refund / after-sales / free signup). The pill already said the status word.
                     if let title {
+                        // vf 12-11: MP `.state-notice__k` font-body 600; `.state-notice__s` caption tertiary.
                         Text(title)
-                            .cyText(.body, weight: .semibold)
+                            .cyText(.bodyCompact, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("orderLifecycle.notice")
                     }
                     if let sub {
                         sub
-                            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                            .cyText(.caption).foregroundStyle(CYDS.Tone.text3)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let notice = fulfillment.fulfillmentNotice {
@@ -338,7 +347,7 @@ import SwiftUI
 
     /// MP 订单明细 (wxml:66-87): 订单号 / 票种 × 数量 / 日期与时间 as plain label–value rows.
     private func orderFacts(_ detail: OrderLifecycleDetail) -> some View {
-        CYGroupedSectionCard("profile.orderParity.section.order") {
+        VFOrderInfoSection("profile.orderParity.section.order") {
             OrderLifecycleField(label: "profile.orders.number", value: detail.registrationNumber)
             OrderLifecycleField(label: "orderLifecycle.ticket", value: detail.ticketName)
             OrderLifecycleField(label: "pp10.orderinfo.when", value: whenText(detail))
@@ -355,7 +364,7 @@ import SwiftUI
     /// MP 权益明细 (wxml:282-289): chapter name (or 章节 N) and its server status label.
     @ViewBuilder private func entitlements(_ detail: OrderLifecycleDetail) -> some View {
         if !detail.entitlements.isEmpty {
-            CYGroupedSectionCard("ticketWallet.entitlements") {
+            VFOrderInfoSection("ticketWallet.entitlements", titleInside: true) {
                 ForEach(detail.entitlements) { item in
                     LabeledContent {
                         if let label = item.displayStatusLabel { Text(verbatim: label) }
@@ -375,7 +384,7 @@ import SwiftUI
     /// MP 退款与客服 / 报名与客服 (wxml:326-343): the refund rule line, then the 联系客服 · 复制订单号 pair.
     private func support(_ detail: OrderLifecycleDetail) -> some View {
         let free = detail.payableAmount == .zero
-        return CYGroupedSectionCard(LocalizedStringKey(free ? "profile.orderP2.supportSection.free" : "profile.orderP2.supportSection")) {
+        return VFOrderInfoSection(LocalizedStringKey(free ? "profile.orderP2.supportSection.free" : "profile.orderP2.supportSection"), titleInside: true) {
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 if let deadline = civil(detail.refundDeadline) {
                     Text("orderLifecycle.refund.deadline") + Text(verbatim: " " + deadline)
@@ -413,7 +422,7 @@ import SwiftUI
     }
     private func payment(_ detail: OrderLifecycleDetail) -> some View {
         let observation = OrderPaymentObservation(payment: detail.paymentStatus, registration: detail.registrationStatus)
-        return CYGroupedSectionCard("orderLifecycle.payment.title") {
+        return VFOrderInfoSection("orderLifecycle.payment.title") {
             Text(LocalizedStringKey("orderLifecycle.payment." + observation.rawValue))
                 .cyText(.body)
                 .foregroundStyle(CYDS.Tone.text)
@@ -432,22 +441,26 @@ import SwiftUI
     /// Live `buildOrderTimeline`: created, paid, a real first scan, then refund or verification.
     private func timeline(_ detail: OrderLifecycleDetail) -> some View {
         let rows = progressSteps(detail)
-        return CYGroupedSectionCard("orderLifecycle.timeline.title") {
+        return VFOrderInfoSection("orderLifecycle.timeline.title") {
             ForEach(rows) { row in
                 Label {
-                    VStack(alignment: .leading, spacing: 2) {
+                    // vf 12-11: MP `.order-timeline-copy`: title font-label 600 primary, time caption secondary.
+                    VStack(alignment: .leading, spacing: vfOrderInfoRpx(8)) {
                         row.title
-                            .cyText(.body, weight: .semibold)
+                            .cyText(.meta, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text)
                         if let time = row.time {
                             Text(verbatim: time)
-                                .cyText(.caption).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
+                                .cyText(.caption).foregroundStyle(CYDS.Tone.text3).monospacedDigit()
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 } icon: {
-                    Image(systemName: row.done ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(row.done ? CYColor.brand : CYDS.Tone.text2)
+                    // vf 12-11: MP `.order-timeline-dot`: 22 rpx, filled primary when done, ringed when current.
+                    Circle()
+                        .fill(row.done ? CYDS.Tone.text : Color.clear)
+                        .overlay { Circle().stroke(row.done ? CYDS.Tone.text : CYDS.Tone.text3, lineWidth: vfOrderInfoRpx(3)) }
+                        .frame(width: vfOrderInfoRpx(22), height: vfOrderInfoRpx(22))
                         .accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
@@ -458,7 +471,7 @@ import SwiftUI
     }
     @ViewBuilder private func refund(_ detail: OrderLifecycleDetail) -> some View {
         if detail.refundApplication != nil || detail.refundReason != nil || detail.refundDeadline != nil {
-            CYGroupedSectionCard("orderLifecycle.refund.title") {
+            VFOrderInfoSection("orderLifecycle.refund.title") {
                 if let key = liveRefundStatusKey(detail),
                    let payout = TicketExpiryAndOrderStatusRules.payoutSummary(
                     status: detail.refundApplication?.applicationStatus,
@@ -485,7 +498,7 @@ import SwiftUI
     @ViewBuilder private func reorder(_ detail: OrderLifecycleDetail) -> some View {
         // Owner 2026-12-01 (v1 without IAP): "buy again" is a purchase CTA; hidden while payment is closed.
         if ReleaseMoneyWriteSwitch.paymentEnabled, let activityID = detail.reorderActivityID, let destination = orderActivityDestination {
-            CYGroupedSectionCard {
+            VFOrderInfoSection {
                 NavigationLink { destination(activityID) } label: {
                     HStack {
                         Label("mpr3.order.reorder.open", systemImage: "calendar.badge.plus")
@@ -506,7 +519,7 @@ import SwiftUI
         }
     }
     private func actions(_ detail: OrderLifecycleDetail) -> some View {
-        CYGroupedSectionCard("orderLifecycle.actions") {
+        VFOrderInfoSection("orderLifecycle.actions") {
             pinnedPrimary
             let reviewable = OrderLifecycleCoordinator.detailActions(detail: detail)
             ForEach(reviewable, id: \.self) { action in
@@ -540,6 +553,17 @@ import SwiftUI
                     .accessibilityIdentifier("orderLifecycle.attempt.received")
                 }
             }
+        }
+    }
+
+    /// vf 12-11: MP `statusTone` on `.hero-pill--*` / `.state-notice__tag--*`: warning while waiting (pay / refund),
+    /// success once it is usable or settled, info while it runs; neutral otherwise.
+    private func statusTone(_ detail: OrderLifecycleDetail) -> Color {
+        switch detail.summary().state {
+        case .pendingPayment, .refunding, .manualRefund: return CYDS.Tone.warning
+        case .notStarted, .refunded: return CYDS.Tone.success
+        case .inProgress: return CYDS.Tone.info
+        default: return CYDS.Tone.text
         }
     }
 
@@ -636,7 +660,7 @@ import SwiftUI
         return VStack(alignment: .leading, spacing: 2) {
             Text("orderLifecycle.amount").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
             Text(verbatim: figure)
-                .cyText(.dataXL)
+                .cyText(.dataXL, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text)
                 .monospacedDigit()
                 .privacySensitive()
@@ -763,7 +787,10 @@ struct OrderLifecycleField: View {
             if size.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) { Text(label).foregroundStyle(.secondary); Text(verbatim: value) }
                     .fixedSize(horizontal: false, vertical: true)
-            } else { LabeledContent(label) { Text(verbatim: value).fixedSize(horizontal: false, vertical: true) } }
+            } else {
+                LabeledContent(label) { Text(verbatim: value).fixedSize(horizontal: false, vertical: true) }
+                    .labeledContentStyle(VFOrderInfoRowStyle())
+            }
         }
     }
 }
@@ -851,5 +878,69 @@ struct OrderLifecycleField: View {
         }
         .cySheet(detents: [.large])
         .cyDomainScreen(.player)
+    }
+}
+
+/// vf 12-11: mini-program rpx to points on the 375 pt design width (rpx × 375 / 750).
+fileprivate func vfOrderInfoRpx(_ v: CGFloat) -> CGFloat { v * 0.5 }
+
+/// vf 12-11: MP order detail section (scene-member-order-detail index.wxss, 稿 578:2298 D07): `.sec-title` outside the
+/// card (34 rpx, 600, primary; space-5 above, space-3 below), then `.ocard` (`--cy-color-bg-surface`, radius xl 40 rpx,
+/// 32 rpx side padding) whose `.orow` rows are label (font-label 500 secondary) left and value (font-label 500 primary)
+/// right, 28 rpx above and below. A `cy-card` section (权益明细, 退款与客服) keeps its title inside (font-body 700).
+private struct VFOrderInfoSection<Content: View>: View {
+    private let title: LocalizedStringKey?
+    private let titleInside: Bool
+    private let content: Content
+
+    init(_ title: LocalizedStringKey? = nil, titleInside: Bool = false, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.titleInside = titleInside
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: vfOrderInfoRpx(24)) {
+            if let title, !titleInside {
+                Text(title)
+                    .cyText(.cardTitle, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, max(0, vfOrderInfoRpx(48) - CYDS.Space.x4))
+            }
+            VStack(alignment: .leading, spacing: vfOrderInfoRpx(28)) {
+                if let title, titleInside {
+                    Text(title)
+                        .cyText(.bodyCompact, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                content
+            }
+            .cyText(.meta, weight: .medium)
+            .labeledContentStyle(VFOrderInfoRowStyle())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, vfOrderInfoRpx(32))
+            .padding(.vertical, vfOrderInfoRpx(28))
+            .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: vfOrderInfoRpx(40), style: .continuous))
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+}
+
+/// vf 12-11: MP `.orow`: label secondary on the left, value primary and right-aligned (it wraps, never truncates).
+private struct VFOrderInfoRowStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: vfOrderInfoRpx(24)) {
+            configuration.label
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            configuration.content
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

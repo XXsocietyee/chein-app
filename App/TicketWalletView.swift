@@ -946,7 +946,7 @@ private struct TicketWalletDeckFace: View {
                     .accessibilityHidden(true)
             }
             .background {
-                // `.wc__face` linear-gradient(180deg, #1c1d1f, #0f1011) over the card surface.
+                // `.wc__face` 180deg gradient, the card surface darkening about half towards the foot.
                 LinearGradient(colors: [Color.clear, Color.black.opacity(0.46)], startPoint: .top, endPoint: .bottom)
                     .allowsHitTesting(false)
             }
@@ -1004,7 +1004,7 @@ private struct TicketWalletDeckFace: View {
 
     /// `.wc__im`: the cover (or the MP route illustration when there is none), radius 38, bottom fade.
     @ViewBuilder private func cover(_ u: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 38 * u, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: u * 38, style: .continuous)
         if let url = ticket.walletHTTPSCoverURL {
             Color.clear
                 .overlay {

@@ -119,9 +119,9 @@ import SwiftUI
         }
         .scrollDismissesKeyboard(.interactively)
         // vf 12-11: MP `.pg-actions` is a sticky bottom bar on the flat page colour (note, inline error, one primary).
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .cyFloatingPrimary {
             if let footer = footerPreview {
-                CYFooterBar(showsDivider: false) { confirmCard(footer) }
+                confirmCard(footer)
             }
         }
         .background(CYDS.Tone.bg.ignoresSafeArea())
