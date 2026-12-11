@@ -1,0 +1,8 @@
+# Lane pq-last — the last four structural gaps vs the mini-program (12-10)
+Read docs/cloud-1209/COMMON.md, std-common.md, std-refs.md (open refs-1210 images), std-api.md and pq-club.md first. Base: parity/g11-integrated (tip e48815043 or later). Mini-program: XXsocietyee/chengyin master, chengyinhub-xcx/.
+Close exactly these (you may edit any App/ file needed, not App/DesignSystem/**):
+1. pages/club/detail/index — the MP settings sheet contains the 开放设置 toggles; native keeps them only on the edit page. Put them in the club detail settings sheet like the MP (keep the edit page working).
+2. pages/club/group-code/index — the deep-link group-code page (MPReviewedPageScreen) shows the form as a full page; the MP shows the code card as a half sheet. Match the MP (layered sheet with detents) for the deep-link path too.
+3. pages/topic/merchantinfo/merchantinfo — build the MP multi-station switcher (and the chapterProject join variant if its data is already decoded; otherwise note it).
+4. pages/merchant/customer/index — the MP keeps the export status strip and 我的分群 / 存为分群 on the customer list page; native has them on the engagement page. Move/mirror them onto the list page like the MP.
+Writes needing missing backend routes stay gated. Keep accessibilityIdentifiers; update UI-test expectations only when the MP shape requires it, with the reason. zh-Hans verbatim from the MP, English per TRANSLATION.md via tools/add_cloud_1210_pq_last_localizations.py. All tools/check_*.py pass (v3 standard 0 new). Swift compiles by construction. Update the four rows in docs/parity/page-map.csv. Branch `cloud/1210-pq-last`, draft PR into parity/g11-integrated. Never merge.
