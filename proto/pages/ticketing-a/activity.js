@@ -1,0 +1,234 @@
+/* ticketing-a: 活动详情 (/pages/activity/detail → cy-scene-play-activity-detail) and 官方活动详情
+   (/pages/activity/official-detail). Section order, copy and CTA states follow the mini-program scene. */
+(function (P) {
+  'use strict';
+  const A = P.ticketingA;
+  const { ui, esc } = P;
+  const I = P.icon;
+  const on = A.on;
+
+  /* --- local, per-visit UI state (selected ticket, expanded roster, new reviews) --- */
+  const V = { sel: null, open: null, extraComments: [], cancelText: '' };
+
+  function ticketMeta(t) {
+    const inv = t.left > 0 ? `剩余 ${t.left} 张` : '已售罄';
+    return `${t.date || '场次时间待定'} · ${inv}${t.passed ? ' · 该场次已过' : ''}`;
+  }
+  function ticketCard(t, i, state) {
+    const off = t.left <= 0 || t.passed || state === 'sold-out';
+    const ppl = t.people.map((n) => A.people[n]);
+    return `<div class="ticketing-a-tk${V.sel === t.id && !off ? ' sel' : ''}${off ? ' off' : ''}${V.open === t.id ? ' open' : ''}" style="animation-delay:${i * 60}ms" data-ta="tk-pick" data-ta-id="${t.id}" role="radio" aria-checked="${V.sel === t.id}">
+      <div class="hd"><span>${esc(t.name)}</span><b>${t.price ? A.money(t.price) : '免费'}</b></div>
+      <div class="mt">${ticketMeta(state === 'sold-out' ? Object.assign({}, t, { left: 0 }) : t)}</div>
+      <button class="more" data-ta="tk-more" data-ta-id="${t.id}" aria-expanded="${V.open === t.id}">${V.open === t.id ? '收起阵容' : '查看阵容与截止时间'}${I('down', 14)}</button>
+      <div class="dt">${esc(t.desc || '')}<div>报名截止 ${esc(t.deadline)}</div>${ppl.length ? `<div class="ppl">${ppl.map((p, k) => `<div${on({ push: 'friend-profile', params: { id: p.id } })}>${A.initial(p.name, k + i)}<span>${esc(p.name)}</span></div>`).join('')}</div>` : '<div class="ticketing-a-mini" style="margin-top:8px">这个票种还没有人报名</div>'}</div>
+    </div>`;
+  }
+  function cta(state, a) {
+    const share = `<button class="btn secondary ticketing-a-share" data-sheet="share">${I('share', 18)}分享</button>`;
+    let main;
+    if (state === 'cancelled') main = '<button class="btn primary" aria-disabled="true" data-toast="活动已取消">活动已取消</button>';
+    else if (state === 'owner') main = `<button class="btn danger" style="flex:1" data-ta="owner-cancel">取消活动并退款</button>`;
+    else if (state === 'joined') main = `<button class="btn primary"${on({ push: 'ticket-detail', params: { id: 'k1' } })}>查看报名</button>`;
+    else if (state === 'ended') main = `<button class="btn primary"${on({ push: 'participation-detail', params: { id: a.id } })}>查看足迹</button>`;
+    else if (state === 'sold-out') main = `<button class="btn primary" aria-disabled="true" data-toast="暂无可报名票种，点票种可加入候补">暂无可报名票种</button>`;
+    else main = `<button class="btn primary" data-ta="signup"${V.sel ? '' : ' aria-disabled="true"'}>立即报名</button>`;
+    return `<div class="ticketing-a-bar">${share}${main}</div>`;
+  }
+
+  P.page({
+    id: 'activity-detail', title: '活动详情', area: '票务 · 活动', route: '/pages/activity/detail/index',
+    states: ['normal', 'joined', 'sold-out', 'ended', 'cancelled', 'owner', 'gate', 'loading', 'error', 'empty', 'missing-param'],
+    nav: (ctx) => ({
+      title: '活动详情',
+      right: ['loading', 'error', 'empty', 'missing-param', 'gate'].includes(ctx.state) ? [] : [
+        { icon: 'heart', label: '收藏', on: { toast: '已收藏活动' } },
+        { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '分享活动', sheet: 'share' }, { t: '复制活动链接', toast: '链接已复制' }, { t: '查看主题路线', push: 'topic-detail', params: { id: A.act(ctx.params.id).topic } }, { t: '举报活动', destructive: true, push: 'report', params: { type: 'activity' } }] } } },
+      ],
+    }),
+    sheets: {
+      review: () => `<h4>评价场次</h4><div class="ticketing-a-sheet"><div class="sub">未参与本次活动的评价不计首评积分</div>
+        <div class="ticketing-a-starpick" role="radiogroup" aria-label="选择评分">${[1, 2, 3, 4, 5].map((n) => `<button data-ta="star" data-ta-n="${n}" aria-label="${n} 星" class="${n <= A.store.rating ? 'on' : ''}">${I('star', 34)}</button>`).join('')}</div>
+        <textarea placeholder="写下你的真实体验" maxlength="300" id="ta-review-text" aria-label="评价内容"></textarea>
+        <div class="ticketing-a-ups" id="ta-ups">${upTiles()}</div>
+        <button class="btn primary" data-ta="review-submit">发布评价</button></div>`,
+    },
+    render: ({ state, params }) => {
+      const a = A.act(params.id);
+      if (state === 'loading') return ui.skeleton('detail');
+      if (state === 'error') return ui.error({ title: '活动详情无法打开', detail: '网络开小差了，请稍后重试', label: '重新读取' });
+      if (state === 'empty') return ui.empty({ icon: 'calendar', title: '活动不存在', action: { label: '返回活动列表', on: { push: 'activity-list' } } });
+      if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '链接缺少活动信息', detail: '这条链接不完整，换个入口再试', action: { label: '返回', on: { back: '' } } });
+      if (state === 'gate') return ui.empty({ icon: 'lock', title: '来自俱乐部的活动，加入后查看', detail: '这是外滩夜行俱乐部的成员活动', action: { label: '去加入俱乐部', on: { push: 'club-detail', params: { id: 'c1' } } } });
+      if (V.sel === null || !a.tickets.some((t) => t.id === V.sel && t.left > 0 && !t.passed)) { const f = a.tickets.find((t) => t.left > 0 && !t.passed); V.sel = f ? f.id : ''; }
+      const status = { joined: ['已报名', 'blue'], ended: ['已结束', 'gray'], cancelled: ['已取消', 'red'], 'sold-out': ['已满员', 'orange'], owner: ['报名中', ''] }[state] || [a.status, ''];
+      const comments = V.extraComments.concat(a.comments);
+      return `<div class="ticketing-a-hero"><img src="${a.img}" alt=""><div class="cp">${A.badge(status[0], status[1])}<b>${esc(a.name)}</b><span>${esc(a.date)}</span></div></div>
+        ${state === 'cancelled' ? '<div class="ticketing-a-cancelled"><b>该活动已被主办方取消</b><div>原因：场地临时封闭</div><span>退款进度见对应订单详情</span></div>' : ''}
+        <div class="ticketing-a-sec"><div class="ticketing-a-rows">
+          <div class="ticketing-a-row">分类<b>${esc(a.category)}</b></div>
+          <div class="ticketing-a-row"${on({ asheet: { title: a.address, items: [{ t: '在地图中打开', push: 'roam-map' }, { t: '用 Apple 地图导航', toast: '正在打开 Apple 地图' }, { t: '用高德地图导航', toast: '正在打开高德地图' }, { t: '复制地址', toast: '地址已复制' }] } })} aria-label="导航到集合点">集合点<b style="text-decoration:underline">${esc(a.address)}</b></div>
+          <div class="ticketing-a-row"${on({ toast: `已报名 ${a.joined} 人` })}>已报名<b>${a.joined} 人</b></div>
+          <div class="ticketing-a-row"${on({ push: 'topic-detail', params: { id: a.topic } })}>主题路线<b>查看路线${I('chev', 13).replace('<svg', '<svg class="chev"')}</b></div>
+        </div></div>
+        <div class="ticketing-a-sec"><h3>关于这场活动</h3><p class="ticketing-a-copy">${esc(a.desc)}</p></div>
+        <div class="ticketing-a-sec"><h3>${a.shop ? '主办方' : '主理人'}</h3><div class="ticketing-a-host"${on(a.shop ? { push: 'merchant-intro' } : { push: 'friend-profile', params: { id: 'u1' } })}>${A.initial(a.host, 0)}<div><b style="display:block">${esc(a.host)}</b><span class="tiny faint">${a.shop ? '商家' : esc(a.hostRole)}</span></div><span style="margin-left:auto;opacity:.45">${I('chev', 14)}</span></div></div>
+        <div class="ticketing-a-sec"><h3>${a.joined} 人已报名</h3><div class="ticketing-a-people">${A.people.map((p, i) => `<span style="animation-delay:${i * 40}ms"${on({ push: 'friend-profile', params: { id: p.id } })} aria-label="查看${esc(p.name)}主页">${A.initial(p.name, i)}</span>`).join('')}<span${on({ toast: `还有 ${a.joined - A.people.length} 位玩家` })} class="ticketing-a-av" style="background:var(--raised)">+${a.joined - A.people.length}</span></div></div>
+        <div class="ticketing-a-sec"><h3>关联玩法模板</h3>${a.templates.map((t) => `<div class="ticketing-a-node"${on({ push: 'template-detail', params: { id: t.id } })}><img src="${t.img}" alt=""><div class="tx"><b>${esc(t.name)}</b><span>${esc(t.meta)}</span></div>${I('chev', 14)}</div>`).join('')}</div>
+        <div class="ticketing-a-sec"><h3>票种</h3><div class="ticketing-a-tks" role="radiogroup">${a.tickets.map((t, i) => ticketCard(t, i, state)).join('')}</div></div>
+        <div class="ticketing-a-sec"><div class="between"><div class="ticketing-a-score"><b>${a.rating}</b><span class="tiny faint">${comments.length} 条评价</span></div><button class="btn secondary small" data-ta="review-open">写评价</button></div>
+          ${comments.length ? comments.map((c) => `<div class="ticketing-a-cmt"><div class="h">${esc(c.name)}<span>${esc(c.time)}</span></div><div class="ticketing-a-stars">${I('star', 13).repeat(c.rating)}</div><p>${esc(c.text)}</p></div>`).join('') : '<div class="ticketing-a-mini" style="margin-top:10px">还没有评价</div>'}</div>
+        <div id="ta-owner-form"></div>
+        <div style="height:18px"></div>
+        ${cta(state, a)}`;
+    },
+    bind: (root, ctx) => {
+      if (ctx.state === 'owner' && V.ownerOpen) renderOwnerForm(root);
+    },
+  });
+
+  function upTiles() {
+    const imgs = ['fe-night.jpg', 'city-camera.jpg', 'flavor-tour.jpg', 'shanghai-slice.jpg', 'heat-escape.jpg', 'treasure-hunter.jpg', 'midlife-day.jpg', 'home-bg.jpg', 'avatar.jpg'];
+    let h = '';
+    for (let i = 0; i < A.store.reviewImgs; i++) h += `<button style="background-image:url(assets/${imgs[i]})" data-ta="up-view" aria-label="查看评论大图"><span class="x" data-ta="up-del" data-ta-i="${i}" aria-label="删除这张评论图">${I('xmark', 10)}</span></button>`;
+    if (A.store.reviewImgs < 9) h += `<button data-ta="up-add">${I('camera', 20)}<span>添加图片</span></button>`;
+    return h;
+  }
+  function renderOwnerForm(root) {
+    const box = root.querySelector('#ta-owner-form');
+    if (!box) return;
+    box.innerHTML = `<div class="ticketing-a-form danger"><div class="between"><b style="font:700 17px var(--sysd)">取消活动</b><button class="ticketing-a-link" style="color:var(--ink2)" data-ta="owner-close">关闭</button></div>
+      <span class="small muted">未核销报名全额退款并下架，不可撤销</span>
+      <textarea maxlength="100" placeholder="填写取消原因（会展示给已报名用户）" data-ta-input="owner-reason" aria-label="取消原因">${esc(V.cancelText)}</textarea>
+      <button class="btn danger" data-ta="owner-submit"${V.cancelText.trim() ? '' : ' aria-disabled="true" style="opacity:.45"'}>确认取消并退款</button></div>`;
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  /* --- actions --- */
+  Object.assign(A.actions, {
+    'tk-pick': (el, e) => {
+      if (e.target.closest('[data-push]')) return;
+      const root = A.topScreen('activity-detail'); if (!root) return;
+      const state = (location.hash.match(/state=([\w-]+)/) || [])[1] || 'normal';
+      const a = A.act((P.ticketingA.lastActivity) || 'a1');
+      const t = a.tickets.find((x) => x.id === el.dataset.taId);
+      if (!t) return;
+      if (t.passed) return P.toast('该场次已过');
+      if (t.left <= 0 || state === 'sold-out') return P.openDialog({ title: '本票种已满', msg: '加入后按先到先得顺序候补；名额保留有时限。', ok: '去候补', then: { push: 'checkout', params: { aid: a.id, tid: t.id }, pstate: 'sold-out' } });
+      if (['joined', 'ended', 'cancelled'].includes(state)) return P.toast(state === 'joined' ? '您已报名该活动' : state === 'ended' ? '活动已结束' : '活动已取消');
+      V.sel = t.id;
+      root.querySelectorAll('.ticketing-a-tk').forEach((n) => { n.classList.toggle('sel', n.dataset.taId === t.id); n.setAttribute('aria-checked', String(n.dataset.taId === t.id)); });
+      root.querySelector('.ticketing-a-tks').classList.remove('attention');
+      const b = root.querySelector('[data-ta="signup"]'); if (b) b.removeAttribute('aria-disabled');
+    },
+    'tk-more': (el, e) => {
+      e.stopPropagation();
+      const card = el.closest('.ticketing-a-tk');
+      const open = !card.classList.contains('open');
+      card.parentNode.querySelectorAll('.ticketing-a-tk').forEach((n) => { n.classList.remove('open'); n.querySelector('.more').firstChild.textContent = '查看阵容与截止时间'; });
+      card.classList.toggle('open', open);
+      el.firstChild.textContent = open ? '收起阵容' : '查看阵容与截止时间';
+      el.setAttribute('aria-expanded', String(open));
+      V.open = open ? card.dataset.taId : null;
+    },
+    signup: () => {
+      const root = A.topScreen('activity-detail');
+      const a = A.act(A.lastActivity || 'a1');
+      if (!V.sel) {
+        const l = root && root.querySelector('.ticketing-a-tks');
+        if (l) { l.classList.remove('attention'); void l.offsetWidth; l.classList.add('attention'); l.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        return P.toast('请先选择票种');
+      }
+      A.resetStore({ aid: a.id, tid: V.sel });
+      P.nav.push('checkout', { aid: a.id, tid: V.sel });
+    },
+    'review-open': () => { A.store.rating = 0; A.store.reviewImgs = 0; P.openSheet('review'); },
+    star: (el) => {
+      A.store.rating = +el.dataset.taN;
+      el.parentNode.querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.taN <= A.store.rating));
+    },
+    'up-add': () => { A.store.reviewImgs = Math.min(9, A.store.reviewImgs + 1); document.getElementById('ta-ups').innerHTML = upTiles(); },
+    'up-del': (el, e) => { e.stopPropagation(); A.store.reviewImgs = Math.max(0, A.store.reviewImgs - 1); document.getElementById('ta-ups').innerHTML = upTiles(); },
+    'up-view': () => P.toast('查看大图'),
+    'review-submit': (el) => {
+      const text = (document.getElementById('ta-review-text') || {}).value || '';
+      if (!A.store.rating) return P.toast('请先选择评分');
+      if (!text.trim()) return P.toast('写几句真实体验吧');
+      el.classList.add('busy'); el.textContent = '';
+      setTimeout(() => {
+        V.extraComments.unshift({ name: P.data.me.name, time: '刚刚', rating: A.store.rating, text: text.trim() });
+        P.closeOverlays();
+        A.flowState((location.hash.match(/state=([\w-]+)/) || [])[1] || 'normal');
+        P.toast('评价已发布');
+      }, 900);
+    },
+    'owner-cancel': () => { V.ownerOpen = true; const r = A.topScreen('activity-detail'); if (r) renderOwnerForm(r); },
+    'owner-close': () => { V.ownerOpen = false; const b = document.getElementById('ta-owner-form'); if (b) b.innerHTML = ''; },
+    'input:owner-reason': (el) => {
+      V.cancelText = el.value;
+      const b = el.parentNode.querySelector('[data-ta="owner-submit"]');
+      if (el.value.trim()) { b.removeAttribute('aria-disabled'); b.style.opacity = ''; } else { b.setAttribute('aria-disabled', 'true'); b.style.opacity = '.45'; }
+    },
+    'owner-submit': (el) => {
+      if (!V.cancelText.trim()) return P.toast('请填写取消原因');
+      P.openDialog({ title: '确认取消这场活动？', msg: '未核销报名将全额退款并下架，不可撤销。', ok: '确认取消', danger: true, then: { 'ta-then': 'owner-go' } });
+    },
+    'owner-go': () => {
+      const b = document.querySelector('[data-ta="owner-submit"]');
+      if (b) { b.classList.add('busy'); b.textContent = ''; }
+      setTimeout(() => {
+        V.ownerOpen = false; V.cancelText = '';
+        P.openDialog({ title: '活动已取消', msg: '已全额退款给所有已报名用户', cancel: false, ok: '知道了', then: { state: 'cancelled' } });
+      }, 900);
+    },
+  });
+
+  // remember which activity the visible detail page shows (params live on the stack entry)
+  const origRender = P.pages['activity-detail'].render;
+  P.pages['activity-detail'].render = (ctx) => { if (A.lastActivityKey !== (ctx.params.id || 'a1')) { V.sel = null; V.open = null; V.extraComments = []; V.ownerOpen = false; } A.lastActivityKey = ctx.params.id || 'a1'; A.lastActivity = ctx.params.id || 'a1'; return origRender(ctx); };
+
+  /* ====================== 官方活动详情 ====================== */
+  const missions = [
+    { t: '到达外滩源集合点', topic: '外滩夜行档案', d: '到达后自动验证', done: true },
+    { t: '点亮老码头街区', topic: '', d: '在漫游中点亮该街区', done: false, arrive: true },
+    { t: '完成外滩夜行档案', topic: '外滩夜行档案', d: '完成全部 5 个节点', done: false },
+    { t: '上传一张夜景照片', topic: '', d: '小程序暂不支持该任务', done: false, unsupported: true },
+  ];
+  P.page({
+    id: 'official-detail', title: '官方活动', area: '票务 · 活动', route: '/pages/activity/official-detail/index',
+    states: ['normal', 'joined', 'ended', 'loading', 'error'],
+    refs: { ended: 'B30-official-detail-ended', normal: 'B30-official-detail-ended' },
+    nav: (ctx) => ({ title: '', clear: true, right: ctx.state === 'loading' || ctx.state === 'error' ? [] : [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] }),
+    render: ({ state }) => {
+      if (state === 'loading') return ui.skeleton('detail');
+      if (state === 'error') return ui.error({ title: '活动详情加载失败' });
+      const joined = state === 'joined';
+      const ended = state === 'ended';
+      const ctaHtml = ended ? '<button class="btn primary" aria-disabled="true" data-toast="活动已结束">活动已结束</button>'
+        : joined ? `<button class="btn primary"${on({ tab: 'roam' })}>去漫游 · 验证到达</button>`
+          : `<button class="btn primary" data-busy data-busy-then='{"state":"joined"}'>立即报名</button>`;
+      return `<div style="margin-top:-106px;height:250px;position:relative;background:url(assets/fe-night.jpg) center/cover">
+          <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.75))"></div>
+          <div style="position:absolute;left:16px;right:16px;bottom:12px;display:flex;justify-content:space-between;align-items:flex-end"><span class="chip">城市探索</span><span class="tiny"${on({ toast: '城瘾官方发起的活动' })} style="cursor:pointer"><b>城瘾官方</b> 发起</span></div></div>
+        <div class="ticketing-a-stats" role="list">
+          <div${on({ toast: '已有 1,284 人参与' })}>参与<b>1,284</b></div>
+          ${joined ? '<div>我的进度<b>1 / 4</b><span>有效任务</span></div>' : ''}
+          <div>活动周期<b>30 天</b></div><div>开放时间<b>12.01 – 12.31</b></div>
+          <div>活动范围<b>上海</b><span>${ended ? '活动已结束' : '还剩 20 天'}</span></div><div>活动任务<b>4</b></div></div>
+        <div class="ticketing-a-sec" style="margin-top:14px"><h3 style="font-size:22px">外滩夜行档案</h3><p class="ticketing-a-copy">一个月内，沿着黄浦江完成四项城市任务，点亮属于你的外滩。</p>
+          <div class="ticketing-a-row" style="padding:12px 0"${on({ push: 'roam-map' })}>${I('pin', 16)} 上海 · 外滩<b>查看地图${I('chev', 13)}</b></div></div>
+        <div class="ticketing-a-sec"><h3>活动介绍</h3><div class="hscroll" style="padding:0">${['沿江线索', '老码头', '终点热饮'].map((t, i) => `<div class="card" style="width:200px;padding:0;overflow:hidden;cursor:pointer"${on({ toast: t })}><div style="height:100px;background:url(assets/${['fe-night.jpg', 'shanghai-slice.jpg', 'flavor-tour.jpg'][i]}) center/cover"></div><div style="padding:10px 12px"><b style="font-size:15px">${t}</b><div class="tiny faint">第 ${i + 1} 段 · 约 30 分钟</div></div></div>`).join('')}</div></div>
+        <div class="ticketing-a-sec"><div class="between"><h3 style="margin:0">我的活动任务</h3><span class="tiny faint">${joined ? '1 / 4 已完成' : '报名后计入'}</span></div>
+          ${joined ? '' : '<div class="tiny faint" style="margin:6px 0">报名后的到达才计入活动</div>'}
+          <div class="ticketing-a-rows" style="margin-top:10px">${missions.map((m, i) => {
+            const st = joined && m.done ? ['已验证', 'ok'] : m.unsupported ? ['暂不支持', 'no'] : m.arrive ? ['去验证', ''] : ['自动同步', 'no'];
+            const act = !joined ? { toast: '报名后才能完成任务' } : m.done ? { toast: '已验证' } : m.unsupported ? { toast: '小程序暂不支持该任务' } : m.arrive ? { tab: 'roam' } : { push: 'topic-detail', params: { id: 't1' } };
+            return `<div class="ticketing-a-mis"${on(act)}><span class="n${joined && m.done ? ' ok' : ''}">${joined && m.done ? I('check', 14) : i + 1}</span><div class="tx"><b>${m.t}</b>${m.topic ? `<span>绑定主题：${m.topic}</span><br>` : ''}<span>${m.d}</span></div><em class="${st[1]}">${st[0]}</em></div>`;
+          }).join('')}</div></div>
+        <div class="ticketing-a-sec"><h3>赛事榜单</h3><div class="ticketing-a-rows">${[['1', '北岛', '4 项 · 2 天'], ['2', '橘子', '4 项 · 3 天'], ['3', '小满', '3 项']].map(([r, n, v], i) => `<div class="ticketing-a-row"${on({ push: 'friend-profile', params: { id: 'u' + (i + 3) } })}><span style="display:flex;gap:12px;align-items:center"><b style="width:18px;color:${i ? 'var(--ink3)' : '#FFD60A'}">${r}</b>${A.initial(n, i + 3).replace('ticketing-a-av', 'ticketing-a-av sm')}${n}</span><b>${v}</b></div>`).join('')}</div></div>
+        <div class="ticketing-a-sec"><h3>活动奖励</h3>${[['🥇 参与纪念徽章', '完成任意 1 项任务'], ['✨ 80 成长值', '完成全部任务']].map(([t, d]) => `<div class="ticketing-a-rw"${on({ dialog: { title: t, msg: d + '后自动发放到你的账户', cancel: false, ok: '知道了' } })}><span>${t}</span>${I('gift', 18)}</div>`).join('')}</div>
+        <div style="height:18px"></div>
+        <div class="ticketing-a-bar"><button class="glass-btn" data-sheet="share" aria-label="分享">${I('share', 20)}</button>${ctaHtml}</div>`;
+    },
+  });
+})(window.Proto);
