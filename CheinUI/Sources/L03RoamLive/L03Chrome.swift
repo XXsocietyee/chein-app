@@ -7,6 +7,8 @@ enum L03Measure {
     /// hudDrop ≈ 114 (HUD top 110). railDrop = 186 (side rail 200).
     /// dock corner uses CheinRadius.l (28) for the prototype's 32.
     static var mapBand: CGFloat { CheinSpace.sectionTop * 7 }
+    /// Recap hero is 330 in the prototype: eleven section steps.
+    static var recapMap: CGFloat { CheinSpace.sectionTop * 11 }
     static var hero: CGFloat { CheinSpace.rowHeight * 3 + CheinSpace.side }
     static var hudDrop: CGFloat { CheinSpace.rowHeight + CheinSpace.cta }
     static var railDrop: CGFloat { CheinSpace.rowHeight * 3 }
@@ -47,6 +49,15 @@ extension View {
     func l03LargeNav() -> some View {
         #if os(iOS)
         self.navigationBarTitleDisplayMode(.large)
+        #else
+        self
+        #endif
+    }
+
+    @ViewBuilder
+    func l03InlineNav() -> some View {
+        #if os(iOS)
+        self.navigationBarTitleDisplayMode(.inline)
         #else
         self
         #endif
@@ -384,6 +395,7 @@ struct L03RoundButton: View {
     let label: String
     var primary = false
     var danger = false
+    var prominent = false
     let action: () -> Void
     @State private var taps = 0
 
@@ -394,8 +406,8 @@ struct L03RoundButton: View {
         } label: {
             Image(systemName: symbol)
                 .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-                .frame(width: primary ? CheinSpace.rowHeight : CheinSpace.cta, height: primary ? CheinSpace.rowHeight : CheinSpace.cta)
+                .foregroundStyle(icon)
+                .frame(width: side, height: side)
                 .background(fill, in: Circle())
         }
         .buttonStyle(.plain)
@@ -403,26 +415,42 @@ struct L03RoundButton: View {
         .cheinHaptic(danger ? .warning : .medium, trigger: taps)
     }
 
+    private var side: CGFloat {
+        if prominent { return CheinSpace.rowHeight + L03Measure.tight }
+        if primary { return CheinSpace.rowHeight }
+        return CheinSpace.fieldHeight
+    }
+
+    private var icon: Color {
+        if danger { return CheinColor.destructive }
+        if primary { return CheinColor.primaryText }
+        return CheinColor.textPrimary
+    }
+
     private var fill: Color {
         if primary { return CheinColor.primaryFill }
-        if danger { return CheinColor.destructive }
+        if danger { return CheinColor.destructive.opacity(0.18) }
         return CheinColor.secondaryFill
     }
 }
 
 struct L03Banner: View {
+    enum Tone { case warning, info, error }
+
     let text: String
+    var symbol = "location"
+    var tone: Tone = .warning
     var actionTitle: String?
     var action: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            Image(systemName: "location")
+            Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.warning)
+                .foregroundStyle(ink)
             Text(text)
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(tone == .warning ? CheinColor.textPrimary : ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: L03Measure.tight)
             if let actionTitle, let action {
@@ -436,8 +464,16 @@ struct L03Banner: View {
             }
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(tone == .warning ? AnyShapeStyle(CheinColor.surface) : AnyShapeStyle(ink.opacity(0.14)), in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var ink: Color {
+        switch tone {
+        case .warning: CheinColor.warning
+        case .info: CheinColor.accent
+        case .error: CheinColor.destructive
+        }
     }
 }
 
@@ -497,11 +533,12 @@ struct L03Skeleton: View {
 
 struct L03SectionTitle: View {
     let text: String
+    var prominent = false
 
     var body: some View {
         Text(text)
-            .font(.chein(.body, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
+            .font(.chein(prominent ? .title3 : .subhead, weight: .bold))
+            .foregroundStyle(prominent ? CheinColor.textPrimary : CheinColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
@@ -718,12 +755,14 @@ struct L03SpotSheet: View {
         if checked {
             CheinButton(L03Text.checked.text(lang), enabled: false, disabledReason: L03Text.stampReason.text(lang)) {}
         } else if arrived {
-            CheinButton(L03Text.checkIn.text(lang), haptic: .rigid) {
+            CheinButton(L03Text.checkIn.text(lang), haptic: .heavy) {
                 dismiss()
                 onCheckIn?()
             }
         } else {
-            CheinButton(L03Text.notYet.text(lang), kind: .secondary, enabled: false, disabledReason: L03Text.within.text(lang)) {}
+            CheinButton(L03Text.notYet.text(lang), kind: .secondary) {
+                chrome.say(L03Text.within, lang)
+            }
         }
     }
 
