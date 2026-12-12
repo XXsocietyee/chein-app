@@ -147,7 +147,7 @@ struct CheckinScreen: View {
         let masked = current.text.zh == "已退款"
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .top, spacing: CheinRadius.s) {
-                OfficeMark(name: CheinCopy(zh: "林夏", en: "Lin Xia").text(lang), diameter: CheinSpace.cta)
+                OfficeMark(name: "林夏", diameter: CheinSpace.cta)
                 VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
                     OfficeText(copy: CheinCopy(zh: "林夏", en: "Lin Xia"), style: .subhead, weight: .semibold)
                     OfficeText(copy: CheinCopy(zh: "2026-08-31 14:00", en: "2026-08-31 14:00"), style: .footnote, color: CheinColor.textTertiary)

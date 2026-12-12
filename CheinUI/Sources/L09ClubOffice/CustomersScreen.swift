@@ -19,7 +19,7 @@ struct ClubCustomer: Identifiable {
         if pending > 0 {
             let head = CheinCopy(zh: "待核销 \(pending) 张", en: "Awaiting redemption \(pending)").text(lang)
             if last.zh.isEmpty { return head }
-            let joined = CheinCopy(zh: "最近参加「\(last.zh)」", en: "Recently joined \"\(last.en)\"").text(lang)
+            let joined = CheinCopy(zh: "最近参加「\(last.zh)」", en: "Recently joined \" \(last.en)”").text(lang)
             return head + " · " + joined
         }
         let times: String
@@ -181,7 +181,7 @@ struct CustomersScreen: View {
         let filtering = mode == "no-match" || !applied.isEmpty || filter != 0
         return VStack(alignment: .leading, spacing: 0) {
             OfficeText(
-                copy: CheinCopy(zh: "\(total) 位 · 本月新增 \(added)", en: "\(total) people · \(added) new this month"),
+                copy: CheinCopy(zh: "\(total) 位 · 本月新增 \(added)", en: "\(total) · New this month \(added)"),
                 style: .footnote,
                 color: CheinColor.textTertiary
             )
@@ -259,7 +259,7 @@ struct CustomersScreen: View {
             office.open(CheinLink.to("club-customer-detail") + "?memberId=\(customer.id)")
         } label: {
             HStack(alignment: .center, spacing: CheinSpace.side) {
-                OfficeMark(name: customer.name.text(lang), diameter: CheinHit.minimum)
+                OfficeMark(name: customer.name.zh, diameter: CheinHit.minimum)
                 VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
                     OfficeWrap(spacing: CheinSpace.xsSpace) {
                         Text(customer.name.text(lang))

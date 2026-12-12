@@ -64,7 +64,7 @@ struct CustomerDetailScreen: View {
             title: person.name,
             navTitle: CheinCopy(zh: "客户", en: "Customers"),
             showsLargeTitle: !isStatus,
-            titleAccessory: isStatus ? nil : AnyView(OfficeMark(name: person.name.text(lang), diameter: CheinSpace.fieldHeight))
+            titleAccessory: isStatus ? nil : AnyView(OfficeMark(name: person.name.zh, diameter: CheinSpace.fieldHeight))
         ) {
             switch mode {
             case "loading":

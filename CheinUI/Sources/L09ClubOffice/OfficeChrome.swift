@@ -131,11 +131,13 @@ enum OfficeRoutes {
     static func title(_ pageID: String) -> CheinCopy {
         switch parse(pageID).id {
         case "club-detail":
-            CheinCopy(zh: "俱乐部详情", en: "Club details")
+            CheinCopy(zh: "俱乐部", en: "Club")
         case "club-customer-detail", "club-customers":
             CheinCopy(zh: "客户", en: "Customers")
-        case "club-topic-detail", "topic-detail":
-            CheinCopy(zh: "活动", en: "Event")
+        case "club-topic-detail":
+            CheinCopy(zh: "活动详情", en: "Event details")
+        case "topic-detail":
+            CheinCopy(zh: "主题详情", en: "Theme details")
         case "club-payout":
             CheinCopy(zh: "个人收款", en: "Personal payments")
         case "club-create":
