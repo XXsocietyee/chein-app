@@ -73,7 +73,7 @@ struct DiscordSearchPage: View {
         .onAppear {
             switch state {
             case "no-results":
-                session.searchQuery = "火星"
+                session.searchQuery = CheinCopy(zh: "火星", en: "Mars").text(lang)
             case "loading":
                 session.searchTab = 0
             case "normal":
@@ -455,36 +455,48 @@ struct DiscordNotifyPage: View {
     }
 
     private func titleCopy(_ notice: DiscordNotice) -> CheinCopy {
-        if notice.id == "n2" {
-            return CheinCopy(zh: "群主·老陈 在 #闲聊 提到了你", en: "Group owner · Lao Chen mentioned you in #chat")
+        switch notice.id {
+        case "n1":
+            CheinCopy(zh: "林野 在 #集合点 提到了你", en: "Lin Ye mentioned you in #meetup")
+        case "n2":
+            CheinCopy(zh: "群主·老陈 在 #闲聊 提到了你", en: "Group owner · Lao Chen mentioned you in #chat")
+        case "n3":
+            CheinCopy(zh: "外滩夜行俱乐部 有新活动", en: "Bund Night Walk Club has a new event")
+        case "n4":
+            CheinCopy(zh: "苏州河摄影社 · #器材交流", en: "Suzhou Creek Photo Club · #gear-talk")
+        default:
+            CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City night walk")
         }
-        return notice.title
     }
 
     private func bodyCopy(_ notice: DiscordNotice) -> CheinCopy {
         switch notice.id {
+        case "n1":
+            CheinCopy(zh: "@探索者 你从哪个口进来？我在 2 号门等", en: "@Explorer Which gate are you coming in from? I'm waiting at Gate 2")
         case "n2":
-            return CheinCopy(
-                zh: "今晚 19:30 老码头集合 @探索者 记得带上次的通关卡",
-                en: "Meet at Old Dock at 19:30 tonight @Explorer remember to bring last time's clear card"
-            )
+            CheinCopy(zh: "今晚 19:30 老码头集合 @探索者 记得带上次的通关卡", en: "Meet at Old Dock at 19:30 tonight @Explorer remember to bring last time's clear card")
         case "n3":
-            return CheinCopy(
-                zh: "圣诞夜 · 城市寻树 · 12月24日 18:00",
-                en: "Christmas Eve · City Tree Hunt · Dec 24 18:00"
-            )
+            CheinCopy(zh: "圣诞夜 · 城市寻树 · 12月24日 18:00", en: "Christmas Eve · City Tree Hunt · Dec 24 18:00")
         case "n4":
-            return CheinCopy(zh: "阿柚：别买过期卷就行 😂", en: "A-You: Just don't buy expired coupons 😂")
+            CheinCopy(zh: "阿柚：别买过期卷就行 😂", en: "A-You: Just don't buy expired coupons 😂")
         default:
-            return notice.body
+            CheinCopy(zh: "第 3 条线索已解锁", en: "Clue 3 unlocked")
         }
     }
 
     private func whenCopy(_ notice: DiscordNotice) -> CheinCopy {
-        if notice.id == "n3" {
-            return CheinCopy(zh: "1 小时前", en: "1h ago")
+        switch notice.id {
+        case "n1":
+            CheinCopy(zh: "2 分钟前", en: "2 min ago")
+        case "n2":
+            CheinCopy(zh: "21:04", en: "21:04")
+        case "n3":
+            CheinCopy(zh: "1 小时前", en: "1h ago")
+        case "n4":
+            CheinCopy(zh: "昨天", en: "Yesterday")
+        default:
+            CheinCopy(zh: "周一", en: "Monday")
         }
-        return notice.when
     }
 
     private func serverFill(_ id: String) -> Color {

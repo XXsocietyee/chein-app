@@ -99,12 +99,11 @@ struct DiscordServerCreatePage: View {
                     }
                 } label: {
                     HStack(spacing: CheinRadius.s) {
-                        Image(systemName: template.symbol)
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(discordInk(on: template.tint))
+                        Text(templateMark(template.id))
+                            .font(.chein(.title3))
                             .frame(width: DiscordMeasure.tile, height: DiscordMeasure.tile)
                             .background(discordTint(template.tint), in: CheinRadius.continuous(CheinRadius.s))
-                        DiscordText(copy: template.name, style: .body, weight: .semibold)
+                        DiscordText(copy: templateName(template.id), style: .body, weight: .semibold)
                         Spacer(minLength: CheinRadius.s)
                         Image(systemName: "chevron.right")
                             .font(.chein(.footnote, weight: .semibold))
@@ -161,10 +160,10 @@ struct DiscordServerCreatePage: View {
                             )
                         )
                     Image(systemName: "plus")
-                        .font(.chein(.footnote, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Circle())
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinRadius.l, height: CheinRadius.l)
+                        .background(CheinColor.accent, in: Circle())
                 }
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
@@ -209,6 +208,28 @@ struct DiscordServerCreatePage: View {
         .padding(.top, CheinRadius.s)
     }
 
+    private func templateMark(_ id: Int) -> String {
+        switch id {
+        case 0: "🎒"
+        case 1: "🌃"
+        case 2: "📷"
+        case 3: "🚲"
+        case 4: "🎲"
+        default: "🏠"
+        }
+    }
+
+    private func templateName(_ id: Int) -> CheinCopy {
+        switch id {
+        case 0: CheinCopy(zh: "从零开始创建", en: "Create from scratch")
+        case 1: CheinCopy(zh: "城市夜行俱乐部", en: "City Night Walk Club")
+        case 2: CheinCopy(zh: "摄影外拍社", en: "Photo outing club")
+        case 3: CheinCopy(zh: "骑行队", en: "Cycling team")
+        case 4: CheinCopy(zh: "剧本 · 解谜小组", en: "Script · Puzzle group")
+        default: CheinCopy(zh: "朋友小圈子", en: "Friends circle")
+        }
+    }
+
     private func submitServer() {
         if session.serverName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             session.serverName = CheinCopy(zh: "我的服务器", en: "My servers").text(lang)
@@ -245,6 +266,7 @@ struct DiscordSetupSheet: View {
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.dismiss) private var dismiss
     @State private var busyID: String?
+    @State private var sheetFull = false
 
     private var done: Int { session.setupDone.count }
     private var total: Int { DiscordData.setupSteps.count }
@@ -261,9 +283,10 @@ struct DiscordSetupSheet: View {
             title: finished
                 ? CheinCopy(zh: "一切就绪", en: "All set")
                 : CheinCopy(zh: "开始设置服务器", en: "Start setting up the server"),
-            full: true
+            full: sheetFull
         ) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                DiscordSheetSizeControl(expanded: $sheetFull)
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     HStack {
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -330,7 +353,7 @@ struct DiscordSetupSheet: View {
                                         .foregroundStyle(CheinColor.primaryText)
                                         .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
                                         .background(CheinColor.success, in: Circle())
-                                    DiscordText(copy: step.title, style: .body, color: CheinColor.textSecondary)
+                                    DiscordText(copy: stepCopy(step.id).title, style: .body, color: CheinColor.textSecondary)
                                     Spacer(minLength: 0)
                                 }
                                 .frame(minHeight: CheinHit.minimum)
@@ -387,14 +410,14 @@ struct DiscordSetupSheet: View {
             }
             .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                DiscordText(copy: step.title, style: .body, weight: .semibold)
+                DiscordText(copy: stepCopy(step.id).title, style: .body, weight: .semibold)
                 if current {
-                    DiscordText(copy: stepDetail(step), style: .footnote, color: CheinColor.textSecondary)
+                    DiscordText(copy: stepCopy(step.id).detail, style: .footnote, color: CheinColor.textSecondary)
                 }
             }
             Spacer(minLength: CheinRadius.s)
             DiscordPill(
-                title: busy ? step.busy : CheinCopy(zh: "开始", en: "Start"),
+                title: busy ? stepCopy(step.id).busy : CheinCopy(zh: "开始", en: "Start"),
                 kind: current && !busy ? .primary : .secondary
             ) {
                 begin(step.id)
@@ -405,14 +428,38 @@ struct DiscordSetupSheet: View {
         .background(current ? CheinColor.secondaryFill : Color.clear, in: CheinRadius.continuous(CheinRadius.s))
     }
 
-    private func stepDetail(_ step: DiscordSetupStep) -> CheinCopy {
-        switch step.id {
+    private func stepCopy(_ id: String) -> (title: CheinCopy, detail: CheinCopy, busy: CheinCopy) {
+        switch id {
+        case "icon":
+            (
+                CheinCopy(zh: "上传服务器图标", en: "Upload server icon"),
+                CheinCopy(zh: "让成员一眼认出你的俱乐部", en: "Help members recognize your club at a glance"),
+                CheinCopy(zh: "上传中…", en: "Uploading…")
+            )
         case "invite":
-            return CheinCopy(zh: "分享邀请链接，7 天内有效", en: "Share invite link, valid for 7 days")
+            (
+                CheinCopy(zh: "邀请你的好友", en: "Invite your friends"),
+                CheinCopy(zh: "分享邀请链接，7 天内有效", en: "Share invite link, valid for 7 days"),
+                CheinCopy(zh: "发送中…", en: "Sending…")
+            )
         case "chan":
-            return CheinCopy(zh: "比如 #集合点、#照片墙", en: "e.g. #meetup, #photo-wall")
+            (
+                CheinCopy(zh: "创建第一个频道", en: "Create your first channel"),
+                CheinCopy(zh: "比如 #集合点、#照片墙", en: "e.g. #meetup, #photo-wall"),
+                CheinCopy(zh: "处理中…", en: "Processing…")
+            )
+        case "msg":
+            (
+                CheinCopy(zh: "发送第一条消息", en: "Send the first message"),
+                CheinCopy(zh: "在 #闲聊 打个招呼", en: "Say hi in #chat"),
+                CheinCopy(zh: "处理中…", en: "Processing…")
+            )
         default:
-            return step.detail
+            (
+                CheinCopy(zh: "创建第一个活动", en: "Create your first event"),
+                CheinCopy(zh: "成员可以标记感兴趣", en: "Members can mark interest"),
+                CheinCopy(zh: "处理中…", en: "Processing…")
+            )
         }
     }
 
@@ -524,6 +571,8 @@ struct DiscordJoinPage: View {
             return
         }
         session.joinServer()
+        let server = DiscordData.joinedServer(from: text)
+        session.show(CheinCopy(zh: "已加入「\(server.zh)」", en: "Joined “\(server.en)”"))
         session.pop()
     }
 }

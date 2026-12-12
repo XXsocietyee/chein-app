@@ -11,7 +11,26 @@ struct DiscordChannelCreatePage: View {
     private var saving: Bool { state == "saving" }
     private var ready: Bool { !session.channelName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var missing: CheinCopy { CheinCopy(zh: "频道名称不能为空", en: "Channel name can't be empty") }
-    private var categories: [CheinCopy] { DiscordData.categories + session.extraCategories }
+    private var categories: [CheinCopy] {
+        [
+            CheinCopy(zh: "信息", en: "Info"),
+            CheinCopy(zh: "聊天", en: "Chat"),
+            CheinCopy(zh: "语音", en: "Voice")
+        ] + session.extraCategories
+    }
+
+    private func channelKindCopy(_ index: Int) -> (title: CheinCopy, detail: CheinCopy) {
+        switch index {
+        case 0:
+            (CheinCopy(zh: "文字", en: "Text"), CheinCopy(zh: "发送消息、图片、表情和 GIF", en: "Send messages, photos, emoji, and GIFs"))
+        case 1:
+            (CheinCopy(zh: "语音", en: "Voice"), CheinCopy(zh: "一起语音聊天、集合时报位置", en: "Voice chat together and share your location when meeting up"))
+        case 2:
+            (CheinCopy(zh: "公告", en: "Announcements"), CheinCopy(zh: "只有管理员发言，成员可关注", en: "Only admins can post. Members can follow."))
+        default:
+            (CheinCopy(zh: "活动", en: "Events"), CheinCopy(zh: "集中发布和讨论俱乐部活动", en: "Post and discuss club events in one place"))
+        }
+    }
 
     var body: some View {
         ScrollView {
@@ -21,7 +40,8 @@ struct DiscordChannelCreatePage: View {
                 VStack(spacing: CheinRadius.s) {
                     ForEach(DiscordData.channelKinds.indices, id: \.self) { index in
                         let kind = DiscordData.channelKinds[index]
-                        DiscordChoice(title: kind.title, detail: kind.detail, symbol: kind.symbol, selected: session.channelType == index) {
+                        let copy = channelKindCopy(index)
+                        DiscordChoice(title: copy.title, detail: copy.detail, symbol: kind.symbol, selected: session.channelType == index) {
                             session.channelType = index
                         }
                     }
@@ -131,6 +151,7 @@ struct DiscordChannelCreatePage: View {
             session.channelNameError = true
             return
         }
+        session.show(CheinCopy(zh: "已创建 #\(name)", en: "Created #\(name)"))
         session.createChannel()
         session.pop()
     }
@@ -287,9 +308,9 @@ struct DiscordChannelSettingsPage: View {
                 ))
                 DiscordSectionTitle(copy: CheinCopy(zh: "不活跃后隐藏", en: "Hide after inactivity"))
                 DiscordGroup {
-                    ForEach(DiscordData.hideOptions.indices, id: \.self) { index in
+                    ForEach(hideTitles.indices, id: \.self) { index in
                         if index > 0 { DiscordHairline() }
-                        DiscordRadioRow(title: DiscordData.hideOptions[index], selected: session.hideIndex == index) {
+                        DiscordRadioRow(title: hideTitles[index], selected: session.hideIndex == index) {
                             session.hideIndex = index
                         }
                     }
@@ -304,7 +325,7 @@ struct DiscordChannelSettingsPage: View {
         }
         .safeAreaInset(edge: .bottom) {
             DiscordPrimaryBar(title: CheinCopy(zh: "保存", en: "Save"), isComplete: ready, missing: missing, saving: saving, onIncomplete: { session.settingsNameError = true }) {
-                session.saveSettings()
+                saveChannel()
             }
             .padding(CheinSpace.side)
             .background(CheinColor.settingsGround)
@@ -313,7 +334,7 @@ struct DiscordChannelSettingsPage: View {
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    session.saveSettings()
+                    saveChannel()
                 }
             }
         }
@@ -344,9 +365,33 @@ struct DiscordChannelSettingsPage: View {
     }
 
     private var slowTitles: [CheinCopy] {
-        DiscordData.slowOptions.enumerated().map { index, item in
-            index == 0 ? CheinCopy(zh: "关闭", en: "Close") : item
+        [
+            CheinCopy(zh: "关闭", en: "Close"),
+            CheinCopy(zh: "5 秒", en: "5 seconds"),
+            CheinCopy(zh: "30 秒", en: "30 seconds"),
+            CheinCopy(zh: "1 分钟", en: "1 minute"),
+            CheinCopy(zh: "5 分钟", en: "5 minutes"),
+            CheinCopy(zh: "1 小时", en: "1 hour")
+        ]
+    }
+
+    private var hideTitles: [CheinCopy] {
+        [
+            CheinCopy(zh: "1 小时", en: "1 hour"),
+            CheinCopy(zh: "24 小时", en: "24 hours"),
+            CheinCopy(zh: "3 天", en: "3 days"),
+            CheinCopy(zh: "1 周", en: "1 week")
+        ]
+    }
+
+    private func saveChannel() {
+        let name = session.settingsName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            session.settingsNameError = true
+            return
         }
+        session.show(CheinCopy(zh: "已保存", en: "Saved"))
+        session.saveSettings()
     }
 
     private var channelNameZH: String {
@@ -375,6 +420,7 @@ struct DiscordChannelSettingsPage: View {
 struct DiscordInviteSheet: View {
     @EnvironmentObject private var session: DiscordSession
     @State private var inviting: Set<String> = []
+    @State private var sheetFull = false
 
     private var friends: [DiscordPerson] {
         let order = ["lin", "you", "bei", "mo"]
@@ -387,8 +433,9 @@ struct DiscordInviteSheet: View {
     }
 
     var body: some View {
-        DiscordSheetFrame(title: CheinCopy(zh: "邀请好友加入 \(DiscordData.server.zh)", en: "Invite friends to join \(DiscordData.server.en)"), full: true) {
+        DiscordSheetFrame(title: CheinCopy(zh: "邀请好友加入 \(DiscordData.server.zh)", en: "Invite friends to join \(DiscordData.server.en)"), full: sheetFull) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                DiscordSheetSizeControl(expanded: $sheetFull)
                 DiscordSearchField(prompt: CheinCopy(zh: "搜索好友", en: "Search friends"), text: session.binding(\.inviteQuery))
                 ForEach(friends) { friend in
                     HStack(spacing: CheinRadius.s) {
@@ -447,5 +494,24 @@ struct DiscordInviteSheet: View {
             inviting.remove(id)
             session.show(CheinCopy(zh: "已发送邀请", en: "Invite sent"))
         }
+    }
+}
+
+struct DiscordSheetSizeControl: View {
+    @Binding var expanded: Bool
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Button {
+            expanded.toggle()
+        } label: {
+            Capsule()
+                .fill(CheinColor.textTertiary)
+                .frame(width: expanded ? CheinSpace.rowHeight + CheinSpace.side : CheinSpace.rowHeight, height: CheinRadius.xs / 2)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(DiscordPress())
+        .accessibilityLabel(CheinCopy(zh: "调整弹层大小", en: "Resize popup").text(lang))
     }
 }

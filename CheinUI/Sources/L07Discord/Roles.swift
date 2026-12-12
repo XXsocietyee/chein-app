@@ -2,8 +2,22 @@ import SwiftUI
 import CheinDesign
 
 private func shownRole(_ name: String) -> CheinCopy {
-    if name == "成员" { return CheinCopy(zh: "成员", en: "Members") }
-    return DiscordData.roleName(name)
+    switch name {
+    case "群主": CheinCopy(zh: "群主", en: "Owner")
+    case "管理员": CheinCopy(zh: "管理员", en: "Admin")
+    case "领队": CheinCopy(zh: "领队", en: "Group leader")
+    case "成员": CheinCopy(zh: "成员", en: "Members")
+    default: CheinCopy(zh: name, en: name)
+    }
+}
+
+private func roleDetail(_ name: String) -> CheinCopy {
+    switch name {
+    case "群主": CheinCopy(zh: "全部权限", en: "All permissions")
+    case "管理员": CheinCopy(zh: "管理频道、置顶消息、禁言", en: "Manage channels, pinned messages, mutes")
+    case "领队": CheinCopy(zh: "创建活动、在 #公告 发言", en: "Create events, post in #announcements")
+    default: CheinCopy(zh: "查看与发言", en: "View and post")
+    }
 }
 
 func roleSwatch(_ index: Int) -> Color {
@@ -18,14 +32,38 @@ func roleSwatch(_ index: Int) -> Color {
     }
 }
 
-private func permissionLine(_ group: DiscordCategory) -> CheinCopy {
-    if group.id == "voice" {
-        return CheinCopy(zh: "🔊夜行语音", en: "🔊Night Walk voice")
+private func categoryTitle(_ group: DiscordCategory) -> CheinCopy {
+    switch group.id {
+    case "info": CheinCopy(zh: "信息", en: "Info")
+    case "chat": CheinCopy(zh: "聊天", en: "Chat")
+    case "voice": CheinCopy(zh: "语音", en: "Voice")
+    default: group.title
     }
-    return CheinCopy(
-        zh: group.channels.map(\.zh).joined(separator: " · "),
-        en: group.channels.map(\.en).joined(separator: " · ")
-    )
+}
+
+private func permissionLine(_ group: DiscordCategory) -> CheinCopy {
+    switch group.id {
+    case "info": CheinCopy(zh: "#公告 · #活动通知", en: "#Announcements · #Event updates")
+    case "chat": CheinCopy(zh: "#闲聊 · #集合点 · #照片墙", en: "#Chat · #Meeting point · #Photo wall")
+    case "voice": CheinCopy(zh: "🔊夜行语音", en: "🔊Night Walk voice")
+    default:
+        CheinCopy(
+            zh: group.channels.map(\.zh).joined(separator: " · "),
+            en: group.channels.map(\.en).joined(separator: " · ")
+        )
+    }
+}
+
+private func permCopy(_ index: Int) -> (title: CheinCopy, detail: CheinCopy) {
+    switch index {
+    case 0: (CheinCopy(zh: "查看频道", en: "View channel"), CheinCopy(zh: "看到这些频道里的消息", en: "See messages in these channels"))
+    case 1: (CheinCopy(zh: "发送消息", en: "Send message"), CheinCopy(zh: "在文字频道发言", en: "Post in text channels"))
+    case 2: (CheinCopy(zh: "置顶消息", en: "Pinned messages"), CheinCopy(zh: "把消息设为置顶", en: "Pin message"))
+    case 3: (CheinCopy(zh: "创建活动", en: "Create event"), CheinCopy(zh: "发布俱乐部活动和组队", en: "Post club events and team-ups"))
+    case 4: (CheinCopy(zh: "管理频道", en: "Manage channels"), CheinCopy(zh: "创建、编辑和删除频道", en: "Create, edit, and delete channels"))
+    case 5: (CheinCopy(zh: "禁言成员", en: "Mute members"), CheinCopy(zh: "暂时阻止成员发言", en: "Temporarily mute members"))
+    default: (CheinCopy(zh: "在 #公告 发言", en: "Post in #announcements"), CheinCopy(zh: "向全体成员发布公告", en: "Post an announcement to all members"))
+    }
 }
 
 struct DiscordRolesPage: View {
@@ -56,7 +94,7 @@ struct DiscordRolesPage: View {
                                         weight: .semibold,
                                         color: roleSwatch(DiscordData.colorIndex(for: row.name))
                                     )
-                                    DiscordText(copy: row.detail, style: .footnote, color: CheinColor.textTertiary)
+                                    DiscordText(copy: roleDetail(row.name), style: .footnote, color: CheinColor.textTertiary)
                                 }
                                 Spacer(minLength: CheinRadius.s)
                                 DiscordText(
@@ -84,12 +122,12 @@ struct DiscordRolesPage: View {
                     ForEach(DiscordData.channelGroups) { group in
                         if group.id != DiscordData.channelGroups.first?.id { DiscordHairline() }
                         DiscordRow(
-                            title: group.title,
+                            title: categoryTitle(group),
                             subtitle: permissionLine(group),
                             symbol: "tray",
                             chevron: true
                         ) {
-                            openRole(name: "成员", category: group.title)
+                            openRole(name: "成员", category: categoryTitle(group))
                         }
                     }
                 }
@@ -204,8 +242,8 @@ struct DiscordRoleEditPage: View {
                     ForEach(DiscordData.perms.indices, id: \.self) { index in
                         if index > 0 { DiscordHairline() }
                         DiscordRow(
-                            title: DiscordData.perms[index].title,
-                            subtitle: DiscordData.perms[index].detail,
+                            title: permCopy(index).title,
+                            subtitle: permCopy(index).detail,
                             toggle: permBinding(index)
                         )
                         .disabled(locked)
@@ -273,6 +311,10 @@ struct DiscordRoleEditPage: View {
                     }
                 }
             }
+        }
+        .onChange(of: session.removedMembers) { value in
+            guard !value.isEmpty else { return }
+            session.show(CheinCopy(zh: "已移除", en: "Removed"))
         }
         .onAppear(perform: seed)
     }
@@ -386,10 +428,10 @@ struct DiscordServerProfilePage: View {
                     ZStack(alignment: .topTrailing) {
                         DiscordAvatar(letter: "探", tint: 4, size: DiscordMeasure.upload)
                         Image(systemName: "pencil")
-                            .font(.chein(.footnote, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .background(CheinColor.primaryFill, in: Circle())
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(width: CheinRadius.l, height: CheinRadius.l)
+                            .background(CheinColor.accent, in: Circle())
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -431,7 +473,7 @@ struct DiscordServerProfilePage: View {
         }
         .safeAreaInset(edge: .bottom) {
             DiscordPrimaryBar(title: CheinCopy(zh: "保存", en: "Save"), isComplete: ready, missing: missing, saving: saving, onIncomplete: { session.profileError = true }) {
-                session.saveProfile()
+                saveProfile()
             }
             .padding(CheinSpace.side)
             .background(CheinColor.settingsGround)
@@ -440,7 +482,7 @@ struct DiscordServerProfilePage: View {
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    session.saveProfile()
+                    saveProfile()
                 }
             }
         }
@@ -456,5 +498,15 @@ struct DiscordServerProfilePage: View {
                 session.profileName = CheinCopy(zh: "探索者", en: "Explorer").text(lang)
             }
         }
+    }
+
+    private func saveProfile() {
+        let name = session.profileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            session.profileError = true
+            return
+        }
+        session.show(CheinCopy(zh: "已保存", en: "Saved"))
+        session.saveProfile()
     }
 }
