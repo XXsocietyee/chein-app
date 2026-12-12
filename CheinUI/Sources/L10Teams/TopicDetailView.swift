@@ -31,7 +31,7 @@ struct TopicDetailView: View {
     @State private var copying = false
     @State private var settling = false
     @State private var scanDown = false
-    @State private var sheet: TopicSheet?
+    @State private var pile: [TopicSheet] = []
     @State private var dialog: TopicDialog?
 
     init(state: String) { _phase = State(initialValue: state) }
@@ -41,7 +41,7 @@ struct TopicDetailView: View {
     }
 
     var body: some View {
-        L10Scaffold(share: CheinCopy(zh: "分享", en: "Share").zh == "分享", bleeds: live) {
+        L10Scaffold(share: false, bleeds: live) {
             Group {
                 if phase == "loading" {
                     detailLoading
@@ -74,12 +74,49 @@ struct TopicDetailView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .sheet(item: $sheet) { item in
-            sheetBody(item).l10Detents(full: item.full)
+        .topicSwipeBack(enabled: pile.isEmpty && dialog == nil) { router.back() }
+        .overlay(alignment: .topTrailing) {
+            TopicShareButton { present(.share) }
+                .padding(.trailing, CheinRadius.xs)
         }
         .overlay {
-            if case .start = dialog { dialogBody(.start) }
+            TopicDeck(items: $pile, sunk: dialog != nil, full: { $0.full }, onRelease: { gone in
+                session.feel(gone ? .light : .selection)
+            }) { item in
+                sheetBody(item)
+            }
         }
+        .overlay {
+            if case .start = dialog {
+                dialogBody(.start)
+            }
+            if case .phone(let target) = dialog {
+                dialogBody(.phone(target))
+            }
+        }
+        .animation(CheinMotion.pop, value: startOpen)
+        .animation(CheinMotion.sheet, value: phoneOpen)
+    }
+
+    private var startOpen: Bool {
+        if case .start = dialog { return true }
+        return false
+    }
+
+    private var phoneOpen: Bool {
+        if case .phone = dialog { return true }
+        return false
+    }
+
+    private func present(_ item: TopicSheet) {
+        withAnimation(CheinMotion.sheet) {
+            guard pile.last != item else { return }
+            pile.append(item)
+        }
+    }
+
+    private func closeAll() {
+        withAnimation(CheinMotion.sheet) { pile.removeAll() }
     }
 
     private var spec: TopicSpec { TopicSpec.of(phase) }
@@ -98,7 +135,7 @@ struct TopicDetailView: View {
             if phase == "confirmed" {
                 L10Foot(copy: CheinCopy(zh: "暂未开售 · 开始准备后玩家可以看到集合信息", en: "Not on sale yet · Players see meetup info once prep begins"))
             }
-            Button { sheet = .rules } label: {
+            Button { present(.rules) } label: {
                 HStack(spacing: CheinRadius.xs) {
                     Image(systemName: "info.circle")
                     L10Text(copy: CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules"), style: .footnote, color: CheinColor.textSecondary)
@@ -163,10 +200,10 @@ struct TopicDetailView: View {
 
     private var quickActions: some View {
         HStack(alignment: .top, spacing: 0) {
-            round("bag", CheinCopy(zh: "商家", en: "Merchant")) { sheet = .merchants }
-            round("person.2", CheinCopy(zh: "报名参与者", en: "Participants")) { sheet = .customers }
+            round("bag", CheinCopy(zh: "商家", en: "Merchant")) { present(.merchants) }
+            round("person.2", CheinCopy(zh: "报名参与者", en: "Participants")) { present(.customers) }
             round("qrcode", CheinCopy(zh: "团码", en: "Group code")) { router.to(CheinLink.to("club-group-code")) }
-            round("ellipsis", CheinCopy(zh: "更多", en: "More")) { sheet = .more }
+            round("ellipsis", CheinCopy(zh: "更多", en: "More")) { present(.more) }
         }
         .padding(.horizontal, CheinRadius.xs)
         .padding(.top, CheinSpace.side)
@@ -322,15 +359,15 @@ struct TopicDetailView: View {
             }
             L10Foot(copy: CheinCopy(zh: "队伍进度 · 3 支队伍已签到", en: "Team progress · 3 teams checked in"))
             L10Card {
-                valueRow(CheinCopy(zh: "霓虹一队", en: "Neon Team 1"), CheinCopy(zh: "4/4 人已签到", en: "4/4 checked in"), .neutral, note: .none) { sheet = .teams }
-                valueRow(CheinCopy(zh: "夜航小分队", en: "Night Flight Squad"), CheinCopy(zh: "3/4 人已签到", en: "3/4 checked in"), .neutral, note: .none) { sheet = .teams }
+                valueRow(CheinCopy(zh: "霓虹一队", en: "Neon Team 1"), CheinCopy(zh: "4/4 人已签到", en: "4/4 checked in"), .neutral, note: .none) { present(.teams) }
+                valueRow(CheinCopy(zh: "夜航小分队", en: "Night Flight Squad"), CheinCopy(zh: "3/4 人已签到", en: "3/4 checked in"), .neutral, note: .none) { present(.teams) }
             }
             L10Foot(
                 copy: CheinCopy(zh: "外白渡桥的商家还没确认承接，开始前请联系商家", en: "The Waibaidu Bridge merchant hasn't confirmed yet. Contact the merchant before starting"),
                 tone: .warn
             )
             L10Card {
-                Button { sheet = .merchants } label: {
+                Button { present(.merchants) } label: {
                     labeled(CheinCopy(zh: "联系商家", en: "Contact merchant"), chevron: true)
                 }
                 .buttonStyle(L10Press())
@@ -342,7 +379,7 @@ struct TopicDetailView: View {
     private var liveDesk: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L10Card {
-                Button { sheet = .opsTime } label: {
+                Button { present(.opsTime) } label: {
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         HStack {
                             L10Text(copy: CheinCopy(zh: "集合时间", en: "Meetup time"), style: .body, weight: .semibold)
@@ -365,11 +402,11 @@ struct TopicDetailView: View {
             }
             .padding(.top, CheinSpace.side)
             FlowRow(spacing: CheinRadius.s) {
-                desk("手动放行", "Manual release") { sheet = .unlock }
-                desk("队伍进度", "Team progress") { sheet = .teams }
-                desk("角色分配", "Role assignment") { sheet = .roles }
-                desk("现场事件", "On-site events") { sheet = .incidents }
-                desk("定向广播", "Targeted broadcast") { sheet = .broadcast }
+                desk("手动放行", "Manual release") { present(.unlock) }
+                desk("队伍进度", "Team progress") { present(.teams) }
+                desk("角色分配", "Role assignment") { present(.roles) }
+                desk("现场事件", "On-site events") { present(.incidents) }
+                desk("定向广播", "Targeted broadcast") { present(.broadcast) }
             }
             .padding(.horizontal, CheinSpace.side)
             HStack {
@@ -484,9 +521,9 @@ struct TopicDetailView: View {
         case "preparing":
             dialog = .start
         case "normal":
-            sheet = .endSession
+            present(.endSession)
         case "selfrun":
-            sheet = .scan
+            present(.scan)
         case "ended":
             router.to(CheinLink.to("club-settlement"))
         default:
@@ -505,6 +542,7 @@ struct TopicDetailView: View {
     private func finish(_ copy: CheinCopy) {
         settling = false
         phase = "ended"
+        closeAll()
         session.say(copy, lang)
     }
 
@@ -613,21 +651,22 @@ struct TopicDetailView: View {
         case .teams: teamsSheet
         case .roles: rolesSheet
         case .incidents: incidentsSheet
+        case .share: TopicShareBody()
         }
     }
 
     private var moreSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L10SheetTitle(title: CheinCopy(zh: "更多", en: "More"))
+                TopicSheetTitle(title: CheinCopy(zh: "更多", en: "More"))
                 L10Card(raised: true) {
-                    linkRow(CheinCopy(zh: "剧情与玩法", en: "Story and gameplay")) { router.to(CheinLink.to("club-topic-story")); sheet = nil }
+                    linkRow(CheinCopy(zh: "剧情与玩法", en: "Story and gameplay")) { router.to(CheinLink.to("club-topic-story")); closeAll() }
                     if phase == "selfrun" {
-                        linkRow(CheinCopy(zh: "结束活动", en: "End event")) { sheet = .endSession }
+                        linkRow(CheinCopy(zh: "结束活动", en: "End event")) { present(.endSession) }
                     }
-                    linkRow(CheinCopy(zh: "核销记录", en: "Redemption history")) { router.to(CheinLink.to("club-checkin")); sheet = nil }
-                    linkRow(CheinCopy(zh: "场次管理", en: "Manage sessions")) { router.to(CheinLink.to("club-event-ops")); sheet = nil }
-                    linkRow(CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules")) { sheet = .rules }
+                    linkRow(CheinCopy(zh: "核销记录", en: "Redemption history")) { router.to(CheinLink.to("club-checkin")); closeAll() }
+                    linkRow(CheinCopy(zh: "场次管理", en: "Manage sessions")) { router.to(CheinLink.to("club-event-ops")); closeAll() }
+                    linkRow(CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules")) { present(.rules) }
                 }
                 HStack(spacing: CheinRadius.s) {
                     L10Text(copy: L10Word.topicName, style: .body, weight: .semibold)
@@ -636,9 +675,9 @@ struct TopicDetailView: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
                 L10Card(raised: true) {
-                    linkRow(CheinCopy(zh: "编辑主题内容", en: "Edit theme content")) { router.to(CheinLink.to("project-edit")); sheet = nil }
-                    linkRow(CheinCopy(zh: "确认终价", en: "Confirm final price")) { router.to(CheinLink.to("topic-pricing")); sheet = nil }
-                    linkRow(CheinCopy(zh: "承接审核", en: "Taker review")) { router.to(CheinLink.to("project-detail")); sheet = nil }
+                    linkRow(CheinCopy(zh: "编辑主题内容", en: "Edit theme content")) { router.to(CheinLink.to("project-edit")); closeAll() }
+                    linkRow(CheinCopy(zh: "确认终价", en: "Confirm final price")) { router.to(CheinLink.to("topic-pricing")); closeAll() }
+                    linkRow(CheinCopy(zh: "承接审核", en: "Taker review")) { router.to(CheinLink.to("project-detail")); closeAll() }
                 }
                 .padding(.top, CheinRadius.s)
                 L10Foot(copy: CheinCopy(zh: "开放商家对接", en: "Open merchant partnerships"))
@@ -660,7 +699,7 @@ struct TopicDetailView: View {
                     }
                 }
                 L10Card(raised: true) {
-                    Button { sheet = .endTopic } label: {
+                    Button { present(.endTopic) } label: {
                         HStack(alignment: .center, spacing: CheinRadius.s) {
                             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                 L10Text(copy: CheinCopy(zh: "结束主题", en: "End theme"), style: .body, weight: .semibold, color: CheinColor.destructive)
@@ -686,7 +725,7 @@ struct TopicDetailView: View {
 
     private var merchantsSheet: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L10SheetTitle(title: CheinCopy(zh: "商家", en: "Merchant"))
+            TopicSheetTitle(title: CheinCopy(zh: "商家", en: "Merchant"))
             L10Card(raised: true) {
                 merchantContact(
                     CheinCopy(zh: "巷屿咖啡", en: "Xiangyu Coffee"),
@@ -715,7 +754,7 @@ struct TopicDetailView: View {
         let rows = Guest.sample.filter { filter == 0 || $0.bucket == filter }
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                L10SheetTitle(title: CheinCopy(zh: "报名参与者", en: "Participants"))
+                TopicSheetTitle(title: CheinCopy(zh: "报名参与者", en: "Participants"))
                 HStack(spacing: CheinSpace.side) {
                     L10Text(copy: CheinCopy(zh: "已售 24", en: "Sold 24"), style: .subhead)
                     L10Text(copy: CheinCopy(zh: "待核销 11", en: "Awaiting redemption 11"), style: .subhead, color: CheinColor.warning)
@@ -751,7 +790,7 @@ struct TopicDetailView: View {
                     }
                 }
                 L10Card(raised: true) {
-                    linkRow(CheinCopy(zh: "定向广播", en: "Targeted broadcast")) { sheet = .broadcast }
+                    linkRow(CheinCopy(zh: "定向广播", en: "Targeted broadcast")) { present(.broadcast) }
                 }
                 L10Foot(copy: CheinCopy(zh: "按参与日期 · 报名人数", en: "By participation date · sign-ups"))
                 L10Card(raised: true) {
@@ -763,11 +802,6 @@ struct TopicDetailView: View {
             .padding(.bottom, CheinSpace.side)
         }
         .background(CheinColor.ground)
-        .overlay {
-            if case .phone(let target) = dialog {
-                dialogBody(.phone(target))
-            }
-        }
     }
 
     private var broadcastSheet: some View {
@@ -778,7 +812,7 @@ struct TopicDetailView: View {
         ]
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L10SheetTitle(title: CheinCopy(zh: "定向广播", en: "Targeted broadcast"))
+                TopicSheetTitle(title: CheinCopy(zh: "定向广播", en: "Targeted broadcast"))
                 L10Segment(titles: audiences, index: $audience)
                 L10Text(copy: CheinCopy(zh: "将发送给 24 人", en: "Will be sent to 24 people"), style: .footnote, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
@@ -810,7 +844,7 @@ struct TopicDetailView: View {
                     missing: CheinCopy(zh: "先写广播内容", en: "Write the broadcast first")
                 ) {
                     broadcast = ""
-                    sheet = nil
+                    closeAll()
                     session.feel(.success)
                     session.say(CheinCopy(zh: "已发送给 24 人", en: "Sent to 24 people"), lang)
                 }
@@ -823,7 +857,7 @@ struct TopicDetailView: View {
     private var rulesSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L10SheetTitle(title: CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules"))
+                TopicSheetTitle(title: CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules"))
                 ForEach(TopicRule.groups) { group in
                     L10Foot(copy: group.title)
                     L10Card(raised: true) {
@@ -876,7 +910,7 @@ struct TopicDetailView: View {
 
     private var scanSheet: some View {
         VStack(spacing: CheinSpace.side) {
-            L10SheetTitle(title: CheinCopy(zh: "扫码核销", en: "Scan to redeem"))
+            TopicSheetTitle(title: CheinCopy(zh: "扫码核销", en: "Scan to redeem"))
             ZStack {
                 Image(systemName: "qrcode")
                     .font(.chein(.largeTitle))
@@ -893,7 +927,7 @@ struct TopicDetailView: View {
             .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textSecondary))
             L10Text(copy: CheinCopy(zh: "对准玩家票夹里的核销码", en: "Scan the redemption code in the player's ticket wallet"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             CheinButton(CheinCopy(zh: "模拟扫到：林夏 · 标准单人票", en: "Simulated scan: Lin Xia · Standard single ticket").text(lang)) {
-                sheet = nil
+                closeAll()
                 router.to(CheinLink.to("club-checkin"))
             }
             .padding(.horizontal, CheinSpace.side)
@@ -916,7 +950,7 @@ struct TopicDetailView: View {
         let hours = ["18", "19", "20", "21"]
         let minutes = ["00", "15", "30", "45"]
         return VStack(spacing: CheinSpace.side) {
-            L10SheetTitle(title: CheinCopy(zh: "修改集合时间", en: "Change meetup time"))
+            TopicSheetTitle(title: CheinCopy(zh: "修改集合时间", en: "Change meetup time"))
             HStack {
                 Picker(days[day].text(lang), selection: $day) {
                     ForEach(days.indices, id: \.self) { Text(days[$0].text(lang)).tag($0) }
@@ -934,7 +968,7 @@ struct TopicDetailView: View {
             .pickerStyle(.menu)
             #endif
             CheinButton(CheinCopy(zh: "确定", en: "OK").text(lang)) {
-                sheet = nil
+                closeAll()
                 session.say(meetupChanged(days[day], hours[hour], minutes[minute]), lang)
             }
             .padding(.horizontal, CheinSpace.side)
@@ -951,7 +985,7 @@ struct TopicDetailView: View {
         ]
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L10SheetTitle(title: CheinCopy(zh: "手动放行章节", en: "Manually release chapter"))
+                TopicSheetTitle(title: CheinCopy(zh: "手动放行章节", en: "Manually release chapter"))
                 ForEach(chapters.indices, id: \.self) { index in
                     Button {
                         chapter = index
@@ -1010,7 +1044,7 @@ struct TopicDetailView: View {
         ]
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L10SheetTitle(title: CheinCopy(zh: "队伍进度", en: "Team progress"))
+                TopicSheetTitle(title: CheinCopy(zh: "队伍进度", en: "Team progress"))
                 L10Card(raised: true) {
                     ForEach(teams.indices, id: \.self) { index in
                         let team = teams[index]
@@ -1061,7 +1095,7 @@ struct TopicDetailView: View {
         ]
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L10SheetTitle(title: CheinCopy(zh: "角色分配", en: "Role assignment"))
+                TopicSheetTitle(title: CheinCopy(zh: "角色分配", en: "Role assignment"))
                 L10Foot(copy: CheinCopy(zh: "选择成员", en: "Choose members"))
                 ForEach(people.indices, id: \.self) { index in
                     Button {
@@ -1118,7 +1152,7 @@ struct TopicDetailView: View {
         let ready = incident >= 0 && mode >= 0
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L10SheetTitle(title: CheinCopy(zh: "现场事件", en: "On-site events"))
+                TopicSheetTitle(title: CheinCopy(zh: "现场事件", en: "On-site events"))
                 ForEach(events.indices, id: \.self) { index in
                     Button { incident = index } label: {
                         HStack {
@@ -1310,7 +1344,7 @@ struct TopicDetailView: View {
             if let outcome {
                 session.say(outcome, lang)
             } else {
-                sheet = .customers
+                present(.customers)
             }
         } label: {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -1467,7 +1501,7 @@ struct TopicDetailView: View {
     }
 
     private func rank(_ place: String, _ name: CheinCopy, _ zh: String, _ en: String) -> some View {
-        Button { sheet = .teams } label: {
+        Button { present(.teams) } label: {
             HStack(spacing: CheinRadius.s) {
                 Text(place)
                     .font(.chein(.title3, weight: .bold).italic())
@@ -1627,12 +1661,12 @@ private struct TopicDanger: View {
     let onConfirm: () -> Void
 
     @Environment(\.cheinLang) private var lang
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.topicClose) private var topicClose
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L10SheetTitle(title: title)
+                TopicSheetTitle(title: title)
                 if let message {
                     L10Text(copy: message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
                         .frame(maxWidth: .infinity)
@@ -1653,7 +1687,7 @@ private struct TopicDanger: View {
                 VStack(spacing: CheinRadius.s) {
                     SpinButton(title: confirm.text(lang), spinning: spinning, danger: true, action: onConfirm)
                     Button {
-                        dismiss()
+                        topicClose()
                     } label: {
                         L10Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, color: CheinColor.textSecondary, alignment: .center)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
@@ -1674,31 +1708,64 @@ private struct TopicActionCard: View {
     let onCancel: () -> Void
 
     @Environment(\.cheinLang) private var lang
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .ignoresSafeArea()
-                .onTapGesture(perform: onCancel)
-            VStack(spacing: CheinRadius.s) {
-                L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, CheinRadius.s)
-                ForEach(rows.indices, id: \.self) { index in
-                    CheinButton(rows[index].text(lang), kind: .secondary) { onRow(index) }
-                }
-                Button(action: onCancel) {
-                    L10Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, color: CheinColor.textSecondary, alignment: .center)
+        GeometryReader { geo in
+            let fade = max(0, 1 - max(drag, 0) / max(geo.size.height * 0.5, 1))
+            ZStack(alignment: .bottom) {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .opacity(fade)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: onCancel)
+                VStack(spacing: CheinRadius.s) {
+                    Capsule()
+                        .fill(CheinColor.textTertiary)
+                        .frame(width: CheinSpace.side + CheinRadius.s, height: CheinRadius.xs / 2)
+                        .padding(.top, CheinRadius.s)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                        .gesture(pull(geo.size.height))
+                        .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                    L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                    ForEach(rows.indices, id: \.self) { index in
+                        CheinButton(rows[index].text(lang), kind: .secondary) { onRow(index) }
+                    }
+                    Button(action: onCancel) {
+                        L10Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, color: CheinColor.textSecondary, alignment: .center)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L10Press())
                 }
-                .buttonStyle(L10Press())
+                .padding(CheinSpace.side)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+                .padding(CheinRadius.s)
+                .offset(y: max(0, drag))
+                .gesture(pull(geo.size.height))
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinRadius.s)
         }
+        .animation(dragging ? nil : CheinMotion.sheet, value: drag)
+        .animation(CheinMotion.glass, value: dragging)
         .accessibilityAddTraits(.isModal)
+    }
+
+    private func pull(_ height: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 1).onChanged { value in
+            dragging = true
+            drag = value.translation.height
+        }.onEnded { value in
+            dragging = false
+            let travel = max(value.translation.height, value.predictedEndTranslation.height)
+            if travel > height * 0.5 {
+                withAnimation(CheinMotion.sheet) { drag = height }
+                onCancel()
+            } else {
+                withAnimation(CheinMotion.sheet) { drag = 0 }
+            }
+        }
     }
 }
 
@@ -1743,12 +1810,281 @@ private struct FlowRow: Layout {
 
 private enum TopicSheet: String, Identifiable {
     case more, merchants, customers, broadcast, rules
-    case endSession, endTopic, scan, opsTime, unlock, teams, roles, incidents
+    case endSession, endTopic, scan, opsTime, unlock, teams, roles, incidents, share
     var id: String { rawValue }
     var full: Bool {
         switch self {
         case .more, .customers, .rules, .broadcast, .unlock, .incidents, .roles: true
         default: false
         }
+    }
+}
+
+struct TopicCloseKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
+struct TopicDragHandlers {
+    var changed: (CGFloat) -> Void
+    var ended: (CGFloat, CGFloat) -> Void
+}
+
+struct TopicDragKey: EnvironmentKey {
+    static let defaultValue = TopicDragHandlers(changed: { _ in }, ended: { _, _ in })
+}
+
+extension EnvironmentValues {
+    var topicClose: () -> Void {
+        get { self[TopicCloseKey.self] }
+        set { self[TopicCloseKey.self] = newValue }
+    }
+
+    var topicDrag: TopicDragHandlers {
+        get { self[TopicDragKey.self] }
+        set { self[TopicDragKey.self] = newValue }
+    }
+}
+
+struct TopicSheetTitle: View {
+    let title: CheinCopy
+
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.topicClose) private var topicClose
+    @Environment(\.topicDrag) private var topicDrag
+
+    var body: some View {
+        VStack(spacing: CheinRadius.xs) {
+            Capsule()
+                .fill(CheinColor.textTertiary)
+                .frame(width: CheinSpace.side + CheinRadius.s, height: CheinRadius.xs / 2)
+                .padding(.top, CheinRadius.s)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+                .gesture(pull)
+                .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang)))
+            HStack(alignment: .center, spacing: CheinRadius.s) {
+                L10Text(copy: title, style: .title3, weight: .bold)
+                Spacer(minLength: CheinRadius.xs)
+                Button(action: topicClose) {
+                    Image(systemName: "xmark")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background(.ultraThinMaterial, in: Circle())
+                }
+                .buttonStyle(L10Press())
+                .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .contentShape(Rectangle())
+            .gesture(pull)
+        }
+        .animation(CheinMotion.glass, value: title.zh)
+    }
+
+    private var pull: some Gesture {
+        DragGesture(minimumDistance: 1).onChanged { value in
+            topicDrag.changed(value.translation.height)
+        }.onEnded { value in
+            topicDrag.ended(value.translation.height, value.predictedEndTranslation.height)
+        }
+    }
+}
+
+struct TopicShareButton: View {
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L10Press())
+        .accessibilityLabel(Text(L10Word.share.text(lang)))
+        .cheinHaptic(.light, trigger: taps)
+    }
+}
+
+struct TopicShareBody: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.topicClose) private var topicClose
+    @EnvironmentObject private var session: L10Session
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                TopicSheetTitle(title: L10Word.share)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        ForEach(L10Share.targets) { target in
+                            Button {
+                                session.feel(target.haptic)
+                                session.say(target.outcome, lang)
+                                topicClose()
+                            } label: {
+                                VStack(spacing: CheinRadius.xs) {
+                                    Image(systemName: target.system)
+                                        .font(.chein(.title3))
+                                        .foregroundStyle(CheinColor.textPrimary)
+                                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                        .background(CheinColor.secondaryFill, in: Circle())
+                                    L10Text(copy: target.title, style: .caption, alignment: .center)
+                                        .frame(width: CheinSpace.rowHeight + CheinSpace.side)
+                                }
+                                .frame(minHeight: CheinHit.minimum)
+                            }
+                            .buttonStyle(L10Press())
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                }
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .background(CheinColor.ground.opacity(0.94))
+    }
+}
+
+struct TopicDeck<Item: Identifiable, Content: View>: View {
+    @Binding var items: [Item]
+    var sunk: Bool
+    var full: (Item) -> Bool
+    var onRelease: (Bool) -> Void
+    @ViewBuilder var content: (Item) -> Content
+
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let height = max(geo.size.height, 1)
+            let fade = max(0, 1 - max(drag, 0) / height)
+            ZStack(alignment: .bottom) {
+                if !items.isEmpty {
+                    CheinColor.ground.opacity(0.55 * fade)
+                        .background(Material.ultraThin)
+                        .ignoresSafeArea()
+                        .onTapGesture { dismissTop(height) }
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        let top = index == items.count - 1
+                        let behind = !top || sunk
+                        panel(item, height: height, top: top)
+                            .scaleEffect(behind ? 0.92 : 1)
+                            .offset(y: top ? max(-40, drag) : CGFloat(items.count - 1 - index) * 8)
+                            .allowsHitTesting(top && !sunk)
+                    }
+                }
+            }
+            .environment(\.topicClose, { dismissTop(height) })
+            .environment(\.topicDrag, TopicDragHandlers(
+                changed: { value in
+                    dragging = true
+                    drag = value
+                },
+                ended: { translation, predicted in
+                    dragging = false
+                    let travel = max(translation, predicted)
+                    if travel > height * 0.5 {
+                        withAnimation(CheinMotion.sheet) { drag = height }
+                        onRelease(true)
+                        let snapshot = items.count
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 280_000_000)
+                            drag = 0
+                            if items.count == snapshot, !items.isEmpty { items.removeLast() }
+                        }
+                    } else {
+                        withAnimation(CheinMotion.sheet) { drag = 0 }
+                        onRelease(false)
+                    }
+                }
+            ))
+        }
+        .animation(dragging ? nil : CheinMotion.sheet, value: drag)
+        .animation(CheinMotion.sheet, value: items.count)
+        .animation(CheinMotion.sheet, value: sunk)
+        .animation(CheinMotion.glass, value: items.isEmpty)
+        .ignoresSafeArea()
+        .allowsHitTesting(!items.isEmpty)
+    }
+
+    private func panel(_ item: Item, height: CGFloat, top: Bool) -> some View {
+        content(item)
+            .frame(maxWidth: .infinity, maxHeight: full(item) ? height : height * 0.62, alignment: .top)
+            .background(Material.ultraThin)
+            .background(CheinColor.ground.opacity(0.94))
+            .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+            .onAppear {
+                guard top, drag == 0 else { return }
+                drag = height * 0.2
+                withAnimation(CheinMotion.sheet) { drag = 0 }
+            }
+    }
+
+    private func dismissTop(_ height: CGFloat) {
+        withAnimation(CheinMotion.sheet) { drag = height }
+        onRelease(true)
+        let snapshot = items.count
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 280_000_000)
+            drag = 0
+            if items.count == snapshot, !items.isEmpty { items.removeLast() }
+        }
+    }
+}
+
+struct TopicSwipeBack: ViewModifier {
+    var enabled: Bool
+    var back: () -> Void
+
+    @State private var offset: CGFloat = 0
+    @State private var dragging = false
+
+    func body(content: Content) -> some View {
+        GeometryReader { geo in
+            content
+                .offset(x: offset)
+                .gesture(
+                    DragGesture(minimumDistance: 8).onChanged { value in
+                        guard enabled, value.startLocation.x < 24 else { return }
+                        if !dragging, abs(value.translation.width) < 12 || abs(value.translation.width) < abs(value.translation.height) * 1.4 {
+                            return
+                        }
+                        dragging = true
+                        offset = max(0, value.translation.width)
+                    }.onEnded { value in
+                        let was = dragging
+                        dragging = false
+                        guard enabled, was else { return }
+                        let go = max(value.translation.width, value.predictedEndTranslation.width) > geo.size.width * 0.5
+                        dragging = false
+                        withAnimation(go ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel) {
+                            offset = go ? geo.size.width : 0
+                        }
+                        if go {
+                            Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 280_000_000)
+                                back()
+                                offset = 0
+                            }
+                        }
+                    }
+                )
+        }
+    }
+}
+
+extension View {
+    func topicSwipeBack(enabled: Bool, back: @escaping () -> Void) -> some View {
+        modifier(TopicSwipeBack(enabled: enabled, back: back))
     }
 }

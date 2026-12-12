@@ -10,10 +10,11 @@ struct TopicStoryView: View {
     @State private var tab: Int
     @State private var chapter = 0
     @State private var expanded = false
-    @State private var answer: AnswerBox?
+    @State private var pile: [StoryLayer] = []
     @State private var tries = 0
-    @State private var menu = false
-    @State private var showShare = false
+    @State private var menuPlay: Play?
+    @State private var menuStamp = Date.distantPast
+    @State private var zoomID: String?
     @State private var place: PlaceSheet?
     @State private var reloading = false
 
@@ -23,7 +24,7 @@ struct TopicStoryView: View {
     }
 
     var body: some View {
-        L10Scaffold(title: CheinCopy(zh: "剧情与玩法", en: "Story and gameplay")) {
+        L10Scaffold(title: CheinCopy(zh: "剧情与玩法", en: "Story and gameplay"), share: false) {
             VStack(alignment: .leading, spacing: 0) {
                 L10Text(copy: CheinCopy(zh: "剧情与玩法", en: "Story and gameplay"), style: .largeTitle, weight: .bold)
                     .padding(.horizontal, CheinSpace.side)
@@ -35,14 +36,28 @@ struct TopicStoryView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .sheet(item: $answer) { box in
-            answerSheet(box).l10Detents(full: false)
-        }
-        .sheet(isPresented: $showShare) {
-            L10ShareSheet().l10Detents(full: false)
+        .topicSwipeBack(enabled: pile.isEmpty && place == nil && menuPlay == nil) { router.back() }
+        .overlay(alignment: .topTrailing) {
+            TopicShareButton { present(.share) }
+                .padding(.trailing, CheinRadius.xs)
         }
         .overlay {
-            if menu { playMenu }
+            TopicDeck(items: $pile, sunk: place != nil || menuPlay != nil, full: { layer in
+                if case .answer = layer { return false }
+                return false
+            }, onRelease: { gone in
+                session.feel(gone ? .light : .selection)
+            }) { layer in
+                switch layer {
+                case .answer(let box):
+                    answerSheet(box)
+                case .share:
+                    TopicShareBody()
+                }
+            }
+        }
+        .overlay {
+            if let play = menuPlay { playMenu(play) }
             if let item = place {
                 StoryActionCard(
                     title: placeTitle(item),
@@ -62,6 +77,16 @@ struct TopicStoryView: View {
                     onCancel: { place = nil }
                 )
             }
+        }
+        .animation(CheinMotion.pop, value: menuPlay?.id)
+        .animation(CheinMotion.sheet, value: place?.name.zh)
+        .animation(CheinMotion.push, value: zoomID)
+    }
+
+    private func present(_ layer: StoryLayer) {
+        withAnimation(CheinMotion.sheet) {
+            guard pile.last != layer else { return }
+            pile.append(layer)
         }
     }
 
@@ -340,10 +365,11 @@ struct TopicStoryView: View {
                     playButton(
                         CheinCopy(zh: "看看模板", en: "Browse templates"),
                         primary: !play.answered
-                    ) { router.to(CheinLink.to("template-detail")) }
+                    ) { openTemplate(play) }
                     .accessibilityLabel(Text(templateIntro(play.title).text(lang)))
                     if play.answered {
                         playButton(CheinCopy(zh: "查看答案", en: "View answer"), primary: true) {
+                            guard freshTap else { return }
                             openAnswer(play)
                         }
                         .accessibilityLabel(Text(answerIntro(play.title).text(lang)))
@@ -369,43 +395,70 @@ struct TopicStoryView: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .clipShape(CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
+        .scaleEffect(zoomID == play.id ? 1.08 : 1)
+        .animation(CheinMotion.push, value: zoomID)
         .onLongPressGesture(minimumDuration: 0.48) {
-            menu = true
+            menuStamp = Date()
+            menuPlay = play
             session.feel(.medium)
         }
         .accessibilityHint(Text(CheinCopy(zh: "长按打开菜单", en: "Long-press for the menu").text(lang)))
     }
 
-    private var playMenu: some View {
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea().onTapGesture { menu = false }
-            VStack(spacing: 0) {
-                menuRow(CheinCopy(zh: "分享", en: "Share")) {
-                    menu = false
-                    showShare = true
-                }
-                menuRow(CheinCopy(zh: "收藏", en: "Save")) {
-                    menu = false
-                    session.feel(.success)
-                    session.say(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it under Me → Saved."), lang)
-                }
-                menuRow(CheinCopy(zh: "复制链接", en: "Copy link")) {
-                    menu = false
-                    session.feel(.success)
-                    session.say(CheinCopy(zh: "已复制链接", en: "Link copied"), lang)
-                }
-                menuRow(CheinCopy(zh: "预览", en: "Preview")) {
-                    menu = false
-                    router.to(CheinLink.to("template-detail"))
-                }
-                menuRow(CheinCopy(zh: "不感兴趣", en: "Not interested")) {
-                    menu = false
-                    session.say(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this"), lang)
-                }
-            }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(CheinSpace.side)
+    private var freshTap: Bool { Date().timeIntervalSince(menuStamp) > 0.4 }
+
+    private func openTemplate(_ play: Play) {
+        guard freshTap else { return }
+        withAnimation(CheinMotion.push) { zoomID = play.id }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 360_000_000)
+            router.to(CheinLink.to("template-detail"))
+            zoomID = nil
         }
+    }
+
+    private func playMenu(_ play: Play) -> some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea().onTapGesture { menuPlay = nil }
+            VStack(spacing: CheinRadius.s) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    L10Text(copy: play.title, style: .body, weight: .bold)
+                    L10Text(copy: play.meta, style: .footnote, color: CheinColor.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CheinSpace.side)
+                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
+                .scaleEffect(1.02)
+                VStack(spacing: 0) {
+                    menuRow(CheinCopy(zh: "分享", en: "Share")) {
+                        menuPlay = nil
+                        present(.share)
+                    }
+                    menuRow(CheinCopy(zh: "收藏", en: "Save")) {
+                        menuPlay = nil
+                        session.feel(.success)
+                        session.say(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it under Me → Saved."), lang)
+                    }
+                    menuRow(CheinCopy(zh: "复制链接", en: "Copy link")) {
+                        menuPlay = nil
+                        session.feel(.success)
+                        session.say(CheinCopy(zh: "已复制链接", en: "Link copied"), lang)
+                    }
+                    menuRow(CheinCopy(zh: "预览", en: "Preview")) {
+                        menuPlay = nil
+                        openTemplate(play)
+                    }
+                    menuRow(CheinCopy(zh: "不感兴趣", en: "Not interested")) {
+                        menuPlay = nil
+                        session.say(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this"), lang)
+                    }
+                }
+                .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
+            }
+            .padding(CheinSpace.side)
+            .scaleEffect(menuPlay == nil ? 0.92 : 1)
+        }
+        .animation(CheinMotion.pop, value: menuPlay?.id)
     }
 
     private func menuRow(_ title: CheinCopy, action: @escaping () -> Void) -> some View {
@@ -423,19 +476,25 @@ struct TopicStoryView: View {
     private func openAnswer(_ play: Play) {
         tries += 1
         let attempt = tries
-        answer = AnswerBox(playID: play.id, title: play.title, phase: .loading)
+        let box = AnswerBox(playID: play.id, title: play.title, phase: .loading)
+        present(.answer(box))
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 700_000_000)
-            guard var current = answer, current.playID == play.id else { return }
-            current.phase = attempt == 2 ? .failed : .ready
-            answer = current
+            guard let index = pile.firstIndex(where: { layer in
+                if case .answer(let current) = layer { return current.playID == play.id }
+                return false
+            }) else { return }
+            if case .answer(var current) = pile[index] {
+                current.phase = attempt == 2 ? .failed : .ready
+                pile[index] = .answer(current)
+            }
         }
     }
 
     private func answerSheet(_ box: AnswerBox) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L10SheetTitle(title: CheinCopy(zh: "答案", en: "Answer"))
+                TopicSheetTitle(title: CheinCopy(zh: "答案", en: "Answer"))
                 L10Text(copy: box.title, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
                     .frame(maxWidth: .infinity)
                 switch box.phase {
@@ -613,31 +672,76 @@ private struct StoryActionCard: View {
     let onCancel: () -> Void
 
     @Environment(\.cheinLang) private var lang
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .ignoresSafeArea()
-                .onTapGesture(perform: onCancel)
-            VStack(spacing: CheinRadius.s) {
-                L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, CheinRadius.s)
-                ForEach(rows.indices, id: \.self) { index in
-                    CheinButton(rows[index].text(lang), kind: .secondary) { onRow(index) }
-                }
-                Button(action: onCancel) {
-                    L10Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, color: CheinColor.textSecondary, alignment: .center)
+        GeometryReader { geo in
+            let fade = max(0, 1 - max(drag, 0) / max(geo.size.height * 0.5, 1))
+            ZStack(alignment: .bottom) {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .opacity(fade)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: onCancel)
+                VStack(spacing: CheinRadius.s) {
+                    Capsule()
+                        .fill(CheinColor.textTertiary)
+                        .frame(width: CheinSpace.side + CheinRadius.s, height: CheinRadius.xs / 2)
+                        .padding(.top, CheinRadius.s)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                        .gesture(pull(geo.size.height))
+                        .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                    L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                    ForEach(rows.indices, id: \.self) { index in
+                        CheinButton(rows[index].text(lang), kind: .secondary) { onRow(index) }
+                    }
+                    Button(action: onCancel) {
+                        L10Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, color: CheinColor.textSecondary, alignment: .center)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L10Press())
                 }
-                .buttonStyle(L10Press())
+                .padding(CheinSpace.side)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+                .padding(CheinRadius.s)
+                .offset(y: max(0, drag))
+                .gesture(pull(geo.size.height))
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinRadius.s)
         }
+        .animation(dragging ? nil : CheinMotion.sheet, value: drag)
+        .animation(CheinMotion.glass, value: dragging)
         .accessibilityAddTraits(.isModal)
+    }
+
+    private func pull(_ height: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 1).onChanged { value in
+            dragging = true
+            drag = value.translation.height
+        }.onEnded { value in
+            dragging = false
+            let travel = max(value.translation.height, value.predictedEndTranslation.height)
+            if travel > height * 0.5 {
+                withAnimation(CheinMotion.sheet) { drag = height }
+                onCancel()
+            } else {
+                withAnimation(CheinMotion.sheet) { drag = 0 }
+            }
+        }
+    }
+}
+
+private enum StoryLayer: Identifiable, Equatable {
+    case answer(AnswerBox)
+    case share
+
+    var id: String {
+        switch self {
+        case .answer(let box): box.id.uuidString
+        case .share: "share"
+        }
     }
 }
 
