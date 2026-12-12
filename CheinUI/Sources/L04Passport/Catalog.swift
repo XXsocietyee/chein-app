@@ -1,7 +1,70 @@
+import SwiftUI
 import CheinDesign
 
+/// Lane L04. Page order matches `Tests/L04PassportTests/Contract.swift`.
+/// Titles and states come from the prototype registrations.
+/// `roam-passport` is rewritten in `proto/pages/roam-journey/passport.js` before boot,
+/// so its states are `normal`, `mist`, `loading`, `error`, `signed-out`.
 public enum L04Passport {
-    /// Fill this with one spec per id in the test contract, same order.
-    /// Read states from the prototype page registration. Do not invent ids.
-    public static let pages: [CheinPageSpec] = []
+    public static let pages: [CheinPageSpec] = [
+        CheinPageSpec(
+            id: "roam-passport",
+            title: "漫游护照",
+            states: ["normal", "mist", "loading", "error", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "roam-history",
+            title: "漫游记录",
+            states: ["normal", "loading", "error", "partial", "empty", "in-progress", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "roam-record",
+            title: "本次漫游",
+            states: ["normal", "loading", "error", "missing-param", "shared-loading", "gone"]
+        ),
+        CheinPageSpec(
+            id: "city-stamp",
+            title: "今日城市签",
+            states: ["cam", "normal", "sending", "print", "print-empty", "cam-denied"]
+        ),
+        CheinPageSpec(
+            id: "citynode-code",
+            title: "核销码",
+            states: ["normal", "loading", "error", "missing-param", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "tools-monthly-recap",
+            title: "月度回顾",
+            states: ["normal", "loading", "empty", "error", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "tools-goals",
+            title: "探索目标",
+            states: ["normal", "creating", "detail", "loading", "empty", "error", "pending", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "tools-anniversary",
+            title: "那年今日",
+            states: ["normal", "loading", "empty", "error", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "tools-export",
+            title: "导出探索记录",
+            states: ["normal", "prepared", "reading", "ready", "no-records", "error", "signed-out"]
+        )
+    ]
+}
+
+public struct L04PassportScreen: View {
+    public let pageID: String
+    public let state: String
+
+    public init(pageID: String, state: String) {
+        self.pageID = pageID
+        self.state = state
+    }
+
+    public var body: some View {
+        L04Host(pageID: pageID, state: state)
+    }
 }
