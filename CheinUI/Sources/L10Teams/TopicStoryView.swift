@@ -53,7 +53,7 @@ struct TopicStoryView: View {
                     onRow: { index in
                         place = nil
                         if index == 0 {
-                            router.to("roam-map")
+                            router.to(CheinLink.to("roam-map"))
                         } else {
                             session.feel(.success)
                             session.say(CheinCopy(zh: "地址已复制", en: "Address copied"), lang)
@@ -73,7 +73,7 @@ struct TopicStoryView: View {
                 title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
                 detail: CheinCopy(zh: "缺少主题信息，请从俱乐部页面重新进入", en: "Theme info is missing. Re-enter from the club page"),
                 systemImage: "exclamationmark.triangle",
-                primary: L10Word.back,
+                primary: CheinCopy(zh: "返回", en: "Back"),
                 primaryKind: .secondary
             ) { router.back() }
         case "loading":
@@ -99,7 +99,7 @@ struct TopicStoryView: View {
                     }
                 } label: {
                     HStack(spacing: CheinRadius.xs) {
-                        Text(L10Word.retry.text(lang))
+                        Text(CheinCopy(zh: "重试", en: "Retry").text(lang))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.primaryText)
                             .multilineTextAlignment(.center)
@@ -121,7 +121,7 @@ struct TopicStoryView: View {
                 title: CheinCopy(zh: "暂无路线", en: "No routes"),
                 systemImage: "point.topleft.down.curvedto.point.bottomright.up"
             )
-        default:
+        case "normal", "play":
             if !Chapter.sample.isEmpty {
                 L10Text(copy: CheinCopy(zh: "AI 生成", en: "AI generated"), style: .caption, weight: .medium)
                     .padding(.horizontal, CheinRadius.s)
@@ -131,6 +131,8 @@ struct TopicStoryView: View {
                     .padding(.top, CheinRadius.s)
             }
             if tab == 0 { route } else { play }
+        default:
+            EmptyView()
         }
     }
 
@@ -338,7 +340,7 @@ struct TopicStoryView: View {
                     playButton(
                         CheinCopy(zh: "看看模板", en: "Browse templates"),
                         primary: !play.answered
-                    ) { router.to("template-detail") }
+                    ) { router.to(CheinLink.to("template-detail")) }
                     .accessibilityLabel(Text(CheinCopy(zh: "查看\(play.title.zh)的模板介绍", en: "View the template intro for \(play.title.en)").text(lang)))
                     if play.answered {
                         playButton(CheinCopy(zh: "查看答案", en: "View answer"), primary: true) {
@@ -390,11 +392,11 @@ struct TopicStoryView: View {
                 menuRow(CheinCopy(zh: "复制链接", en: "Copy link")) {
                     menu = false
                     session.feel(.success)
-                    session.say(L10Word.linkCopied, lang)
+                    session.say(CheinCopy(zh: "已复制链接", en: "Link copied"), lang)
                 }
                 menuRow(CheinCopy(zh: "预览", en: "Preview")) {
                     menu = false
-                    router.to("template-detail")
+                    router.to(CheinLink.to("template-detail"))
                 }
                 menuRow(CheinCopy(zh: "不感兴趣", en: "Not interested")) {
                     menu = false
@@ -444,7 +446,7 @@ struct TopicStoryView: View {
                     L10InlineError(
                         title: CheinCopy(zh: "答案没取到", en: "Couldn’t get the answer"),
                         detail: CheinCopy(zh: "答案暂时取不到，请稍后再试", en: "Can’t get the answer right now. Please try again later"),
-                        action: L10Word.retry
+                        action: CheinCopy(zh: "重试", en: "Retry")
                     ) {
                         openAnswer(Play.sample(box.playID))
                     }
@@ -579,7 +581,7 @@ private struct StoryActionCard: View {
                     CheinButton(rows[index].text(lang), kind: .secondary) { onRow(index) }
                 }
                 Button(action: onCancel) {
-                    L10Text(copy: L10Word.cancel, style: .body, color: CheinColor.textSecondary, alignment: .center)
+                    L10Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, color: CheinColor.textSecondary, alignment: .center)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(L10Press())

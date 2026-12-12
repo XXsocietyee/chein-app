@@ -41,7 +41,7 @@ struct TopicDetailView: View {
     }
 
     var body: some View {
-        L10Scaffold(share: true, bleeds: live) {
+        L10Scaffold(share: CheinCopy(zh: "分享", en: "Share").zh == "分享", bleeds: live) {
             Group {
                 if phase == "loading" {
                     detailLoading
@@ -50,7 +50,7 @@ struct TopicDetailView: View {
                         title: CheinCopy(zh: "活动无法打开", en: "Event can't be opened"),
                         detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
                         systemImage: "exclamationmark.triangle",
-                        primary: L10Word.reload,
+                        primary: CheinCopy(zh: "重新加载", en: "Reload"),
                         spinning: reloading
                     ) {
                         guard !reloading else { return }
@@ -65,7 +65,7 @@ struct TopicDetailView: View {
                         title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
                         detail: CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"),
                         systemImage: "exclamationmark.triangle",
-                        primary: L10Word.back,
+                        primary: CheinCopy(zh: "返回", en: "Back"),
                         primaryKind: .secondary
                     ) { router.back() }
                 } else {
@@ -165,7 +165,7 @@ struct TopicDetailView: View {
         HStack(alignment: .top, spacing: 0) {
             round("bag", CheinCopy(zh: "商家", en: "Merchant")) { sheet = .merchants }
             round("person.2", CheinCopy(zh: "报名参与者", en: "Participants")) { sheet = .customers }
-            round("qrcode", CheinCopy(zh: "团码", en: "Group code")) { router.to("club-group-code") }
+            round("qrcode", CheinCopy(zh: "团码", en: "Group code")) { router.to(CheinLink.to("club-group-code")) }
             round("ellipsis", CheinCopy(zh: "更多", en: "More")) { sheet = .more }
         }
         .padding(.horizontal, CheinRadius.xs)
@@ -229,7 +229,7 @@ struct TopicDetailView: View {
                 CheinCopy(zh: "核销", en: "Redeem"),
                 trailing: CheinCopy(zh: "台账", en: "Ledger"),
                 label: CheinCopy(zh: "打开核销台账", en: "Open redemption ledger")
-            ) { router.to("club-checkin") }
+            ) { router.to(CheinLink.to("club-checkin")) }
             HStack(spacing: CheinRadius.s) {
                 stat("13", CheinCopy(zh: "待核销", en: "Awaiting redemption"))
                 stat("11", CheinCopy(zh: "我已核销", en: "I've redeemed"))
@@ -242,7 +242,7 @@ struct TopicDetailView: View {
     private var themeCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             L10SectionTitle(title: CheinCopy(zh: "主题", en: "Themes"))
-            Button { router.to("club-topic-story") } label: {
+            Button { router.to(CheinLink.to("club-topic-story")) } label: {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     LinearGradient(colors: [CheinColor.secondaryFill, CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
                         .frame(height: L10Layout.poster)
@@ -286,7 +286,7 @@ struct TopicDetailView: View {
                 CheinCopy(zh: "接下来", en: "Up next"),
                 trailing: CheinCopy(zh: "管理场次", en: "Manage sessions"),
                 label: CheinCopy(zh: "管理场次", en: "Manage sessions")
-            ) { router.to("club-event-ops") }
+            ) { router.to(CheinLink.to("club-event-ops")) }
             L10Card {
                 VStack(spacing: 0) {
                     sessionRow(
@@ -471,7 +471,7 @@ struct TopicDetailView: View {
     private func primaryTap() {
         switch phase {
         case "rejected":
-            router.to("publish-topic")
+            router.to(CheinLink.to("publish-topic"))
         case "confirmed":
             busy = true
             Task { @MainActor in
@@ -488,7 +488,7 @@ struct TopicDetailView: View {
         case "selfrun":
             sheet = .scan
         case "ended":
-            router.to("club-settlement")
+            router.to(CheinLink.to("club-settlement"))
         default:
             break
         }
@@ -621,12 +621,12 @@ struct TopicDetailView: View {
             VStack(alignment: .leading, spacing: 0) {
                 L10SheetTitle(title: CheinCopy(zh: "更多", en: "More"))
                 L10Card(raised: true) {
-                    linkRow(CheinCopy(zh: "剧情与玩法", en: "Story and gameplay")) { router.to("club-topic-story"); sheet = nil }
+                    linkRow(CheinCopy(zh: "剧情与玩法", en: "Story and gameplay")) { router.to(CheinLink.to("club-topic-story")); sheet = nil }
                     if phase == "selfrun" {
                         linkRow(CheinCopy(zh: "结束活动", en: "End event")) { sheet = .endSession }
                     }
-                    linkRow(CheinCopy(zh: "核销记录", en: "Redemption history")) { router.to("club-checkin"); sheet = nil }
-                    linkRow(CheinCopy(zh: "场次管理", en: "Manage sessions")) { router.to("club-event-ops"); sheet = nil }
+                    linkRow(CheinCopy(zh: "核销记录", en: "Redemption history")) { router.to(CheinLink.to("club-checkin")); sheet = nil }
+                    linkRow(CheinCopy(zh: "场次管理", en: "Manage sessions")) { router.to(CheinLink.to("club-event-ops")); sheet = nil }
                     linkRow(CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules")) { sheet = .rules }
                 }
                 HStack(spacing: CheinRadius.s) {
@@ -636,9 +636,9 @@ struct TopicDetailView: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
                 L10Card(raised: true) {
-                    linkRow(CheinCopy(zh: "编辑主题内容", en: "Edit theme content")) { router.to("project-edit"); sheet = nil }
-                    linkRow(CheinCopy(zh: "确认终价", en: "Confirm final price")) { router.to("topic-pricing"); sheet = nil }
-                    linkRow(CheinCopy(zh: "承接审核", en: "Taker review")) { router.to("project-detail"); sheet = nil }
+                    linkRow(CheinCopy(zh: "编辑主题内容", en: "Edit theme content")) { router.to(CheinLink.to("project-edit")); sheet = nil }
+                    linkRow(CheinCopy(zh: "确认终价", en: "Confirm final price")) { router.to(CheinLink.to("topic-pricing")); sheet = nil }
+                    linkRow(CheinCopy(zh: "承接审核", en: "Taker review")) { router.to(CheinLink.to("project-detail")); sheet = nil }
                 }
                 .padding(.top, CheinRadius.s)
                 L10Foot(copy: CheinCopy(zh: "开放商家对接", en: "Open merchant partnerships"))
@@ -894,7 +894,7 @@ struct TopicDetailView: View {
             L10Text(copy: CheinCopy(zh: "对准玩家票夹里的核销码", en: "Scan the redemption code in the player's ticket wallet"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             CheinButton(CheinCopy(zh: "模拟扫到：林夏 · 标准单人票", en: "Simulated scan: Lin Xia · Standard single ticket").text(lang)) {
                 sheet = nil
-                router.to("club-checkin")
+                router.to(CheinLink.to("club-checkin"))
             }
             .padding(.horizontal, CheinSpace.side)
             CheinButton(CheinCopy(zh: "手动输入核销码", en: "Enter redemption code manually").text(lang), kind: .secondary) {
@@ -933,7 +933,7 @@ struct TopicDetailView: View {
             #else
             .pickerStyle(.menu)
             #endif
-            CheinButton(L10Word.ok.text(lang)) {
+            CheinButton(CheinCopy(zh: "确定", en: "OK").text(lang)) {
                 let when = "\(days[day].text(lang)) \(hours[hour]):\(minutes[minute])"
                 sheet = nil
                 session.say(CheinCopy(zh: "集合时间已改为 \(days[day].zh) \(hours[hour]):\(minutes[minute])", en: "Meetup time changed to \(when)"), lang)
@@ -961,7 +961,7 @@ struct TopicDetailView: View {
                         HStack {
                             L10Text(copy: chapters[index], style: .body)
                             Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: picked(chapter == index), style: .footnote, color: chapter == index ? CheinColor.accent : CheinColor.textTertiary)
+                            L10Text(copy: picked(chapter == index), style: .footnote, color: chapter == index ? CheinColor.textPrimary : CheinColor.textTertiary)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
@@ -1073,7 +1073,7 @@ struct TopicDetailView: View {
                             L10Avatar(name: people[index].text(lang), diameter: CheinHit.minimum)
                             L10Text(copy: people[index], style: .body)
                             Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: picked(roleMember == index), style: .footnote, color: roleMember == index ? CheinColor.accent : CheinColor.textTertiary)
+                            L10Text(copy: picked(roleMember == index), style: .footnote, color: roleMember == index ? CheinColor.textPrimary : CheinColor.textTertiary)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
@@ -1095,13 +1095,9 @@ struct TopicDetailView: View {
                 SpinButton(title: CheinCopy(zh: "确认分配", en: "Confirm assignment").text(lang), spinning: assigning) {
                     guard !assigning else { return }
                     assigning = true
-                    let copy = CheinCopy(
-                        zh: "已分配：\(people[roleMember].zh) · \(roles[role].zh)",
-                        en: "Assigned: \(people[roleMember].en) · \(roles[role].en)"
-                    )
                     hold {
                         assigning = false
-                        session.say(copy, lang)
+                        session.say(CheinCopy(zh: "已分配：林夏 · 侦探", en: "Assigned: Lin Xia · Detective"), lang)
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -1132,7 +1128,7 @@ struct TopicDetailView: View {
                                 L10Text(copy: events[index].1, style: .footnote, color: CheinColor.textSecondary)
                             }
                             Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: picked(incident == index), style: .footnote, color: incident == index ? CheinColor.accent : CheinColor.textTertiary)
+                            L10Text(copy: picked(incident == index), style: .footnote, color: incident == index ? CheinColor.textPrimary : CheinColor.textTertiary)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
@@ -1145,7 +1141,7 @@ struct TopicDetailView: View {
                         HStack {
                             L10Text(copy: modes[index], style: .body)
                             Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: picked(mode == index), style: .footnote, color: mode == index ? CheinColor.accent : CheinColor.textTertiary)
+                            L10Text(copy: picked(mode == index), style: .footnote, color: mode == index ? CheinColor.textPrimary : CheinColor.textTertiary)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
@@ -1220,7 +1216,7 @@ struct TopicDetailView: View {
     }
 
     private func sessionRow(_ when: CheinCopy, _ who: CheinCopy, _ eta: CheinCopy) -> some View {
-        Button { router.to("club-event-ops") } label: {
+        Button { router.to(CheinLink.to("club-event-ops")) } label: {
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 Circle().fill(CheinColor.success).frame(width: CheinRadius.xs, height: CheinRadius.xs).padding(.top, CheinRadius.s)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -1314,7 +1310,7 @@ struct TopicDetailView: View {
             }
             Spacer(minLength: CheinRadius.xs)
             if phone != nil {
-                L10MiniButton(title: L10Word.copy.text(lang)) {
+                L10MiniButton(title: CheinCopy(zh: "复制", en: "Copy").text(lang)) {
                     session.say(CheinCopy(zh: "手机号已复制", en: "Phone number copied"), lang)
                     session.feel(.success)
                 }
@@ -1548,7 +1544,7 @@ private struct TopicDanger: View {
                     Button {
                         dismiss()
                     } label: {
-                        L10Text(copy: L10Word.cancel, style: .body, color: CheinColor.textSecondary, alignment: .center)
+                        L10Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, color: CheinColor.textSecondary, alignment: .center)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     }
                     .buttonStyle(L10Press())
@@ -1582,7 +1578,7 @@ private struct TopicActionCard: View {
                     CheinButton(rows[index].text(lang), kind: .secondary) { onRow(index) }
                 }
                 Button(action: onCancel) {
-                    L10Text(copy: L10Word.cancel, style: .body, color: CheinColor.textSecondary, alignment: .center)
+                    L10Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, color: CheinColor.textSecondary, alignment: .center)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(L10Press())
