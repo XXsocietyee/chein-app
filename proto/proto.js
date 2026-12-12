@@ -564,7 +564,8 @@
   function placeLens(animate) {
     const sel = left.querySelector('.ti.sel');
     if (!sel || sel.offsetWidth === 0) { lens.style.opacity = '0'; lens.style.visibility = 'hidden'; lens.classList.remove('moving'); left.classList.remove('swell'); clearTimeout(lens._t); return; }
-    const x = sel.offsetLeft; const w = sel.offsetWidth;
+    let x = sel.offsetLeft; let w = sel.offsetWidth; const inset = 5; // the well never touches the capsule's rounded ends
+    if (x < inset) { w -= inset - x; x = inset; } const maxR = left.clientWidth - inset; if (x + w > maxR) w = maxR - x;
     lens.style.opacity = '1'; lens.style.visibility = ''; lens.style.setProperty('--lw', w + 'px');
     if (animate && lensX != null && Math.abs(lensX - x) > 2) {
       lens.classList.add('moving'); left.classList.add('swell'); clearTimeout(lens._t);

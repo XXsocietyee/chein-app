@@ -20,7 +20,7 @@
     <button class="rv-btn" style="margin-top:16px" data-ubg="">恢复默认</button></div>`;
   const css = document.createElement('style'); css.textContent = `.ubg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.ubg-grid button{aspect-ratio:3/4;border-radius:18px;border:0;cursor:pointer;background:center/cover rgba(255,255,255,.08);color:#fff}.ubg-up{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 13px var(--sys)}.ubg-it.on{box-shadow:0 0 0 3px #fff}`;
   document.head.appendChild(css);
-  const apply = () => { ['me', 'post-feed'].forEach((id) => document.querySelectorAll(`#stack > .screen[data-page="${id}"]`).forEach((r) => { const u = own() || (id === 'me' ? 'assets/member/profile-hero.jpg' : ''); P.setAmb(r, u); })); };
+  const apply = () => { ['me', 'post-feed'].forEach((id) => document.querySelectorAll(`#stack > .screen[data-page="${id}"]`).forEach((r) => { const u = own() || 'assets/member/profile-hero.jpg'; P.setAmb(r, u); })); };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ubg]'); if (!b) return;
     const v = b.dataset.ubg;
@@ -33,10 +33,15 @@
     const r = start0.apply(this, arguments);
     const me = P.pages.me, pf = P.pages['post-feed'];
     if (me) { me.bg = () => own() || 'assets/member/profile-hero.jpg'; }
-    if (pf) { pf.bg = () => own() || undefined; const n0 = pf.nav; pf.nav = (ctx) => { const n = Object.assign({}, typeof n0 === 'function' ? n0(ctx) : n0); n.right = (n.right || []).concat([{ icon: 'image', label: '更换背景', on: { sheet: 'userBg' } }]); return n; }; }
-    if (me) { const n0 = me.nav; me.nav = (ctx) => { const n = Object.assign({}, typeof n0 === 'function' ? n0(ctx) : n0); n.right = (n.right || []).concat([{ icon: 'image', label: '更换背景', on: { sheet: 'userBg' } }]); return n; }; }
+    if (pf) { pf.bg = () => own() || 'assets/member/profile-hero.jpg'; }
     return r;
   };
+  // owner 12-12: no background button in the top bar — tapping your profile photo on 主页 offers it
+  document.addEventListener('click', (e) => {
+    const av = e.target.closest('.screen[data-page="me"] [data-push="profile-edit"]'); if (!av || !av.querySelector('img')) return;
+    e.stopPropagation(); e.preventDefault();
+    P.openActionSheet({ title: '主页', items: [{ t: '编辑资料', push: 'profile-edit' }, { t: '更换主页背景', sheet: 'userBg' }] });
+  }, true);
   // per-screen hooks: clubs follows the visible tab's top club; channel follows the selected server
   const firstImg = (el) => { if (!el) return ''; const n = [...el.querySelectorAll('[style*="background-image"], img')].find((x) => x.offsetParent !== null || x.closest('[data-pane-for]:not([hidden])')); if (!n) return ''; if (n.tagName === 'IMG') return n.getAttribute('src'); const m = (n.getAttribute('style') || '').match(/url\(['"]?([^'")]+)/); return m ? m[1] : ''; };
   const hookClubs = (root) => {

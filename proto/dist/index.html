@@ -825,6 +825,10 @@ html[lang="en"] .cyt-fill button{flex:0 0 auto!important;padding-left:8px!import
 .screen[data-page="channel"] .dc-panel{background:rgba(22,22,26,.56)!important;backdrop-filter:blur(30px) saturate(170%)!important;-webkit-backdrop-filter:blur(30px) saturate(170%)!important}
 .screen[data-page="me"]>.lt{margin-bottom:30px!important}
 .sheet.fit{top:auto!important;height:auto!important;max-height:86%!important;bottom:8px}
+/* 漫游护照: more air between the tile row and the event cards (mini-program pp-row 368rpx + pp-trips 32rpx top), tabs sit lower */
+.rpp-row{padding-bottom:10px!important}
+.rpp-trips{padding-top:26px!important}
+.screen[data-page="roam"] .roam-tabs{margin-top:14px!important;margin-bottom:18px!important}
 
 </style>
 
@@ -1464,7 +1468,8 @@ html[lang="en"] .cyt-fill button{flex:0 0 auto!important;padding-left:8px!import
   function placeLens(animate) {
     const sel = left.querySelector('.ti.sel');
     if (!sel || sel.offsetWidth === 0) { lens.style.opacity = '0'; lens.style.visibility = 'hidden'; lens.classList.remove('moving'); left.classList.remove('swell'); clearTimeout(lens._t); return; }
-    const x = sel.offsetLeft; const w = sel.offsetWidth;
+    let x = sel.offsetLeft; let w = sel.offsetWidth; const inset = 5; // the well never touches the capsule's rounded ends
+    if (x < inset) { w -= inset - x; x = inset; } const maxR = left.clientWidth - inset; if (x + w > maxR) w = maxR - x;
     lens.style.opacity = '1'; lens.style.visibility = ''; lens.style.setProperty('--lw', w + 'px');
     if (animate && lensX != null && Math.abs(lensX - x) > 2) {
       lens.classList.add('moving'); left.classList.add('swell'); clearTimeout(lens._t);
@@ -2104,7 +2109,7 @@ window.__EN={"A.points = 320; // 100 积分 = ¥1": "A.points = 320; // 100 poin
     <button class="rv-btn" style="margin-top:16px" data-ubg="">恢复默认</button></div>`;
   const css = document.createElement('style'); css.textContent = `.ubg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.ubg-grid button{aspect-ratio:3/4;border-radius:18px;border:0;cursor:pointer;background:center/cover rgba(255,255,255,.08);color:#fff}.ubg-up{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 13px var(--sys)}.ubg-it.on{box-shadow:0 0 0 3px #fff}`;
   document.head.appendChild(css);
-  const apply = () => { ['me', 'post-feed'].forEach((id) => document.querySelectorAll(`#stack > .screen[data-page="${id}"]`).forEach((r) => { const u = own() || (id === 'me' ? 'assets/member/profile-hero.jpg' : ''); P.setAmb(r, u); })); };
+  const apply = () => { ['me', 'post-feed'].forEach((id) => document.querySelectorAll(`#stack > .screen[data-page="${id}"]`).forEach((r) => { const u = own() || 'assets/member/profile-hero.jpg'; P.setAmb(r, u); })); };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ubg]'); if (!b) return;
     const v = b.dataset.ubg;
@@ -2117,10 +2122,15 @@ window.__EN={"A.points = 320; // 100 积分 = ¥1": "A.points = 320; // 100 poin
     const r = start0.apply(this, arguments);
     const me = P.pages.me, pf = P.pages['post-feed'];
     if (me) { me.bg = () => own() || 'assets/member/profile-hero.jpg'; }
-    if (pf) { pf.bg = () => own() || undefined; const n0 = pf.nav; pf.nav = (ctx) => { const n = Object.assign({}, typeof n0 === 'function' ? n0(ctx) : n0); n.right = (n.right || []).concat([{ icon: 'image', label: '更换背景', on: { sheet: 'userBg' } }]); return n; }; }
-    if (me) { const n0 = me.nav; me.nav = (ctx) => { const n = Object.assign({}, typeof n0 === 'function' ? n0(ctx) : n0); n.right = (n.right || []).concat([{ icon: 'image', label: '更换背景', on: { sheet: 'userBg' } }]); return n; }; }
+    if (pf) { pf.bg = () => own() || 'assets/member/profile-hero.jpg'; }
     return r;
   };
+  // owner 12-12: no background button in the top bar — tapping your profile photo on 主页 offers it
+  document.addEventListener('click', (e) => {
+    const av = e.target.closest('.screen[data-page="me"] [data-push="profile-edit"]'); if (!av || !av.querySelector('img')) return;
+    e.stopPropagation(); e.preventDefault();
+    P.openActionSheet({ title: '主页', items: [{ t: '编辑资料', push: 'profile-edit' }, { t: '更换主页背景', sheet: 'userBg' }] });
+  }, true);
   // per-screen hooks: clubs follows the visible tab's top club; channel follows the selected server
   const firstImg = (el) => { if (!el) return ''; const n = [...el.querySelectorAll('[style*="background-image"], img')].find((x) => x.offsetParent !== null || x.closest('[data-pane-for]:not([hidden])')); if (!n) return ''; if (n.tagName === 'IMG') return n.getAttribute('src'); const m = (n.getAttribute('style') || '').match(/url\(['"]?([^'")]+)/); return m ? m[1] : ''; };
   const hookClubs = (root) => {

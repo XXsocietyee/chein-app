@@ -822,3 +822,7 @@ html[lang="en"] .cyt-fill button{flex:0 0 auto!important;padding-left:8px!import
 .screen[data-page="channel"] .dc-panel{background:rgba(22,22,26,.56)!important;backdrop-filter:blur(30px) saturate(170%)!important;-webkit-backdrop-filter:blur(30px) saturate(170%)!important}
 .screen[data-page="me"]>.lt{margin-bottom:30px!important}
 .sheet.fit{top:auto!important;height:auto!important;max-height:86%!important;bottom:8px}
+/* 漫游护照: more air between the tile row and the event cards (mini-program pp-row 368rpx + pp-trips 32rpx top), tabs sit lower */
+.rpp-row{padding-bottom:10px!important}
+.rpp-trips{padding-top:26px!important}
+.screen[data-page="roam"] .roam-tabs{margin-top:14px!important;margin-bottom:18px!important}
