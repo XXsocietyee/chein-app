@@ -234,18 +234,25 @@ struct L02SearchMap: View {
             Capsule().fill(CheinColor.surface).frame(width: CheinSpace.side).offset(x: -size.width * 0.22)
             Capsule().fill(CheinColor.surface).frame(width: CheinSpace.side).offset(x: size.width * 0.08)
             Ellipse().fill(CheinColor.success.opacity(0.35)).frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight).offset(x: -size.width * 0.2, y: size.height * 0.12)
-            VStack {
-                Text(CheinCopy(zh: "苏州河", en: "Suzhou Creek").text(lang))
-                Spacer()
-                Text(CheinCopy(zh: "复兴公园", en: "Fuxing Park").text(lang))
-                Spacer()
-                Text(CheinCopy(zh: "淮海中路", en: "Huaihai Road").text(lang))
+            ZStack {
+                streetLabel(CheinCopy(zh: "北京西路", en: "West Beijing Road"), x: 0, y: -size.height * 0.34)
+                streetLabel(CheinCopy(zh: "苏州河", en: "Suzhou Creek"), x: 0, y: -size.height * 0.16)
+                streetLabel(CheinCopy(zh: "延安中路", en: "Yan'an Road"), x: -size.width * 0.28, y: -size.height * 0.02)
+                streetLabel(CheinCopy(zh: "黄浦江", en: "Huangpu River"), x: size.width * 0.28, y: -size.height * 0.04)
+                streetLabel(CheinCopy(zh: "复兴公园", en: "Fuxing Park"), x: -size.width * 0.22, y: size.height * 0.1)
+                streetLabel(CheinCopy(zh: "人民路", en: "Renmin Road"), x: size.width * 0.18, y: size.height * 0.16)
+                streetLabel(CheinCopy(zh: "淮海中路", en: "Huaihai Road"), x: 0, y: size.height * 0.32)
             }
-            .font(.chein(.caption, weight: .semibold))
-            .foregroundStyle(CheinColor.textTertiary)
-            .padding(.vertical, CheinSpace.rowHeight)
         }
         .allowsHitTesting(false)
+    }
+
+    private func streetLabel(_ title: CheinCopy, x: CGFloat, y: CGFloat) -> some View {
+        Text(title.text(lang))
+            .font(.chein(.caption, weight: .semibold))
+            .foregroundStyle(CheinColor.textTertiary)
+            .l02Wrap()
+            .offset(x: x, y: y)
     }
 
     private var top: some View {

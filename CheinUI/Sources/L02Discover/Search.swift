@@ -569,7 +569,6 @@ struct L02SearchResults: View {
         extra = L02Results.more
         failedMore = false
         loadedMore = true
-        session.say(L02Copy.noMore, lang)
     }
 
     private func submit() {
@@ -703,8 +702,12 @@ struct L02FilterSheet: View {
                         CheinButton(L02Copy.search.text(lang)) {
                             session.filter = draft
                             if map {
-                                let label = draft.summary(lang)
-                                let shown = label.isEmpty ? CheinCopy(zh: "全部", en: "all").text(lang) : label
+                                var parts: [String] = []
+                                if draft.date == "1" { parts.append(L02Copy.today.text(lang)) }
+                                if draft.date == "2" { parts.append(L02Copy.tomorrow.text(lang)) }
+                                if draft.date == "3" { parts.append(CheinCopy(zh: "自选日期", en: "Custom dates").text(lang)) }
+                                parts.append("¥\(draft.minPrice)-\(draft.maxPrice)")
+                                let shown = parts.joined(separator: " · ")
                                 session.say(CheinCopy(zh: "已筛选：\(shown)", en: "Filtered: \(shown)"), lang)
                             }
                             onSearch()
@@ -716,15 +719,14 @@ struct L02FilterSheet: View {
             if picking != nil {
                 L02Cover(
                     title: picking == "start" ? CheinCopy(zh: "开始日期", en: "Start date").text(lang) : CheinCopy(zh: "结束日期", en: "End date").text(lang),
-                    confirm: {
-                        let value = String(format: "%04d-%02d-%02d", year, month, day)
-                        if picking == "start" { draft.start = value } else { draft.end = value }
-                        picking = nil
-                    },
-                    confirmReady: true,
-                    missing: "",
                     onClose: { picking = nil }
                 ) {
+                    HStack(spacing: CheinSpace.side) {
+                        L02TextButton(title: L02Copy.cancel.text(lang)) { picking = nil }
+                        Spacer(minLength: CheinSpace.side)
+                        L02TextButton(title: L02Copy.confirm.text(lang)) { commitDate() }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
                     HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                         wheel(CheinCopy(zh: "年", en: "Year").text(lang), value: year, range: 2026...2027) { year = $0 }
                         wheel(CheinCopy(zh: "月", en: "Month").text(lang), value: month, range: 1...12) { month = $0 }
@@ -792,6 +794,12 @@ struct L02FilterSheet: View {
                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
         }
         .buttonStyle(.plain)
+    }
+
+    private func commitDate() {
+        let value = String(format: "%04d-%02d-%02d", year, month, day)
+        if picking == "start" { draft.start = value } else { draft.end = value }
+        picking = nil
     }
 
     private func apply(_ value: String) {

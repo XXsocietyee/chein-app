@@ -12,6 +12,7 @@ struct L02MerchantIntro: View {
     @State private var dialog: Dialog?
     @State private var placeQuery = ""
     @State private var claimQuery = ""
+    @State private var hoursTried = false
 
     private enum Sheet: String, Identifiable {
         case industry, hours, place, claim, license, brand
@@ -83,7 +84,16 @@ struct L02MerchantIntro: View {
         }
     }
 
+    @ViewBuilder
     private var bar: some View {
+        if live == "normal" {
+            EmptyView()
+        } else {
+            barRow
+        }
+    }
+
+    private var barRow: some View {
         HStack {
             CheinBackButton { session.pop() }
             Spacer(minLength: CheinSpace.side)
@@ -141,36 +151,47 @@ struct L02MerchantIntro: View {
     }
 
     private var intro: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+        ZStack(alignment: .top) {
             ShopStreet()
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
-                .clipShape(CheinRadius.continuous(CheinRadius.l))
-                .padding(.horizontal, CheinSpace.side)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel(Text(CheinCopy(zh: "一条街上的几家小店，玩家沿路线依次盖印", en: "A street of small shops, with players stamping along the route").text(lang)))
-            Text(CheinCopy(zh: "把你的店\n放进玩家的路线里", en: "Put your shop\non players' routes").text(lang))
-                .font(.chein(.largeTitle, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l02Wrap()
-                .padding(.horizontal, CheinSpace.side)
-            CheinButton(CheinCopy(zh: "开始入驻", en: "Get started").text(lang)) {
-                draft.blank()
-                mode = "step1"
-            }
-            .padding(.horizontal, CheinSpace.side)
-            Button {
-                claimQuery = ""
-                sheet = .claim
-            } label: {
-                Text(CheinCopy(zh: "门店已在城瘾上线？认领已有门店", en: "Store already on Chein? Claim an existing store").text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+            LinearGradient(
+                colors: [CheinColor.ground.opacity(0.55), CheinColor.ground.opacity(0.05), CheinColor.ground.opacity(0.2), CheinColor.ground],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+                HStack {
+                    CheinBackButton { session.pop() }
+                    Spacer(minLength: CheinSpace.side)
+                }
+                Text(CheinCopy(zh: "把你的店\n放进玩家的路线里", en: "Put your shop\non players' routes").text(lang))
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
                     .l02Wrap()
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .padding(.top, CheinSpace.rowHeight)
+                Spacer(minLength: CheinSpace.rowHeight * 2)
+                CheinButton(CheinCopy(zh: "开始入驻", en: "Get started").text(lang)) {
+                    draft.blank()
+                    mode = "step1"
+                }
+                Button {
+                    claimQuery = ""
+                    sheet = .claim
+                } label: {
+                    Text(CheinCopy(zh: "门店已在城瘾上线？认领已有门店", en: "Store already on Chein? Claim an existing store").text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l02Wrap()
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
             .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.sectionTop)
         }
+        .frame(minHeight: CheinSpace.rowHeight * 14)
     }
 
     private var wizard: some View {
@@ -200,11 +221,7 @@ struct L02MerchantIntro: View {
                 .l02Wrap()
                 .padding(.horizontal, CheinSpace.side)
             if step < 4 {
-                Text(lang == .en ? "* Required" : "标 * 的是必填")
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .l02Wrap()
-                    .padding(.horizontal, CheinSpace.side)
+                requiredLegend
             }
             Group {
             if step == 1 { step1 }
@@ -285,7 +302,10 @@ struct L02MerchantIntro: View {
                     valueRow("address", CheinCopy(zh: "店铺地址", en: "Shop address"), draft.address.isEmpty ? CheinCopy(zh: "点击选择位置", en: "Tap to choose a location").text(lang) : draft.address, placeholder: draft.address.isEmpty)
                 }
                 .buttonStyle(.plain)
-                Button { sheet = .hours } label: {
+                Button {
+                    hoursTried = false
+                    sheet = .hours
+                } label: {
                     valueRow("hours", CheinCopy(zh: "经营时间", en: "Opening hours"), draft.hoursText(lang).isEmpty ? CheinCopy(zh: "点击设置营业日与时段", en: "Tap to set open days and hours").text(lang) : draft.hoursText(lang), placeholder: !draft.hoursSet)
                 }
                 .buttonStyle(.plain)
@@ -336,7 +356,7 @@ struct L02MerchantIntro: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(draft.uploading == "license")
-                .accessibilityLabel(Text(draft.license ? CheinCopy(zh: "营业执照，点按更换或删除", en: "Business license. Tap to replace or delete").text(lang) : CheinCopy(zh: "上传营业执照，必填", en: "Upload business license, required").text(lang)))
+                .accessibilityLabel(Text(draft.license ? CheinCopy(zh: "营业执照，长按更换或删除", en: "Business license. Press and hold to replace or delete").text(lang) : CheinCopy(zh: "上传营业执照，必填", en: "Upload business license, required").text(lang)))
             }
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -739,22 +759,19 @@ struct L02MerchantIntro: View {
                     }
                 }
                 .padding(CheinSpace.side)
+                CheinButton(L02Copy.confirm.text(lang)) { sheet = nil }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.side)
             }
         case .hours:
             L02Cover(
                 title: CheinCopy(zh: "设置经营时间", en: "Set opening hours").text(lang),
-                confirm: {
-                    draft.hoursSet = true
-                    sheet = nil
-                },
-                confirmReady: draft.days.contains(true) && draft.end > draft.start,
-                missing: draft.days.contains(true) ? CheinCopy(zh: "结束时间需晚于开始时间", en: "End time must be after start time").text(lang) : CheinCopy(zh: "至少选择一个经营日", en: "Pick at least one open day").text(lang),
+                confirm: { finishHours() },
+                confirmReady: hoursReady,
+                missing: hoursMissing.text(lang),
                 onClose: { sheet = nil }
             ) {
-                Text(CheinCopy(zh: "经营日", en: "Open days").text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .padding(.horizontal, CheinSpace.side)
+                requiredCaption(CheinCopy(zh: "经营日", en: "Open days"))
                 HStack(spacing: CheinSpace.cardGap) {
                     ForEach(Array(L02MerchantCopy.days.enumerated()), id: \.offset) { index, day in
                         Button {
@@ -772,24 +789,28 @@ struct L02MerchantIntro: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                Text(CheinCopy(zh: "营业时段", en: "Hours").text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textTertiary)
+                requiredCaption(CheinCopy(zh: "营业时段", en: "Hours"))
+                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                    timeField(CheinCopy(zh: "开始时间", en: "Start time"), text: $draft.start)
+                    Text(CheinCopy(zh: "至", en: "to").text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(minHeight: CheinHit.minimum)
+                        .padding(.top, CheinSpace.sectionTop)
+                    timeField(CheinCopy(zh: "结束时间", en: "End time"), text: $draft.end)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                if hoursTried, !hoursReady {
+                    Text(hoursMissing.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.destructive)
+                        .l02Wrap()
+                        .padding(.horizontal, CheinSpace.side)
+                }
+                CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang)) { finishHours() }
                     .padding(.horizontal, CheinSpace.side)
-                Text(CheinCopy(zh: "开始时间", en: "Start time").text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .padding(.horizontal, CheinSpace.side)
-                timeChips(["08:00", "09:00", "10:00", "11:00", "12:00"], selected: draft.start) { draft.start = $0 }
-                Text(CheinCopy(zh: "至", en: "to").text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity)
-                Text(CheinCopy(zh: "结束时间", en: "End time").text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .padding(.horizontal, CheinSpace.side)
-                timeChips(["18:00", "19:00", "20:00", "21:00", "22:00"], selected: draft.end) { draft.end = $0 }
+                    .padding(.bottom, CheinSpace.side)
+                    .opacity(hoursReady ? 1 : 0.45)
             }
         case .place:
             L02Cover(title: CheinCopy(zh: "选择店铺位置", en: "Choose the store location").text(lang), onClose: { sheet = nil }) {
@@ -811,10 +832,32 @@ struct L02MerchantIntro: View {
                 let q = placeQuery.trimmingCharacters(in: .whitespacesAndNewlines)
                 let shown = places.filter { q.isEmpty || $0.0.zh.contains(q) || $0.0.en.localizedCaseInsensitiveContains(q) || $0.1.zh.contains(q) || $0.1.en.localizedCaseInsensitiveContains(q) }
                 ForEach(Array(shown.enumerated()), id: \.offset) { _, place in
-                    CheinRow(place.0.text(lang), subtitle: place.1.text(lang)) {
+                    Button {
                         draft.address = place.1.text(lang)
                         sheet = nil
+                    } label: {
+                        HStack(alignment: .top, spacing: CheinSpace.side) {
+                            Image(systemName: "mappin")
+                                .font(.chein(.body))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                                Text(place.0.text(lang))
+                                    .font(.chein(.body, weight: .semibold))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .l02Wrap()
+                                Text(place.1.text(lang))
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinColor.textSecondary)
+                                    .l02Wrap()
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinSpace.rowHeight)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
             }
         case .claim:
@@ -899,15 +942,69 @@ struct L02MerchantIntro: View {
         return rows
     }
 
-    private func timeChips(_ values: [String], selected: String, pick: @escaping (String) -> Void) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinSpace.cardGap) {
-                ForEach(values, id: \.self) { value in
-                    L02ChipButton(title: value, isOn: selected == value) { pick(value) }
-                }
+    private var requiredLegend: some View {
+        HStack(spacing: CheinSpace.cardGap / 2) {
+            if lang == .en {
+                Text("*").foregroundStyle(CheinColor.destructive)
+                Text("Required").foregroundStyle(CheinColor.textTertiary)
+            } else {
+                Text("标").foregroundStyle(CheinColor.textTertiary)
+                Text("*").foregroundStyle(CheinColor.destructive)
+                Text("的是必填").foregroundStyle(CheinColor.textTertiary)
             }
-            .padding(.horizontal, CheinSpace.side)
         }
+        .font(.chein(.footnote))
+        .l02Wrap()
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func requiredCaption(_ title: CheinCopy) -> some View {
+        HStack(spacing: CheinSpace.cardGap / 2) {
+            Text(title.text(lang))
+                .foregroundStyle(CheinColor.textTertiary)
+            Text("*")
+                .foregroundStyle(CheinColor.destructive)
+        }
+        .font(.chein(.footnote))
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func timeField(_ title: CheinCopy, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            Text(title.text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l02Wrap()
+            TextField("09:00", text: text)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.xs))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var hoursReady: Bool {
+        draft.days.contains(true) && draft.end > draft.start && !draft.start.isEmpty && !draft.end.isEmpty
+    }
+
+    private var hoursMissing: CheinCopy {
+        draft.days.contains(true)
+            ? CheinCopy(zh: "结束时间需晚于开始时间", en: "End time must be after start time")
+            : CheinCopy(zh: "至少选择一个经营日", en: "Pick at least one open day")
+    }
+
+    private func finishHours() {
+        guard hoursReady else {
+            hoursTried = true
+            session.say(hoursMissing, lang)
+            return
+        }
+        draft.hoursSet = true
+        hoursTried = false
+        sheet = nil
     }
 
     private func upload(_ kind: String) {

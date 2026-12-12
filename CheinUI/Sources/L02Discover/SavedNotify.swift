@@ -301,6 +301,7 @@ struct L02Notifications: View {
     @State private var menu = false
     @State private var rowMenu: L02Notice?
     @State private var askPush = false
+    @State private var pushDismissed = false
 
     private var live: String { phase.isEmpty ? state : phase }
     private let tabs: [CheinCopy] = [
@@ -351,7 +352,7 @@ struct L02Notifications: View {
                             }
                             .padding(.horizontal, CheinSpace.side)
                         }
-                        if live == "normal", !session.pushOn {
+                        if live == "normal", !session.pushOn, !pushDismissed {
                             pushCard
                         }
                         if live == "loading" {
@@ -463,7 +464,10 @@ struct L02Notifications: View {
                     .l02Wrap()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            L02Pill(title: CheinCopy(zh: "打开", en: "Open").text(lang), filled: true) { askPush = true }
+            L02Pill(title: CheinCopy(zh: "打开", en: "Open").text(lang), filled: true) {
+                pushDismissed = true
+                askPush = true
+            }
         }
         .padding(CheinSpace.side)
         .background(CheinColor.accent.opacity(0.16), in: CheinRadius.continuous(CheinRadius.m))
@@ -586,7 +590,6 @@ struct L02NotifySettings: View {
                             bound: session.pushOn
                         ) { next in
                             session.pushOn = next
-                            session.say(next ? CheinCopy(zh: "已打开推送通知", en: "Push notifications turned on") : CheinCopy(zh: "已关闭推送通知", en: "Push notifications off"), lang)
                         }
                         Button { quiet = true } label: {
                             HStack(spacing: CheinSpace.side) {
@@ -632,9 +635,7 @@ struct L02NotifySettings: View {
                             .padding(.top, CheinSpace.side)
                         VStack(spacing: 0) {
                             ForEach(Array(group.1.enumerated()), id: \.offset) { _, row in
-                                toggleRow(row.0, subtitle: row.1.zh.isEmpty ? nil : row.1, symbol: nil, key: row.0.zh, bound: row.2) { next in
-                                    session.say(CheinCopy(zh: "\(next ? "已打开" : "已关闭")\(row.0.zh)", en: "\(next ? "On" : "Off"): \(row.0.en)"), lang)
-                                }
+                                toggleRow(row.0, subtitle: row.1.zh.isEmpty ? nil : row.1, symbol: nil, key: row.0.zh, bound: row.2) { _ in }
                             }
                         }
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -654,16 +655,13 @@ struct L02NotifySettings: View {
                         session.quietLabel = nil
                         quiet = false
                         phase = "normal"
-                        session.say(CheinCopy(zh: "已设为关闭", en: "Set to off"), lang)
                     }
                     quietRow(L02Copy.quietNight) {
                         session.quietLabel = L02Copy.quietNight
                         quiet = false
                         phase = "quiet"
-                        session.say(CheinCopy(zh: "已设为22:00–08:00", en: "Set to 22:00–08:00"), lang)
                     }
                     quietRow(L02Copy.quietLate) {
-                        session.quietLabel = L02Copy.quietLate
                         quiet = false
                         session.say(CheinCopy(zh: "已设为 23:00–09:00", en: "Set to 23:00–09:00"), lang)
                     }
@@ -678,7 +676,6 @@ struct L02NotifySettings: View {
                     onConfirm: {
                         askSystem = false
                         phase = "normal"
-                        session.say(CheinCopy(zh: "已打开系统通知", en: "System notifications on"), lang)
                     },
                     onCancel: { askSystem = false }
                 )

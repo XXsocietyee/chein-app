@@ -68,9 +68,9 @@ struct L02ScanEntry: View {
                 .padding(.top, CheinSpace.side)
             } else {
                 HStack(spacing: CheinSpace.side) {
-                    tool(system: "qrcode", title: CheinCopy(zh: "模拟扫码", en: "Simulate scan")) { mode = "found" }
-                    tool(system: "photo", title: CheinCopy(zh: "相册", en: "Photo library")) {
-                        session.say(CheinCopy(zh: "已打开相册", en: "Open Photos"), lang)
+                    tool(system: "qrcode", title: CheinCopy(zh: "模拟扫码", en: "Simulate scan"), label: CheinCopy(zh: "模拟扫到门店码", en: "Simulate a shop code")) { mode = "found" }
+                    tool(system: "photo", title: CheinCopy(zh: "相册", en: "Photo library"), label: CheinCopy(zh: "从相册识别", en: "Recognize from Photos")) {
+                        session.say(CheinCopy(zh: "打开相册", en: "Open Photos"), lang)
                     }
                     tool(system: "pencil", title: CheinCopy(zh: "输入编号", en: "Enter number")) { askCode = true }
                 }
@@ -156,7 +156,7 @@ struct L02ScanEntry: View {
         .padding(.top, CheinSpace.side)
     }
 
-    private func tool(system: String, title: CheinCopy, action: @escaping () -> Void) -> some View {
+    private func tool(system: String, title: CheinCopy, label: CheinCopy? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: CheinSpace.cardGap / 2) {
                 Image(systemName: system)
@@ -171,7 +171,7 @@ struct L02ScanEntry: View {
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(title.text(lang)))
+        .accessibilityLabel(Text((label ?? title).text(lang)))
     }
 
     private var noCamera: some View {
@@ -236,7 +236,6 @@ struct L02ScanEntry: View {
             }
             .padding(.horizontal, CheinSpace.side)
             CheinButton(CheinCopy(zh: "稍后", en: "Later").text(lang), kind: .secondary) {
-                session.say(CheinCopy(zh: "已留下，稍后再看", en: "Saved for later"), lang)
                 if session.stack.count > 1 { session.pop() } else { mode = "normal" }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -251,15 +250,24 @@ struct L02ScanEntry: View {
         }
     }
 
+    private var codeReady: Bool {
+        !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func acceptCode() {
+        guard codeReady else {
+            session.say(CheinCopy(zh: "请输入城瘾码", en: "Enter a Chein code"), lang)
+            return
+        }
+        askCode = false
+        mode = "found"
+    }
+
     private var codeSheet: some View {
         L02Cover(
             title: CheinCopy(zh: "输入城瘾码", en: "Enter Chein code").text(lang),
-            confirm: {
-                askCode = false
-                mode = "found"
-                session.say(CheinCopy(zh: "已识别：门店码", en: "Recognized: shop code"), lang)
-            },
-            confirmReady: !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            confirm: { acceptCode() },
+            confirmReady: codeReady,
             missing: CheinCopy(zh: "请输入城瘾码", en: "Enter a Chein code").text(lang),
             onClose: { askCode = false }
         ) {
@@ -269,6 +277,8 @@ struct L02ScanEntry: View {
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l02Wrap()
+                CheinButton(L02Copy.confirm.text(lang)) { acceptCode() }
+                    .opacity(codeReady ? 1 : 0.45)
             }
             .padding(CheinSpace.side)
         }
