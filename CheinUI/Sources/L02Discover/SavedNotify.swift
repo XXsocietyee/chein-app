@@ -102,8 +102,8 @@ struct L02MyLikes: View {
         if live == "signed-out" {
             L02StateBox(
                 title: CheinCopy(zh: "登录后查看收藏", en: "Log in to view saved items").text(lang),
-                detail: nil,
-                action: { session.open("login") },
+                detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your tickets, clubs, and city stamps").text(lang),
+                action: { session.open(CheinLink.to("login")) },
                 actionTitle: L02Copy.login.text(lang)
             )
         } else if live == "loading" {
@@ -115,7 +115,7 @@ struct L02MyLikes: View {
             L02StateBox(
                 title: emptyTitle.text(lang),
                 detail: "",
-                action: { session.open(tab == 0 ? "clubs" : "topic-list") },
+                action: { session.open(tab == 0 ? CheinLink.to("clubs") : CheinLink.to("topic-list")) },
                 actionTitle: tab == 0 ? CheinCopy(zh: "去俱乐部看看", en: "Check out clubs").text(lang) : CheinCopy(zh: "去发现主题", en: "Discover themes").text(lang),
                 primary: false
             )
@@ -140,7 +140,7 @@ struct L02MyLikes: View {
                 }
             }
             list
-            Text(CheinCopy(zh: "已加载全部\(noun.zh)", en: "All loaded").text(lang))
+            Text(CheinCopy(zh: "已加载全部\(noun.zh)", en: "All \(noun.en) loaded").text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .frame(maxWidth: .infinity)
@@ -162,6 +162,7 @@ struct L02MyLikes: View {
                         L02IconButton(system: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { menu = post.id }
                     }
                     Text(post.text.text(lang))
+                        .accessibilityLabel(Text(CheinCopy(zh: "查看收藏的动态", en: "View the saved post").text(lang)))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l02Wrap()
@@ -177,10 +178,8 @@ struct L02MyLikes: View {
                         Button {
                             if liked.contains(post.id) {
                                 liked.remove(post.id)
-                                session.say(L02Copy.unliked, lang)
                             } else {
                                 liked.insert(post.id)
-                                session.say(L02Copy.liked, lang)
                             }
                         } label: {
                             HStack(spacing: CheinSpace.cardGap / 2) {
@@ -194,7 +193,7 @@ struct L02MyLikes: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text(CheinCopy(zh: "点赞", en: "Like").text(lang)))
-                        Button { session.open("square") } label: {
+                        Button { session.open(CheinLink.to("square")) } label: {
                             HStack(spacing: CheinSpace.cardGap / 2) {
                                 Image(systemName: "bubble.right")
                                 Text("\(post.comments)")
@@ -213,7 +212,7 @@ struct L02MyLikes: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 .padding(.horizontal, CheinSpace.side)
                 .contentShape(Rectangle())
-                .onTapGesture { session.open("square") }
+                .onTapGesture { session.open(CheinLink.to("square")) }
             }
         } else {
             let rows = tab == 1 ? L02Favs.topics : L02Favs.nodes
@@ -254,7 +253,7 @@ struct L02MyLikes: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                 .padding(.horizontal, CheinSpace.side)
                 .contentShape(Rectangle())
-                .onTapGesture { session.open(item.page) }
+                .onTapGesture { openFav(item) }
                 .accessibilityLabel(Text(CheinCopy(zh: "打开\(item.name.zh)", en: "Open \(item.name.en)").text(lang)))
             }
         }
@@ -284,6 +283,13 @@ struct L02MyLikes: View {
         }
     }
 
+    private func openFav(_ item: L02Fav) {
+        switch item.kind {
+        case "node": session.open(CheinLink.to("poi-detail"))
+        default: session.open(CheinLink.to("topic-detail"))
+        }
+    }
+
     private func unsave(_ id: String) {
         session.hiddenFavs.insert(id)
         session.beginUndo(CheinCopy(zh: "已取消收藏", en: "Removed from saved")) {
@@ -302,6 +308,7 @@ struct L02Notifications: View {
     @State private var rowMenu: L02Notice?
     @State private var askPush = false
     @State private var pushDismissed = false
+    @State private var confirmDelete: String?
 
     private var live: String { phase.isEmpty ? state : phase }
     private let tabs: [CheinCopy] = [
@@ -328,7 +335,7 @@ struct L02Notifications: View {
                             .l02Wrap()
                         Spacer(minLength: CheinSpace.side)
                         L02IconButton(system: "gearshape", label: CheinCopy(zh: "通知设置", en: "Notification settings")) {
-                            session.open("notify-settings")
+                            session.open(CheinLink.to("notify-settings"))
                         }
                         L02IconButton(system: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { menu = true }
                     }
@@ -340,7 +347,7 @@ struct L02Notifications: View {
                         L02StateBox(
                             title: CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang),
                             detail: CheinCopy(zh: "登录后查看点赞、评论和活动提醒", en: "Log in to view likes, comments, and event reminders").text(lang),
-                            action: { session.open("login") },
+                            action: { session.open(CheinLink.to("login")) },
                             actionTitle: L02Copy.login.text(lang)
                         )
                     } else {
@@ -365,7 +372,10 @@ struct L02Notifications: View {
                             L02StateBox(
                                 title: CheinCopy(zh: "还没有通知", en: "No notifications yet").text(lang),
                                 detail: CheinCopy(zh: "有人点赞、评论，或者你报名的活动快开始时，会在这里告诉你", en: "You'll be told here when someone likes or comments, or an event you signed up for is about to start").text(lang),
-                                action: { session.open("home") },
+                                action: {
+                                    let home = CheinLink.to("home")
+                                    session.open(home == "home" ? CheinLink.to("home-feed") : home)
+                                },
                                 actionTitle: CheinCopy(zh: "去逛逛", en: "Browse").text(lang),
                                 primary: false
                             )
@@ -405,7 +415,7 @@ struct L02Notifications: View {
                         }),
                         (CheinCopy(zh: "通知设置", en: "Notification settings").text(lang), false, {
                             menu = false
-                            session.open("notify-settings")
+                            session.open(CheinLink.to("notify-settings"))
                         })
                     ],
                     onClose: { menu = false }
@@ -421,11 +431,25 @@ struct L02Notifications: View {
                             session.say(CheinCopy(zh: "已标为已读", en: "Marked as read"), lang)
                         }),
                         (CheinCopy(zh: "删除这条通知", en: "Delete this notification").text(lang), true, {
+                            let id = item.id
                             rowMenu = nil
-                            session.removeNotice(item.id)
+                            confirmDelete = id
                         })
                     ],
                     onClose: { rowMenu = nil }
+                )
+            }
+            if let id = confirmDelete {
+                L02ConfirmCard(
+                    title: CheinCopy(zh: "删除这条通知？", en: "Delete this notification?").text(lang),
+                    message: CheinCopy(zh: "删除后可以撤销。", en: "You can undo this for a few seconds.").text(lang),
+                    confirm: L02Copy.delete.text(lang),
+                    cancel: L02Copy.cancel.text(lang),
+                    onConfirm: {
+                        confirmDelete = nil
+                        session.removeNotice(id)
+                    },
+                    onCancel: { confirmDelete = nil }
                 )
             }
             if askPush {
@@ -520,11 +544,26 @@ struct L02Notifications: View {
         .contentShape(Rectangle())
         .onTapGesture {
             session.markRead(item.id)
-            if item.page == "merchant-intro" {
-                session.open(item.page, state: item.param.isEmpty ? "applied" : item.param)
-            } else {
-                session.open(item.page)
-            }
+            openNotice(item)
+        }
+    }
+
+    private func openNotice(_ item: L02Notice) {
+        let id: String
+        switch item.page {
+        case "square": id = CheinLink.to("square")
+        case "ticket-detail": id = CheinLink.to("ticket-detail")
+        case "friend-profile": id = CheinLink.to("friend-profile")
+        case "club-detail": id = CheinLink.to("club-detail")
+        case "activity-list": id = CheinLink.to("activity-list")
+        case "merchant-intro": id = CheinLink.to("merchant-intro")
+        case "topic-detail": id = CheinLink.to("topic-detail")
+        default: id = CheinLink.to(item.page)
+        }
+        if item.page == "merchant-intro" {
+            session.open(id, state: item.param.isEmpty ? "applied" : item.param)
+        } else {
+            session.open(id)
         }
     }
 

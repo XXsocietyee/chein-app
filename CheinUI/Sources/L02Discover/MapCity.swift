@@ -62,6 +62,7 @@ struct L02SearchMap: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .l02Wrap()
                         L02Pill(title: L02Copy.settings.text(lang)) { askLocation = true }
+                            .accessibilityLabel(Text(CheinCopy(zh: "打开设置开启定位权限", en: "Open Settings to allow location").text(lang)))
                     }
                     .padding(CheinSpace.side)
                     .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
@@ -202,6 +203,8 @@ struct L02SearchMap: View {
                         }
                         .padding(CheinSpace.cardGap)
                         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.s))
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel(Text(CheinCopy(zh: "地图图层", en: "Map layers").text(lang)))
                     }
                     Spacer()
                 }
@@ -261,6 +264,7 @@ struct L02SearchMap: View {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(CheinColor.textSecondary)
                 TextField(CheinCopy(zh: "搜索路线、地点等", en: "Search routes, places, etc.").text(lang), text: $query)
+                    .accessibilityLabel(Text(CheinCopy(zh: "搜索地图", en: "Search the map").text(lang)))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     .onSubmit { runSearch() }
@@ -372,11 +376,11 @@ struct L02SearchMap: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 pointCard(point)
                 CheinButton(point.merchant ? CheinCopy(zh: "查看据点详情", en: "View stronghold details").text(lang) : CheinCopy(zh: "查看活动详情", en: "View event details").text(lang)) {
-                    session.open(point.page)
+                    session.open(point.merchant ? CheinLink.to("poi-detail") : CheinLink.to("activity-detail"))
                 }
                 if !point.topicID.isEmpty {
                     CheinButton(CheinCopy(zh: "查看关联主题", en: "View linked themes").text(lang), kind: .secondary) {
-                        session.open("topic-detail")
+                        session.open(CheinLink.to("topic-detail"))
                     }
                 }
             }

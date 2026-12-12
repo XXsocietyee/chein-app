@@ -11,8 +11,6 @@ struct L02ScanEntry: View {
     @State private var askCamera = false
 
     private var live: String { mode.isEmpty ? state : mode }
-    private let fixture = "CY-7Q2K"
-
     var body: some View {
         ZStack {
             if live == "link" {
@@ -61,7 +59,7 @@ struct L02ScanEntry: View {
                 HStack(spacing: CheinSpace.side) {
                     CheinButton(CheinCopy(zh: "重新扫描", en: "Rescan").text(lang), kind: .secondary) { mode = "normal" }
                     CheinButton(CheinCopy(zh: "开始这一站", en: "Start this stop").text(lang)) {
-                        session.open("play-session")
+                        session.open(CheinLink.to("play-session"))
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -214,7 +212,7 @@ struct L02ScanEntry: View {
                 .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    Text(CheinCopy(zh: "chein.app/t/\(fixture) · 来自 阿柚 的邀请", en: "chein.app/t/\(fixture) · Invite from A-You").text(lang))
+                    Text(CheinCopy(zh: "chein.app/t/CY-7Q2K · 来自 阿柚 的邀请", en: "chein.app/t/CY-7Q2K · Invite from A-You").text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                         .l02Wrap()
@@ -232,7 +230,7 @@ struct L02ScanEntry: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .padding(.horizontal, CheinSpace.side)
             CheinButton(CheinCopy(zh: "查看主题", en: "View theme").text(lang)) {
-                session.open("topic-detail")
+                session.open(CheinLink.to("topic-detail"))
             }
             .padding(.horizontal, CheinSpace.side)
             CheinButton(CheinCopy(zh: "稍后", en: "Later").text(lang), kind: .secondary) {
@@ -272,7 +270,7 @@ struct L02ScanEntry: View {
             onClose: { askCode = false }
         ) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                CheinField(CheinCopy(zh: "例如：\(fixture)", en: "e.g. \(fixture)").text(lang), text: $code)
+                CheinField(CheinCopy(zh: "例如：CY-7Q2K", en: "e.g. CY-7Q2K").text(lang), text: $code)
                 Text(CheinCopy(zh: "印在门店桌牌、活动海报和主题卡上", en: "Printed on shop table cards, event posters, and theme cards").text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)

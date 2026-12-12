@@ -61,6 +61,14 @@ struct L02MerchantIntro: View {
                         self.dialog = nil
                         if effect == "open-merchant" {
                             session.say(CheinCopy(zh: "正在打开商家端", en: "Opening merchant app"), lang)
+                        } else if effect == "drop-license" {
+                            draft.license = false
+                            session.say(L02Copy.deleted, lang)
+                        } else if effect == "drop-brand" {
+                            if let index = brandEdit, draft.brandCount > index {
+                                draft.brandCount -= 1
+                            }
+                            session.say(L02Copy.deleted, lang)
                         } else if next == "applied" {
                             draft.fill()
                             mode = next
@@ -136,7 +144,7 @@ struct L02MerchantIntro: View {
             L02StateBox(
                 title: CheinCopy(zh: "登录后申请商家入驻", en: "Log in to apply as a merchant").text(lang),
                 detail: CheinCopy(zh: "入驻后你的店会出现在附近玩家的地图和主题里", en: "Once you join, your shop appears on nearby players’ maps and in themes.").text(lang),
-                action: { session.open("login") },
+                action: { session.open(CheinLink.to("login")) },
                 actionTitle: L02Copy.login.text(lang)
             )
         case "normal":
@@ -587,7 +595,10 @@ struct L02MerchantIntro: View {
                 (CheinCopy(zh: "资质核验", en: "Verification"), CheinCopy(zh: "等待上一步完成", en: "Waiting for the previous step"), ""),
                 (CheinCopy(zh: "审核结果", en: "Review result"), CheinCopy(zh: "等待上一步完成", en: "Waiting for the previous step"), "")
             ])
-            CheinButton(CheinCopy(zh: "返回首页", en: "Back to home").text(lang)) { session.open("home") }
+            CheinButton(CheinCopy(zh: "返回首页", en: "Back to home").text(lang)) {
+                let home = CheinLink.to("home")
+                session.open(home == "home" ? CheinLink.to("home-feed") : home)
+            }
                 .padding(.horizontal, CheinSpace.side)
         }
     }
@@ -684,7 +695,7 @@ struct L02MerchantIntro: View {
                     }
                     Spacer(minLength: CheinSpace.side)
                     L02Pill(title: CheinCopy(zh: "前往移交", en: "Hand over").text(lang), filled: false) {
-                        session.open("club-detail")
+                        session.open(CheinLink.to("club-detail"))
                     }
                 }
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -785,7 +796,7 @@ struct L02MerchantIntro: View {
                                 .background(draft.days[index] ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Circle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text(CheinCopy(zh: "周\(day.zh)", en: day.en).text(lang)))
+                        .accessibilityLabel(Text(CheinCopy(zh: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"][index], en: day.en).text(lang)))
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -918,8 +929,13 @@ struct L02MerchantIntro: View {
         if draft.license {
             rows.append((L02Copy.delete.text(lang), true, {
                 sheet = nil
-                draft.license = false
-                session.say(L02Copy.deleted, lang)
+                dialog = Dialog(
+                    title: CheinCopy(zh: "删除营业执照？", en: "Delete the business license?"),
+                    message: CheinCopy(zh: "删除后需重新上传。", en: "You will need to upload it again."),
+                    confirm: L02Copy.delete,
+                    next: live,
+                    effect: "drop-license"
+                )
             }))
         }
         return rows
@@ -933,10 +949,13 @@ struct L02MerchantIntro: View {
         if brandEdit != nil {
             rows.append((L02Copy.delete.text(lang), true, {
                 sheet = nil
-                if let index = brandEdit, draft.brandCount > index {
-                    draft.brandCount -= 1
-                }
-                session.say(L02Copy.deleted, lang)
+                dialog = Dialog(
+                    title: CheinCopy(zh: "删除品牌形象图？", en: "Delete this brand photo?"),
+                    message: CheinCopy(zh: "删除后可再添加。", en: "You can add another photo afterward."),
+                    confirm: L02Copy.delete,
+                    next: live,
+                    effect: "drop-brand"
+                )
             }))
         }
         return rows

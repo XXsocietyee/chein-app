@@ -40,7 +40,7 @@ struct L02Search: View {
                         categories
                     }
                     CheinButton(CheinCopy(zh: "在地图上找", en: "Find on map").text(lang), kind: .secondary) {
-                        session.open("search-map")
+                        session.open(CheinLink.to("search-map"))
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.sectionTop)
@@ -67,7 +67,7 @@ struct L02Search: View {
                     let word = query.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !word.isEmpty { session.keyword = word }
                     let next = blank(session.keyword) ? "empty" : "loading"
-                    session.open("search-results", state: next)
+                    session.open(CheinLink.to("search-results"), state: next)
                     showFilter = false
                 }
             }
@@ -195,7 +195,7 @@ struct L02Search: View {
         if session.history.count > 10 { session.history = Array(session.history.prefix(10)) }
         session.keyword = trimmed
         session.filter = L02Filter()
-        session.open("search-results", state: blank(trimmed) ? "empty" : "loading")
+        session.open(CheinLink.to("search-results"), state: blank(trimmed) ? "empty" : "loading")
     }
 
     private func blank(_ word: String) -> Bool {
@@ -368,26 +368,26 @@ struct L02SearchResults: View {
     private func resultCard(_ item: L02Result) -> some View {
         switch item.type {
         case "topic":
-            Button { session.open(item.page) } label: { topicCard(item) }
+            Button { openResult(item) } label: { topicCard(item) }
                 .buttonStyle(.plain)
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "查看主题：\(item.title.zh)", en: "View theme: \(item.title.en)").text(lang)))
         case "template":
-            Button { session.open(item.page) } label: { templateCard(item) }
+            Button { openResult(item) } label: { templateCard(item) }
                 .buttonStyle(.plain)
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "查看\(item.label.zh)：\(item.title.zh)", en: "View \(item.label.en): \(item.title.en)").text(lang)))
         case "club":
-            Button { session.open(item.page) } label: { clubCard(item) }
+            Button { openResult(item) } label: { clubCard(item) }
                 .buttonStyle(.plain)
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "查看俱乐部：\(item.title.zh)", en: "View club: \(item.title.en)").text(lang)))
         case "merchant":
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                Button { session.open(item.page) } label: { rowBody(item, openNote: CheinCopy(zh: "商家 · 营业中", en: "Merchant · Open")) }
+                Button { openResult(item) } label: { rowBody(item, openNote: CheinCopy(zh: "商家 · 营业中", en: "Merchant · Open")) }
                     .buttonStyle(.plain)
                 CheinButton(CheinCopy(zh: "到店权益", en: "In-store benefits").text(lang), kind: .secondary) {
-                    session.open("poi-detail")
+                    session.open(CheinLink.to("poi-detail"))
                 }
             }
             .padding(CheinSpace.side)
@@ -395,7 +395,7 @@ struct L02SearchResults: View {
             .padding(.horizontal, CheinSpace.side)
             .accessibilityElement(children: .contain)
         default:
-            Button { session.open(item.page) } label: { rowBody(item, openNote: item.label) }
+            Button { openResult(item) } label: { rowBody(item, openNote: item.label) }
                 .buttonStyle(.plain)
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -565,6 +565,20 @@ struct L02SearchResults: View {
         }
     }
 
+    private func openResult(_ item: L02Result) {
+        let id: String
+        switch item.type {
+        case "topic": id = CheinLink.to("topic-detail")
+        case "activity": id = CheinLink.to("activity-detail")
+        case "template": id = CheinLink.to("template-detail")
+        case "post": id = CheinLink.to("square")
+        case "club": id = CheinLink.to("club-detail")
+        case "merchant": id = CheinLink.to("poi-detail")
+        default: id = CheinLink.to(item.page)
+        }
+        session.open(id)
+    }
+
     private func loadMore() {
         extra = L02Results.more
         failedMore = false
@@ -651,11 +665,11 @@ struct L02FilterSheet: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                     HStack(spacing: CheinSpace.cardGap) {
-                        priceField(CheinCopy(zh: "最低区间", en: "Lowest range"), text: $minText) { value in
+                        priceField(CheinCopy(zh: "最低区间", en: "Lowest range"), access: CheinCopy(zh: "最低价格", en: "Minimum price"), text: $minText) { value in
                             draft.minPrice = min(value, max(0, draft.maxPrice - 10))
                             minText = "\(draft.minPrice)"
                         }
-                        priceField(CheinCopy(zh: "最高区间", en: "Highest range"), text: $maxText) { value in
+                        priceField(CheinCopy(zh: "最高区间", en: "Highest range"), access: CheinCopy(zh: "最高价格", en: "Maximum price"), text: $maxText) { value in
                             draft.maxPrice = max(value, min(500, draft.minPrice + 10))
                             maxText = "\(draft.maxPrice)"
                         }
@@ -669,6 +683,7 @@ struct L02FilterSheet: View {
                             minText = "\(draft.minPrice)"
                         }), in: 0...500, step: 10)
                         .tint(CheinColor.accent)
+                        .accessibilityLabel(Text(CheinCopy(zh: "最低价格滑块", en: "Minimum price slider").text(lang)))
                         Text(CheinCopy(zh: "最高", en: "Highest").text(lang))
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.textTertiary)
@@ -677,6 +692,7 @@ struct L02FilterSheet: View {
                             maxText = "\(draft.maxPrice)"
                         }), in: 0...500, step: 10)
                         .tint(CheinColor.accent)
+                        .accessibilityLabel(Text(CheinCopy(zh: "最高价格滑块", en: "Maximum price slider").text(lang)))
                     }
                     .accessibilityElement(children: .contain)
                     Text(CheinCopy(zh: "价格区间：¥\(draft.minPrice) - ¥\(draft.maxPrice)", en: "Price range: ¥\(draft.minPrice) - ¥\(draft.maxPrice)").text(lang))
@@ -811,13 +827,14 @@ struct L02FilterSheet: View {
         }
     }
 
-    private func priceField(_ title: CheinCopy, text: Binding<String>, commit: @escaping (Int) -> Void) -> some View {
+    private func priceField(_ title: CheinCopy, access: CheinCopy, text: Binding<String>, commit: @escaping (Int) -> Void) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             Text(title.text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .l02Wrap()
             TextField(title.text(lang), text: text)
+                .accessibilityLabel(Text(access.text(lang)))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .padding(.horizontal, CheinSpace.side)
