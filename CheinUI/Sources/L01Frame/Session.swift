@@ -42,6 +42,8 @@ enum L01Sheet: Identifiable, Equatable {
     case standby
     case server
     case invite
+    case userBg
+    case collab
 
     var id: String {
         switch self {
@@ -55,6 +57,8 @@ enum L01Sheet: Identifiable, Equatable {
         case .standby: "standby"
         case .server: "dc-server"
         case .invite: "dc-invite"
+        case .userBg: "user-bg"
+        case .collab: "collab"
         }
     }
 }
@@ -131,6 +135,10 @@ final class L01Session: ObservableObject {
     @Published var mutedDirects: Set<String> = []
     @Published var unmutedDirects: Set<String> = []
     @Published var showAllChannels = true
+    @Published var sheetFull = false
+    @Published var channelFromClub = false
+    @Published var hiddenInbox: Set<String> = []
+    @Published var readInbox: Set<String> = []
     @Published var inviteQuery = ""
     @Published var passportTile: String?
     @Published var burstPost: String?
@@ -268,7 +276,18 @@ final class L01Session: ObservableObject {
         let linked = CheinLink.to(id)
         let dest = Self.tabPage[linked] ?? linked
         statusOpen = false
+        if dest == "notifications" || dest == "im-list" {
+            channelFromClub = false
+            channelServer = "dm"
+            rootID = "channel"
+            stack = []
+            syncTab("channel")
+            dockCollapsed = false
+            menuExpanded = false
+            return
+        }
         if L01Frame.rootIDs.contains(dest) {
+            channelFromClub = dest == "channel" && rootID == "clubs"
             if ["home", "roam", "clubs", "post-feed"].contains(dest) { menuExpanded = false }
             rootID = dest
             stack = []
@@ -519,9 +538,9 @@ final class L01Session: ObservableObject {
     func shareOutcome(_ index: Int) {
         let copies = [
             CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"),
-            CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments"),
+            CheinCopy(zh: "已分享到朋友圈", en: "已 Share to Moments"),
             CheinCopy(zh: "已复制链接", en: "Link copied"),
-            CheinCopy(zh: "海报已生成，长按可保存", en: "Poster is ready. Long-press to save"),
+            CheinCopy(zh: "海报已生成，长按可保存", en: "Poster 已生成，长按可 Save"),
             CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
         ]
         toast(copies[index])
@@ -540,10 +559,18 @@ final class L01Session: ObservableObject {
 
     func postMoreMenu() -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏", en: "Saved")) },
+            L01MenuItem(title: CheinCopy(zh: "保存", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已保存", en: "Saved")) },
+            L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "链接已复制", en: "Link copied")) },
             L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少此类内容", en: "You'll see less of this")) },
             L01MenuItem(title: CheinCopy(zh: "屏蔽", en: "Block")) { [weak self] in self?.toast(CheinCopy(zh: "已屏蔽", en: "Blocked")) },
             L01MenuItem(title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { [weak self] in self?.toast(CheinCopy(zh: "已提交举报", en: "Report submitted")) }
+        ])
+    }
+
+    func threadRepostMenu() -> L01Menu {
+        L01Menu(items: [
+            L01MenuItem(title: CheinCopy(zh: "转发", en: "Repost")) { [weak self] in self?.toast(CheinCopy(zh: "已转发", en: "Reposted")) },
+            L01MenuItem(title: CheinCopy(zh: "引用", en: "Quote")) { [weak self] in self?.open("post-compose") }
         ])
     }
 
@@ -911,12 +938,12 @@ struct L01Banner: View {
 }
 
 struct L01SignedOut: View {
-    var detail: CheinCopy = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps")
+    var detail: CheinCopy = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your Tickets, clubs, and city stamps")
     @EnvironmentObject private var session: L01Session
 
     var body: some View {
         L01Empty(
-            title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
+            title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
             detail: detail,
             actionTitle: CheinCopy(zh: "登录", en: "Log in")
         ) { session.open("login") }
