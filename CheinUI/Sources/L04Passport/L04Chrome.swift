@@ -62,6 +62,7 @@ final class L04Session: ObservableObject {
     @Published var successTick = 0
     @Published var warningTick = 0
     @Published var runID = "s1"
+    @Published var placeID = "p1"
 
     func open(_ id: String, state: String = "normal") {
         path.append(L04Dest(id: CheinLink.to(id), state: state))
@@ -69,6 +70,10 @@ final class L04Session: ObservableObject {
 
     func selectRun(_ id: String) {
         runID = id
+    }
+
+    func selectPlace(_ id: String) {
+        placeID = id
     }
 
     func pop() {
@@ -523,9 +528,20 @@ struct L04Bar: View {
 struct L04FogMap: View {
     var litCount: Int = 8
     var showsRoute: Bool = false
+    var scene: L04MapScene? = nil
+    var walked: CGFloat = 1
+    var onPin: ((String) -> Void)? = nil
     @Environment(\.cheinLang) private var lang
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if let scene {
+            city(scene)
+        } else {
+            grid
+        }
+    }
+
+    private var grid: some View {
         Canvas { context, size in
             let columns = 4
             let rows = 6
@@ -550,6 +566,138 @@ struct L04FogMap: View {
         }
         .background(CheinColor.surface)
         .accessibilityLabel(Text(L04Copy.litAreas.text(lang)))
+    }
+
+    private func city(_ scene: L04MapScene) -> some View {
+        let box = box(scene)
+        let meet = meet(scene)
+        let keys = routeKeys(scene)
+        let lit = L04City.lit[litKey(scene)] ?? []
+        return GeometryReader { geo in
+            let size = geo.size
+            ZStack {
+                Canvas { context, canvasSize in
+                    river(&context, box: box, size: canvasSize, meet: meet)
+                    for index in 0..<L04Copy.mapDistricts.count {
+                        let path = polygon(L04City.district(index), box: box, size: canvasSize, meet: meet)
+                        let fill = lit.contains(index) ? CheinColor.warning.opacity(0.2) : CheinColor.secondaryFill
+                        context.fill(path, with: .color(fill))
+                    }
+                    for (offset, key) in keys.enumerated() {
+                        let full = L04City.route(key)
+                        stroke(&context, full, box: box, size: canvasSize, meet: meet, color: CheinColor.textPrimary.opacity(0.35), width: CheinRadius.xs / 2)
+                        let fraction: CGFloat = keys.count == 1 ? walked : 1
+                        let tone = offset == 0 ? CheinColor.warning : CheinColor.warning.opacity(0.6)
+                        stroke(&context, L04City.walked(full, fraction: fraction), box: box, size: canvasSize, meet: meet, color: tone, width: CheinRadius.xs / 2)
+                    }
+                }
+                if showsLabels(scene) {
+                    ForEach(Array(L04Copy.mapDistricts.enumerated()), id: \.offset) { index, name in
+                        Text(name.text(lang))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(lit.contains(index) ? CheinColor.warning : CheinColor.textTertiary)
+                            .position(L04City.project(L04City.center(index), box: box, size: size, meet: meet))
+                    }
+                }
+                if showsPins(scene) {
+                    ForEach(L04Data.places) { place in
+                        L04Hit(haptic: .light) { onPin?(place.id) } label: {
+                            ZStack {
+                                Circle().fill(place.tint).frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                                Circle().stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs / 4).frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                                Circle().fill(CheinColor.textPrimary).frame(width: CheinRadius.xs, height: CheinRadius.xs)
+                            }
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        }
+                        .position(L04City.project(place.at, box: box, size: size, meet: meet))
+                        .accessibilityLabel(Text(place.name.text(lang)))
+                    }
+                }
+            }
+        }
+        .background(CheinColor.surface)
+        .accessibilityLabel(Text(L04Copy.cityMap.text(lang)))
+    }
+
+    private func box(_ scene: L04MapScene) -> CGRect {
+        switch scene {
+        case .overview: L04City.historyBox
+        case .card: L04City.cardBox
+        case .record: L04City.recordBox
+        case .share: L04City.shareBox
+        }
+    }
+
+    private func meet(_ scene: L04MapScene) -> Bool {
+        if case .record = scene { return true }
+        return false
+    }
+
+    private func routeKeys(_ scene: L04MapScene) -> [String] {
+        switch scene {
+        case .overview: ["live", "c"]
+        case .card(let key), .record(let key): [key]
+        case .share: ["live"]
+        }
+    }
+
+    private func litKey(_ scene: L04MapScene) -> String {
+        switch scene {
+        case .overview: "overview"
+        case .card(let key), .record(let key): key
+        case .share: "live"
+        }
+    }
+
+    private func showsLabels(_ scene: L04MapScene) -> Bool {
+        if case .record = scene { return true }
+        return false
+    }
+
+    private func showsPins(_ scene: L04MapScene) -> Bool {
+        if case .record = scene { return true }
+        return false
+    }
+
+    private func polygon(_ points: [CGPoint], box: CGRect, size: CGSize, meet: Bool) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: L04City.project(first, box: box, size: size, meet: meet))
+        for point in points.dropFirst() {
+            path.addLine(to: L04City.project(point, box: box, size: size, meet: meet))
+        }
+        path.closeSubpath()
+        return path
+    }
+
+    private func stroke(_ context: inout GraphicsContext, _ points: [CGPoint], box: CGRect, size: CGSize, meet: Bool, color: Color, width: CGFloat) {
+        guard let first = points.first else { return }
+        var path = Path()
+        path.move(to: L04City.project(first, box: box, size: size, meet: meet))
+        for point in points.dropFirst() {
+            path.addLine(to: L04City.project(point, box: box, size: size, meet: meet))
+        }
+        context.stroke(path, with: .color(color), lineWidth: width)
+    }
+
+    private func river(_ context: inout GraphicsContext, box: CGRect, size: CGSize, meet: Bool) {
+        let start = CGPoint(x: -10, y: 318)
+        let first = curve(start, CGPoint(x: 80, y: 300), CGPoint(x: 140, y: 360), CGPoint(x: 210, y: 352))
+        let second = curve(CGPoint(x: 210, y: 352), CGPoint(x: 280, y: 344), CGPoint(x: 330, y: 300), CGPoint(x: 410, y: 330))
+        var points = first
+        points.append(contentsOf: second.dropFirst())
+        stroke(&context, points, box: box, size: size, meet: meet, color: CheinColor.accent.opacity(0.45), width: CheinSpace.titleToContent)
+    }
+
+    private func curve(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ d: CGPoint) -> [CGPoint] {
+        (0...8).map { step in
+            let t = CGFloat(step) / 8
+            let u = 1 - t
+            return CGPoint(
+                x: u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x,
+                y: u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y
+            )
+        }
     }
 }
 

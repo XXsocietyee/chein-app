@@ -145,7 +145,7 @@ struct HistoryPage: View {
     private var map: some View {
         L04Hit(haptic: .light) { session.open(CheinLink.to("roam-map")) } label: {
             ZStack(alignment: .bottomLeading) {
-                L04FogMap(litCount: 10, showsRoute: true)
+                L04FogMap(scene: .overview)
                 L04Legend()
                     .padding(CheinSpace.side)
             }
@@ -155,7 +155,7 @@ struct HistoryPage: View {
             .contentShape(Rectangle())
         }
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel(Text(L04Copy.litAreas.text(lang)))
+        .accessibilityLabel(Text(L04Copy.cityMap.text(lang)))
     }
 
     private var cards: some View {
@@ -178,7 +178,7 @@ struct HistoryPage: View {
             session.open(CheinLink.to("roam-record"), state: "normal")
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                L04FogMap(litCount: 6, showsRoute: true)
+                L04FogMap(scene: .card(run.route))
                     .frame(height: L04Metric.cardMap)
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {

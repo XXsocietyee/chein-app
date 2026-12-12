@@ -78,9 +78,16 @@ enum L04Copy {
     static let two = c("二", "Two")
     static let three = c("三", "Three")
 
-    static func journeysDone(_ n: Int) -> CheinCopy { c("\(n) 次已完成旅程", "\(n) journeys completed") }
-    static func deviceStamps(_ n: Int) -> CheinCopy { c("\(n) 张本机邮票", "\(n) stamps on this device") }
-    static func routeCount(_ n: Int) -> CheinCopy { c("\(n) 条路线", "\(n) routes") }
+    static let journeys4 = c("4 次已完成旅程", "4 journeys completed")
+    static let stamps7 = c("7 张本机邮票", "7 stamps on this device")
+    static let stampsUnread = c("本机邮票暂不可读", "Stamps on this device can't be read right now")
+    static let routes6 = c("6 条路线", "6 routes")
+    static func journeysDone(_ n: Int) -> CheinCopy { n == 4 ? journeys4 : c("\(n) 次已完成旅程", "\(n) journeys completed") }
+    static func deviceStamps(_ n: Int?) -> CheinCopy {
+        guard let n else { return stampsUnread }
+        return n == 7 ? stamps7 : c("\(n) 张本机邮票", "\(n) stamps on this device")
+    }
+    static func routeCount(_ n: Int) -> CheinCopy { n == 6 ? routes6 : c("\(n) 条路线", "\(n) routes") }
 
     static let readingHistory = c("正在读取漫游记录…", "Loading Roam records…")
     static let historyFailed = c("漫游记录加载失败", "Couldn’t load Roam history")
@@ -157,19 +164,76 @@ enum L04Copy {
     static let fucheng = c("芙城公园 · 老门柱", "Fucheng Park · Old gatepost")
 
     static func following(_ percent: Int) -> CheinCopy {
-        c("正在沿足迹前进 · \(percent)%", "Following footprints · \(percent)%")
+        switch percent {
+        case 5: c("正在沿足迹前进 · 5%", "Following footprints · 5%")
+        case 10: c("正在沿足迹前进 · 10%", "Following footprints · 10%")
+        case 15: c("正在沿足迹前进 · 15%", "Following footprints · 15%")
+        case 20: c("正在沿足迹前进 · 20%", "Following footprints · 20%")
+        case 25: c("正在沿足迹前进 · 25%", "Following footprints · 25%")
+        case 30: c("正在沿足迹前进 · 30%", "Following footprints · 30%")
+        case 35: c("正在沿足迹前进 · 35%", "Following footprints · 35%")
+        case 40: c("正在沿足迹前进 · 40%", "Following footprints · 40%")
+        case 45: c("正在沿足迹前进 · 45%", "Following footprints · 45%")
+        case 50: c("正在沿足迹前进 · 50%", "Following footprints · 50%")
+        case 55: c("正在沿足迹前进 · 55%", "Following footprints · 55%")
+        case 60: c("正在沿足迹前进 · 60%", "Following footprints · 60%")
+        case 65: c("正在沿足迹前进 · 65%", "Following footprints · 65%")
+        case 70: c("正在沿足迹前进 · 70%", "Following footprints · 70%")
+        case 75: c("正在沿足迹前进 · 75%", "Following footprints · 75%")
+        case 80: c("正在沿足迹前进 · 80%", "Following footprints · 80%")
+        case 85: c("正在沿足迹前进 · 85%", "Following footprints · 85%")
+        case 90: c("正在沿足迹前进 · 90%", "Following footprints · 90%")
+        case 95: c("正在沿足迹前进 · 95%", "Following footprints · 95%")
+        default: c("正在沿足迹前进 · \(percent)%", "Following footprints · \(percent)%")
+        }
     }
-    static func stamps(_ n: Int) -> CheinCopy { c("\(n) 枚邮票", "\(n) stamps") }
+    static let stamps2 = c("2 枚邮票", "2 stamps")
+    static let stamps1 = c("1 枚邮票", "1 stamp")
+    static func stamps(_ n: Int) -> CheinCopy {
+        switch n {
+        case 1: stamps1
+        case 2: stamps2
+        default: c("\(n) 枚邮票", n == 1 ? "1 stamp" : "\(n) stamps")
+        }
+    }
+    static let places6 = c("6 处", "6 places")
+    static let places5 = c("5 处", "5 places")
+    static let places3 = c("3 处", "3 places")
+    static let places7 = c("7 处", "7 places")
     static func places(_ n: Int) -> CheinCopy {
-        c("\(n) 处", n == 1 ? "1 place" : "\(n) places")
+        switch n {
+        case 3: places3
+        case 5: places5
+        case 6: places6
+        case 7: places7
+        default: c("\(n) 处", n == 1 ? "1 place" : "\(n) places")
+        }
     }
     static func shopsCount(_ n: Int) -> CheinCopy { c("\(n)", "\(n)") }
-    /// 家 as a shop counter. The dictionary maps 家 to "Home", which is the wrong sense here.
+    /// 家 is a shop counter. The dictionary maps the lone character 家 to "Home".
+    static let shops1 = c("1 家", "1 shop")
+    static let shops2 = c("2 家", "2 shops")
+    static let shops3 = c("3 家", "3 shops")
+    static let shops4 = c("4 家", "4 shops")
     static func shopVisits(_ n: Int) -> CheinCopy {
-        c("\(n) 家", n == 1 ? "1 shop" : "\(n) shops")
+        switch n {
+        case 1: shops1
+        case 2: shops2
+        case 3: shops3
+        case 4: shops4
+        default: c("\(n) 家", n == 1 ? "1 shop" : "\(n) shops")
+        }
     }
+    static let toRiverside = c("导航到河畔咖啡", "Navigate to Riverside Coffee")
+    static let toRockbund = c("导航到外滩源", "Navigate to Rockbund")
+    static let toOldGate = c("导航到老门柱", "Navigate to Old gatepost")
     static func navigateTo(_ name: CheinCopy) -> CheinCopy {
-        c("导航到\(name.zh)", "Navigate to \(name.en)")
+        switch name.zh {
+        case riverside.zh: toRiverside
+        case rockbund.zh: toRockbund
+        case oldGate.zh: toOldGate
+        default: c("导航到\(name.zh)", "Navigate to \(name.en)")
+        }
     }
 
     static let showMerchant = c("出示给商家扫码领券", "Show to the merchant to scan for a coupon")
@@ -342,4 +406,32 @@ enum L04Copy {
     static let monthDec = c("2026年12月", "December 2026")
     static let monthNov = c("2026年11月", "November 2026")
     static let monthOct = c("2026年10月", "October 2026")
+    static let cityMap = c("城市地图", "City map")
+    /// District names drawn on the record map. English is the dictionary pair.
+    static let mapDistricts: [CheinCopy] = [
+        c("苏州河", "Suzhou Creek"),
+        c("北外滩", "North Bund"),
+        c("提篮桥", "Tilanqiao"),
+        c("虹口港", "Hongkou Port"),
+        c("静安寺", "Jing'an Temple"),
+        c("南京西路", "West Nanjing Road"),
+        c("人民广场", "People's Square"),
+        c("外滩", "The Bund"),
+        c("愚园路", "Yuyuan Road"),
+        c("江宁路", "Jiangning Road"),
+        c("南京东路", "East Nanjing Road"),
+        c("陆家嘴", "Lujiazui"),
+        c("武康路", "Wukang Rd"),
+        c("淮海中路", "Huaihai Middle Road"),
+        c("新天地", "Xintiandi"),
+        c("豫园", "Yu Garden"),
+        c("安福路", "Anfu Road"),
+        c("思南路", "Sinan Road"),
+        c("田子坊", "Tianzifang"),
+        c("十六铺", "Shiliupu"),
+        c("衡山路", "Hengshan Road"),
+        c("徐家汇", "Xujiahui"),
+        c("打浦桥", "Dapuqiao"),
+        c("董家渡", "Dongjiadu")
+    ]
 }

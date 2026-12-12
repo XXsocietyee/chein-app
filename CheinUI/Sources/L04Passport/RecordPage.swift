@@ -152,11 +152,10 @@ struct RecordPage: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            L04FogMap(litCount: 8, showsRoute: true)
-                .frame(height: L04Metric.replay)
-                .overlay(alignment: .bottomLeading) { pin(L04Data.places[0]).padding(CheinSpace.side) }
-                .overlay(alignment: .center) { pin(L04Data.places[1]) }
-                .overlay(alignment: .topTrailing) { pin(L04Data.places[2]).padding(CheinSpace.side) }
+            L04FogMap(scene: .record(run.route), walked: CGFloat(progress) / 100) { id in
+                pinID = id
+            }
+            .frame(height: L04Metric.replay)
             track
             Text(progressLabel.text(lang))
                 .font(.chein(.caption))
@@ -167,24 +166,6 @@ struct RecordPage: View {
         .padding(.vertical, CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
-    }
-
-    private func pin(_ place: L04Place) -> some View {
-        L04Hit(haptic: .light) { pinID = place.id } label: {
-            ZStack {
-                Circle()
-                    .fill(place.tint)
-                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                Circle()
-                    .stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs / 4)
-                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                Circle()
-                    .fill(CheinColor.textPrimary)
-                    .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-            }
-            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-        }
-        .accessibilityLabel(Text(place.name.text(lang)))
     }
 
     private var track: some View {
@@ -238,7 +219,9 @@ struct RecordPage: View {
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
         .overlay(alignment: .bottom) {
-            Divider()
+            Rectangle()
+                .fill(CheinColor.textPrimary.opacity(0.10))
+                .frame(height: CheinRadius.xs / 16)
         }
     }
 
@@ -265,7 +248,10 @@ struct RecordPage: View {
     }
 
     private func placeRow(_ place: L04Place) -> some View {
-        L04Hit(haptic: .light) { session.open(CheinLink.to("poi-detail")) } label: {
+        L04Hit(haptic: .light) {
+            session.selectPlace(place.id)
+            session.open(CheinLink.to("poi-detail"))
+        } label: {
             HStack(spacing: CheinSpace.side) {
                 L04Mark(symbol: "mappin")
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -335,7 +321,7 @@ struct RecordPage: View {
                     .l04Wrap(.center)
                     .frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    L04FogMap(litCount: 8, showsRoute: true)
+                    L04FogMap(scene: .share)
                         .frame(height: L04Metric.cardMap)
                         .clipShape(CheinRadius.continuous(CheinRadius.m))
                     Text(L04Copy.miniLoop.text(lang))
@@ -429,6 +415,7 @@ struct RecordPage: View {
             }
             HStack(alignment: .top, spacing: CheinSpace.side) {
                 CheinButton(L04Copy.stronghold.text(lang), kind: .secondary) {
+                    if let pinID { session.selectPlace(pinID) }
                     pinID = nil
                     session.open(CheinLink.to("poi-detail"))
                 }
