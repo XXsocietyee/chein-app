@@ -37,7 +37,7 @@ struct MonthlyPage: View {
                     L04Banner(text: L04Copy.readFailed, actionTitle: L04Copy.retry) { mode = "normal" }
                 }
                 if mode == "signed-out" {
-                    L04Banner(text: L04Copy.loginToUse, actionTitle: L04Copy.login) { session.open("login") }
+                    L04Banner(text: L04Copy.loginToUse, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
                 }
                 if mode == "loading" {
                     Text(L04Copy.readingMonth.text(lang))
@@ -92,11 +92,8 @@ struct MonthlyPage: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             Text("\(counts[0])")
-                .font(.system(size: 88, weight: .black).italic())
-                .tracking(-2)
+                .font(L04Font(.largeTitle, weight: .heavy, italic: true))
                 .foregroundStyle(CheinColor.textPrimary)
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
             Text(L04Copy.routesDone.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -112,7 +109,7 @@ struct MonthlyPage: View {
     private func sideStat(_ value: Int, _ label: CheinCopy) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             Text("\(value)")
-                .font(.system(size: 26, weight: .heavy).italic())
+                .font(L04Font(.title1, weight: .heavy, italic: true))
                 .foregroundStyle(CheinColor.textPrimary)
             Text(label.text(lang))
                 .font(.chein(.caption))
@@ -220,7 +217,7 @@ struct MonthlyPage: View {
     }
 
     private func recordRow(_ title: String, _ subtitle: String) -> some View {
-        L04Hit(haptic: .selection) { session.open("roam-record") } label: {
+        L04Hit(haptic: .selection) { session.open(CheinLink.to("roam-record")) } label: {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Text(title)
                     .font(.chein(.body))
@@ -280,7 +277,7 @@ struct GoalsPage: View {
                     L04Banner(text: L04Copy.goalUnread, actionTitle: L04Copy.retry) { mode = "normal" }
                 }
                 if mode == "signed-out" {
-                    L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open("login") }
+                    L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
                 }
                 if mode == "pending" {
                     L04SpinButton(title: L04Copy.retryOriginal) {
@@ -338,7 +335,7 @@ struct GoalsPage: View {
                 .l04Wrap()
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                 Text("\(goal.progress)")
-                    .font(.system(size: 56, weight: .black).italic())
+                    .font(L04Font(.largeTitle, weight: .heavy, italic: true))
                 Text("/ \(goal.target)")
                     .font(.chein(.title3))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -384,11 +381,9 @@ struct GoalsPage: View {
             HStack(spacing: CheinSpace.sectionTop - CheinRadius.xs / 4) {
                 step(L04Copy.decrease, -1)
                 Text("\(target)")
-                    .font(.system(size: 64, weight: .black).italic())
+                    .font(L04Font(.largeTitle, weight: .heavy, italic: true))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
                 step(L04Copy.increase, 1)
             }
             .frame(maxWidth: .infinity)
@@ -455,7 +450,7 @@ struct GoalsPage: View {
     private func step(_ label: CheinCopy, _ delta: Int) -> some View {
         L04Hit(haptic: .selection) { target = min(99, max(1, target + delta)) } label: {
             Text(delta < 0 ? "−" : "+")
-                .font(.system(size: 28, weight: .regular))
+                .font(.chein(.title1))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                 .background(CheinColor.secondaryFill, in: Circle())
@@ -580,10 +575,8 @@ struct AnniversaryPage: View {
                 L04Header(title: L04Copy.anniversary)
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     Text(heading)
-                        .font(.system(size: 64, weight: .black).italic())
+                        .font(L04Font(.largeTitle, weight: .heavy, italic: true))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
                     Spacer(minLength: CheinSpace.side)
                     L04Hit(haptic: .selection) { picking = true } label: {
                         Text(L04Copy.pickDay.text(lang))
@@ -600,7 +593,7 @@ struct AnniversaryPage: View {
                     L04Banner(text: L04Copy.memoryUnread, actionTitle: L04Copy.retry) { mode = "normal" }
                 }
                 if mode == "signed-out" {
-                    L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open("login") }
+                    L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
                 }
                 if mode == "loading" {
                     CheinRadius.continuous(CheinRadius.m)
@@ -661,7 +654,7 @@ struct AnniversaryPage: View {
                     endPoint: .bottomTrailing
                 )
                 Text(L04Copy.yearsAgo(years).text(lang))
-                    .font(.system(size: 30, weight: .black).italic())
+                    .font(L04Font(.title1, weight: .heavy, italic: true))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap()
                     .padding(CheinSpace.side)
@@ -678,7 +671,7 @@ struct AnniversaryPage: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
                 .padding(.horizontal, CheinSpace.side)
-            L04Hit(haptic: .selection) { session.open("official-route") } label: {
+            L04Hit(haptic: .selection) { session.open(CheinLink.to("official-route")) } label: {
                 Text(L04Copy.viewRoute.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -729,7 +722,7 @@ struct ExportPage: View {
                     L04Banner(text: L04Copy.exportNotReady, actionTitle: L04Copy.retry) { mode = "normal" }
                 }
                 if mode == "signed-out" {
-                    L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open("login") }
+                    L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
                 }
                 if choosing {
                     chips
@@ -790,10 +783,8 @@ struct ExportPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(percent)%")
-                    .font(.system(size: 44, weight: .black).italic())
+                    .font(L04Font(.largeTitle, weight: .heavy, italic: true))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
                 Spacer()
                 Text(L04Copy.readCount(read, total).text(lang))
                     .font(.chein(.subhead))
@@ -901,7 +892,7 @@ struct L04DateSheet: View {
             HStack(spacing: CheinSpace.side) {
                 L04Hit(haptic: .light) { dismiss() } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .background(.ultraThinMaterial, in: Circle())
@@ -997,7 +988,7 @@ private struct L04Wheel: View {
                     Color.clear.frame(height: pad)
                     ForEach(values, id: \.self) { value in
                         Text(label(value))
-                            .font(.system(size: 20))
+                            .font(.chein(.title3))
                             .foregroundStyle(CheinColor.textPrimary)
                             .l04Wrap(.center)
                             .frame(maxWidth: .infinity)

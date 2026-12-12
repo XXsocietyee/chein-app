@@ -181,7 +181,7 @@ struct CityStampPage: View {
     private var glassClose: some View {
         L04Hit(haptic: .light) { session.pop() } label: {
             Image(systemName: "xmark")
-                .font(.system(size: 15, weight: .bold))
+                .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(.ultraThinMaterial, in: Circle())
@@ -197,7 +197,7 @@ struct CityStampPage: View {
                 .rotationEffect(.degrees(mode == "sending" ? 0 : Double(drag.width / CheinSpace.sectionTop)))
                 .scaleEffect(mode == "sending" ? 0.3 : (drag == .zero ? 1 : 0.88))
                 .opacity(mode == "sending" ? 0 : 1)
-                .animation(.easeIn(duration: 0.4), value: mode)
+                .animation(CheinMotion.push, value: mode)
                 .animation(CheinMotion.press, value: drag)
             Spacer(minLength: CheinSpace.side)
             mailbox
@@ -245,7 +245,7 @@ struct CityStampPage: View {
         HStack(spacing: CheinSpace.side) {
             L04Hit(haptic: .selection) { session.pop() } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .background(.ultraThinMaterial, in: Circle())
@@ -281,7 +281,7 @@ struct CityStampPage: View {
                         .foregroundStyle(mute)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                L04Hit(haptic: .light) { mode = "cam" } label: {
+                L04Hit(haptic: .light) { session.open(CheinLink.to("city-stamp"), state: "cam") } label: {
                     placePhoto
                         .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinSpace.titleToContent + CheinRadius.s)
                         .clipShape(CheinRadius.continuous(CheinRadius.xs / 2))
@@ -290,8 +290,8 @@ struct CityStampPage: View {
                 .accessibilityLabel(Text(L04Copy.retake.text(lang)))
             }
             TextField(L04Copy.sampleHint.text(lang), text: $note, axis: .vertical)
-                .lineLimit(2...4)
                 .font(.chein(.body, weight: .semibold))
+                .frame(minHeight: CheinSpace.fieldHeight)
                 .foregroundStyle(ink)
                 .tint(ink)
                 .onChange(of: note) { _, next in
@@ -413,7 +413,7 @@ struct CityStampPage: View {
             guard paperOut == false else { return }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(150))
-                withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 1.6)) { paperOut = true }
+                withAnimation(CheinMotion.sheet) { paperOut = true }
                 try? await Task.sleep(for: .milliseconds(1550))
                 scratchReady = true
             }
@@ -460,7 +460,7 @@ struct CityStampPage: View {
                         .font(.chein(.caption))
                         .foregroundStyle(mute)
                     Text(L04Copy.slipNumber.text(lang))
-                        .font(.system(.title3, design: .monospaced).weight(.heavy))
+                        .font(.chein(.title3, weight: .heavy))
                         .foregroundStyle(ink)
                         .l04Wrap(.trailing)
                 }
@@ -511,7 +511,7 @@ struct CityStampPage: View {
 
     private var placePhoto: some View {
         LinearGradient(
-            colors: [CheinColor.warning.opacity(0.9), Color(red: 0.35, green: 0.27, blue: 0.2), CheinColor.ground],
+            colors: [CheinColor.warning.opacity(0.9), CheinColor.surface, CheinColor.ground],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -667,7 +667,7 @@ private struct ScratchCard: View {
                         width: cellW + 1,
                         height: cellH + 1
                     )
-                    context.fill(Path(rect), with: .color(Color(white: 0.73)))
+                    context.fill(Path(rect), with: .color(CheinColor.primaryText.opacity(0.27)))
                 }
             }
             .overlay {

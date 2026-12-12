@@ -75,7 +75,7 @@ struct CityCodePage: View {
         switch mode {
         case "signed-out":
             gate(symbol: "person", title: L04Copy.loginToView, detail: L04Copy.loginCode, action: L04Copy.login) {
-                session.open("login")
+                session.open(CheinLink.to("login"))
             }
         case "missing-param":
             gate(symbol: "qrcode", title: L04Copy.codeWontOpen, detail: nil, action: L04Copy.back) {
@@ -134,13 +134,13 @@ struct CityCodePage: View {
                     .l04Wrap(.center)
                     .padding(.top, CheinHit.minimum)
                 qr
-                Text(mode == "loading" ? L04Copy.issuing.text(lang) : L04Copy.refreshIn(seconds).text(lang))
+                Text(mode == "loading" ? L04Copy.issuing.text(lang) : (seconds == 30 ? L04Copy.c("30s 后自动刷新", "30s until refresh") : L04Copy.refreshIn(seconds)).text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(cardInk.opacity(0.45))
                     .l04Wrap(.center)
                 if mode != "loading" {
                     Text(L04QR.digits(seed: seed))
-                        .font(.system(.caption, design: .monospaced).weight(.semibold))
+                        .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(cardInk.opacity(0.55))
                         .l04Wrap(.center)
                 }
