@@ -15,13 +15,13 @@ struct L14PointsHistory: View {
             case "signed-out":
                 L14StateBox(
                     system: "person",
-                    title: session.t(L14Copy.signInPoints),
-                    detail: session.t(L14Copy.syncPoints),
-                    primaryTitle: session.t(L14Copy.signIn),
-                    primaryAction: { session.go("login") }
+                    title: session.t(L14FundsCopy.signInPoints),
+                    detail: session.t(L14FundsCopy.syncPoints),
+                    primaryTitle: session.t(L14FundsCopy.signIn),
+                    primaryAction: { session.go(CheinLink.to("login")) }
                 )
             case "loading":
-                L14Skeleton()
+                L14FundsListSkeleton(label: session.t(L14Copy.loadingMore))
             case "error":
                 L14StateBox(
                     system: "exclamationmark.triangle",
@@ -32,12 +32,14 @@ struct L14PointsHistory: View {
                 )
             case "empty":
                 L14StateBox(
-                    system: "seal",
+                    system: "yensign.circle",
                     title: session.t(L14Copy.noPoints),
                     detail: session.t(L14Copy.noPointsDetail),
                     primaryTitle: session.t(L14Copy.earnPoints),
-                    primaryAction: { session.go("growth") }
+                    primaryAction: { session.go(CheinLink.to("growth")) }
                 )
+            case "normal":
+                ledger
             default:
                 ledger
             }
@@ -54,13 +56,16 @@ struct L14PointsHistory: View {
                 selected: session.pointFilter
             ) { session.pointFilter = $0 }
             if groups.isEmpty {
-                L14StateBox(system: "seal", title: filterEmptyTitle, detail: nil)
+                L14StateBox(system: "yensign.circle", title: filterEmptyTitle, detail: nil)
                     .padding(.top, CheinSpace.side)
             } else {
                 ForEach(groups) { group in
                     L14SectionTitle(text: session.t(group.month))
-                    L14Group {
-                        ForEach(group.rows) { row in
+                    L14FundsRows {
+                        ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
+                            if index > 0 {
+                                Divider().padding(.leading, CheinSpace.side)
+                            }
                             L14FundsRow(
                                 title: session.t(row.reason),
                                 subtitle: session.t(row.time),
@@ -104,10 +109,10 @@ struct L14WithdrawHistory: View {
             case "signed-out":
                 L14StateBox(
                     system: "person",
-                    title: session.t(L14Copy.signInWithdrawals),
-                    detail: session.t(L14Copy.syncWithdrawals),
-                    primaryTitle: session.t(L14Copy.signIn),
-                    primaryAction: { session.go("login") }
+                    title: session.t(L14FundsCopy.signInWithdrawals),
+                    detail: session.t(L14FundsCopy.syncWithdrawals),
+                    primaryTitle: session.t(L14FundsCopy.signIn),
+                    primaryAction: { session.go(CheinLink.to("login")) }
                 )
             case "no-permission":
                 L14StateBox(
@@ -118,7 +123,7 @@ struct L14WithdrawHistory: View {
                     primaryAction: { session.setState("normal") }
                 )
             case "loading":
-                L14Skeleton()
+                L14FundsListSkeleton(label: session.t(L14Copy.loadingMore))
             case "error":
                 L14StateBox(
                     system: "exclamationmark.triangle",
@@ -129,12 +134,14 @@ struct L14WithdrawHistory: View {
                 )
             case "empty":
                 L14StateBox(
-                    system: "wallet.pass",
+                    system: "wallet",
                     title: session.t(L14Copy.noWithdrawals),
                     detail: session.t(L14Copy.noWithdrawalsDetail),
                     primaryTitle: session.t(L14Copy.goWithdraw),
-                    primaryAction: { session.go("withdraw-apply") }
+                    primaryAction: { session.go(CheinLink.to("withdraw-apply")) }
                 )
+            case "normal", "more-error":
+                history(state)
             default:
                 history(state)
             }
@@ -145,8 +152,11 @@ struct L14WithdrawHistory: View {
 
     private func history(_ state: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            L14Group {
-                ForEach(session.withdrawals()) { item in
+            L14FundsRows {
+                ForEach(Array(session.withdrawals().enumerated()), id: \.element.id) { index, item in
+                    if index > 0 {
+                        Divider().padding(.leading, CheinSpace.side)
+                    }
                     let status = session.withdrawStatus(item.status)
                     L14FundsRow(
                         title: session.t(L14Copy.toBank),
@@ -168,7 +178,7 @@ struct L14WithdrawHistory: View {
                     actionTitle: session.t(L14Copy.retry),
                     tone: .err
                 ) { session.setState("normal") }
-                .padding(.top, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
             } else if session.showOlderWithdrawals {
                 L14EndNote(text: session.t(L14Copy.endOfList))
             } else {
@@ -203,8 +213,8 @@ struct L14WithdrawApply: View {
                     system: "person",
                     title: session.t(L14Copy.signInEarnings),
                     detail: session.t(L14Copy.signInEarningsDetail),
-                    primaryTitle: session.t(L14Copy.signIn),
-                    primaryAction: { session.go("login") }
+                    primaryTitle: session.t(L14FundsCopy.signIn),
+                    primaryAction: { session.go(CheinLink.to("login")) }
                 )
             case "loading":
                 loading
@@ -222,6 +232,8 @@ struct L14WithdrawApply: View {
                     title: session.t(L14Copy.noEarnings),
                     detail: session.t(L14Copy.noEarningsDetail)
                 )
+            case "normal", "cs":
+                balance
             default:
                 balance
             }
@@ -243,15 +255,17 @@ struct L14WithdrawApply: View {
     }
 
     private var loading: some View {
-        VStack(spacing: CheinSpace.cardGap) {
+        VStack(spacing: CheinRadius.s) {
             CheinRadius.continuous(CheinRadius.card)
                 .fill(CheinColor.surface)
-                .frame(height: CheinSpace.rowHeight * 2)
-            CheinRadius.continuous(CheinRadius.card)
+                .frame(height: CheinSpace.rowHeight * 2 + CheinRadius.xs)
+            CheinRadius.continuous(CheinRadius.s)
                 .fill(CheinColor.surface)
-                .frame(height: CheinSpace.sectionTop * 5)
+                .frame(height: CheinSpace.sectionTop * 4 + CheinSpace.side * 2 + CheinRadius.xs)
         }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(session.t(L14Copy.loadingMore)))
     }
 
@@ -277,11 +291,12 @@ struct L14WithdrawApply: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text(session.t(L14FundsCopy.earningsBalance)))
 
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 Image(systemName: "info.circle")
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .symbolRenderingMode(.monochrome)
                     .foregroundStyle(CheinColor.textSecondary)
                     .accessibilityHidden(true)
@@ -304,16 +319,16 @@ struct L14WithdrawApply: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinRadius.s)
 
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                step("1", session.t(L14Copy.stepOpen), session.t(L14Copy.stepOpenDetail))
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                step("1", session.t(L14Copy.stepOpen), session.t(L14FundsCopy.stepOpenDetail))
                 step("2", session.t(L14Copy.stepAmount), session.t(L14Copy.stepAmountDetail))
-                step("3", session.t(L14Copy.stepOffline), session.t(L14Copy.stepOfflineDetail))
+                step("3", session.t(L14Copy.stepOffline), session.t(L14FundsCopy.stepOfflineDetail))
             }
             .padding(.horizontal, CheinSpace.side)
 
             L14Group {
                 L14LinkRow(system: "clock", title: session.t(L14Copy.withdrawHistory)) {
-                    session.go("withdraw-history")
+                    session.go(CheinLink.to("withdraw-history"))
                 }
                 L14LinkRow(system: "info.circle", title: session.t(L14Copy.stageGuide)) {
                     session.present(.stages)
@@ -324,14 +339,13 @@ struct L14WithdrawApply: View {
     }
 
     private var offlineNote: Text {
-        let full = session.t(L14Copy.offlineNote)
-        let mark = session.lang == .en ? "platform support" : "平台客服"
         let base = Font.chein(.footnote)
-        guard let range = full.range(of: mark) else { return Text(full).font(base) }
-        let before = String(full[..<range.lowerBound])
-        let mid = String(full[range])
-        let after = String(full[range.upperBound...])
-        return Text(before).font(base) + Text(mid).font(base).bold() + Text(after).font(base)
+        let by = session.t(L14FundsCopy.noteBy)
+        let who = session.t(L14FundsCopy.noteWho)
+        let rest = session.t(L14FundsCopy.noteRest)
+        let lead = session.lang == .en ? by + " " : by
+        let tail = session.lang == .en ? " " + rest : rest
+        return Text(lead).font(base) + Text(who).font(base).bold() + Text(tail).font(base)
     }
 
     private func stat(_ title: String, _ value: String) -> some View {
@@ -341,7 +355,7 @@ struct L14WithdrawApply: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .l14Wrap()
             Text(value)
-                .font(.chein(.subhead, weight: .semibold))
+                .font(.chein(.subhead, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .monospacedDigit()
                 .l14Wrap()
@@ -355,15 +369,14 @@ struct L14WithdrawApply: View {
                 .font(.chein(.footnote, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinRadius.l, height: CheinRadius.l)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .accessibilityHidden(true)
+                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Text(title)
-                    .font(.chein(.body, weight: .medium))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l14Wrap()
                 Text(detail)
-                    .font(.chein(.footnote))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
                     .l14Wrap()
             }
@@ -384,14 +397,14 @@ private struct L14FundsRow: View {
 
     var body: some View {
         L14FundsButton(action: action) {
-            HStack(alignment: .top, spacing: CheinRadius.s) {
+            HStack(alignment: .center, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(title)
-                        .font(.chein(.body, weight: .medium))
+                        .font(.chein(.subhead, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l14Wrap()
                     Text(subtitle)
-                        .font(.chein(.footnote))
+                        .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                         .l14Wrap()
                 }
@@ -403,15 +416,15 @@ private struct L14FundsRow: View {
                         .monospacedDigit()
                         .l14Wrap(.trailing)
                     Text(meta)
-                        .font(.chein(.footnote))
+                        .font(.chein(.caption))
                         .foregroundStyle(metaColor)
                         .l14Wrap(.trailing)
                 }
-                .frame(width: CheinSpace.rowHeight * 2 + CheinSpace.side, alignment: .trailing)
+                .layoutPriority(1)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             .contentShape(Rectangle())
         }
     }
@@ -424,7 +437,7 @@ private struct L14LinkRow: View {
 
     var body: some View {
         L14FundsButton(action: action) {
-            HStack(alignment: .center, spacing: CheinRadius.s) {
+            HStack(alignment: .center, spacing: CheinSpace.side) {
                 Image(systemName: system)
                     .font(.chein(.body))
                     .symbolRenderingMode(.monochrome)
@@ -506,4 +519,65 @@ private extension View {
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
     }
+}
+
+private struct L14FundsRows<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+private struct L14FundsListSkeleton: View {
+    let label: String
+
+    var body: some View {
+        VStack(spacing: CheinRadius.s) {
+            ForEach(0..<5, id: \.self) { _ in
+                HStack(alignment: .center, spacing: CheinRadius.xs) {
+                    CheinRadius.continuous(CheinRadius.s)
+                        .fill(CheinColor.surface)
+                        .frame(
+                            width: CheinSpace.rowHeight * 2 - CheinRadius.s,
+                            height: CheinSpace.rowHeight + CheinRadius.xs
+                        )
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        CheinRadius.continuous(CheinRadius.xs)
+                            .fill(CheinColor.surface)
+                            .frame(height: CheinSpace.side)
+                            .padding(.trailing, CheinSpace.side)
+                        CheinRadius.continuous(CheinRadius.xs)
+                            .fill(CheinColor.surface)
+                            .frame(height: CheinRadius.s)
+                            .padding(.trailing, CheinSpace.sectionTop + CheinSpace.side)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.horizontal, CheinSpace.side)
+            }
+        }
+        .padding(.top, CheinRadius.s)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
+    }
+}
+
+private enum L14FundsCopy {
+    static let earningsBalance = CheinCopy(zh: "收益余额", en: "Earnings balance")
+    static let signIn = CheinCopy(zh: "登录", en: "Log in")
+    static let signInPoints = CheinCopy(zh: "登录后查看积分明细", en: "Log in to view points details")
+    static let syncPoints = CheinCopy(zh: "登录后同步你的积分收支", en: "Log in to sync your points activity")
+    static let signInWithdrawals = CheinCopy(zh: "登录后查看提现记录", en: "Log in to view withdrawal records")
+    static let syncWithdrawals = CheinCopy(zh: "登录后同步你的收益与提现", en: "Log in to sync your earnings and withdrawals")
+    static let stepOpenDetail = CheinCopy(zh: "在「城瘾客服」里说明要提现", en: "Say you want to withdraw in \"Chein Support\"")
+    static let stepOfflineDetail = CheinCopy(zh: "处理进度可在「提现记录」查看", en: "Track progress in \"Withdrawal history\"")
+    static let noteBy = CheinCopy(zh: "提现由", en: "Withdrawals are handled by")
+    static let noteWho = CheinCopy(zh: "平台客服", en: "Platform support")
+    static let noteRest = CheinCopy(zh: "线下处理，不在 App 内提交，也不需要填写银行卡。", en: "Handled offline, not submitted in the app, and no bank card needed.")
 }
