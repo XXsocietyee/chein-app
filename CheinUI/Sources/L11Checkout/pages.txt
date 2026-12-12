@@ -1,0 +1,5 @@
+activity-detail
+official-detail
+checkout
+checkout-success
+participant-pick

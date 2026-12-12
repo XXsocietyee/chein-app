@@ -1,0 +1,14 @@
+club-detail
+club-members
+club-mine
+club-badges
+club-apply
+club-create
+club-edit
+club-enroll
+club-join-requests
+club-roles
+club-group-code
+club-notify
+club-transfer
+club-ai-plan

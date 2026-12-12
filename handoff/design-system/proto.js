@@ -1,0 +1,898 @@
+/* 城瘾 player prototype framework. Pages register with Proto.page({...}); every interaction is declarative
+   (data-push / data-tab / data-back / data-sheet / data-asheet / data-dialog / data-toast / data-state /
+   data-toggle / data-busy) so page modules stay small and every element is clickable. See README.md. */
+(function () {
+  'use strict';
+  const P = (window.Proto = { pages: {}, order: [], data: {}, ui: {} });
+
+  /* ---------------- icons ---------------- */
+  const ICONS = {
+    house: '<path fill="currentColor" d="M12 3.2 2.8 11a1 1 0 0 0 1.3 1.5l.9-.8V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1v-8.3l.9.8A1 1 0 0 0 21.2 11z"/>',
+    compass: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="m15.8 8.2-2.3 5.3-5.3 2.3 2.3-5.3z"/>',
+    people: '<circle cx="9" cy="8" r="3.6" fill="currentColor"/><path fill="currentColor" d="M2.5 19c.6-3.4 3.2-5.3 6.5-5.3s5.9 1.9 6.5 5.3z"/><circle cx="17" cy="9" r="2.8" fill="currentColor" opacity=".7"/><path fill="currentColor" opacity=".7" d="M16.7 13.5c2.6.1 4.4 1.7 4.8 4.5h-4.4a7.6 7.6 0 0 0-2-3.9 5 5 0 0 1 1.6-.6"/>',
+    bubble: '<path fill="currentColor" d="M12 3.5c5 0 9 3.3 9 7.5s-4 7.5-9 7.5c-.9 0-1.8-.1-2.6-.3L5 20.2l1-3.6C4.2 15.3 3 13.3 3 11c0-4.2 4-7.5 9-7.5"/>',
+    'plus-doc': '<path fill="currentColor" d="M6 2.5h8l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1-1.5M11 10v3H8v2h3v3h2v-3h3v-2h-3v-3z"/>',
+    person: '<circle cx="12" cy="8" r="4" fill="currentColor"/><path fill="currentColor" d="M4 20.5c.8-4 4-6.2 8-6.2s7.2 2.2 8 6.2z"/>',
+    bell: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/>',
+    gear: '<path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-1.8 1l-.3 2H11l-.3-2a7 7 0 0 1-1.8-1l-1.9.7-2-3.4 1.6-1.2a7 7 0 0 1 0-2.1L5 10.2l2-3.4 1.9.7a7 7 0 0 1 1.8-1l.3-2H15l.3 2a7 7 0 0 1 1.8 1l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 2.1z"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="m15.5 15.5 5 5"/>',
+    chev: '<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/>',
+    back: '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 4.5 7.5 12l7.5 7.5"/>',
+    down: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m5 9 7 7 7-7"/>',
+    xmark: '<path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/>',
+    pin: '<path fill="currentColor" d="M12 2.5a7 7 0 0 1 7 7c0 5-7 12-7 12s-7-7-7-12a7 7 0 0 1 7-7m0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5"/>',
+    plus: '<path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 5v14M5 12h14"/>',
+    ticket: '<path fill="currentColor" d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/>',
+    route: '<circle cx="6" cy="6" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M8.4 6H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6.6"/>',
+    pencil: '<path fill="currentColor" d="m15 4 5 5L9 20H4v-5z"/>',
+    sparkle: '<path fill="currentColor" d="M12 2.5 14 9l6.5 2-6.5 2-2 6.5-2-6.5-6.5-2L10 9z"/>',
+    flag: '<path fill="currentColor" d="M5 3h2v18H5zM8 4h10l-2 4 2 4H8z"/>',
+    ellipsis: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>',
+    share: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3M7.5 7.5 12 3l4.5 4.5M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>',
+    heart: '<path fill="currentColor" d="M12 20.5s-8-4.7-8-11A4.5 4.5 0 0 1 12 6.6 4.5 4.5 0 0 1 20 9.5c0 6.3-8 11-8 11"/>',
+    star: '<path fill="currentColor" d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" d="M3.5 10h17M8 3v4M16 3v4"/>',
+    clock: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 7v5l3 2"/>',
+    map: '<path fill="currentColor" d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 6.2v9.6l6 2.5V8.7z"/>',
+    camera: '<path fill="currentColor" d="M8.5 5 10 3h4l1.5 2H19a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM12 8.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8"/>',
+    qr: '<path fill="currentColor" d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm5 0h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/>',
+    bag: '<path fill="currentColor" d="M7 8V7a5 5 0 0 1 10 0v1h2.5l1 13h-17l1-13zm2 0h6V7a3 3 0 0 0-6 0z"/>',
+    gift: '<path fill="currentColor" d="M3.5 8h17v4h-17zM5 13h6v8H5zm8 0h6v8h-6zM11 8h2v13h-2zM12 7.5C10 3 6.5 3.5 7 6c.3 1.4 2.5 1.8 5 1.5m0 0c2-4.5 5.5-4 5-1.5-.3 1.4-2.5 1.8-5 1.5"/>',
+    lock: '<path fill="currentColor" d="M7 10V7.5a5 5 0 0 1 10 0V10h1a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 6 10zm2 0h6V7.5a3 3 0 0 0-6 0z"/>',
+    check: '<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/>',
+    info: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 11v6M12 7.5v.1"/>',
+    warn: '<path fill="currentColor" d="M12 3 22 20H2zm-1 6v6h2V9zm0 7.5v2h2v-2z"/>',
+    wifioff: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 3l18 18M8.5 15.5a5 5 0 0 1 7 0M5 12a10 10 0 0 1 4-2.4M19 12a10 10 0 0 0-3.5-2.2M2 8.5a15 15 0 0 1 4.5-2.8M22 8.5A15 15 0 0 0 12 4.5"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/>',
+    trash: '<path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4zM6 8.5h12l-1 12.5H7z"/>',
+    tray: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 13 6.5 5h11L20 13v6H4zM4 13h5l1 2h4l1-2h5"/>',
+    play: '<path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/>',
+    medal: '<circle cx="12" cy="15" r="5.5" fill="currentColor"/><path fill="currentColor" opacity=".6" d="M7 2h4l2 6h-4zm10 0h-4l-2 6h4z"/>',
+    filter: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 6h16M7 12h10M10 18h4"/>',
+    phone: '<path fill="currentColor" d="M7 2.5h10a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V4A1.5 1.5 0 0 1 7 2.5m3 16h4v1h-4z"/>',
+    logo: '<path fill="#fff" d="M12 1.5 21 6.8v10.4L12 22.5 3 17.2V6.8zm0 4.9a5.6 5.6 0 1 0 5.3 7.4h-3.2a2.7 2.7 0 1 1-2.1-4.4z"/>',
+  };
+  P.icon = (name, size) => `<svg width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.info}</svg>`;
+  P.icons = ICONS;
+
+  /* ---------------- registry ---------------- */
+  P.page = function (def) {
+    def.states = def.states && def.states.length ? def.states : ['normal'];
+    P.pages[def.id] = def;
+    P.order.push(def.id);
+  };
+  const ROOTS = { home: 'home', roam: 'roam', clubs: 'clubs', posts: 'post-feed', publish: 'template', me: 'me', channel: 'channel' };
+  P.roots = ROOTS;
+
+  /* ---------------- helpers for page modules ---------------- */
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  P.esc = esc;
+  const attrs = (o) => Object.entries(o || {}).map(([k, v]) => ` data-${k}='${typeof v === 'string' ? esc(v) : esc(JSON.stringify(v))}'`).join('');
+  P.ui.attrs = attrs;
+  P.ui.skeleton = (kind) => {
+    const k = kind || 'list';
+    if (k === 'cards') return `<div class="pad gap12">${'<div class="sk" style="height:180px"></div>'.repeat(3)}</div>`;
+    if (k === 'detail') return `<div class="sk" style="height:260px;border-radius:0"></div><div class="pad gap12" style="margin-top:16px"><div class="sk" style="height:28px;width:70%"></div><div class="sk" style="height:16px;width:50%"></div><div class="sk" style="height:120px"></div><div class="sk" style="height:120px"></div></div>`;
+    if (k === 'profile') return `<div class="pad gap12"><div class="row"><div class="sk" style="width:74px;height:74px;border-radius:50%"></div><div class="gap8" style="flex:1"><div class="sk" style="height:22px;width:60%"></div><div class="sk" style="height:14px;width:40%"></div></div></div><div class="sk" style="height:52px"></div><div class="sk" style="height:140px"></div></div>`;
+    return `<div class="gap12">${'<div class="row pad"><div class="sk" style="width:112px;height:70px"></div><div class="gap8" style="flex:1"><div class="sk" style="height:16px;width:80%"></div><div class="sk" style="height:12px;width:55%"></div></div></div>'.repeat(5)}</div>`;
+  };
+  function stateBox(icon, title, detail, action, extra) {
+    return `<div class="state-box"><span class="ico">${P.icon(icon, 26)}</span><b>${esc(title)}</b>${detail ? `<p>${esc(detail)}</p>` : ''}${action ? `<button class="btn ${action.primary === false ? 'secondary' : 'primary'}"${attrs(action.on || { state: 'normal' })}>${esc(action.label)}</button>` : ''}${extra || ''}</div>`;
+  }
+  P.ui.empty = (o) => stateBox(o.icon || 'tray', o.title || '这里还没有内容', o.detail, o.action);
+  P.ui.error = (o) => stateBox((o && o.icon) || 'warn', (o && o.title) || '加载失败', (o && o.detail) || '网络开小差了，请稍后重试', { label: (o && o.label) || '重试', on: (o && o.on) || { busy: '', 'busy-then': { state: 'normal' } } });
+  P.ui.signedOut = (o) => stateBox('person', (o && o.title) || '登录后查看', (o && o.detail) || '登录城瘾，同步你的票夹、俱乐部和城市印记', { label: '登录', on: { push: 'login' } });
+  P.ui.noPermission = (o) => stateBox('lock', (o && o.title) || '暂无权限', (o && o.detail) || '这个页面只对成员开放', (o && o.action) || { label: '返回', on: { back: '' } });
+  P.ui.offline = () => `<div class="banner err">${P.icon('wifioff', 16)}网络未连接，显示的是上次缓存的内容</div>`;
+  /* Tabs follow the mini-program's cy-tabs, not the native segmented control (owner review 12-11).
+     variant: 'fill' (equal-width, short 36px bar — default when the tabs switch panes), 'wide' (full-width bar),
+     'plain' (big label, colour-only, roam), 'icon' (3D icon over label + short bar, template 主题/玩法),
+     'segmented' (pill with inverse selection — default for form choices without panes).
+     Items: strings, or {t, icon} for the icon variant. Markup keeps data-seg / .thumb / button[data-p] / .sel. */
+  P.ui.seg = (items, sel, pane, opts) => {
+    const o = typeof opts === 'string' ? { variant: opts } : (opts || {});
+    const v = o.variant || (pane ? 'fill' : 'segmented');
+    return `<div class="seg cyt cyt-${v}" role="tablist" data-seg${pane ? ` data-pane="${pane}"` : ''}><span class="thumb"></span>${items.map((it, i) => {
+      const t = typeof it === 'string' ? it : it.t;
+      const ic = typeof it === 'object' && it.icon ? `<img class="ti-ic" src="${esc(it.icon)}" alt="">` : '';
+      return `<button role="tab" class="${i === (sel || 0) ? 'sel' : ''}" data-p="${i}">${ic}<span class="lb">${esc(t)}</span></button>`;
+    }).join('')}</div>`;
+  };
+  P.ui.placeThumb = (seg, b) => {
+    const thumb = seg.querySelector('.thumb'); if (!b || !thumb) return;
+    const v = (seg.className.match(/cyt-(\w+)/) || [])[1];
+    if (v === 'fill' || v === 'icon') { const w = v === 'icon' ? 24 : 36; thumb.style.left = (b.offsetLeft + b.offsetWidth / 2 - w / 2) + 'px'; thumb.style.width = w + 'px'; }
+    else { thumb.style.left = b.offsetLeft + 'px'; thumb.style.width = b.offsetWidth + 'px'; }
+  };
+  P.ui.pane = (pane, i, html, sel) => `<div data-pane-for="${pane}" data-p="${i}"${i === (sel || 0) ? '' : ' hidden'}>${html}</div>`;
+  P.ui.chips = (items, sel) => `<div class="chips">${items.map((t, i) => `<button class="${i === (sel || 0) ? 'sel' : ''}">${esc(t)}</button>`).join('')}</div>`;
+  P.ui.cell = (o) => `<div class="cell${o.icon ? ' icon' : ''}${o.destructive ? ' destructive' : ''}"${attrs(o.on)}>${o.icon ? `<span class="ic"${o.tint ? ` style="background:${o.tint}"` : ''}>${P.icon(o.icon, 18)}</span>` : ''}<div class="tx"><b>${esc(o.title)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>${o.value != null ? `<span class="val">${esc(o.value)}</span>` : ''}${o.toggle != null ? `<button class="toggle${o.toggle ? ' on' : ''}" data-toggle aria-label="${esc(o.title)}"></button>` : ''}${o.chev === false || o.toggle != null ? '' : P.icon('chev', 14).replace('<svg', '<svg class="chev"')}</div>`;
+  P.ui.group = (cells, title, foot) => `${title ? `<div class="group-title">${esc(title)}</div>` : ''}<div class="group">${cells.map(P.ui.cell).join('')}</div>${foot ? `<div class="group-foot">${esc(foot)}</div>` : ''}`;
+  P.img = (name) => `assets/${name}`;
+
+  /* ---------------- DOM shell ---------------- */
+  const phone = document.getElementById('phone');
+  const stackEl = document.getElementById('stack');
+  const scrim = document.getElementById('scrim');
+  const sheetEl = document.getElementById('sheet');
+  const asheetEl = document.getElementById('asheet');
+  const dialogEl = document.getElementById('dialog');
+  const toastEl = document.getElementById('toast');
+  const tabbar = document.getElementById('tabbar');
+  // Threads: when the dock slides away on post pages, a single floating ＋ takes its place
+  const dockPlus = document.createElement('button'); dockPlus.className = 'dock-plus'; dockPlus.dataset.push = 'post-compose'; dockPlus.setAttribute('aria-label', '发帖');
+  dockPlus.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>';
+  if (tabbar) tabbar.after(dockPlus);
+  const left = document.getElementById('tab-left');
+  const right = document.getElementById('tab-right');
+  const avatar = document.getElementById('tab-avatar');
+
+  let stack = []; // [{id, params, state, el}]
+  let currentTab = 'home';
+  let expanded = false;
+
+  function ctxFor(entry) {
+    return { state: entry.state, params: entry.params || {}, P, ui: P.ui, data: P.data, icon: P.icon, esc };
+  }
+  function navBar(def, ctx, isRoot) {
+    const nav = typeof def.nav === 'function' ? def.nav(ctx) : def.nav;
+    if (nav === false) return '';
+    const n = nav || {};
+    const backBtn = !isRoot && n.back !== false ? `<button class="glass-btn${n.clear ? '' : ' plain'}" data-back aria-label="返回">${P.icon('back', 21)}</button>` : '';
+    const keepLeft = isRoot && n.keepLeft;
+    const leftHtml = keepLeft ? n.left : isRoot ? '' : (n.left ? n.left : backBtn);
+    const rightHtml = (isRoot && n.left && !keepLeft ? n.left : '') + (n.right || []).map((b) => typeof b === 'string' ? b : `<button class="glass-btn" aria-label="${esc(b.label || b.icon)}"${attrs(b.on)}>${b.icon ? P.icon(b.icon, 21) : ''}${b.text ? esc(b.text) : ''}</button>`).join('');
+    const t = n.title !== undefined ? n.title : (def.title || '');
+    return `<div class="nav${n.clear ? ' clear' : ''}"><div class="side">${leftHtml}</div><span class="t">${esc(t)}</span><div class="side r">${rightHtml}</div></div>`;
+  }
+  /* Large title (owner review 12-11): every page title starts big at the top-left and glides into the centred
+     nav title as the page scrolls up. Pages opt out with large:false; hero pages (nav.clear) and nav:false skip it. */
+  function wantsLarge(def, ctx) {
+    if (def.large === false) return false;
+    const nav = typeof def.nav === 'function' ? def.nav(ctx) : def.nav;
+    if (nav === false || (nav && nav.clear)) return false;
+    return true;
+  }
+  function ambient(def, ctx) {
+    const bg = typeof def.bg === 'function' ? def.bg(ctx) : def.bg;
+    if (bg && bg.indexOf('map:') === 0) return `<div class="amb" aria-hidden="true"><i class="map"><b style="background-image:url(${bg.slice(4)})"></b></i></div>`;
+    return `<div class="amb" aria-hidden="true"><i class="${bg ? 'img' : ''}">${bg ? `<b style="background-image:url(${bg})"></b>` : ''}</i></div>`;
+  }
+  function bindHeroTitle(el, def) {
+    const t = el.querySelector(':scope > .nav .t');
+    const clear = el.querySelector(':scope > .nav.clear');
+    let src = null, at = 200;
+    const onScroll = () => {
+      const y = el.scrollTop;
+      el.classList.toggle('scrolled', y > 4);
+      if (!clear || !t) return;
+      if (!src) { src = el.querySelector('[data-hero-title]'); at = src ? Math.max(80, src.offsetTop - 70) : 200; if (!t.textContent.trim()) t.textContent = src ? src.textContent.trim() : (def.title || ''); }
+      el.classList.toggle('hero-past', y > at);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+  }
+  function bindLargeTitle(el) {
+    const navEl = el.querySelector(':scope > .nav');
+    const lt = el.querySelector(':scope > .lt') || el.querySelector('.lt');
+    const t = navEl && navEl.querySelector('.t');
+    const onScroll = () => {
+      const s = el.scrollTop;
+      el.classList.toggle('scrolled', s > 4);
+      if (!lt || !t) return;
+      const D = 56; const p = Math.min(1, Math.max(0, s / D));
+      const w = lt.offsetWidth; const h = lt.offsetHeight;
+      const dx = (el.clientWidth / 2 - (lt.offsetLeft + w / 2)) * p;
+      const yAtEnd = lt.offsetTop + h / 2 - D; // where its centre would sit at p = 1 without help
+      const dy = (80 - yAtEnd) * p; // 80 = centre of the nav title line
+      lt.style.transform = `translate(${dx}px,${dy}px) scale(${1 - 0.5 * p})`;
+      lt.style.opacity = p < 0.92 ? '1' : String(Math.max(0, (1 - p) / 0.08));
+      t.style.opacity = p < 0.92 ? '0' : '1';
+    };
+    if (lt && t) {
+      el.classList.add('has-lt');
+      if (!t.textContent.trim()) t.textContent = lt.textContent.trim();
+      t.style.opacity = '0';
+    }
+    el.addEventListener('scroll', onScroll, { passive: true });
+  }
+  function render(entry, isRoot) {
+    const def = P.pages[entry.id];
+    if (!def) { toast('页面未完成：' + entry.id); return null; }
+    const ctx = ctxFor(entry);
+    const el = document.createElement('section');
+    el.className = 'screen' + ((isRoot || def.tabbar) ? ' with-tab' : '');
+    el.dataset.page = entry.id;
+    let body;
+    try { body = def.render(ctx); } catch (e) { body = `<div class="state-box"><b>渲染出错</b><p>${esc(e.message)}</p></div>`; console.error(e); }
+    let lead = '';
+    if (wantsLarge(def, ctx) && !/class="lt[ "]/.test(body)) {
+      const nav = (typeof def.nav === 'function' ? def.nav(ctx) : def.nav) || {};
+      const tt = nav.title !== undefined ? nav.title : def.title;
+      if (tt) lead = `<div class="lt">${esc(tt)}</div>`;
+    }
+    el.innerHTML = ambient(def, ctx) + navBar(def, ctx, isRoot) + lead + body;
+    el.classList.toggle('is-root', !!isRoot);
+    // owner 12-12: a back button sits in a glass circle only over imagery; on a plain dark page it is a bare chevron
+    const bb = el.querySelector(':scope > .nav [data-back]');
+    if (bb && !bb.classList.contains('plain') && !def.bg && !el.querySelector('[data-hero-title], .hero, .cover, .pcard.hero, [class*="-hero"], [class*="hero-"]')) bb.classList.add('plain');
+    let lastY = 0;
+    el.addEventListener('scroll', () => {
+      const y = el.scrollTop; const d = y - lastY;
+      if (stack[stack.length - 1] && stack[stack.length - 1].el === el) {
+        const hideAll = P.pages[stack[stack.length - 1].id].dockHide;
+        if (d > 6 && y > 60) { tabbar.classList.add(hideAll ? 'gone' : 'mini'); if (expanded) setExpanded(false); }
+        else if (d < -6 || y < 20) tabbar.classList.remove('mini', 'gone');
+        { const pdef = P.pages[stack[stack.length - 1].id] || {}; const want = tabbar.classList.contains('gone') && stack[stack.length - 1].id !== 'post-compose';
+          if (want && !dockPlus.classList.contains('on')) { [...dockPlus.attributes].forEach((at) => { if (at.name.startsWith('data-')) dockPlus.removeAttribute(at.name); }); const on = pdef.plus || { push: 'post-compose' }; Object.entries(on).forEach(([k, v]) => dockPlus.setAttribute('data-' + k, typeof v === 'string' ? v : JSON.stringify(v))); dockPlus.setAttribute('aria-label', pdef.plus ? '发布' : '发帖'); }
+          dockPlus.classList.toggle('on', want); }
+        dockPlus.classList.toggle('lift', stack[stack.length - 1].id === 'post-detail'); // clear the reply bar
+      }
+      lastY = y;
+    }, { passive: true });
+    if (wantsLarge(def, ctx)) bindLargeTitle(el); else bindHeroTitle(el, def);
+    stagger(el); progressive(el); requestAnimationFrame(() => floorText(el));
+    initControls(el);
+    if (def.bind) { try { def.bind(el, ctx); } catch (e) { console.error(e); } }
+    return el;
+  }
+  /* motion: list items rise in with a short stagger (Threads/Discord feel); reduced-motion skips via CSS */
+  function floorText(root) {
+    if (!root.isConnected) return;
+    root.querySelectorAll('*').forEach((n) => { if (!n.firstChild || n.childElementCount === n.childNodes.length) return; const f = parseFloat(getComputedStyle(n).fontSize); if (f && f < 12) n.style.fontSize = '12px'; });
+  }
+  P.floorText = floorText;
+  function progressive(root) {
+    root.querySelectorAll('.pcard').forEach((c) => { if (!c.querySelector(':scope > .pb')) c.insertAdjacentHTML('beforeend', '<i class="pb" aria-hidden="true"><i></i><i></i><i></i><i></i></i>'); });
+  }
+  P.ui.progressive = progressive;
+  function stagger(root) {
+    const items = root.querySelectorAll(':scope > .card, :scope > .lrow, :scope > .pcard, :scope > .group, :scope > .th-post, [data-pane-for] > .card, [data-pane-for] > .pcard, [data-pane-for] > .lrow, [data-pane-for] > .th-post');
+    let i = 0;
+    items.forEach((n) => { if (i > 9) return; n.classList.add('rise'); n.style.animationDelay = (0.04 * i++) + 's'; });
+  }
+  function initControls(root) {
+    root.querySelectorAll('[data-seg]').forEach((seg) => {
+      const thumb = seg.querySelector('.thumb');
+      const btns = [...seg.querySelectorAll('button')];
+      const place = (b) => { if (!b || !thumb) return; P.ui.placeThumb(seg, b); };
+      btns.forEach((b) => b.addEventListener('click', () => {
+        btns.forEach((x) => x.classList.toggle('sel', x === b));
+        place(b);
+        const pane = seg.dataset.pane;
+        if (pane) root.querySelectorAll(`[data-pane-for="${pane}"]`).forEach((d) => { d.hidden = d.dataset.p !== b.dataset.p; });
+      }));
+      requestAnimationFrame(() => place(seg.querySelector('.sel') || btns[0]));
+    });
+    root.querySelectorAll('.chips').forEach((c) => c.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      c.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b));
+    }));
+  }
+
+  /* ---------------- navigation ---------------- */
+  function hashFor(entry) { return '#/' + entry.id + (entry.state && entry.state !== 'normal' ? '?state=' + entry.state : ''); }
+  function syncHash() { const top = stack[stack.length - 1]; if (top) history.replaceState(null, '', hashFor(top)); refreshPanel(); }
+  function updateTabbar() {
+    tabbar.classList.remove('mini', 'gone');
+    dockPlus.classList.remove('on');
+    tabbar.classList.toggle('pushed', stack.length > 1);
+    const homeHero = currentTab === 'home' && stack.length === 1 && !(stack[0].el && stack[0].el.classList.contains('in-feed'));
+    tabbar.classList.toggle('mp-off', !['home', 'roam'].includes(currentTab) || stack.length > 1 || homeHero); // 继续游戏: 漫游, and 首页 only once scrolled into the feed
+    const top = stack[stack.length - 1];
+    const def = top && P.pages[top.id];
+    const hide = stack.length > 1 && !(def && def.tabbar);
+    tabbar.classList.toggle('hide', hide);
+    document.querySelectorAll('.ti').forEach((b) => b.classList.toggle('sel', b.dataset.tab === currentTab));
+    avatar.classList.toggle('sel', currentTab === 'me');
+    requestAnimationFrame(() => P.placeLens && P.placeLens(true));
+  }
+  function setExpanded(v) { expanded = v; tabbar.classList.toggle('expanded', v); avatar.setAttribute('aria-expanded', String(v)); if (v) tabbar.classList.remove('mini'); }
+  function switchTab(tab, opts) {
+    const id = ROOTS[tab] || tab;
+    currentTab = Object.keys(ROOTS).find((k) => ROOTS[k] === id) || tab;
+    if (['home', 'roam', 'clubs', 'posts'].includes(currentTab)) setExpanded(false);
+    const entry = { id, params: (opts && opts.params) || {}, state: (opts && opts.state) || 'normal' };
+    const el = render(entry, true); if (!el) return;
+    // smooth cross-fade between tabs (no blank flash): old screens fade + sink while the new one rises in
+    const old = [...stackEl.children];
+    old.forEach((o) => { o.classList.add('out'); setTimeout(() => o.remove(), 360); });
+    el.classList.add('fade'); stackEl.appendChild(el); entry.el = el;
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('fade')));
+    stack = [entry];
+    updateTabbar(); syncHash();
+  }
+  /* Page transitions (owner refs 12-11, Trip Way): when a page is opened from a card, the new page grows out of that
+     card's rectangle (clip + scale) on a jelly spring that overshoots and settles; back shrinks it into the card.
+     Without an origin card it slides in from the right with a soft wobble. */
+  let lastOrigin = null;
+  P.setOrigin = (el) => { lastOrigin = el && el.getBoundingClientRect ? el : null; };
+  const reduce = () => phone.classList.contains('reduce-motion') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); // also honours the review panel toggle
+  function originRect(el) {
+    const pr = phone.getBoundingClientRect(); const r = el.getBoundingClientRect(); const z = pr.width / phone.offsetWidth || 1;
+    return { t: (r.top - pr.top) / z, l: (r.left - pr.left) / z, b: (pr.bottom - r.bottom) / z, r: (pr.right - r.right) / z, w: r.width / z, h: r.height / z };
+  }
+  function push(id, params, state) {
+    if (!P.pages[id]) { toast('页面未完成：' + id); return; }
+    const entry = { id, params: params || {}, state: state || 'normal' };
+    const el = render(entry, false); if (!el) return;
+    const prev = stack[stack.length - 1];
+    const origin = lastOrigin && lastOrigin.isConnected && lastOrigin.closest('.pcard,.card,.lrow,.th-post,.ticket,.club-card,[data-zoom]') ? lastOrigin.closest('.pcard,.card,.lrow,.th-post,.ticket,.club-card,[data-zoom]') : null;
+    lastOrigin = null;
+    stackEl.appendChild(el); entry.el = el;
+    if (origin && !reduce() && el.animate) {
+      const o = originRect(origin); entry.origin = origin;
+      // kept on the entry so a Back mid-flight can catch the zoom and run it backwards from where it is (interruptible)
+      const za = el.animate([
+        { clipPath: `inset(${o.t}px ${o.r}px ${o.b}px ${o.l}px round 20px)` },
+        { clipPath: 'inset(0px 0px 0px 0px round 0px)' },
+      ], { duration: 400, easing: 'cubic-bezier(.22,.8,.2,1)' });
+      const ca = [...el.children].filter((ch) => !ch.classList.contains('amb')).map((ch) => ch.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: 560, easing: 'ease-out' }));
+      const pa = prev ? prev.el.animate([{ transform: 'none', filter: 'brightness(1)' }, { transform: 'scale(.94)', filter: 'brightness(.55)' }], { duration: 520, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' }) : null;
+      if (pa) pa.onfinish = function () { this.cancel(); if (!entry.caught) prev.el.classList.add('under', 'zoomed'); };
+      entry.zoom = { za, ca, pa };
+    } else {
+      el.classList.add('enter');
+      requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.remove('enter'); el.classList.add('jelly'); setTimeout(() => el.classList.remove('jelly'), 700); if (prev) prev.el.classList.add('under'); }));
+    }
+    stack.push(entry);
+    updateTabbar(); syncHash();
+  }
+  function pop() {
+    if (stack.length < 2) return;
+    const top = stack.pop(); const prev = stack[stack.length - 1];
+    if (top.zoom && top.zoom.za.playState === 'running') { // caught mid-open: reverse from the current frame
+      top.caught = true; const { za, ca, pa } = top.zoom;
+      za.onfinish = () => top.el.remove(); za.reverse(); ca.forEach((a) => a.reverse());
+      if (pa) { pa.onfinish = function () { this.cancel(); }; pa.reverse(); }
+      prev.el.classList.remove('under', 'zoomed');
+      updateTabbar(); syncHash(); return;
+    }
+    if (top.origin && top.origin.isConnected && !reduce() && top.el.animate) {
+      const o = originRect(top.origin);
+      prev.el.classList.remove('under', 'zoomed');
+      prev.el.animate([{ transform: 'scale(.94)', filter: 'brightness(.55)' }, { transform: 'none', filter: 'brightness(1)' }], { duration: 480, easing: 'cubic-bezier(.2,.9,.25,1)' });
+      top.el.style.overflow = 'hidden';
+      [...top.el.children].forEach((ch) => { if (!ch.classList.contains('amb')) ch.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 60, fill: 'forwards' }); });
+      const dip = o.h * 0.04;
+      top.el.animate([
+        { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 },
+        { clipPath: `inset(${o.t}px ${o.r}px ${o.b + dip}px ${o.l}px round 20px)`, opacity: 1, offset: 0.62 },
+        { clipPath: `inset(${o.t}px ${o.r}px ${o.b}px ${o.l}px round 20px)`, opacity: 1, offset: 0.85 },
+        { clipPath: `inset(${o.t}px ${o.r}px ${o.b}px ${o.l}px round 20px)`, opacity: 0 },
+      ], { duration: 420, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' }).onfinish = () => top.el.remove();
+      top.origin.animate([{ transform: 'scale(.96)' }, { transform: 'scale(1.03)' }, { transform: 'none' }], { duration: 520, delay: 300, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+    } else {
+      top.el.classList.add('leave'); prev.el.classList.remove('under', 'zoomed');
+      setTimeout(() => top.el.remove(), 420);
+    }
+    updateTabbar(); syncHash();
+  }
+  function setState(state) {
+    const top = stack[stack.length - 1]; if (!top) return;
+    top.state = state;
+    const el = render(top, stack.length === 1); if (!el) return;
+    const prev = top.el; const y = prev.scrollTop;
+    el.classList.add('xfade'); stackEl.insertBefore(el, prev.nextSibling); top.el = el;
+    el.scrollTop = Math.min(y, 40);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('xfade')));
+    prev.classList.add('out'); setTimeout(() => prev.remove(), 300);
+    syncHash();
+  }
+  P.nav = { push, pop, switchTab, setState };
+
+  /* ---- Physics (design standards P0 #1): one spring integrator for everything that settles.
+     response = seconds for one period, damping = 1 critically damped (<1 bounces), v0 in units/second.
+     Returns a handle; stop() freezes it where it is so a new gesture can grab it mid-flight. */
+  P.spring = function ({ from, to, v0 = 0, response = 0.34, damping = 0.86, onUpdate, onDone }) {
+    const k = Math.pow(2 * Math.PI / response, 2), c = 4 * Math.PI * damping / response;
+    let x = from, v = v0, last = performance.now(), raf = 0, live = true;
+    if (phone.classList.contains('reduce-motion')) { onUpdate && onUpdate(to, 0); onDone && onDone(); return { stop() {}, get value() { return to; } }; }
+    const step = (now) => {
+      if (!live) return; let dt = Math.min(0.032, (now - last) / 1000); last = now;
+      while (dt > 0) { const h = Math.min(dt, 1 / 240); const a = -k * (x - to) - c * v; v += a * h; x += v * h; dt -= h; }
+      onUpdate && onUpdate(x, v);
+      if (Math.abs(x - to) < 0.3 && Math.abs(v) < 4) { live = false; onUpdate && onUpdate(to, 0); onDone && onDone(); return; }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return { stop() { live = false; cancelAnimationFrame(raf); }, get value() { return x; }, get velocity() { return v; } };
+  };
+
+  /* Interactive edge swipe back (P0 #2, #3): tracks the finger 1:1, settles with a spring that starts at the
+     finger's release velocity, can be grabbed again mid-settle, and a page opened from a card shrinks back into it. */
+  (function edgeSwipe() {
+    let g = null; let eatClick = 0; let settling = null;
+    const st = document.createElement('style'); st.textContent = '#stack>.screen{touch-action:pan-y}'; document.head.appendChild(st);
+    const W = () => phone.offsetWidth;
+    const paint = (s, dx) => {
+      const p = Math.max(0, Math.min(1, dx / W()));
+      if (s.card) { // shrink toward the card it came from
+        const o = s.card; const t = o.t * p, r = o.r * p, b = o.b * p, l = o.l * p, rad = 20 * p;
+        s.top.el.style.clipPath = `inset(${t}px ${r}px ${b}px ${l}px round ${rad}px)`;
+        s.top.el.style.transform = `translateX(${dx * 0.12}px)`;
+        [...s.top.el.children].forEach((ch) => { if (!ch.classList.contains('amb')) ch.style.opacity = String(Math.max(0, 1 - p * 1.8)); });
+        s.prev.el.style.transform = `scale(${0.94 + 0.06 * p})`; s.prev.el.style.filter = `brightness(${0.55 + 0.45 * p})`;
+      } else {
+        s.top.el.style.transform = `translateX(${dx}px)`;
+        s.prev.el.style.transform = `translateX(${-30 * (1 - p)}%)`; s.prev.el.style.filter = `brightness(${0.8 + 0.2 * p})`;
+      }
+    };
+    const clear = (el) => { ['transition', 'transform', 'filter', 'boxShadow', 'clipPath'].forEach((k) => { el.style[k] = ''; }); [...el.children].forEach((ch) => { ch.style.opacity = ''; }); };
+    phone.addEventListener('pointerdown', (e) => {
+      if (stack.length < 2 || (e.button && e.button > 0)) return;
+      const pr = phone.getBoundingClientRect(); const z = pr.width / phone.offsetWidth || 1;
+      if (settling && settling.s) { // grab it mid-flight
+        settling.h.stop(); const s = settling.s; settling = null; g = Object.assign(s, { id: e.pointerId, x0: e.clientX - s.dx * z, z, pts: [[e.timeStamp, s.dx]], on: true }); return;
+      }
+      if ((e.clientX - pr.left) / z > 24) return;
+      if (document.querySelector('.sheet.on,.dialog.on,.asheet.on,#ctx.on,.ctx.on,.feh')) return;
+      const top = stack[stack.length - 1]; const prev = stack[stack.length - 2];
+      if (!top || !prev || (top.zoom && top.zoom.za.playState === 'running')) return;
+      const card = top.origin && top.origin.isConnected && !reduce() ? originRect(top.origin) : null;
+      g = { id: e.pointerId, x0: e.clientX, z, top, prev, card, dx: 0, pts: [[e.timeStamp, 0]], on: false };
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      const raw = (e.clientX - g.x0) / g.z; const dx = raw < 0 ? raw / 3 : raw; // rubber-band past the start
+      if (!g.on) { if (dx < 8) return; g.on = true; }
+      if (!g.started) { g.started = true; [g.top.el, g.prev.el].forEach((el) => { el.style.transition = 'none'; }); g.prev.el.classList.remove('zoomed'); if (!g.card) g.top.el.style.boxShadow = '-14px 0 34px rgba(0,0,0,.5)'; g.top.el.style.overflow = 'hidden'; }
+      g.dx = Math.max(-40, dx); g.pts.push([e.timeStamp, g.dx]); if (g.pts.length > 6) g.pts.shift();
+      paint(g, g.dx);
+    }, { passive: true });
+    const end = (e) => {
+      if (!g || e.pointerId !== g.id) return; const s = g; g = null; if (!s.on) return;
+      eatClick = Date.now();
+      const a = s.pts[0]; const b = s.pts[s.pts.length - 1]; const v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]) * 1000; // px/s
+      const projected = s.dx + v * 0.2; // where the finger was heading
+      const go = projected > W() * 0.5;
+      if (P.haptic) P.haptic(go ? 'light' : 'selection');
+      const h = P.spring({ from: s.dx, to: go ? W() : 0, v0: v, response: go ? 0.32 : 0.36, damping: go ? 1 : 0.84,
+        onUpdate: (x) => { s.dx = x; paint(s, x); },
+        onDone: () => { settling = null;
+          if (go) { const i = stack.indexOf(s.top); if (i >= 0) stack.splice(i, 1); s.top.el.remove(); s.prev.el.classList.remove('under', 'zoomed'); clear(s.prev.el); if (s.card && s.top.origin) s.top.origin.animate([{ transform: 'scale(.96)' }, { transform: 'scale(1.03)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,1.4,.5,1)' }); updateTabbar(); syncHash(); }
+          else { clear(s.top.el); clear(s.prev.el); s.top.el.style.overflow = ''; }
+        } });
+      settling = { h, s };
+    };
+    window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+    phone.addEventListener('click', (e) => { if (Date.now() - eatClick < 250) { e.stopPropagation(); e.preventDefault(); } }, true);
+  })();
+
+  /* Sheet drag (P0 #4): grab the grabber or the header and the sheet follows 1:1; release snaps by projected position
+     to large / medium / dismissed; above large it rubber-bands; the scrim fades with it. */
+  (function sheetDrag() {
+    let d = null;
+    sheetEl.addEventListener('pointerdown', (e) => {
+      if (!sheetEl.classList.contains('on') || sheetEl.classList.contains('pop')) return;
+      const handle = e.target.closest('.grab, h4, .topic-template-pt-eh, .topic-template-fabu-sheethd, .tt-eh');
+      const atTop = sheetEl.scrollTop <= 0 && !e.target.closest('input,textarea,button,a,[data-dnd-grab]');
+      if (!handle && !atTop) return;
+      d = { y0: e.clientY, z: phone.getBoundingClientRect().height / phone.offsetHeight || 1, dy: 0, pts: [[e.timeStamp, 0]], on: false, h: sheetEl.offsetHeight };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!d) return; const raw = (e.clientY - d.y0) / d.z;
+      if (!d.on) { if (Math.abs(raw) < 6) return; d.on = true; sheetEl.style.transition = 'none'; }
+      d.dy = raw < 0 ? -Math.pow(-raw, 0.7) : raw; // resist upward
+      d.pts.push([e.timeStamp, d.dy]); if (d.pts.length > 6) d.pts.shift();
+      sheetEl.style.transform = `translateY(${d.dy}px)`; scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, d.dy) / d.h));
+    }, { passive: true });
+    const up = () => {
+      if (!d) return; const s = d; d = null; if (!s.on) return;
+      const a = s.pts[0], b = s.pts[s.pts.length - 1]; const v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]) * 1000;
+      const proj = s.dy + v * 0.2;
+      const finish = () => { sheetEl.style.transition = ''; sheetEl.style.transform = ''; scrim.style.opacity = ''; };
+      if (proj > s.h * 0.45) { if (P.haptic) P.haptic('light'); P.spring({ from: s.dy, to: s.h + 40, v0: v, response: 0.3, damping: 1, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; scrim.style.opacity = String(Math.max(0, 1 - y / s.h)); }, onDone: () => { closeTop(); setTimeout(finish, 60); } }); return; }
+      if (proj < -40 && !sheetEl.classList.contains('full') && !sheetEl.classList.contains('large')) { sheetEl.classList.add('large'); if (P.haptic) P.haptic('selection'); }
+      P.spring({ from: s.dy, to: 0, v0: v, response: 0.34, damping: 0.82, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, y) / s.h)); }, onDone: finish });
+    };
+    window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  })();
+
+  /* Haptics (P0 #6): one vocabulary, mapped 1:1 to UIKit generators in the native build. The browser can't vibrate on
+     iOS, so the prototype shows each haptic as a small cue under the phone for review. */
+  (function haptics() {
+    const MAP = { selection: 'UISelectionFeedbackGenerator', light: 'UIImpactFeedbackGenerator(.light)', medium: 'UIImpactFeedbackGenerator(.medium)', rigid: 'UIImpactFeedbackGenerator(.rigid)', heavy: 'UIImpactFeedbackGenerator(.heavy)', success: 'UINotificationFeedbackGenerator(.success)', warning: 'UINotificationFeedbackGenerator(.warning)', error: 'UINotificationFeedbackGenerator(.error)' };
+    const PAT = { selection: 6, light: 10, medium: 16, rigid: 22, heavy: 30, success: [10, 40, 14], warning: [18, 50, 18], error: [24, 40, 24, 40, 24] };
+    const cue = document.createElement('div'); cue.className = 'hap-cue'; cue.setAttribute('aria-hidden', 'true'); phone.appendChild(cue);
+    let t;
+    P.haptic = (name) => {
+      const n = MAP[name] ? name : 'light';
+      try { if (navigator.vibrate) navigator.vibrate(PAT[n]); } catch (e) { /* not supported on iOS Safari */ }
+      cue.textContent = '◉ ' + n; cue.classList.remove('on'); void cue.offsetWidth; cue.classList.add('on'); clearTimeout(t); t = setTimeout(() => cue.classList.remove('on'), 900);
+    };
+    P.haptic.map = MAP;
+    // the shared controls speak the vocabulary
+    phone.addEventListener('click', (e) => {
+      if (e.target.closest('.ti, [data-seg] button, .tgtabs button, .stepper button, .chips .chip, [role="radio"], [role="tab"]')) P.haptic('selection');
+      else if (e.target.closest('[aria-label*="赞"], .like, .th2-like, [data-like], [aria-label*="收藏"], [aria-label*="感兴趣"]')) P.haptic('light');
+      else if (e.target.closest('.rv-btn.danger, .btn.danger')) P.haptic('warning');
+    }, true);
+  })();
+
+  /* ---------------- overlays ---------------- */
+  /* Sheets (owner refs 12-11): clear glass, resizable medium ↔ large detents, layered (a sheet opened from a sheet
+     pushes the first one back, scaled), and a full-screen cover type. closeOverlays() closes everything;
+     data-close / scrim tap closes only the top layer. */
+  const sheetStack = []; // ghost layers holding the moved DOM of covered sheets
+  function closeOverlays() {
+    sheetStack.splice(0).forEach((g) => g.remove());
+    scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'cover', 'large', 'pop'); sheetEl.style.removeProperty('--ct'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
+  }
+  function closeTop() {
+    if (dialogEl.classList.contains('on') || asheetEl.classList.contains('on')) { dialogEl.classList.remove('on'); asheetEl.classList.remove('on'); if (!sheetEl.classList.contains('on')) scrim.classList.remove('on'); return; }
+    if (sheetStack.length) {
+      const g = sheetStack.pop();
+      sheetEl.classList.remove('on');
+      setTimeout(() => { sheetEl.replaceChildren(...g.childNodes); sheetEl.className = g.dataset.cls; g.remove(); sheetEl.classList.add('on'); }, 260);
+      return;
+    }
+    closeOverlays();
+  }
+  P.closeTop = closeTop;
+  function openSheet(name, full, cover, pop) {
+    const top = stack[stack.length - 1]; const def = top && P.pages[top.id];
+    const fn = (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]);
+    if (!fn) { toast('未定义的弹层：' + name); return; }
+    const res = fn(ctxFor(top));
+    const html = typeof res === 'string' ? res : res.html;
+    if (sheetEl.classList.contains('on')) { // layer: move current sheet into a ghost that sits behind, scaled back
+      const g = document.createElement('div'); g.className = sheetEl.className + ' behind'; g.dataset.cls = sheetEl.className.replace(/\bon\b/, '').trim();
+      g.append(...sheetEl.childNodes); phone.insertBefore(g, sheetEl); sheetStack.push(g);
+      sheetStack.forEach((x, i) => x.style.setProperty('--depth', String(sheetStack.length - i)));
+      sheetEl.className = 'sheet';
+    }
+    const isCover = !!(cover || (res && res.cover));
+    const ownClose = /data-close/.test(html.slice(0, 600)) || /data-close-own/.test(html) || /^\s*<h4/.test(html);
+    sheetEl.innerHTML = isCover ? `<button class="glass-btn cover-x" data-close aria-label="关闭">${P.icon('xmark', 18)}</button>${html}` : `<div class="grab" role="button" aria-label="调整高度"></div>${ownClose ? '' : `<button class="sh-x" data-close aria-label="关闭">${P.icon('xmark', 16)}</button>`}${html}`;
+    // owner 12-12: a form (or anything taller than the medium detent) is never shown cut off at half height — it opens full screen
+    const isPop = !!(pop || (res && res.pop));
+    const formy = !isPop && /<(input|textarea|select)\b/i.test(html);
+    sheetEl.classList.toggle('full', !!(full || (res && res.full) || formy));
+    sheetEl.classList.toggle('cover', isCover);
+    sheetEl.classList.toggle('pop', !!(pop || (res && res.pop)));
+    sheetEl.scrollTop = 0;
+    initControls(sheetEl); progressive(sheetEl); bindCreateTheme(sheetEl);
+    sheetEl.classList.toggle('fit', !!(res && res.fit));
+    if (!isPop && !isCover && !(res && res.fit) && !sheetEl.classList.contains('full') && sheetEl.scrollHeight > sheetEl.clientHeight + 8) sheetEl.classList.add('full');
+    // owner 12-12: no scrolling centred pop-ups — a centred card that would scroll becomes the full-screen style
+    if (isPop && sheetEl.scrollHeight > sheetEl.clientHeight + 8) { sheetEl.classList.remove('pop'); sheetEl.classList.add('full'); }
+    scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => sheetEl.classList.add('on')));
+  }
+  // create-theme colour sheet behaviour
+  function bindCreateTheme(root) {
+    const ct = root.querySelector('[data-ct]'); if (!ct) return;
+    const sw = ct.querySelector('[data-ct-sw]'); const name = ct.querySelector('[data-ct-name]'); const btns = [...sw.children];
+    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const paint = () => {
+      const mid = sw.scrollLeft + sw.clientWidth / 2; let a = btns[0], b = btns[0], f = 0;
+      for (let i = 0; i < btns.length - 1; i++) { const c0 = btns[i].offsetLeft + btns[i].offsetWidth / 2, c1 = btns[i + 1].offsetLeft + btns[i + 1].offsetWidth / 2; if (mid >= c0 && mid <= c1) { a = btns[i]; b = btns[i + 1]; f = (mid - c0) / (c1 - c0); break; } if (mid > c1) { a = b = btns[i + 1]; } }
+      const ca = hex(a.dataset.c), cb = hex(b.dataset.c); const c = ca.map((v, i) => Math.round(v + (cb[i] - v) * f));
+      const lum = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+      sheetEl.style.setProperty('--ct', `rgb(${c.join(',')})`); sheetEl.style.setProperty('--ct-ink', lum > 0.6 ? '#141416' : '#FFFFFF');
+      btns.forEach((x) => x.classList.toggle('sel', x === (f < 0.5 ? a : b)));
+    };
+    sw.addEventListener('scroll', paint, { passive: true });
+    btns.forEach((x) => x.addEventListener('click', () => sw.scrollTo({ left: x.offsetLeft + x.offsetWidth / 2 - sw.clientWidth / 2, behavior: 'smooth' })));
+    ct.querySelectorAll('[data-ct-font]').forEach((x) => x.addEventListener('click', () => { ct.querySelectorAll('[data-ct-font]').forEach((y) => y.classList.toggle('sel', y === x)); name.dataset.font = x.dataset.ctFont; }));
+    const go = ct.querySelector('[data-ct-go]');
+    const upd = () => go.classList.toggle('on', !!name.value.trim()); name.addEventListener('input', upd);
+    go.addEventListener('click', () => { if (!name.value.trim()) { name.focus(); toast('先给主题起个名字'); return; } const col = sheetEl.style.getPropertyValue('--ct'); closeOverlays(); setTimeout(() => { const nm = name.value.trim(); if (P.tt && P.tt.pub) { const d = P.tt.pub.reset(); d.name = nm; d.color = col; } push('publish-topic'); toast('已创建「' + nm + '」'); }, 250); });
+    requestAnimationFrame(() => { sw.scrollLeft = btns[0].offsetLeft + btns[0].offsetWidth / 2 - sw.clientWidth / 2; paint(); });
+  }
+  sheetEl.addEventListener('scroll', () => { if (!sheetEl.classList.contains('large') && sheetEl.scrollTop > 12 && sheetEl.scrollHeight > sheetEl.clientHeight + 40) sheetEl.classList.add('large'); }, { passive: true });
+  sheetEl.addEventListener('click', (e) => { if (e.target.closest('.grab')) sheetEl.classList.toggle('large'); });
+  // Revolut-style pop-ups: no blue text buttons — a dark rounded card, bold title, grey explanation, full-width pills (white primary, grey secondary)
+  const RV_IC = { ok: '<path d="M5 12.5l4.5 4.5L19 7.5" stroke="#5E9BFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>', error: '<path d="M6 6l12 12M18 6L6 18" stroke="#FF6B6B" stroke-width="2.6" stroke-linecap="round" fill="none"/>', warn: '<path d="M12 4l9 16H3z" stroke="#FFB340" stroke-width="2.2" stroke-linejoin="round" fill="none"/><path d="M12 10v4.5M12 17.2v.3" stroke="#FFB340" stroke-width="2.2" stroke-linecap="round"/>' };
+  const rvIcon = (k) => (k && RV_IC[k] ? `<svg class="rv-ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true">${RV_IC[k]}</svg>` : '');
+  function openActionSheet(cfg) {
+    const items = (cfg.items || []).map((it) => typeof it === 'string' ? Object.assign({ t: it }, P.outcomeFor(it)) : it);
+    const solo = items.length === 1;
+    asheetEl.innerHTML = `<div class="rv-card"><span class="rv-grab"></span>${rvIcon(cfg.icon)}${cfg.title ? `<b class="rv-t">${esc(cfg.title)}</b>` : ''}${cfg.msg ? `<p class="rv-p">${esc(cfg.msg)}</p>` : ''}<div class="rv-acts">${items.map((it) => `<button class="rv-btn ${solo && !it.destructive ? 'pri' : ''} ${it.destructive ? 'danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('')}<button class="rv-btn ghost" data-close>${solo && !items.some((x) => x.destructive) && cfg.icon ? '完成' : '取消'}</button></div></div>`;
+    scrim.classList.add('on'); requestAnimationFrame(() => asheetEl.classList.add('on'));
+  }
+  function openDialog(cfg) {
+    const ok = cfg.ok || '确定';
+    const okOn = Object.assign({}, cfg.then || { toast: ok });
+    const icon = cfg.icon || (cfg.danger ? 'warn' : '');
+    dialogEl.innerHTML = `${rvIcon(icon)}<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts"><button class="rv-btn pri ${cfg.danger ? 'danger' : ''}"${attrs(okOn)}>${esc(ok)}</button>${cfg.cancel === false ? '' : `<button class="rv-btn" data-close>${esc(cfg.cancel || '取消')}</button>`}</div>`;
+    scrim.classList.add('on'); requestAnimationFrame(() => dialogEl.classList.add('on'));
+  }
+  let tt;
+  function toast(text) { toastEl.textContent = text; toastEl.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('show'), 1600); }
+  // A tap's toast says what HAPPENED, never repeats the button's label (final audit P0-7/8)
+  const OUTCOME = { 复制链接: '已复制链接', 复制: '已复制', 保存图片: '已保存到相册', 微信好友: '已发送给微信好友', 朋友圈: '已分享到朋友圈', 生成海报: '海报已生成', 收藏: '已收藏', 不感兴趣: '将减少类似内容', 举报: null, 置顶: '已置顶', 静音: '已静音', 刷新票夹: '票夹已是最新', 拍照: '打开相机', 从相册选择: '打开相册', 扫一扫加入: '打开扫码' };
+  P.outcomeFor = (label) => { if (label === '分享到…' || label === '分享') return { sheet: 'share' }; if (label === '举报') return { push: 'report' }; return { toast: OUTCOME[label] || (/^已/.test(label) ? label : '已' + label.replace(/^(去|立即)/, '')) }; };
+  // Undo toast (final audit P0-10): destructive gestures always offer 4 s to take it back
+  P.undoToast = (label, undo, commit) => {
+    const el = document.createElement('div'); el.className = 'undo-toast'; el.setAttribute('role', 'status');
+    el.innerHTML = `<span>${esc(label)}</span><button type="button">撤销</button>`; phone.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('on'));
+    let done = false; const close = (u) => { if (done) return; done = true; el.classList.remove('on'); setTimeout(() => el.remove(), 300); if (u) undo && undo(); else commit && commit(); };
+    el.querySelector('button').addEventListener('click', () => close(true)); setTimeout(() => close(false), 4000);
+  };
+  P.toast = toast; P.openSheet = openSheet; P.openDialog = openDialog; P.openActionSheet = openActionSheet; P.closeOverlays = closeOverlays;
+
+  /* ---------------- declarative actions ---------------- */
+  function parse(v) { if (v == null || v === '') return null; try { return JSON.parse(v); } catch (_) { return v; } }
+  function run(d, el) {
+    const inOverlay = el && el.closest('.sheet,.asheet,.dialog');
+    const next = () => {
+      if (inOverlay && !('keep' in d) && !d.sheet) closeOverlays();
+      if ('back' in d) return pop();
+      if (d.tab) return switchTab(d.tab, { state: d.state });
+      if (d.push) return push(d.push, parse(d.params) || {}, d.pstate || 'normal');
+      if (d.sheet) return openSheet(d.sheet, 'full' in d, 'cover' in d);
+      if (d.asheet) return P.openActionSheet(parse(d.asheet));
+      if (d.dialog) return setTimeout(() => openDialog(parse(d.dialog)), inOverlay ? 320 : 0);
+      if (d.state) return setState(d.state);
+      if (d.toast) return toast(d.toast);
+    };
+    if ('busy' in d && el) {
+      el.classList.add('busy');
+      const then = parse(d.busyThen) || {};
+      setTimeout(() => { el.classList.remove('busy'); run(Object.assign({}, then, inOverlay ? {} : {}), null); P.haptic && P.haptic('success'); if (then.toast == null && !Object.keys(then).length) toast(el.dataset.done || (el.textContent.trim() ? '已' + el.textContent.trim().replace(/^(重新|立即|去)/, '') : '已完成')); }, 900);
+      return;
+    }
+    next();
+  }
+  document.addEventListener('click', (e) => {
+    if (!phone.contains(e.target)) return;
+    const closer = e.target.closest('[data-close]');
+    if (closer) { closeTop(); return; }
+    if (e.target === scrim) { closeTop(); return; }
+    const tog = e.target.closest('[data-toggle]');
+    if (tog) { tog.classList.toggle('on'); tog.setAttribute('aria-pressed', String(tog.classList.contains('on'))); P.haptic && P.haptic('selection'); if (tog.dataset.toggle) toast(tog.classList.contains('on') ? tog.dataset.toggle : (tog.dataset.toggleOff || ('已关闭' + tog.dataset.toggle.replace(/^已(开启|打开|设为|设置)?/, '')))); e.stopPropagation(); return; }
+    const t = e.target.closest('[data-push],[data-tab],[data-back],[data-sheet],[data-asheet],[data-dialog],[data-toast],[data-state],[data-busy]');
+    if (!t || t.classList.contains('ti')) return;
+    e.preventDefault();
+    if (t.dataset.push) { P.setOrigin(t); t.classList.add('tap-hl'); setTimeout(() => t.classList.remove('tap-hl'), 260); setTimeout(() => run(t.dataset, t), 90); return; }
+    run(t.dataset, t);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOverlays(); });
+
+  /* tab bar lens (Telegram iOS 26 reference): one shared highlight that travels between tabs. While it travels it
+     swells into a clear glass droplet that overlaps the neighbours, then shrinks back onto the new tab. It can also be
+     dragged along the bar; releasing selects the tab under it. */
+  const lens = document.createElement('i'); lens.className = 'lens'; lens.setAttribute('aria-hidden', 'true'); left.prepend(lens);
+  let lensX = null;
+  function placeLens(animate) {
+    const sel = left.querySelector('.ti.sel');
+    if (!sel || sel.offsetWidth === 0) { lens.style.opacity = '0'; lens.style.visibility = 'hidden'; lens.classList.remove('moving'); left.classList.remove('swell'); clearTimeout(lens._t); return; }
+    let x = sel.offsetLeft; let w = sel.offsetWidth; const inset = 5; // the well never touches the capsule's rounded ends
+    if (x < inset) { w -= inset - x; x = inset; } const maxR = left.clientWidth - inset; if (x + w > maxR) w = maxR - x;
+    lens.style.opacity = '1'; lens.style.visibility = ''; lens.style.setProperty('--lw', w + 'px');
+    if (animate && lensX != null && Math.abs(lensX - x) > 2) {
+      lens.classList.add('moving'); left.classList.add('swell'); clearTimeout(lens._t);
+      lens._t = setTimeout(() => { lens.classList.remove('moving'); left.classList.remove('swell'); sel.classList.add('land'); setTimeout(() => sel.classList.remove('land'), 360); }, 250);
+    }
+    lens.style.transform = `translateX(${x}px)`; lensX = x;
+  }
+  P.placeLens = placeLens;
+  let drag = null;
+  left.addEventListener('pointerdown', (e) => {
+    if (tabbar.classList.contains('mini') || tabbar.classList.contains('expanded')) return;
+    drag = { x0: e.clientX, moved: false, start: lensX || 0 };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return; const z = phone.getBoundingClientRect().width / phone.offsetWidth || 1; const dx = (e.clientX - drag.x0) / z;
+    if (!drag.moved && Math.abs(dx) < 8) return;
+    drag.moved = true; lens.classList.add('moving', 'dragging');
+    const maxX = left.offsetWidth - lens.offsetWidth - 4; lens.style.transform = `translateX(${Math.max(4, Math.min(maxX, drag.start + dx))}px)`;
+  });
+  window.addEventListener('pointerup', () => {
+    if (!drag) return; const d = drag; drag = null;
+    lens.classList.remove('dragging'); setTimeout(() => lens.classList.remove('moving'), 200);
+    if (!d.moved) return;
+    const lx = new DOMMatrix(getComputedStyle(lens).transform).m41 + lens.offsetWidth / 2;
+    const tabs = [...left.querySelectorAll('.ti')]; let best = tabs[0];
+    tabs.forEach((b) => { if (Math.abs(b.offsetLeft + b.offsetWidth / 2 - lx) < Math.abs(best.offsetLeft + best.offsetWidth / 2 - lx)) best = b; });
+    left._suppress = true; setTimeout(() => { left._suppress = false; }, 50);
+    if (best.dataset.tab !== currentTab) switchTab(best.dataset.tab); else placeLens(true);
+  });
+
+  /* tab bar */
+  document.querySelectorAll('.ti').forEach((b) => b.addEventListener('click', () => {
+    if (left._suppress) return;
+    // owner 12-12: in the collapsed dock, tapping the tab circle only expands the dock — the page keeps its place
+    if (b.closest('#tab-left') && tabbar.classList.contains('mini') && !expanded) { tabbar.classList.remove('mini'); if (expanded) setExpanded(false); requestAnimationFrame(() => P.placeLens && P.placeLens(true)); return; }
+    if (b.dataset.tab === currentTab && stack.length === 1 && !b.closest('.extra')) { if (expanded) setExpanded(false); return; } // already here: stay put
+    switchTab(b.dataset.tab);
+  }));
+  const statusPop = document.createElement('div'); statusPop.className = 'status-pop'; statusPop.setAttribute('role', 'menu');
+  const STATUS = [['online', '在线', '#30D158'], ['idle', '闲置', '#FFD60A'], ['dnd', '请勿打扰', '#FF453A'], ['invisible', '隐身', '#8E8E93']];
+  let status = 'online';
+  const drawStatus = () => { statusPop.innerHTML = STATUS.map(([k, t, c]) => `<button data-st-k="${k}" role="menuitemradio" aria-checked="${k === status}"><i style="background:${c}"></i>${t}${k === status ? P.icon('check', 14) : ''}</button>`).join('') + '<hr><button data-st-k="me">查看我的主页</button>'; };
+  drawStatus(); phone.appendChild(statusPop);
+  statusPop.addEventListener('click', (e) => { const b = e.target.closest('[data-st-k]'); if (!b) return; e.stopPropagation(); const k = b.dataset.stK;
+    if (k !== 'me') { status = k; const c = STATUS.find((x) => x[0] === k); avatar.querySelector('.presence').style.background = c[2]; avatar.querySelector('.presence').setAttribute('aria-label', c[1]); drawStatus(); toast('状态：' + c[1]); }
+    else { statusPop.classList.remove('on'); if (expanded) setExpanded(false); if (stack.length > 1 || currentTab !== 'me') switchTab('me'); return; } // 查看我的主页 opens 我的
+    statusPop.classList.remove('on'); });
+  let pressT;
+  avatar.addEventListener('pointerdown', () => { pressT = setTimeout(() => { pressT = 'fired'; statusPop.classList.add('on'); }, 450); });
+  avatar.addEventListener('pointerup', () => { if (pressT !== 'fired') clearTimeout(pressT); });
+  avatar.addEventListener('click', () => {
+    if (pressT === 'fired') { pressT = null; return; }
+    if (currentTab !== 'me') { switchTab('me'); setExpanded(true); }
+    else if (!expanded) setExpanded(true);
+    else statusPop.classList.toggle('on');
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.status-pop,#tab-avatar')) statusPop.classList.remove('on'); });
+
+  /* mini player (the game you were last playing) + online/offline */
+  const mp = document.getElementById('miniplayer');
+  const mpPlay = document.getElementById('mp-play');
+  const PLAY = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/></svg>';
+  const PAUSE = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.5 4.5h4v15h-4zm7 0h4v15h-4z"/></svg>';
+  let playing = false;
+  mp.addEventListener('click', (e) => {
+    if (e.target.closest('#mp-play')) {
+      playing = !playing; mpPlay.innerHTML = playing ? PAUSE : PLAY; mpPlay.setAttribute('aria-label', playing ? '暂停' : '继续');
+      if (playing) { mp.classList.add('playing'); if (P.play && P.play.active) P.play.openActive(); else push('play-hub'); } else { mp.classList.remove('playing'); toast('已暂停计时'); }
+      return;
+    }
+    if (P.play && P.play.active) P.play.openActive(); else push('play-hub');
+  });
+  P.setOnline = (on) => {
+    phone.classList.toggle('offline', !on);
+    avatar.querySelector('.presence').setAttribute('aria-label', on ? '在线' : '离线');
+    document.querySelectorAll('#pp-net [data-net]').forEach((b) => b.classList.toggle('sel', (b.dataset.net === 'on') === on));
+    toast(on ? '已恢复网络连接' : '网络已断开');
+  };
+  document.getElementById('pp-net').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.net) P.setOnline(b.dataset.net === 'on');
+    if (b.dataset.mp) { const off = tabbar.classList.toggle('no-mp'); b.textContent = off ? '显示继续游戏' : '隐藏继续游戏'; }
+  });
+
+  /* ---------------- language (中文 / English) ----------------
+     Pages are authored in Chinese. In English mode every text node and label inside the phone is rewritten through
+     the dictionary window.__EN (built from all page sources), longest phrases first, so interpolated fragments
+     translate too. A MutationObserver keeps newly rendered content translated. */
+  let lang = 'zh';
+  try { lang = localStorage.getItem('cy-lang') || 'zh'; } catch (_) { /* storage blocked */ }
+  if (/[?&]lang=en\b/.test(location.search)) lang = 'en';
+  let enRe = null;
+  function enRegex() {
+    if (enRe) return enRe;
+    // only phrases of 2+ CJK characters may be replaced inside longer text; single characters (天, 外, 家…) only match a whole node
+    const keys = Object.keys(window.__EN || {}).filter((k) => (k.match(/[\u4e00-\u9fff]/g) || []).length >= 2).sort((a, b) => b.length - a.length);
+    enRe = keys.length ? new RegExp(keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g') : null;
+    return enRe;
+  }
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const WK = { 一: 'Mon', 二: 'Tue', 三: 'Wed', 四: 'Thu', 五: 'Fri', 六: 'Sat', 日: 'Sun', 天: 'Sun' };
+  // dates, weekdays and relative times are formatted, not word-translated
+  function enDates(s) {
+    return s
+      .replace(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g, (m, y, mo, d) => `${MON[mo - 1]} ${+d}, ${y}`)
+      .replace(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/g, (m, mo, d) => `${MON[mo - 1]} ${+d}`)
+      .replace(/(\d{1,2})\s*月/g, (m, mo) => MON[mo - 1] || m)
+      .replace(/(?:周|星期)([一二三四五六日天])/g, (m, w) => WK[w])
+      .replace(/(\d+)\s*天前/g, (m, n) => `${n}d ago`).replace(/(\d+)\s*小时前/g, (m, n) => `${n}h ago`).replace(/(\d+)\s*分钟前/g, (m, n) => `${n} min ago`)
+      .replace(/(\d+)\s*秒后/g, (m, n) => `in ${n}s`).replace(/(\d+)\s*天后/g, (m, n) => `in ${n}d`)
+      .replace(/(\d+)\s*小时(?!前)/g, (m, n) => `${n} h`).replace(/(\d+)\s*分钟/g, (m, n) => `${n} min`)
+      .replace(/(\d+)\s*公里/g, (m, n) => `${n} km`).replace(/(\d+)\s*米(?![一-鿿])/g, (m, n) => `${n} m`);
+  }
+  const tr = (str) => {
+    if (!/[一-鿿]/.test(str)) return str;
+    const E = window.__EN || {}; const t = str.trim();
+    if (/^[一-鿿]$/.test(t)) return str; // lone glyphs (avatar initials, seals) stay as they are
+    if (E[t]) return str.replace(t, E[t]); // whole-node phrase first
+    let out = enDates(str);
+    const t2 = out.trim(); if (E[t2]) return out.replace(t2, E[t2]);
+    const re = enRegex(); if (re) out = out.replace(re, (m) => ' ' + E[m] + ' ');
+    return out.replace(/\s+([,.;:!?·)）])/g, '$1').replace(/([(（])\s+/g, '$1').replace(/ {2,}/g, ' ').replace(/^ | $/g, (m) => (str.startsWith(' ') || str.endsWith(' ') ? m : ''));
+  };
+  // shared date helper for page modules: P.fmtDate(date|'2026-12-12 19:30', {style:'md'|'mdw'|'time'|'mdt'|'rel'})
+  P.fmtDate = (d, o) => {
+    const dt = d instanceof Date ? d : new Date(String(d).replace(' ', 'T')); if (isNaN(dt)) return String(d);
+    const st = (o && o.style) || 'md'; const en = lang === 'en'; const mo = dt.getMonth(), day = dt.getDate(), w = dt.getDay();
+    const hm = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+    const wz = '日一二三四五六'[w], we = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][w];
+    if (st === 'rel') { const diff = (Date.now() - dt) / 1000; if (diff < 3600) return en ? `${Math.max(1, Math.round(diff / 60))} min ago` : `${Math.max(1, Math.round(diff / 60))} 分钟前`; if (diff < 86400) return en ? `${Math.round(diff / 3600)}h ago` : `${Math.round(diff / 3600)} 小时前`; return en ? `${Math.round(diff / 86400)}d ago` : `${Math.round(diff / 86400)} 天前`; }
+    if (st === 'time') return hm;
+    if (en) return st === 'mdw' ? `${we}, ${MON[mo]} ${day}` : st === 'mdt' ? `${MON[mo]} ${day}, ${hm}` : `${MON[mo]} ${day}`;
+    return st === 'mdw' ? `${mo + 1}月${day}日 周${wz}` : st === 'mdt' ? `${mo + 1}月${day}日 ${hm}` : `${mo + 1}月${day}日`;
+  };
+  P.t = (str) => (lang === 'en' ? tr(str) : str);
+  let translating = false;
+  function translateTree(root) {
+    if (lang !== 'en' || !root) return;
+    translating = true;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n; while ((n = w.nextNode())) { if (n.parentElement && n.parentElement.closest('[translate="no"],.notranslate')) continue; const v = n.nodeValue; if (/[\u4e00-\u9fff]/.test(v)) { const t = tr(v); if (t !== v) n.nodeValue = t; } }
+    if (root.querySelectorAll) [root, ...root.querySelectorAll('[placeholder],[aria-label],[title],input[value]')].forEach((el) => {
+      ['placeholder', 'aria-label', 'title'].forEach((a) => { const v = el.getAttribute && el.getAttribute(a); if (v && /[\u4e00-\u9fff]/.test(v)) el.setAttribute(a, tr(v)); });
+      if (el.tagName === 'INPUT' && el.value && /[\u4e00-\u9fff]/.test(el.value)) el.value = tr(el.value);
+    });
+    translating = false;
+  }
+  new MutationObserver((ms) => {
+    if (lang !== 'en' || translating) return;
+    ms.forEach((m) => { if (m.type === 'characterData') translateTree(m.target.parentNode); else m.addedNodes.forEach((x) => translateTree(x.nodeType === 3 ? x.parentNode : x)); });
+  }).observe(phone, { subtree: true, childList: true, characterData: true });
+  P.setLang = (l) => {
+    lang = l; try { localStorage.setItem('cy-lang', l); } catch (_) { /* ignore */ }
+    document.documentElement.lang = l === 'en' ? 'en' : 'zh-Hans';
+    document.querySelectorAll('#pp-lang [data-lang]').forEach((b) => b.classList.toggle('sel', b.dataset.lang === l));
+    const top = stack[0]; const tab = currentTab;
+    if (l === 'zh') { location.reload(); return; } // source is Chinese: reload restores it
+    translateTree(phone);
+    if (top) { const cur = stack.map((e) => ({ id: e.id, params: e.params, state: e.state })); switchTab(tab, { state: cur[0].state }); cur.slice(1).forEach((e) => push(e.id, e.params, e.state)); }
+  };
+  P.lang = () => lang;
+  document.getElementById('pp-lang').addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (b && b.dataset.lang !== lang) P.setLang(b.dataset.lang); });
+
+  /* ---------------- review panel ---------------- */
+  const panelTitle = document.getElementById('pp-title');
+  const panelRoute = document.getElementById('pp-route');
+  const panelStates = document.getElementById('pp-states');
+  const panelRef = document.getElementById('pp-ref');
+  const panelList = document.getElementById('pp-list');
+  const panelFilter = document.getElementById('pp-filter');
+  function refreshPanel() {
+    const top = stack[stack.length - 1]; if (!top) return;
+    const def = P.pages[top.id];
+    panelTitle.textContent = (def.title || def.id) + (def.area ? ' · ' + def.area : '');
+    panelRoute.textContent = (def.route || '(app-only)') + '  #' + def.id;
+    panelStates.innerHTML = def.states.map((s) => `<button class="${s === top.state ? 'sel' : ''}" data-st="${esc(s)}">${esc((P.stateNames && P.stateNames[s]) || s)}</button>`).join('');
+    const ref = def.refs && (def.refs[top.state] || def.refs.normal);
+    panelRef.innerHTML = ref ? `<img src="refs/${esc(ref)}.jpg" alt="小程序参考：${esc(def.title || def.id)}" loading="lazy">` : '<div class="none">此状态没有小程序截图</div>';
+    renderList();
+  }
+  function renderList() {
+    const q = (panelFilter.value || '').trim().toLowerCase();
+    const top = stack[stack.length - 1];
+    const groups = {};
+    P.order.forEach((id) => { const d = P.pages[id]; const hay = (id + ' ' + (d.title || '') + ' ' + (d.route || '') + ' ' + (d.area || '')).toLowerCase(); if (q && !hay.includes(q)) return; (groups[d.area || '其他'] = groups[d.area || '其他'] || []).push(d); });
+    panelList.innerHTML = Object.entries(groups).map(([a, ds]) => `<div class="area">${esc(a)} · ${ds.length}</div>` + ds.map((d) => `<button class="${top && top.id === d.id ? 'cur' : ''}" data-open="${d.id}">${esc(d.title || d.id)}<small>${d.states.length} 态</small></button>`).join('')).join('');
+  }
+  panelStates.addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) setState(b.dataset.st); });
+  panelList.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-open]'); if (!b) return;
+    const id = b.dataset.open; const tab = Object.keys(ROOTS).find((k) => ROOTS[k] === id);
+    if (tab) switchTab(tab); else { if (stack.length > 1) { stack.slice(1).forEach((s) => s.el.remove()); stack = stack.slice(0, 1); stack[0].el.classList.remove('under'); } push(id); }
+  });
+  panelFilter.addEventListener('input', renderList);
+  document.getElementById('pp-count').textContent = '';
+
+  /* ---------------- boot ---------------- */
+  function fitPhone() {
+    const avail = window.innerHeight - 48; const k = Math.min(1, avail / 874);
+    document.documentElement.style.setProperty('--fit', String(window.innerWidth <= 460 ? 1 : k));
+  }
+  window.addEventListener('resize', fitPhone);
+  P.start = function () {
+    setTimeout(() => {
+      if (!P.play || !P.play.onChange) return;
+      const sync = (a) => { tabbar.classList.toggle('no-mp', !a); if (!a) return;
+        mp.querySelector('.mp-tx b').textContent = a.title; mp.querySelector('.mp-tx small').textContent = '继续 · ' + ((P.play.modes && P.play.modes[a.mode] && P.play.modes[a.mode].name) || '') + (a.chapter ? ' · ' + a.chapter : '');
+        mp.querySelector('.mp-prog i').style.width = Math.round((a.progress || 0) * 100) + '%'; };
+      P.play.onChange(sync); sync(P.play.active);
+    }, 0);
+    if (lang === 'en') setTimeout(() => { document.documentElement.lang = 'en'; document.querySelectorAll('#pp-lang [data-lang]').forEach((b) => b.classList.toggle('sel', b.dataset.lang === 'en')); translateTree(phone); }, 0);
+    fitPhone();
+    if (P.pages['post-feed']) { P.pages['post-feed'].large = true; P.pages['post-feed'].dockHide = true; }
+    ['post-detail', 'post-compose'].forEach((k) => { if (P.pages[k]) P.pages[k].dockHide = true; });
+    if (/[?&]phone\b/.test(location.search)) document.body.classList.add('phone-only');
+    // QA: ?pop=asheet | dialog | done — show the Revolut-style pop-ups
+    const pq = location.search.match(/[?&]pop=(\w+)/);
+    if (pq) setTimeout(() => { if (pq[1] === 'asheet') openActionSheet({ title: '这条帖文', items: ['分享到…', '复制链接', '不感兴趣', { t: '举报', destructive: true }] }); else if (pq[1] === 'dialog') openDialog({ title: '退出外滩夜行俱乐部？', msg: '退出后你将看不到俱乐部频道，已报名的活动会保留。', ok: '退出俱乐部', cancel: '再想想', danger: true }); else openActionSheet({ icon: 'ok', title: '报名成功', msg: '活动开始前 2 小时会提醒你，票已放进票夹。', items: ['查看票夹'] }); }, 1500);
+    if (/[?&]offline\b/.test(location.search)) setTimeout(() => P.setOnline(false), 300);
+    if (/[?&]expand\b/.test(location.search)) setTimeout(() => setExpanded(true), 300);
+    const sh = location.search.match(/[?&]sheet=([\w-]+)/); if (sh) setTimeout(() => openSheet(sh[1], false, /[?&]cover\b/.test(location.search)), 700);
+    // review tour: ?tour=id[:state][@scroll],… cycles pages every 4.5s (used for screenshot QA)
+    const tour = location.search.match(/[?&]tour=([^&]+)/);
+    if (tour) { const list = decodeURIComponent(tour[1]).split(','); let k = 0;
+      const step = () => { const [idst0, sc2] = list[k].split('@'); const [idst, pq] = idst0.split('~'); const [id, st] = idst.split(':'); const prm = pq ? Object.fromEntries([pq.split('=').map((v, j) => (j ? (isNaN(+v) ? v : +v) : v))]) : {}; closeOverlays();
+        const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === id); if (tab) switchTab(tab, { state: st }); else { switchTab('home'); push(id, prm, st || 'normal'); }
+        if (sc2) setTimeout(() => { stack[stack.length - 1].el.scrollTop = +sc2; }, 700); k++; if (k < list.length) setTimeout(step, 4500); };
+      setTimeout(step, 800); }
+    window.addEventListener('hashchange', () => { const m2 = location.hash.match(/^#\/([\w-]+)/); if (m2 && P.pages[m2[1]] && (!stack.length || stack[stack.length - 1].id !== m2[1])) { const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === m2[1]); if (tab) switchTab(tab); else push(m2[1]); } });
+    const sc = location.search.match(/[?&]scroll=(\d+)/); if (sc) setTimeout(() => { const t = stack[stack.length - 1]; if (t) t.el.scrollTop = +sc[1]; }, 600);
+    document.getElementById('pp-count').textContent = `${P.order.length} 个页面 · ${P.order.reduce((n, id) => n + P.pages[id].states.length, 0)} 个状态`;
+    const m = location.hash.match(/^#\/([\w-]+)(?:\?state=([\w-]+))?/);
+    const id = m && P.pages[m[1]] ? m[1] : 'home';
+    const tab = Object.keys(ROOTS).find((k) => ROOTS[k] === id);
+    if (tab) switchTab(tab, { state: m && m[2] }); else { switchTab('home'); push(id, {}, (m && m[2]) || 'normal'); }
+  };
+})();

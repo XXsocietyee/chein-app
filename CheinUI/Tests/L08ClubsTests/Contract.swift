@@ -1,0 +1,33 @@
+import Testing
+@testable import L08Clubs
+
+enum L08ClubsContract {
+    static let ids = [
+        "club-detail",
+        "club-members",
+        "club-mine",
+        "club-badges",
+        "club-apply",
+        "club-create",
+        "club-edit",
+        "club-enroll",
+        "club-join-requests",
+        "club-roles",
+        "club-group-code",
+        "club-notify",
+        "club-transfer",
+        "club-ai-plan"
+    ]
+}
+
+@Test func listsEveryAssignedPageInOrder() {
+    #expect(L08Clubs.pages.map(\.id) == L08ClubsContract.ids)
+}
+
+@Test func everyPageDeclaresStates() {
+    #expect(L08Clubs.pages.count == L08ClubsContract.ids.count)
+    for page in L08Clubs.pages {
+        #expect(page.states.isEmpty == false)
+        #expect(page.title.isEmpty == false)
+    }
+}

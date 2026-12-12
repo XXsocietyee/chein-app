@@ -1,0 +1,374 @@
+import SwiftUI
+
+public struct CheinButton: View {
+    public enum Kind {
+        case primary
+        case secondary
+    }
+
+    private let title: String
+    private let kind: Kind
+    private let isEnabled: Bool
+    private let disabledReason: String?
+    private let haptic: CheinHaptic
+    private let action: () -> Void
+    @State private var taps = 0
+
+    public init(
+        _ title: String,
+        kind: Kind = .primary,
+        enabled: Bool = true,
+        disabledReason: String? = nil,
+        haptic: CheinHaptic = .medium,
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.kind = kind
+        self.isEnabled = enabled
+        self.disabledReason = disabledReason
+        self.haptic = haptic
+        self.action = action
+    }
+
+    public var body: some View {
+        VStack(spacing: 6) {
+            Button(action: {
+                taps += 1
+                action()
+            }) {
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            }
+            .buttonStyle(CheinPressStyle(kind: kind))
+            .disabled(!isEnabled)
+            .cheinHaptic(haptic, trigger: taps)
+
+            if !isEnabled, let disabledReason, !disabledReason.isEmpty {
+                Text(disabledReason)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+private struct CheinPressStyle: ButtonStyle {
+    let kind: CheinButton.Kind
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill)
+            .clipShape(Capsule())
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+public struct CheinBackButton: View {
+    private let action: () -> Void
+    @State private var taps = 0
+
+    public init(action: @escaping () -> Void) {
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: {
+            taps += 1
+            action()
+        }) {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 17, weight: .semibold))
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(CheinColor.textPrimary)
+        .accessibilityLabel(Text("Back"))
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+public struct CheinGlassClose: View {
+    private let action: () -> Void
+    @State private var taps = 0
+
+    public init(action: @escaping () -> Void) {
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: {
+            taps += 1
+            action()
+        }) {
+            Image(systemName: "xmark")
+                .font(.system(size: 15, weight: .bold))
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(CheinColor.textPrimary)
+        .background(.ultraThinMaterial, in: Circle())
+        .accessibilityLabel(Text("Close"))
+        .cheinHaptic(.light, trigger: taps)
+    }
+}
+
+public struct CheinRow: View {
+    private let title: String
+    private let subtitle: String?
+    private let value: String?
+    private let action: (() -> Void)?
+
+    public init(_ title: String, subtitle: String? = nil, value: String? = nil, action: (() -> Void)? = nil) {
+        self.title = title
+        self.subtitle = subtitle
+        self.value = value
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: { action?() }) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    }
+                }
+                Spacer(minLength: 8)
+                if let value {
+                    Text(value)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+                if action != nil {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                }
+            }
+            .frame(minHeight: CheinSpace.rowHeight)
+            .padding(.horizontal, CheinSpace.side)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(action == nil)
+    }
+}
+
+public struct CheinField: View {
+    private let title: String
+    @Binding private var text: String
+
+    public init(_ title: String, text: Binding<String>) {
+        self.title = title
+        self._text = text
+    }
+
+    public var body: some View {
+        TextField(title, text: $text)
+            .font(.chein(.body))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(minHeight: CheinSpace.fieldHeight)
+            .padding(.horizontal, CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+    }
+}
+
+public struct CheinFormConfirm: View {
+    private let isComplete: Bool
+    private let missing: String
+    private let action: () -> Void
+    @State private var note: String?
+    @State private var taps = 0
+
+    public init(isComplete: Bool, missing: String, action: @escaping () -> Void) {
+        self.isComplete = isComplete
+        self.missing = missing
+        self.action = action
+    }
+
+    public var body: some View {
+        VStack(spacing: 8) {
+            Button(action: {
+                taps += 1
+                if isComplete {
+                    note = nil
+                    action()
+                } else {
+                    note = missing
+                }
+            }) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 17, weight: .bold))
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(CheinColor.primaryText)
+            .background(CheinColor.primaryFill, in: Circle())
+            .opacity(isComplete ? 1 : 0.35)
+            .cheinHaptic(isComplete ? .success : .warning, trigger: taps)
+
+            if let note {
+                Text(note)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+}
+
+public struct CheinChip: View {
+    private let title: String
+    private let isOn: Bool
+    private let action: () -> Void
+
+    public init(_ title: String, isOn: Bool, action: @escaping () -> Void) {
+        self.title = title
+        self.isOn = isOn
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
+                .padding(.horizontal, 14)
+                .frame(minHeight: CheinHit.minimum)
+                .background(isOn ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+public struct CheinThreadPost: View {
+    private let name: String
+    private let bodyText: String
+    private let meta: String
+
+    public init(name: String, body: String, meta: String) {
+        self.name = name
+        self.bodyText = body
+        self.meta = meta
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(name)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+            Text(bodyText)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(meta)
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+}
+
+public struct CheinMiniPlayer: View {
+    private let title: String
+    private let chapter: String
+
+    public init(title: String, chapter: String) {
+        self.title = title
+        self.chapter = chapter
+    }
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(CheinColor.secondaryFill)
+                .frame(width: 42, height: 42)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                Text(chapter)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 56)
+        .background(.ultraThinMaterial, in: Capsule())
+    }
+}
+
+public enum CheinTab: String, CaseIterable, Identifiable, Sendable {
+    case home
+    case roam
+    case clubs
+    case posts
+
+    public var id: String { rawValue }
+
+    public var title: CheinCopy {
+        switch self {
+        case .home: CheinCopy(zh: "首页", en: "Home")
+        case .roam: CheinCopy(zh: "漫游", en: "Roam")
+        case .clubs: CheinCopy(zh: "俱乐部", en: "Clubs")
+        case .posts: CheinCopy(zh: "帖文", en: "Posts")
+        }
+    }
+}
+
+public struct CheinDock: View {
+    @Binding private var selection: CheinTab
+    private let lang: CheinLang
+    @State private var taps = 0
+
+    public init(selection: Binding<CheinTab>, lang: CheinLang) {
+        self._selection = selection
+        self.lang = lang
+    }
+
+    public var body: some View {
+        HStack(spacing: 0) {
+            ForEach(CheinTab.allCases) { tab in
+                Button(action: {
+                    selection = tab
+                    taps += 1
+                }) {
+                    Text(tab.title.text(lang))
+                        .font(.chein(.caption, weight: selection == tab ? .bold : .medium))
+                        .foregroundStyle(selection == tab ? CheinColor.textPrimary : CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 8)
+        .background(.ultraThinMaterial, in: Capsule())
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+#Preview("Button") {
+    VStack(spacing: 16) {
+        CheinButton("继续") {}
+        CheinButton("报名已截止", enabled: false, disabledReason: "这一场已经停止报名") {}
+        CheinFormConfirm(isComplete: false, missing: "还差昵称") {}
+    }
+    .padding()
+    .cheinGround(.content)
+}

@@ -1,0 +1,6 @@
+team-create
+team-detail
+team-join
+my-teams
+club-topic-detail
+club-topic-story

@@ -1,0 +1,11 @@
+im-list
+im-chat
+im-new
+friend-profile
+blocked-users
+social-privacy
+channel-create
+channel-chat
+channel-info
+post-detail
+post-compose

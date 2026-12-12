@@ -1,0 +1,14 @@
+dc-events
+dc-event
+dc-calendar
+dc-event-create
+dc-channel-create
+dc-category-create
+dc-channel-settings
+dc-server-create
+dc-join
+dc-search
+dc-notify
+dc-roles
+dc-role-edit
+dc-server-profile

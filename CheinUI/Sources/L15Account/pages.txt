@@ -1,0 +1,12 @@
+profile-edit
+crop
+user-profile
+follow-list
+address-list
+address-edit
+settings
+about
+marketing
+privacy
+legal
+deregister

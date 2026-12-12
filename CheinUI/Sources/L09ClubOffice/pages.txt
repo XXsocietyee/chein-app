@@ -1,0 +1,8 @@
+club-workbench
+club-checkin
+club-customers
+club-customer-detail
+club-settlement
+club-payout
+club-event-ops
+club-governance
