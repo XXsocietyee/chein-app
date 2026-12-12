@@ -46,12 +46,15 @@ struct PublishTemplateScreen: View {
                 CheinColor.accent.opacity(0.45).ignoresSafeArea()
                     .allowsHitTesting(false)
             }
-            if info { infoDialog }
+            if info { infoDialog.l18Pop() }
         }
         .overlay(alignment: .bottom) { toastView }
         .animation(CheinMotion.push, value: morph)
         .animation(CheinMotion.pop, value: toast?.zh)
-        .animation(CheinMotion.sheet, value: info)
+        .animation(CheinMotion.pop, value: info)
+        .l18SwipeBack(enabled: !info) {
+            report(CheinCopy(zh: "已返回", en: "Went back"), route: nil)
+        }
         .onChange(of: state) { _, new in live = new }
         .accessibilityIdentifier(opened ?? "publish-template")
     }

@@ -80,10 +80,21 @@ struct L18IconButton: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle(scale: 0.88))
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(label.text(lang))
         .cheinHaptic(haptic, trigger: taps)
+    }
+}
+
+/// Touch-down scale. Icon controls use the prototype’s 0.88; other controls use the button’s 0.96.
+struct L18PressStyle: ButtonStyle {
+    var scale: CGFloat = 0.96
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
 
@@ -237,7 +248,7 @@ struct L18MenuSheet: View {
                             .padding(.horizontal, CheinSpace.side)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                     }
                 }
             }
@@ -276,7 +287,7 @@ struct L18DialogCard: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.destructive, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .cheinHaptic(.warning, trigger: taps)
             } else {
                 CheinButton(confirm.text(lang), haptic: .success, action: onConfirm)
@@ -317,7 +328,7 @@ struct L18ShareSheet: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.primaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(L18Copy.share.text(lang))
         }
         .padding(CheinSpace.side)
@@ -395,10 +406,311 @@ extension View {
     }
 
     func l18Sheet(full: Bool = true) -> some View {
-        background(CheinColor.ground.ignoresSafeArea())
+        preference(key: L18SheetFullKey.self, value: full)
+            .frame(maxWidth: .infinity, maxHeight: full ? .infinity : nil, alignment: .top)
+            .background(CheinColor.ground.ignoresSafeArea())
             .presentationDetents(full ? [.large] : [.medium, .large])
             .presentationDragIndicator(.visible)
             .presentationBackground(CheinColor.ground)
+    }
+
+    func l18Pop() -> some View {
+        modifier(L18PopModifier())
+    }
+
+    func l18Stage<Item: Identifiable & Equatable, Sheet: View>(
+        item: Binding<Item?>,
+        kind: @escaping (Item) -> L18SheetKind = { _ in .sheet },
+        @ViewBuilder content: @escaping (Item) -> Sheet
+    ) -> some View {
+        overlay {
+            L18SheetHost(item: item, kind: kind, content: content)
+        }
+    }
+
+    func l18SwipeBack(enabled: Bool = true, perform: @escaping () -> Void) -> some View {
+        modifier(L18SwipeBack(enabled: enabled, perform: perform))
+    }
+}
+
+private struct L18SheetFullKey: PreferenceKey {
+    static var defaultValue = true
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() }
+}
+
+enum L18SheetKind {
+    case sheet
+    case menu
+}
+
+/// Bottom sheet and small menu. A sheet follows the finger, fades the scrim, and scales the one behind to 0.92.
+struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
+    @Binding var item: Item?
+    var kind: (Item) -> L18SheetKind
+    @ViewBuilder var content: (Item) -> Sheet
+    @State private var layers: [Item] = []
+    @State private var drag: CGFloat = 0
+    @State private var topShown = false
+    @State private var height: CGFloat = 1
+    @State private var full = true
+    @State private var dismissTick = 0
+    @State private var snapTick = 0
+    @State private var generation = 0
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            if !layers.isEmpty {
+                CheinColor.ground.opacity(0.72 * scrim)
+                    .ignoresSafeArea()
+                    .onTapGesture { dismissAnimated() }
+                ForEach(Array(layers.enumerated()), id: \.element.id) { index, layer in
+                    let top = index == layers.count - 1
+                    layerView(layer, top: top)
+                        .scaleEffect(top ? 1 : 0.92)
+                        .allowsHitTesting(top)
+                        .zIndex(Double(index))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(CheinMotion.sheet, value: layers.map(\.id))
+        .animation(CheinMotion.glass, value: topShown)
+        .allowsHitTesting(!layers.isEmpty)
+        .onAppear(perform: adopt)
+        .onChange(of: item) { _, new in sync(new) }
+        .onPreferenceChange(L18SheetFullKey.self) { full = $0 }
+        .cheinHaptic(.light, trigger: dismissTick)
+        .cheinHaptic(.selection, trigger: snapTick)
+    }
+
+    private var scrim: CGFloat {
+        guard height > 1 else { return layers.isEmpty ? 0 : 1 }
+        return max(0, 1 - max(0, drag) / height)
+    }
+
+    @ViewBuilder
+    private func layerView(_ layer: Item, top: Bool) -> some View {
+        let menu = kind(layer) == .menu
+        GeometryReader { geo in
+            let limit = full && !menu ? geo.size.height - CheinSpace.sectionTop : geo.size.height * 0.62
+            VStack(spacing: 0) {
+                Spacer(minLength: 0).allowsHitTesting(false)
+                VStack(spacing: 0) {
+                    if !menu {
+                        Capsule()
+                            .fill(CheinColor.textTertiary)
+                            .frame(width: CheinSpace.rowHeight, height: CheinRadius.xs / 2)
+                            .padding(.top, CheinRadius.xs)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                            .gesture(dragGesture)
+                    }
+                    ZStack(alignment: .top) {
+                        content(layer)
+                        if !menu {
+                            HStack(spacing: 0) {
+                                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum).allowsHitTesting(false)
+                                Color.clear.frame(maxWidth: .infinity, minHeight: CheinHit.minimum).contentShape(Rectangle()).gesture(dragGesture)
+                                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum).allowsHitTesting(false)
+                            }
+                            .padding(.top, CheinSpace.side)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: menu ? nil : limit, alignment: .top)
+                .background(.ultraThinMaterial)
+                .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+                .padding(.horizontal, CheinRadius.xs)
+                .padding(.bottom, CheinRadius.xs)
+                .background(
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: L18SheetHeightKey.self, value: proxy.size.height)
+                    }
+                )
+                .scaleEffect(menu ? (top && topShown ? 1 : 0.6) : 1, anchor: .bottom)
+                .opacity(menu && top && !topShown ? 0 : 1)
+                .offset(y: menu ? 0 : (top ? (topShown ? drag : limit) : 0))
+                .animation(menu ? CheinMotion.pop : CheinMotion.sheet, value: topShown)
+            }
+        }
+        .onPreferenceChange(L18SheetHeightKey.self) { if $0 > 1 { height = $0 } }
+    }
+
+    private var dragGesture: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+            .onChanged { value in
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { drag = rubber(value.translation.height) }
+            }
+            .onEnded { value in
+                finishDrag(translation: value.translation.height, predicted: value.predictedEndTranslation.height)
+            }
+    }
+
+    private func rubber(_ y: CGFloat) -> CGFloat {
+        y < 0 ? -CGFloat(pow(Double(-y), 0.7)) : y
+    }
+
+    private func finishDrag(translation: CGFloat, predicted: CGFloat) {
+        let limit = max(height * 0.5, CheinHit.minimum)
+        if max(translation, predicted) > limit {
+            dismissTick += 1
+            withAnimation(CheinMotion.sheet) { drag = height + CheinSpace.rowHeight }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 330_000_000)
+                guard drag > limit else { return }
+                popLayer()
+            }
+        } else {
+            snapTick += 1
+            withAnimation(CheinMotion.sheet) { drag = 0 }
+        }
+    }
+
+    private func dismissAnimated() {
+        guard let top = layers.last else { return }
+        if kind(top) == .menu {
+            withAnimation(CheinMotion.pop) { topShown = false }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 360_000_000)
+                popLayer()
+            }
+        } else {
+            dismissTick += 1
+            withAnimation(CheinMotion.sheet) { drag = height + CheinSpace.rowHeight }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 330_000_000)
+                popLayer()
+            }
+        }
+    }
+
+    private func popLayer() {
+        guard !layers.isEmpty else { return }
+        layers.removeLast()
+        drag = 0
+        if let last = layers.last {
+            topShown = true
+            item = last
+        } else {
+            topShown = false
+            item = nil
+        }
+    }
+
+    private func adopt() {
+        guard let item, layers.isEmpty else { return }
+        layers = [item]
+        let motion: Animation = kind(item) == .menu ? CheinMotion.pop : CheinMotion.sheet
+        withAnimation(motion) { topShown = true }
+    }
+
+    private func sync(_ new: Item?) {
+        generation += 1
+        guard let new else {
+            if layers.count > 1 {
+                layers.removeLast()
+                drag = 0
+                topShown = true
+                item = layers.last
+                return
+            }
+            guard !layers.isEmpty else { return }
+            let token = generation
+            let menu = layers.last.map { kind($0) == .menu } ?? false
+            withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) {
+                drag = height + CheinSpace.rowHeight
+                topShown = false
+            }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: menu ? 360_000_000 : 330_000_000)
+                guard token == generation else { return }
+                layers.removeAll()
+                drag = 0
+            }
+            return
+        }
+        guard layers.last != new else { return }
+        drag = 0
+        topShown = false
+        layers.append(new)
+        let motion: Animation = kind(new) == .menu ? CheinMotion.pop : CheinMotion.sheet
+        withAnimation(motion) { topShown = true }
+    }
+}
+
+private struct L18SheetHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+private struct L18PopModifier: ViewModifier {
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(shown ? 1 : 1.08)
+            .opacity(shown ? 1 : 0)
+            .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
+    }
+}
+
+private struct L18SwipeBack: ViewModifier {
+    var enabled: Bool
+    var perform: () -> Void
+    @State private var drag: CGFloat = 0
+    @State private var width: CGFloat = 1
+    @State private var armed = false
+    @State private var went = 0
+    @State private var cancelled = 0
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: max(0, drag))
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { width = geo.size.width }
+                        .onChange(of: geo.size.width) { _, new in width = new }
+                }
+            )
+            .simultaneousGesture(
+                DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+                    .onChanged { value in
+                        guard enabled else { return }
+                        if !armed {
+                            guard value.startLocation.x < CheinSpace.side + CheinRadius.s else { return }
+                            guard value.translation.width > abs(value.translation.height) else { return }
+                            armed = true
+                        }
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) { drag = max(0, value.translation.width) }
+                    }
+                    .onEnded { value in
+                        defer { armed = false }
+                        guard enabled, armed || value.startLocation.x < CheinSpace.side + CheinRadius.s else {
+                            drag = 0
+                            return
+                        }
+                        let projected = max(value.translation.width, value.predictedEndTranslation.width)
+                        if projected > width * 0.5 {
+                            went += 1
+                            withAnimation(CheinMotion.swipeBackFinish) { drag = width }
+                            perform()
+                            Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 360_000_000)
+                                drag = 0
+                            }
+                        } else if armed {
+                            cancelled += 1
+                            withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                        }
+                    }
+            )
+            .cheinHaptic(.light, trigger: went)
+            .cheinHaptic(.selection, trigger: cancelled)
     }
 }
 
@@ -469,7 +781,7 @@ struct L18Stepper: View {
                 .font(.chein(.title3))
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .foregroundStyle(CheinColor.textPrimary)
         .disabled(atEnd)
         .opacity(atEnd ? 0.3 : 1)
@@ -504,7 +816,7 @@ struct L18ActionList: View {
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                             .background(CheinColor.destructive, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .cheinHaptic(.warning, trigger: taps)
                 } else {
                     CheinButton(item.title.text(lang), kind: items.count == 1 ? .primary : .secondary) {

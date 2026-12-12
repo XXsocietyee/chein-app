@@ -129,7 +129,10 @@ struct PublishActivityScreen: View {
             if coverAsk { coverSheet }
         }
         .overlay(alignment: .bottom) { if let toast { L18Toast(copy: toast).padding(.bottom, CheinSpace.sectionTop) } }
-        .sheet(item: $sheet) { sheetBody($0) }
+        .l18Stage(item: $sheet) { sheetBody($0) }
+        .l18SwipeBack(enabled: sheet == nil && ask == nil && !coverAsk, perform: back)
+        .animation(CheinMotion.pop, value: ask)
+        .animation(CheinMotion.pop, value: coverAsk)
         .onChange(of: state) { _, new in apply(new) }
         .task(id: submitToken) { await finishSubmit() }
         .accessibilityIdentifier(opened ?? "publish-activity")
@@ -205,7 +208,7 @@ struct PublishActivityScreen: View {
             }
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .accessibilityAddTraits(index == step ? .isSelected : [])
     }
 
@@ -311,13 +314,13 @@ struct PublishActivityScreen: View {
                                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                     .background(CheinColor.ground.opacity(0.72), in: Circle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .foregroundStyle(CheinColor.textPrimary)
                             .accessibilityLabel(Text(CheinCopy(zh: "删除活动封面", en: "Delete event cover").text(lang)))
                         }
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: cover ? "更换活动封面" : "上传活动封面", en: cover ? "Change event cover" : "Upload event cover").text(lang)))
                 if let err = errors["cover"] { L18ErrorLine(copy: err) }
             }
@@ -353,7 +356,7 @@ struct PublishActivityScreen: View {
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .overlay(RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous).strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(CheinSpace.side)
                 }
@@ -409,7 +412,7 @@ struct PublishActivityScreen: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityAddTraits(consent ? .isSelected : [])
                 if let err = errors["consent"] {
@@ -451,7 +454,7 @@ struct PublishActivityScreen: View {
                         .foregroundStyle(CheinColor.destructive)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "移除合作者 \(name.zh)", en: "Remove collaborator \(name.en)").text(lang)))
             }
         }
@@ -469,7 +472,7 @@ struct PublishActivityScreen: View {
                         L18Label(copy: L18Copy.delete, style: .footnote, weight: .semibold, color: CheinColor.destructive)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                 }
             }
             TextField(CheinCopy(zh: "请输入票单名称", en: "Enter a ticket list name").text(lang), text: ticketName(index))
@@ -503,7 +506,7 @@ struct PublishActivityScreen: View {
             } label: {
                 Text("−").font(.chein(.title3)).frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             TextField(label.text(lang), text: Binding(
                 get: { text.wrappedValue },
                 set: { text.wrappedValue = $0; dirty = true }
@@ -517,7 +520,7 @@ struct PublishActivityScreen: View {
             } label: {
                 Text("+").font(.chein(.title3)).frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
         }
         .foregroundStyle(CheinColor.textPrimary)
         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
@@ -587,7 +590,7 @@ struct PublishActivityScreen: View {
                 .frame(minHeight: CheinSpace.rowHeight)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             CheinButton(L18Copy.projects.text(lang)) {
                 opened = CheinLink.to("my-projects")
                 report(CheinCopy(zh: "已打开我的项目", en: "Opened my projects"))
@@ -650,7 +653,7 @@ struct PublishActivityScreen: View {
                 if let err = errors[id] { L18ErrorLine(copy: err) }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .padding(.horizontal, CheinSpace.side)
         .id(id)
     }
@@ -690,7 +693,7 @@ struct PublishActivityScreen: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .foregroundStyle(CheinColor.textPrimary)
                 }
             }
@@ -724,7 +727,7 @@ struct PublishActivityScreen: View {
                             .background(on ? CheinColor.success.opacity(0.16) : CheinColor.secondaryFill, in: Capsule())
                             .overlay(Capsule().strokeBorder(on ? CheinColor.success : CheinColor.textTertiary, lineWidth: 1))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -793,7 +796,7 @@ struct PublishActivityScreen: View {
             }
             .opacity(locked ? 0.5 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
     }
 
     private func wheel(count: Int, selected: Int, label: @escaping (Int) -> String, pick: @escaping (Int) -> Void) -> some View {
@@ -873,7 +876,7 @@ struct PublishActivityScreen: View {
                                 }
                                 .opacity(item.review ? 0.6 : 1)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .accessibilityAddTraits(tplPick == item.id ? .isSelected : [])
                         }
                     }
@@ -974,6 +977,7 @@ struct PublishActivityScreen: View {
                 },
                 onCancel: { coverAsk = false }
             )
+            .l18Pop()
         }
     }
 
@@ -1144,6 +1148,7 @@ struct PublishActivityScreen: View {
                 pendingDelete = nil
                 ask = nil
             })
+            .l18Pop()
         }
     }
 
@@ -1315,7 +1320,7 @@ private struct ActivityWheel: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .id(index)
                     }
                     Color.clear.frame(height: CheinSpace.rowHeight)

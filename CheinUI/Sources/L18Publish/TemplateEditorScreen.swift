@@ -76,8 +76,10 @@ struct TemplateEditorScreen: View {
             }
             if let ask { askCard(ask) }
         }
-        .overlay(alignment: .bottom) { undoChrome }
-        .sheet(item: $overlay) { sheet($0) }
+        .overlay(alignment: .bottom) { undoChrome.animation(CheinMotion.pop, value: undoBeats != nil || undoRules != nil || undoImages != nil).animation(CheinMotion.sheet, value: trashHot) }
+        .l18Stage(item: $overlay, kind: { self.sheetKind($0) }) { sheet($0) }
+        .l18SwipeBack(enabled: overlay == nil && ask == nil, perform: back)
+        .animation(CheinMotion.pop, value: ask)
         .onChange(of: state) { _, new in reseed(new) }
         .task(id: submitToken) { await finishSubmit() }
         .task(id: saveToken) { await finishSave() }
@@ -171,7 +173,7 @@ struct TemplateEditorScreen: View {
                     }
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "选择参与方式", en: "Choose how players join").text(lang)))
                 if draft.join == "scan" {
                     L18ToggleRow(title: CheinCopy(zh: "扫完回复", en: "Reply after scanning"), isOn: flag(\.scanReply))
@@ -263,7 +265,7 @@ struct TemplateEditorScreen: View {
             }
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
     }
 
     private var mediaRow: some View {
@@ -277,7 +279,7 @@ struct TemplateEditorScreen: View {
                 } label: {
                     mediaSlot(draft.qImg ? "photo" : "photo.badge.plus", CheinCopy(zh: draft.qImg ? "已配图" : "配图", en: draft.qImg ? "Image added" : "Images"), on: draft.qImg)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: draft.qImg ? "删除题干配图" : "上传题干配图", en: draft.qImg ? "Delete question image" : "Upload question image").text(lang)))
                 Button {
                     draft.qAudio.toggle()
@@ -286,7 +288,7 @@ struct TemplateEditorScreen: View {
                 } label: {
                     mediaSlot(draft.qAudio ? "checkmark" : "waveform", CheinCopy(zh: draft.qAudio ? "已配音频" : "配音", en: draft.qAudio ? "Audio added" : "Voiceover"), on: draft.qAudio)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
             }
         }
     }
@@ -349,7 +351,7 @@ struct TemplateEditorScreen: View {
                                         .aspectRatio(1, contentMode: .fit)
                                         .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(L18PressStyle())
                                     .foregroundStyle(CheinColor.textSecondary)
                                     .accessibilityLabel(Text(CheinCopy(zh: "添加图片", en: "Add image").text(lang)))
                                 }
@@ -365,7 +367,7 @@ struct TemplateEditorScreen: View {
                 } label: {
                     addLabel(CheinCopy(zh: "添加时间节点 · 延长时间线", en: "Add time stop · extend the timeline"))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 if let message = errors["story"] { L18ErrorLine(copy: zh(message)) }
             }
             .l18Card(bad: errors["story"] != nil)
@@ -402,7 +404,7 @@ struct TemplateEditorScreen: View {
                         draft.rules.append(EditorRule())
                         touch()
                     } label: { addLabel(CheinCopy(zh: "添加一步", en: "Add a step")) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                 }
                 if let message = errors["rules"] { L18ErrorLine(copy: zh(message)) }
             }
@@ -446,7 +448,7 @@ struct TemplateEditorScreen: View {
                 .frame(maxWidth: .infinity)
                 .aspectRatio(1, contentMode: .fit)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: draft.cover ? "更换玩法封面" : "上传玩法封面", en: draft.cover ? "Change game cover" : "Upload game cover").text(lang)))
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text("*").font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.destructive).accessibilityHidden(true)
@@ -496,7 +498,7 @@ struct TemplateEditorScreen: View {
                             .background(EditorGames.catInk(key).opacity(0.18), in: Capsule())
                             .foregroundStyle(EditorGames.catInk(key))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "删除类别 \(EditorGames.cat(key).zh)", en: "Delete category \(EditorGames.cat(key).en)").text(lang)))
                     }
                     Button {
@@ -511,7 +513,7 @@ struct TemplateEditorScreen: View {
                         .frame(minHeight: CheinHit.minimum)
                         .overlay(Capsule().strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                 }
                 if let message = errors["cats"] { L18ErrorLine(copy: zh(message)) }
                 VStack(alignment: .leading, spacing: 2) {
@@ -536,7 +538,7 @@ struct TemplateEditorScreen: View {
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
             .accessibilityAddTraits(.isButton)
@@ -590,12 +592,12 @@ struct TemplateEditorScreen: View {
                                 }
                                 .frame(minHeight: CheinSpace.rowHeight)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .foregroundStyle(CheinColor.textSecondary)
                         }
                     }
                     Button { overlay = .tools } label: { addLabel(CheinCopy(zh: "添加互动工具", en: "Add interactive tool")) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                     if let message = errors["voice"] { L18ErrorLine(copy: zh(message)) }
                 }
                 .l18Card(bad: errors["voice"] != nil)
@@ -625,7 +627,7 @@ struct TemplateEditorScreen: View {
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                 }
                 L18ToggleRow(title: CheinCopy(zh: "勋章", en: "Badges"), isOn: flag(\.rwMedal, clear: "reward"))
                 if draft.rwMedal {
@@ -645,7 +647,7 @@ struct TemplateEditorScreen: View {
                             .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: draft.medalImg ? "更换勋章图片" : "上传勋章图片", en: draft.medalImg ? "Change badge image" : "Upload badge image").text(lang)))
                         EditorLine(text: text(\.medalName, clear: "reward"), placeholder: CheinCopy(zh: "勋章名称，如 老城探秘者", en: "Badge name, e.g. Old Town Explorer"), label: CheinCopy(zh: "勋章名称", en: "Badge name"))
                     }
@@ -676,7 +678,7 @@ struct TemplateEditorScreen: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .foregroundStyle(CheinColor.textPrimary)
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.cardGap)
@@ -723,7 +725,7 @@ struct TemplateEditorScreen: View {
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 CheinButton(L18Copy.projects.text(lang)) {
                     opened = CheinLink.to("my-projects")
                     report(CheinCopy(zh: "已打开我的项目", en: "Opened my projects"))
@@ -773,7 +775,7 @@ struct TemplateEditorScreen: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     .background(CheinColor.destructive, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
         }
         .padding(CheinSpace.side)
         .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
@@ -791,7 +793,7 @@ struct TemplateEditorScreen: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     .background(CheinColor.destructive, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
         }
         .padding(CheinSpace.side)
         .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
@@ -898,7 +900,7 @@ struct TemplateEditorScreen: View {
                         .frame(minHeight: CheinSpace.rowHeight)
                         .opacity(game.reason == nil ? 1 : 0.5)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .accessibilityAddTraits(gamePick == game.key ? .isSelected : [])
                 }
                 HStack(spacing: CheinSpace.cardGap) {
@@ -917,7 +919,7 @@ struct TemplateEditorScreen: View {
                                 .frame(minHeight: CheinHit.minimum)
                                 .background(CheinColor.secondaryFill, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                     } else {
                         VStack(alignment: .leading, spacing: 2) {
                             L18Label(copy: CheinCopy(zh: "还没选玩法", en: "No game picked yet"), style: .footnote, weight: .semibold)
@@ -930,7 +932,7 @@ struct TemplateEditorScreen: View {
                                 .frame(minHeight: CheinHit.minimum)
                                 .background(CheinColor.secondaryFill, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                     }
                 }
                 .padding(CheinSpace.side)
@@ -957,7 +959,7 @@ struct TemplateEditorScreen: View {
                             .background(on ? CheinColor.success.opacity(0.16) : CheinColor.secondaryFill, in: Capsule())
                             .overlay(Capsule().strokeBorder(on ? CheinColor.success : CheinColor.textTertiary, lineWidth: 1))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
@@ -1007,7 +1009,7 @@ struct TemplateEditorScreen: View {
                                 }
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
@@ -1044,7 +1046,7 @@ struct TemplateEditorScreen: View {
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                     }
                 }
             }
@@ -1093,7 +1095,7 @@ struct TemplateEditorScreen: View {
                         .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .foregroundStyle(CheinColor.textPrimary)
                 }
             }
@@ -1145,7 +1147,7 @@ struct TemplateEditorScreen: View {
                         touch()
                         report(CheinCopy(zh: "已上传音频", en: "Audio uploaded"))
                     } label: { addLabel(CheinCopy(zh: "上传音频文件", en: "Upload audio file")) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .padding(.horizontal, CheinSpace.side)
                 } else {
                     HStack(spacing: CheinSpace.cardGap) {
@@ -1160,7 +1162,7 @@ struct TemplateEditorScreen: View {
                                 }
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         Spacer(minLength: CheinSpace.side)
                         Button {
                             draft.voice = "老城讲解.mp3"
@@ -1172,7 +1174,7 @@ struct TemplateEditorScreen: View {
                                 .frame(minHeight: CheinHit.minimum)
                                 .background(CheinColor.secondaryFill, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                     }
                     .padding(.horizontal, CheinSpace.side)
                 }
@@ -1198,7 +1200,7 @@ struct TemplateEditorScreen: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: remove == "finish" ? "移除玩法模块" : "移除\(EditorGames.module(remove)?.title.zh ?? "")", en: remove == "finish" ? "Remove the game module" : "Remove \(EditorGames.module(remove)?.title.en ?? "")").text(lang)))
             }
         }
@@ -1216,7 +1218,7 @@ struct TemplateEditorScreen: View {
             }
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
     }
 
     private func addLabel(_ title: CheinCopy) -> some View {
@@ -1264,7 +1266,7 @@ struct TemplateEditorScreen: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                 }
                 .padding(.leading, CheinSpace.side)
                 .padding(.trailing, CheinRadius.xs)
@@ -1658,6 +1660,14 @@ struct TemplateEditorScreen: View {
                 }
                 ask = nil
             }, onCancel: { ask = nil })
+            .l18Pop()
+        }
+    }
+
+    private func sheetKind(_ item: EditorOverlay) -> L18SheetKind {
+        switch item {
+        case .more, .cover, .tool: .menu
+        default: .sheet
         }
     }
 
@@ -1804,7 +1814,7 @@ private struct EditorGameSettings: View {
                             .background(option.ok ? CheinColor.success : CheinColor.secondaryFill, in: Circle())
                             .overlay(Circle().strokeBorder(option.ok ? CheinColor.success : CheinColor.textTertiary, lineWidth: 1.5))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "设为正确答案 \(["A", "B", "C", "D"][min(index, 3)])", en: "Mark as correct answer \(["A", "B", "C", "D"][min(index, 3)])").text(lang)))
                         EditorLine(text: optionText(index), placeholder: CheinCopy(zh: "选项 \(["A", "B", "C", "D"][min(index, 3)])", en: "Option \(["A", "B", "C", "D"][min(index, 3)])"), label: CheinCopy(zh: "选项", en: "Options"))
                         if draft.opts.count > 2 {
@@ -1819,7 +1829,7 @@ private struct EditorGameSettings: View {
                                     .foregroundStyle(CheinColor.destructive)
                                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "删除选项 \(["A", "B", "C", "D"][min(index, 3)])", en: "Delete option \(["A", "B", "C", "D"][min(index, 3)])").text(lang)))
                         }
                     }
@@ -1842,7 +1852,7 @@ private struct EditorGameSettings: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
             }
         case "qaShot", "photoCheck", "objectCard":
             HStack {
@@ -1872,7 +1882,7 @@ private struct EditorGameSettings: View {
                 }
                 .frame(minHeight: CheinSpace.rowHeight)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             labeled(CheinCopy(zh: "成功结果", en: "Success outcome"), required: true) { EditorLine(text: text(\.okText, 0, nil), placeholder: CheinCopy(zh: "成功后发生什么", en: "What happens on success"), label: CheinCopy(zh: "成功结果", en: "Success outcome")) }
             labeled(CheinCopy(zh: "失败结果", en: "Failure outcome"), required: true) { EditorLine(text: text(\.badText, 0, nil), placeholder: CheinCopy(zh: "失败后发生什么，玩家接下来做什么", en: "What happens on failure and what players do next"), label: CheinCopy(zh: "失败结果", en: "Failure outcome")) }
         case "check":
@@ -1891,7 +1901,7 @@ private struct EditorGameSettings: View {
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                             .background(draft.tier == item.0 ? CheinColor.secondaryFill : Color.clear, in: CheinRadius.continuous(CheinRadius.xs))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                 }
             }
             .padding(2)
@@ -1932,7 +1942,7 @@ private struct EditorGameSettings: View {
                         } label: {
                             Image(systemName: "xmark").foregroundStyle(CheinColor.destructive).frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "删除第 \(index + 1) 张卡", en: "Delete card \(index + 1)").text(lang)))
                     }
                 }
@@ -1950,7 +1960,7 @@ private struct EditorGameSettings: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
             }
         case "estimate":
             labeled(CheinCopy(zh: "题目", en: "Question")) { EditorLine(text: text(\.q, 0, nil), placeholder: CheinCopy(zh: "例如 这条街一共有多少棵梧桐？", en: "e.g. How many plane trees are on this street?"), label: CheinCopy(zh: "题目", en: "Question")) }
@@ -2051,7 +2061,7 @@ private struct EditorPreview: View {
                     Button { shift(-1) } label: {
                         Image(systemName: "chevron.left").frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .disabled(play.index <= 0)
                     .opacity(play.index <= 0 ? 0.3 : 1)
                     .accessibilityLabel(Text(CheinCopy(zh: "上一步", en: "Previous step").text(lang)))
@@ -2061,7 +2071,7 @@ private struct EditorPreview: View {
                     Button { shift(1) } label: {
                         Image(systemName: "chevron.right").frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .disabled(play.index >= play.steps.count - 1)
                     .opacity(play.index >= play.steps.count - 1 ? 0.3 : 1)
                     .accessibilityLabel(Text(CheinCopy(zh: "下一步", en: "Next").text(lang)))
@@ -2257,7 +2267,7 @@ private struct EditorPreview: View {
                     .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                     .overlay { if play.pick == index { CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.textPrimary, lineWidth: 1.5) } }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
             }
         case "qaShot", "photoCheck", "objectCard":
             Button(action: submit) {
@@ -2268,7 +2278,7 @@ private struct EditorPreview: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
                 .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
         case "coin":
             L18Label(copy: CheinCopy(zh: draft.q.isEmpty ? "抛一次，认结果" : draft.q, en: draft.q.isEmpty ? "Toss once and accept the result" : L18English.of(draft.q)), style: .body, color: CheinColor.textSecondary)
         case "dice":
@@ -2296,7 +2306,7 @@ private struct EditorPreview: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
                     .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
             }
         }
     }
