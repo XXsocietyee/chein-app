@@ -56,8 +56,8 @@ struct ParticipationDetailScreen: View {
                         detail: L12Copy.refundSoon.text(lang),
                         symbol: "checkmark",
                         action: L12Copy.viewOrder.text(lang)
-                    ) { session.open("order-detail", params: ["id": "o1"]) }
-                } else {
+                    ) { session.open(CheinLink.to("order-detail"), params: ["id": "o1"]) }
+                } else if live == "normal" || live == "completed" || live == "cancel-confirm" {
                     detail
                 }
             }
@@ -150,7 +150,7 @@ struct ParticipationDetailScreen: View {
                     .padding(.bottom, CheinSpace.titleToContent)
                 HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
                     Text(record.shortName.text(lang))
-                        .font(.system(size: CheinSpace.titleToContent, weight: .bold))
+                        .font(.chein(.title2, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: CheinSpace.side)
@@ -168,20 +168,20 @@ struct ParticipationDetailScreen: View {
                     .padding(.bottom, CheinSpace.side)
                 L12Group {
                     L12Cell(title: L12Copy.clues.text(lang), subtitle: (done ? L12Copy.cluesAll : L12Copy.cluesSome).text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", chevron: true) {
-                        session.open("roam-session")
+                        session.open(CheinLink.to("roam-session"))
                     }
                     Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
                     L12Cell(title: L12Copy.receipt.text(lang), subtitle: L12Copy.standardTicket.text(lang), symbol: "ticket", chevron: true) {
-                        session.open("ticket-detail", params: ["id": "k1"])
+                        session.open(CheinLink.to("ticket-detail"), params: ["id": "k1"])
                     }
                     Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
                     L12Cell(title: L12Copy.orderDetail.text(lang), symbol: "bag", chevron: true) {
-                        session.open("order-detail", params: ["id": "o1"])
+                        session.open(CheinLink.to("order-detail"), params: ["id": "o1"])
                     }
                     if done {
                         Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
                         L12Cell(title: L12Copy.badges.text(lang), subtitle: L12Copy.nightWalker.text(lang), symbol: "medal", chevron: true) {
-                            session.open("badges")
+                            session.open(CheinLink.to("badges"))
                         }
                     }
                 }
@@ -203,7 +203,7 @@ struct ParticipationDetailScreen: View {
 
     private var progressCard: some View {
         Button {
-            session.open("activity-detail", params: ["id": record.activityID])
+            session.open(CheinLink.to("activity-detail"), params: ["id": record.activityID])
         } label: {
             VStack(alignment: .leading, spacing: L12Metric.none) {
                 HStack(spacing: L12Metric.tight) {
@@ -236,8 +236,8 @@ struct ParticipationDetailScreen: View {
 
     private var score: some View {
         HStack(alignment: .center, spacing: L12PassMetric.tilePad) {
-            Text("🕵️")
-                .font(.system(size: CheinSpace.titleToContent + L12Metric.hair))
+            Image(systemName: "person")
+                .font(.chein(.title2))
                 .frame(width: L12PassMetric.avatar, height: L12PassMetric.avatar)
                 .background(CheinColor.ground.opacity(0.35), in: CheinRadius.continuous(CheinRadius.m))
                 .accessibilityHidden(true)
@@ -275,7 +275,7 @@ struct ParticipationDetailScreen: View {
             tile(symbol: "qrcode", title: L12Copy.showCode, subtitle: L12Copy.staffScan, label: L12Copy.showCode) { sheet = .redeemQR }
             tile(symbol: "camera", title: L12Copy.scanVenue, subtitle: L12Copy.gpsOff, label: L12Copy.scanCheckIn) { sheet = .scanVenue }
             if done {
-                tile(symbol: "star", title: L12Copy.roleScore, subtitle: L12Copy.thisRound) { session.open("character") }
+                tile(symbol: "star", title: L12Copy.roleScore, subtitle: L12Copy.thisRound) { session.open(CheinLink.to("character")) }
             } else {
                 tile(symbol: "pencil", title: L12Copy.editSignup, subtitle: L12Copy.editFields) { sheet = .editSignup }
             }
@@ -320,12 +320,12 @@ struct ParticipationDetailScreen: View {
         HStack(spacing: L12PassMetric.gap) {
             if done {
                 CheinButton(L12Copy.writeReview.text(lang), kind: .secondary) {
-                    session.open("activity-detail", params: ["id": record.activityID])
+                    session.open(CheinLink.to("activity-detail"), params: ["id": record.activityID])
                 }
                 CheinButton(L12Copy.shareScore.text(lang)) { sheet = .share }
             } else {
                 CheinButton(L12Copy.startGame.text(lang)) {
-                    session.open("play-session", params: ["id": record.id])
+                    session.open(CheinLink.to("play-session"), params: ["id": record.id])
                 }
             }
         }
@@ -356,7 +356,6 @@ struct ParticipationDetailScreen: View {
                     .accessibilityLabel(CheinCopy(zh: "核销二维码，每 30 秒刷新", en: "Redeem QR code, refreshes every 30 seconds").text(lang))
                 Text(L12Copy.codeDigits.text(lang))
                     .font(.chein(.title3, weight: .bold))
-                    .tracking(2)
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(L12Copy.codeHelp.text(lang))
                     .font(.chein(.footnote))
@@ -378,7 +377,7 @@ struct ParticipationDetailScreen: View {
             VStack(spacing: CheinSpace.side) {
                 L12SheetTitle(title: L12Copy.scanTitle.text(lang))
                 Image(systemName: "camera")
-                    .font(.system(size: CheinSpace.fieldHeight))
+                    .font(.chein(.largeTitle))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: L12PassMetric.qr, height: L12PassMetric.qr)
                     .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.card))
@@ -411,7 +410,7 @@ struct ParticipationDetailScreen: View {
                 L12Group {
                     L12Cell(title: L12Copy.attendee.text(lang), value: L12Copy.linYe.text(lang), chevron: true) {
                         sheet = nil
-                        session.open("participant-pick")
+                        session.open(CheinLink.to("participant-pick"))
                     }
                     Divider().padding(.leading, CheinSpace.side)
                     L12Cell(title: L12Copy.phone.text(lang), value: L12Copy.maskedPhone.text(lang), chevron: true) {
@@ -446,7 +445,7 @@ struct ParticipationDetailScreen: View {
             L12Group {
                 L12Cell(title: L12Copy.liveSupport.text(lang), subtitle: L12Copy.replyTime.text(lang), symbol: "bubble.left", chevron: true) {
                     sheet = nil
-                    session.open("im-chat", params: ["id": "sys"])
+                    session.open(CheinLink.to("im-chat"), params: ["id": "sys"])
                 }
                 Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
                 L12Cell(title: L12Copy.supportPhone.text(lang), subtitle: L12Copy.supportNumber.text(lang), symbol: "phone", chevron: true) {

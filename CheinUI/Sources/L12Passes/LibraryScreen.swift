@@ -53,13 +53,13 @@ struct MarketLibraryScreen: View {
                 detail: L12Copy.networkRetry.text(lang),
                 retryTitle: L12Copy.retry.text(lang)
             ) { live = "normal" }
-        } else if themes.isEmpty {
+        } else if live == "empty" || themes.isEmpty {
             L12Status(symbol: "flag", title: L12Copy.emptyKind.text(lang))
-        } else {
-            VStack(spacing: CheinSpace.cardGap) {
+        } else if live == "normal" {
+            VStack(spacing: L12PassMetric.tilePad) {
                 ForEach(Array(themes.enumerated()), id: \.element.id) { index, theme in
                     Button {
-                        session.open("topic-detail", params: ["id": theme.topicID])
+                        session.open(CheinLink.to("topic-detail"), params: ["id": theme.topicID])
                     } label: {
                         card(theme)
                     }
@@ -81,7 +81,7 @@ struct MarketLibraryScreen: View {
         ZStack {
             CheinColor.surface
             Image(systemName: theme.symbol)
-                .font(.system(size: CheinSpace.rowHeight * 2))
+                .font(.chein(.largeTitle))
                 .foregroundStyle((theme.kind == 1 ? CheinColor.warning : CheinColor.accent).opacity(0.9))
                 .accessibilityHidden(true)
             LinearGradient(
@@ -139,7 +139,7 @@ struct MarketLibraryScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
         .frame(maxWidth: .infinity, minHeight: L12PassMetric.cover, alignment: .leading)
-        .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
     }
 
     private func tagRow(_ theme: L12Theme) -> some View {

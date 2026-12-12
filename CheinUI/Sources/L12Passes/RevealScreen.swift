@@ -37,7 +37,7 @@ struct PassRevealScreen: View {
                     L12Wash()
                     L12Status(symbol: "lock", title: L12Copy.merchantNone.text(lang))
                 }
-            } else {
+            } else if state == "normal" || state == "active" {
                 stage
             }
         }
@@ -77,7 +77,7 @@ struct PassRevealScreen: View {
     private var key: some View {
         VStack {
             Image(systemName: "key.fill")
-                .font(.system(size: CheinSpace.rowHeight + CheinSpace.cta))
+                .font(.chein(.largeTitle))
                 .foregroundStyle(CheinColor.warning)
                 .rotationEffect(.degrees(-24))
                 .offset(y: bob ? -L12Metric.tight : L12Metric.tight)
@@ -92,7 +92,7 @@ struct PassRevealScreen: View {
                 .padding(.top, CheinSpace.rowHeight + L12Metric.tight)
                 .onAppear {
                     guard !reduceMotion, !active else { return }
-                    withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                    withAnimation(CheinMotion.glass.repeatForever(autoreverses: true)) {
                         bob = true
                     }
                 }
@@ -118,7 +118,7 @@ struct PassRevealScreen: View {
             .frame(height: geo.size.height * 0.62)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .offset(y: showGradient ? geo.size.height * 0.14 : geo.size.height)
-            .animation(.timingCurve(0.2, 0.7, 0.2, 1, duration: reduceMotion ? 0 : 1.1), value: showGradient)
+            .animation(reduceMotion ? nil : CheinMotion.push, value: showGradient)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -130,7 +130,6 @@ struct PassRevealScreen: View {
             VStack(spacing: L12Metric.tight + L12Metric.hair) {
                 Text(active ? L12Copy.passActive.text(lang) : L12Copy.passSpaced.text(lang))
                     .font(.chein(.caption, weight: .semibold))
-                    .tracking(4)
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
                     .rise(showEyebrow, distance: L12Metric.tight, reduce: reduceMotion)
                 Text(active ? L12Copy.allPlayable.text(lang) : L12Copy.winKey.text(lang))
@@ -146,13 +145,17 @@ struct PassRevealScreen: View {
             .fixedSize(horizontal: false, vertical: true)
             .shadow(color: CheinColor.ground.opacity(0.45), radius: L12Metric.tight, y: 1)
             CheinButton(active ? L12Copy.openLibrary.text(lang) : L12Copy.start.text(lang)) {
-                session.open(active ? "market-library" : "market-membership")
+                if active {
+                    session.open(CheinLink.to("market-library"))
+                } else {
+                    session.open(CheinLink.to("market-membership"))
+                }
             }
             .opacity(showButton ? 1 : 0)
             .offset(y: showButton ? 0 : L12Metric.tight)
             .allowsHitTesting(showButton)
             .accessibilityHidden(!showButton)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.55), value: showButton)
+            .animation(reduceMotion ? nil : CheinMotion.push, value: showButton)
         }
         .padding(.horizontal, CheinSpace.sectionTop)
         .padding(.bottom, CheinSpace.sectionTop + CheinSpace.side)
@@ -234,6 +237,6 @@ private extension View {
         opacity(on ? 1 : 0)
             .offset(y: on ? 0 : distance)
             .accessibilityHidden(!on)
-            .animation(reduce ? nil : .easeOut(duration: 0.55), value: on)
+            .animation(reduce ? nil : CheinMotion.push, value: on)
     }
 }

@@ -119,13 +119,13 @@ struct MarketGiftScreen: View {
                     .scaleEffect(glow ? 1.18 : 1)
                     .onAppear {
                         guard !reduceMotion else { return }
-                        withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                        withAnimation(CheinMotion.glass.repeatForever(autoreverses: true)) {
                             glow = true
                         }
                     }
             }
             Image(systemName: claimed ? "checkmark" : "gift")
-                .font(.system(size: CheinSpace.fieldHeight - L12Metric.hair, weight: .regular))
+                .font(.chein(.largeTitle))
                 .foregroundStyle(markInk)
                 .frame(width: L12PassMetric.gift, height: L12PassMetric.gift)
                 .background(markFill, in: Circle())
@@ -162,9 +162,9 @@ struct MarketGiftScreen: View {
             } else if claimed {
                 CheinButton(codeMode ? L12Copy.play.text(lang) : L12Copy.view.text(lang)) {
                     if codeMode {
-                        session.open("market-library")
+                        session.open(CheinLink.to("market-library"))
                     } else {
-                        session.open("market-pass-order", params: ["no": "gift"])
+                        session.open(CheinLink.to("market-pass-order"), params: ["no": "gift"])
                     }
                 }
             } else if codeMode {
@@ -172,7 +172,6 @@ struct MarketGiftScreen: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
-                    .tracking(2)
                     .frame(minHeight: CheinSpace.fieldHeight)
                     .padding(.horizontal, CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))

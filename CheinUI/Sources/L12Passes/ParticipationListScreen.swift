@@ -17,6 +17,12 @@ struct ParticipationListScreen: View {
         _live = State(initialValue: state)
     }
 
+    private var logInTitle: CheinCopy { CheinCopy(zh: "登录后查看", en: "Log in to view") }
+    private var logInDetail: CheinCopy {
+        CheinCopy(zh: "登录后查看你参与过的活动", en: "Log in to view events you’ve joined")
+    }
+    private var logIn: CheinCopy { CheinCopy(zh: "登录", en: "Log in") }
+
     private var records: [L12Record] {
         guard live != "empty" else { return [] }
         if tab == 0 { return L12Data.records }
@@ -34,10 +40,10 @@ struct ParticipationListScreen: View {
                     if live == "signed-out" {
                         L12Status(
                             symbol: "person",
-                            title: L12Copy.signInTitle.text(lang),
-                            detail: L12Copy.participationSigned.text(lang),
-                            actionTitle: L12Copy.login.text(lang)
-                        ) { session.open("login") }
+                            title: logInTitle.text(lang),
+                            detail: logInDetail.text(lang),
+                            actionTitle: logIn.text(lang)
+                        ) { session.open(CheinLink.to("login")) }
                     } else {
                         L12FillTabs(
                             titles: [
@@ -79,14 +85,14 @@ struct ParticipationListScreen: View {
                 detail: L12Copy.networkLater.text(lang),
                 retryTitle: L12Copy.retry.text(lang)
             ) { live = "normal" }
-        } else if records.isEmpty {
+        } else if live == "empty" || records.isEmpty {
             L12Status(
                 symbol: "flag",
                 title: tab == 0 ? L12Copy.emptyParticipation.text(lang) : L12Copy.emptyFilter.text(lang),
                 actionTitle: L12Copy.seeEvents.text(lang)
-            ) { session.open("activity-list") }
-        } else {
-            VStack(spacing: CheinSpace.cardGap) {
+            ) { session.open(CheinLink.to("activity-list")) }
+        } else if live == "normal" || live == "privacy" {
+            VStack(spacing: L12PassMetric.tilePad) {
                 ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
                     card(record)
                         .modifier(L12Rise(index: index, reduceMotion: reduceMotion))
@@ -100,7 +106,7 @@ struct ParticipationListScreen: View {
     private func card(_ record: L12Record) -> some View {
         VStack(alignment: .leading, spacing: L12Metric.hair) {
             Button {
-                session.open("participation-detail", params: ["id": record.id])
+                session.open(CheinLink.to("participation-detail"), params: ["id": record.id])
             } label: {
                 HStack(alignment: .top, spacing: L12PassMetric.gap) {
                     thumb(record)
@@ -127,7 +133,7 @@ struct ParticipationListScreen: View {
                         .frame(width: L12PassMetric.thumb)
                         .accessibilityHidden(true)
                     Button {
-                        session.open("ticket-detail", params: ["id": "k1"])
+                        session.open(CheinLink.to("ticket-detail"), params: ["id": "k1"])
                     } label: {
                         Text(L12Copy.viewReceipt.text(lang))
                             .font(.chein(.footnote, weight: .semibold))
@@ -146,15 +152,15 @@ struct ParticipationListScreen: View {
             }
         }
         .padding(L12PassMetric.inset)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
     }
 
     private func thumb(_ record: L12Record) -> some View {
         ZStack {
             CheinColor.secondaryFill
             Image(systemName: record.symbol)
-                .font(.system(size: CheinSpace.rowHeight))
-                .foregroundStyle(toneColor(record.tone))
+                .font(.chein(.title1))
+                .foregroundStyle(toneInk(record.tone))
         }
         .frame(width: L12PassMetric.thumb, height: L12PassMetric.thumb)
         .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -162,7 +168,7 @@ struct ParticipationListScreen: View {
     }
 
     private func statusBadge(_ record: L12Record) -> some View {
-        let tint = toneColor(record.tone)
+        let tint = toneInk(record.tone)
         return L12TintChip(
             title: record.status.text(lang),
             tint: record.tone == .neutral ? CheinColor.textPrimary : tint,
@@ -170,7 +176,7 @@ struct ParticipationListScreen: View {
         )
     }
 
-    private func toneColor(_ tone: L12Tone) -> Color {
+    private func toneInk(_ tone: L12Tone) -> Color {
         switch tone {
         case .success: CheinColor.success
         case .accent: CheinColor.accent
@@ -227,11 +233,11 @@ struct ParticipationListScreen: View {
                         agreeLine
                         agreeLink(L12Copy.terms.text(lang)) {
                             sheet = nil
-                            session.open("legal")
+                            session.open(CheinLink.to("legal"))
                         }
                         agreeLink(L12Copy.privacyGuide.text(lang)) {
                             sheet = nil
-                            session.open("privacy")
+                            session.open(CheinLink.to("privacy"))
                         }
                     }
                     VStack(alignment: .leading, spacing: L12Metric.none) {
@@ -239,11 +245,11 @@ struct ParticipationListScreen: View {
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                         agreeLink(L12Copy.terms.text(lang), fills: true) {
                             sheet = nil
-                            session.open("legal")
+                            session.open(CheinLink.to("legal"))
                         }
                         agreeLink(L12Copy.privacyGuide.text(lang), fills: true) {
                             sheet = nil
-                            session.open("privacy")
+                            session.open(CheinLink.to("privacy"))
                         }
                     }
                 }
