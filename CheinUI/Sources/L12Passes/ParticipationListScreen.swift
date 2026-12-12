@@ -67,11 +67,12 @@ struct ParticipationListScreen: View {
             guard !Task.isCancelled, live == "privacy" else { return }
             sheet = .privacy
         }
-        .sheet(item: $sheet) { item in
-            if item == .privacy {
-                privacy
+        .overlay {
+            if sheet == .privacy {
+                L12DragSheet(onDismiss: { sheet = nil }) { privacy }
             }
         }
+        .l12EdgeBack(enabled: showsBack && sheet == nil) { session.back() }
     }
 
     @ViewBuilder
@@ -147,7 +148,7 @@ struct ParticipationListScreen: View {
                                 Capsule().stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: L12Metric.hair / 8)
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L12PressStyle())
                 }
             }
         }
@@ -211,7 +212,7 @@ struct ParticipationListScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: fills ? .infinity : nil, minHeight: CheinHit.minimum, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L12PressStyle())
     }
 
     private var privacy: some View {
@@ -264,6 +265,5 @@ struct ParticipationListScreen: View {
             }
             .padding(CheinSpace.side)
         }
-        .l12Sheet(true)
     }
 }

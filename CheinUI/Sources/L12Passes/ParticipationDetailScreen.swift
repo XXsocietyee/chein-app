@@ -16,6 +16,9 @@ struct ParticipationDetailScreen: View {
     @State private var saveBusy = false
     @State private var grown = false
     @State private var dangerTaps = 0
+    @State private var zooming = false
+    @State private var zoomFull = false
+    @State private var cardFrame: CGRect = .zero
 
     init(state: String, showsBack: Bool, recordID: String?) {
         self.state = state
@@ -71,31 +74,70 @@ struct ParticipationDetailScreen: View {
             confirmCancel = true
         }
         .onChange(of: done) { _, _ in grow() }
-        .sheet(item: $sheet) { item in
-            switch item {
-            case .share: L12ShareSheet { sheet = nil }
-            case .redeemQR: codeSheet
-            case .scanVenue: scanSheet
-            case .editSignup: editSheet
-            case .support: supportSheet
-            default: EmptyView()
+        .scaleEffect(zoomFull ? 0.94 : 1)
+        .animation(reduceMotion ? nil : CheinMotion.push, value: zoomFull)
+        .coordinateSpace(name: "l12detail")
+        .onPreferenceChange(L12FrameKey.self) { cardFrame = $0 }
+        .overlay {
+            if let item = sheet {
+                L12DragSheet(covered: confirmCancel, onDismiss: { sheet = nil }) {
+                    sheetSurface(item)
+                }
             }
         }
         .overlay {
             if confirmCancel {
-                L12DialogCover(
-                    title: L12Copy.cancelSignupTitle.text(lang),
-                    message: L12Copy.cancelSignupBody.text(lang),
-                    confirm: L12Copy.cancelSignup.text(lang),
-                    cancel: L12Copy.cancel.text(lang),
-                    danger: true,
-                    onConfirm: {
-                        confirmCancel = false
-                        live = "cancelled"
-                    },
-                    onCancel: { confirmCancel = false }
-                )
+                L12PopSurface {
+                    L12DialogCover(
+                        title: L12Copy.cancelSignupTitle.text(lang),
+                        message: L12Copy.cancelSignupBody.text(lang),
+                        confirm: L12Copy.cancelSignup.text(lang),
+                        cancel: L12Copy.cancel.text(lang),
+                        danger: true,
+                        onConfirm: {
+                            confirmCancel = false
+                            live = "cancelled"
+                        },
+                        onCancel: { confirmCancel = false }
+                    )
+                }
             }
+        }
+        .overlay { zoomLayer }
+        .l12EdgeBack(enabled: showsBack && sheet == nil && !confirmCancel && !zooming) { session.back() }
+    }
+
+    @ViewBuilder
+    private func sheetSurface(_ item: L12Sheet) -> some View {
+        switch item {
+        case .share: L12ShareSheet { sheet = nil }
+        case .redeemQR: codeSheet
+        case .scanVenue: scanSheet
+        case .editSignup: editSheet
+        case .support: supportSheet
+        default: EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private var zoomLayer: some View {
+        if zooming, cardFrame.width > 1 {
+            GeometryReader { geo in
+                progressLabel
+                    .frame(
+                        width: zoomFull ? geo.size.width : cardFrame.width,
+                        height: zoomFull ? geo.size.height : cardFrame.height,
+                        alignment: .topLeading
+                    )
+                    .background(CheinColor.ground)
+                    .clipShape(CheinRadius.continuous(zoomFull ? L12Metric.none : CheinRadius.m))
+                    .position(
+                        x: zoomFull ? geo.size.width / 2 : cardFrame.midX,
+                        y: zoomFull ? geo.size.height / 2 : cardFrame.midY
+                    )
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
         }
     }
 
@@ -203,9 +245,21 @@ struct ParticipationDetailScreen: View {
 
     private var progressCard: some View {
         Button {
-            session.open(CheinLink.to("activity-detail"), params: ["id": record.activityID])
+            openActivity()
         } label: {
-            VStack(alignment: .leading, spacing: L12Metric.none) {
+            progressLabel
+        }
+        .buttonStyle(L12PressStyle())
+        .background {
+            GeometryReader { geo in
+                Color.clear.preference(key: L12FrameKey.self, value: geo.frame(in: .named("l12detail")))
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var progressLabel: some View {
+        VStack(alignment: .leading, spacing: L12Metric.none) {
                 HStack(spacing: L12Metric.tight) {
                     L12TintChip(title: L12Copy.classic.text(lang), tint: CheinColor.accent, fill: CheinColor.accent.opacity(0.2))
                     Text(done ? L12Copy.completed.text(lang) : L12Copy.inProgress.text(lang))
@@ -229,9 +283,22 @@ struct ParticipationDetailScreen: View {
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    private func openActivity() {
+        guard !zooming else { return }
+        guard cardFrame.width > 1 else {
+            session.open(CheinLink.to("activity-detail"), params: ["id": record.activityID])
+            return
         }
-        .buttonStyle(L12PressStyle())
-        .padding(.horizontal, CheinSpace.side)
+        zooming = true
+        Task { @MainActor in
+            withAnimation(reduceMotion ? nil : CheinMotion.push) { zoomFull = true }
+            if !reduceMotion { try? await Task.sleep(nanoseconds: 420_000_000) }
+            session.open(CheinLink.to("activity-detail"), params: ["id": record.activityID])
+            zooming = false
+            zoomFull = false
+        }
     }
 
     private var score: some View {
@@ -371,7 +438,6 @@ struct ParticipationDetailScreen: View {
             }
             .padding(CheinSpace.side)
         }
-        .l12Sheet(true)
     }
 
     private var scanSheet: some View {
@@ -402,7 +468,6 @@ struct ParticipationDetailScreen: View {
             }
             .padding(CheinSpace.side)
         }
-        .l12Sheet(true)
     }
 
     private var editSheet: some View {
@@ -438,7 +503,6 @@ struct ParticipationDetailScreen: View {
             }
             .padding(.vertical, CheinSpace.side)
         }
-        .l12Sheet(true)
     }
 
     private var supportSheet: some View {
@@ -458,7 +522,6 @@ struct ParticipationDetailScreen: View {
             if let toast = session.toast { L12ToastBanner(text: toast) }
         }
         .padding(.vertical, CheinSpace.side)
-        .l12Sheet(false)
     }
 
     private func grow() {

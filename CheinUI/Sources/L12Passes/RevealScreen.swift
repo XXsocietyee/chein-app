@@ -42,6 +42,7 @@ struct PassRevealScreen: View {
             }
         }
         .task { await play() }
+        .l12EdgeBack(enabled: showsBack) { session.back() }
     }
 
     private var stage: some View {
@@ -175,7 +176,7 @@ struct PassRevealScreen: View {
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.75))
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L12PressStyle())
                 .accessibilityLabel(L12Copy.skip.text(lang))
                 .cheinHaptic(.selection, trigger: skipTaps)
             }

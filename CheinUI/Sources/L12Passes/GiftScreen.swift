@@ -86,6 +86,7 @@ struct MarketGiftScreen: View {
                 popped = true
             }
         }
+        .l12EdgeBack(enabled: showsBack) { session.back() }
     }
 
     private var giftTitle: some View {

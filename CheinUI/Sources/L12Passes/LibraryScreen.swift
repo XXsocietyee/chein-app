@@ -9,6 +9,7 @@ struct MarketLibraryScreen: View {
     let showsBack: Bool
     @State private var live: String
     @State private var tab = 0
+    @State private var sealTaps = 0
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -40,6 +41,7 @@ struct MarketLibraryScreen: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
+        .l12EdgeBack(enabled: showsBack) { session.back() }
     }
 
     @ViewBuilder
@@ -59,11 +61,13 @@ struct MarketLibraryScreen: View {
             VStack(spacing: L12PassMetric.tilePad) {
                 ForEach(Array(themes.enumerated()), id: \.element.id) { index, theme in
                     Button {
+                        sealTaps += 1
                         session.open(CheinLink.to("topic-detail"), params: ["id": theme.topicID])
                     } label: {
                         card(theme)
                     }
                     .buttonStyle(L12PressStyle())
+                    .cheinHaptic(.heavy, trigger: sealTaps)
                     .modifier(L12Rise(index: index, reduceMotion: reduceMotion))
                     .accessibilityLabel(viewTheme(theme))
                 }
@@ -289,7 +293,7 @@ struct L12FillTabs: View {
                             .padding(.horizontal, L12Metric.hair)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L12PressStyle())
                     .accessibilityAddTraits(selection == index ? .isSelected : [])
                 }
             }
@@ -392,5 +396,196 @@ struct L12SheetTitle: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+    }
+}
+
+struct L12FrameKey: PreferenceKey {
+    static var defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next.width > 0 { value = next }
+    }
+}
+
+struct L12WidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+struct L12PanelKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+extension View {
+    func l12EdgeBack(enabled: Bool, perform: @escaping () -> Void) -> some View {
+        modifier(L12EdgeBack(enabled: enabled, perform: perform))
+    }
+}
+
+struct L12EdgeBack: ViewModifier {
+    var enabled: Bool
+    let perform: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drag: CGFloat = 0
+    @State private var armed = false
+    @State private var width: CGFloat = 1
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if !enabled {
+            content
+        } else {
+            content
+                .offset(x: drag)
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.preference(key: L12WidthKey.self, value: geo.size.width)
+                    }
+                }
+                .onPreferenceChange(L12WidthKey.self) { width = max($0, 1) }
+                .simultaneousGesture(edgeGesture)
+        }
+    }
+
+    private var edgeGesture: some Gesture {
+        DragGesture(minimumDistance: L12Metric.tight, coordinateSpace: .local)
+            .onChanged { value in
+                if !armed {
+                    guard value.startLocation.x < CheinSpace.titleToContent else { return }
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    armed = true
+                }
+                drag = max(0, value.translation.width)
+            }
+            .onEnded { value in
+                let wasArmed = armed
+                armed = false
+                guard wasArmed else { return }
+                let projected = max(value.translation.width, value.predictedEndTranslation.width)
+                if projected > width * 0.5 {
+                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackFinish) { drag = width }
+                    Task { @MainActor in
+                        if !reduceMotion { try? await Task.sleep(nanoseconds: 320_000_000) }
+                        perform()
+                    }
+                } else {
+                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { drag = 0 }
+                }
+            }
+    }
+}
+
+struct L12PopSurface<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    var body: some View {
+        content()
+            .scaleEffect(shown ? 1 : 1.08)
+            .opacity(shown ? 1 : 0)
+            .onAppear {
+                withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = true }
+            }
+    }
+}
+
+struct L12DragSheet<Content: View>: View {
+    var covered: Bool = false
+    let onDismiss: () -> Void
+    @ViewBuilder var content: () -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinLang) private var lang
+    @State private var shown = false
+    @State private var glassOn = false
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+    @State private var panelHeight: CGFloat = 1
+    @State private var dismissed = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let travel = max(geo.size.height, 1)
+            let pull = max(drag, 0)
+            let limit = max(panelHeight, 1)
+            let scrim = (shown ? 1 : 0) * max(0, 1 - pull / limit)
+            ZStack(alignment: .bottom) {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .background(CheinColor.ground.opacity(0.45 * scrim).ignoresSafeArea())
+                    .onTapGesture { dismiss(travel: travel) }
+                VStack(spacing: L12Metric.none) {
+                    Capsule()
+                        .fill(CheinColor.textPrimary.opacity(0.3))
+                        .frame(width: CheinSpace.side * 2 + L12Metric.hair, height: L12Metric.hair)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .accessibilityLabel(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang))
+                    content()
+                        .frame(maxWidth: .infinity, maxHeight: travel - CheinSpace.rowHeight, alignment: .top)
+                }
+                .background {
+                    GeometryReader { panel in
+                        Color.clear.preference(key: L12PanelKey.self, value: panel.size.height)
+                    }
+                }
+                .background {
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                        .opacity(glassOn ? 1 : 0)
+                }
+                .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+                .padding(.horizontal, L12Metric.tight)
+                .padding(.bottom, L12Metric.tight)
+                .offset(y: (shown ? 0 : travel) + drag)
+                .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
+                .offset(y: covered ? L12Metric.tight : 0)
+                .coordinateSpace(name: "l12sheet")
+                .simultaneousGesture(pullGesture(travel: travel))
+                .allowsHitTesting(!covered)
+            }
+            .onPreferenceChange(L12PanelKey.self) { panelHeight = max($0, 1) }
+            .animation(reduceMotion ? nil : CheinMotion.sheet, value: covered)
+        }
+        .ignoresSafeArea()
+        .onAppear {
+            withAnimation(reduceMotion ? nil : CheinMotion.sheet) { shown = true }
+            withAnimation(reduceMotion ? nil : CheinMotion.glass) { glassOn = true }
+        }
+    }
+
+    private func pullGesture(travel: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: L12Metric.tight, coordinateSpace: .named("l12sheet"))
+            .onChanged { value in
+                guard value.startLocation.y < CheinHit.minimum * 2 else { return }
+                dragging = true
+                let raw = value.translation.height
+                drag = raw < 0 ? raw / 3 : raw
+            }
+            .onEnded { value in
+                guard dragging else { return }
+                dragging = false
+                let projected = max(value.translation.height, value.predictedEndTranslation.height)
+                if projected > max(panelHeight, 1) * 0.5 {
+                    dismiss(travel: travel)
+                } else {
+                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    private func dismiss(travel: CGFloat) {
+        guard !dismissed else { return }
+        dismissed = true
+        withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = travel }
+        withAnimation(reduceMotion ? nil : CheinMotion.glass) { glassOn = false }
+        Task { @MainActor in
+            if !reduceMotion { try? await Task.sleep(nanoseconds: 340_000_000) }
+            onDismiss()
+        }
     }
 }
