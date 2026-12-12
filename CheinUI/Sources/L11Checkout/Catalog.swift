@@ -48,7 +48,11 @@ public struct L11CheckoutRoot: View {
                 }
         }
         .sheet(item: Binding(get: { store.sheet }, set: { store.sheet = $0 })) { item in
-            L11SheetHost(store: store, sheet: item)
+            if item == .review {
+                L11ReviewSheet(store: store)
+            } else {
+                L11SheetHost(store: store, sheet: item)
+            }
         }
         .overlay {
             if let dialog = store.dialog {

@@ -4,6 +4,7 @@ import CheinDesign
 struct ActivityDetailView: View {
     var store: L11Store
     @Environment(\.cheinLang) private var lang
+    @State private var reloading = false
 
     private var state: String { store.activityState }
     private var activity: L11Activity { store.activity }
@@ -24,7 +25,16 @@ struct ActivityDetailView: View {
                     title: pair("活动详情无法打开", "Couldn’t open event details"),
                     detail: pair("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                     actionTitle: pair("重新读取", "Reload"),
-                    action: { store.applyActivity("normal") }
+                    busy: reloading,
+                    action: {
+                        guard reloading == false else { return }
+                        reloading = true
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(900))
+                            reloading = false
+                            store.applyActivity("normal")
+                        }
+                    }
                 )
             } else if state == "empty" {
                 L11Status(
@@ -117,7 +127,7 @@ struct ActivityDetailView: View {
             }
             .padding(CheinSpace.side)
         }
-        .frame(height: CheinSpace.rowHeight * 3 + CheinSpace.side)
+        .frame(height: 200)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
@@ -176,19 +186,29 @@ struct ActivityDetailView: View {
     private var facts: some View {
         L11Card {
             L11ValueRow(title: pair("分类", "Category"), value: activity.category.text(lang))
+            factLine
             L11ValueRow(title: pair("集合点", "Meeting point"), value: activity.address.text(lang), underlinesValue: true) {
                 store.dialog = .address(full: true)
                 store.pulse(.selection)
             }
+            factLine
             L11ValueRow(title: pair("已报名", "Signed up"), value: pair("\(activity.joined) 人", "\(activity.joined) people")) {
                 store.toast(pair("已报名 \(activity.joined) 人", "Signed up \(activity.joined) people"))
             }
+            factLine
             L11ValueRow(title: pair("主题路线", "Theme route"), value: pair("查看路线", "View route"), showsChevron: true) {
                 store.go("topic-detail")
             }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop)
+    }
+
+    private var factLine: some View {
+        Rectangle()
+            .fill(CheinColor.textTertiary.opacity(0.35))
+            .frame(height: 0.5)
+            .padding(.leading, CheinSpace.side)
     }
 
     private var about: some View {
@@ -599,6 +619,127 @@ struct ActivityDetailView: View {
     }
 
     private func pair(_ zh: String, _ en: String) -> String {
+        L11TextPair.text(lang, zh: zh, en: en)
+    }
+}
+
+struct L11ReviewSheet: View {
+    var store: L11Store
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        L11Scroll {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                HStack(alignment: .center) {
+                    Text(t("评价场次", "Rate this session"))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: CheinRadius.s)
+                    CheinGlassClose { store.sheet = nil }
+                }
+                Text(t("未参与本次活动的评价不计首评积分", "Reviews for events you didn't attend don't earn first-review points"))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                HStack(spacing: CheinRadius.xs) {
+                    ForEach(1...5, id: \.self) { star in
+                        Button {
+                            store.reviewRating = star
+                            store.pulse(.selection)
+                        } label: {
+                            Image(systemName: star <= store.reviewRating ? "star.fill" : "star")
+                                .font(.chein(.title2))
+                                .foregroundStyle(star <= store.reviewRating ? CheinColor.warning : CheinColor.textTertiary)
+                                .frame(width: 46, height: 46)
+                                .scaleEffect(star <= store.reviewRating ? 1.12 : 1)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(t("\(star) 星", star == 1 ? "1 star" : "\(star) stars"))
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                TextField(
+                    t("写下你的真实体验", "Write about your real experience"),
+                    text: Binding(
+                        get: { store.reviewText },
+                        set: { store.reviewText = String($0.prefix(300)) }
+                    ),
+                    axis: .vertical
+                )
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(nil)
+                .frame(minHeight: 96, alignment: .topLeading)
+                .padding(CheinRadius.s)
+                .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.s))
+                photos
+                L11Pill(
+                    title: t("发布评价", "Post review"),
+                    dimmed: store.reviewRating == 0 || store.reviewText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                    busy: store.reviewBusy
+                ) {
+                    store.submitReview(lang: lang)
+                }
+            }
+            .padding(CheinSpace.side)
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private var photos: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: CheinRadius.s)], alignment: .leading, spacing: CheinRadius.s) {
+            ForEach(0..<store.reviewImages, id: \.self) { index in
+                ZStack(alignment: .topTrailing) {
+                    Button {
+                        store.toast(t("查看大图", "View full-size image"))
+                    } label: {
+                        CheinColor.secondaryFill
+                            .frame(width: 64, height: 64)
+                            .clipShape(CheinRadius.continuous(CheinRadius.s))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(t("查看评论大图", "View comment image"))
+                    Button {
+                        store.reviewImages = max(0, store.reviewImages - 1)
+                        store.pulse(.selection)
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(t("删除这张评论图", "Delete this comment image"))
+                }
+                .frame(width: 64, height: 64, alignment: .topTrailing)
+            }
+            if store.reviewImages < 9 {
+                Button {
+                    store.reviewImages += 1
+                    store.pulse(.selection)
+                } label: {
+                    VStack(spacing: CheinRadius.xs) {
+                        Image(systemName: "camera")
+                            .font(.chein(.body))
+                        Text(t("添加图片", "Add image"))
+                            .font(.chein(.caption))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .frame(width: 64, height: 64)
+                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func t(_ zh: String, _ en: String) -> String {
         L11TextPair.text(lang, zh: zh, en: en)
     }
 }

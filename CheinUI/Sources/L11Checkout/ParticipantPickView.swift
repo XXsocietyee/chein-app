@@ -4,6 +4,7 @@ import CheinDesign
 struct ParticipantPickView: View {
     var store: L11Store
     @Environment(\.cheinLang) private var lang
+    @State private var reloading = false
 
     private var state: String { store.participantState }
     private var showsList: Bool {
@@ -20,7 +21,16 @@ struct ParticipantPickView: View {
                     title: t("参与人信息加载失败", "Couldn't load attendee info"),
                     detail: t("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                     actionTitle: t("重试", "Retry"),
-                    action: { store.participantState = "normal" }
+                    busy: reloading,
+                    action: {
+                        guard reloading == false else { return }
+                        reloading = true
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(900))
+                            reloading = false
+                            store.participantState = "normal"
+                        }
+                    }
                 )
             } else if state == "empty" || store.participants.isEmpty {
                 L11Status(

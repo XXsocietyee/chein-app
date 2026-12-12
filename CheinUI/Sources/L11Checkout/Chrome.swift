@@ -300,6 +300,7 @@ struct L11Status: View {
     var title: String
     var detail: String?
     var actionTitle: String?
+    var busy: Bool = false
     var action: (() -> Void)?
 
     var body: some View {
@@ -324,7 +325,7 @@ struct L11Status: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let actionTitle, let action {
-                L11Pill(title: actionTitle, action: action)
+                L11Pill(title: actionTitle, busy: busy, action: action)
             }
         }
         .frame(maxWidth: .infinity)
@@ -336,51 +337,56 @@ struct L11Status: View {
 struct L11Skeleton: View {
     enum Kind { case detail, list }
     var kind: Kind = .detail
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         Group {
             if kind == .list { list } else { detail }
         }
-        .accessibilityLabel(L11TextPair(zh: "正在加载", en: "Loading").text(.zh))
+        .accessibilityLabel(L11TextPair(zh: "正在加载", en: "Loading").text(lang))
     }
 
     private var detail: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            CheinRadius.continuous(CheinRadius.card)
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle()
                 .fill(CheinColor.surface)
-                .frame(height: CheinSpace.rowHeight * 3)
-            CheinRadius.continuous(CheinRadius.s)
-                .fill(CheinColor.surface)
-                .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.side)
-            CheinRadius.continuous(CheinRadius.card)
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.rowHeight * 2)
-            CheinRadius.continuous(CheinRadius.s)
-                .fill(CheinColor.surface)
-                .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.side)
+                .frame(height: 260)
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                bar(fraction: 0.7, height: 28)
+                bar(fraction: 0.5, height: CheinSpace.side)
+                bar(fraction: 1, height: 120)
+                bar(fraction: 1, height: 120)
+            }
+            .padding(CheinSpace.side)
+            .padding(.top, CheinSpace.side)
         }
-        .padding(CheinSpace.side)
     }
 
     private var list: some View {
-        VStack(spacing: CheinSpace.cardGap) {
+        VStack(spacing: CheinRadius.s) {
             ForEach(0..<5, id: \.self) { _ in
-                HStack(spacing: CheinRadius.s) {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
                     CheinRadius.continuous(CheinRadius.s)
                         .fill(CheinColor.surface)
-                        .frame(width: CheinSpace.rowHeight + CheinSpace.sectionTop, height: CheinSpace.rowHeight)
+                        .frame(width: 112, height: 70)
                     VStack(alignment: .leading, spacing: CheinRadius.s) {
-                        CheinRadius.continuous(CheinRadius.xs)
-                            .fill(CheinColor.surface)
-                            .frame(height: CheinSpace.side)
-                        CheinRadius.continuous(CheinRadius.xs)
-                            .fill(CheinColor.surface)
-                            .frame(width: CheinSpace.rowHeight * 2, height: CheinRadius.s)
+                        bar(fraction: 0.8, height: CheinSpace.side)
+                        bar(fraction: 0.55, height: CheinRadius.s)
                     }
                 }
+                .padding(.horizontal, CheinSpace.side)
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.vertical, CheinSpace.side)
+    }
+
+    private func bar(fraction: CGFloat, height: CGFloat) -> some View {
+        GeometryReader { proxy in
+            CheinRadius.continuous(CheinRadius.s)
+                .fill(CheinColor.surface)
+                .frame(width: proxy.size.width * fraction, height: height, alignment: .leading)
+        }
+        .frame(height: height)
     }
 }
 
@@ -678,7 +684,7 @@ struct L11PromptButton: View {
         switch role {
         case .primary, .danger: CheinColor.primaryFill
         case .plain, .plainDanger: CheinColor.secondaryFill
-        case .ghost: CheinColor.ground
+        case .ghost: CheinColor.textPrimary.opacity(0.07)
         }
     }
 

@@ -15,6 +15,7 @@ struct OfficialDetailView: View {
     var store: L11Store
     @Environment(\.cheinLang) private var lang
     @State private var joining = false
+    @State private var reloading = false
 
     private var state: String { store.officialState }
     private var joined: Bool { state == "joined" }
@@ -40,7 +41,16 @@ struct OfficialDetailView: View {
                     title: t("活动详情加载失败", "Couldn’t load event details"),
                     detail: t("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                     actionTitle: t("重试", "Retry"),
-                    action: { store.officialState = "normal" }
+                    busy: reloading,
+                    action: {
+                        guard reloading == false else { return }
+                        reloading = true
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(900))
+                            reloading = false
+                            store.officialState = "normal"
+                        }
+                    }
                 )
             } else {
                 content
@@ -102,7 +112,7 @@ struct OfficialDetailView: View {
             .padding(.bottom, CheinRadius.s)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: CheinSpace.rowHeight * 4)
+        .frame(height: 250)
     }
 
     private var officialMark: Text {
@@ -211,7 +221,7 @@ struct OfficialDetailView: View {
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 LinearGradient(colors: [tone.opacity(0.55), CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                    .frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop)
+                    .frame(height: 100)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(title)
                         .font(.chein(.body, weight: .semibold))
@@ -224,7 +234,7 @@ struct OfficialDetailView: View {
                 }
                 .padding(CheinRadius.s)
             }
-            .frame(width: CheinSpace.rowHeight * 3 + CheinSpace.side, alignment: .leading)
+            .frame(width: 200, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(.plain)
@@ -251,7 +261,13 @@ struct OfficialDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             L11Card {
-                ForEach(missions) { mission in
+                ForEach(Array(missions.enumerated()), id: \.element.id) { index, mission in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(CheinColor.textTertiary.opacity(0.35))
+                            .frame(height: 0.5)
+                            .padding(.leading, CheinSpace.side + CheinRadius.l + CheinRadius.s)
+                    }
                     Button {
                         open(mission)
                     } label: {
@@ -342,10 +358,19 @@ struct OfficialDetailView: View {
         L11Section(title: t("赛事榜单", "Event leaderboard")) {
             L11Card {
                 rank(1, CheinCopy(zh: "北岛", en: "Bei Dao"), CheinCopy(zh: "4 项 · 2 天", en: "4 items · 2 days"), tone: CheinColor.warning)
+                boardLine
                 rank(2, CheinCopy(zh: "橘子", en: "Tangerine"), CheinCopy(zh: "4 项 · 3 天", en: "4 items · 3 days"), tone: CheinColor.textTertiary)
+                boardLine
                 rank(3, CheinCopy(zh: "小满", en: "Xiao Man"), CheinCopy(zh: "3 项", en: "3 items"), tone: CheinColor.textTertiary)
             }
         }
+    }
+
+    private var boardLine: some View {
+        Rectangle()
+            .fill(CheinColor.textTertiary.opacity(0.35))
+            .frame(height: 0.5)
+            .padding(.leading, CheinSpace.side)
     }
 
     private func rank(_ place: Int, _ name: CheinCopy, _ value: CheinCopy, tone: Color) -> some View {
