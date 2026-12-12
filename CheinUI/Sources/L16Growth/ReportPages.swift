@@ -23,6 +23,35 @@ struct L16HitButton<Label: View>: View {
     }
 }
 
+/// Sheet title matches prototype `h4`: centered, no close button. Drag dismisses.
+struct L16HeadedSheet<Content: View>: View {
+    @Environment(\.cheinLang) private var lang
+    let title: CheinCopy
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            Text(title.text(lang))
+                .font(.chein(.title3, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(.top, CheinRadius.s)
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    content()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, CheinSpace.sectionTop)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinColor.ground.ignoresSafeArea())
+    }
+}
+
 struct ReportPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
@@ -80,8 +109,9 @@ struct ReportPage: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            L16Page(title: pageTitle) {
+        L16Page(title: pageTitle, footer: {
+            if showsBar { bar }
+        }) {
                 switch phase {
                 case "loading":
                     L16Status(spinning: true, title: CheinCopy(zh: "正在读取举报原因", en: "Loading report reasons"))
@@ -108,13 +138,6 @@ struct ReportPage: View {
                 default:
                     reasons
                 }
-                if showsBar {
-                    Color.clear.frame(height: CheinSpace.cta + CheinSpace.sectionTop)
-                }
-            }
-            if showsBar {
-                bar
-            }
         }
         .task(id: phase) {
             if phase == "loading" {
@@ -172,9 +195,9 @@ struct ReportPage: View {
             }
             Text(CheinCopy(zh: "恶意举报会影响你的账号信誉", en: "Malicious reports affect your account reputation").text(lang))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side * 2)
         }
     }
 
@@ -204,6 +227,12 @@ struct ReportPage: View {
                 }
                 .font(.chein(.footnote, weight: .medium))
                 L16TextArea(placeholder: CheinCopy(zh: "写一下具体发生了什么，便于平台核实", en: "Describe what happened so we can verify").text(lang), text: $detail, limit: 300)
+                    .overlay {
+                        if !hint.isEmpty {
+                            CheinRadius.continuous(CheinRadius.m)
+                                .stroke(CheinColor.destructive, lineWidth: 1)
+                        }
+                    }
                     .onChange(of: detail) { _, _ in
                         if formReady { hint = "" }
                     }
@@ -255,6 +284,10 @@ struct ReportPage: View {
                         .frame(maxWidth: .infinity)
                         .aspectRatio(1, contentMode: .fit)
                         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                        .overlay {
+                            CheinRadius.continuous(CheinRadius.s)
+                                .stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        }
                     }
                 }
                 Text(CheinCopy(zh: "被举报方看不到你的身份。", en: "The reported party can’t see your identity.").text(lang))
@@ -301,9 +334,7 @@ struct ReportPage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinSpace.sectionTop)
-        .background(
-            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .center)
-        )
+        .background(CheinColor.ground)
     }
 }
 
@@ -333,7 +364,7 @@ struct ReportListPage: View {
             case "empty":
                 L16Status(symbol: "shield", title: CheinCopy(zh: "还没有举报记录", en: "No reports yet"), detail: CheinCopy(zh: "在帖文、用户或活动的「更多」里可以举报", en: "You can report from “More” on a post, user, or event"))
             default:
-                L16Segments(titles: [
+                L16FillTabs(titles: [
                     CheinCopy(zh: "全部", en: "All"),
                     CheinCopy(zh: "处理中", en: "Processing"),
                     CheinCopy(zh: "已有结论", en: "Concluded"),
@@ -368,7 +399,7 @@ struct ReportListPage: View {
                             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                 HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
                                     Text("\(report.target.text(lang)) · \(report.reason.text(lang))")
-                                        .font(.chein(.body, weight: .semibold))
+                                        .font(.chein(.body, weight: .medium))
                                         .foregroundStyle(CheinColor.textPrimary)
                                         .fixedSize(horizontal: false, vertical: true)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -406,7 +437,7 @@ struct ReportListPage: View {
                 }
             } else {
                 Text(CheinCopy(zh: "已经到底了", en: "You've reached the end").text(lang))
-                    .font(.chein(.footnote))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
                     .frame(maxWidth: .infinity)
             }
@@ -468,7 +499,7 @@ struct ReportDetailPage: View {
         .sheet(item: $sheet) { item in
             switch item {
             case .form:
-                L16Sheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
+                L16HeadedSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
                     L16TextArea(placeholder: CheinCopy(zh: "说明你对处理结论的异议和相关事实", en: "Explain your objection to the decision and the relevant facts").text(lang), text: $draft, limit: 300)
                     if !hint.isEmpty {
                         Text(hint)
@@ -480,35 +511,42 @@ struct ReportDetailPage: View {
                 }
                 .l16SheetChrome(full: true)
             case .confirm:
-                L16Sheet(title: CheinCopy(zh: "确认提交申诉", en: "Confirm appeal submission")) {
+                L16HeadedSheet(title: CheinCopy(zh: "确认提交申诉", en: "Confirm appeal submission")) {
                     Text(CheinCopy(zh: "提交后举报会进入「申诉中」，申诉说明提交后不能修改。", en: "After submitting, the report moves to \"Appeal in progress.\" Appeal notes can't be edited once submitted.").text(lang))
-                        .font(.chein(.subhead))
+                        .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(draft)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(CheinSpace.side)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-                    CheinButton(CheinCopy(zh: "返回修改", en: "Back to edit").text(lang), kind: .secondary) { sheet = .form }
-                    CheinButton(CheinCopy(zh: "确认提交", en: "Confirm submission").text(lang)) {
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        RoundedRectangle(cornerRadius: CheinRadius.xs / 2, style: .continuous)
+                            .fill(CheinColor.textTertiary)
+                            .frame(width: 3)
+                        Text(draft)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(CheinSpace.side)
+                    .background(CheinColor.secondaryFill.opacity(0.16), in: UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: CheinRadius.s, topTrailingRadius: CheinRadius.s, style: .continuous))
+                    HStack(spacing: CheinSpace.side) {
+                        CheinButton(CheinCopy(zh: "返回修改", en: "Back to edit").text(lang), kind: .secondary) { sheet = .form }
+                        CheinButton(CheinCopy(zh: "确认提交", en: "Confirm submission").text(lang)) {
                         sheet = .busy
                         Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 1_100_000_000)
                             sheet = .ok
                         }
                     }
+                    }
                 }
-                .l16SheetChrome(full: true)
+                .l16SheetChrome()
             case .busy:
-                L16Sheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
+                L16HeadedSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
                     L16Status(spinning: true, title: CheinCopy(zh: "正在提交申诉…", en: "Submitting appeal…"))
                 }
                 .l16SheetChrome()
             case .ok:
-                L16Sheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted")) {
+                L16HeadedSheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted")) {
                     L16Status(symbol: "checkmark.circle", title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), detail: CheinCopy(zh: "受理编号 AP-0931。平台会重新调查，结果会更新在举报进度里。", en: "Case no. AP-0931. The platform will investigate again, and results will be updated in report progress."), actionTitle: CheinCopy(zh: "知道了", en: "Got it")) {
                         sheet = nil
                         phase = "appealing"
@@ -517,6 +555,16 @@ struct ReportDetailPage: View {
                 .l16SheetChrome()
             }
         }
+    }
+
+    private func groupTitle(_ copy: CheinCopy) -> some View {
+        Text(copy.text(lang))
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(CheinColor.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.sectionTop)
     }
 
     private var detail: some View {
@@ -536,7 +584,7 @@ struct ReportDetailPage: View {
                     ? CheinCopy(zh: "申诉已受理，平台会重新调查", en: "Appeal accepted; the platform will investigate again").text(lang)
                     : report.hint.text(lang))
                     .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(CheinCopy(zh: "提交于 \(report.created)", en: "Submitted \(report.created)").text(lang))
                     .font(.chein(.caption))
@@ -559,7 +607,7 @@ struct ReportDetailPage: View {
                 }
             }
             if let decision = report.decision {
-                L16Section(title: CheinCopy(zh: "处理结论", en: "Outcome").text(lang))
+                groupTitle(CheinCopy(zh: "处理结论", en: "Outcome"))
                 L16Card {
                     Text(decision.text(lang))
                         .font(.chein(.body))
@@ -568,7 +616,7 @@ struct ReportDetailPage: View {
                 }
             }
             if let desc = report.desc, !desc.zh.isEmpty {
-                L16Section(title: CheinCopy(zh: "你的举报说明", en: "Your report details").text(lang))
+                groupTitle(CheinCopy(zh: "你的举报说明", en: "Your report details"))
                 L16Card {
                     Text(desc.text(lang))
                         .font(.chein(.body))
@@ -576,7 +624,7 @@ struct ReportDetailPage: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            L16Section(title: CheinCopy(zh: "处理进度", en: "Progress").text(lang))
+            groupTitle(CheinCopy(zh: "处理进度", en: "Progress"))
             L16Card {
                 timeline
             }
@@ -630,7 +678,7 @@ struct ReportDetailPage: View {
                         .padding(.top, CheinRadius.xs)
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         Text(nodes[i].0)
-                            .font(.chein(.body, weight: i == nodes.count - 1 ? .semibold : .regular))
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(nodes[i].1)

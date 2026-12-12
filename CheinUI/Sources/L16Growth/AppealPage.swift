@@ -31,7 +31,7 @@ struct AppealPage: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             Text(CheinCopy(zh: "账号信誉", en: "Account reputation").text(lang))
-                                .font(.chein(.body, weight: .semibold))
+                                .font(.chein(.title3, weight: .medium))
                                 .foregroundStyle(CheinColor.textPrimary)
                             Spacer(minLength: CheinSpace.side)
                             L16Tag(
@@ -56,7 +56,7 @@ struct AppealPage: View {
                 case "empty":
                     L16Status(symbol: "shield", title: CheinCopy(zh: "还没有申诉记录", en: "No appeal records yet"), detail: CheinCopy(zh: "对计分或成绩有异议时，可以在本局计分页申诉", en: "If you dispute scoring or results, you can appeal on this round's scoring page"))
                 default:
-                    L16Segments(titles: [
+                    L16FillTabs(titles: [
                         CheinCopy(zh: "全部", en: "All"),
                         CheinCopy(zh: "处理中", en: "Processing"),
                         CheinCopy(zh: "已有结论", en: "Concluded"),
@@ -66,14 +66,15 @@ struct AppealPage: View {
             }
         }
         .sheet(isPresented: $showRep) {
-            L16Sheet(title: CheinCopy(zh: "账号信誉", en: "Account reputation")) {
-                L16Group {
+            L16HeadedSheet(title: CheinCopy(zh: "账号信誉", en: "Account reputation")) {
+                VStack(spacing: 0) {
                     repRow(symbol: "checkmark", title: CheinCopy(zh: "正常", en: "Normal"), detail: CheinCopy(zh: "可以组队和报名赛事", en: "Can team up and sign up for competitions"))
                     repRow(symbol: "lock", title: CheinCopy(zh: "受限", en: "Restricted"), detail: CheinCopy(zh: "暂时不能申请公开招募队伍和报名赛事", en: "Can't request public team recruitment or sign up for competitions right now"))
                 }
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 Text(CheinCopy(zh: "信誉由近期举报结论、爽约和计分争议综合决定", en: "Reputation is based on recent report outcomes, no-shows and scoring disputes").text(lang))
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
                 CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), kind: .secondary) { showRep = false }
             }
@@ -105,7 +106,7 @@ struct AppealPage: View {
                             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                 HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
                                     Text(item.title.text(lang))
-                                        .font(.chein(.body, weight: .semibold))
+                                        .font(.chein(.body, weight: .medium))
                                         .foregroundStyle(CheinColor.textPrimary)
                                         .fixedSize(horizontal: false, vertical: true)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -132,7 +133,7 @@ struct AppealPage: View {
                 }
             }
             Text(CheinCopy(zh: "已经到底了", en: "You've reached the end").text(lang))
-                .font(.chein(.footnote))
+                .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .frame(maxWidth: .infinity)
         }
@@ -146,7 +147,7 @@ struct AppealPage: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Text(title.text(lang))
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.title3, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(detail.text(lang))
                     .font(.chein(.footnote))

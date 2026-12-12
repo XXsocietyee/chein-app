@@ -122,7 +122,14 @@ struct ComplaintPage: View {
             case .type:
                 picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheet = nil }
             case .history(let item):
-                L16Sheet(title: item.topic) {
+                VStack(spacing: CheinSpace.side) {
+                    Text(item.topic.text(lang))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CheinRadius.s)
                     CheinButton(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang), kind: .secondary) {
                         sheet = nil
                         bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
@@ -133,6 +140,9 @@ struct ComplaintPage: View {
                     }
                     CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { sheet = nil }
                 }
+                .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(CheinColor.surface.ignoresSafeArea())
                 .l16SheetChrome()
             }
         }
@@ -256,7 +266,7 @@ struct ComplaintPage: View {
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(item.topic.text(lang))
-                                    .font(.chein(.body, weight: .semibold))
+                                    .font(.chein(.body, weight: .medium))
                                     .foregroundStyle(CheinColor.textPrimary)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: CheinSpace.side)
@@ -269,7 +279,7 @@ struct ComplaintPage: View {
                             if !item.note.zh.isEmpty {
                                 Text(CheinCopy(zh: "处理说明：\(item.note.zh)", en: "Resolution note: \(item.note.en)").text(lang))
                                     .font(.chein(.footnote))
-                                    .foregroundStyle(CheinColor.textSecondary)
+                                    .foregroundStyle(CheinColor.textTertiary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -284,7 +294,7 @@ struct ComplaintPage: View {
     }
 
     private func picker(_ title: CheinCopy, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
-        L16Sheet(title: title) {
+        L16HeadedSheet(title: title) {
             ForEach(options.indices, id: \.self) { i in
                 Button {
                     choose(i)

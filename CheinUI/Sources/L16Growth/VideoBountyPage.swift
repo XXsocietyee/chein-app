@@ -69,7 +69,7 @@ struct VideoBountyPage: View {
                 ) { bus.push("login", lang: lang) }
             } else {
                 if phase != "missing-param" { form }
-                L16Segments(titles: [
+                L16FillTabs(titles: [
                     CheinCopy(zh: "我的投稿", en: "My submissions"),
                     CheinCopy(zh: "播放与应计", en: "Plays and accruals"),
                 ], index: $tab)
@@ -77,7 +77,7 @@ struct VideoBountyPage: View {
             }
         }
         .sheet(isPresented: $rules) {
-            L16Sheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules")) {
+            L16HeadedSheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules")) {
                 Text(CheinCopy(zh: "拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。", en: "Shoot a short video of the theme route and post it publicly, then submit the video page link. After approval, rewards are calculated from valid views in the stats window. If the same original video is posted on several platforms, enter the same group.").text(lang))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -110,15 +110,13 @@ struct VideoBountyPage: View {
                 L16Tag(text: CheinCopy(zh: "进行中", en: "In progress").text(lang), tone: .success)
             }
             Text(CheinCopy(zh: "每 1,000 有效播放 ¥8 · 单条上限 ¥400", en: "¥8 per 1,000 valid plays · ¥400 cap per video").text(lang))
-                .font(.chein(.subhead))
+                .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CheinSpace.cardGap) {
-                    ForEach(platforms) { item in
-                        CheinChip(item.name, isOn: platform == item.id) {
-                            platform = item.id
-                        }
+            L16Wrap(spacing: CheinRadius.s) {
+                ForEach(platforms) { item in
+                    CheinChip(item.name, isOn: platform == item.id) {
+                        platform = item.id
                     }
                 }
             }
@@ -187,7 +185,7 @@ struct VideoBountyPage: View {
         HStack(alignment: .top, spacing: CheinSpace.side) {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Text("\(sub.platform) · \(sub.status.text(lang))")
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 L16HitButton {
@@ -291,7 +289,7 @@ struct VideoBountyPage: View {
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(amount)
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                     Text(CheinCopy(zh: "有效播放 \(plays) · 同组合计 \(groupTotal)", en: "Valid plays \(plays) · Group total \(groupTotal)").text(lang))
                         .font(.chein(.footnote))

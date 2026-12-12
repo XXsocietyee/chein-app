@@ -42,7 +42,7 @@ struct InvitePage: View {
                 }
                 if more {
                     Text(CheinCopy(zh: "已经到底了", en: "You've reached the end").text(lang))
-                        .font(.chein(.footnote))
+                        .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                         .frame(maxWidth: .infinity)
                 } else {
@@ -55,7 +55,7 @@ struct InvitePage: View {
             }
         }
         .sheet(isPresented: $shareCard) {
-            L16Sheet(title: CheinCopy(zh: "邀请好友", en: "Invite friends")) {
+            L16HeadedSheet(title: CheinCopy(zh: "邀请好友", en: "Invite friends")) {
                 VStack(spacing: CheinSpace.side) {
                     Text(CheinCopy(zh: "我的邀请码", en: "My invite code").text(lang))
                         .font(.chein(.caption))
@@ -64,7 +64,7 @@ struct InvitePage: View {
                         .font(.chein(.largeTitle, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     Text(CheinCopy(zh: "好友首次购买后，你获得 120 积分", en: "You earn 120 points after a friend's first purchase").text(lang))
-                        .font(.chein(.subhead))
+                        .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -168,7 +168,7 @@ struct InvitePage: View {
                     }
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(CheinCopy(zh: "+120 积分", en: "+120 pts").text(lang))
-                        .font(.chein(.body, weight: .bold))
+                        .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     Text(CheinCopy(zh: "阿柚 · 首购奖励已到账", en: "A-You · First purchase reward received").text(lang))
                         .font(.chein(.subhead))
@@ -192,14 +192,14 @@ struct InvitePage: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             HStack {
                 Text(month.label.text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
                 Spacer()
                 Text(syncing ? CheinCopy(zh: "待同步", en: "Pending sync").text(lang) : month.reward.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side * 2)
             L16Group {
                 ForEach(month.people) { person in
                     Button {
@@ -213,12 +213,12 @@ struct InvitePage: View {
                                 .background(CheinColor.secondaryFill, in: Circle())
                             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                 Text(shownName(person))
-                                    .font(.chein(.body, weight: .semibold))
+                                    .font(.chein(.body, weight: .medium))
                                     .foregroundStyle(CheinColor.textPrimary)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text("\(person.when.text(lang)) · \(person.status.text(lang))")
                                     .font(.chein(.footnote))
-                                    .foregroundStyle(CheinColor.textSecondary)
+                                    .foregroundStyle(CheinColor.textTertiary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: CheinSpace.side)

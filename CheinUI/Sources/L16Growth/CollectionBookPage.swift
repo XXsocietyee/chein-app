@@ -68,7 +68,7 @@ struct CollectionBookPage: View {
     }
 
     private func deckView(_ item: CollectionDeck) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             HStack(alignment: .firstTextBaseline) {
                 Text(item.title.text(lang))
                     .font(.chein(.title3, weight: .bold))
@@ -79,7 +79,7 @@ struct CollectionBookPage: View {
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textTertiary)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 3), spacing: CheinSpace.cardGap) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.s), count: 3), spacing: CheinRadius.s) {
                 ForEach(item.names.indices, id: \.self) { i in
                     card(item.names[i], deck: item, index: i, locked: false)
                 }
@@ -149,6 +149,7 @@ struct CollectionBookPage: View {
                 Text(locked ? CheinCopy(zh: "未解锁", en: "Locked").text(lang) : name.text(lang))
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(deck.seal && !locked ? CheinColor.primaryText : (locked ? CheinColor.textTertiary : CheinColor.textPrimary))
+                    .shadow(color: (deck.seal || locked) ? .clear : CheinColor.ground.opacity(0.7), radius: 2, y: 1)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(CheinRadius.xs)
             }
