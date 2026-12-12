@@ -91,10 +91,13 @@ struct MarketLibraryScreen: View {
             )
             VStack(alignment: .leading, spacing: L12Metric.none) {
                 HStack(alignment: .center, spacing: L12Metric.tight) {
-                    Text(L12Copy.mark.text(lang))
+                    Text(CheinCopy(zh: "城", en: "City").text(lang))
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: L12PassMetric.mark, height: L12PassMetric.mark)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, L12Metric.hair)
+                        .frame(minWidth: L12PassMetric.mark, minHeight: L12PassMetric.mark)
                         .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                     if theme.free {
                         L12TintChip(title: L12Copy.freePlay.text(lang), tint: CheinColor.success)

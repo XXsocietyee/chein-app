@@ -172,6 +172,7 @@ struct MarketGiftScreen: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
+                    .tracking(2)
                     .frame(minHeight: CheinSpace.fieldHeight)
                     .padding(.horizontal, CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))

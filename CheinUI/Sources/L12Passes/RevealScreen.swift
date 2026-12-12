@@ -130,6 +130,7 @@ struct PassRevealScreen: View {
             VStack(spacing: L12Metric.tight + L12Metric.hair) {
                 Text(active ? L12Copy.passActive.text(lang) : L12Copy.passSpaced.text(lang))
                     .font(.chein(.caption, weight: .semibold))
+                    .tracking(4)
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
                     .rise(showEyebrow, distance: L12Metric.tight, reduce: reduceMotion)
                 Text(active ? L12Copy.allPlayable.text(lang) : L12Copy.winKey.text(lang))

@@ -236,7 +236,7 @@ struct ParticipationDetailScreen: View {
 
     private var score: some View {
         HStack(alignment: .center, spacing: L12PassMetric.tilePad) {
-            Image(systemName: "person")
+            Text("🕵️")
                 .font(.chein(.title2))
                 .frame(width: L12PassMetric.avatar, height: L12PassMetric.avatar)
                 .background(CheinColor.ground.opacity(0.35), in: CheinRadius.continuous(CheinRadius.m))
@@ -356,6 +356,8 @@ struct ParticipationDetailScreen: View {
                     .accessibilityLabel(CheinCopy(zh: "核销二维码，每 30 秒刷新", en: "Redeem QR code, refreshes every 30 seconds").text(lang))
                 Text(L12Copy.codeDigits.text(lang))
                     .font(.chein(.title3, weight: .bold))
+                    .monospacedDigit()
+                    .tracking(2)
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(L12Copy.codeHelp.text(lang))
                     .font(.chein(.footnote))

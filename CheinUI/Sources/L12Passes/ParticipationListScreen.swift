@@ -219,8 +219,8 @@ struct ParticipationListScreen: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L12SheetTitle(title: L12Copy.privacy.text(lang), symbol: "lock")
                 VStack(alignment: .leading, spacing: L12Metric.tight) {
-                    Text("• \(L12Copy.privacyCollect.text(lang))")
-                    Text("• \(L12Copy.privacyWithdraw.text(lang))")
+                    Text(CheinCopy(zh: "• 仅在你使用对应功能时收集必要信息", en: "• Collects only the necessary information when you use the related feature").text(lang))
+                    Text(CheinCopy(zh: "• 可随时在「设置 · 隐私与定位」中撤回授权", en: "• You can withdraw permission anytime in Settings · Privacy & Location").text(lang))
                 }
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
