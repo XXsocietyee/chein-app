@@ -126,7 +126,7 @@
       const days = en() ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['一', '二', '三', '四', '五', '六', '日'];
       return `<div class="wg-glow" aria-hidden="true"></div><div class="wg-pad wg-streak">
         <div class="wg-top"><span class="wg-lbl">${g('flame', 13)}连续探索</span><span class="wg-mark">${logo(14)}</span></div>
-        <div class="wg-big"><b class="num">5</b><span>天</span></div>
+        <div class="wg-big"><b class="num">5</b><span>${en() ? 'days' : '天'}</span></div>
         <div class="wg-best">最长 12 天</div>
         <div class="wg-week">${days.map((d, i) => `<span class="${i < 5 ? 'on' : ''}${i === 4 ? ' today' : ''}"><i></i><em>${d}</em></span>`).join('')}</div>
       </div>`;
