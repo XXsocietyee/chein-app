@@ -479,7 +479,9 @@ struct L13OrderDetailView: View {
         } else if status == .completed {
             bar { CheinButton(L13Copy.viewRecord.text(lang)) { session.go("roam-history") } }
         } else if status == .notStarted || status == .inProgress {
-            bar { CheinButton(L13Copy.viewTickets.text(lang)) { session.go("ticket-wallet") } }
+            bar {
+                L13Pill(title: L13Copy.viewTickets.text(lang), symbol: "ticket") { session.go("ticket-wallet") }
+            }
         } else if status == .refunding || status == .refunded || status == .cancelled {
             bar { CheinButton(L13Copy.signUpAgain.text(lang), kind: .secondary) { session.go("activity-detail") } }
         }
@@ -669,12 +671,20 @@ struct L13Timeline: View {
 
 private struct L13TimelineDot: View {
     let phase: L13TimelineStep.Phase
+    @State private var dim = false
 
     var body: some View {
         Circle()
             .fill(color)
             .frame(width: CheinRadius.s, height: CheinRadius.s)
+            .opacity(phase == .current && dim ? 0.45 : 1)
             .padding(.top, CheinRadius.xs)
+            .onAppear {
+                guard phase == .current else { return }
+                withAnimation(CheinMotion.pop.repeatForever(autoreverses: true)) {
+                    dim = true
+                }
+            }
     }
 
     private var color: Color {

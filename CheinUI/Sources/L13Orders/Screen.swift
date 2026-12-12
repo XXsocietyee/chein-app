@@ -472,7 +472,7 @@ struct L13SheetHost: View {
                 }
                 .buttonStyle(.plain)
             }
-            CheinButton(L13Copy.sendSeat.text(lang)) { session.openShare() }
+            L13Pill(title: L13Copy.sendSeat.text(lang), symbol: "square.and.arrow.up") { session.openShare() }
         }
     }
 

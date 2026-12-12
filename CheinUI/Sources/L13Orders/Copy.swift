@@ -260,7 +260,7 @@ enum L13Copy {
     static let pointsUnit = CheinCopy(zh: "积分", en: "pts")
     static let cashBack = CheinCopy(zh: "预计退回微信", en: "Estimated refund to WeChat")
     static let cashNote = CheinCopy(zh: "现金原路退回，审核通过后 1–3 个工作日到账。", en: "Cash is refunded to the original payment method within 1–3 business days after approval.")
-    static let afterCancel = CheinCopy(zh: "取消后", en: "After canceling")
+    static let afterCancel = CheinCopy(zh: "取消后", en: "After canceling,")
     static let spotReleased = CheinCopy(zh: "名额释放，错过后需要重新报名", en: "Spot released. If you miss it, you'll need to sign up again")
     static let companionLoses = CheinCopy(zh: "已领取同行席位的同伴会同时失去游玩资格", en: "A companion who claimed a seat will also lose play eligibility")
     static let cannotUndo = CheinCopy(zh: "此操作不可撤销", en: "This can't be undone")
@@ -545,12 +545,12 @@ enum L13Copy {
         if points > 0 {
             return CheinCopy(
                 zh: "取消后报名资格失效，现金退款 \(cash)、返还 \(points) 积分，按本单实际支付记录处理。开场前 24 小时内不可退款。",
-                en: "Canceling ends your sign-up. Cash refund \(cash), and \(points) points return, following this order's payment record. Refunds aren't available within 24 hours of the start."
+                en: "Canceling voids the sign-up spot, and cash is refunded \(cash), with \(points) points returned. Handled per the actual payment record on this order. Non-refundable within 24 hours of the start."
             )
         }
         return CheinCopy(
             zh: "取消后报名资格失效，现金退款 \(cash)，按本单实际支付记录处理。开场前 24 小时内不可退款。",
-            en: "Canceling ends your sign-up. Cash refund \(cash), following this order's payment record. Refunds aren't available within 24 hours of the start."
+            en: "Canceling voids the sign-up spot, and cash is refunded \(cash). Handled per the actual payment record on this order. Non-refundable within 24 hours of the start."
         )
     }
 
