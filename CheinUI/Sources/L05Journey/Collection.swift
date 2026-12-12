@@ -271,7 +271,7 @@ struct Badge3DPage: View {
 
     private var badge: L05Badge { L05Badges.all[min(l05.badgeIndex, L05Badges.all.count - 1)] }
     private var interactive: Bool { state == "normal" || state == "reduced" }
-    private var animates: Bool { state == "normal" && !reduce && spinning }
+    private var animates: Bool { !reduce && spinning }
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "徽章", en: "Badges")) {
@@ -424,7 +424,7 @@ struct Badge3DPage: View {
             }
     }
 
-    private var animatesTurn: Bool { state == "normal" && !reduce }
+    private var animatesTurn: Bool { !reduce }
 
     private var hint: CheinCopy {
         switch state {
@@ -531,7 +531,9 @@ struct StampAlbumPage: View {
                 Text("\(stamps.count)")
                     .font(.chein(.largeTitle, weight: .light))
                     .foregroundStyle(CheinColor.textPrimary)
-                L05Text(copy: CheinCopy(zh: "枚", en: "pcs"), style: .subhead, color: CheinColor.textSecondary)
+                if lang != .en {
+                    L05Text(copy: CheinCopy(zh: "枚", en: ""), style: .subhead, color: CheinColor.textSecondary)
+                }
             }
             .padding(.horizontal, CheinSpace.side)
             GeometryReader { geo in
@@ -973,9 +975,7 @@ struct ObjectCardsPage: View {
     }
 
     private func selected(_ category: L05Category) -> Bool {
-        if state == "filtered" { return category.key == "food" }
-        if state == "filtered-empty" { return category.key == "daily" }
-        return category.key == "all"
+        category.key == "all"
     }
 }
 

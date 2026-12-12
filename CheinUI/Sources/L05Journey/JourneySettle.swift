@@ -118,19 +118,25 @@ struct JourneySettlePage: View {
             ZStack {
                 Circle()
                     .fill(RadialGradient(colors: [CheinColor.warning.opacity(0.35), .clear], center: .center, startRadius: 0, endRadius: CheinSpace.rowHeight))
-                    .frame(width: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent, height: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent)
+                    .frame(
+                        width: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + CheinRadius.xs / 4,
+                        height: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + CheinRadius.xs / 4
+                    )
                     .scaleEffect(reduce ? 1 : (glow ? 1.06 : 1))
                     .animation(reduce ? nil : .easeInOut(duration: 2.4).repeatForever(autoreverses: true), value: glow)
                 Image(systemName: "medal")
-                    .font(.chein(.largeTitle, weight: .bold))
+                    .font(.system(size: CheinSpace.rowHeight + CheinRadius.l, weight: .bold))
                     .foregroundStyle(CheinColor.warning)
-                    .scaleEffect(1.6)
             }
             L05Text(copy: CheinCopy(zh: "已通关", en: "Cleared"), style: .body, color: CheinColor.textSecondary)
             L05Text(copy: L05ReportData.theme, style: .title2, weight: .bold, align: .center)
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                 L05Text(copy: CheinCopy(zh: "本关", en: "This level"), style: .body)
-                L05Text(copy: CheinCopy(zh: "第 3 名", en: "3rd place"), style: .title2, weight: .bold)
+                Text(CheinCopy(zh: "第 3 名", en: "3rd place").text(lang))
+                    .font(.chein(.title1, weight: .black))
+                    .italic()
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 0) {
                 VStack(spacing: CheinRadius.xs) {
@@ -325,29 +331,33 @@ struct JourneySettlePage: View {
     }
 
     private func ticket(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle()
                 .fill(L05Tone.color(0))
-                .frame(height: compact ? CheinSpace.rowHeight + CheinSpace.sectionTop : CheinSpace.rowHeight * 3 + CheinSpace.side)
-            L05Text(copy: CheinCopy(zh: "ADMIT ONE · 城瘾", en: "ADMIT ONE · Chein"), style: .caption, color: CheinColor.primaryText)
-            L05Text(copy: L05ReportData.theme, style: compact ? .caption : .title3, weight: .bold, color: CheinColor.primaryText)
-            if compact {
-                L05Text(copy: CheinCopy(zh: "点击放大 / 保存纪念票根", en: "Tap to enlarge / save the souvenir ticket stub"), style: .caption, color: CheinColor.primaryText)
-            } else {
-                HStack {
-                    L05Text(copy: CheinCopy(zh: "第 3 名", en: "3rd place"), style: .caption, color: CheinColor.primaryText)
-                    Spacer(minLength: CheinRadius.xs)
-                    L05Text(copy: CheinCopy(zh: "905 分", en: "905 pts"), style: .caption, weight: .semibold, color: CheinColor.primaryText)
-                    Spacer(minLength: CheinRadius.xs)
-                    Text("12.10")
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.primaryText)
+                .frame(height: compact ? CheinSpace.rowHeight + CheinSpace.sectionTop : CheinSpace.rowHeight * 3 + CheinRadius.l)
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                if compact {
+                    L05Text(copy: CheinCopy(zh: "点击放大 / 保存纪念票根", en: "Tap to enlarge / save the souvenir ticket stub"), style: .caption, color: CheinColor.primaryText)
+                } else {
+                    L05Text(copy: CheinCopy(zh: "ADMIT ONE · 城瘾", en: "ADMIT ONE · Chein"), style: .caption, color: CheinColor.primaryText.opacity(0.45))
+                    L05Text(copy: L05ReportData.theme, style: .title3, weight: .bold, color: CheinColor.primaryText)
+                    HStack {
+                        L05Text(copy: CheinCopy(zh: "第 3 名", en: "3rd place"), style: .caption, color: CheinColor.primaryText)
+                        Spacer(minLength: CheinRadius.xs)
+                        L05Text(copy: CheinCopy(zh: "905 分", en: "905 pts"), style: .caption, weight: .semibold, color: CheinColor.primaryText)
+                        Spacer(minLength: CheinRadius.xs)
+                        Text("12.10")
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.primaryText)
+                    }
+                    .padding(.top, CheinRadius.xs)
                 }
             }
+            .padding(compact ? CheinRadius.xs : CheinRadius.s)
         }
-        .padding(CheinRadius.s)
-        .frame(maxWidth: compact ? CheinSpace.rowHeight * 3 + CheinSpace.side : CheinSpace.rowHeight * 4 + CheinSpace.sectionTop)
-        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
+        .frame(maxWidth: compact ? CheinSpace.rowHeight * 3 + CheinRadius.s : CheinSpace.rowHeight * 4 + CheinRadius.l)
+        .background(CheinColor.primaryFill)
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
         .frame(maxWidth: .infinity)
     }
 
@@ -372,7 +382,7 @@ struct JourneySettlePage: View {
                     CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang), kind: .secondary) { l05.back() }
                 }
             default:
-                CheinButton(CheinCopy(zh: "5 秒评价与分享", en: "Rate and share in 5 seconds").text(lang)) { state = "rate" }
+                CheinButton(CheinCopy(zh: "5 秒评价与分享", en: "5s Reviews and sharing").text(lang)) { state = "rate" }
                 HStack(spacing: CheinSpace.sectionTop) {
                     L05LinkButton(title: CheinCopy(zh: "看排行榜", en: "View leaderboard")) { state = "rank" }
                     L05LinkButton(title: CheinCopy(zh: "完成", en: "Done")) { l05.back() }
@@ -386,10 +396,9 @@ struct JourneySettlePage: View {
             CheinColor.primaryText.opacity(0.6).ignoresSafeArea()
             VStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: "star.fill")
-                    .font(.chein(.largeTitle, weight: .bold))
+                    .font(.system(size: CheinSpace.rowHeight + CheinRadius.l, weight: .bold))
                     .foregroundStyle(CheinColor.warning)
-                    .scaleEffect(1.8)
-                    .frame(height: CheinSpace.rowHeight + CheinSpace.side)
+                    .frame(height: CheinSpace.rowHeight + CheinRadius.l)
                 L05Text(copy: CheinCopy(zh: "谢谢", en: "Thank you"), style: .title2, weight: .bold)
                 CheinButton(CheinCopy(zh: "去分享", en: "Share").text(lang)) { state = "share" }
             }
@@ -402,7 +411,7 @@ struct JourneySettlePage: View {
 
     private func playScore() {
         shownScore = 0
-        withAnimation(reduce ? nil : CheinMotion.push) { shownScore = 905 }
+        withAnimation(reduce ? nil : .easeOut(duration: 1.2)) { shownScore = 905 }
     }
 
     private func submit() {

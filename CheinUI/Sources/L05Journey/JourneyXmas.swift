@@ -344,12 +344,12 @@ struct JourneyXmasCityPage: View {
             )
             fact(CheinCopy(
                 zh: "故事约 \(L05Format.hours(route.story, .zh))，比走路长，可以坐下来听；中途可「今天先到这儿」，改天接着走",
-                en: "About \(L05Format.hours(route.story, .en)) of story, longer than the walk. Sit and listen, or stop with “That's enough for today” and pick it up another day"
+                en: "About \(L05Format.hours(route.story, .en)) of story, longer than the walk. You can sit and listen, pause with “Stop here for today,” and pick it up another day"
             ), paid: false)
             if route.rests > 0 {
                 fact(CheinCopy(
                     zh: "\(route.rests) 处可以歇脚、上洗手间、暖和一下",
-                    en: "\(route.rests) places to rest, use the restroom, and warm up"
+                    en: "\(route.rests) places where you can rest, use the restroom, and warm up"
                 ), paid: false)
             }
             fact(CheinCopy(zh: "建议：\(city.best.zh)", en: "Tip: \(city.best.en)"), paid: false)
@@ -427,7 +427,7 @@ struct JourneyXmasCityPage: View {
                     L05Text(
                         copy: CheinCopy(
                             zh: "\(city.name.zh) · \(route.stops.count) 棵树 · 一个狄更斯的圣诞故事",
-                            en: "\(city.name.en) · \(route.stops.count) trees · one Dickens Christmas story"
+                            en: "\(city.name.en) · \(route.stops.count) trees · A Dickens Christmas story"
                         ),
                         style: .subhead,
                         align: .center
