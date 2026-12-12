@@ -96,6 +96,8 @@ struct ClubDetailPage: View {
     @State private var photoMore = false
     @State private var joinPhase = 0
     @State private var reposted: Set<String> = []
+    @State private var bannedMembers: Set<String> = []
+    @State private var removedMembers: Set<String> = []
     @State private var highlight: String?
 
     init(state: String) {
@@ -488,6 +490,7 @@ struct ClubDetailPage: View {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     L08Text(copy: CheinCopy(zh: "探索者", en: "Explorer"), style: .subhead, weight: .semibold)
                     L08Text(copy: CheinCopy(zh: "有什么新鲜事？", en: "What's new?"), style: .footnote, color: CheinColor.textSecondary)
+                    L08Text(copy: CheinCopy(zh: "有什么新鲜好玩的分享吗？", en: "Got something fun and fresh to share?"), style: .footnote, color: CheinColor.textSecondary)
                 }
                 Spacer(minLength: CheinSpace.side)
             }
@@ -497,6 +500,7 @@ struct ClubDetailPage: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(CheinCopy(zh: "发布帖文", en: "publish your post").text(lang)))
+        .accessibilityHint(Text(CheinCopy(zh: "发布俱乐部动态", en: "Post a club update").text(lang)))
         .listRowInsets(EdgeInsets())
         .listRowBackground(CheinColor.ground)
         .padding(.horizontal, CheinSpace.side)
@@ -590,7 +594,6 @@ struct ClubDetailPage: View {
                             .font(.chein(.body))
                             .foregroundStyle(CheinColor.textPrimary)
                             .multilineTextAlignment(.leading)
-                            .lineLimit(expanded.contains(post.id) ? nil : 3)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -661,6 +664,14 @@ struct ClubDetailPage: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityLabel(Text(L08Strings.share.text(lang)))
+                Button { session.open(CheinLink.to("post-detail")) } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(CheinCopy(zh: "查看详情", en: "View details").text(lang)))
             }
             if openComments.contains(post.id) {
                 comments(for: post)
@@ -944,7 +955,7 @@ struct ClubDetailPage: View {
                 }
                 if role.manage {
                     VStack(spacing: 0) {
-                        ForEach(L08Data.people.prefix(4)) { person in
+                        ForEach(L08Data.people.prefix(4).filter { !removedMembers.contains($0.id) }) { person in
                             overviewMember(person)
                         }
                     }
@@ -1082,22 +1093,69 @@ struct ClubDetailPage: View {
             .buttonStyle(.plain)
             .foregroundStyle(CheinColor.textPrimary)
             Spacer(minLength: CheinSpace.side)
-            Button {
-                session.ask(L08Dialog(
-                    title: CheinCopy(zh: "举报 \(person.name.zh)？", en: "Report \(person.name.en)?"),
-                    message: CheinCopy(zh: "向平台举报该成员，平台将尽快处理。", en: "Report this member to the platform, and we'll handle it as soon as possible."),
-                    confirmTitle: CheinCopy(zh: "举报", en: "Report"),
-                    cancelTitle: L08Strings.cancel,
-                    destructive: true,
-                    onConfirm: { session.say(L08Strings.reported) }
-                ))
-            } label: {
-                Text(CheinCopy(zh: "举报", en: "Report").text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(minHeight: CheinHit.minimum)
+            if person.name.zh != "探索者" {
+                Button {
+                    session.ask(L08Dialog(
+                        title: CheinCopy(zh: "举报 \(person.name.zh)？", en: "Report \(person.name.en)?"),
+                        message: CheinCopy(zh: "向平台举报该成员，平台将尽快处理。", en: "Report this member to the platform, and we'll handle it as soon as possible."),
+                        confirmTitle: CheinCopy(zh: "举报", en: "Report"),
+                        cancelTitle: L08Strings.cancel,
+                        destructive: true,
+                        onConfirm: { session.say(L08Strings.reported) }
+                    ))
+                } label: {
+                    Text(CheinCopy(zh: "举报", en: "Report").text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
+            if role.manage && person.role != "owner" {
+                Button {
+                    guard !bannedMembers.contains(person.id) else { return }
+                    session.ask(L08Dialog(
+                        title: CheinCopy(zh: "临时封禁 \(person.name.zh)？", en: "Temporarily ban \(person.name.en)?"),
+                        message: CheinCopy(zh: "封禁 7 天：期间不能发帖、评论和报名本俱乐部活动。", en: "7-day ban: can't post, comment, or sign up for this club's events during this time."),
+                        confirmTitle: CheinCopy(zh: "封禁", en: "Ban"),
+                        cancelTitle: L08Strings.cancel,
+                        destructive: true,
+                        onConfirm: {
+                            bannedMembers.insert(person.id)
+                            session.say(CheinCopy(zh: "已封禁 7 天", en: "Banned for 7 days"))
+                        }
+                    ))
+                } label: {
+                    Text((bannedMembers.contains(person.id) ? CheinCopy(zh: "已封禁", en: "Banned") : CheinCopy(zh: "临时封禁", en: "Temporary ban")).text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.warning)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+                .disabled(bannedMembers.contains(person.id))
+                if bannedMembers.contains(person.id) {
+                    L08Text(copy: CheinCopy(zh: "已封禁 7 天", en: "Banned for 7 days"), style: .caption, color: CheinColor.textSecondary)
+                }
+                Button {
+                    session.ask(L08Dialog(
+                        title: CheinCopy(zh: "移除 \(person.name.zh)？", en: "Remove \(person.name.en)?"),
+                        message: CheinCopy(zh: "移除后对方需要重新加入，已报名不会自动退款。", en: "They’ll need to rejoin after removal; existing sign-ups are not refunded automatically."),
+                        confirmTitle: CheinCopy(zh: "移除", en: "Remove"),
+                        cancelTitle: L08Strings.cancel,
+                        destructive: true,
+                        onConfirm: {
+                            removedMembers.insert(person.id)
+                            session.say(CheinCopy(zh: "已移除", en: "Removed"))
+                        }
+                    ))
+                } label: {
+                    Text(CheinCopy(zh: "移除", en: "Remove").text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.destructive)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
@@ -2195,7 +2253,9 @@ struct ClubDetailPage: View {
 
     private func repostSheet(_ id: String) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L08Text(copy: CheinCopy(zh: "转发", en: "Repost"), style: .title3, weight: .bold)
+            L08Text(copy: CheinCopy(zh: "转发到我的主页？", en: "Repost to my profile?"), style: .title3, weight: .bold)
+                .padding(.horizontal, CheinSpace.side)
+            L08Text(copy: CheinCopy(zh: "转发后会出现在你的主页和粉丝的动态里", en: "After reposting, it appears on your profile and in your followers' feeds"), style: .subhead, color: CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)
             L08Group {
                 CheinRow(CheinCopy(zh: "转发", en: "Repost").text(lang)) {
