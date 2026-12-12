@@ -61,7 +61,7 @@ struct PlayModePicker: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .overlay {
                 CheinRadius.continuous(CheinRadius.m)
-                    .stroke(selected ? CheinColor.primaryFill : Color.clear, lineWidth: 1.5)
+                    .stroke(selected ? CheinColor.primaryFill : CheinColor.primaryFill.opacity(0), lineWidth: 1.5)
             }
             .opacity(item.enabled ? 1 : 0.45)
         }
@@ -160,17 +160,13 @@ struct JourneyLandingPage: View {
     @State private var maps = false
     @State private var toast: CheinCopy?
 
-    private var blocked: Bool {
-        ["loading", "missing-param", "error", "expired", "gift-claimed"].contains(state)
-    }
-
     var body: some View {
         L05Screen(title: CheinCopy(zh: "同行邀请", en: "Walk invite")) {
-            if blocked {
-                ScrollView { blockedBody }
-            } else {
+            if state == "normal" || state == "claimed" || state == "gift" {
                 ScrollView { liveBody }
                     .safeAreaInset(edge: .bottom, spacing: 0) { claimBar }
+            } else {
+                ScrollView { blockedBody }
             }
         }
         .overlay {
@@ -190,8 +186,10 @@ struct JourneyLandingPage: View {
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接暂未读取", en: "Link not read yet"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), boxed: true, busy: true) { state = "normal" }
         case "gift-claimed":
             L05Status(symbol: "gift", title: CheinCopy(zh: "礼物已被领取", en: "Gift has been claimed"), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { l05.swap(CheinLink.to("home")) }
-        default:
+        case "expired":
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "邀请已过期", en: "Invite expired"), boxed: true)
+        default:
+            EmptyView()
         }
     }
 
@@ -271,7 +269,7 @@ struct JourneyLandingPage: View {
 
     private var mapSheet: some View {
         ZStack(alignment: .bottom) {
-            Color.black.opacity(0.72)
+            CheinColor.settingsGround.opacity(0.72)
                 .ignoresSafeArea()
                 .onTapGesture { maps = false }
             VStack(spacing: CheinSpace.cardGap) {

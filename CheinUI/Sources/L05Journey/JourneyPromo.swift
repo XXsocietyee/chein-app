@@ -7,16 +7,12 @@ struct JourneyPromoPage: View {
     @State private var share = false
     @State private var toast: CheinCopy?
 
-    private var blocked: Bool {
-        state != "normal"
-    }
-
     var body: some View {
         L05Screen(title: CheinCopy(zh: "邀请与收益", en: "Invites & earnings")) {
-            if blocked {
-                blockedBody
-            } else {
+            if state == "normal" {
                 ScrollView { live }
+            } else {
+                blockedBody
             }
         }
         .sheet(isPresented: $share) {
@@ -46,8 +42,10 @@ struct JourneyPromoPage: View {
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) {
                 l05.back()
             }
-        default:
+        case "empty":
             L05Status(symbol: "tray", title: CheinCopy(zh: "暂无可核实记录", en: "No verifiable records"), boxed: true)
+        default:
+            EmptyView()
         }
     }
 

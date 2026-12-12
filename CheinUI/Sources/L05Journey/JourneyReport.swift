@@ -195,8 +195,10 @@ struct JourneyReportPage: View {
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "这一局不存在或无权查看", en: "This game doesn't exist or you can't view it"))
         case "no-permission":
             L05Status(symbol: "lock", title: CheinCopy(zh: "暂时不能查看", en: "Can't view right now"))
-        default:
+        case "error":
             L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "战报暂未加载", en: "Battle report hasn't loaded"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) { state = "normal" }
+        default:
+            EmptyView()
         }
     }
 
@@ -437,7 +439,7 @@ struct L05ReplayCard: View {
                 .rotation3DEffect(.degrees(planeTilt), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
                 .scaleEffect(planeZoom)
                 .offset(y: CGFloat(-planeTilt * 0.6))
-            LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .center, endPoint: .bottom)
+            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .center, endPoint: .bottom)
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L05Text(copy: L05ReplayData.when, style: .caption, color: CheinColor.textSecondary)
@@ -497,7 +499,7 @@ struct L05ReplayCard: View {
         let visible = fraction >= clip && fraction <= 1 - clip && fraction <= clip + (1 - clip * 2) * progress
         let point = L05RouteMath.point(routePoints, at: fraction, in: size)
         Text(L05ReplayData.marks[index])
-            .font(.system(size: 12, weight: .black))
+            .font(.chein(.caption, weight: .black))
             .foregroundStyle(CheinColor.primaryFill)
             .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
             .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
@@ -589,7 +591,7 @@ struct L05ReplayCard: View {
                 }
                 Spacer(minLength: CheinRadius.xs)
                 Text(L05ReplayData.glyph)
-                    .font(.system(size: 20, weight: .black))
+                    .font(.chein(.title3, weight: .black))
                     .foregroundStyle(CheinColor.primaryFill)
                     .frame(width: CheinSpace.cta - CheinRadius.xs, height: CheinSpace.cta - CheinRadius.xs)
                     .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
@@ -618,6 +620,7 @@ struct L05ReplayCard: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.cardGap)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(CheinCopy(zh: "分享卡片", en: "Share card").text(lang)))
     }
 
     private func ticketStat(_ value: String, _ label: CheinCopy) -> some View {

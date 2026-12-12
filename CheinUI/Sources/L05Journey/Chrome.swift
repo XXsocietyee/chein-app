@@ -458,7 +458,6 @@ struct L05CTA<Content: View>: View {
 struct L05LinkButton: View {
     let title: CheinCopy
     var danger: Bool = false
-    var accent: Bool = false
     var action: () -> Void
 
     var body: some View {
@@ -467,7 +466,7 @@ struct L05LinkButton: View {
                 copy: title,
                 style: .body,
                 weight: .semibold,
-                color: danger ? CheinColor.destructive : (accent ? CheinColor.accent : CheinColor.textSecondary),
+                color: danger ? CheinColor.destructive : CheinColor.textSecondary,
                 align: .center
             )
             .padding(.horizontal, CheinRadius.xs)
@@ -651,7 +650,7 @@ extension View {
         overlay {
             if let item = ask.wrappedValue {
                 ZStack {
-                    Color.black.opacity(0.72).ignoresSafeArea()
+                    CheinColor.settingsGround.opacity(0.72).ignoresSafeArea()
                     L05AskCard(ask: item) { ask.wrappedValue = nil }
                 }
                 .transition(.opacity)

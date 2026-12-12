@@ -16,16 +16,11 @@ struct JourneySeatsPage: View {
         var id: String { rawValue }
     }
 
-    private var blocked: Bool {
-        ["loading", "missing-param", "no-permission", "error"].contains(state)
-    }
     private var solo: Bool { state == "solo" }
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "开局大厅", en: "Round lobby")) {
-            if blocked {
-                blockedBody
-            } else {
+            if state == "normal" || state == "solo" {
                 ScrollView { live }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         L05CTA {
@@ -34,6 +29,8 @@ struct JourneySeatsPage: View {
                             }
                         }
                     }
+            } else {
+                blockedBody
             }
         }
         .sheet(item: $sheet) { item in
@@ -54,8 +51,10 @@ struct JourneySeatsPage: View {
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case "no-permission":
             L05Status(symbol: "lock", title: CheinCopy(zh: "席位管理仅购票人可看", en: "Seat management is visible only to the ticket buyer"), boxed: true)
-        default:
+        case "error":
             L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "席位暂未加载", en: "Seats haven't loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) { state = "normal" }
+        default:
+            EmptyView()
         }
     }
 
@@ -66,7 +65,7 @@ struct JourneySeatsPage: View {
                     .fill(L05Tone.color(0))
                     .frame(minHeight: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.sectionTop)
                     .overlay(alignment: .bottom) {
-                        LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                        LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .bottom)
                     }
                 L05Text(copy: L05ReportData.theme, style: .title3, weight: .bold)
                     .padding(CheinSpace.side)
@@ -91,7 +90,7 @@ struct JourneySeatsPage: View {
                 L05Text(copy: CheinCopy(zh: "一起玩的人", en: "Who you play with"), style: .body, weight: .bold)
                 L05Text(copy: CheinCopy(zh: "2/4", en: "2/4"), style: .body, weight: .medium, color: CheinColor.textSecondary)
                 Spacer(minLength: CheinRadius.xs)
-                L05LinkButton(title: CheinCopy(zh: "邀请", en: "Invite"), accent: true) { sheet = .invite }
+                L05LinkButton(title: CheinCopy(zh: "邀请", en: "Invite")) { sheet = .invite }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.titleToContent)
@@ -138,7 +137,7 @@ struct JourneySeatsPage: View {
                         .font(.chein(.body, weight: .bold))
                     L05Text(copy: CheinCopy(zh: "可转赠", en: "Can be gifted"), style: .body, weight: .semibold)
                     Spacer(minLength: CheinRadius.xs)
-                    L05LinkButton(title: CheinCopy(zh: "转赠给同伴", en: "Give to a companion"), accent: true) { sheet = .transfer }
+                    L05LinkButton(title: CheinCopy(zh: "转赠给同伴", en: "Give to a companion")) { sheet = .transfer }
                 }
                 .padding(.leading, CheinSpace.side)
                 .frame(minHeight: CheinSpace.rowHeight)
