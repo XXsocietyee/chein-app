@@ -49,7 +49,7 @@ struct IMNewView: View {
                                     .padding(.horizontal, CheinSpace.side)
                                     .frame(minHeight: CheinSpace.rowHeight)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(L06PressStyle())
                                 .accessibilityLabel(Text(CheinCopy(zh: "给 \(person.1.zh) 发消息", en: "Message \(person.1.en)").text(lang)))
                             }
                         }
@@ -58,6 +58,7 @@ struct IMNewView: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
+        .l06EdgeBack()
     }
 
     private var filtered: [(String, CheinCopy, CheinCopy)] {
@@ -84,6 +85,9 @@ struct FriendProfileView: View {
     @State private var following = false
     @State private var fans = 0
     @State private var sheet: ProfileSheet?
+    @State private var showShare = false
+    @State private var motionMenu: L06Menu?
+    @State private var motionDialog: L06Dialog?
 
     var body: some View {
         L06Page(title: CheinCopy(zh: "主页", en: "Profile"), large: false) {
@@ -118,8 +122,31 @@ struct FriendProfileView: View {
             following = state == "following"
             fans = (state == "empty" ? 0 : L06People.fans(person)) + (following ? 1 : 0)
         }
-        .sheet(item: $sheet) { profileSheet($0) }
+        .l06EdgeBack()
+        .overlay {
+            L06DragSheet(isPresented: sheetPresented, recessed: motionMenu != nil || motionDialog != nil) {
+                if let sheet { profileSheet(sheet) }
+            }
+            L06DragSheet(isPresented: $showShare, recessed: motionMenu != nil || motionDialog != nil) { L06ShareSurface { showShare = false } }
+            L06MotionChrome(menu: $motionMenu, dialog: $motionDialog)
+        }
     }
+
+    private var sheetPresented: Binding<Bool> {
+        Binding(get: { sheet != nil }, set: { if !$0 { sheet = nil } })
+    }
+
+    private func stageMenu(_ title: CheinCopy? = nil, items: [L06MenuItem]) {
+        motionMenu = L06Menu(title: title, items: items)
+        session.bump(.medium)
+    }
+
+    private func stageAsk(_ title: CheinCopy, message: CheinCopy? = nil, confirm: CheinCopy, action: @escaping () -> Void) {
+        motionDialog = L06Dialog(title: title, message: message, confirm: confirm, action: action)
+        session.bump(.warning)
+    }
+
+    private func stageShare() { showShare = true; session.bump(.light) }
 
     private var hero: some View {
             LinearGradient(colors: [L06People.color(person), CheinColor.ground], startPoint: .top, endPoint: .bottom)
@@ -146,7 +173,7 @@ struct FriendProfileView: View {
                     .frame(width: CheinRadius.m, height: CheinRadius.m)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L06PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "查看头像", en: "View avatar").text(lang)))
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L06Label(profileName(person), style: .title3, weight: .bold)
@@ -183,7 +210,7 @@ struct FriendProfileView: View {
                 L06Label(CheinCopy(zh: "解除", en: "Remove"), style: .footnote, weight: .semibold)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L06PressStyle())
         }
         .padding(.horizontal, CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -200,7 +227,7 @@ struct FriendProfileView: View {
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L06PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
         }
         .padding(.horizontal, CheinSpace.side)
@@ -228,7 +255,7 @@ struct FriendProfileView: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L06PressStyle())
     }
 
     private func stat(_ title: CheinCopy, _ value: Int, action: @escaping () -> Void) -> some View {
@@ -239,7 +266,7 @@ struct FriendProfileView: View {
             }
             .frame(minHeight: CheinHit.minimum, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L06PressStyle())
     }
 
     @ViewBuilder
@@ -266,7 +293,7 @@ struct FriendProfileView: View {
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L06PressStyle())
                 .padding(.horizontal, CheinSpace.side)
             }
         }
@@ -311,7 +338,7 @@ struct FriendProfileView: View {
         if phase == "signed-out" { open("login"); return }
         if phase == "blocked" { session.toast("已拉黑，无法关注", "Blocked; can't follow", haptic: .warning); return }
         if following {
-            session.ask(CheinCopy(zh: "不再关注 \(profileName(person).zh)？", en: "Unfollow \(profileName(person).en)?"), confirm: CheinCopy(zh: "不再关注", en: "Unfollow")) {
+            stageAsk(CheinCopy(zh: "不再关注 \(profileName(person).zh)？", en: "Unfollow \(profileName(person).en)?"), confirm: CheinCopy(zh: "不再关注", en: "Unfollow")) {
                 following = false
                 fans = max(0, fans - 1)
                 session.toast("已取消关注", "Unfollowed")
@@ -324,7 +351,7 @@ struct FriendProfileView: View {
     }
 
     private func confirmUnblock() {
-        session.ask(CheinCopy(zh: "解除拉黑？", en: "Unblock?"), confirm: CheinCopy(zh: "解除", en: "Remove")) {
+        stageAsk(CheinCopy(zh: "解除拉黑？", en: "Unblock?"), confirm: CheinCopy(zh: "解除", en: "Remove")) {
             phase = "normal"
             session.toast("已解除拉黑", "Unblocked")
         }
@@ -333,15 +360,15 @@ struct FriendProfileView: View {
     private func more() {
         if phase == "signed-out" { open("login"); return }
         let blocked = phase == "blocked"
-        session.showMenu(nil, items: [
+        stageMenu(nil, items: [
             L06MenuItem("发私信", "Send direct message") { open("im-chat", context: ["peer": person]) },
-            L06MenuItem("分享主页", "Share profile") { session.openShare() },
+            L06MenuItem("分享主页", "Share profile") { stageShare() },
             L06MenuItem("举报", "Report") { open("report") },
             L06MenuItem(blocked ? "解除拉黑" : "拉黑", blocked ? "Unblock" : "Block", destructive: !blocked) {
                 if blocked {
                     confirmUnblock()
                 } else {
-                    session.ask(CheinCopy(zh: "拉黑 \(profileName(person).zh)？", en: "Block \(profileName(person).en)?"), message: CheinCopy(zh: "拉黑后对方无法关注你、给你发消息，也看不到你的动态。", en: "Once blocked, they can't follow you, message you, or see your updates."), confirm: CheinCopy(zh: "拉黑", en: "Block")) {
+                    stageAsk(CheinCopy(zh: "拉黑 \(profileName(person).zh)？", en: "Block \(profileName(person).en)?"), message: CheinCopy(zh: "拉黑后对方无法关注你、给你发消息，也看不到你的动态。", en: "Once blocked, they can't follow you, message you, or see your updates."), confirm: CheinCopy(zh: "拉黑", en: "Block")) {
                         phase = "blocked"
                         following = false
                         session.toast("已拉黑", "Blocked", haptic: .warning)
@@ -356,6 +383,7 @@ struct FriendProfileView: View {
         VStack(spacing: CheinSpace.cardGap) {
             HStack {
                 CheinGlassClose { sheet = nil }
+                    .l06HeaderDrag()
                 Spacer()
                 L06Label(item == .avatar ? profileName(person) : CheinCopy(zh: "TA 的徽章", en: "Their badges"), style: .title3, weight: .bold)
                 Spacer()
@@ -391,7 +419,7 @@ struct FriendProfileView: View {
                             }
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L06PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "\(badge.0.zh) · 已获得，查看徽章", en: "\(badge.0.en), earned. View badge").text(lang)))
                     }
                 }
@@ -496,7 +524,7 @@ struct BlockedUsersView: View {
                                         .frame(minHeight: CheinHit.minimum)
                                         .background(CheinColor.secondaryFill, in: Capsule())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(L06PressStyle())
                             }
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
@@ -508,6 +536,8 @@ struct BlockedUsersView: View {
                 }
             }
         }
+        .l06EdgeBack()
+        .animation(CheinMotion.push, value: people.count)
     }
 
     private func remove(_ person: BlockedPerson) {
@@ -533,6 +563,8 @@ struct SocialPrivacyView: View {
     @State private var remix = true
     @State private var mapStatus = true
     @State private var nearby = false
+    @State private var motionMenu: L06Menu?
+    @State private var motionDialog: L06Dialog?
 
     private let dmOptions: [CheinCopy] = [
         CheinCopy(zh: "所有人", en: "Everyone"),
@@ -564,7 +596,7 @@ struct SocialPrivacyView: View {
                             .frame(minHeight: CheinSpace.rowHeight)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L06PressStyle())
                         .accessibilityAddTraits(dm == index ? .isSelected : [])
                     }
                 }
@@ -595,6 +627,13 @@ struct SocialPrivacyView: View {
                 .padding(.top, CheinSpace.sectionTop)
             }
         }
+        .l06EdgeBack()
+        .overlay { L06MotionChrome(menu: $motionMenu, dialog: $motionDialog) }
+    }
+
+    private func stageMenu(_ title: CheinCopy? = nil, items: [L06MenuItem]) {
+        motionMenu = L06Menu(title: title, items: items)
+        session.bump(.medium)
     }
 
     private func commentMenu() {
@@ -603,7 +642,7 @@ struct SocialPrivacyView: View {
             ("我关注的人", "People I follow"),
             ("关闭评论", "Turn off comments")
         ]
-        session.showMenu(CheinCopy(zh: "谁能评论", en: "Who can comment"), items: choices.map { zh, en in
+        stageMenu(CheinCopy(zh: "谁能评论", en: "Who can comment"), items: choices.map { zh, en in
             L06MenuItem(zh, en) {
                 comments = CheinCopy(zh: zh, en: en)
                 session.toast("评论权限：\(zh)", "Comment permission: \(en)", haptic: .selection)
