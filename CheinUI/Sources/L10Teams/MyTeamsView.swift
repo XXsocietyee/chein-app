@@ -1,0 +1,573 @@
+import SwiftUI
+import CheinDesign
+
+struct MyTeamsView: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.l10Router) private var router
+    @EnvironmentObject private var session: L10Session
+
+    @State private var phase: String
+    @State private var groups: [TeamGroup]
+    @State private var nearby: [NearbyTeam]
+    @State private var dialog: MyDialog?
+    @State private var removed: [RemovedTeam] = []
+
+    init(state: String) {
+        _phase = State(initialValue: state)
+        _groups = State(initialValue: TeamGroup.sample)
+        _nearby = State(initialValue: NearbyTeam.sample)
+    }
+
+    private var nearbyTab: Bool { phase.hasPrefix("nearby") }
+
+    var body: some View {
+        L10Scaffold(title: nil, chrome: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                bar
+                L10Text(copy: CheinCopy(zh: "我的队伍", en: "My teams"), style: .title1, weight: .bold)
+                    .padding(.horizontal, CheinSpace.side)
+                if showStats {
+                    stats
+                }
+                L10Segment(
+                    titles: [
+                        CheinCopy(zh: "我的", en: "Mine"),
+                        nearbyTitle
+                    ],
+                    index: Binding(
+                        get: { nearbyTab ? 1 : 0 },
+                        set: { index in
+                            let next = index == 1 ? "nearby" : "normal"
+                            guard phase != next else { return }
+                            phase = next
+                        }
+                    )
+                )
+                .padding(.top, CheinRadius.s)
+                pane
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .overlay {
+            if let dialog {
+                dialogView(dialog)
+            }
+        }
+    }
+
+    private var bar: some View {
+        HStack(spacing: CheinRadius.xs) {
+            CheinBackButton { router.back() }
+            Spacer(minLength: CheinRadius.xs)
+            L10MiniButton(title: CheinCopy(zh: "加入码", en: "Join code").text(lang)) {
+                router.to("team-join", state: "code-entry")
+            }
+            .accessibilityLabel(Text(CheinCopy(zh: "输入加入码", en: "Enter a join code").text(lang)))
+            Button {
+                router.to("roam-map")
+            } label: {
+                Image(systemName: "map")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+            .buttonStyle(L10Press())
+            .accessibilityLabel(Text(CheinCopy(zh: "打开地图找队伍", en: "Open map to find teams").text(lang)))
+        }
+        .padding(.horizontal, CheinRadius.xs)
+    }
+
+    private var showStats: Bool {
+        phase != "signed-out" && phase != "loading" && phase != "empty" && !nearbyTab && groups.contains { !$0.rows.isEmpty }
+    }
+
+    private var stats: some View {
+        let order = ["ok", "wait", "lead", "bad"]
+        let labels = [
+            "ok": CheinCopy(zh: "已通过", en: "Approved"),
+            "wait": CheinCopy(zh: "审核中", en: "Under review"),
+            "lead": CheinCopy(zh: "带队", en: "Lead a team"),
+            "bad": CheinCopy(zh: "未通过", en: "Didn't pass")
+        ]
+        return HStack(alignment: .top, spacing: 0) {
+            ForEach(order, id: \.self) { key in
+                let count = groups.first { $0.id == key }?.rows.count ?? 0
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    Text("\(count)")
+                        .font(.chein(.title1, weight: .bold).italic())
+                        .foregroundStyle(CheinColor.textPrimary)
+                    if let label = labels[key] {
+                        L10Text(copy: label, style: .footnote, color: CheinColor.textSecondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+    }
+
+    private var nearbyTitle: CheinCopy {
+        let count = phase == "nearby-empty" ? 0 : nearby.count
+        if count == 0 {
+            return CheinCopy(zh: "附近招募", en: "Nearby recruiting")
+        }
+        return CheinCopy(zh: "附近招募 · \(count)", en: "Nearby recruiting · \(count)")
+    }
+
+    @ViewBuilder
+    private var pane: some View {
+        if nearbyTab {
+            nearbyPane
+        } else if phase == "signed-out" {
+            L10Status(
+                title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
+                detail: CheinCopy(zh: "登录后查看你带的队、已加入和申请中的队伍", en: "Log in to view teams you lead, have joined, or have applied to"),
+                systemImage: "person",
+                primary: L10Word.login
+            ) { router.to("login") }
+        } else if phase == "loading" {
+            L10Skeleton()
+        } else if phase == "error" {
+            Button {
+                phase = "normal"
+            } label: {
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.destructive)
+                    L10Text(
+                        copy: CheinCopy(zh: "队伍获取失败 · 轻点重试", en: "Couldn't get teams · Tap to retry"),
+                        style: .subhead,
+                        color: CheinColor.textPrimary
+                    )
+                }
+                .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+            }
+            .buttonStyle(L10Press())
+        } else if groups.allSatisfy({ $0.rows.isEmpty }) || phase == "empty" {
+            L10Status(
+                title: CheinCopy(zh: "还没有队伍", en: "No teams yet"),
+                systemImage: "person.2",
+                primary: CheinCopy(zh: "去地图找队伍", en: "Find teams on the map"),
+                secondary: CheinCopy(zh: "发起组队", en: "Start a team"),
+                onPrimary: { router.to("roam-map") },
+                onSecondary: { router.to("team-create") }
+            )
+        } else {
+            mineList
+        }
+    }
+
+    private var mineList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(groups) { group in
+                if !group.rows.isEmpty {
+                    L10SectionTitle(title: group.title)
+                    VStack(spacing: CheinRadius.s) {
+                        ForEach(group.rows) { row in
+                            teamCard(row, group: group.id)
+                                .swipeToDelete(
+                                    label: L10Word.deleted.text(lang),
+                                    undo: L10Word.undo.text(lang)
+                                ) {
+                                    delete(row, in: group.id)
+                                }
+                        }
+                    }
+                }
+            }
+            CheinButton(CheinCopy(zh: "发起组队", en: "Start a team").text(lang), kind: .secondary) {
+                router.to("team-create")
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+        }
+    }
+
+    @ViewBuilder
+    private var nearbyPane: some View {
+        switch phase {
+        case "nearby-loading":
+            L10Foot(copy: CheinCopy(zh: "正在找附近的队伍…", en: "Finding nearby teams…"))
+            L10Skeleton()
+        case "nearby-error":
+            Button { dialog = .location } label: {
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    Image(systemName: "mappin")
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.warning)
+                    L10Text(
+                        copy: CheinCopy(zh: "需要定位才能看附近的队伍 · 轻点重试", en: "Location needed to see nearby teams · Tap to retry"),
+                        style: .subhead
+                    )
+                }
+                .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+            }
+            .buttonStyle(L10Press())
+        case "nearby-empty":
+            L10Foot(copy: CheinCopy(zh: "附近暂时没有在招募的队伍", en: "No teams recruiting nearby right now"))
+                .padding(.top, CheinSpace.sectionTop)
+        default:
+            VStack(spacing: CheinRadius.s) {
+                ForEach(nearby) { team in
+                    nearbyCard(team)
+                }
+            }
+            .padding(.top, CheinSpace.side)
+        }
+    }
+
+    private func teamCard(_ row: MyTeam, group: String) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            Button {
+                open(row, group: group)
+            } label: {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
+                    faceStack(count: row.faceCount)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        L10Text(copy: row.name, style: .body, weight: .bold)
+                        L10Text(copy: row.subtitle, style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    Spacer(minLength: CheinRadius.xs)
+                    L10Badge(text: row.badge.text(lang), tone: row.tone)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(L10Press())
+            HStack(alignment: .center, spacing: CheinRadius.s) {
+                HStack(spacing: CheinRadius.xs) {
+                    L10Text(copy: row.members, style: .footnote, color: CheinColor.textSecondary)
+                    if let pending = row.pending {
+                        L10Text(copy: pending, style: .footnote, color: CheinColor.warning)
+                    }
+                }
+                Spacer(minLength: CheinRadius.xs)
+                if let action = row.action {
+                    L10MiniButton(title: action.text(lang), kind: row.actionPrimary ? .primary : .plain) {
+                        act(row, group: group)
+                    }
+                }
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func nearbyCard(_ team: NearbyTeam) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            Button {
+                if team.applied {
+                    session.say(CheinCopy(zh: "申请审核中", en: "Application under review"), lang)
+                } else {
+                    dialog = .apply(team.id)
+                }
+            } label: {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
+                    faceStack(count: 2)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        L10Text(copy: team.name, style: .body, weight: .bold)
+                        L10Text(copy: team.subtitle, style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    Spacer(minLength: CheinRadius.xs)
+                    L10Badge(
+                        text: (team.applied
+                            ? CheinCopy(zh: "已申请", en: "Requested")
+                            : CheinCopy(zh: "可申请", en: "Can apply")).text(lang),
+                        tone: team.applied ? .warn : .neutral
+                    )
+                }
+            }
+            .buttonStyle(L10Press())
+            HStack {
+                L10Text(copy: team.members, style: .footnote, color: CheinColor.textSecondary)
+                Spacer(minLength: CheinRadius.xs)
+                Button {
+                    router.to("roam-map")
+                } label: {
+                    L10Text(copy: CheinCopy(zh: "在地图上看", en: "View on map"), style: .subhead, color: CheinColor.textPrimary)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(L10Press())
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func faceStack(count: Int) -> some View {
+        let names = ["林", "柚", "周"]
+        return ZStack {
+            ForEach(0..<min(3, max(count, 1)), id: \.self) { index in
+                Text(String(names[index].prefix(1)))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.fieldHeight / 2 + CheinRadius.m, height: CheinSpace.fieldHeight / 2 + CheinRadius.m)
+                    .background(CheinColor.secondaryFill, in: Circle())
+                    .overlay(Circle().strokeBorder(CheinColor.surface))
+                    .offset(x: index == 0 ? 0 : CheinRadius.m, y: index == 2 ? CheinRadius.s : 0)
+            }
+        }
+        .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+        .accessibilityHidden(true)
+    }
+
+    private func open(_ row: MyTeam, group: String) {
+        switch row.kind {
+        case .nearby:
+            router.to("roam-map")
+        case .withdraw:
+            router.to("team-detail", state: "visitor")
+        case .enter:
+            router.to("team-detail", state: group == "lead" ? "normal" : "member")
+        }
+    }
+
+    private func act(_ row: MyTeam, group: String) {
+        switch row.kind {
+        case .enter:
+            router.to("team-detail", state: row.id == 31 ? "normal" : "member")
+        case .nearby:
+            phase = "nearby"
+        case .withdraw:
+            dialog = .withdraw(row.id)
+        }
+    }
+
+    private func delete(_ row: MyTeam, in group: String) {
+        guard let index = groups.firstIndex(where: { $0.id == group }) else { return }
+        guard let rowIndex = groups[index].rows.firstIndex(where: { $0.id == row.id }) else { return }
+        let snapshot = groups[index].rows[rowIndex]
+        groups[index].rows.remove(at: rowIndex)
+        let removal = RemovedTeam(group: group, index: rowIndex, row: snapshot)
+        removed.append(removal)
+        session.say(L10Word.deleted.text(lang), undoLabel: L10Word.undo.text(lang)) {
+            restore(removal)
+        }
+        session.feel(.medium)
+    }
+
+    private func restore(_ removal: RemovedTeam) {
+        guard let index = groups.firstIndex(where: { $0.id == removal.group }) else { return }
+        let insert = min(removal.index, groups[index].rows.count)
+        groups[index].rows.insert(removal.row, at: insert)
+        removed.removeAll { $0.id == removal.id }
+    }
+
+    @ViewBuilder
+    private func dialogView(_ kind: MyDialog) -> some View {
+        switch kind {
+        case .withdraw(let id):
+            L10Dialog(
+                title: CheinCopy(zh: "撤回申请？", en: "Withdraw request?"),
+                message: CheinCopy(zh: "撤回后可以重新申请。", en: "You can apply again after withdrawing."),
+                confirm: CheinCopy(zh: "撤回", en: "Withdraw"),
+                cancel: CheinCopy(zh: "不撤回", en: "Don't withdraw"),
+                danger: true,
+                onConfirm: {
+                    dialog = nil
+                    if let index = groups.firstIndex(where: { $0.id == "wait" }) {
+                        groups[index].rows.removeAll { $0.id == id }
+                    }
+                    session.say(CheinCopy(zh: "已撤回申请", en: "Application withdrawn"), lang)
+                },
+                onCancel: { dialog = nil }
+            )
+        case .apply(let id):
+            L10Dialog(
+                title: CheinCopy(zh: "申请加入这支队伍？", en: "Request to join this team?"),
+                message: CheinCopy(zh: "队长同意后会通知你。", en: "We'll notify you once the captain agrees."),
+                confirm: CheinCopy(zh: "申请", en: "Apply"),
+                onConfirm: {
+                    dialog = nil
+                    if let index = nearby.firstIndex(where: { $0.id == id }) {
+                        nearby[index].applied = true
+                    }
+                    session.feel(.success)
+                    session.say(CheinCopy(zh: "已申请 · 队长同意后会通知你", en: "Requested · We'll notify you once the captain approves"), lang)
+                },
+                onCancel: { dialog = nil }
+            )
+        case .location:
+            L10Dialog(
+                title: CheinCopy(zh: "允许城瘾使用你的位置？", en: "Allow Chein to use your location?"),
+                message: CheinCopy(zh: "用于查找附近招募中的队伍", en: "Used to find nearby teams that are recruiting"),
+                confirm: CheinCopy(zh: "允许", en: "Allow"),
+                onConfirm: {
+                    dialog = nil
+                    phase = "nearby"
+                },
+                onCancel: { dialog = nil }
+            )
+        }
+    }
+}
+
+private extension View {
+    func swipeToDelete(label: String, undo: String, perform: @escaping () -> Void) -> some View {
+        modifier(L10SwipeDelete(label: label, undo: undo, perform: perform))
+    }
+}
+
+private struct L10SwipeDelete: ViewModifier {
+    let label: String
+    let undo: String
+    let perform: () -> Void
+    @State private var offset: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: offset)
+            .accessibilityHint(Text(undo))
+            .gesture(
+                DragGesture(minimumDistance: CheinRadius.m)
+                    .onChanged { value in
+                        let dx = value.translation.width
+                        if dx < 0 { offset = dx }
+                    }
+                    .onEnded { value in
+                        if value.translation.width < -CheinSpace.rowHeight {
+                            withAnimation(CheinMotion.push) { offset = -CheinSpace.rowHeight * 4 }
+                            perform()
+                        } else {
+                            withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
+                        }
+                    }
+            )
+            .accessibilityAction(named: Text(label)) { perform() }
+    }
+}
+
+private struct MyTeam: Identifiable, Equatable {
+    enum Kind { case enter, withdraw, nearby }
+    let id: Int
+    let name: CheinCopy
+    let subtitle: CheinCopy
+    let badge: CheinCopy
+    let tone: L10Badge.Tone
+    let members: CheinCopy
+    var pending: CheinCopy?
+    var action: CheinCopy?
+    var actionPrimary = false
+    var kind: Kind
+    var faceCount: Int
+}
+
+private struct TeamGroup: Identifiable {
+    let id: String
+    let title: CheinCopy
+    var rows: [MyTeam]
+
+    static let sample: [TeamGroup] = [
+        TeamGroup(id: "lead", title: CheinCopy(zh: "我带的队", en: "Teams I lead"), rows: [
+            MyTeam(
+                id: 31,
+                name: CheinCopy(zh: "探索者的队伍", en: "Explorer's team"),
+                subtitle: CheinCopy(zh: "12月13日 19:30 开始", en: "Starts Dec 13, 19:30"),
+                badge: CheinCopy(zh: "队长", en: "Captain"),
+                tone: .lead,
+                members: CheinCopy(zh: "已组 2/4", en: "Teamed 2/4"),
+                pending: CheinCopy(zh: "2 条入队申请", en: "2 join requests"),
+                action: CheinCopy(zh: "进入队伍", en: "Open the team"),
+                actionPrimary: true,
+                kind: .enter,
+                faceCount: 2
+            )
+        ]),
+        TeamGroup(id: "ok", title: CheinCopy(zh: "已通过", en: "Approved"), rows: [
+            MyTeam(
+                id: 32,
+                name: CheinCopy(zh: "一起出发的玩家队伍", en: "The team of players setting out together"),
+                subtitle: CheinCopy(zh: "10/20 10:00 开始", en: "Starts Oct 20, 10:00"),
+                badge: CheinCopy(zh: "已通过", en: "Approved"),
+                tone: .ok,
+                members: CheinCopy(zh: "已组 2/4", en: "Teamed 2/4"),
+                action: CheinCopy(zh: "进入队伍", en: "Open the team"),
+                actionPrimary: true,
+                kind: .enter,
+                faceCount: 2
+            )
+        ]),
+        TeamGroup(id: "wait", title: CheinCopy(zh: "审核中", en: "Under review"), rows: [
+            MyTeam(
+                id: 33,
+                name: CheinCopy(zh: "夜航小分队", en: "Night Flight Squad"),
+                subtitle: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"),
+                badge: CheinCopy(zh: "审核中", en: "Under review"),
+                tone: .warn,
+                members: CheinCopy(zh: "已组 3/4", en: "Teamed 3/4"),
+                action: CheinCopy(zh: "撤回申请", en: "Withdraw request"),
+                kind: .withdraw,
+                faceCount: 3
+            )
+        ]),
+        TeamGroup(id: "bad", title: CheinCopy(zh: "未通过", en: "Didn't pass"), rows: [
+            MyTeam(
+                id: 34,
+                name: CheinCopy(zh: "江边慢慢走", en: "Walk slowly by the river"),
+                subtitle: CheinCopy(zh: "不能再申请这支队伍", en: "You can't apply to this team again"),
+                badge: CheinCopy(zh: "未通过", en: "Didn't pass"),
+                tone: .danger,
+                members: CheinCopy(zh: "已组 4/4", en: "Teamed 4/4"),
+                action: CheinCopy(zh: "看附近队伍", en: "See nearby teams"),
+                kind: .nearby,
+                faceCount: 2
+            )
+        ])
+    ]
+}
+
+private struct NearbyTeam: Identifiable {
+    let id: Int
+    let name: CheinCopy
+    let subtitle: CheinCopy
+    let members: CheinCopy
+    var applied = false
+
+    static let sample: [NearbyTeam] = [
+        NearbyTeam(
+            id: 41,
+            name: CheinCopy(zh: "霓虹一队", en: "Neon Team 1"),
+            subtitle: CheinCopy(zh: "队长 小鹿", en: "Captain Xiao Lu"),
+            members: CheinCopy(zh: "已组 2/4 · 1.2 km", en: "Teamed 2/4 · 1.2 km")
+        ),
+        NearbyTeam(
+            id: 42,
+            name: CheinCopy(zh: "老码头寻宝团", en: "Old Dock treasure hunt group"),
+            subtitle: CheinCopy(zh: "队长 Momo", en: "Captain Momo"),
+            members: CheinCopy(zh: "已组 3/5 · 2.6 km", en: "Teamed 3/5 · 2.6 km")
+        )
+    ]
+}
+
+private struct RemovedTeam: Identifiable {
+    let id = UUID()
+    let group: String
+    let index: Int
+    let row: MyTeam
+}
+
+private enum MyDialog: Identifiable {
+    case withdraw(Int)
+    case apply(Int)
+    case location
+    var id: String {
+        switch self {
+        case .withdraw(let value): "withdraw-\(value)"
+        case .apply(let value): "apply-\(value)"
+        case .location: "location"
+        }
+    }
+}

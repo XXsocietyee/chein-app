@@ -1,0 +1,993 @@
+import SwiftUI
+import CheinDesign
+
+// Token gaps, nearest CheinDesign stand-in:
+// - Invite code has no mono face: `.monospaced()` on `Font.chein`.
+// - Captain badge is purple in the prototype: `CheinColor.accent`.
+// - Hero, QR and stop photos have no size token: sums of `CheinSpace` / `CheinRadius`.
+// - Dashed seat ring, tinted badge fills and blur radius are not tokens.
+// - Page ground is a `surface → ground` gradient; CheinDesign has no blur radius.
+// - Prototype photos are not in this package: initials and gradients stand in.
+
+final class L10Session: ObservableObject {
+    @Published var toast: String?
+    @Published var undoLabel: String?
+    @Published var haptic: CheinHaptic = .light
+    @Published var hapticTick = 0
+    var undo: (() -> Void)?
+    var landing: [String: String] = [:]
+    private var token = 0
+
+    func say(_ text: String, undoLabel: String? = nil, undo: (() -> Void)? = nil) {
+        toast = text
+        self.undo = undo
+        self.undoLabel = undoLabel
+        token += 1
+        let current = token
+        let seconds = undo == nil ? 1.6 : CheinUndo.window
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard self.token == current else { return }
+            self.toast = nil
+            self.undo = nil
+            self.undoLabel = nil
+        }
+    }
+
+    func performUndo() {
+        let restore = undo
+        token += 1
+        toast = nil
+        undo = nil
+        undoLabel = nil
+        restore?()
+        feel(.light)
+    }
+
+    func feel(_ name: CheinHaptic) {
+        haptic = name
+        hapticTick += 1
+    }
+
+    func say(_ copy: CheinCopy, _ lang: CheinLang) {
+        say(copy.text(lang))
+    }
+}
+
+struct L10Router {
+    var openPage: (String, String) -> Void
+    var back: () -> Void
+
+    func to(_ pageID: String, state: String = "normal") {
+        openPage(CheinLink.to(pageID), state)
+    }
+}
+
+private struct L10RouterKey: EnvironmentKey {
+    static let defaultValue = L10Router(openPage: { _, _ in }, back: {})
+}
+
+extension EnvironmentValues {
+    var l10Router: L10Router {
+        get { self[L10RouterKey.self] }
+        set { self[L10RouterKey.self] = newValue }
+    }
+}
+
+struct L10Press: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L10Text: View {
+    @Environment(\.cheinLang) private var lang
+    let copy: CheinCopy
+    var style: CheinTextStyle = .body
+    var weight: Font.Weight?
+    var color: Color = CheinColor.textPrimary
+    var alignment: TextAlignment = .leading
+
+    var body: some View {
+        Text(copy.text(lang))
+            .font(.chein(style, weight: weight))
+            .foregroundStyle(color)
+            .multilineTextAlignment(alignment)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct L10Badge: View {
+    enum Tone { case neutral, ok, warn, danger, lead }
+
+    let text: String
+    var tone: Tone = .neutral
+
+    var body: some View {
+        Text(text)
+            .font(.chein(.caption, weight: .semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, CheinRadius.s)
+            .padding(.vertical, CheinRadius.xs)
+            .background(CheinColor.secondaryFill, in: Capsule())
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var color: Color {
+        switch tone {
+        case .neutral: CheinColor.textSecondary
+        case .ok: CheinColor.success
+        case .warn: CheinColor.warning
+        case .danger: CheinColor.destructive
+        case .lead: CheinColor.accent
+        }
+    }
+}
+
+struct L10Avatar: View {
+    let name: String
+    var diameter: CGFloat = CheinSpace.cta
+
+    var body: some View {
+        Text(String(name.prefix(1)))
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: diameter, height: diameter)
+            .background(CheinColor.secondaryFill, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+struct L10SectionTitle: View {
+    let title: CheinCopy
+    var trailing: CheinCopy?
+    var trailingAction: (() -> Void)?
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+            L10Text(copy: title, style: .title3, weight: .bold)
+            Spacer(minLength: CheinRadius.xs)
+            if let trailing {
+                Button(action: { trailingAction?() }) {
+                    L10Text(copy: trailing, style: .footnote, color: CheinColor.textSecondary)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(L10Press())
+                .disabled(trailingAction == nil)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(trailingAction == nil ? [] : .isButton)
+    }
+}
+
+struct L10Card<Content: View>: View {
+    var raised = false
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(raised ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+struct L10Foot: View {
+    let copy: CheinCopy
+    var tone: L10Badge.Tone = .neutral
+
+    var body: some View {
+        L10Text(copy: copy, style: .footnote, color: color)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var color: Color {
+        switch tone {
+        case .warn: CheinColor.warning
+        case .danger: CheinColor.destructive
+        case .ok: CheinColor.success
+        default: CheinColor.textTertiary
+        }
+    }
+}
+
+struct L10InlineError: View {
+    let title: CheinCopy
+    var detail: CheinCopy?
+    var action: CheinCopy?
+    var onAction: () -> Void = {}
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        HStack(alignment: .top, spacing: CheinRadius.s) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.destructive)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                L10Text(copy: title, style: .body, weight: .semibold, color: CheinColor.destructive)
+                if let detail {
+                    L10Text(copy: detail, style: .footnote, color: CheinColor.textSecondary)
+                }
+            }
+            Spacer(minLength: CheinRadius.xs)
+            if let action {
+                Button {
+                    taps += 1
+                    onAction()
+                } label: {
+                    Text(action.text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.secondaryFill, in: Capsule())
+                }
+                .buttonStyle(L10Press())
+                .cheinHaptic(.light, trigger: taps)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct L10Status: View {
+    let title: CheinCopy
+    var detail: CheinCopy?
+    var systemImage: String = "tray"
+    var primary: CheinCopy?
+    var primaryKind: CheinButton.Kind = .primary
+    var secondary: CheinCopy?
+    var onPrimary: () -> Void = {}
+    var onSecondary: () -> Void = {}
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(spacing: CheinSpace.side) {
+            Image(systemName: systemImage)
+                .font(.chein(.title2, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                .background(CheinColor.secondaryFill, in: Circle())
+            L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
+            if let detail {
+                L10Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+            }
+            if let primary {
+                CheinButton(primary.text(lang), kind: primaryKind, action: onPrimary)
+            }
+            if let secondary {
+                CheinButton(secondary.text(lang), kind: .secondary, action: onSecondary)
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct L10Skeleton: View {
+    var rows = 5
+
+    var body: some View {
+        VStack(spacing: CheinRadius.s) {
+            ForEach(0..<rows, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                    .fill(CheinColor.surface)
+                    .frame(height: CheinSpace.rowHeight)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityLabel(Text("Loading"))
+    }
+}
+
+struct L10Segment: View {
+    let titles: [CheinCopy]
+    @Binding var index: Int
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(titles.indices, id: \.self) { item in
+                Button {
+                    index = item
+                } label: {
+                    Text(titles[item].text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(index == item ? CheinColor.primaryText : CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .background(index == item ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                }
+                .buttonStyle(L10Press())
+                .accessibilityAddTraits(index == item ? .isSelected : [])
+            }
+        }
+        .padding(CheinRadius.xs)
+        .background(CheinColor.secondaryFill, in: Capsule())
+        .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.glass, value: index)
+        .cheinHaptic(.selection, trigger: index)
+    }
+}
+
+struct L10FormButton: View {
+    let title: CheinCopy
+    let isComplete: Bool
+    let missing: CheinCopy
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @State private var note: String?
+    @State private var taps = 0
+
+    var body: some View {
+        VStack(spacing: CheinRadius.xs) {
+            Button {
+                taps += 1
+                if isComplete {
+                    note = nil
+                    action()
+                } else {
+                    note = missing.text(lang)
+                }
+            } label: {
+                Text(title.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.primaryFill, in: Capsule())
+                    .opacity(isComplete ? 1 : 0.35)
+            }
+            .buttonStyle(L10Press())
+            .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)
+            if let note {
+                Text(note)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+struct L10DangerButton: View {
+    let title: String
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.destructive, in: Capsule())
+        }
+        .buttonStyle(L10Press())
+        .cheinHaptic(.warning, trigger: taps)
+    }
+}
+
+struct L10MiniButton: View {
+    enum Kind { case plain, primary, danger }
+
+    let title: String
+    var kind: Kind = .plain
+    var enabled = true
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(foreground)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(background, in: Capsule())
+        }
+        .buttonStyle(L10Press())
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
+        .cheinHaptic(kind == .danger ? .warning : .light, trigger: taps)
+    }
+
+    private var foreground: Color {
+        switch kind {
+        case .primary: CheinColor.primaryText
+        case .danger: CheinColor.destructive
+        case .plain: CheinColor.textPrimary
+        }
+    }
+
+    private var background: Color {
+        kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill
+    }
+}
+
+struct L10ShareButton: View {
+    @Binding var shown: Bool
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            shown = true
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+                .font(.chein(.body, weight: .semibold))
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L10Press())
+        .foregroundStyle(CheinColor.textPrimary)
+        .accessibilityLabel(Text(L10Word.share.text(lang)))
+        .cheinHaptic(.light, trigger: taps)
+    }
+}
+
+struct L10Scaffold<Content: View>: View {
+    var title: CheinCopy?
+    var share = false
+    var bleeds = false
+    var chrome = true
+    @ViewBuilder var content: () -> Content
+
+    @Environment(\.l10Router) private var router
+    @Environment(\.cheinLang) private var lang
+    @State private var showShare = false
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            CheinColor.ground.ignoresSafeArea()
+            LinearGradient(
+                colors: [CheinColor.surface, CheinColor.ground],
+                startPoint: .top,
+                endPoint: .center
+            )
+            .ignoresSafeArea()
+
+            if bleeds {
+                ScrollView { content() }
+                    .ignoresSafeArea(edges: .top)
+            } else {
+                VStack(spacing: 0) {
+                    if chrome { bar }
+                    ScrollView { content() }
+                }
+            }
+            if bleeds && chrome {
+                VStack(spacing: 0) {
+                    bar
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showShare) {
+            L10ShareSheet().l10Detents(full: false)
+        }
+    }
+
+    private var bar: some View {
+        HStack(spacing: CheinRadius.xs) {
+            CheinBackButton { router.back() }
+            Spacer(minLength: CheinRadius.xs)
+            if let title, !bleeds {
+                L10Text(copy: title, style: .body, weight: .semibold, alignment: .center)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Spacer(minLength: CheinRadius.xs)
+            if share {
+                L10ShareButton(shown: $showShare)
+            } else {
+                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            }
+        }
+        .padding(.horizontal, CheinRadius.xs)
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func l10Detents(full: Bool) -> some View {
+        #if os(iOS)
+        self
+            .presentationDetents(full ? [.large] : [.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(CheinColor.ground)
+        #else
+        self
+        #endif
+    }
+}
+
+struct L10SheetTitle: View {
+    let title: CheinCopy
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            L10Text(copy: title, style: .title3, weight: .bold)
+            Spacer(minLength: CheinRadius.xs)
+            CheinGlassClose { dismiss() }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+    }
+}
+
+struct L10ShareTarget: Identifiable {
+    let id: String
+    let system: String
+    let title: CheinCopy
+    let outcome: CheinCopy
+    let haptic: CheinHaptic
+}
+
+enum L10Share {
+    static let targets: [L10ShareTarget] = [
+        L10ShareTarget(id: "wechat", system: "bubble.left", title: L10Word.wechat, outcome: L10Word.sentWechat, haptic: .success),
+        L10ShareTarget(id: "moments", system: "sparkles", title: L10Word.moments, outcome: L10Word.sharedMoments, haptic: .success),
+        L10ShareTarget(id: "link", system: "link", title: L10Word.copyLink, outcome: L10Word.linkCopied, haptic: .success),
+        L10ShareTarget(id: "poster", system: "camera", title: L10Word.poster, outcome: L10Word.posterReady, haptic: .medium),
+        L10ShareTarget(id: "save", system: "square.and.arrow.down", title: L10Word.saveImage, outcome: L10Word.savedPhotos, haptic: .success)
+    ]
+}
+
+struct L10ShareSheet: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var session: L10Session
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L10SheetTitle(title: L10Word.share)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: CheinSpace.side) {
+                    ForEach(L10Share.targets) { target in
+                        Button {
+                            session.feel(target.haptic)
+                            session.say(target.outcome, lang)
+                            dismiss()
+                        } label: {
+                            VStack(spacing: CheinRadius.xs) {
+                                Image(systemName: target.system)
+                                    .font(.chein(.title3, weight: .semibold))
+                                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                                L10Text(copy: target.title, style: .caption, color: CheinColor.textSecondary, alignment: .center)
+                                    .frame(width: CheinSpace.rowHeight)
+                            }
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        }
+                        .buttonStyle(L10Press())
+                        .accessibilityLabel(Text(target.title.text(lang)))
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinColor.ground)
+    }
+}
+
+struct L10InviteSheet: View {
+    let code: String
+    var onCopy: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var session: L10Session
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L10SheetTitle(title: L10Word.invite)
+            VStack(alignment: .leading, spacing: 0) {
+                LinearGradient(colors: [CheinColor.secondaryFill, CheinColor.surface], startPoint: .top, endPoint: .bottom)
+                    .frame(height: CheinSpace.rowHeight + CheinSpace.cta)
+                    .overlay {
+                        Image(systemName: "moon.stars")
+                            .font(.chein(.title2))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    }
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    L10Text(copy: L10Word.comeTeam, style: .body, weight: .semibold)
+                    L10Text(copy: L10Word.inviteWhen, style: .footnote, color: CheinColor.textSecondary)
+                    HStack(spacing: CheinRadius.s) {
+                        L10Text(copy: L10Word.joinCodeLabel, style: .footnote, color: CheinColor.textSecondary)
+                        Text(code)
+                            .font(.chein(.body, weight: .bold))
+                            .monospaced()
+                            .foregroundStyle(CheinColor.textPrimary)
+                        Spacer(minLength: CheinRadius.xs)
+                        L10CopyChip(title: L10Word.copy, done: L10Word.copied) {
+                            onCopy()
+                            session.say(L10Word.codeCopied, lang)
+                        }
+                    }
+                }
+                .padding(CheinSpace.side)
+            }
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                inviteAction("bubble.left", L10Word.wechat, L10Word.openingWechat, .light)
+                inviteAction("link", L10Word.copyLink, L10Word.linkCopied, .success)
+                inviteAction("camera", L10Word.poster, L10Word.posterReady, .medium)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinColor.ground)
+    }
+
+    private func inviteAction(_ system: String, _ title: CheinCopy, _ outcome: CheinCopy, _ haptic: CheinHaptic) -> some View {
+        Button {
+            if title.zh == L10Word.copyLink.zh { onCopy() }
+            session.feel(haptic)
+            session.say(outcome, lang)
+            dismiss()
+        } label: {
+            VStack(spacing: CheinRadius.xs) {
+                Image(systemName: system)
+                    .font(.chein(.title3, weight: .semibold))
+                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                L10Text(copy: title, style: .caption, color: CheinColor.textSecondary, alignment: .center)
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+        }
+        .buttonStyle(L10Press())
+    }
+}
+
+struct L10CopyChip: View {
+    let title: CheinCopy
+    let done: CheinCopy
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @State private var copied = false
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            copied = true
+            action()
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 1_800_000_000)
+                copied = false
+            }
+        } label: {
+            HStack(spacing: CheinRadius.xs) {
+                if copied {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.caption, weight: .bold))
+                }
+                Text((copied ? done : title).text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(copied ? CheinColor.success : CheinColor.textPrimary)
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinHit.minimum)
+            .background(CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(L10Press())
+        .cheinHaptic(.success, trigger: taps)
+    }
+}
+
+struct L10DangerSheet: View {
+    let title: CheinCopy
+    var message: CheinCopy?
+    var rows: [(String, CheinCopy)] = []
+    let confirm: CheinCopy
+    var alternate: CheinCopy?
+    var alternateHint: CheinCopy?
+    let onConfirm: () -> Void
+    var onAlternate: (() -> Void)?
+
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L10SheetTitle(title: title)
+                if let message {
+                    L10Text(copy: message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, CheinSpace.side)
+                }
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        HStack(alignment: .top, spacing: CheinRadius.s) {
+                            Image(systemName: row.0)
+                                .font(.chein(.body))
+                                .foregroundStyle(row.0 == "exclamationmark.triangle" ? CheinColor.destructive : CheinColor.textTertiary)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            L10Text(copy: row.1, style: .subhead, color: CheinColor.textSecondary)
+                        }
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                VStack(spacing: CheinRadius.s) {
+                    L10DangerButton(title: confirm.text(lang), action: onConfirm)
+                    if let alternate, let onAlternate {
+                        CheinButton(alternate.text(lang), kind: .secondary, action: onAlternate)
+                        if let alternateHint {
+                            L10Text(copy: alternateHint, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                        }
+                    }
+                    Button {
+                        dismiss()
+                    } label: {
+                        L10Text(copy: L10Word.cancel, style: .body, color: CheinColor.textSecondary, alignment: .center)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L10Press())
+                }
+                .padding(CheinSpace.side)
+            }
+        }
+        .background(CheinColor.ground)
+    }
+}
+
+struct L10Dialog: View {
+    let title: CheinCopy
+    var message: CheinCopy?
+    let confirm: CheinCopy
+    var cancel: CheinCopy = L10Word.cancel
+    var danger = false
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        ZStack {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .ignoresSafeArea()
+                .onTapGesture(perform: onCancel)
+            VStack(spacing: CheinSpace.side) {
+                L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                if let message {
+                    L10Text(copy: message, style: .body, color: CheinColor.textSecondary, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                }
+                if danger {
+                    L10DangerButton(title: confirm.text(lang), action: onConfirm)
+                } else {
+                    CheinButton(confirm.text(lang), action: onConfirm)
+                }
+                CheinButton(cancel.text(lang), kind: .secondary, action: onCancel)
+            }
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(CheinSpace.side)
+        }
+        .accessibilityAddTraits(.isModal)
+    }
+}
+
+struct L10Pick: Identifiable {
+    let id: Int
+    let title: CheinCopy
+    var subtitle: CheinCopy?
+}
+
+struct L10PickSheet: View {
+    let title: CheinCopy
+    let rows: [L10Pick]
+    let selected: Int
+    var hint: CheinCopy?
+    let onPick: (Int) -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var session: L10Session
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L10SheetTitle(title: title)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(rows) { row in
+                        Button {
+                            session.feel(.selection)
+                            onPick(row.id)
+                            dismiss()
+                        } label: {
+                            HStack(alignment: .center, spacing: CheinRadius.s) {
+                                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                    L10Text(copy: row.title, style: .body)
+                                    if let subtitle = row.subtitle {
+                                        L10Text(copy: subtitle, style: .footnote, color: CheinColor.textSecondary)
+                                    }
+                                }
+                                Spacer(minLength: CheinRadius.xs)
+                                L10Text(
+                                    copy: row.id == selected ? L10Word.chosen : L10Word.choose,
+                                    style: .footnote,
+                                    weight: row.id == selected ? .semibold : .regular,
+                                    color: row.id == selected ? CheinColor.textPrimary : CheinColor.textTertiary
+                                )
+                            }
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinSpace.rowHeight)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(L10Press())
+                        .accessibilityAddTraits(row.id == selected ? .isSelected : [])
+                    }
+                }
+                if let hint {
+                    L10Foot(copy: hint)
+                        .padding(.bottom, CheinSpace.side)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinColor.ground)
+    }
+}
+
+struct L10ToastBar: View {
+    let text: String
+    var undo: String?
+    var onUndo: () -> Void = {}
+
+    var body: some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            Text(text)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: CheinRadius.xs)
+            if let undo {
+                Button(action: onUndo) {
+                    Text(undo)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                }
+                .buttonStyle(L10Press())
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct L10ToggleRow: View {
+    let title: CheinCopy
+    var subtitle: CheinCopy?
+    @Binding var isOn: Bool
+    var locked = false
+    var onChange: (Bool) -> Void = { _ in }
+
+    var body: some View {
+        Toggle(isOn: Binding(
+            get: { isOn },
+            set: { value in
+                guard !locked else { return }
+                isOn = value
+                onChange(value)
+            }
+        )) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                L10Text(copy: title, style: .body, weight: .semibold)
+                if let subtitle {
+                    L10Text(copy: subtitle, style: .footnote, color: CheinColor.textSecondary)
+                }
+            }
+        }
+        .toggleStyle(.switch)
+        .tint(CheinColor.success)
+        .disabled(locked)
+        .padding(.horizontal, CheinSpace.side)
+        .frame(minHeight: CheinSpace.rowHeight)
+    }
+}
+
+enum L10Layout {
+    static var hero: CGFloat {
+        CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.fieldHeight + CheinSpace.cta
+    }
+
+    static var poster: CGFloat { CheinSpace.rowHeight + CheinSpace.cta }
+
+    static var mark: CGFloat {
+        CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.fieldHeight
+    }
+
+    static var playArt: CGFloat {
+        CheinSpace.rowHeight + CheinSpace.fieldHeight + CheinSpace.cta
+    }
+}
+
+enum L10Word {
+    static let share = CheinCopy(zh: "分享", en: "Share")
+    static let wechat = CheinCopy(zh: "微信好友", en: "WeChat friends")
+    static let moments = CheinCopy(zh: "朋友圈", en: "Moments")
+    static let copyLink = CheinCopy(zh: "复制链接", en: "Copy link")
+    static let poster = CheinCopy(zh: "生成海报", en: "Create poster")
+    static let saveImage = CheinCopy(zh: "保存图片", en: "Save image")
+    static let sentWechat = CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend")
+    static let sharedMoments = CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments")
+    static let linkCopied = CheinCopy(zh: "已复制链接", en: "Link copied")
+    static let posterReady = CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Long-press to save.")
+    static let savedPhotos = CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
+    static let openingWechat = CheinCopy(zh: "正在打开微信…", en: "Opening WeChat…")
+    static let cancel = CheinCopy(zh: "取消", en: "Cancel")
+    static let back = CheinCopy(zh: "返回", en: "Back")
+    static let backPrevious = CheinCopy(zh: "返回上一页", en: "Back to previous page")
+    static let retry = CheinCopy(zh: "重试", en: "Retry")
+    static let reload = CheinCopy(zh: "重新加载", en: "Reload")
+    static let copy = CheinCopy(zh: "复制", en: "Copy")
+    static let copied = CheinCopy(zh: "已复制", en: "Copied")
+    static let chosen = CheinCopy(zh: "已选", en: "Selected")
+    static let choose = CheinCopy(zh: "选择", en: "Choose")
+    static let login = CheinCopy(zh: "登录", en: "Log in")
+    static let ok = CheinCopy(zh: "确定", en: "OK")
+    static let invite = CheinCopy(zh: "邀请队友", en: "Invite teammates")
+    static let comeTeam = CheinCopy(zh: "来和我一起组队出发", en: "Come team up with me")
+    static let inviteWhen = CheinCopy(zh: "外滩夜行 · 霓虹拾光 · 12月13日 19:30", en: "Bund Night Walk · Neon Glow · Dec 13 19:30")
+    static let joinCodeLabel = CheinCopy(zh: "加入码", en: "Join code")
+    static let codeCopied = CheinCopy(zh: "邀请码已复制", en: "Invite code copied")
+    static let teamCode = "TEAM-7K3Q-9M"
+    static let topicName = CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow")
+    static let undo = CheinCopy(zh: "撤销", en: "Undo")
+    static let deleted = CheinCopy(zh: "已删除", en: "Deleted")
+    static let confirmDelete = CheinCopy(zh: "删除这条内容？", en: "Delete this?")
+    static let confirmDeleteBody = CheinCopy(zh: "删除后其他人将看不到它。", en: "Other people won't see it after it's deleted.")
+    static let delete = CheinCopy(zh: "删除", en: "Delete")
+}
