@@ -19,15 +19,20 @@ struct ProfileEditScreen: View {
                     if phase == "signed-out" {
                         AccountStatus(
                             systemImage: "person",
-                            title: C("登录后查看", "Log in to view"),
-                            detail: C("登录后编辑头像、昵称和路线偏好", "Log in to edit your avatar, nickname, and route preferences"),
-                            actionTitle: C("登录", "Log in")
+                            title: C("登录后查看", "Sign in to view"),
+                            detail: C("登录后编辑头像、昵称和路线偏好", "Sign in to edit your avatar, nickname, and route preferences"),
+                            actionTitle: C("登录", "Sign in")
                         ) { hub.go("login") }
                         .padding(.top, CheinSpace.rowHeight)
                     } else if phase == "loading" {
                         VStack(spacing: AccountMetrics.tight) {
                             Circle().fill(CheinColor.surface).frame(width: AccountMetrics.profilePhoto, height: AccountMetrics.profilePhoto)
-                            AccountSkeleton()
+                            ForEach(0..<5, id: \.self) { _ in
+                                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                                    .fill(CheinColor.surface)
+                                    .frame(height: CheinSpace.cta)
+                            }
+                            .padding(.horizontal, CheinSpace.side)
                             Text(hub.text(C("正在读取个人资料", "Loading profile")))
                                 .font(.chein(.footnote))
                                 .foregroundStyle(CheinColor.textTertiary)
@@ -168,7 +173,7 @@ struct ProfileEditScreen: View {
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if shown.avatarReview {
+                    if hub.profile.avatarReview {
                         Text(hub.text(C("新头像审核中，通过前他人仍看到旧头像", "New avatar under review. Others still see the old one until it passes")))
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.warning)
@@ -178,10 +183,11 @@ struct ProfileEditScreen: View {
                     }
                     Button(action: backgroundSheet) {
                         Label(hub.text(C("更换背景", "Change background")), systemImage: "photo")
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.secondaryFill, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, CheinSpace.side)

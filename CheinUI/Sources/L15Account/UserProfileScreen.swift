@@ -107,8 +107,10 @@ struct UserProfileScreen: View {
 
     private var stats: some View {
         HStack(spacing: 0) {
-            stat(isSelf ? "12" : "86", C("关注", "Following")) { hub.go("follow-list", params: ["who": hub.text(isSelf ? selfName : person.name)]) }
-            stat(fans, C("粉丝", "Followers")) { hub.go("follow-list", params: ["who": hub.text(isSelf ? selfName : person.name), "tab": "1"]) }
+            stat(isSelf ? "12" : "86", C("关注", "Following")) { hub.go("follow-list", params: ["who": whoName]) }
+            hairline
+            stat(fans, C("粉丝", "Followers")) { hub.go("follow-list", params: ["who": whoName, "tab": "1"]) }
+            hairline
             VStack(spacing: AccountMetrics.hair) {
                 Text("1,024")
                     .font(.chein(.title3, weight: .bold))
@@ -122,6 +124,18 @@ struct UserProfileScreen: View {
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var whoName: String {
+        let name = isSelf ? hub.profile.name : person.name.zh
+        return name.isEmpty ? "城瘾玩家" : name
+    }
+
+    private var hairline: some View {
+        Rectangle()
+            .fill(CheinColor.textTertiary.opacity(AccountMetrics.dim))
+            .frame(width: AccountMetrics.rule)
+            .padding(.vertical, AccountMetrics.tight)
     }
 
     private var fans: String {
@@ -152,7 +166,7 @@ struct UserProfileScreen: View {
                 CheinButton(hub.text(C("编辑资料", "Edit profile"))) { hub.go("profile-edit") }
             } else {
                 profilePill(
-                    followed ? C("已关注", "Following") : C("关注", "Follow"),
+                    followed ? C("已关注", "Following") : C("关注", "Following"),
                     systemImage: followed ? "checkmark" : nil,
                     primary: !followed
                 ) {
@@ -173,7 +187,7 @@ struct UserProfileScreen: View {
             if phase == "empty" {
                 AccountStatus(systemImage: "bubble.left", title: C("还没有帖文", "No posts yet"))
             } else {
-                VStack(spacing: CheinSpace.cardGap) {
+                VStack(spacing: AccountMetrics.tight) {
                     ForEach(AccountSample.posts, id: \.id) { post in
                         Button {
                             hub.go("post-detail", params: ["id": post.id])
@@ -199,7 +213,7 @@ struct UserProfileScreen: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(CheinSpace.side)
-                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                         }
                         .buttonStyle(.plain)
                     }
@@ -272,7 +286,7 @@ struct UserProfileScreen: View {
             HStack(spacing: AccountMetrics.tight) {
                 Circle()
                     .fill(CheinColor.surface)
-                    .frame(width: AccountMetrics.personPhoto, height: AccountMetrics.personPhoto)
+                    .frame(width: CheinSpace.rowHeight + CheinRadius.s, height: CheinSpace.rowHeight + CheinRadius.s)
                 VStack(alignment: .leading, spacing: AccountMetrics.tight) {
                     RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
                         .fill(CheinColor.surface)
@@ -287,7 +301,7 @@ struct UserProfileScreen: View {
                 .frame(height: CheinSpace.cta)
             RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
                 .fill(CheinColor.surface)
-                .frame(height: AccountMetrics.hero)
+                .frame(height: CheinSpace.sectionTop * 4 + CheinSpace.side)
         }
         .padding(CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop)

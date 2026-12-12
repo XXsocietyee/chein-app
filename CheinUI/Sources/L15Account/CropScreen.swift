@@ -30,6 +30,7 @@ struct CropScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
                 .padding(.top, CheinSpace.rowHeight)
+                .padding(.bottom, CheinRadius.xs)
             stage
             bar
         }
@@ -70,7 +71,7 @@ struct CropScreen: View {
 
     private var cropper: some View {
         GeometryReader { geo in
-            let side = min(geo.size.width, geo.size.height) - CheinSpace.side * 2
+            let side = min(CheinSpace.sectionTop * 10, min(geo.size.width, geo.size.height) - CheinSpace.side * 2)
             let frame = CGRect(
                 x: (geo.size.width - side) / 2,
                 y: (geo.size.height - side) / 2,
@@ -96,12 +97,9 @@ struct CropScreen: View {
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, CheinSpace.cta + CheinSpace.side)
                 }
-                HStack(spacing: CheinSpace.side) {
-                    zoomButton("minus", C("缩小", "Zoom out"), -1)
-                    zoomButton("plus", C("放大", "Zoom in"), 1)
-                }
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, CheinSpace.side)
+                zoomStepper
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, CheinSpace.side)
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .contentShape(Rectangle())
@@ -119,16 +117,16 @@ struct CropScreen: View {
                 path.addRect(hole)
             }
         }
-        .fill(CheinColor.settingsGround.opacity(AccountMetrics.scrim), style: FillStyle(eoFill: true))
+        .fill(CheinColor.settingsGround.opacity(AccountMetrics.cropScrim), style: FillStyle(eoFill: true))
         .allowsHitTesting(false)
     }
 
     private func cropWindow(side: CGFloat) -> some View {
         ZStack {
             if round {
-                Circle().stroke(CheinColor.textPrimary, lineWidth: AccountMetrics.rule)
+                Circle().stroke(CheinColor.textPrimary.opacity(AccountMetrics.cropFrame), lineWidth: AccountMetrics.rule)
             } else {
-                Rectangle().stroke(CheinColor.textPrimary, lineWidth: AccountMetrics.rule)
+                Rectangle().stroke(CheinColor.textPrimary.opacity(AccountMetrics.cropFrame), lineWidth: AccountMetrics.rule)
                 thirds(side: side)
             }
         }
@@ -148,7 +146,7 @@ struct CropScreen: View {
             path.move(to: CGPoint(x: 0, y: step * 2))
             path.addLine(to: CGPoint(x: side, y: step * 2))
         }
-        .stroke(CheinColor.textPrimary.opacity(AccountMetrics.dim), lineWidth: AccountMetrics.rule)
+        .stroke(CheinColor.textTertiary, lineWidth: AccountMetrics.rule)
     }
 
     private var drag: some Gesture {
@@ -179,6 +177,17 @@ struct CropScreen: View {
             }
     }
 
+    private var zoomStepper: some View {
+        HStack(spacing: 0) {
+            zoomButton("−", C("缩小", "Zoom out"), -1)
+            Rectangle()
+                .fill(CheinColor.textTertiary.opacity(AccountMetrics.dim))
+                .frame(width: AccountMetrics.rule, height: CheinHit.minimum)
+            zoomButton("+", C("放大", "Zoom in"), 1)
+        }
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+    }
+
     private func zoomButton(_ symbol: String, _ label: CheinCopy, _ direction: CGFloat) -> some View {
         Button {
             let next = scale + AccountMetrics.cropStep * direction
@@ -186,11 +195,10 @@ struct CropScreen: View {
             pinchBase = scale
             hub.pulse(.selection)
         } label: {
-            Image(systemName: symbol)
-                .font(.chein(.title3, weight: .bold))
+            Text(symbol)
+                .font(.chein(.title2, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(hub.text(label)))
@@ -234,8 +242,8 @@ struct CropScreen: View {
                 }
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
+        .padding(.horizontal, CheinRadius.card)
+        .padding(.bottom, CheinSpace.titleToContent + CheinSpace.side)
     }
 
     private var rightTitle: CheinCopy {

@@ -24,6 +24,8 @@ enum AccountMetrics {
     static let cropMax: CGFloat = 3
     static let cropStep: CGFloat = 0.25
     static let cropPan: CGFloat = 110
+    static let cropScrim = 0.6
+    static let cropFrame = 0.8
     static let rule: CGFloat = 1
     static let tabMark = CheinSpace.titleToContent + CheinRadius.s
     /// Prototype save, crop, and avatar waits. The 4s undo window is only for swipe-delete.
@@ -959,28 +961,28 @@ struct AccountField: View {
 
 enum AccountLinks {
     static let titles: [String: CheinCopy] = [
-        "login": C("登录", "Log in"),
-        "post-detail": C("帖文", "Post"),
+        "login": C("登录", "Sign in"),
+        "post-detail": C("帖文", "Posts"),
         "badges": C("收集册", "Collection"),
-        "leaderboard": C("完整排行榜", "Full leaderboard"),
-        "topic-list": C("推荐主题", "Recommended themes"),
+        "leaderboard": C("完整排行榜", "Leaderboard"),
+        "topic-list": C("推荐主题", "Featured themes"),
         "club-detail": C("俱乐部", "Club"),
         "im-chat": C("聊天", "Chat"),
         "report": C("举报", "Report"),
-        "club-apply": C("成为主理人", "Become a host"),
-        "merchant-intro": C("成为商家", "Become a merchant"),
+        "club-apply": C("成为主理人", "Become a club host"),
+        "merchant-intro": C("成为商家", "Partner with Chein"),
         "my-likes": C("我的收藏", "Saved"),
-        "invite": C("邀请记录", "Invites"),
+        "invite": C("邀请记录", "Invite history"),
         "widgets-gallery": C("小组件", "Widgets"),
         "onb-hero": C("欢迎", "Welcome"),
-        "complaint": C("投诉与建议", "Feedback"),
+        "complaint": C("投诉与建议", "Complaints & suggestions"),
         "appeal": C("我的申诉", "My appeals"),
         "report-list": C("我的举报", "My reports"),
-        "invoice-list": C("我的发票", "Invoices"),
-        "privacy-nearby": C("附近可见", "Nearby visibility"),
-        "withdraw-history": C("提现记录", "Withdrawals"),
+        "invoice-list": C("我的发票", "My invoices"),
+        "privacy-nearby": C("附近可见", "Nearby Visibility"),
+        "withdraw-history": C("提现记录", "Withdrawal history"),
         "ticket-wallet": C("票夹", "Tickets"),
-        "order-list": C("我的订单", "Orders"),
+        "order-list": C("我的订单", "My orders"),
         "my-teams": C("我的队伍", "My teams"),
         "roam": C("漫游", "Roam"),
         "clubs": C("俱乐部", "Clubs")

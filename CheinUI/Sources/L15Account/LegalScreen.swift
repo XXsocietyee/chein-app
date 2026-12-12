@@ -18,7 +18,7 @@ struct LegalScreen: View {
         AccountScreen(ground: .settings) {
             AccountNav(trailing: AnyView(AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }))
             if state == "loading" {
-                AccountSkeleton(rows: 4)
+                legalSkeleton
             } else {
                 ScrollView {
                     Text(hub.text(document.title))
@@ -29,7 +29,7 @@ struct LegalScreen: View {
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.bottom, CheinSpace.titleToContent)
                     Text(hub.text(document.intro))
-                        .font(.chein(.body))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, CheinSpace.side)
@@ -58,7 +58,7 @@ struct LegalScreen: View {
             } label: {
                 HStack(alignment: .center, spacing: AccountMetrics.tight) {
                     Text(hub.text(section.heading))
-                        .font(.chein(.title3, weight: .bold))
+                        .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -82,39 +82,39 @@ struct LegalScreen: View {
     private func bodyText(_ copy: CheinCopy) -> some View {
         let raw = hub.text(copy)
         let phone = "15229020419"
-        if let range = raw.range(of: phone) {
-            return AnyView(phoneParagraph(raw, phone: phone, range: range))
+        var attr = AttributedString(raw)
+        if let range = attr.range(of: phone) {
+            attr[range].font = .chein(.subhead, weight: .semibold)
+            attr[range].foregroundColor = CheinColor.textPrimary
+            attr[range].link = URL(string: "https://phone.chein/\(phone)")
         }
-        return AnyView(
-            Text(raw)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        )
-    }
-
-    private func phoneParagraph(_ raw: String, phone: String, range: Range<String.Index>) -> some View {
-        VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-            Text(String(raw[..<range.lowerBound]))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Button {
+        return Text(attr)
+            .font(.chein(.subhead))
+            .foregroundStyle(CheinColor.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .environment(\.openURL, OpenURLAction { url in
+                guard url.host == "phone.chein" else { return .systemAction }
+                let number = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
                 hub.choose(nil, [
-                    AccountAction(title: C("呼叫 \(phone)", "Call \(phone)")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
+                    AccountAction(title: C("呼叫 \(number)", "Call \(number)")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
                     AccountAction(title: C("复制号码", "Copy number")) { hub.say(C("已复制", "Copied")) }
                 ])
-            } label: {
-                Text(phone)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                return .handled
+            })
+    }
+
+    private var legalSkeleton: some View {
+        VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+            RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                .fill(CheinColor.surface)
+                .frame(width: AccountMetrics.hero / 2, height: CheinSpace.titleToContent + CheinSpace.side)
+            ForEach(0..<4, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                    .fill(CheinColor.surface)
+                    .frame(height: CheinSpace.sectionTop * 3)
             }
-            .buttonStyle(.plain)
-            Text(String(raw[range.upperBound...]))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(CheinSpace.side)
     }
 }

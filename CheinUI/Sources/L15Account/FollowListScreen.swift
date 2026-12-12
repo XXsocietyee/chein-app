@@ -17,10 +17,12 @@ struct FollowListScreen: View {
     }
 
     private var who: CheinCopy {
-        if let name = params["who"], !name.isEmpty { return C(name, name) }
-        let profile = hub.profile.name
-        if profile.isEmpty || profile == "城瘾玩家" { return C("城瘾玩家", "Chein player") }
-        return C(profile, profile)
+        let raw = params["who"].flatMap { $0.isEmpty ? nil : $0 } ?? hub.profile.name
+        if let person = AccountSample.people.first(where: { $0.name.zh == raw || $0.name.en == raw }) {
+            return person.name
+        }
+        if raw.isEmpty || raw == "城瘾玩家" { return C("城瘾玩家", "Chein player") }
+        return C(raw, raw)
     }
 
     var body: some View {
@@ -29,9 +31,9 @@ struct FollowListScreen: View {
             if phase == "signed-out" {
                 AccountStatus(
                     systemImage: "person",
-                    title: C("登录后查看", "Log in to view"),
-                    detail: C("登录后查看关注和粉丝", "Log in to view following and followers"),
-                    actionTitle: C("登录", "Log in")
+                    title: C("登录后查看", "Sign in to view"),
+                    detail: C("登录后查看关注和粉丝", "Sign in to view following and followers"),
+                    actionTitle: C("登录", "Sign in")
                 ) { hub.go("login") }
             } else {
                 ScrollView {
@@ -60,8 +62,8 @@ struct FollowListScreen: View {
                 .accessibilityLabel(Text(hub.text(C("搜索关注与粉丝", "Search following and followers"))))
         }
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.fieldHeight)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .frame(minHeight: CheinSpace.titleToContent * 2)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, AccountMetrics.tight)
     }
@@ -136,13 +138,19 @@ struct FollowListScreen: View {
         }
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(CheinColor.textTertiary.opacity(AccountMetrics.dim))
+                .frame(height: AccountMetrics.rule)
+                .padding(.leading, CheinSpace.side + AccountMetrics.listPhoto + AccountMetrics.tight)
+        }
     }
 
     private func followButton(_ person: AccountPerson, fans: Bool) -> some View {
         let on = isOn(person, fans: fans)
         let title: CheinCopy = on
             ? (fans ? C("互相关注", "Mutual follows") : C("已关注", "Following"))
-            : (fans ? C("回关", "Follow back") : C("关注", "Follow"))
+            : (fans ? C("回关", "Follow back") : C("关注", "Following"))
         return Button {
             if on {
                 hub.choose(C("不再关注？", "Unfollow?"), [
