@@ -5,7 +5,6 @@ struct L19PlaySession: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var litShown = 0
 
     var body: some View {
         Group {
@@ -38,6 +37,8 @@ struct L19PlaySession: View {
             case "success": finish(ended: false)
             case "ended": finish(ended: true)
             case "free": free
+            case "offline": stream
+            case "normal": stream
             default: stream
             }
         }
@@ -629,7 +630,7 @@ struct L19PlaySession: View {
                 }
                 HStack(alignment: .bottom, spacing: CheinSpace.side) {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
-                        L19Text(text: "\(litShown)", style: .largeTitle, weight: .bold)
+                        L19Text(text: "\(model.finishLit)", style: .largeTitle, weight: .bold)
                         L19Text(text: L19Copy.litStops.text(lang), style: .footnote, color: CheinColor.textSecondary)
                     }
                     .layoutPriority(1)
@@ -731,23 +732,6 @@ struct L19PlaySession: View {
             .padding(CheinSpace.side)
         }
         .background(CheinColor.settingsGround)
-        .task(id: "\(ended)-\(model.finishLit)") {
-            await revealLit(model.finishLit)
-        }
-    }
-
-    private func revealLit(_ target: Int) async {
-        guard !reduceMotion, !model.look.reduceMotion, target > 0 else {
-            litShown = target
-            return
-        }
-        litShown = 0
-        let slice = 1_200_000_000 / UInt64(target)
-        for value in 1...target {
-            try? await Task.sleep(nanoseconds: max(slice, 16_000_000))
-            if Task.isCancelled { return }
-            litShown = value
-        }
     }
 
     private func quote(_ name: String, _ line: String) -> some View {
@@ -927,7 +911,6 @@ struct L19PlaySession: View {
             }
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .grayscale(shop.status == "locked" ? 1 : 0)
-            .brightness(shop.status == "locked" ? -0.2 : 0)
         }
         .buttonStyle(.plain)
     }

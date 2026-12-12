@@ -510,10 +510,17 @@ final class L19Session: ObservableObject {
 
     func useItem() {
         guard let itemPrompt, let index = items.firstIndex(where: { $0.id == itemPrompt.id }) else { return }
+        let name = itemPrompt.name
         items.remove(at: index)
         self.itemPrompt = nil
         sheet = nil
-        report(L19Copy.usedItem, haptic: .success)
+        report(
+            CheinCopy(
+                zh: "\(L19Copy.usedItem.zh) \(name.zh) · \(L19Copy.staminaUp.zh)",
+                en: "\(L19Copy.usedItem.en) \(name.en) · \(L19Copy.staminaUp.en)"
+            ),
+            haptic: .success
+        )
     }
 
     func keepItem() {

@@ -22,6 +22,39 @@ struct L19GameShell: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
+        namedState
+    }
+
+    @ViewBuilder
+    private var namedState: some View {
+        switch model.pageID {
+        case "monopoly":
+            switch model.state {
+            case "normal", "place", "place-mine", "place-rival", "claim", "deed", "pay", "challenge", "dice", "dice-win", "dice-lose", "chance", "buyout", "buyout-sent", "offer-in", "wall", "settings", "privacy-off", "my-shops", "rent", "weekly", "season", "season-end", "list", "loading", "empty", "unavailable":
+                frame
+            default:
+                frame
+            }
+        case "city-fog":
+            switch model.state {
+            case "normal", "ledger", "walking", "street-done", "loop", "riddles", "pocket", "place", "paused", "settle", "fog-off", "no-location", "loading":
+                frame
+            default:
+                frame
+            }
+        case "orienteering":
+            switch model.state {
+            case "normal", "running", "checkpoint", "paused", "done", "loading", "no-location", "not-started":
+                frame
+            default:
+                frame
+            }
+        default:
+            frame
+        }
+    }
+
+    private var frame: some View {
         ZStack(alignment: .topLeading) {
             CheinColor.settingsGround.ignoresSafeArea()
             #if canImport(WebKit)
