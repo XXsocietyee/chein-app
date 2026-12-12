@@ -118,7 +118,7 @@ struct MarketPassOrderScreen: View {
                 line(L12Copy.rejectReason, L12Copy.alreadyPlayed)
                 Divider().padding(.leading, CheinSpace.side)
                 Button {
-                    session.open("im-chat", params: ["name": "城瘾小助手"])
+                    session.open(CheinLink.to("im-chat"), params: ["name": "城瘾小助手"])
                 } label: {
                     HStack {
                         Text(L12Copy.review.text(lang))
@@ -210,7 +210,7 @@ struct MarketPassOrderScreen: View {
             refundForm
         } else if live == "refunding" {
             CheinButton(L12Copy.assistant.text(lang), kind: .secondary) {
-                session.open("im-chat", params: ["name": "城瘾小助手"])
+                session.open(CheinLink.to("im-chat"), params: ["name": "城瘾小助手"])
             }
             .padding(.horizontal, CheinSpace.side)
         }
@@ -291,7 +291,7 @@ struct MarketPassOrderScreen: View {
             try? await Task.sleep(nanoseconds: 900_000_000)
             busy = false
             settled += 1
-            session.open("pass-reveal", state: "active")
+            session.open(CheinLink.to("pass-reveal"), state: "active")
         }
     }
 

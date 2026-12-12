@@ -26,9 +26,10 @@ struct MarketMembershipScreen: View {
     var body: some View {
         L12Nav(title: L12Copy.memberName.text(lang), showsBack: showsBack, clear: true) {
             Group {
-                if live == "loading" {
+                switch live {
+                case "loading":
                     L12Skeleton(list: true)
-                } else if live == "error" {
+                case "error":
                     L12Status(
                         symbol: "exclamationmark.triangle",
                         title: L12Copy.loadFailed.text(lang),
@@ -36,11 +37,13 @@ struct MarketMembershipScreen: View {
                         actionTitle: L12Copy.retry.text(lang),
                         busy: retrying
                     ) { retryLoad() }
-                } else if live == "merchant" {
+                case "merchant":
                     L12Status(symbol: "lock", title: L12Copy.merchantNone.text(lang))
-                } else if live == "not-open" {
+                case "not-open":
                     L12Status(symbol: "clock", title: L12Copy.notOpen.text(lang))
-                } else {
+                case "normal", "active":
+                    content
+                default:
                     content
                 }
             }
@@ -54,7 +57,7 @@ struct MarketMembershipScreen: View {
                 hero
                 L12Group {
                     L12Cell(title: L12Copy.viewThemes.text(lang), subtitle: L12Copy.twelveThemes.text(lang), symbol: "flag", symbolColor: CheinColor.warning.opacity(0.22), chevron: true) {
-                        session.open("market-library")
+                        session.open(CheinLink.to("market-library"))
                     }
                 }
                 plans
@@ -93,7 +96,7 @@ struct MarketMembershipScreen: View {
                     .frame(width: CheinSpace.rowHeight + CheinSpace.side * 2, height: CheinSpace.rowHeight + CheinSpace.side * 2)
             }
             if active {
-                L12Progress(fraction: CGFloat(0.6), fill: CheinColor.warning)
+                L12Progress(fraction: CGFloat(18) / CGFloat(30), fill: CheinColor.warning)
                 Text(L12Copy.daysLeft.text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -233,12 +236,7 @@ struct MarketMembershipScreen: View {
             .modifier(L12Shake(token: consentTick))
             .accessibilityAddTraits(session.agreed ? .isSelected : [])
             if busy {
-                Text(L12Copy.processing.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
-                    .opacity(0.7)
+                CheinButton(L12Copy.processing.text(lang), enabled: false) {}
             } else {
                 CheinButton(L12Copy.openPass(selectedPrice, renew: active).text(lang)) { buy() }
             }
@@ -258,7 +256,7 @@ struct MarketMembershipScreen: View {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             session.membershipActive = true
             busy = false
-            session.open("pass-reveal", state: "active")
+            session.open(CheinLink.to("pass-reveal"), state: "active")
         }
     }
 

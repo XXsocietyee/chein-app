@@ -36,7 +36,7 @@ struct MarketScreen: View {
                             title: L12Copy.signInTitle.text(lang),
                             detail: L12Copy.marketSigned.text(lang),
                             actionTitle: L12Copy.login.text(lang)
-                        ) { session.open("login") }
+                        ) { session.open(CheinLink.to("login")) }
                     } else {
                         if live != "loading" && live != "error" {
                             balance
@@ -86,12 +86,12 @@ struct MarketScreen: View {
     }
 
     private func openCode() {
-        session.open("market-gift", state: "code", params: ["mode": "code"])
+        session.open(CheinLink.to("market-gift"), state: "code", params: ["mode": "code"])
     }
 
     private var balance: some View {
         Button {
-            session.open("points-history")
+            session.open(CheinLink.to("points-history"))
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: L12Metric.hair) {
@@ -143,7 +143,16 @@ struct MarketScreen: View {
             ) { retry() }
         } else if live == "empty" {
             L12Status(symbol: emptySymbol, title: emptyTitle)
-        } else if tab == 0 {
+        } else if live == "normal" {
+            listed
+        } else {
+            listed
+        }
+    }
+
+    @ViewBuilder
+    private var listed: some View {
+        if tab == 0 {
             buyList
         } else if tab == 1 {
             orderList
@@ -165,7 +174,7 @@ struct MarketScreen: View {
     private var buyList: some View {
         VStack(spacing: CheinSpace.cardGap) {
             Button {
-                session.open("market-membership")
+                session.open(CheinLink.to("market-membership"))
             } label: {
                 HStack(alignment: .center, spacing: L12Metric.tight) {
                     Text(L12Copy.pass.text(lang))
@@ -198,7 +207,7 @@ struct MarketScreen: View {
             .padding(.horizontal, CheinSpace.side)
             ForEach(L12Data.products) { product in
                 Button {
-                    session.open("market-pass", params: ["id": product.id])
+                    session.open(CheinLink.to("market-pass"), params: ["id": product.id])
                 } label: {
                     productCard(product)
                 }
@@ -207,11 +216,11 @@ struct MarketScreen: View {
             }
             L12Group {
                 L12Cell(title: L12Copy.themeLibrary.text(lang), chevron: true) {
-                    session.open("market-library")
+                    session.open(CheinLink.to("market-library"))
                 }
                 Divider().padding(.leading, CheinSpace.side)
                 L12Cell(title: L12Copy.redeemCode.text(lang), chevron: true) {
-                    session.open("market-gift", state: "code", params: ["mode": "code"])
+                    session.open(CheinLink.to("market-gift"), state: "code", params: ["mode": "code"])
                 }
             }
         }
@@ -259,7 +268,7 @@ struct MarketScreen: View {
                     Divider().padding(.leading, CheinSpace.side)
                 }
                 Button {
-                    session.open("market-pass-order", state: order.pageState)
+                    session.open(CheinLink.to("market-pass-order"), state: order.pageState)
                 } label: {
                     HStack(alignment: .center, spacing: CheinSpace.side) {
                         VStack(alignment: .leading, spacing: L12Metric.hair) {
@@ -310,7 +319,7 @@ struct MarketScreen: View {
             }
             L12Group(title: L12Copy.receivedTitle.text(lang)) {
                 L12Cell(title: L12Copy.cameraPass.text(lang), subtitle: L12Copy.claimed.text(lang), value: L12Copy.nov11.text(lang), chevron: true) {
-                    session.open("market-library")
+                    session.open(CheinLink.to("market-library"))
                 }
             }
         }
