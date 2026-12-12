@@ -38,7 +38,7 @@ body .topic-template-fabu-segx button{height:28px;border-radius:7px;font:500 13p
 body .topic-template-fabu-segx button.on{background:#636366;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
 body .topic-template-fabu-live{border-radius:16px}
 /* ---------- native controls on detail pages ---------- */
-body .tt-fill{background:#0A84FF;color:#fff;border:0;height:50px;border-radius:25px;font:600 17px var(--sys);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:transform .18s var(--spring),opacity .15s}
+body .tt-fill{background:#F8F8F8;color:#000;border:0;height:50px;border-radius:25px;font:600 17px var(--sys);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:transform .18s var(--spring),opacity .15s}
 body .tt-fill:active{transform:scale(.97);opacity:.85}
 body .topic-template-xb-cta .tt-fill{flex:1;width:auto}
 body .topic-template-xb-share{width:50px;height:50px;border-radius:25px;background:rgba(118,118,128,.24);border:0;color:#0A84FF;display:grid;place-items:center;cursor:pointer}
