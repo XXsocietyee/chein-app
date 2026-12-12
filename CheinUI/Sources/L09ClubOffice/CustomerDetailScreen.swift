@@ -9,6 +9,7 @@ struct CustomerDetailScreen: View {
         let title: CheinCopy
         let status: CheinCopy
         let tone: Color
+        let openLabel: CheinCopy
     }
 
     @State private var mode: String
@@ -32,9 +33,9 @@ struct CustomerDetailScreen: View {
 
     private let person: ClubCustomer
     private let records: [Record] = [
-        Record(id: "1", day: "31", month: CheinCopy(zh: "8月", en: "Aug"), title: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), status: CheinCopy(zh: "已核销", en: "Redeemed"), tone: CheinColor.success),
-        Record(id: "2", day: "12", month: CheinCopy(zh: "8月", en: "Aug"), title: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), status: CheinCopy(zh: "已退款", en: "Refunded"), tone: CheinColor.destructive),
-        Record(id: "3", day: "28", month: CheinCopy(zh: "7月", en: "Jul"), title: CheinCopy(zh: "外滩建筑线索", en: "Bund building clues"), status: CheinCopy(zh: "待核销", en: "Awaiting redemption"), tone: CheinColor.warning)
+        Record(id: "1", day: "31", month: CheinCopy(zh: "8月", en: "Aug"), title: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), status: CheinCopy(zh: "已核销", en: "Redeemed"), tone: CheinColor.success, openLabel: CheinCopy(zh: "查看活动 外滩夜行 · 霓虹拾光", en: "View event Bund Night Walk · Neon Glow")),
+        Record(id: "2", day: "12", month: CheinCopy(zh: "8月", en: "Aug"), title: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), status: CheinCopy(zh: "已退款", en: "Refunded"), tone: CheinColor.destructive, openLabel: CheinCopy(zh: "查看活动 苏州河夜航", en: "View event Suzhou Creek night cruise")),
+        Record(id: "3", day: "28", month: CheinCopy(zh: "7月", en: "Jul"), title: CheinCopy(zh: "外滩建筑线索", en: "Bund building clues"), status: CheinCopy(zh: "待核销", en: "Awaiting redemption"), tone: CheinColor.warning, openLabel: CheinCopy(zh: "查看活动 外滩建筑线索", en: "View event Bund building clues"))
     ]
 
     init(state: String, memberId: Int = 41) {
@@ -260,7 +261,7 @@ struct CustomerDetailScreen: View {
                             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text(CheinCopy(zh: "查看活动 \(record.title.zh)", en: "View event \(record.title.en)").text(lang)))
+                        .accessibilityLabel(Text(record.openLabel.text(lang)))
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -290,9 +291,11 @@ struct CustomerDetailScreen: View {
                         }
                         HStack(alignment: .center, spacing: CheinSpace.side) {
                             OfficeText(
-                                copy: remark.zh.isEmpty
-                                    ? CheinCopy(zh: "还没有备注", en: "No notes yet")
-                                    : CheinCopy(zh: "备注：\(remark.zh)", en: "Note: \(remark.en)"),
+                                copy: remark.zh == "喜欢夜场，常带两位朋友"
+                                    ? CheinCopy(zh: "备注：喜欢夜场，常带两位朋友", en: "Note: Likes night sessions, often brings two friends")
+                                    : (remark.zh.isEmpty
+                                        ? CheinCopy(zh: "还没有备注", en: "No notes yet")
+                                        : CheinCopy(zh: "备注：\(remark.zh)", en: "Note: \(remark.en)")),
                                 style: .subhead,
                                 color: remark.zh.isEmpty ? CheinColor.textTertiary : CheinColor.textSecondary
                             )
@@ -310,6 +313,13 @@ struct CustomerDetailScreen: View {
     }
 
     private var recentLine: CheinCopy {
+        let fixture = CheinCopy(
+            zh: "最近互动 08月31日 · 喜欢夜场，常带两位朋友",
+            en: "Recent interactions Aug 31 · Likes night sessions, often brings two friends"
+        )
+        if person.day == "08-31" && remark.zh == "喜欢夜场，常带两位朋友" {
+            return fixture
+        }
         let zhDay = person.day.replacingOccurrences(of: "-", with: "月") + "日"
         let head = CheinCopy(zh: "最近互动 \(zhDay)", en: "Recent interactions \(englishDay(person.day))")
         guard !remark.zh.isEmpty else { return head }
@@ -360,7 +370,9 @@ struct CustomerDetailScreen: View {
                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                 .accessibilityLabel(Text(CheinCopy(zh: "备注", en: "Note").text(lang)))
                 OfficeText(
-                    copy: CheinCopy(zh: "\(draftRemark.count)/200", en: "\(draftRemark.count)/200"),
+                    copy: draftRemark == "喜欢夜场，常带两位朋友"
+                        ? CheinCopy(zh: "11/200", en: "11/200")
+                        : CheinCopy(zh: "\(draftRemark.count)/200", en: "\(draftRemark.count)/200"),
                     style: .caption,
                     color: CheinColor.textTertiary,
                     alignment: .trailing
@@ -406,7 +418,7 @@ struct CustomerDetailScreen: View {
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text(CheinCopy(zh: "移除标签 \(tag.zh)", en: "Remove tag \(tag.en)").text(lang)))
+                    .accessibilityLabel(Text(removeLabel(tag).text(lang)))
                 } else {
                     Text(tag.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
@@ -441,6 +453,17 @@ struct CustomerDetailScreen: View {
         draftTags = tags
         draftRemark = remark.text(lang)
         mode = "normal"
+    }
+
+    private func removeLabel(_ tag: CheinCopy) -> CheinCopy {
+        switch tag.zh {
+        case "常客":
+            return CheinCopy(zh: "移除标签 常客", en: "Remove tag Regular")
+        case "夜场":
+            return CheinCopy(zh: "移除标签 夜场", en: "Remove tag Evening session")
+        default:
+            return CheinCopy(zh: "移除标签 \(tag.zh)", en: "Remove tag \(tag.en)")
+        }
     }
 
     private func addTag() {

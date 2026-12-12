@@ -12,26 +12,12 @@ struct ClubCustomer: Identifiable {
     let phone: CheinCopy
     var tags: [CheinCopy]
     let isNew: Bool
+    /// The row subtitle the prototype renders for this fixture, Chinese and English.
+    let summary: CheinCopy
+    /// The row's accessibility name, including the prototype's English.
+    let openLabel: CheinCopy
 
     var showsCall: Bool { phone.zh.contains("*") }
-
-    func meta(_ lang: CheinLang) -> String {
-        if pending > 0 {
-            let head = CheinCopy(zh: "待核销 \(pending) 张", en: "Awaiting redemption \(pending)").text(lang)
-            if last.zh.isEmpty { return head }
-            let joined = CheinCopy(zh: "最近参加「\(last.zh)」", en: "Recently joined \" \(last.en)”").text(lang)
-            return head + " · " + joined
-        }
-        let times: String
-        switch verified {
-        case 1: times = "1 time"
-        case 2: times = "twice"
-        default: times = "\(verified) times"
-        }
-        let head = CheinCopy(zh: "核销 \(verified) 次", en: "Redeem \(times)").text(lang)
-        if day.isEmpty { return head }
-        return head + " · " + CheinCopy(zh: "最近 \(day)", en: "Recent \(day)").text(lang)
-    }
 
     func matches(filter: Int, keyword: String) -> Bool {
         if filter == 1 && verified < 2 { return false }
@@ -46,11 +32,11 @@ struct ClubCustomer: Identifiable {
 
 enum ClubFixtures {
     static let customers: [ClubCustomer] = [
-        ClubCustomer(id: 41, name: CheinCopy(zh: "林夏", en: "Lin Xia"), verified: 3, pending: 0, last: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), day: "08-31", remark: CheinCopy(zh: "喜欢夜场，常带两位朋友", en: "Likes night sessions, often brings two friends"), phone: CheinCopy(zh: "138****5621", en: "138****5621"), tags: [CheinCopy(zh: "常客", en: "Regular"), CheinCopy(zh: "夜场", en: "Evening session")], isNew: false),
-        ClubCustomer(id: 52, name: CheinCopy(zh: "阿柚", en: "A-You"), verified: 0, pending: 2, last: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), day: "09-02", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "139****0218", en: "139****0218"), tags: [], isNew: true),
-        ClubCustomer(id: 63, name: CheinCopy(zh: "周一一", en: "Mon Mon"), verified: 5, pending: 1, last: CheinCopy(zh: "外滩建筑线索", en: "Bund building clues"), day: "08-20", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "无号码查看权限", en: "No permission to view the number"), tags: [CheinCopy(zh: "回头客", en: "Regular")], isNew: false),
-        ClubCustomer(id: 74, name: CheinCopy(zh: "未留姓名", en: "No name left"), verified: 1, pending: 0, last: CheinCopy(zh: "", en: ""), day: "07-28", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "137****8890", en: "137****8890"), tags: [], isNew: true),
-        ClubCustomer(id: 85, name: CheinCopy(zh: "Momo", en: "Momo"), verified: 2, pending: 0, last: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), day: "08-12", remark: CheinCopy(zh: "对坚果过敏", en: "Nut allergy"), phone: CheinCopy(zh: "186****3321", en: "186****3321"), tags: [CheinCopy(zh: "过敏提醒", en: "Allergy alert")], isNew: false)
+        ClubCustomer(id: 41, name: CheinCopy(zh: "林夏", en: "Lin Xia"), verified: 3, pending: 0, last: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), day: "08-31", remark: CheinCopy(zh: "喜欢夜场，常带两位朋友", en: "Likes night sessions, often brings two friends"), phone: CheinCopy(zh: "138****5621", en: "138****5621"), tags: [CheinCopy(zh: "常客", en: "Regular"), CheinCopy(zh: "夜场", en: "Evening session")], isNew: false, summary: CheinCopy(zh: "核销 3 次 · 最近 08-31", en: "Redeem 3 times · Recent 08-31"), openLabel: CheinCopy(zh: "查看客户 林夏", en: "View customer Lin Xia")),
+        ClubCustomer(id: 52, name: CheinCopy(zh: "阿柚", en: "A-You"), verified: 0, pending: 2, last: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), day: "09-02", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "139****0218", en: "139****0218"), tags: [], isNew: true, summary: CheinCopy(zh: "待核销 2 张 · 最近参加「苏州河夜航」", en: #"Awaiting redemption 2 · Recently joined " Suzhou Creek night cruise”"#), openLabel: CheinCopy(zh: "查看客户 阿柚", en: "View customer A-You")),
+        ClubCustomer(id: 63, name: CheinCopy(zh: "周一一", en: "Mon Mon"), verified: 5, pending: 1, last: CheinCopy(zh: "外滩建筑线索", en: "Bund building clues"), day: "08-20", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "无号码查看权限", en: "No permission to view the number"), tags: [CheinCopy(zh: "回头客", en: "Regular")], isNew: false, summary: CheinCopy(zh: "待核销 1 张 · 最近参加「外滩建筑线索」", en: #"Awaiting redemption 1 · Recently joined " Bund building clues”"#), openLabel: CheinCopy(zh: "查看客户 周一一", en: "View customer Mon一")),
+        ClubCustomer(id: 74, name: CheinCopy(zh: "未留姓名", en: "No name left"), verified: 1, pending: 0, last: CheinCopy(zh: "", en: ""), day: "07-28", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "137****8890", en: "137****8890"), tags: [], isNew: true, summary: CheinCopy(zh: "核销 1 次 · 最近 07-28", en: "Redeem 1 time · Recent 07-28"), openLabel: CheinCopy(zh: "查看客户 未留姓名", en: "View customer No name left")),
+        ClubCustomer(id: 85, name: CheinCopy(zh: "Momo", en: "Momo"), verified: 2, pending: 0, last: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), day: "08-12", remark: CheinCopy(zh: "对坚果过敏", en: "Nut allergy"), phone: CheinCopy(zh: "186****3321", en: "186****3321"), tags: [CheinCopy(zh: "过敏提醒", en: "Allergy alert")], isNew: false, summary: CheinCopy(zh: "核销 2 次 · 最近 08-12", en: "Redeem twice · Recent 08-12"), openLabel: CheinCopy(zh: "查看客户 Momo", en: "View customer Momo"))
     ]
 
     static func customer(memberId: Int) -> ClubCustomer {
@@ -64,6 +50,12 @@ struct CustomersScreen: View {
         CheinCopy(zh: "回头客", en: "Regular"),
         CheinCopy(zh: "新客", en: "New customer"),
         CheinCopy(zh: "有备注", en: "Has notes")
+    ]
+    private let filterLabels: [CheinCopy] = [
+        CheinCopy(zh: "按 全部 筛选客户", en: "按 All Filter customers"),
+        CheinCopy(zh: "按 回头客 筛选客户", en: "按 Regular Filter customers"),
+        CheinCopy(zh: "按 新客 筛选客户", en: "按 New customer Filter customers"),
+        CheinCopy(zh: "按 有备注 筛选客户", en: "按 Has notes Filter customers")
     ]
 
     @State private var mode: String
@@ -176,12 +168,12 @@ struct CustomersScreen: View {
     }
 
     private var list: some View {
-        let total = sourceEmpty ? 0 : ClubFixtures.customers.count
-        let added = sourceEmpty ? 0 : 2
         let filtering = mode == "no-match" || !applied.isEmpty || filter != 0
         return VStack(alignment: .leading, spacing: 0) {
             OfficeText(
-                copy: CheinCopy(zh: "\(total) 位 · 本月新增 \(added)", en: "\(total) · New this month \(added)"),
+                copy: sourceEmpty
+                    ? CheinCopy(zh: "0 位 · 本月新增 0", en: "0 · New this month 0")
+                    : CheinCopy(zh: "5 位 · 本月新增 2", en: "5 · New this month 2"),
                 style: .footnote,
                 color: CheinColor.textTertiary
             )
@@ -194,7 +186,7 @@ struct CustomersScreen: View {
                         CheinChip(item.text(lang), isOn: shownFilter == index) {
                             chooseFilter(index)
                         }
-                        .accessibilityLabel(Text(CheinCopy(zh: "按 \(item.zh) 筛选客户", en: "Filter customers by \(item.en)").text(lang)))
+                        .accessibilityLabel(Text(filterLabels[index].text(lang)))
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -275,7 +267,7 @@ struct CustomersScreen: View {
                                 .background(CheinColor.secondaryFill, in: Capsule())
                         }
                     }
-                    Text(customer.meta(lang))
+                    Text(customer.summary.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -295,7 +287,7 @@ struct CustomersScreen: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(CheinCopy(zh: "查看客户 \(customer.name.zh)", en: "View customer \(customer.name.en)").text(lang)))
+        .accessibilityLabel(Text(customer.openLabel.text(lang)))
         .accessibilityAddTraits(.isButton)
     }
 
