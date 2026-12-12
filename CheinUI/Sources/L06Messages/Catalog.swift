@@ -29,16 +29,59 @@ public struct L06MessagesScreen: View {
     }
 
     public var body: some View {
-        ZStack {
-            if let route = session.stack.last {
-                screen(route).id(route.id)
+        GeometryReader { geo in
+            let width = geo.size.width
+            ZStack {
+                ForEach(Array(session.stack.enumerated()), id: \.element.id) { index, route in
+                    let top = index == session.stack.count - 1
+                    screen(route)
+                        .id(route.id)
+                        .scaleEffect(pageScale(index))
+                        .offset(x: pageX(index, width: width))
+                        .allowsHitTesting(top && session.edge == 0)
+                        .transition(session.zoom ? AnyTransition.scale.combined(with: .opacity) : .move(edge: .trailing))
+                }
+                L06Chrome()
             }
-            L06Chrome()
+            .animation(session.draggingEdge ? nil : CheinMotion.push, value: session.stack.count)
+            .animation(session.draggingEdge ? nil : CheinMotion.push, value: session.zoom)
+            .animation(session.draggingEdge ? nil : (session.edge == 0 ? CheinMotion.swipeBackCancel : CheinMotion.swipeBackFinish), value: session.edge)
+            .simultaneousGesture(edgeSwipe(width))
         }
         .environmentObject(session)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
         .onAppear { session.lang = lang }
         .onChange(of: lang) { _, new in session.lang = new }
+    }
+
+    private func pageScale(_ index: Int) -> CGFloat {
+        let depth = session.stack.count - 1 - index
+        if depth == 1, session.zoom { return 0.94 }
+        return 1
+    }
+
+    private func pageX(_ index: Int, width: CGFloat) -> CGFloat {
+        let depth = session.stack.count - 1 - index
+        if depth == 0 { return session.edge }
+        if depth == 1, !session.zoom {
+            let progress = min(1, session.edge / max(width, 1))
+            return -width * 0.3 * (1 - progress)
+        }
+        return 0
+    }
+
+    private func edgeSwipe(_ width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+            .onChanged { value in
+                guard session.stack.count > 1 else { return }
+                guard value.startLocation.x < CheinSpace.side else { return }
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                session.followEdge(value.translation.width)
+            }
+            .onEnded { value in
+                guard session.draggingEdge else { return }
+                session.endEdge(pastHalf: value.translation.width > width * 0.5, width: width)
+            }
     }
 
     @ViewBuilder

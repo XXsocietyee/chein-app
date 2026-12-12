@@ -36,6 +36,7 @@ struct L06ChatView: View {
     @State private var jump: String?
     @State private var loaded = false
     @State private var contextID: String?
+    @State private var contextPop = false
     @State private var holdStarted: Date?
     @State private var reportTitle = CheinCopy(zh: "举报内容", en: "Report content")
     @State private var reportNote = ""
@@ -151,6 +152,13 @@ struct L06ChatView: View {
             }
         }
         .overlay { contextOverlay }
+        .overlay {
+            if let item = sheet {
+                L06SheetSurface(title: item == .reportForm ? reportTitle : item.title, covered: session.share, onClose: { sheet = nil }) {
+                    sheetContent(item)
+                }
+            }
+        }
         .onChange(of: sheet) { _, _ in
             sheetQuery = ""
             reportNote = ""
@@ -160,9 +168,6 @@ struct L06ChatView: View {
             guard !loaded else { return }
             loaded = true
             model.bootstrap(session: session, catalogState: state)
-        }
-        .sheet(item: $sheet) { item in
-            sheetBody(item)
         }
     }
 
@@ -576,7 +581,7 @@ struct L06ChatView: View {
                         L06Label(meta, style: .footnote, color: CheinColor.textTertiary)
                     }
                     CheinButton(CheinCopy(zh: "查看详情", en: "View details").text(lang), kind: .secondary) {
-                        session.go(CheinLink.to(bubble.topicID == "xmas-intro" ? "xmas-intro" : "ticket-wallet"))
+                        session.go(CheinLink.to(bubble.topicID == "xmas-intro" ? "xmas-intro" : "ticket-wallet"), zoom: true)
                     }
                 }
                 .padding(CheinSpace.side)
@@ -637,17 +642,13 @@ struct L06ChatView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Button {
-                        tap(bubble)
-                    } label: {
-                        bubbleBody(bubble)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(accessLabel(bubble).text(lang)))
-                    .onLongPressGesture {
+                    L06Hold(onTap: { tap(bubble) }, onHold: {
                         contextID = bubble.id
                         session.bump(.medium)
+                    }) {
+                        bubbleBody(bubble)
                     }
+                    .accessibilityLabel(Text(accessLabel(bubble).text(lang)))
                     if !bubble.reacts.isEmpty {
                         HStack(spacing: CheinRadius.xs) {
                             ForEach(bubble.reacts.keys.sorted(), id: \.self) { emoji in
@@ -827,7 +828,7 @@ struct L06ChatView: View {
                 }
             ])
         case .route:
-            session.go(CheinLink.to("topic-detail"), context: ["topic": bubble.topicID ?? "t2"])
+            session.go(CheinLink.to("topic-detail"), context: ["topic": bubble.topicID ?? "t2"], zoom: true)
         default:
             break
         }
@@ -895,6 +896,10 @@ struct L06ChatView: View {
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
                 .padding(CheinSpace.side)
+                .scaleEffect(contextPop ? 1 : 0.6)
+                .opacity(contextPop ? 1 : 0)
+                .onAppear { withAnimation(CheinMotion.pop) { contextPop = true } }
+                .onDisappear { contextPop = false }
             }
         }
     }
@@ -908,7 +913,7 @@ struct L06ChatView: View {
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .background(CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L06PressStyle())
     }
 
     private func resend(_ bubble: L06Bubble) {
@@ -1009,15 +1014,8 @@ struct L06ChatView: View {
     private func name(_ id: String) -> CheinCopy { id == "me" ? CheinCopy(zh: "我", en: "Me") : L06People.name(id) }
 
     @ViewBuilder
-    private func sheetBody(_ item: L06ChatSheet) -> some View {
+    private func sheetContent(_ item: L06ChatSheet) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            HStack {
-                CheinGlassClose { sheet = nil }
-                Spacer()
-                L06Label(item == .reportForm ? reportTitle : item.title, style: .title3, weight: .bold)
-                Spacer()
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            }
             switch item {
             case .search:
                 L06Search(prompt: CheinCopy(zh: "搜索", en: "Search"), text: $sheetQuery)
@@ -1065,7 +1063,7 @@ struct L06ChatView: View {
                 L06Label(CheinCopy(zh: "查看大图", en: "View full-size image"), style: .title3, weight: .bold)
                 HStack {
                     CheinButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang), kind: .secondary) { session.toast("已保存到相册", "Saved to Photos") }
-                    CheinButton(CheinCopy(zh: "转发", en: "Repost").text(lang), kind: .secondary) { sheet = nil; session.openShare() }
+                    CheinButton(CheinCopy(zh: "转发", en: "Repost").text(lang), kind: .secondary) { session.openShare() }
                 }
                 CheinButton(CheinCopy(zh: "更多", en: "More").text(lang), kind: .secondary) {
                     session.showMenu(CheinCopy(zh: "查看大图", en: "View full-size image"), items: [
@@ -1088,15 +1086,10 @@ struct L06ChatView: View {
                             .padding(.horizontal, CheinSpace.side)
                             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L06PressStyle())
                 }
             }
-            Spacer(minLength: 0)
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
-        .presentationDetents([.large])
     }
 
     private var formReasons: [(CheinCopy, CheinCopy)] {

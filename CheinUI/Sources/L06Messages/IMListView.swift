@@ -92,8 +92,12 @@ struct IMListView: View {
                 }
             }
         }
-        .sheet(item: Binding(get: { sheetInvite.map { InviteID(id: $0) } }, set: { sheetInvite = $0?.id })) { item in
-            inviteSheet(item.id)
+        .overlay {
+            if let id = sheetInvite {
+                L06SheetSurface(title: CheinCopy(zh: "合作邀请", en: "Collaboration invite"), onClose: { sheetInvite = nil }) {
+                    inviteSheet(id)
+                }
+            }
         }
         .accessibilityHint(Text(CheinCopy(zh: "频道与消息", en: "Channels and messages").text(lang)))
     }
@@ -264,7 +268,6 @@ struct IMListView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text(CheinCopy(zh: "打开\(row.title.zh)的会话", en: "Open \(row.title.en)’s chat").text(lang)))
         }
-        .onLongPressGesture { confirmHide(row) }
         .padding(.horizontal, CheinRadius.xs)
     }
 
@@ -323,18 +326,6 @@ struct IMListView: View {
         session.toast(convs[index].muted ? "已开启免打扰" : "已关闭免打扰", convs[index].muted ? "Do Not Disturb on" : "Do Not Disturb turned off", haptic: .selection)
     }
 
-    private func confirmHide(_ row: L06ConvRow) {
-        session.ask(
-            CheinCopy(zh: "删除这个会话？", en: "Delete this conversation?"),
-            message: CheinCopy(zh: "删除后聊天记录将从你的设备上清除，无法恢复。", en: "Chat history will be removed from your device and can't be recovered."),
-            confirm: CheinCopy(zh: "删除", en: "Delete")
-        ) {
-            guard let index = convs.firstIndex(where: { $0.id == row.id }) else { return }
-            convs[index].gone = true
-            session.toast("已删除", "Deleted", haptic: .medium)
-        }
-    }
-
     private func hide(_ id: String) {
         guard let index = convs.firstIndex(where: { $0.id == id }) else { return }
         convs[index].gone = true
@@ -355,13 +346,6 @@ struct IMListView: View {
     private func inviteSheet(_ id: String) -> some View {
         if let card = invites.first(where: { $0.id == id }) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                HStack {
-                    CheinGlassClose { sheetInvite = nil }
-                    Spacer()
-                    L06Label(CheinCopy(zh: "合作邀请", en: "Collaboration invite"), style: .title3, weight: .bold)
-                    Spacer()
-                    Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                }
                 HStack(spacing: CheinRadius.xs) {
                     L06Label(card.status, style: .caption, weight: .semibold, color: statusColor(card.status))
                     L06Label(CheinCopy(zh: card.incoming ? "来自 \(card.from.zh)" : "发给 \(card.from.zh)", en: card.incoming ? "From \(card.from.en)" : "Send to \(card.from.en)"), style: .footnote, color: CheinColor.textSecondary)
@@ -369,7 +353,7 @@ struct IMListView: View {
                 }
                 Button {
                     sheetInvite = nil
-                    session.go(CheinLink.to("topic-detail"), context: ["topic": card.topicID])
+                    session.go(CheinLink.to("topic-detail"), context: ["topic": card.topicID], zoom: true)
                 } label: {
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         L06Label(CheinCopy(zh: "\(card.date.zh) 起", en: "From \(card.date.en)"), style: .footnote, color: CheinColor.textSecondary)
@@ -379,7 +363,7 @@ struct IMListView: View {
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L06PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "查看主题 \(card.topic.zh)", en: "View theme \(card.topic.en)").text(lang)))
                 if let message = card.message {
                     L06Label(message, style: .body, color: CheinColor.textSecondary)
@@ -397,12 +381,7 @@ struct IMListView: View {
                 } else {
                     CheinButton(CheinCopy(zh: "关闭", en: "Close").text(lang), kind: .secondary) { sheetInvite = nil }
                 }
-                Spacer(minLength: 0)
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(CheinColor.ground)
-            .presentationDetents([.large])
         }
     }
 
@@ -421,8 +400,4 @@ struct IMListView: View {
         ]
         return (convs, invites)
     }
-}
-
-private struct InviteID: Identifiable {
-    let id: String
 }
