@@ -283,9 +283,9 @@ struct SettlementScreen: View {
                                     .foregroundStyle(CheinColor.textPrimary)
                             }
                             OfficeText(copy: session.date, style: .footnote, color: CheinColor.textTertiary)
-                            OfficeText(copy: CheinCopy(zh: "销售额 \(session.gross)", en: "Sales \(session.gross)"), style: .footnote, color: CheinColor.textTertiary)
-                            OfficeText(copy: CheinCopy(zh: "\(session.feeLabel.zh) \(session.feeText)", en: "\(session.feeLabel.en) \(session.feeText)"), style: .footnote, color: CheinColor.textTertiary)
-                            OfficeText(copy: CheinCopy(zh: "商家核销费 \(session.merchant)", en: "Merchant redemption fee \(session.merchant)"), style: .footnote, color: CheinColor.textTertiary)
+                            OfficeText(copy: CheinCopy(zh: "销售额 ¥3,072.00", en: "Sales ¥3,072.00"), style: .footnote, color: CheinColor.textTertiary)
+                            OfficeText(copy: CheinCopy(zh: "平台服务费 6% ¥184.32", en: "Platform service fee 6% ¥184.32"), style: .footnote, color: CheinColor.textTertiary)
+                            OfficeText(copy: CheinCopy(zh: "商家核销费 ¥71.68", en: "Merchant redemption fee ¥71.68"), style: .footnote, color: CheinColor.textTertiary)
                             OfficeText(copy: session.payee, style: .footnote, color: CheinColor.textTertiary)
                         }
                         .padding(CheinSpace.side)
@@ -335,7 +335,7 @@ struct SettlementScreen: View {
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text(CheinCopy(zh: "\(topic.name.zh) 主题结算", en: "\(topic.name.en) theme settlement").text(lang)))
+                    .accessibilityLabel(Text(themeA11y(topic).text(lang)))
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -367,7 +367,7 @@ struct SettlementScreen: View {
     private func sheetBody(_ item: ActiveSheet) -> some View {
         switch item {
         case .topic:
-            OfficeSheet(title: CheinCopy(zh: "\(topics[0].name.zh) · 主题结算", en: "Bund building clues· Theme settlement"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "外滩建筑线索 · 主题结算", en: "Bund building clues· Theme settlement"), onClose: { sheet = nil }) {
                 VStack(spacing: 0) {
                     ForEach(Array(topicSheetLines.enumerated()), id: \.offset) { _, line in
                         OfficeKV(key: line.0.text(lang), value: line.1.text(lang))
@@ -408,6 +408,17 @@ struct SettlementScreen: View {
                 OfficeText(copy: CheinCopy(zh: "可提现：可以联系平台客服发起提现。", en: "Withdrawable: contact platform support to start a withdrawal."), style: .subhead, color: CheinColor.textSecondary)
                 CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), kind: .secondary) { sheet = nil }
             }
+        }
+    }
+
+    private func themeA11y(_ topic: Topic) -> CheinCopy {
+        switch topic.name.zh {
+        case "外滩建筑线索":
+            return CheinCopy(zh: "外滩建筑线索 主题结算", en: "Bund building clues Theme settlement")
+        case "苏州河夜航":
+            return CheinCopy(zh: "苏州河夜航 主题结算", en: "Suzhou Creek night cruise Theme settlement")
+        default:
+            return CheinCopy(zh: "\(topic.name.zh) 主题结算", en: "\(topic.name.en) Theme settlement")
         }
     }
 

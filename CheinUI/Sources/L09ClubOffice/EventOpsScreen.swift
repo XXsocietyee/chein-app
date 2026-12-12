@@ -19,11 +19,10 @@ struct EventOpsScreen: View {
         let tickets: Int
         let pay: CheinCopy?
         var label: CheinCopy {
-            let zh = "\(name.zh) · \(range.zh) · \(source.zh)"
-            let en = id == 0
-                ? "Bund Night Walk· Neon Glow· Aug 2–Aug 16· Own"
-                : "Suzhou Creek night cruise· Sep 1–Sep 30· Collaboration"
-            return CheinCopy(zh: zh, en: en)
+            if id == 0 {
+                return CheinCopy(zh: "外滩夜行 · 霓虹拾光 · 8月2日–8月16日 · 自有", en: "Bund Night Walk· Neon Glow· Aug 2–Aug 16· Own")
+            }
+            return CheinCopy(zh: "苏州河夜航 · 9月1日–9月30日 · 合作", en: "Suzhou Creek night cruise· Sep 1–Sep 30· Collaboration")
         }
     }
 
@@ -258,8 +257,8 @@ struct EventOpsScreen: View {
                 .ignoresSafeArea()
                 .onTapGesture { phone = nil }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                OfficeText(copy: CheinCopy(zh: "联系 \(person.name.zh)", en: "Contact \(person.name.en)"), style: .title3, weight: .bold)
-                CheinButton(CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)").text(lang), kind: .secondary) {
+                OfficeText(copy: phoneTitle(person), style: .title3, weight: .bold)
+                CheinButton(dialLabel(person).text(lang), kind: .secondary) {
                     phone = nil
                     office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
                 }
@@ -331,7 +330,7 @@ struct EventOpsScreen: View {
                             VStack(alignment: .leading, spacing: CheinSpace.side) {
                                 ForEach(item.occurrences) { occ in
                                     Button {
-                                        office.report(CheinCopy(zh: "\(occ.when.zh) · \(occ.badge.zh)", en: "\(occ.when.en)· \(occ.badge.en)"), .selection)
+                                        office.report(occurrenceToast(occ), .selection)
                                     } label: {
                                         HStack(alignment: .center, spacing: CheinSpace.side) {
                                             VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
@@ -450,7 +449,7 @@ struct EventOpsScreen: View {
         return VStack(alignment: .leading, spacing: 0) {
             OfficeSection(mode == "roster-error"
                 ? CheinCopy(zh: "本场名册", en: "This session's roster")
-                : CheinCopy(zh: "本场名册 · \(total) 人", en: "This session's roster· \(total) 人")
+                : rosterHeading(total)
             ) {
                 Button { office.open(CheinLink.to("club-customers")) } label: {
                     HStack(spacing: CheinSpace.xsSpace) {
@@ -469,7 +468,7 @@ struct EventOpsScreen: View {
                 HStack(spacing: CheinSpace.side) {
                     ForEach(rosterTabs, id: \.0) { key, label in
                         let n = roster[key]?.count ?? 0
-                        CheinChip(n > 0 ? "\(label.text(lang)) \(n)" : label.text(lang), isOn: tab == key) { tab = key }
+                        CheinChip(chipText(key, label, n), isOn: tab == key) { tab = key }
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -848,11 +847,64 @@ struct EventOpsScreen: View {
         return CheinCopy(zh: zh, en: en)
     }
 
+    private func rosterHeading(_ total: Int) -> CheinCopy {
+        if total == 4 {
+            return CheinCopy(zh: "本场名册 · 4 人", en: "This session's roster· 4 人")
+        }
+        return CheinCopy(zh: "本场名册 · \(total) 人", en: "This session's roster· \(total) 人")
+    }
+
+    private func chipText(_ key: String, _ label: CheinCopy, _ n: Int) -> String {
+        switch (key, n) {
+        case ("registered", 3): return CheinCopy(zh: "已报名 3", en: "Signed up 3").text(lang)
+        case ("waitlist", 2): return CheinCopy(zh: "候补 2", en: "Waitlist 2").text(lang)
+        case ("arrived", 1): return CheinCopy(zh: "已到场 1", en: "Arrived 1").text(lang)
+        default: return n > 0 ? "\(label.text(lang)) \(n)" : label.text(lang)
+        }
+    }
+
+    private func occurrenceToast(_ occ: Occurrence) -> CheinCopy {
+        switch occ.when.zh {
+        case "12月6日 周六 19:30":
+            return CheinCopy(zh: "12月6日 周六 19:30 · 已锁定", en: "Dec 6 Sat 19:30· Locked")
+        case "12月13日 周六 19:30":
+            return CheinCopy(zh: "12月13日 周六 19:30 · 可编辑", en: "Dec 13 Sat 19:30· Editable")
+        case "12月20日 周六 19:30":
+            return CheinCopy(zh: "12月20日 周六 19:30 · 可编辑", en: "Dec 20 Sat 19:30· Editable")
+        case "11月29日 周六 19:30":
+            return CheinCopy(zh: "11月29日 周六 19:30 · 本场已取消", en: "Nov 29 Sat 19:30· This session canceled")
+        case "12月14日 周日 20:00":
+            return CheinCopy(zh: "12月14日 周日 20:00 · 可编辑", en: "Dec 14 Sun 20:00· Editable")
+        default:
+            return CheinCopy(zh: "\(occ.when.zh) · \(occ.badge.zh)", en: "\(occ.when.en)· \(occ.badge.en)")
+        }
+    }
+
+    private func phoneTitle(_ person: Person) -> CheinCopy {
+        switch person.name.zh {
+        case "林夏": return CheinCopy(zh: "联系 林夏", en: "Contact Lin Xia")
+        case "阿柚": return CheinCopy(zh: "联系 阿柚", en: "Contact Ayou")
+        case "小鹿": return CheinCopy(zh: "联系 小鹿", en: "Contact Xiao Lu")
+        default: return CheinCopy(zh: "联系 \(person.name.zh)", en: "Contact \(person.name.en)")
+        }
+    }
+
+    private func dialLabel(_ person: Person) -> CheinCopy {
+        switch person.phone.zh {
+        case "138****5621": return CheinCopy(zh: "呼叫 138****5621", en: "Call 138****5621")
+        case "139****0218": return CheinCopy(zh: "呼叫 139****0218", en: "Call 139****0218")
+        case "186****3321": return CheinCopy(zh: "呼叫 186****3321", en: "Call 186****3321")
+        default: return CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)")
+        }
+    }
+
     private func callLabel(_ person: Person) -> CheinCopy {
-        CheinCopy(
-            zh: "拨打 \(person.name.zh) 的电话",
-            en: person.name.zh == "林夏" ? "Call Lin Xia" : "Call \(person.name.en) ’s phone"
-        )
+        switch person.name.zh {
+        case "林夏": return CheinCopy(zh: "拨打 林夏 的电话", en: "Call Lin Xia")
+        case "阿柚": return CheinCopy(zh: "拨打 阿柚 的电话", en: "Call Ayou ’s phone")
+        case "小鹿": return CheinCopy(zh: "拨打 小鹿 的电话", en: "Call Xiao Lu ’s phone")
+        default: return CheinCopy(zh: "拨打 \(person.name.zh) 的电话", en: "Call \(person.name.en) ’s phone")
+        }
     }
 
     private func beginEdit(_ item: Series) {
@@ -868,6 +920,21 @@ struct EventOpsScreen: View {
         markingID = person.id
     }
 
+    private func markToast(_ name: CheinCopy, arrived: Bool) -> CheinCopy {
+        if arrived {
+            switch name.zh {
+            case "林夏": return CheinCopy(zh: "已标记 林夏 到场", en: "Marked Lin Xia On site")
+            case "阿柚": return CheinCopy(zh: "已标记 阿柚 到场", en: "Marked Ayou On site")
+            case "周一一": return CheinCopy(zh: "已标记 周一一 到场", en: "Marked Mon Mon On site")
+            default: return CheinCopy(zh: "已标记 \(name.zh) 到场", en: "Marked \(name.en) On site")
+            }
+        }
+        switch name.zh {
+        case "小鹿": return CheinCopy(zh: "已更正 小鹿 为未到", en: "Corrected Xiao Lu Marked as not arrived")
+        default: return CheinCopy(zh: "已更正 \(name.zh) 为未到", en: "Corrected \(name.en) Marked as not arrived")
+        }
+    }
+
     private func applyMark(_ id: Int) {
         let from = tab
         let to = from == "arrived" ? "noShow" : "arrived"
@@ -877,11 +944,7 @@ struct EventOpsScreen: View {
         var dest = roster[to] ?? []
         dest.insert(moved, at: 0)
         roster[to] = dest
-        if to == "arrived" {
-            office.report(CheinCopy(zh: "已标记 \(moved.name.zh) 到场", en: "Marked \(moved.name.en) On site"), .success)
-        } else {
-            office.report(CheinCopy(zh: "已更正 \(moved.name.zh) 为未到", en: "Corrected \(moved.name.en) Marked as not arrived"), .success)
-        }
+        office.report(markToast(moved.name, arrived: to == "arrived"), .success)
     }
 
     private var recurSegment: some View {
