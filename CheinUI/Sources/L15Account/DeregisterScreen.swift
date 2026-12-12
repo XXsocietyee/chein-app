@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DeregisterScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @StateObject private var deck = LaneDeck()
     let state: String
     @State private var phase: String
     @State private var agreed = false
@@ -11,6 +12,10 @@ struct DeregisterScreen: View {
     @State private var cooldown = 0
     @State private var smsHint: CheinCopy?
     @State private var formNote: String?
+    @State private var sending = false
+    @State private var retrying = false
+    @State private var refreshing = false
+    @State private var rechecking = false
 
     init(state: String) {
         self.state = state
@@ -46,7 +51,7 @@ struct DeregisterScreen: View {
                         Button {
                             if complete {
                                 formNote = nil
-                                hub.ask(
+                                deck.dialog(
                                     C("确认注销账号？", "Delete your account?"),
                                     message: C("提交后进入七日冷静期，账号功能将暂停。冷静期结束后账号无法恢复。", "After submitting, a 7-day cooling-off period starts and account features are paused. After it ends, the account can't be recovered."),
                                     confirm: C("确认注销", "Confirm deletion"),
@@ -67,7 +72,7 @@ struct DeregisterScreen: View {
                                 .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
                                 .opacity(complete ? 1 : AccountMetrics.dim)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(LanePressStyle())
                         if let formNote {
                             Text(formNote)
                                 .font(.chein(.footnote))
@@ -89,11 +94,36 @@ struct DeregisterScreen: View {
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
-            try? await Task.sleep(for: .seconds(CheinUndo.window))
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
             guard phase == "submitting" else { return }
             phase = "pending"
             hub.say(C("注销申请已提交", "Account deletion request submitted"))
         }
+        .task(id: retrying) {
+            guard retrying else { return }
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            guard retrying else { return }
+            retrying = false
+            phase = "normal"
+        }
+        .task(id: refreshing) {
+            guard refreshing else { return }
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            guard refreshing else { return }
+            refreshing = false
+            phase = "normal"
+        }
+        .task(id: rechecking) {
+            guard rechecking else { return }
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            guard rechecking else { return }
+            rechecking = false
+            phase = "normal"
+            hub.say(C("已无阻断事项", "No blockers left"))
+        }
+        .modifier(LaneChrome())
+        .environmentObject(deck)
+        .animation(CheinMotion.push, value: phase)
     }
 
     private var showsConfirm: Bool {
@@ -117,31 +147,51 @@ struct DeregisterScreen: View {
             .padding(CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
         case "error":
-            AccountStatus(
-                systemImage: "exclamationmark.triangle",
-                title: C("注销条件核验失败", "Deletion condition check failed"),
-                detail: C("网络超时，请重试", "Network timed out. Please try again"),
-                actionTitle: C("重试", "Retry")
-            ) { phase = "normal" }
+            VStack(spacing: CheinSpace.side) {
+                AccountStatus(
+                    systemImage: "exclamationmark.triangle",
+                    title: C("注销条件核验失败", "Deletion condition check failed"),
+                    detail: C("网络超时，请重试", "Network timed out. Please try again"),
+                    actionTitle: retrying ? nil : C("重试", "Retry")
+                ) {
+                    if !retrying { retrying = true }
+                }
+                if retrying {
+                    ProgressView()
+                        .tint(CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity)
+                }
+            }
         case "signed-out":
             AccountStatus(
                 systemImage: "person",
-                title: C("登录后查看账号注销条件", "Log in to view account deletion requirements"),
+                title: C("登录后查看账号注销条件", "Sign in to view account deletion requirements"),
                 actionTitle: C("登录", "Sign in")
-            ) { hub.go("login") }
+            ) { hub.go(CheinLink.to("login")) }
         case "no-permission":
-            AccountStatus(
-                systemImage: "lock",
-                title: C("当前身份不能查看注销条件", "Your current role can't view account deletion conditions"),
-                detail: C("请切换到本人账号", "Switch to your own account"),
-                actionTitle: C("刷新", "Refresh")
-            ) { phase = "normal" }
+            VStack(spacing: CheinSpace.side) {
+                AccountStatus(
+                    systemImage: "lock",
+                    title: C("当前身份不能查看注销条件", "Your current role can't view account deletion conditions"),
+                    detail: C("请切换到本人账号", "Switch to your own account"),
+                    actionTitle: refreshing ? nil : C("刷新", "Refresh")
+                ) {
+                    if !refreshing { refreshing = true }
+                }
+                if refreshing {
+                    ProgressView()
+                        .tint(CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity)
+                }
+            }
         case "pending", "cooling-ended":
             cooling
         case "blocked":
             blocked
-        default:
+        case "normal", "wechat", "submitting":
             form
+        default:
+            EmptyView()
         }
     }
 
@@ -183,13 +233,16 @@ struct DeregisterScreen: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
             Button {
-                hub.ask(
+                deck.dialog(
                     C("撤销注销申请？", "Cancel account deletion request?"),
                     message: C("撤销后账号立即恢复正常使用", "Once undone, your account returns to normal immediately"),
                     confirm: C("撤销申请", "Cancel request")
                 ) {
-                    phase = "normal"
-                    hub.say(C("已撤销注销申请，账号已恢复", "Account deletion canceled; your account is restored"))
+                    Task {
+                        try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+                        phase = "normal"
+                        hub.say(C("已撤销注销申请，账号已恢复", "Account deletion canceled; your account is restored"))
+                    }
                 }
             } label: {
                 Text(hub.text(C("撤销注销申请", "Cancel account deletion request")))
@@ -199,7 +252,7 @@ struct DeregisterScreen: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LanePressStyle())
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -216,23 +269,29 @@ struct DeregisterScreen: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
-                AccountRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go("withdraw-history") })
-                AccountRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: { hub.go("ticket-wallet") })
-                AccountRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of \"Bund Night Walk Club\""), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go("club-detail", params: ["id": "c1"]) })
+                AccountRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go(CheinLink.to("withdraw-history")) })
+                AccountRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: { hub.go(CheinLink.to("ticket-wallet")) })
+                AccountRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
             }
             .padding(.horizontal, -CheinSpace.side)
             Button {
-                phase = "normal"
-                hub.say(C("已无阻断事项", "No blockers left"))
+                guard !rechecking else { return }
+                rechecking = true
             } label: {
-                Text(hub.text(C("我已处理，重新检查", "I fixed it, check again")))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.secondaryFill, in: Capsule())
+                HStack(spacing: AccountMetrics.tight) {
+                    Text(hub.text(C("我已处理，重新检查", "I fixed it, check again")))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if rechecking {
+                        ProgressView().tint(CheinColor.textPrimary)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LanePressStyle())
+            .disabled(rechecking)
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -246,22 +305,22 @@ struct DeregisterScreen: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button { hub.go("legal", params: ["type": "deregister"]) } label: {
-                    Text(hub.text(C("查看《账号注销须知》", "View \"Account Deletion Notice\"")))
+                Button { hub.go(CheinLink.to("legal"), params: ["type": "deregister"]) } label: {
+                    Text(hub.text(C("查看《账号注销须知》", "View “Account Deletion Notice”")))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LanePressStyle())
             }
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
             AccountGroup {
-                AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", action: { hub.go("withdraw-history") })
-                AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: "checkmark", action: { hub.go("order-list") })
-                AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: "checkmark", action: { hub.go("my-teams") })
+                AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", action: { hub.go(CheinLink.to("withdraw-history")) })
+                AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: "checkmark", action: { hub.go(CheinLink.to("order-list")) })
+                AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: "checkmark", action: { hub.go(CheinLink.to("my-teams")) })
             }
             AccountFoot(text: C("提交后进入七日冷静期，冷静期内可以撤销", "After submitting, a 7-day cooling-off period starts. You can cancel during it"))
             Button {
@@ -281,7 +340,7 @@ struct DeregisterScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LanePressStyle())
             .padding(.horizontal, CheinSpace.side)
             if wechat {
                 Text(hub.text(C("此账号未绑定手机号，提交时将通过微信重新确认本人。", "This account has no linked phone number. We'll reconfirm your identity through WeChat on submit.")))
@@ -307,18 +366,25 @@ struct DeregisterScreen: View {
                             }
                         }
                     Button(action: sendCode) {
-                        Text(codeButton)
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinSpace.fieldHeight)
-                            .padding(.horizontal, CheinSpace.side)
-                            .background(CheinColor.secondaryFill, in: Capsule())
-                            .opacity(cooldown > 0 ? AccountMetrics.dim : 1)
+                        HStack(spacing: AccountMetrics.hair) {
+                            if sending {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .tint(CheinColor.textPrimary)
+                            }
+                            Text(codeButton)
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinSpace.fieldHeight)
+                        .padding(.horizontal, CheinSpace.side)
+                        .background(CheinColor.secondaryFill, in: Capsule())
+                        .opacity(cooldown > 0 ? AccountMetrics.dim : 1)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(cooldown > 0)
+                    .buttonStyle(LanePressStyle())
+                    .disabled(cooldown > 0 || sending)
                 }
                 .padding(.horizontal, CheinSpace.side)
                 if let smsHint {
@@ -339,10 +405,16 @@ struct DeregisterScreen: View {
     }
 
     private func sendCode() {
-        guard cooldown == 0 else { return }
-        sent = true
-        smsHint = C("验证码已发送至尾号 8001 的手机号（演示：123456）", "Verification code sent to the phone ending in 8001 (demo: 123456)")
-        cooldown = 60
-        hub.pulse(.success)
+        guard cooldown == 0, !sending else { return }
+        sending = true
+        Task {
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            guard sending else { return }
+            sending = false
+            sent = true
+            smsHint = C("验证码已发送至尾号 8001 的手机号（演示：123456）", "Verification code sent to the phone ending in 8001 (demo: 123456)")
+            cooldown = 60
+            hub.pulse(.success)
+        }
     }
 }
