@@ -67,6 +67,15 @@ struct WidgetsGalleryPage: View {
         }
         .background(skyWash.ignoresSafeArea())
         .onAppear {
+            switch state {
+            case "dawn", "dusk", "night": session.widgetSky = state
+            case "clear", "tinted": session.widgetLook = state
+            case "annotated": session.widgetNotes = true
+            case "normal":
+                session.widgetSky = "day"
+                session.widgetLook = "default"
+            default: break
+            }
             if session.widgetRoaming, roamStart == nil { roamStart = Date() }
         }
     }
@@ -240,7 +249,7 @@ struct WidgetsGalleryPage: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 guard !session.jiggling else { return }
-                session.open("dc-event")
+                session.open(CheinLink.to("dc-event"))
             }
             .onLongPressGesture(minimumDuration: L01Time.statusHold) {
                 widgetMenu(key, name, family)
@@ -633,6 +642,16 @@ struct WidgetsGalleryPage: View {
         .padding(.top, CheinSpace.sectionTop)
     }
 
+    private func openWidget(_ page: String) {
+        switch page {
+        case "roam-passport": session.open(CheinLink.to("roam-passport"))
+        case "growth": session.open(CheinLink.to("growth"))
+        case "dc-event": session.open(CheinLink.to("dc-event"))
+        case "p3-stamp-album": session.open(CheinLink.to("p3-stamp-album"))
+        default: session.open(CheinLink.to(page))
+        }
+    }
+
     private func slot<Content: View>(_ key: String, _ name: CheinCopy, _ family: CheinCopy, page: String, ann: [CheinCopy], @ViewBuilder content: () -> Content) -> some View {
         slotShell(key, name, family, ann: ann) {
             content()
@@ -640,7 +659,7 @@ struct WidgetsGalleryPage: View {
                 .contentShape(Rectangle())
                 .onTapGesture {
                     guard !session.jiggling else { return }
-                    session.open(page)
+                    openWidget(page)
                 }
                 .onLongPressGesture(minimumDuration: L01Time.statusHold) {
                     widgetMenu(key, name, family)

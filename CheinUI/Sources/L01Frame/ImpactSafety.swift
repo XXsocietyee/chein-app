@@ -25,8 +25,8 @@ struct ImpactMonthPage: View {
                         title: CheinCopy(zh: "这个月还没有出门", en: "No walks yet this month"),
                         detail: CheinCopy(zh: "走一段路，这里会记下你光顾的小店、发现的老建筑和一起走过的人。", en: "Go for a walk, and this page will remember the shops you visited, the old buildings you found and the people you walked with."),
                         actionTitle: CheinCopy(zh: "开始漫游", en: "Start roaming")
-                    ) { session.open("roam") }
-                    Button { session.open("impact-memory") } label: {
+                    ) { session.open(CheinLink.to("roam")) }
+                    Button { session.open(CheinLink.to("impact-memory")) } label: {
                         L01Text(CheinCopy(zh: "看看大家的老城记忆地图", en: "Explore everyone's Old City Memory map"))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -61,7 +61,7 @@ struct ImpactMonthPage: View {
                                 .background(CheinColor.primaryFill, in: Capsule())
                         }
                         .buttonStyle(.plain)
-                        Button { session.open("roam-history") } label: {
+                        Button { session.open(CheinLink.to("roam-history")) } label: {
                             Label(CheinCopy(zh: "本月路线", en: "This month's routes").text(lang), systemImage: "map")
                                 .font(.chein(.footnote, weight: .semibold))
                                 .foregroundStyle(CheinColor.textPrimary)
@@ -72,7 +72,7 @@ struct ImpactMonthPage: View {
                         .buttonStyle(.plain)
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    Button { session.open("tools-monthly-recap") } label: {
+                    Button { session.open(CheinLink.to("tools-monthly-recap")) } label: {
                         L01Text(CheinCopy(zh: "查看完整月度数据", en: "See the full monthly numbers"))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -172,7 +172,7 @@ struct ImpactMonthPage: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)
             ForEach(month.list) { shop in
-                Button { session.open(shop.page) } label: {
+                Button { openShop(shop.page) } label: {
                     HStack(alignment: .top, spacing: CheinSpace.side) {
                         RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
                             .fill(CheinColor.secondaryFill)
@@ -208,7 +208,7 @@ struct ImpactMonthPage: View {
         let list = state == "first-month" ? Array(L01Fixtures.buildings.prefix(2)) : L01Fixtures.buildings
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L01SectionHead(title: CheinCopy(zh: "老城记忆", en: "Old City Memory"))
-            Button { session.open("impact-memory") } label: {
+            Button { session.open(CheinLink.to("impact-memory")) } label: {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     HStack(alignment: .top, spacing: CheinSpace.side) {
                         L01Text(CheinCopy(
@@ -284,7 +284,7 @@ struct ImpactMonthPage: View {
                             .font(.chein(.body))
                             .foregroundStyle(CheinColor.textSecondary)
                     }
-                    Button { session.open("clubs") } label: {
+                    Button { session.open(CheinLink.to("clubs")) } label: {
                         Text(CheinCopy(zh: "找俱乐部", en: "Find a club").text(lang))
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -299,7 +299,7 @@ struct ImpactMonthPage: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
             } else {
-                Button { session.open("club-detail") } label: {
+                Button { session.open(CheinLink.to("club-detail")) } label: {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         HStack(alignment: .top, spacing: CheinSpace.side) {
                             Image(systemName: "person.2.fill")
@@ -351,6 +351,14 @@ struct ImpactMonthPage: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinHit.minimum)
             .background(CheinColor.secondaryFill, in: Capsule())
+    }
+
+    private func openShop(_ page: String) {
+        switch page {
+        case "poi-detail": session.open(CheinLink.to("poi-detail"))
+        case "play-merchant": session.open(CheinLink.to("play-merchant"))
+        default: session.open(CheinLink.to(page))
+        }
     }
 }
 
@@ -699,7 +707,7 @@ struct ImpactMemoryPage: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
-                L01Button(title: CheinCopy(zh: "试试「老建筑年份线索」", en: "Try \"Old Building Year Clues\"")) { session.open("topic-detail") }
+                L01Button(title: CheinCopy(zh: "试试「老建筑年份线索」", en: "Try \"Old Building Year Clues\"")) { session.open(CheinLink.to("topic-detail")) }
                     .padding(.horizontal, CheinSpace.side)
             } else {
                 ForEach(mine) { building in
@@ -823,7 +831,7 @@ struct SafetySharePage: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
-                L01Button(title: CheinCopy(zh: "添加联系人", en: "Add a contact"), kind: .secondary) { session.open("im-new") }
+                L01Button(title: CheinCopy(zh: "添加联系人", en: "Add a contact"), kind: .secondary) { session.open(CheinLink.to("im-new")) }
                     .padding(.horizontal, CheinSpace.side)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -831,7 +839,7 @@ struct SafetySharePage: View {
                         ForEach(L01Fixtures.contacts.indices, id: \.self) { i in
                             person(L01Fixtures.contacts[i], on: session.safetyPick == i) { session.safetyPick = i }
                         }
-                        Button { session.open("im-new") } label: {
+                        Button { session.open(CheinLink.to("im-new")) } label: {
                             VStack(spacing: 0) {
                                 Image(systemName: "plus")
                                     .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
@@ -1174,9 +1182,9 @@ struct SafetySharePage: View {
 
     private var footer: some View {
         VStack(spacing: 0) {
-            L01LinkRow(title: CheinCopy(zh: "附近可见与位置模糊", en: "Nearby visibility & location blur")) { session.open("privacy-nearby") }
-            L01LinkRow(title: CheinCopy(zh: "黑名单", en: "Blocked")) { session.open("blocked-users") }
-            L01LinkRow(title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open("report-list") }
+            L01LinkRow(title: CheinCopy(zh: "附近可见与位置模糊", en: "Nearby visibility & location blur")) { session.open(CheinLink.to("privacy-nearby")) }
+            L01LinkRow(title: CheinCopy(zh: "黑名单", en: "Blocked")) { session.open(CheinLink.to("blocked-users")) }
+            L01LinkRow(title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open(CheinLink.to("report-list")) }
         }
     }
 }
@@ -1230,7 +1238,7 @@ struct PrivacyNearbyPage: View {
                 session.hideRoam.toggle()
                 session.toast(session.hideRoam ? CheinCopy(zh: "已开启", en: "On") : CheinCopy(zh: "已关闭", en: "Off"))
             }
-            L01LinkRow(title: CheinCopy(zh: "分享实时路线给朋友", en: "Share your live route with a friend"), subtitle: CheinCopy(zh: "只给你选的人看，和「附近」无关", en: "Only the person you choose sees it — separate from Nearby")) { session.open("safety-share") }
+            L01LinkRow(title: CheinCopy(zh: "分享实时路线给朋友", en: "Share your live route with a friend"), subtitle: CheinCopy(zh: "只给你选的人看，和「附近」无关", en: "Only the person you choose sees it — separate from Nearby")) { session.open(CheinLink.to("safety-share")) }
             }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
             L01SectionHead(title: CheinCopy(zh: "举报与拉黑", en: "Report & block"))
@@ -1259,8 +1267,8 @@ struct PrivacyNearbyPage: View {
                 )
             }
             .padding(.horizontal, CheinSpace.side)
-            L01LinkRow(title: CheinCopy(zh: "黑名单", en: "Blocked")) { session.open("blocked-users") }
-            L01LinkRow(title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open("report-list") }
+            L01LinkRow(title: CheinCopy(zh: "黑名单", en: "Blocked")) { session.open(CheinLink.to("blocked-users")) }
+            L01LinkRow(title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open(CheinLink.to("report-list")) }
             }
         }
     }

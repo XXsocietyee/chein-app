@@ -13,7 +13,7 @@ struct OnbHeroPage: View {
             VStack {
                 HStack {
                     Spacer()
-                    Button { session.open("login") } label: {
+                    Button { session.open(CheinLink.to("login")) } label: {
                         Text(CheinCopy(zh: "已有账号", en: "Sign in").text(lang))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -51,7 +51,7 @@ struct OnbHeroPage: View {
                 L01Text(CheinCopy(zh: "出门走走，雾就散了。走到哪里，就在哪里盖下一枚印。", en: "Go for a walk and the fog lifts. Wherever you go, you leave a stamp."))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
-                L01Button(title: CheinCopy(zh: "开始", en: "Start")) { session.open("onb-location") }
+                L01Button(title: CheinCopy(zh: "开始", en: "Start")) { session.open(CheinLink.to("onb-location")) }
                 L01Text(CheinCopy(zh: "不用注册，30 秒盖下第一枚印", en: "No sign-up. Your first stamp in 30 seconds."))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -94,7 +94,7 @@ struct OnbLocationPage: View {
             )
             preview(CheinCopy(zh: "定位已开启", en: "Location on"), mode: "walk", ok: true)
             allowedStatus
-            L01Button(title: CheinCopy(zh: "盖第一枚印", en: "Stamp your first seal")) { session.open("onb-stamp") }
+            L01Button(title: CheinCopy(zh: "盖第一枚印", en: "Stamp your first seal")) { session.open(CheinLink.to("onb-stamp")) }
                 .padding(.horizontal, CheinSpace.side)
         case "loc-reduced":
             heading(
@@ -116,7 +116,7 @@ struct OnbLocationPage: View {
             .padding(.horizontal, CheinSpace.side)
             L01Button(title: CheinCopy(zh: "先用大致位置继续", en: "Continue with approximate location"), kind: .secondary) {
                 session.setState("onb-stamp", "stamp-approx")
-                session.open("onb-stamp")
+                session.open(CheinLink.to("onb-stamp"))
             }
             .padding(.horizontal, CheinSpace.side)
         case "loc-denied":
@@ -134,7 +134,7 @@ struct OnbLocationPage: View {
             ])
             L01Button(title: CheinCopy(zh: "选择所在区域", en: "Choose your district")) {
                 session.setState("onb-stamp", "stamp-manual")
-                session.open("onb-stamp")
+                session.open(CheinLink.to("onb-stamp"))
             }
             .padding(.horizontal, CheinSpace.side)
             L01Button(title: CheinCopy(zh: "去设置开启", en: "Turn On in Settings"), kind: .secondary) {
@@ -654,11 +654,11 @@ struct OnbStampPage: View {
                 .padding(.horizontal, CheinSpace.side)
                 L01Button(title: CheinCopy(zh: "去漫游", en: "Go Roam")) {
                     session.roamTab = 1
-                    session.open("roam")
+                    session.open(CheinLink.to("roam"))
                 }
                 .padding(.horizontal, CheinSpace.side)
                 L01Button(title: CheinCopy(zh: "保存到账号", en: "Save to account"), kind: .secondary) {
-                    session.open("onb-account")
+                    session.open(CheinLink.to("onb-account"))
                 }
                 .padding(.horizontal, CheinSpace.side)
                 L01Text(CheinCopy(zh: "印章先存在这台手机上。稍后注册也可以，换手机不会丢。", en: "Your stamps are saved on this phone for now. Sign up later and they'll follow you to a new phone."))
@@ -834,7 +834,7 @@ struct AccountSheet: View {
             }
             L01Button(title: CheinCopy(zh: "手机号登录", en: "Sign in with phone number"), kind: .secondary) {
                 session.sheet = nil
-                session.open("login")
+                session.open(CheinLink.to("login"))
             }
             L01Button(title: CheinCopy(zh: "以后再说", en: "Not now"), kind: .secondary, haptic: .light) {
                 session.sheet = nil
