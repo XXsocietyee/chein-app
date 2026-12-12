@@ -1,0 +1,653 @@
+import SwiftUI
+import CheinDesign
+
+struct L17ScrollKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+struct L17Ground: View {
+    var body: some View {
+        ZStack {
+            CheinColor.ground
+            VStack {
+                Circle()
+                    .fill(CheinColor.secondaryFill)
+                    .frame(width: L17Metric.poster, height: L17Metric.poster)
+                    .blur(radius: CheinSpace.sectionTop)
+                    .offset(y: -L17Metric.cover)
+                Spacer()
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+}
+
+struct L17Text: View {
+    let copy: CheinCopy
+    var style: CheinTextStyle = .body
+    var weight: Font.Weight?
+    var color: Color = CheinColor.textPrimary
+    var alignment: TextAlignment = .leading
+
+    init(
+        _ copy: CheinCopy,
+        style: CheinTextStyle = .body,
+        weight: Font.Weight? = nil,
+        color: Color = CheinColor.textPrimary,
+        alignment: TextAlignment = .leading
+    ) {
+        self.copy = copy
+        self.style = style
+        self.weight = weight
+        self.color = color
+        self.alignment = alignment
+    }
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Text(copy.text(lang))
+            .font(.chein(style, weight: weight))
+            .foregroundStyle(color)
+            .multilineTextAlignment(alignment)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct L17Icon: View {
+    let name: String
+    var style: CheinTextStyle = .body
+    var color: Color = CheinColor.textPrimary
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.chein(style, weight: .semibold))
+            .foregroundStyle(color)
+            .accessibilityHidden(true)
+    }
+}
+
+struct L17IconButton: View {
+    let name: String
+    let label: CheinCopy
+    var haptic: CheinHaptic = .light
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button(action: {
+            taps += 1
+            action()
+        }) {
+            L17Icon(name: name)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label.text(lang)))
+        .cheinHaptic(haptic, trigger: taps)
+    }
+}
+
+struct L17ShareButton: View {
+    let title: CheinCopy
+    var label: CheinCopy = L17Copy("分享", "Share")
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        ShareLink(item: shareItem) {
+            L17Icon(name: "square.and.arrow.up")
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label.text(lang)))
+    }
+
+    private var shareItem: String {
+        let brand = lang == .en ? "Chein" : "城瘾"
+        return "\(brand) · \(title.text(lang))"
+    }
+}
+
+struct L17Commit: View {
+    let title: CheinCopy
+    let isComplete: Bool
+    let missing: CheinCopy
+    var kind: CheinButton.Kind = .primary
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button(action: {
+            taps += 1
+            action()
+        }) {
+            Text(title.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(isComplete && kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(fill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)
+    }
+
+    private var fill: Color {
+        if !isComplete { return CheinColor.secondaryFill }
+        return kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill
+    }
+}
+
+struct L17TextLink: View {
+    let title: CheinCopy
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: L17Metric.tight) {
+                L17Text(title, style: .subhead, weight: .semibold)
+                L17Icon(name: "chevron.right", style: .footnote, color: CheinColor.textSecondary)
+            }
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct L17SectionTitle: View {
+    let title: CheinCopy
+    var trailing: CheinCopy?
+    var action: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            L17Text(title, style: .title3, weight: .bold)
+            Spacer(minLength: L17Metric.tight)
+            if let trailing, let action {
+                L17TextLink(title: trailing, action: action)
+            }
+        }
+        .padding(.top, L17Metric.section)
+    }
+}
+
+struct L17Card<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content()
+            .padding(L17Metric.inset)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+}
+
+struct L17Mark: View {
+    let symbol: String
+
+    var body: some View {
+        ZStack {
+            CheinColor.secondaryFill
+            L17Icon(name: symbol, style: .title3, color: CheinColor.textPrimary)
+        }
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
+        .accessibilityHidden(true)
+    }
+}
+
+struct L17EmptyState: View {
+    let symbol: String
+    let title: CheinCopy
+    var detail: CheinCopy?
+    var actionTitle: CheinCopy?
+    var primary: Bool = true
+    var action: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: L17Metric.stack) {
+            L17Icon(name: symbol, style: .title2, color: CheinColor.textSecondary)
+            L17Text(title, style: .body, weight: .semibold, alignment: .center)
+            if let detail {
+                L17Text(detail, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+            }
+            if let actionTitle, let action {
+                if primary {
+                    CheinButton(actionTitle.text(resolvedLang), action: action)
+                } else {
+                    CheinButton(actionTitle.text(resolvedLang), kind: .secondary, action: action)
+                }
+            }
+        }
+        .padding(L17Metric.block)
+        .frame(maxWidth: .infinity)
+    }
+
+    @Environment(\.cheinLang) private var resolvedLang
+}
+
+struct L17ErrorState: View {
+    let title: CheinCopy
+    var detail: CheinCopy?
+    var retry: CheinCopy = L17Copy("重新加载", "Try again")
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(spacing: L17Metric.stack) {
+            L17Icon(name: "exclamationmark.triangle", style: .title2, color: CheinColor.warning)
+            L17Text(title, style: .body, weight: .semibold, alignment: .center)
+            if let detail {
+                L17Text(detail, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+            }
+            CheinButton(retry.text(lang), kind: .secondary, action: action)
+        }
+        .padding(L17Metric.block)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct L17SignedOut: View {
+    let title: CheinCopy
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(spacing: L17Metric.stack) {
+            L17Icon(name: "person.crop.circle", style: .title1, color: CheinColor.textSecondary)
+            L17Text(title, style: .body, weight: .semibold, alignment: .center)
+            CheinButton(L17Copy("登录", "Log in").text(lang), action: action)
+        }
+        .padding(L17Metric.block)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct L17Skeleton: View {
+    var rows: Int = 3
+
+    var body: some View {
+        VStack(spacing: L17Metric.stack) {
+            ForEach(0..<rows, id: \.self) { _ in
+                HStack(spacing: L17Metric.stack) {
+                    CheinColor.secondaryFill
+                        .frame(width: L17Metric.cover, height: L17Metric.cover)
+                        .clipShape(CheinRadius.continuous(CheinRadius.s))
+                    VStack(alignment: .leading, spacing: L17Metric.tight) {
+                        CheinColor.secondaryFill.frame(height: L17Metric.stack)
+                        CheinColor.secondaryFill.frame(width: L17Metric.hero, height: L17Metric.stack)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(L17Metric.inset)
+        .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
+    }
+
+    @Environment(\.cheinLang) private var lang
+}
+
+struct L17Banner: View {
+    let symbol: String
+    let text: CheinCopy
+    var tone: Color = CheinColor.textSecondary
+    var actionTitle: CheinCopy?
+    var action: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: L17Metric.stack) {
+            L17Icon(name: symbol, style: .subhead, color: tone)
+            L17Text(text, style: .footnote, color: CheinColor.textPrimary)
+            Spacer(minLength: L17Metric.tight)
+            if let actionTitle, let action {
+                Button(action: action) {
+                    L17Text(actionTitle, style: .footnote, weight: .semibold)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(L17Metric.stack)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+    }
+}
+
+struct L17Tabs: View {
+    let titles: [CheinCopy]
+    @Binding var selection: Int
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        HStack(spacing: L17Metric.inset) {
+            ForEach(titles.indices, id: \.self) { index in
+                Button(action: {
+                    selection = index
+                    taps += 1
+                }) {
+                    VStack(spacing: L17Metric.tight) {
+                        L17Text(
+                            titles[index],
+                            style: .subhead,
+                            weight: .semibold,
+                            color: selection == index ? CheinColor.textPrimary : CheinColor.textSecondary
+                        )
+                        .frame(minHeight: CheinHit.minimum)
+                        Capsule()
+                            .fill(selection == index ? CheinColor.textPrimary : CheinColor.ground)
+                            .frame(height: L17Metric.tight)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L17Screen<Content: View, Trailing: View>: View {
+    let title: CheinCopy
+    var showsBack: Bool = true
+    private let trailing: Trailing
+    private let content: Content
+
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var collapsed = false
+
+    init(title: CheinCopy, showsBack: Bool = true, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.showsBack = showsBack
+        self.trailing = trailing()
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            bar
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !collapsed {
+                        L17Text(title, style: .largeTitle, weight: .bold)
+                            .padding(.horizontal, L17Metric.inset)
+                            .padding(.bottom, L17Metric.block)
+                    }
+                    content
+                }
+                .background(alignment: .top) {
+                    GeometryReader { geo in
+                        Color.clear.preference(
+                            key: L17ScrollKey.self,
+                            value: geo.frame(in: .named("l17scroll")).minY
+                        )
+                    }
+                }
+            }
+            .coordinateSpace(name: "l17scroll")
+            .onPreferenceChange(L17ScrollKey.self) { value in
+                let next = value < -L17Metric.block
+                if next != collapsed {
+                    if reduceMotion {
+                        collapsed = next
+                    } else {
+                        withAnimation(CheinMotion.push) { collapsed = next }
+                    }
+                }
+            }
+        }
+    }
+
+    private var bar: some View {
+        HStack(spacing: L17Metric.tight) {
+            if showsBack {
+                CheinBackButton {}
+            }
+            if collapsed {
+                L17Text(title, style: .body, weight: .semibold, alignment: .center)
+                    .frame(maxWidth: .infinity)
+            } else {
+                Spacer()
+            }
+            trailing
+        }
+        .padding(.horizontal, L17Metric.tight)
+        .frame(minHeight: CheinHit.minimum)
+    }
+}
+
+extension L17Screen where Trailing == EmptyView {
+    init(title: CheinCopy, showsBack: Bool = true, @ViewBuilder content: () -> Content) {
+        self.init(title: title, showsBack: showsBack, trailing: { EmptyView() }, content: content)
+    }
+}
+
+struct L17Host<Content: View>: View {
+    @Binding var session: L17Session
+    @ViewBuilder var content: () -> Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            L17Ground()
+            content()
+            if session.presented == nil, let dialog = session.dialog {
+                L17DialogLayer(dialog: dialog, session: $session)
+            }
+            if session.presented == nil, let notice = session.notice {
+                L17Toast(copy: notice)
+                    .padding(L17Metric.inset)
+                    .transition(reduceMotion ? .identity : .move(edge: .bottom))
+            }
+        }
+        .animation(reduceMotion ? nil : CheinMotion.sheet, value: session.noticeTick)
+        .sheet(item: $session.presented) { item in
+            L17SheetWrap(full: item.isFull) {
+                L17SheetRouter(item: item, session: $session)
+            }
+        }
+    }
+}
+
+struct L17SheetWrap<Content: View>: View {
+    var full: Bool
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content()
+            .modifier(L17Detent(full: full))
+            .background(CheinColor.ground)
+    }
+}
+
+struct L17Detent: ViewModifier {
+    var full: Bool
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if full {
+            content
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        } else {
+            content
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+struct L17Toast: View {
+    let copy: CheinCopy
+
+    var body: some View {
+        L17Text(copy, style: .subhead, weight: .semibold, alignment: .center)
+            .padding(L17Metric.inset)
+            .frame(maxWidth: .infinity)
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
+            .accessibilityAddTraits(.isStaticText)
+    }
+}
+
+struct L17DialogLayer: View {
+    let dialog: L17Dialog
+    @Binding var session: L17Session
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        ZStack {
+            CheinColor.secondaryFill
+                .ignoresSafeArea()
+                .onTapGesture {
+                    if dialog.cancelTitle != nil { session.dialog = nil }
+                }
+            VStack(alignment: .leading, spacing: L17Metric.stack) {
+                L17Text(dialog.title, style: .title3, weight: .bold)
+                L17Text(dialog.message, style: .subhead, color: CheinColor.textSecondary)
+                if dialog.destructive {
+                    Button(action: confirm) {
+                        Text(dialog.confirmTitle.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                            .background(CheinColor.destructive, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    CheinButton(dialog.confirmTitle.text(lang), action: confirm)
+                }
+                if let cancel = dialog.cancelTitle {
+                    CheinButton(cancel.text(lang), kind: .secondary) {
+                        session.dialog = nil
+                    }
+                }
+            }
+            .padding(L17Metric.block)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(L17Metric.inset)
+        }
+        .cheinHaptic(dialog.destructive ? .warning : .medium, trigger: taps)
+    }
+
+    private func confirm() {
+        taps += 1
+        session.confirmDialog()
+    }
+}
+
+struct L17MenuSheet: View {
+    let menu: L17Menu
+    @Binding var session: L17Session
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: L17Metric.tight) {
+            HStack {
+                if let title = menu.title {
+                    L17Text(title, style: .title3, weight: .bold)
+                }
+                Spacer()
+                CheinGlassClose { session.presented = nil }
+            }
+            .padding(.horizontal, L17Metric.inset)
+            ForEach(menu.items) { item in
+                Button(action: { session.pickMenu(item.id) }) {
+                    L17Text(
+                        item.title,
+                        style: .body,
+                        weight: .semibold,
+                        color: item.destructive ? CheinColor.destructive : CheinColor.textPrimary
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(minHeight: CheinSpace.rowHeight)
+                    .padding(.horizontal, L17Metric.inset)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, L17Metric.inset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct L17ShareSheet: View {
+    let text: String
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: L17Metric.inset) {
+            HStack {
+                L17Text(L17Copy("分享", "Share"), style: .title3, weight: .bold)
+                Spacer()
+            }
+            ShareLink(item: text) {
+                Text(L17Copy("打开分享面板", "Open the share sheet").text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.primaryFill, in: Capsule())
+            }
+            L17Text(L17Copy(text, text), style: .footnote, color: CheinColor.textSecondary)
+        }
+        .padding(L17Metric.inset)
+    }
+}
+
+struct L17SheetHeader: View {
+    let title: CheinCopy
+    var isComplete: Bool?
+    var missing: CheinCopy?
+    var onConfirm: (() -> Void)?
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center) {
+            CheinGlassClose(action: onClose)
+            Spacer()
+            L17Text(title, style: .body, weight: .bold, alignment: .center)
+            Spacer()
+            if let isComplete, let missing, let onConfirm {
+                CheinFormConfirm(isComplete: isComplete, missing: missing.text(lang), action: onConfirm)
+            } else {
+                Spacer().frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            }
+        }
+        .padding(.horizontal, L17Metric.tight)
+    }
+
+    @Environment(\.cheinLang) private var lang
+}
+
+struct L17PlainBack: View {
+    let title: CheinCopy
+    var body: some View {
+        HStack {
+            CheinBackButton {}
+            Spacer()
+            L17Text(title, style: .body, weight: .semibold)
+            Spacer()
+            Spacer().frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        }
+        .padding(.horizontal, L17Metric.tight)
+    }
+}
