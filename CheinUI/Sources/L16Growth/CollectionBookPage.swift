@@ -67,6 +67,7 @@ struct CollectionBookPage: View {
                 EmptyView()
             }
         }
+        .l16EdgeBack()
     }
 
     private func deckView(_ item: CollectionDeck) -> some View {

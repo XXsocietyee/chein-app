@@ -31,6 +31,7 @@ struct ComplaintPage: View {
     @State private var reason = ""
     @State private var contact = ""
     @State private var sheet: ComplaintSheet?
+    @State private var sheetClose = 0
     @State private var didFinish = false
     @State private var history: [ComplaintItem] = [
         ComplaintItem(
@@ -121,35 +122,42 @@ struct ComplaintPage: View {
                 EmptyView()
             }
         }
-        .sheet(item: $sheet) { item in
-            switch item {
-            case .topic:
-                picker(CheinCopy(zh: "选择投诉活动", en: "Choose the event to complain about"), options: topics, selected: topic) { topic = $0; sheet = nil }
-            case .type:
-                picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheet = nil }
-            case .history(let item):
-                VStack(spacing: CheinSpace.side) {
-                    Text(item.topic.text(lang))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, CheinRadius.s)
-                    CheinButton(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang), kind: .secondary) {
-                        sheet = nil
-                        bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
+        .l16EdgeBack(enabled: sheet == nil)
+        .overlay {
+            if let item = sheet {
+                switch item {
+                case .topic:
+                    L16MotionSheet(dismissSignal: sheetClose, onDismiss: { sheet = nil }) {
+                        picker(CheinCopy(zh: "选择投诉活动", en: "Choose the event to complain about"), options: topics, selected: topic) { topic = $0; sheetClose += 1 }
                     }
-                    CheinButton(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang), kind: .secondary) {
-                        sheet = nil
-                        phase = "normal"
+                case .type:
+                    L16MotionSheet(dismissSignal: sheetClose, onDismiss: { sheet = nil }) {
+                        picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheetClose += 1 }
                     }
-                    CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { sheet = nil }
+                case .history(let row):
+                    L16MotionSheet(menu: true, dismissSignal: sheetClose, onDismiss: { sheet = nil }) {
+                        VStack(spacing: CheinSpace.side) {
+                            Text(row.topic.text(lang))
+                                .font(.chein(.title3, weight: .bold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                                .contentShape(Rectangle())
+                                .l16HeaderDrag()
+                            CheinButton(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang), kind: .secondary) {
+                                bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
+                                sheetClose += 1
+                            }
+                            CheinButton(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang), kind: .secondary) {
+                                phase = "normal"
+                                sheetClose += 1
+                            }
+                            CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { sheetClose += 1 }
+                        }
+                        .padding(CheinSpace.side)
+                    }
                 }
-                .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(CheinColor.surface.ignoresSafeArea())
-                .l16SheetChrome()
             }
         }
         .task(id: phase) {
@@ -302,6 +310,7 @@ struct ComplaintPage: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L16Press())
+                    .l16Settle()
                 }
             }
         }
@@ -335,6 +344,5 @@ struct ComplaintPage: View {
                 .buttonStyle(L16Press())
             }
         }
-        .l16SheetChrome()
     }
 }

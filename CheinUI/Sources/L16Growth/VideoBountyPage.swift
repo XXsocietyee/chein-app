@@ -24,6 +24,17 @@ private struct BountyCheck {
     var isError: Bool
 }
 
+private enum BountyAsk: Identifiable {
+    case appeal(String)
+    case cancel(String)
+    var id: String {
+        switch self {
+        case .appeal(let sub): "appeal-\(sub)"
+        case .cancel(let sub): "cancel-\(sub)"
+        }
+    }
+}
+
 struct VideoBountyPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
@@ -34,6 +45,8 @@ struct VideoBountyPage: View {
     @State private var group = ""
     @State private var tab = 0
     @State private var rules = false
+    @State private var rulesClose = 0
+    @State private var ask: BountyAsk?
     @State private var didFinish = false
     @State private var subs: [BountySub] = [
         BountySub(id: "v1", platform: "TikTok", status: CheinCopy(zh: "已通过", en: "Approved"), url: "https://www.tiktok.com/@cy/video/7312", win: CheinCopy(zh: "统计窗口 2026.12.01 – 2026.12.31", en: "Stats window 2026.12.01 – 2026.12.31"), note: nil, canAppeal: false, canCancel: false),
@@ -79,15 +92,24 @@ struct VideoBountyPage: View {
                 EmptyView()
             }
         }
-        .sheet(isPresented: $rules) {
-            L16HeadedSheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules")) {
-                Text(CheinCopy(zh: "拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。", en: "Shoot a short video of the theme route and post it publicly, then submit the video page link. After approval, rewards are calculated from valid views in the stats window. If the same original video is posted on several platforms, enter the same group.").text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang)) { rules = false }
+        .l16EdgeBack(enabled: !rules && ask == nil)
+        .overlay {
+            ZStack {
+                if rules {
+                    L16MotionSheet(dismissSignal: rulesClose, onDismiss: { rules = false }) {
+                        L16HeadedSheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules")) {
+                            Text(CheinCopy(zh: "拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。", en: "Shoot a short video of the theme route and post it publicly, then submit the video page link. After approval, rewards are calculated from valid views in the stats window. If the same original video is posted on several platforms, enter the same group.").text(lang))
+                                .font(.chein(.body))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang)) { rulesClose += 1 }
+                        }
+                    }
+                }
+                if let ask {
+                    bountyDialog(ask)
+                }
             }
-            .l16SheetChrome()
         }
         .task(id: phase) {
             guard phase == "submitting", !didFinish else { return }
@@ -226,41 +248,54 @@ struct VideoBountyPage: View {
                 VStack(alignment: .trailing, spacing: CheinRadius.s) {
                     if sub.canAppeal {
                         compactButton(CheinCopy(zh: "申诉", en: "Appeal"), danger: false) {
-                            bus.ask(L16DialogSpec(
-                                title: CheinCopy(zh: "申诉审核结果？", en: "Appeal review result?"),
-                                message: CheinCopy(zh: "平台会重新审核这条投稿，结果以站内消息通知", en: "The platform will re-review this submission and notify you of the result by in-app message"),
-                                confirm: CheinCopy(zh: "提交申诉", en: "Submit appeal"),
-                                onConfirm: {
-                                    if let i = subs.firstIndex(where: { $0.id == sub.id }) {
-                                        subs[i].status = CheinCopy(zh: "申诉中", en: "Appeal in progress")
-                                        subs[i].canAppeal = false
-                                    }
-                                    bus.say(CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), lang: lang)
-                                }
-                            ))
+                            ask = .appeal(sub.id)
                         }
                     }
                     if sub.canCancel {
                         compactButton(CheinCopy(zh: "取消投稿", en: "Withdraw submission"), danger: true) {
-                            bus.ask(L16DialogSpec(
-                                title: CheinCopy(zh: "取消这条投稿？", en: "Withdraw this submission?"),
-                                message: CheinCopy(zh: "取消后不再统计播放，也不能恢复", en: "Plays will no longer be counted after canceling, and it can't be restored"),
-                                confirm: CheinCopy(zh: "取消投稿", en: "Withdraw submission"),
-                                destructive: true,
-                                onConfirm: {
-                                    if let i = subs.firstIndex(where: { $0.id == sub.id }) {
-                                        subs[i].status = CheinCopy(zh: "已取消", en: "Canceled")
-                                        subs[i].canCancel = false
-                                    }
-                                    bus.say(CheinCopy(zh: "已取消投稿", en: "Submission canceled"), lang: lang)
-                                }
-                            ))
+                            ask = .cancel(sub.id)
                         }
                     }
                 }
             }
         }
         .padding(CheinSpace.side)
+        .l16Settle()
+    }
+
+    @ViewBuilder
+    private func bountyDialog(_ ask: BountyAsk) -> some View {
+        switch ask {
+        case .appeal(let id):
+            L16MotionDialog(
+                title: CheinCopy(zh: "申诉审核结果？", en: "Appeal review result?"),
+                message: CheinCopy(zh: "平台会重新审核这条投稿，结果以站内消息通知", en: "The platform will re-review this submission and notify you of the result by in-app message"),
+                confirm: CheinCopy(zh: "提交申诉", en: "Submit appeal"),
+                onConfirm: {
+                    if let i = subs.firstIndex(where: { $0.id == id }) {
+                        subs[i].status = CheinCopy(zh: "申诉中", en: "Appeal in progress")
+                        subs[i].canAppeal = false
+                    }
+                    bus.say(CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), lang: lang)
+                },
+                onDismiss: { self.ask = nil }
+            )
+        case .cancel(let id):
+            L16MotionDialog(
+                title: CheinCopy(zh: "取消这条投稿？", en: "Withdraw this submission?"),
+                message: CheinCopy(zh: "取消后不再统计播放，也不能恢复", en: "Plays will no longer be counted after canceling, and it can't be restored"),
+                confirm: CheinCopy(zh: "取消投稿", en: "Withdraw submission"),
+                destructive: true,
+                onConfirm: {
+                    if let i = subs.firstIndex(where: { $0.id == id }) {
+                        subs[i].status = CheinCopy(zh: "已取消", en: "Canceled")
+                        subs[i].canCancel = false
+                    }
+                    bus.say(CheinCopy(zh: "已取消投稿", en: "Submission canceled"), lang: lang)
+                },
+                onDismiss: { self.ask = nil }
+            )
+        }
     }
 
     private func compactButton(_ title: CheinCopy, danger: Bool, action: @escaping () -> Void) -> some View {
@@ -320,6 +355,7 @@ struct VideoBountyPage: View {
             .padding(.horizontal, CheinSpace.side)
             .contentShape(Rectangle())
         }
+        .l16Settle()
     }
 
     private func evaluate(_ raw: String) -> BountyCheck {

@@ -23,7 +23,7 @@ struct L16HitButton<Label: View>: View {
     }
 }
 
-/// Sheet title matches prototype `h4`: centered, no close button. Drag dismisses.
+/// Sheet title matches prototype `h4`: centered, no close button. The grabber and this title drag the sheet.
 struct L16HeadedSheet<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     let title: CheinCopy
@@ -36,7 +36,9 @@ struct L16HeadedSheet<Content: View>: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+                .l16HeaderDrag()
                 .padding(.top, CheinRadius.s)
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -48,7 +50,398 @@ struct L16HeadedSheet<Content: View>: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground.ignoresSafeArea())
+    }
+}
+
+@MainActor
+final class L16SheetMotion: ObservableObject {
+    @Published var offset: CGFloat = 0
+    @Published var dragging = false
+    @Published var releaseID = 0
+    var releaseValue: CGFloat = 0
+    var travel: CGFloat = 1
+    var screen: CGFloat = 1
+    private var origin: CGFloat = 0
+
+    func follow(_ value: DragGesture.Value) {
+        if !dragging {
+            dragging = true
+            origin = offset
+        }
+        offset = origin + value.translation.height
+    }
+
+    func release(_ value: DragGesture.Value) {
+        guard dragging else { return }
+        dragging = false
+        releaseValue = origin + value.predictedEndTranslation.height
+        releaseID += 1
+    }
+}
+
+private struct L16SheetMotionKey: EnvironmentKey {
+    static let defaultValue: L16SheetMotion? = nil
+}
+
+extension EnvironmentValues {
+    var l16SheetMotion: L16SheetMotion? {
+        get { self[L16SheetMotionKey.self] }
+        set { self[L16SheetMotionKey.self] = newValue }
+    }
+}
+
+private struct L16HeaderDrag: ViewModifier {
+    @Environment(\.l16SheetMotion) private var motion
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let motion {
+            content.gesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { motion.follow($0) }
+                    .onEnded { motion.release($0) }
+            )
+        } else {
+            content
+        }
+    }
+}
+
+private struct L16WidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 1
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// A row or tile settles in the way `member-in` does.
+private struct L16Settle: ViewModifier {
+    @State private var on = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(on ? 1 : 0)
+            .offset(y: on ? 0 : CheinRadius.xs)
+            .scaleEffect(on ? 1 : 0.98)
+            .animation(CheinMotion.push, value: on)
+            .onAppear { on = true }
+    }
+}
+
+/// Edge swipe follows the finger, then finishes or cancels with the swipe-back springs.
+private struct L16EdgeBack: ViewModifier {
+    @EnvironmentObject private var bus: L16Bus
+    var enabled: Bool
+    @State private var drag: CGFloat = 0
+    @State private var tracking = false
+    @State private var width: CGFloat = 1
+    @State private var finishPulse = 0
+    @State private var cancelPulse = 0
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: drag)
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: L16WidthKey.self, value: max(proxy.size.width, 1))
+                }
+            }
+            .onPreferenceChange(L16WidthKey.self) { width = max($0, 1) }
+            .simultaneousGesture(edge)
+            .cheinHaptic(.light, trigger: finishPulse)
+            .cheinHaptic(.selection, trigger: cancelPulse)
+    }
+
+    private var edge: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+            .onChanged { value in
+                guard enabled else { return }
+                if !tracking {
+                    guard value.startLocation.x < CheinSpace.titleToContent else { return }
+                    guard value.translation.width > CheinRadius.xs else { return }
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    tracking = true
+                }
+                let raw = value.translation.width
+                drag = raw < 0 ? raw / 3 : raw
+            }
+            .onEnded { value in
+                guard tracking else { return }
+                tracking = false
+                let projected = value.predictedEndTranslation.width
+                if projected > width * 0.5 {
+                    finishPulse += 1
+                    withAnimation(CheinMotion.swipeBackFinish) { drag = width }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 320_000_000)
+                        drag = 0
+                        bus.pop()
+                    }
+                } else {
+                    cancelPulse += 1
+                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                }
+            }
+    }
+}
+
+extension View {
+    func l16Settle() -> some View { modifier(L16Settle()) }
+    func l16EdgeBack(enabled: Bool = true) -> some View { modifier(L16EdgeBack(enabled: enabled)) }
+    func l16HeaderDrag() -> some View { modifier(L16HeaderDrag()) }
+}
+
+/// Bottom sheet. Present and dismiss with `CheinMotion.sheet` (a menu uses `CheinMotion.pop`).
+/// The grabber and header follow the finger. Past about half the sheet height it dismisses; otherwise it snaps back.
+/// The scrim fades with the drag. A sheet under another scales to 0.92. Glass fades in with `CheinMotion.glass`.
+struct L16MotionSheet<Content: View>: View {
+    var full: Bool = false
+    var recessed: Bool = false
+    var menu: Bool = false
+    var dismissSignal: Int = 0
+    var onDismiss: () -> Void
+    @ViewBuilder var content: () -> Content
+
+    @StateObject private var motion = L16SheetMotion()
+    @State private var presented = false
+    @State private var popped = false
+    @State private var glassOn = false
+    @State private var closed = false
+    @State private var dismissPulse = 0
+
+    private var curve: Animation { menu ? CheinMotion.pop : CheinMotion.sheet }
+
+    var body: some View {
+        GeometryReader { geo in
+            let screen = max(geo.size.height, 1)
+            let y = presented ? rubber(motion.offset) : screen
+            let limit = motion.travel > 1 ? motion.travel : screen * 0.5
+            let scrim = presented ? max(0, 1 - max(0, y) / max(limit, 1)) : 0
+            ZStack(alignment: .bottom) {
+                if !recessed {
+                    Color.black.opacity((menu ? 0.72 : 0.45) * scrim)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { dismiss() }
+                }
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    card(height: full ? max(screen - CheinSpace.sectionTop - CheinSpace.side, 1) : screen * 0.62)
+                        .padding(.horizontal, full ? 0 : CheinRadius.xs)
+                        .padding(.bottom, full ? 0 : CheinRadius.xs)
+                        .scaleEffect(recessed ? 0.92 : (menu && !popped ? 0.6 : 1), anchor: .bottom)
+                        .opacity(menu && !popped ? 0 : 1)
+                        .brightness(recessed ? -0.2 : 0)
+                        .offset(y: y + (recessed ? CheinRadius.xs : 0))
+                        .allowsHitTesting(!recessed)
+                }
+            }
+            .animation(motion.dragging ? nil : curve, value: presented)
+            .animation(motion.dragging ? nil : curve, value: motion.offset)
+            .animation(motion.dragging ? nil : curve, value: popped)
+            .animation(CheinMotion.sheet, value: recessed)
+            .onAppear {
+                motion.screen = screen
+                withAnimation(curve) {
+                    presented = true
+                    popped = true
+                }
+                withAnimation(CheinMotion.glass) { glassOn = true }
+            }
+            .onChange(of: geo.size.height) { _, height in
+                motion.screen = max(height, 1)
+            }
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .cheinHaptic(.light, trigger: dismissPulse)
+        .onChange(of: motion.releaseID) { _, _ in
+            let projected = motion.releaseValue
+            let travel = motion.travel > 1 ? motion.travel : motion.screen * 0.5
+            if projected > travel * 0.45 {
+                dismiss()
+            } else {
+                withAnimation(curve) { motion.offset = 0 }
+            }
+        }
+        .onChange(of: dismissSignal) { _, signal in
+            guard signal > 0 else { return }
+            dismiss()
+        }
+    }
+
+    private func card(height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Capsule()
+                .fill(CheinColor.textPrimary.opacity(0.3))
+                .frame(width: CheinSpace.hit, height: CheinRadius.xs / 2)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+                .l16HeaderDrag()
+            content()
+        }
+        .frame(maxWidth: .infinity, maxHeight: height, alignment: .top)
+        .frame(height: menu ? nil : height, alignment: .top)
+        .background {
+            ZStack {
+                CheinColor.surface.opacity(0.66)
+                Rectangle().fill(.ultraThinMaterial).opacity(glassOn ? 1 : 0)
+            }
+            .ignoresSafeArea(edges: .bottom)
+        }
+        .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { motion.travel = proxy.size.height }
+                    .onChange(of: proxy.size.height) { _, height in motion.travel = height }
+            }
+        }
+        .environment(\.l16SheetMotion, motion)
+    }
+
+    private func rubber(_ raw: CGFloat) -> CGFloat {
+        guard raw < 0 else { return raw }
+        return -CGFloat(pow(Double(-raw), 0.7))
+    }
+
+    private func dismiss() {
+        guard !closed else { return }
+        closed = true
+        dismissPulse += 1
+        withAnimation(curve) {
+            presented = false
+            popped = false
+            motion.offset = 0
+        }
+        let wait: UInt64 = menu ? 360_000_000 : 330_000_000
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: wait)
+            onDismiss()
+        }
+    }
+}
+
+/// Centered dialog. Opens and closes with `CheinMotion.pop`.
+struct L16MotionDialog: View {
+    @Environment(\.cheinLang) private var lang
+    let title: CheinCopy
+    let message: CheinCopy
+    let confirm: CheinCopy
+    var destructive = false
+    var onConfirm: () -> Void
+    var onDismiss: () -> Void
+    @State private var on = false
+    @State private var closed = false
+    @State private var taps = 0
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(on ? 0.72 : 0)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { close() }
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                if destructive {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.chein(.title2))
+                        .foregroundStyle(CheinColor.warning)
+                        .frame(maxWidth: .infinity)
+                }
+                Text(title.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                Text(message.text(lang))
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                if destructive {
+                    Button {
+                        taps += 1
+                        onConfirm()
+                        close()
+                    } label: {
+                        Text(confirm.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                            .background(CheinColor.destructive, in: Capsule())
+                    }
+                    .buttonStyle(L16Press())
+                    .cheinHaptic(.warning, trigger: taps)
+                } else {
+                    CheinButton(confirm.text(lang)) {
+                        onConfirm()
+                        close()
+                    }
+                }
+                CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { close() }
+            }
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .padding(CheinSpace.side)
+            .scaleEffect(on ? 1 : 1.08)
+            .opacity(on ? 1 : 0)
+        }
+        .animation(CheinMotion.pop, value: on)
+        .onAppear { withAnimation(CheinMotion.pop) { on = true } }
+    }
+
+    private func close() {
+        guard !closed else { return }
+        closed = true
+        withAnimation(CheinMotion.pop) { on = false }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 360_000_000)
+            onDismiss()
+        }
+    }
+}
+
+/// Share sheet rows from the prototype share surface.
+struct L16ShareCover: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var bus: L16Bus
+    var onPick: () -> Void
+
+    private let items: [(CheinCopy, String, CheinCopy)] = [
+        (CheinCopy(zh: "微信好友", en: "WeChat friends"), "bubble.left", CheinCopy(zh: "已发送给微信好友", en: "Sent to a WeChat friend")),
+        (CheinCopy(zh: "朋友圈", en: "Moments"), "sparkles", CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments")),
+        (CheinCopy(zh: "复制链接", en: "Copy link"), "link", CheinCopy(zh: "已复制链接", en: "Link copied")),
+        (CheinCopy(zh: "生成海报", en: "Create poster"), "photo", CheinCopy(zh: "海报已生成，长按可保存", en: "Poster is ready. Touch and hold to save it.")),
+        (CheinCopy(zh: "保存图片", en: "Save image"), "square.and.arrow.down", CheinCopy(zh: "已保存到相册", en: "Saved to Photos")),
+    ]
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                ForEach(items.indices, id: \.self) { i in
+                    let item = items[i]
+                    Button {
+                        onPick()
+                        bus.say(item.2, lang: lang)
+                    } label: {
+                        VStack(spacing: CheinRadius.xs) {
+                            Image(systemName: item.1)
+                                .font(.chein(.title3))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                                .background(.ultraThinMaterial, in: Circle())
+                            Text(item.0.text(lang))
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(width: CheinSpace.rowHeight + CheinSpace.titleToContent)
+                        }
+                        .frame(minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L16Press())
+                }
+            }
+        }
     }
 }
 
@@ -141,6 +534,7 @@ struct ReportPage: View {
                     EmptyView()
                 }
         }
+        .l16EdgeBack()
         .task(id: phase) {
             if phase == "loading" {
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
@@ -195,6 +589,7 @@ struct ReportPage: View {
                         .padding(.horizontal, CheinSpace.side)
                         .contentShape(Rectangle())
                     }
+                    .l16Settle()
                     .accessibilityAddTraits(reason == item.0.zh ? .isSelected : AccessibilityTraits())
                 }
             }
@@ -269,6 +664,7 @@ struct ReportPage: View {
                             }
                             .accessibilityLabel(Text(CheinCopy(zh: "删除截图", en: "Delete screenshot").text(lang)))
                         }
+                        .l16Settle()
                     }
                     L16HitButton {
                         if shots.count >= 3 {
@@ -294,6 +690,7 @@ struct ReportPage: View {
                                 .stroke(CheinColor.textPrimary.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
                         }
                     }
+                    .l16Settle()
                 }
                 Text(CheinCopy(zh: "被举报方看不到你的身份。", en: "The reported party can’t see your identity.").text(lang))
                     .font(.chein(.caption))
@@ -391,6 +788,7 @@ struct ReportListPage: View {
                 EmptyView()
             }
         }
+        .l16EdgeBack()
     }
 
     private var rows: [L16Report] {
@@ -443,6 +841,7 @@ struct ReportListPage: View {
                         .padding(.horizontal, CheinSpace.side)
                         .contentShape(Rectangle())
                     }
+                    .l16Settle()
                 }
             }
             if tab == 0 && !more {
@@ -464,7 +863,7 @@ struct ReportListPage: View {
     }
 }
 
-private enum AppealSheet: Identifiable {
+private enum AppealSheet: Identifiable, Equatable {
     case form, confirm, busy, ok
     var id: String {
         switch self {
@@ -482,7 +881,11 @@ struct ReportDetailPage: View {
     let state: String
     let reportID: String?
     @State private var phase: String
-    @State private var sheet: AppealSheet?
+    @State private var covers: [AppealSheet] = []
+    @State private var dismissSignal = 0
+    @State private var clearAll = false
+    @State private var afterClose: AppealSheet?
+    @State private var finishAppeal = false
     @State private var draft = ""
     @State private var hint = ""
 
@@ -517,64 +920,95 @@ struct ReportDetailPage: View {
                 EmptyView()
             }
         }
-        .sheet(item: $sheet) { item in
-            switch item {
-            case .form:
-                L16HeadedSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
-                    L16TextArea(placeholder: CheinCopy(zh: "说明你对处理结论的异议和相关事实", en: "Explain your objection to the decision and the relevant facts").text(lang), text: $draft, limit: 300)
-                    if !hint.isEmpty {
-                        Text(hint)
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.destructive)
-                            .fixedSize(horizontal: false, vertical: true)
+        .l16EdgeBack(enabled: covers.isEmpty)
+        .overlay {
+            ZStack {
+                ForEach(Array(covers.enumerated()), id: \.element.id) { index, item in
+                    L16MotionSheet(
+                        full: item == .form,
+                        recessed: index < covers.count - 1,
+                        dismissSignal: index == covers.count - 1 ? dismissSignal : 0,
+                        onDismiss: { closedCover() }
+                    ) {
+                        appealCover(item)
                     }
-                    CheinButton(CheinCopy(zh: "下一步", en: "Next").text(lang), action: nextAppeal)
                 }
-                .l16SheetChrome(full: true)
-            case .confirm:
-                L16HeadedSheet(title: CheinCopy(zh: "确认提交申诉", en: "Confirm appeal submission")) {
-                    Text(CheinCopy(zh: "提交后举报会进入「申诉中」，申诉说明提交后不能修改。", en: "After submitting, the report moves to \"Appeal in progress.\" Appeal notes can't be edited once submitted.").text(lang))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func appealCover(_ item: AppealSheet) -> some View {
+        switch item {
+        case .form:
+            L16HeadedSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
+                L16TextArea(placeholder: CheinCopy(zh: "说明你对处理结论的异议和相关事实", en: "Explain your objection to the decision and the relevant facts").text(lang), text: $draft, limit: 300)
+                if !hint.isEmpty {
+                    Text(hint)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.destructive)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                CheinButton(CheinCopy(zh: "下一步", en: "Next").text(lang), action: nextAppeal)
+            }
+        case .confirm:
+            L16HeadedSheet(title: CheinCopy(zh: "确认提交申诉", en: "Confirm appeal submission")) {
+                Text(CheinCopy(zh: "提交后举报会进入「申诉中」，申诉说明提交后不能修改。", en: "After submitting, the report moves to \"Appeal in progress.\" Appeal notes can't be edited once submitted.").text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .top, spacing: CheinSpace.side) {
+                    RoundedRectangle(cornerRadius: 1, style: .continuous)
+                        .fill(CheinColor.textTertiary)
+                        .frame(width: 3)
+                    Text(draft)
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    HStack(alignment: .top, spacing: CheinSpace.side) {
-                        RoundedRectangle(cornerRadius: 1, style: .continuous)
-                            .fill(CheinColor.textTertiary)
-                            .frame(width: 3)
-                        Text(draft)
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(CheinSpace.side)
+                .background(CheinColor.textPrimary.opacity(0.04), in: CheinRadius.continuous(CheinRadius.s))
+                HStack(spacing: CheinSpace.side) {
+                    CheinButton(CheinCopy(zh: "返回修改", en: "Back to edit").text(lang), kind: .secondary) {
+                        if covers.last != .form { covers.append(.form) }
                     }
-                    .padding(CheinSpace.side)
-                    .background(CheinColor.textPrimary.opacity(0.04), in: CheinRadius.continuous(CheinRadius.s))
-                    HStack(spacing: CheinSpace.side) {
-                        CheinButton(CheinCopy(zh: "返回修改", en: "Back to edit").text(lang), kind: .secondary) { sheet = .form }
-                        CheinButton(CheinCopy(zh: "确认提交", en: "Confirm submission").text(lang)) {
-                        sheet = .busy
+                    CheinButton(CheinCopy(zh: "确认提交", en: "Confirm submission").text(lang)) {
+                        covers.append(.busy)
                         Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 1_100_000_000)
-                            sheet = .ok
+                            if covers.last == .busy { covers.append(.ok) }
                         }
                     }
-                    }
                 }
-                .l16SheetChrome()
-            case .busy:
-                L16HeadedSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
-                    L16Status(spinning: true, title: CheinCopy(zh: "正在提交申诉…", en: "Submitting appeal…"))
-                }
-                .l16SheetChrome()
-            case .ok:
-                L16HeadedSheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted")) {
-                    L16Status(symbol: "checkmark.circle", title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), detail: CheinCopy(zh: "受理编号 AP-0931。平台会重新调查，结果会更新在举报进度里。", en: "Case no. AP-0931. The platform will investigate again, and results will be updated in report progress."), actionTitle: CheinCopy(zh: "知道了", en: "Got it")) {
-                        sheet = nil
-                        phase = "appealing"
-                    }
-                }
-                .l16SheetChrome()
             }
+        case .busy:
+            L16HeadedSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
+                L16Status(spinning: true, title: CheinCopy(zh: "正在提交申诉…", en: "Submitting appeal…"))
+            }
+        case .ok:
+            L16HeadedSheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted")) {
+                L16Status(symbol: "checkmark.circle", title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), detail: CheinCopy(zh: "受理编号 AP-0931。平台会重新调查，结果会更新在举报进度里。", en: "Case no. AP-0931. The platform will investigate again, and results will be updated in report progress."), actionTitle: CheinCopy(zh: "知道了", en: "Got it")) {
+                    finishAppeal = true
+                    clearAll = true
+                    dismissSignal += 1
+                }
+            }
+        }
+    }
+
+    private func closedCover() {
+        if finishAppeal {
+            finishAppeal = false
+            phase = "appealing"
+        }
+        if clearAll {
+            clearAll = false
+            let next = afterClose
+            afterClose = nil
+            covers = next.map { [$0] } ?? []
+        } else if !covers.isEmpty {
+            covers.removeLast()
         }
     }
 
@@ -650,7 +1084,7 @@ struct ReportDetailPage: View {
                 timeline
             }
             if report.appealable && !appealing {
-                CheinButton(CheinCopy(zh: "提交申诉", en: "Submit appeal").text(lang), kind: .secondary) { sheet = .form }
+                CheinButton(CheinCopy(zh: "提交申诉", en: "Submit appeal").text(lang), kind: .secondary) { covers = [.form] }
                     .padding(.horizontal, CheinSpace.side)
             } else if appealing {
                 Text(CheinCopy(zh: "申诉已受理，复核结果会更新在这里", en: "Appeal accepted; review results will be updated here").text(lang))
@@ -720,11 +1154,8 @@ struct ReportDetailPage: View {
         }
         hint = ""
         draft = text
-        sheet = nil
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 320_000_000)
-            guard !Task.isCancelled else { return }
-            sheet = .confirm
-        }
+        afterClose = .confirm
+        clearAll = true
+        dismissSignal += 1
     }
 }

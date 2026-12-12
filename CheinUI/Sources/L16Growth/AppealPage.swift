@@ -8,6 +8,7 @@ struct AppealPage: View {
     @State private var phase: String
     @State private var tab = 0
     @State private var showRep = false
+    @State private var repClose = 0
 
     init(state: String) {
         self.state = state
@@ -47,6 +48,7 @@ struct AppealPage: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L16Press())
+                    .l16Settle()
                 }
                 switch phase {
                 case "loading":
@@ -67,20 +69,24 @@ struct AppealPage: View {
                 }
             }
         }
-        .sheet(isPresented: $showRep) {
-            L16HeadedSheet(title: CheinCopy(zh: "账号信誉", en: "Account reputation")) {
-                VStack(spacing: 0) {
-                    repRow(symbol: "checkmark", title: CheinCopy(zh: "正常", en: "Normal"), detail: CheinCopy(zh: "可以组队和报名赛事", en: "Can team up and sign up for competitions"))
-                    repRow(symbol: "lock", title: CheinCopy(zh: "受限", en: "Restricted"), detail: CheinCopy(zh: "暂时不能申请公开招募队伍和报名赛事", en: "Can't request public team recruitment or sign up for competitions right now"))
+        .l16EdgeBack(enabled: !showRep)
+        .overlay {
+            if showRep {
+                L16MotionSheet(dismissSignal: repClose, onDismiss: { showRep = false }) {
+                    L16HeadedSheet(title: CheinCopy(zh: "账号信誉", en: "Account reputation")) {
+                        VStack(spacing: 0) {
+                            repRow(symbol: "checkmark", title: CheinCopy(zh: "正常", en: "Normal"), detail: CheinCopy(zh: "可以组队和报名赛事", en: "Can team up and sign up for competitions"))
+                            repRow(symbol: "lock", title: CheinCopy(zh: "受限", en: "Restricted"), detail: CheinCopy(zh: "暂时不能申请公开招募队伍和报名赛事", en: "Can't request public team recruitment or sign up for competitions right now"))
+                        }
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                        Text(CheinCopy(zh: "信誉由近期举报结论、爽约和计分争议综合决定", en: "Reputation is based on recent report outcomes, no-shows and scoring disputes").text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), kind: .secondary) { repClose += 1 }
+                    }
                 }
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                Text(CheinCopy(zh: "信誉由近期举报结论、爽约和计分争议综合决定", en: "Reputation is based on recent report outcomes, no-shows and scoring disputes").text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), kind: .secondary) { showRep = false }
             }
-            .l16SheetChrome()
         }
     }
 
@@ -132,6 +138,7 @@ struct AppealPage: View {
                         .padding(.horizontal, CheinSpace.side)
                         .contentShape(Rectangle())
                     }
+                    .l16Settle()
                 }
             }
             Text(CheinCopy(zh: "已经到底了", en: "You've reached the end").text(lang))
