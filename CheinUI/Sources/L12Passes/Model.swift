@@ -170,6 +170,8 @@ enum L12Metric {
     static let none = CheinSpace.side - CheinSpace.side
     static let passWidth = CheinSpace.rowHeight * 4
     static let passHeight = CheinSpace.rowHeight * 2 + CheinSpace.side
+    static let wash = CheinSpace.rowHeight * 8
+    static let washFar = CheinSpace.rowHeight * 6
     static let thumb = CheinSpace.rowHeight * 2
     static let hero = CheinSpace.cta * 4
     static let tile = CheinSpace.rowHeight + CheinSpace.titleToContent
