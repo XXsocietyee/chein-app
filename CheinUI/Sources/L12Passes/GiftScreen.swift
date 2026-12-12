@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MarketGiftScreen: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L12Session
     let state: String
     let showsBack: Bool
@@ -10,12 +11,15 @@ struct MarketGiftScreen: View {
     @State private var live: String
     @State private var code = ""
     @State private var busy = false
+    @State private var glow = false
+    @State private var popped = false
 
     init(state: String, showsBack: Bool, mode: String?) {
         self.state = state
         self.showsBack = showsBack
         self.mode = mode
         _live = State(initialValue: state)
+        _popped = State(initialValue: state == "claimed")
     }
 
     private var codeMode: Bool {
@@ -26,57 +30,113 @@ struct MarketGiftScreen: View {
         !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    private var failed: Bool { live == "failed" }
+    private var claimed: Bool { live == "claimed" }
+
     var body: some View {
-        L12Nav(title: codeMode ? L12Copy.redeemCode.text(lang) : L12Copy.claimGift.text(lang), showsBack: showsBack) {
-            if live == "missing-param" {
-                L12Status(symbol: "exclamationmark.triangle", title: L12Copy.linkDead.text(lang), actionTitle: L12Copy.back.text(lang)) {
-                    session.back()
-                }
-            } else {
-                VStack(spacing: CheinSpace.sectionTop) {
-                    VStack(spacing: CheinSpace.side) {
-                        Image(systemName: live == "claimed" ? "checkmark" : "gift")
-                            .font(.chein(.largeTitle))
-                            .foregroundStyle(live == "failed" ? CheinColor.textTertiary : CheinColor.textPrimary)
-                            .frame(width: L12Metric.thumb, height: L12Metric.thumb)
-                            .background(CheinColor.surface, in: Circle())
-                        Text(headline)
-                            .font(.chein(.title2, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if !codeMode && live == "normal" {
-                            Text(L12Copy.validityStarts.text(lang))
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinColor.textSecondary)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+        L12Nav(title: (codeMode ? L12Copy.redeemCode : L12Copy.claimGift).text(lang), showsBack: showsBack) {
+            ZStack {
+                L12Wash()
+                if live == "missing-param" {
+                    L12Status(symbol: "exclamationmark.triangle", title: L12Copy.linkDead.text(lang), actionTitle: L12Copy.back.text(lang)) {
+                        session.back()
                     }
-                    .padding(.horizontal, CheinSpace.side)
-                    actions
-                    Spacer(minLength: L12Metric.none)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+                            VStack(spacing: CheinSpace.side) {
+                                mark
+                                Text(headline)
+                                    .font(.chein(.title3, weight: .bold))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if !codeMode && live == "normal" {
+                                    Text(L12Copy.validityStarts.text(lang))
+                                        .font(.chein(.footnote))
+                                        .foregroundStyle(CheinColor.textSecondary)
+                                        .multilineTextAlignment(.center)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                            actions
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinSpace.sectionTop)
+                        .padding(.bottom, CheinSpace.sectionTop)
+                    }
                 }
-                .padding(.top, CheinSpace.sectionTop)
+            }
+        }
+        .onChange(of: live) { _, newValue in
+            guard newValue == "claimed" else { return }
+            popped = false
+            withAnimation(reduceMotion ? nil : CheinMotion.pop) {
+                popped = true
             }
         }
     }
 
     private var headline: String {
         if codeMode {
-            if live == "claimed" { return L12Copy.redeemedOk.text(lang) }
-            if live == "failed" { return L12Copy.codeBad.text(lang) }
+            if claimed { return L12Copy.redeemedOk.text(lang) }
+            if failed { return L12Copy.codeBad.text(lang) }
             return L12Copy.enterCode.text(lang)
         }
-        if live == "claimed" { return L12Copy.claimed.text(lang) }
-        if live == "failed" { return L12Copy.giftExpired.text(lang) }
+        if claimed { return L12Copy.claimed.text(lang) }
+        if failed { return L12Copy.giftExpired.text(lang) }
         return L12Copy.friendSent.text(lang)
+    }
+
+    private var mark: some View {
+        ZStack {
+            if !failed && !claimed {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [CheinColor.warning.opacity(glow ? 0.25 : 0.4), .clear],
+                            center: .center,
+                            startRadius: L12PassMetric.gift * 0.2,
+                            endRadius: L12PassMetric.gift * 0.75
+                        )
+                    )
+                    .frame(width: L12PassMetric.gift + L12PassMetric.gap * 2, height: L12PassMetric.gift + L12PassMetric.gap * 2)
+                    .scaleEffect(glow ? 1.18 : 1)
+                    .onAppear {
+                        guard !reduceMotion else { return }
+                        withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                            glow = true
+                        }
+                    }
+            }
+            Image(systemName: claimed ? "checkmark" : "gift")
+                .font(.system(size: CheinSpace.fieldHeight - L12Metric.hair, weight: .regular))
+                .foregroundStyle(markInk)
+                .frame(width: L12PassMetric.gift, height: L12PassMetric.gift)
+                .background(markFill, in: Circle())
+                .scaleEffect(claimed && popped ? 1 : (claimed ? 0.4 : 1))
+        }
+        .frame(height: L12PassMetric.gift + L12PassMetric.gap * 2)
+        .accessibilityHidden(true)
+    }
+
+    private var markInk: Color {
+        if claimed { return CheinColor.primaryText }
+        if failed { return CheinColor.textTertiary }
+        return CheinColor.warning
+    }
+
+    private var markFill: Color {
+        if claimed { return CheinColor.success }
+        if failed { return CheinColor.secondaryFill }
+        return CheinColor.warning.opacity(0.35)
     }
 
     @ViewBuilder
     private var actions: some View {
         VStack(spacing: CheinSpace.side) {
-            if live == "failed" {
+            if failed {
                 CheinButton(codeMode ? L12Copy.reenter.text(lang) : L12Copy.back.text(lang), kind: .secondary) {
                     if codeMode {
                         code = ""
@@ -85,7 +145,7 @@ struct MarketGiftScreen: View {
                         session.back()
                     }
                 }
-            } else if live == "claimed" {
+            } else if claimed {
                 CheinButton(codeMode ? L12Copy.play.text(lang) : L12Copy.view.text(lang)) {
                     if codeMode {
                         session.open("market-library")
@@ -93,19 +153,23 @@ struct MarketGiftScreen: View {
                         session.open("market-pass-order", params: ["no": "gift"])
                     }
                 }
-            } else if codeMode && live != "claimed" {
+            } else if codeMode {
                 TextField(L12Copy.enterCode.text(lang), text: $code)
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
+                    .tracking(1)
                     .frame(minHeight: CheinSpace.fieldHeight)
                     .padding(.horizontal, CheinSpace.side)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+                    .autocorrectionDisabled()
+                    .accessibilityLabel(L12Copy.redeemCode.text(lang))
                     .onChange(of: code) { _, newValue in
                         if newValue.count > 64 {
                             code = String(newValue.prefix(64))
                         }
                     }
+                    .onSubmit { if ready { claimCode() } }
                 if busy {
                     L12BusyButton()
                 } else {
@@ -114,19 +178,11 @@ struct MarketGiftScreen: View {
                     }
                 }
             } else {
-                if live == "unknown" {
-                    Text(L12Copy.stillChecking.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text(L12Copy.fromAyou.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text((live == "unknown" ? L12Copy.stillChecking : L12Copy.fromAyou).text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 if busy {
                     L12BusyButton()
                 } else {
@@ -134,7 +190,6 @@ struct MarketGiftScreen: View {
                 }
             }
         }
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private func claimCode() {

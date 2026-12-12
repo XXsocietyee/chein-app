@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ParticipationListScreen: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L12Session
     let state: String
     let showsBack: Bool
@@ -24,35 +25,41 @@ struct ParticipationListScreen: View {
 
     var body: some View {
         L12Nav(title: "", showsBack: showsBack) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    L12LargeTitle(text: L12Copy.myParticipation.text(lang))
-                        .padding(.horizontal, CheinSpace.side)
-                    if live == "signed-out" {
-                        L12Status(
-                            symbol: "person",
-                            title: L12Copy.signInTitle.text(lang),
-                            detail: L12Copy.participationSigned.text(lang),
-                            actionTitle: L12Copy.login.text(lang)
-                        ) { session.open("login") }
-                    } else {
-                        L12Tabs(
-                            titles: [
-                                L12Copy.all.text(lang),
-                                L12Copy.notStarted.text(lang),
-                                L12Copy.inProgress.text(lang),
-                                L12Copy.completed.text(lang)
-                            ],
-                            selection: $tab
-                        )
-                        list
+            ZStack {
+                L12Wash()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        L12LargeTitle(text: L12Copy.myParticipation.text(lang))
+                            .padding(.horizontal, CheinSpace.side)
+                        if live == "signed-out" {
+                            L12Status(
+                                symbol: "person",
+                                title: L12Copy.signInTitle.text(lang),
+                                detail: L12Copy.participationSigned.text(lang),
+                                actionTitle: L12Copy.login.text(lang)
+                            ) { session.open("login") }
+                        } else {
+                            L12FillTabs(
+                                titles: [
+                                    L12Copy.all.text(lang),
+                                    L12Copy.notStarted.text(lang),
+                                    L12Copy.inProgress.text(lang),
+                                    L12Copy.completed.text(lang)
+                                ],
+                                selection: $tab
+                            )
+                            list
+                        }
                     }
+                    .padding(.bottom, CheinSpace.sectionTop)
                 }
-                .padding(.bottom, CheinSpace.sectionTop)
             }
         }
-        .onAppear {
-            if live == "privacy" { sheet = .privacy }
+        .task(id: live) {
+            guard live == "privacy" else { return }
+            try? await Task.sleep(nanoseconds: 380_000_000)
+            guard !Task.isCancelled, live == "privacy" else { return }
+            sheet = .privacy
         }
         .sheet(item: $sheet) { item in
             if item == .privacy {
@@ -80,121 +87,160 @@ struct ParticipationListScreen: View {
             ) { session.open("activity-list") }
         } else {
             VStack(spacing: CheinSpace.cardGap) {
-                ForEach(records) { record in
+                ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
                     card(record)
+                        .modifier(L12Rise(index: index, reduceMotion: reduceMotion))
                 }
             }
             .padding(.horizontal, CheinSpace.side)
+            .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
         }
     }
 
     private func card(_ record: L12Record) -> some View {
-        VStack(alignment: .leading, spacing: L12Metric.tight) {
+        VStack(alignment: .leading, spacing: L12Metric.hair) {
             Button {
                 session.open("participation-detail", params: ["id": record.id])
             } label: {
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    Image(systemName: record.symbol)
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .frame(width: L12Metric.thumb, height: L12Metric.thumb)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-                    VStack(alignment: .leading, spacing: L12Metric.tight) {
-                        L12Badge(title: record.status.text(lang), tone: record.tone)
+                HStack(alignment: .top, spacing: L12PassMetric.gap) {
+                    thumb(record)
+                    VStack(alignment: .leading, spacing: L12Metric.hair) {
+                        statusBadge(record)
                         Text(record.name.text(lang))
-                            .font(.chein(.body, weight: .bold))
+                            .font(.chein(.subhead, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                         meta(symbol: "calendar", text: record.date.text(lang))
                         meta(symbol: "mappin", text: "\(record.type.text(lang)) · \(record.address.text(lang))")
                         if let verify = record.verify {
-                            L12Badge(title: verify.text(lang))
+                            L12TintChip(title: verify.text(lang), tint: CheinColor.textPrimary, fill: CheinColor.secondaryFill)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(record.name.text(lang))
+            .buttonStyle(L12PressStyle())
             if record.voucher {
-                L12CompactButton(title: L12Copy.viewReceipt.text(lang)) {
-                    session.open("ticket-detail", params: ["id": "k1"])
+                HStack(alignment: .center, spacing: L12PassMetric.gap) {
+                    Color.clear
+                        .frame(width: L12PassMetric.thumb)
+                        .accessibilityHidden(true)
+                    Button {
+                        session.open("ticket-detail", params: ["id": "k1"])
+                    } label: {
+                        Text(L12Copy.viewReceipt.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.secondaryFill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
-        .padding(CheinSpace.side)
+        .padding(L12PassMetric.inset)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    private func thumb(_ record: L12Record) -> some View {
+        ZStack {
+            CheinColor.secondaryFill
+            Image(systemName: record.symbol)
+                .font(.system(size: CheinSpace.rowHeight))
+                .foregroundStyle(toneColor(record.tone))
+        }
+        .frame(width: L12PassMetric.thumb, height: L12PassMetric.thumb)
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
+        .accessibilityHidden(true)
+    }
+
+    private func statusBadge(_ record: L12Record) -> some View {
+        let tint = toneColor(record.tone)
+        return L12TintChip(
+            title: record.status.text(lang),
+            tint: record.tone == .neutral ? CheinColor.textPrimary : tint,
+            fill: record.tone == .neutral ? CheinColor.secondaryFill : tint.opacity(0.2)
+        )
+    }
+
+    private func toneColor(_ tone: L12Tone) -> Color {
+        switch tone {
+        case .success: CheinColor.success
+        case .accent: CheinColor.accent
+        case .neutral: CheinColor.textSecondary
+        }
     }
 
     private func meta(symbol: String, text: String) -> some View {
         HStack(alignment: .top, spacing: L12Metric.hair) {
             Image(systemName: symbol)
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-                .frame(minWidth: CheinSpace.titleToContent, minHeight: CheinSpace.titleToContent)
+                .frame(minWidth: CheinSpace.titleToContent, minHeight: CheinSpace.titleToContent, alignment: .top)
             Text(text)
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .font(.chein(.caption))
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .foregroundStyle(CheinColor.textTertiary)
     }
 
     private var privacy: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack {
-                Image(systemName: "lock")
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Text(L12Copy.privacy.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Spacer()
-                CheinGlassClose { sheet = nil }
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L12SheetTitle(title: L12Copy.privacy.text(lang), symbol: "lock") { sheet = nil }
+                VStack(alignment: .leading, spacing: L12Metric.tight) {
+                    Text("• \(L12Copy.privacyCollect.text(lang))")
+                    Text("• \(L12Copy.privacyWithdraw.text(lang))")
+                }
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                VStack(alignment: .leading, spacing: L12Metric.none) {
+                    Text(L12Copy.continueAgree.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                    Button {
+                        sheet = nil
+                        session.open("legal")
+                    } label: {
+                        Text(L12Copy.terms.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        sheet = nil
+                        session.open("privacy")
+                    } label: {
+                        Text(L12Copy.privacyGuide.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                }
+                CheinButton(L12Copy.agreeContinue.text(lang)) {
+                    live = "normal"
+                    sheet = nil
+                }
+                CheinButton(L12Copy.notNow.text(lang), kind: .secondary) {
+                    sheet = nil
+                    session.back()
+                }
             }
-            VStack(alignment: .leading, spacing: L12Metric.tight) {
-                Text("• \(L12Copy.privacyCollect.text(lang))")
-                Text("• \(L12Copy.privacyWithdraw.text(lang))")
-            }
-            .font(.chein(.footnote))
-            .foregroundStyle(CheinColor.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
             .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-            VStack(alignment: .leading, spacing: L12Metric.tight) {
-                Text(L12Copy.continueAgree.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button {
-                    session.open("legal")
-                } label: {
-                    Text(L12Copy.terms.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(.plain)
-                Button {
-                    session.open("privacy")
-                } label: {
-                    Text(L12Copy.privacyGuide.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(.plain)
-            }
-            CheinButton(L12Copy.agreeContinue.text(lang)) {
-                live = "normal"
-                sheet = nil
-            }
-            CheinButton(L12Copy.notNow.text(lang), kind: .secondary) {
-                sheet = nil
-                session.back()
-            }
         }
-        .padding(CheinSpace.side)
         .l12Sheet(true)
     }
 }
