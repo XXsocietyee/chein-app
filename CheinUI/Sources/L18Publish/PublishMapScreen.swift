@@ -86,6 +86,7 @@ struct PublishMapScreen: View {
                     .gesture(drag(index: index, in: geo.size))
                 }
             }
+            .coordinateSpace(name: "l18map")
         }
     }
 
@@ -101,7 +102,7 @@ struct PublishMapScreen: View {
     }
 
     private func drag(index: Int, in size: CGSize) -> some Gesture {
-        DragGesture()
+        DragGesture(coordinateSpace: .named("l18map"))
             .onChanged { value in
                 let x = min(max(value.location.x / size.width, 0.08), 0.92)
                 let y = min(max(value.location.y / size.height, 0.12), 0.78)
