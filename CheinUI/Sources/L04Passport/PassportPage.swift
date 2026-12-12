@@ -107,11 +107,7 @@ struct PassportPage: View {
         L04Hit(haptic: .light) { session.open(page) } label: {
             ZStack {
                 LinearGradient(colors: photoColors(wash), startPoint: .topLeading, endPoint: .bottom)
-                LinearGradient(
-                    colors: [Color.clear, CheinColor.settingsGround.opacity(0.62)],
-                    startPoint: .center,
-                    endPoint: .bottom
-                )
+                CheinColor.settingsGround.opacity(0.32)
                 VStack {
                     Spacer(minLength: 0)
                     Text(title.text(lang))
@@ -173,12 +169,12 @@ struct PassportPage: View {
                         .l04Wrap(.trailing)
                 }
             }
-            L04Bar(fraction: 0.72)
+            streakBar
             HStack(spacing: CheinRadius.xs) {
                 ForEach(0..<7, id: \.self) { index in
                     Text(weekday(index))
                         .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(index < 6 ? CheinColor.primaryText : CheinColor.textTertiary)
+                        .foregroundStyle(index < 6 ? CheinColor.surface : CheinColor.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.titleToContent)
                         .background(index < 6 ? CheinColor.warning : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                 }
@@ -187,6 +183,19 @@ struct PassportPage: View {
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var streakBar: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(CheinColor.secondaryFill)
+                Capsule()
+                    .fill(LinearGradient(colors: [CheinColor.accent, CheinColor.success], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: geo.size.width * 0.72)
+            }
+        }
+        .frame(height: CheinRadius.xs)
+        .accessibilityValue(Text("72"))
     }
 
     private func weekday(_ index: Int) -> String {
@@ -253,13 +262,19 @@ struct PassportPage: View {
             ForEach(L04Data.riddles) { riddle in
                 L04Hit(haptic: .selection) { tapRiddle(riddle) } label: {
                     HStack(alignment: .top, spacing: CheinSpace.side) {
-                        Text(riddle.done ? "✓" : riddle.tag.text(lang))
-                            .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(riddle.done ? CheinColor.primaryText : CheinColor.textPrimary)
-                            .l04Wrap(.center)
-                            .padding(.horizontal, CheinRadius.xs)
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                            .background(riddle.done ? CheinColor.success : CheinColor.secondaryFill, in: Capsule())
+                        Group {
+                            if riddle.done {
+                                Image(systemName: "checkmark")
+                            } else {
+                                Text(riddle.tag.text(lang))
+                                    .l04Wrap(.center)
+                            }
+                        }
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(riddle.done ? CheinColor.primaryText : CheinColor.textPrimary)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .background(riddle.done ? CheinColor.success : CheinColor.secondaryFill, in: Capsule())
                         Text(riddle.text.text(lang))
                             .font(.chein(.subhead))
                             .foregroundStyle(riddle.done ? CheinColor.textTertiary : CheinColor.textPrimary)
@@ -291,6 +306,7 @@ struct PassportPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            .padding(.horizontal, CheinSpace.titleToContent)
             .accessibilityLabel(Text(L04Copy.loadingPassport.text(lang)))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: CheinSpace.cardGap) {
@@ -300,9 +316,9 @@ struct PassportPage: View {
                             .frame(width: L04Metric.tile, height: L04Metric.tile)
                     }
                 }
+                .padding(.horizontal, CheinSpace.side)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private var failed: some View {
@@ -315,7 +331,6 @@ struct PassportPage: View {
         ) {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(700))
-                session.succeed()
                 mode = "normal"
             }
         }
@@ -366,24 +381,20 @@ struct PassportPage: View {
     }
 
     private func openTile(_ tile: PassportTile) {
-        if opening != nil { return }
-        if reduceMotion {
-            finish(tile)
+        // A second tap, or reduced motion, skips the grow and opens the page. Login is only the animated guest path.
+        if opening != nil || reduceMotion {
+            session.open(tile.page)
             return
         }
         withAnimation(CheinMotion.pop) { opening = tile }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(560))
             withAnimation(CheinMotion.push) { opening = nil }
-            finish(tile)
-        }
-    }
-
-    private func finish(_ tile: PassportTile) {
-        if guest {
-            session.open("login")
-        } else {
-            session.open(tile.page)
+            if guest {
+                session.open("login")
+            } else {
+                session.open(tile.page)
+            }
         }
     }
 

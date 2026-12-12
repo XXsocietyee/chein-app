@@ -253,7 +253,7 @@ struct HistoryPage: View {
             ForEach(0..<3, id: \.self) { _ in
                 CheinRadius.continuous(CheinRadius.card)
                     .fill(CheinColor.surface)
-                    .frame(height: L04Metric.cardMap + CheinSpace.rowHeight)
+                    .frame(height: L04Metric.cardMap)
                     .padding(.horizontal, CheinSpace.side)
             }
         }

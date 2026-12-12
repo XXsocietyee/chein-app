@@ -22,6 +22,8 @@ struct L04Place: Identifiable {
     var name: CheinCopy
     var kind: CheinCopy
     var note: CheinCopy
+    /// Prototype pin tone, mapped onto a CheinColor. p1 warning, p2 success, p3 accent.
+    var tint: Color
 }
 
 enum L04Badge {
@@ -74,7 +76,7 @@ enum L04Data {
         L04Run(id: "s4", title: L04Copy.oldTown, dateCard: L04Copy.nov15, dateFull: L04Copy.fullNov15, start: "14:00", km: "4.0", shops: 4, time: "1:30", foot: 7, pct: 9, medals: [L04Copy.firstRoamBadge], stamps: 1, month: nil)
     ]
 
-    static let extraRun = L04Run(id: "s5", title: L04Copy.wukang, dateCard: L04Copy.oct30, dateFull: L04Copy.c("2026年10月30日", "October 30, 2026"), start: "16:10", km: "2.4", shops: 2, time: "0:58", foot: 2, pct: 4, medals: [], stamps: 1, month: L04Copy.monthOct)
+    static let extraRun = L04Run(id: "s5", title: L04Copy.wukang, dateCard: L04Copy.oct30, dateFull: L04Copy.fullOct30, start: "16:10", km: "2.4", shops: 2, time: "0:58", foot: 2, pct: 4, medals: [], stamps: 1, month: L04Copy.monthOct)
 
     static func run(_ id: String) -> L04Run {
         if let found = runs.first(where: { $0.id == id }) { return found }
@@ -83,9 +85,9 @@ enum L04Data {
     }
 
     static let places: [L04Place] = [
-        L04Place(id: "p1", name: L04Copy.riverside, kind: L04Copy.coffee, note: L04Copy.baseInteract),
-        L04Place(id: "p2", name: L04Copy.rockbund, kind: L04Copy.landmark, note: L04Copy.officialStop),
-        L04Place(id: "p3", name: L04Copy.oldGate, kind: L04Copy.placeKind, note: L04Copy.fortuneSwap)
+        L04Place(id: "p1", name: L04Copy.riverside, kind: L04Copy.coffee, note: L04Copy.baseInteract, tint: CheinColor.warning),
+        L04Place(id: "p2", name: L04Copy.rockbund, kind: L04Copy.landmark, note: L04Copy.officialStop, tint: CheinColor.success),
+        L04Place(id: "p3", name: L04Copy.oldGate, kind: L04Copy.placeKind, note: L04Copy.fortuneSwap, tint: CheinColor.accent)
     ]
 
     /// The footprint card reused from the live recap. It is not the selected history row.

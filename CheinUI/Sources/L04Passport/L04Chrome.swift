@@ -442,7 +442,6 @@ struct L04ShareSheet: View {
                 }
                 .padding(.vertical, CheinSpace.side)
             }
-            CheinButton(L04Copy.cancel.text(lang), kind: .secondary) { dismiss() }
         }
         .padding(CheinSpace.side)
         .l04Fill(CheinColor.ground)
@@ -546,7 +545,7 @@ struct L04FogMap: View {
                 path.addLine(to: CGPoint(x: size.width * 0.45, y: size.height * 0.55))
                 path.addLine(to: CGPoint(x: size.width * 0.7, y: size.height * 0.4))
                 path.addLine(to: CGPoint(x: size.width * 0.82, y: size.height * 0.22))
-                context.stroke(path, with: .color(CheinColor.textPrimary), lineWidth: CheinRadius.xs / 2)
+                context.stroke(path, with: .color(CheinColor.warning), lineWidth: CheinRadius.xs / 2)
             }
         }
         .background(CheinColor.surface)
@@ -563,7 +562,10 @@ struct L04Legend: View {
             key(CheinColor.secondaryFill, L04Copy.fogRemains)
         }
         .font(.chein(.caption))
-        .foregroundStyle(CheinColor.textSecondary)
+        .foregroundStyle(CheinColor.textPrimary)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.xs)
+        .background(CheinColor.settingsGround.opacity(0.6), in: Capsule())
     }
 
     private func key(_ color: Color, _ label: CheinCopy) -> some View {

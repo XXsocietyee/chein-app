@@ -12,6 +12,7 @@ struct RecordPage: View {
     @State private var showCard = false
     @State private var pinID: String?
     @State private var showDirections = false
+    @State private var castTick = 0
 
     init(state: String) {
         self.state = state
@@ -168,11 +169,18 @@ struct RecordPage: View {
 
     private func pin(_ place: L04Place) -> some View {
         L04Hit(haptic: .light) { pinID = place.id } label: {
-            Image(systemName: "mappin.circle.fill")
-                .font(.chein(.title3))
-                .foregroundStyle(CheinColor.primaryText)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.warning, in: Circle())
+            ZStack {
+                Circle()
+                    .fill(place.tint)
+                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                Circle()
+                    .stroke(CheinColor.textPrimary, lineWidth: 2)
+                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                Circle()
+                    .fill(CheinColor.textPrimary)
+                    .frame(width: CheinRadius.xs, height: CheinRadius.xs)
+            }
+            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
         .accessibilityLabel(Text(place.name.text(lang)))
     }
@@ -197,7 +205,7 @@ struct RecordPage: View {
     }
 
     private var progressLabel: CheinCopy {
-        if playing { return L04Copy.following(progress) }
+        if playing && progress < 100 { return L04Copy.following(progress) }
         return L04Copy.replayDone
     }
 
@@ -227,6 +235,9 @@ struct RecordPage: View {
         }
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(CheinColor.textTertiary).frame(height: 1)
+        }
     }
 
     private func rewardRow(_ medal: CheinCopy) -> some View {
@@ -278,7 +289,7 @@ struct RecordPage: View {
             ForEach(0..<3, id: \.self) { _ in
                 CheinRadius.continuous(CheinRadius.m)
                     .fill(CheinColor.surface)
-                    .frame(height: CheinHit.minimum)
+                    .frame(height: CheinSpace.titleToContent + CheinSpace.side + CheinRadius.xs)
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -287,18 +298,27 @@ struct RecordPage: View {
 
     private var detailSkeleton: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            CheinRadius.continuous(CheinRadius.card)
-                .fill(CheinColor.surface)
-                .frame(height: L04Metric.map)
             CheinRadius.continuous(CheinRadius.s)
                 .fill(CheinColor.surface)
-                .frame(width: L04Metric.photoWidth, height: CheinSpace.titleToContent)
-            CheinRadius.continuous(CheinRadius.s)
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.side)
+                .frame(height: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.side)
+            GeometryReader { geo in
+                CheinRadius.continuous(CheinRadius.s)
+                    .fill(CheinColor.surface)
+                    .frame(width: geo.size.width * 0.7, height: CheinSpace.titleToContent)
+            }
+            .frame(height: CheinSpace.titleToContent)
+            GeometryReader { geo in
+                CheinRadius.continuous(CheinRadius.s)
+                    .fill(CheinColor.surface)
+                    .frame(width: geo.size.width * 0.5, height: CheinSpace.side)
+            }
+            .frame(height: CheinSpace.side)
             CheinRadius.continuous(CheinRadius.m)
                 .fill(CheinColor.surface)
-                .frame(height: L04Metric.cardMap)
+                .frame(height: CheinSpace.rowHeight + CheinSpace.fieldHeight)
+            CheinRadius.continuous(CheinRadius.m)
+                .fill(CheinColor.surface)
+                .frame(height: CheinSpace.rowHeight + CheinSpace.fieldHeight)
         }
         .padding(.horizontal, CheinSpace.side)
         .accessibilityHidden(true)
@@ -412,13 +432,29 @@ struct RecordPage: View {
                 }
                 CheinButton(L04Copy.directions.text(lang)) { showDirections = true }
             }
-            CheinButton(L04Copy.castHere.text(lang), kind: .secondary) {
-                pinID = nil
-                session.open("city-stamp")
-            }
-            CheinButton(L04Copy.close.text(lang), kind: .secondary) { pinID = nil }
+            castButton
         }
         .padding(CheinSpace.side)
+    }
+
+    private var castButton: some View {
+        Button {
+            castTick += 1
+            pinID = nil
+            session.open("city-stamp")
+        } label: {
+            HStack(spacing: CheinRadius.xs) {
+                Image(systemName: "camera")
+                Text(L04Copy.castHere.text(lang))
+                    .l04Wrap(.center)
+            }
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .cheinHaptic(.medium, trigger: castTick)
     }
 
     private func directions(_ place: L04Place) -> some View {
