@@ -239,7 +239,7 @@ struct L17EmptyState: View {
 struct L17ErrorState: View {
     let title: CheinCopy
     var detail: CheinCopy?
-    var retry: CheinCopy = L17Copy("重新加载", "Try again")
+    var retry: CheinCopy = L17Copy("重新加载", "Reload")
     let action: () -> Void
 
     @Environment(\.cheinLang) private var lang
@@ -649,8 +649,8 @@ struct L17ShareSheet: View {
         [
             L17ShareAction(symbol: "bubble.left", label: L17Copy("微信好友", "WeChat friends"), outcome: L17Copy("已发送给微信好友", "Sent to WeChat friend")),
             L17ShareAction(symbol: "sparkles", label: L17Copy("朋友圈", "Moments"), outcome: L17Copy("已分享到朋友圈", "Shared to Moments")),
-            L17ShareAction(symbol: "link", label: L17Copy("复制链接", "Copy link"), outcome: L17Copy("已复制链接", "Link copied")),
-            L17ShareAction(symbol: "photo", label: L17Copy("生成海报", "Create poster"), outcome: L17Copy("海报已生成，长按可保存", "Poster is ready. Press and hold to save it")),
+            L17ShareAction(symbol: "square.and.arrow.up", label: L17Copy("复制链接", "Copy link"), outcome: L17Copy("已复制链接", "Link copied")),
+            L17ShareAction(symbol: "camera", label: L17Copy("生成海报", "Create poster"), outcome: L17Copy("海报已生成，长按可保存", "Poster is ready. Press and hold to save it")),
             L17ShareAction(symbol: "arrow.down", label: L17Copy("保存图片", "Save image"), outcome: L17Copy("已保存到相册", "Saved to Photos"))
         ]
     }

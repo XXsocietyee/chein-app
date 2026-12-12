@@ -45,7 +45,9 @@ struct L17MyProjects: View {
             }
         case "loading":
             VStack(spacing: L17Metric.stack) {
-                L17Icon(name: "arrow.triangle.2.circlepath", style: .title3, color: CheinColor.textSecondary)
+                ProgressView()
+                    .controlSize(.regular)
+                    .tint(CheinColor.textSecondary)
                 L17Text(L17Copy("项目加载中", "Loading project"), style: .footnote, color: CheinColor.textSecondary)
                 L17Skeleton()
             }
@@ -137,11 +139,11 @@ struct L17MyProjects: View {
         HStack(alignment: .top, spacing: L17Metric.stack) {
             L17Mark(symbol: symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
             VStack(alignment: .leading, spacing: L17Metric.tight) {
-                        L17Text(meta, style: .caption, color: CheinColor.textSecondary)
+                L17Text(title, style: .title3, weight: .bold)
+                L17Text(meta, style: .caption, color: CheinColor.textSecondary)
                     .padding(.horizontal, L17Metric.tight)
                     .padding(.vertical, L17Metric.tight)
                     .background(CheinColor.secondaryFill, in: Capsule())
-                L17Text(title, style: .title3, weight: .bold)
             }
             Spacer(minLength: 0)
         }
@@ -181,7 +183,7 @@ struct L17MyProjects: View {
                 title: L17Copy("取消发布「\(project.title.zh)」？", "Unpublish “\(project.title.en)”?"),
                 message: L17Copy("撤回审核后回到草稿，可以继续编辑再提交。", "After withdrawing from review, it returns to draft. Keep editing, then resubmit."),
                 confirmTitle: L17Copy("取消发布", "Unpublish"),
-                cancelTitle: L17Copy("留下", "Stay"),
+                cancelTitle: L17Copy("取消", "Cancel"),
                 confirmID: "confirm-withdraw-\(projectID)"
             ))
         } else if id.hasPrefix("delete-") {
@@ -210,11 +212,15 @@ struct L17MyProjects: View {
             session.report(project.kind == "activity" ? L17Copy("活动已取消", "Event canceled") : L17Copy("主题已取消", "Theme canceled"))
         } else if id.hasPrefix("confirm-delete-") {
             let projectID = String(id.dropFirst("confirm-delete-".count))
-            session.removed.insert(projectID)
+            withAnimation(CheinMotion.push) {
+                session.removed.insert(projectID)
+            }
             let project = L17Data.project(projectID)
             session.report(project.kind == "activity" ? L17Copy("场次已删除", "Session deleted") : L17Copy("路线已删除", "Route deleted"))
         } else if id.hasPrefix("confirm-delete-template-") {
-            session.removed.insert(String(id.dropFirst("confirm-delete-template-".count)))
+            withAnimation(CheinMotion.push) {
+                session.removed.insert(String(id.dropFirst("confirm-delete-template-".count)))
+            }
             session.report(L17Copy("节点玩法已删除", "Stop gameplay deleted"))
         }
     }
@@ -241,7 +247,7 @@ struct L17MyProjects: View {
                 ? L17Copy("将给 \(sold) 位已付款玩家全额退款，不可撤销。活动同时下架。", "\(sold) paid players will be fully refunded. This can't be undone. The event is also unpublished.")
                 : L17Copy("将给 \(sold) 位已付款玩家全额退款，不可撤销。主题同时停售，名下场次一并取消。", "\(sold) paid players will be fully refunded. This can't be undone. The theme is also taken off sale and its sessions are canceled."),
             confirmTitle: L17Copy("取消并退款", "Cancel and refund"),
-            cancelTitle: L17Copy("留下", "Stay"),
+            cancelTitle: L17Copy("取消", "Cancel"),
             destructive: true,
             confirmID: "confirm-cancel-\(id)"
         ))
@@ -283,27 +289,22 @@ struct L17ProjectCard: View {
                 }
                 .buttonStyle(.plain)
                 VStack(alignment: .leading, spacing: L17Metric.tight) {
-                    HStack(alignment: .top, spacing: L17Metric.tight) {
+                    HStack(alignment: .center, spacing: L17Metric.tight) {
                         if rankDot {
                             Circle()
                                 .fill(CheinColor.destructive)
                                 .frame(width: L17Metric.tight, height: L17Metric.tight)
-                                .padding(.top, L17Metric.tight)
                                 .accessibilityLabel(Text(L17Copy("待处理", "Pending").text(lang)))
                         }
                         if project.invite {
                             L17Text(L17Copy("受邀", "Invited"), style: .caption, color: CheinColor.textSecondary)
                                 .padding(.horizontal, L17Metric.tight)
-                                .frame(minHeight: CheinHit.minimum)
+                                .padding(.vertical, L17Metric.tight)
                                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                         }
-                        Button(action: open) {
-                            L17Text(project.when, style: .caption, color: CheinColor.textTertiary)
-                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                        }
-                        .buttonStyle(.plain)
+                        L17Text(project.when, style: .caption, color: CheinColor.textTertiary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         L17Text(L17StatusCopy(project.status), style: .caption, weight: .semibold, color: statusColor)
-                            .padding(.top, L17Metric.stack)
                         if !project.invite, !menuItems.isEmpty {
                             L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
                                 session.show(.menu(L17Menu(id: "pj-\(project.id)", title: project.title, items: menuItems)))
@@ -398,6 +399,7 @@ struct L17ProjectCard: View {
 struct L17TemplateCard: View {
     let project: L17Project
     @Binding var session: L17Session
+    @State private var busy: String?
 
     private var market: String { session.market[project.id] ?? project.market }
 
@@ -407,10 +409,10 @@ struct L17TemplateCard: View {
                 HStack(alignment: .top, spacing: L17Metric.stack) {
                     L17Mark(symbol: project.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
                     VStack(alignment: .leading, spacing: L17Metric.tight) {
-                        HStack(alignment: .top, spacing: L17Metric.tight) {
+                        HStack(alignment: .center, spacing: L17Metric.tight) {
                             L17Text(L17Copy("节点玩法", "Stop gameplay"), style: .caption, color: CheinColor.textSecondary)
                                 .padding(.horizontal, L17Metric.tight)
-                                .frame(minHeight: CheinHit.minimum)
+                                .padding(.vertical, L17Metric.tight)
                                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                             L17Text(L17MarketCopy(market), style: .caption, color: CheinColor.textTertiary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -429,11 +431,15 @@ struct L17TemplateCard: View {
     }
 
     private var ops: some View {
-        L17Flow {
+        VStack(alignment: .trailing, spacing: L17Metric.tight) {
+            Divider()
+            L17Ops(spacing: L17Metric.tight) {
             if market == "none" {
-                op(L17Copy("提交广场", "Submit to Plaza")) {
-                    session.market[project.id] = "review"
-                    session.report(L17Copy("已提交广场审核", "Submitted for Plaza review"))
+                op(L17Copy("提交广场", "Submit to Plaza"), busy: busy == "submit") {
+                    plaza("submit") {
+                        session.market[project.id] = "review"
+                        session.report(L17Copy("已提交广场审核", "Submitted for Plaza review"))
+                    }
                 }
             }
             if market == "on" {
@@ -448,15 +454,19 @@ struct L17TemplateCard: View {
                 }
             }
             if market == "off" {
-                op(L17Copy("重新上架", "Relist")) {
-                    session.market[project.id] = "on"
-                    session.report(L17Copy("已上架广场", "Listed on Plaza"))
+                op(L17Copy("重新上架", "Relist"), busy: busy == "relist") {
+                    plaza("relist") {
+                        session.market[project.id] = "on"
+                        session.report(L17Copy("已上架广场", "Listed on Plaza"))
+                    }
                 }
             }
             if market == "review" {
-                op(L17Copy("撤回审核", "Withdraw from review")) {
-                    session.market[project.id] = "none"
-                    session.report(L17Copy("已撤回广场审核，可重新提交", "Plaza review withdrawn; you can resubmit"))
+                op(L17Copy("撤回审核", "Withdraw from review"), busy: busy == "pull") {
+                    plaza("pull") {
+                        session.market[project.id] = "none"
+                        session.report(L17Copy("已撤回广场审核，可重新提交", "Plaza review withdrawn; you can resubmit"))
+                    }
                 }
             }
             if market != "none" {
@@ -480,25 +490,88 @@ struct L17TemplateCard: View {
                 session.report(L17Copy("已从广场下架，可随时重新上架", "Removed from Plaza; you can relist anytime"))
             }
         }
+        }
     }
 
-    private func op(_ title: CheinCopy, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+    private func op(_ title: CheinCopy, destructive: Bool = false, busy: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            L17Text(title, style: .caption, weight: .semibold, color: destructive ? CheinColor.destructive : CheinColor.textSecondary)
-                .padding(.horizontal, L17Metric.stack)
-                .frame(minHeight: CheinHit.minimum)
-                .overlay(Capsule().stroke(destructive ? CheinColor.destructive : CheinColor.textTertiary, lineWidth: 1))
+            HStack(spacing: L17Metric.tight) {
+                if busy {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(destructive ? CheinColor.destructive : CheinColor.textSecondary)
+                }
+                L17Text(title, style: .caption, weight: .semibold, color: destructive ? CheinColor.destructive : CheinColor.textSecondary)
+            }
+            .padding(.horizontal, L17Metric.stack)
+            .frame(minHeight: CheinHit.minimum)
+            .overlay(Capsule().stroke(destructive ? CheinColor.destructive : CheinColor.textTertiary, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .disabled(busy)
+    }
+
+    private func plaza(_ key: String, _ work: @escaping () -> Void) {
+        guard busy == nil else { return }
+        busy = key
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 950_000_000)
+            guard busy == key else { return }
+            busy = nil
+            work()
+        }
     }
 }
 
-struct L17Flow<Content: View>: View {
-    @ViewBuilder var content: () -> Content
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: L17Metric.hero), spacing: L17Metric.tight)], alignment: .leading, spacing: L17Metric.tight) {
-            content()
+/// Template actions sit on the right and wrap, matching the prototype's ops row.
+struct L17Ops: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 320
+        let rows = pack(width: width, subviews: subviews)
+        let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = pack(width: bounds.width, subviews: subviews)
+        var y = bounds.minY
+        var cursor = 0
+        for row in rows {
+            var x = bounds.maxX - row.width
+            for _ in 0..<row.count {
+                let subview = subviews[cursor]
+                let size = subview.sizeThatFits(.unspecified)
+                subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: size.width, height: size.height))
+                x += size.width + spacing
+                cursor += 1
+            }
+            y += row.height + spacing
         }
+    }
+
+    private func pack(width: CGFloat, subviews: Subviews) -> [(count: Int, width: CGFloat, height: CGFloat)] {
+        var rows: [(count: Int, width: CGFloat, height: CGFloat)] = []
+        var count = 0
+        var rowWidth: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            let next = rowWidth == 0 ? size.width : rowWidth + spacing + size.width
+            if count > 0, next > width {
+                rows.append((count, rowWidth, rowHeight))
+                count = 1
+                rowWidth = size.width
+                rowHeight = size.height
+            } else {
+                count += 1
+                rowWidth = next
+                rowHeight = max(rowHeight, size.height)
+            }
+        }
+        if count > 0 { rows.append((count, rowWidth, rowHeight)) }
+        return rows
     }
 }
 
@@ -527,9 +600,15 @@ struct L17ProjectDetail: View {
     var body: some View {
         Group {
             if session.pageState == "loading" {
-                L17Skeleton(rows: 4)
+                VStack(alignment: .leading, spacing: 0) {
+                    navBar
+                    L17Skeleton(rows: 4)
+                }
             } else if session.pageState == "error" {
-                L17ErrorState(title: L17Copy("项目加载失败", "Couldn't load project")) { session.pageState = "normal" }
+                VStack(alignment: .leading, spacing: 0) {
+                    navBar
+                    L17ErrorState(title: L17Copy("项目加载失败", "Couldn't load project")) { session.pageState = "normal" }
+                }
             } else {
                 detail
             }
@@ -573,16 +652,15 @@ struct L17ProjectDetail: View {
                 .frame(height: L17Metric.hero)
                 .frame(maxWidth: .infinity)
                 .clipShape(Rectangle())
-            HStack {
-                CheinBackButton {}
-                Spacer()
-                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
-                    session.show(.share(shareText))
+                .overlay {
+                    LinearGradient(
+                        colors: [CheinColor.ground.opacity(0.35), CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.7)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                 }
-                L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) { session.show(.menu(moreMenu)) }
-            }
-            .padding(L17Metric.tight)
-            .frame(maxHeight: .infinity, alignment: .top)
+            navBar
+                .frame(maxHeight: .infinity, alignment: .top)
             Button(action: { session.show(.audit(project.id)) }) {
                 HStack(spacing: L17Metric.tight) {
                     Circle().fill(dot).frame(width: L17Metric.tight, height: L17Metric.tight)
@@ -596,6 +674,18 @@ struct L17ProjectDetail: View {
             .accessibilityLabel(Text(L17Copy("状态：\(statusText.zh)，查看审核记录", "Status: \(statusText.en), review history").text(lang)))
             .padding(L17Metric.inset)
         }
+    }
+
+    private var navBar: some View {
+        HStack {
+            CheinBackButton {}
+            Spacer()
+            L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
+                session.show(.share(shareText))
+            }
+            L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) { session.show(.menu(moreMenu)) }
+        }
+        .padding(L17Metric.tight)
     }
 
     private var hours: CheinCopy {
@@ -698,7 +788,7 @@ struct L17ProjectDetail: View {
             L17SectionTitle(title: L17Copy("概览", "Overview"), trailing: L17Copy("结算", "Checkout")) { session.go("earnings") }
             metricRow([
                 (regs.count.description, L17Copy("报名", "Sign up"), { session.show(.customers) }),
-                (status == "草稿" ? "0" : "\(project.views)", L17Copy("浏览", "Browse"), { session.report(L17Copy("近 30 天浏览 \(project.views) 次", "Viewed \(project.views) times in the last 30 days")) }),
+                (status == "草稿" ? "0" : "\(project.views)", L17Copy("浏览", "Browse"), { session.report(L17Copy("近 30 天浏览 \(project.views) 次", "Viewed in last 30 days \(project.views) times")) }),
                 ("¥\(L17Data.money(Double(regs.count * project.price)))", L17Copy("收入", "Income"), { session.go("income-detail") })
             ])
             L17SectionTitle(title: L17Copy("售卖", "On sale"), trailing: L17Copy("定价", "Pricing")) { session.go("topic-pricing") }
@@ -720,7 +810,8 @@ struct L17ProjectDetail: View {
 
     private func metricRow(_ items: [(String, CheinCopy, () -> Void)]) -> some View {
         HStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                if index > 0 { Divider() }
                 Button(action: item.2) {
                     VStack(spacing: L17Metric.tight) {
                         L17Text(L17Copy(item.0, item.0), style: .title3, weight: .bold, alignment: .center)
@@ -764,7 +855,7 @@ struct L17ProjectDetail: View {
                                     .background(CheinColor.secondaryFill, in: Circle())
                                 VStack(alignment: .leading, spacing: L17Metric.tight) {
                                     L17Text(row.1, style: .body, weight: .semibold)
-                                    L17Text(L17Copy("\(row.2.zh) · 1 份 · ¥\(row.4)", "\(row.2.en) · 1 ticket · ¥\(row.4)"), style: .caption, color: CheinColor.textTertiary)
+                                    L17Text(L17Copy("\(row.2.zh) · 1 份 · ¥\(row.4)", "\(row.2.en) · 1 portions · ¥\(row.4)"), style: .caption, color: CheinColor.textTertiary)
                                 }
                                 Spacer()
                                 L17Text(row.3, style: .caption, color: row.3.zh == "已核销" ? CheinColor.success : CheinColor.textSecondary)
@@ -790,7 +881,10 @@ struct L17ProjectDetail: View {
                     VStack(alignment: .leading, spacing: L17Metric.tight) {
                         L17Text(project.title, style: .body, weight: .semibold)
                         L17Text(L17Copy("城市定向 · 6 站", "City Orienteering · 6 stops"), style: .caption, color: CheinColor.textTertiary)
-                        L17Text(L17Copy("查看玩家视角", "View player view"), style: .subhead, weight: .semibold)
+                        HStack(spacing: L17Metric.tight) {
+                            L17Text(L17Copy("查看玩家视角", "View player view"), style: .subhead, weight: .semibold)
+                            L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textSecondary)
+                        }
                     }
                     Spacer()
                 }
@@ -822,7 +916,13 @@ struct L17ProjectDetail: View {
                             }
                         }
                         if session.appealed.contains(project.id) {
-                            L17Text(L17Copy("已提交，等待平台复核", "Submitted, awaiting platform re-review"), style: .footnote, color: CheinColor.warning)
+                            HStack(alignment: .top, spacing: L17Metric.stack) {
+                                Circle().fill(CheinColor.warning).frame(width: L17Metric.stack, height: L17Metric.stack).padding(.top, L17Metric.tight)
+                                VStack(alignment: .leading, spacing: L17Metric.tight) {
+                                    L17Text(L17Copy("申诉", "Appeal"), style: .body)
+                                    L17Text(L17Copy("已提交，等待平台复核", "Submitted, awaiting platform re-review"), style: .caption, color: CheinColor.textTertiary)
+                                }
+                            }
                         }
                     }
                 }
@@ -878,8 +978,11 @@ struct L17ProjectDetail: View {
                             L17Text(L17Copy("还差 2 站没人接", "2 stops still unclaimed"), style: .footnote, color: CheinColor.textSecondary)
                             Spacer(minLength: L17Metric.tight)
                             Button(action: { session.show(.merchants) }) {
-                                L17Text(L17Copy("去招商", "Recruit merchants"), style: .footnote, weight: .semibold)
-                                    .frame(minHeight: CheinHit.minimum)
+                                HStack(spacing: L17Metric.tight) {
+                                    L17Text(L17Copy("去招商", "Recruit merchants"), style: .footnote, weight: .semibold)
+                                    L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textSecondary)
+                                }
+                                .frame(minHeight: CheinHit.minimum)
                             }
                             .buttonStyle(.plain)
                         }
@@ -921,13 +1024,13 @@ struct L17ProjectDetail: View {
                         ? L17Copy("开卖后日期、节点和票价不能再改，名称、描述和封面可以随时改。", "Once on sale, dates, nodes, and ticket prices can't be changed; the name, description, and cover can be edited anytime.")
                         : L17Copy("哪些内容还能改", "What can still be changed"),
                         style: .footnote, color: CheinColor.textSecondary)
-                Spacer()
+                Spacer(minLength: L17Metric.tight)
+                L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textTertiary)
+                    .rotationEffect(.degrees(rulesOpen ? 90 : 0))
             }
             .frame(minHeight: CheinHit.minimum)
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, L17Metric.inset)
-        .padding(.top, L17Metric.inset)
     }
 
     private var primary: some View {
@@ -938,7 +1041,7 @@ struct L17ProjectDetail: View {
                         title: L17Copy("取消发布？", "Unpublish?"),
                         message: L17Copy("撤回审核后回到草稿，可以继续编辑再提交。", "After withdrawing from review, it returns to draft. Keep editing, then resubmit."),
                         confirmTitle: L17Copy("取消发布", "Unpublish"),
-                        cancelTitle: L17Copy("留下", "Stay"),
+                        cancelTitle: L17Copy("取消", "Cancel"),
                         confirmID: "detail-to-draft"
                     ))
                 }

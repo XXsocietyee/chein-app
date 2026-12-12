@@ -25,6 +25,13 @@ func L17Copy(_ zh: String, _ en: String) -> CheinCopy {
     CheinCopy(zh: zh, en: en)
 }
 
+/// The page link cannot carry a document id, so the next info-detail screen reads this.
+enum L17Handoff {
+    static var docID = "d1"
+    /// Set by an earnings-source tap. Income detail reads it once, because the page link cannot carry state.
+    static var incomeFilter: Int?
+}
+
 struct L17MenuItem: Identifiable, Equatable {
     let id: String
     var title: CheinCopy
@@ -112,6 +119,7 @@ enum L17Presented: Identifiable, Equatable {
 struct L17Session: Equatable {
     init(pageState: String) {
         self.pageState = pageState
+        self.docID = L17Handoff.docID
     }
 
     var pageState: String
@@ -131,6 +139,7 @@ struct L17Session: Equatable {
     var savedTemplateIDs: [String] = []
     var favorited: Set<String> = []
     var incomeLoadedMore: Bool = false
+    var docID: String = "d1"
     var shelfTab: Int = 0
     var topicFilter: String = "all"
     var gameFilter: String = "all"

@@ -12,9 +12,18 @@ struct L17Earnings: View {
             switch session.pageState {
             case "loading":
                 VStack(spacing: L17Metric.stack) {
-                    CheinColor.secondaryFill.frame(height: L17Metric.hero)
+                    CheinColor.secondaryFill.frame(width: L17Metric.cover, height: L17Metric.stack)
+                    CheinColor.secondaryFill.frame(width: L17Metric.hero, height: CheinSpace.fieldHeight)
+                    HStack(spacing: L17Metric.block) {
+                        ForEach(0..<4, id: \.self) { _ in
+                            CheinColor.secondaryFill
+                                .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                                .clipShape(Circle())
+                        }
+                    }
                     L17Skeleton()
                 }
+                .frame(maxWidth: .infinity)
             case "error":
                 L17ErrorState(title: L17Copy("收益加载失败", "Couldn't load earnings")) { session.pageState = "normal" }
             case "signed-out":
@@ -32,7 +41,7 @@ struct L17Earnings: View {
                 L17Text(L17Copy(empty ? "0.00" : L17Data.balance, empty ? "0.00" : L17Data.balance), style: .largeTitle, weight: .bold, alignment: .center)
             }
             .frame(maxWidth: .infinity)
-            HStack {
+            HStack(alignment: .top, spacing: L17Metric.block) {
                 action("arrow.up.right", L17Copy("提现", "Withdraw"), primary: true) {
                     if empty {
                         session.ask(L17Dialog(
@@ -93,7 +102,7 @@ struct L17Earnings: View {
                     .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Circle())
                 L17Text(title, style: .caption, alignment: .center)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .frame(maxWidth: CheinSpace.rowHeight, minHeight: CheinHit.minimum)
         }
         .buttonStyle(.plain)
     }
@@ -105,7 +114,7 @@ struct L17Earnings: View {
                 Spacer()
                 Button(action: { session.go("income-detail") }) {
                     HStack(spacing: L17Metric.tight) {
-                        L17Text(L17Copy("12月 全部", "December, all"), style: .footnote, color: CheinColor.textSecondary)
+                        L17Text(L17Copy("12月 全部", "Dec, all"), style: .footnote, color: CheinColor.textSecondary)
                         L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textTertiary)
                     }
                     .frame(minHeight: CheinHit.minimum)
@@ -142,8 +151,11 @@ struct L17Earnings: View {
                 .background(CheinColor.secondaryFill, in: Circle())
             VStack(alignment: .leading, spacing: L17Metric.tight) {
                 L17Text(title, style: .body)
-                HStack {
+                HStack(spacing: L17Metric.tight) {
                     L17Text(tag, style: .caption, color: CheinColor.textSecondary)
+                        .padding(.horizontal, L17Metric.tight)
+                        .padding(.vertical, L17Metric.tight)
+                        .background(CheinColor.secondaryFill, in: Capsule())
                     L17Text(date, style: .caption, color: CheinColor.textTertiary)
                 }
             }
@@ -250,14 +262,20 @@ struct L17WithdrawSheet: View {
                 CheinButton(L17Copy("查看提现记录", "View withdrawal history").text(lang)) { session.go("withdraw-history"); session.presented = nil }
                 CheinButton(L17Copy("完成", "Done").text(lang), kind: .secondary) { session.presented = nil }
             } else {
-                HStack {
-                    L17Text(L17Copy("¥", "¥"), style: .title2, weight: .bold)
-                    CheinField(L17Copy("0.00", "0.00").text(lang), text: $amount)
+                HStack(spacing: L17Metric.tight) {
+                    L17Text(L17Copy("¥", "¥"), style: .title, weight: .bold)
+                    TextField(L17Copy("0.00", "0.00").text(lang), text: $amount)
+                        .font(.chein(.title, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .accessibilityLabel(Text(L17Copy("提现金额", "Withdrawal amount").text(lang)))
                 }
+                .padding(.horizontal, L17Metric.inset)
+                .frame(minHeight: CheinSpace.fieldHeight)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 HStack {
                     L17Text(problem ?? available, style: .caption, color: problem == nil ? CheinColor.textTertiary : CheinColor.destructive)
                     Spacer()
-                    Button(action: { amount = L17Data.money(L17Data.withdrawable) }) {
+                    Button(action: { amount = L17Data.plain(L17Data.withdrawable) }) {
                         L17Text(L17Copy("全部提现", "Withdraw all"), style: .caption, weight: .semibold)
                             .frame(minHeight: CheinHit.minimum)
                     }
@@ -341,7 +359,10 @@ struct L17IncomeDetail: View {
     init(session: Binding<L17Session>) {
         _session = session
         let state = session.wrappedValue.pageState
-        _filter = State(initialValue: state == "brand" ? 2 : state == "capsule-empty" ? 1 : 0)
+        let hinted = L17Handoff.incomeFilter
+        L17Handoff.incomeFilter = nil
+        let filter = state == "brand" ? 2 : state == "capsule-empty" ? 1 : (hinted ?? 0)
+        _filter = State(initialValue: filter)
     }
 
     private var filters: [CheinCopy] {
@@ -407,9 +428,9 @@ struct L17IncomeDetail: View {
                         ))
                     }) {
                         HStack(spacing: L17Metric.stack) {
-                            L17Text(badge(row), style: .body, weight: .bold, color: row.event == 1 ? CheinColor.success : CheinColor.textPrimary, alignment: .center)
+                            L17Text(badge(row), style: .body, weight: .bold, color: row.event == 1 ? CheinColor.success : CheinColor.accent, alignment: .center)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                .background(CheinColor.secondaryFill, in: Circle())
+                                .background((row.event == 1 ? CheinColor.success : CheinColor.accent).opacity(0.18), in: Circle())
                             VStack(alignment: .leading, spacing: L17Metric.tight) {
                                 L17Text(row.title, style: .body)
                                 L17Text(L17Copy("\(row.date.zh) · \(row.income ? "收入" : "支出")", "\(row.date.en) · \(row.income ? "Income" : "Expenses")"), style: .caption, color: CheinColor.textTertiary)
@@ -490,7 +511,7 @@ struct L17IncomeDetail: View {
 
     private var profit: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
-            Button(action: { session.report(L17Copy("入账口径以平台到账记录为准，已结算不等于已入账", "Posted amounts follow the platform ledger. Settled does not mean paid in")) }) {
+            Button(action: { session.report(L17Copy("入账口径以平台到账记录为准，已结算不等于已入账", "Credited amounts follow the platform's receipt records; settled does not mean credited")) }) {
                 VStack(alignment: .leading, spacing: L17Metric.tight) {
                     L17Text(L17Copy("已入账分润", "Credited revenue share"), style: .footnote, color: CheinColor.textTertiary)
                     L17Text(L17Copy("¥231.60", "¥231.60"), style: .title2, weight: .bold)
@@ -580,12 +601,11 @@ struct L17Analysis: View {
                     Button(action: { selected = index }) {
                         VStack(spacing: L17Metric.tight) {
                             ZStack(alignment: .bottom) {
-                                CheinColor.secondaryFill
-                                    .frame(width: L17Metric.bar, height: L17Metric.hero / 2)
+                                Color.clear.frame(width: L17Metric.bar, height: L17Metric.hero / 2)
                                 (selected == index ? CheinColor.textPrimary : CheinColor.secondaryFill)
                                     .frame(width: L17Metric.bar, height: barHeight(values[index], max: maxValue))
+                                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
                             }
-                            .clipShape(CheinRadius.continuous(CheinRadius.xs))
                             L17Text(L17Data.months[index], style: .caption, weight: selected == index ? .semibold : .regular, color: selected == index ? CheinColor.textPrimary : CheinColor.textTertiary, alignment: .center)
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
@@ -613,7 +633,10 @@ struct L17Analysis: View {
             } else {
                 let total = L17Data.sources.reduce(0) { $0 + $1.1 }
                 ForEach(Array(L17Data.sources.enumerated()), id: \.offset) { _, source in
-                    Button(action: { session.go("income-detail") }) {
+                    Button(action: {
+                        L17Handoff.incomeFilter = source.2 == "brand" ? 2 : 0
+                        session.go("income-detail")
+                    }) {
                         VStack(alignment: .leading, spacing: L17Metric.tight) {
                             HStack {
                                 L17Text(source.0, style: .body)

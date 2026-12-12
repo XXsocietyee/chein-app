@@ -451,9 +451,19 @@ enum L17Data {
     }
 
     static func money(_ value: Double) -> String {
+        decimal(value, grouping: true)
+    }
+
+    /// Amount typed into the withdraw field. Grouping commas would fail `Double` parsing.
+    static func plain(_ value: Double) -> String {
+        decimal(value, grouping: false)
+    }
+
+    private static func decimal(_ value: Double, grouping: Bool) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.locale = Locale(identifier: "en_US")
+        formatter.usesGroupingSeparator = grouping
         formatter.minimumFractionDigits = 2
         formatter.maximumFractionDigits = 2
         return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value)
