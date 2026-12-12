@@ -60,6 +60,8 @@ struct L17MyProjects: View {
             ) { session.pageState = "normal" }
         case "empty":
             empty(for: tab)
+        case "normal", "templates", "activities":
+            list(for: tab)
         default:
             list(for: tab)
         }
@@ -335,7 +337,7 @@ struct L17ProjectCard: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             }
             .buttonStyle(.plain)
-            .overlay(alignment: .top) { Rectangle().fill(CheinColor.secondaryFill).frame(height: 1) }
+            .overlay(alignment: .top) { Divider() }
         }
         .padding(.horizontal, L17Metric.inset)
         .padding(.top, L17Metric.inset)
@@ -399,7 +401,7 @@ struct L17ProjectCard: View {
 struct L17TemplateCard: View {
     let project: L17Project
     @Binding var session: L17Session
-    @State private var busy: String?
+    @Environment(\.cheinLang) private var lang
 
     private var market: String { session.market[project.id] ?? project.market }
 
@@ -435,11 +437,9 @@ struct L17TemplateCard: View {
             Divider()
             L17Ops(spacing: L17Metric.tight) {
             if market == "none" {
-                op(L17Copy("提交广场", "Submit to Plaza"), busy: busy == "submit") {
-                    plaza("submit") {
-                        session.market[project.id] = "review"
-                        session.report(L17Copy("已提交广场审核", "Submitted for Plaza review"))
-                    }
+                op(L17Copy("提交广场", "Submit to Plaza")) {
+                    session.market[project.id] = "review"
+                    session.report(L17Copy("已提交广场审核", "Submitted for Plaza review"))
                 }
             }
             if market == "on" {
@@ -454,26 +454,32 @@ struct L17TemplateCard: View {
                 }
             }
             if market == "off" {
-                op(L17Copy("重新上架", "Relist"), busy: busy == "relist") {
-                    plaza("relist") {
-                        session.market[project.id] = "on"
-                        session.report(L17Copy("已上架广场", "Listed on Plaza"))
-                    }
+                op(L17Copy("重新上架", "Relist")) {
+                    session.market[project.id] = "on"
+                    session.report(L17Copy("已上架广场", "Listed on Plaza"))
                 }
             }
             if market == "review" {
-                op(L17Copy("撤回审核", "Withdraw from review"), busy: busy == "pull") {
-                    plaza("pull") {
-                        session.market[project.id] = "none"
-                        session.report(L17Copy("已撤回广场审核，可重新提交", "Plaza review withdrawn; you can resubmit"))
-                    }
+                op(L17Copy("撤回审核", "Withdraw from review")) {
+                    session.market[project.id] = "none"
+                    session.report(L17Copy("已撤回广场审核，可重新提交", "Plaza review withdrawn; you can resubmit"))
                 }
             }
             if market != "none" {
-                op(L17Copy("审核记录", "Review history")) { session.show(.audit(project.id)) }
+                op(
+                    L17Copy("审核记录", "Review history"),
+                    label: L17Copy("查看\(project.title.zh)的审核记录", "View \(project.title.en)’s review history")
+                ) { session.show(.audit(project.id)) }
             }
-            op(L17Copy("编辑", "Edit")) { session.go("template-editor") }
-            op(L17Copy("删除", "Delete"), destructive: true) {
+            op(
+                L17Copy("编辑", "Edit"),
+                label: L17Copy("编辑\(project.title.zh)", "Edit \(project.title.en)")
+            ) { session.go("template-editor") }
+            op(
+                L17Copy("删除", "Delete"),
+                destructive: true,
+                label: L17Copy("删除\(project.title.zh)", "Delete \(project.title.en)")
+            ) {
                 session.ask(L17Dialog(
                     title: L17Copy("删除节点玩法「\(project.title.zh)」？", "Delete node game “\(project.title.en)”?"),
                     message: L17Copy("只是不想让别人再用的话，从玩法库下架就够了。已经引用了这个玩法的节点不受影响，此操作不可撤销。", "If you just don't want others using it, unlisting from the game library is enough. Nodes already using this game aren't affected. This can't be undone."),
@@ -493,33 +499,15 @@ struct L17TemplateCard: View {
         }
     }
 
-    private func op(_ title: CheinCopy, destructive: Bool = false, busy: Bool = false, action: @escaping () -> Void) -> some View {
+    private func op(_ title: CheinCopy, destructive: Bool = false, label: CheinCopy? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: L17Metric.tight) {
-                if busy {
-                    ProgressView()
-                        .controlSize(.small)
-                        .tint(destructive ? CheinColor.destructive : CheinColor.textSecondary)
-                }
-                L17Text(title, style: .caption, weight: .semibold, color: destructive ? CheinColor.destructive : CheinColor.textSecondary)
-            }
-            .padding(.horizontal, L17Metric.stack)
-            .frame(minHeight: CheinHit.minimum)
-            .overlay(Capsule().stroke(destructive ? CheinColor.destructive : CheinColor.textTertiary, lineWidth: 1))
+            L17Text(title, style: .caption, weight: .semibold, color: destructive ? CheinColor.destructive : CheinColor.textSecondary)
+                .padding(.horizontal, L17Metric.stack)
+                .frame(minHeight: CheinHit.minimum)
+                .overlay(Capsule().stroke(destructive ? CheinColor.destructive : CheinColor.textTertiary))
         }
         .buttonStyle(.plain)
-        .disabled(busy)
-    }
-
-    private func plaza(_ key: String, _ work: @escaping () -> Void) {
-        guard busy == nil else { return }
-        busy = key
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 950_000_000)
-            guard busy == key else { return }
-            busy = nil
-            work()
-        }
+        .accessibilityLabel(Text((label ?? title).text(lang)))
     }
 }
 
@@ -528,7 +516,7 @@ struct L17Ops: Layout {
     var spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 320
+        let width = proposal.width ?? L17Metric.poster
         let rows = pack(width: width, subviews: subviews)
         let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0))
         return CGSize(width: width, height: height)
@@ -654,7 +642,7 @@ struct L17ProjectDetail: View {
                 .clipShape(Rectangle())
                 .overlay {
                     LinearGradient(
-                        colors: [CheinColor.ground.opacity(0.35), CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.7)],
+                        colors: [Color.clear, CheinColor.ground],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -1025,8 +1013,7 @@ struct L17ProjectDetail: View {
                         : L17Copy("哪些内容还能改", "What can still be changed"),
                         style: .footnote, color: CheinColor.textSecondary)
                 Spacer(minLength: L17Metric.tight)
-                L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textTertiary)
-                    .rotationEffect(.degrees(rulesOpen ? 90 : 0))
+                L17Icon(name: rulesOpen ? "chevron.down" : "chevron.right", style: .caption, color: CheinColor.textTertiary)
             }
             .frame(minHeight: CheinHit.minimum)
         }

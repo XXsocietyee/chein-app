@@ -409,12 +409,14 @@ struct L17IncomeDetail: View {
     @ViewBuilder
     private var rows: some View {
         let list = filtered
-        if session.pageState == "empty" && filter == 3 {
-            L17EmptyState(symbol: "tray", title: L17Copy("还没有合作结算", "No partner settlements yet"))
+        if filter == 3 {
+            if session.pageState == "empty" {
+                L17EmptyState(symbol: "tray", title: L17Copy("还没有合作结算", "No partner settlements yet"))
+            } else {
+                profit
+            }
         } else if list.isEmpty || (session.pageState == "capsule-empty" && filter == 0) {
             L17EmptyState(symbol: "tray", title: emptyTitle)
-        } else if filter == 3 {
-            profit
         } else {
             VStack(spacing: L17Metric.stack) {
                 ForEach(list) { row in
@@ -430,7 +432,7 @@ struct L17IncomeDetail: View {
                         HStack(spacing: L17Metric.stack) {
                             L17Text(badge(row), style: .body, weight: .bold, color: row.event == 1 ? CheinColor.success : CheinColor.accent, alignment: .center)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                .background((row.event == 1 ? CheinColor.success : CheinColor.accent).opacity(0.18), in: Circle())
+                                .background(CheinColor.secondaryFill, in: Circle())
                             VStack(alignment: .leading, spacing: L17Metric.tight) {
                                 L17Text(row.title, style: .body)
                                 L17Text(L17Copy("\(row.date.zh) · \(row.income ? "收入" : "支出")", "\(row.date.en) · \(row.income ? "Income" : "Expenses")"), style: .caption, color: CheinColor.textTertiary)
@@ -594,7 +596,7 @@ struct L17Analysis: View {
         let values = series
         let maxValue = max(values.max() ?? 1, 1)
         return VStack(alignment: .leading, spacing: L17Metric.tight) {
-            L17Text(L17Copy("\(L17Data.months[selected].zh)\(mode == 0 ? "收入" : "提现")", "\(L17Data.months[selected].en) \(mode == 0 ? "income" : "withdrawals")"), style: .footnote, color: CheinColor.textTertiary)
+            L17Text(L17Copy("\(L17Data.months[selected].zh)\(mode == 0 ? "收入" : "提现")", "\(L17Data.months[selected].en) \(mode == 0 ? "Income" : "Withdraw")"), style: .footnote, color: CheinColor.textTertiary)
             L17Text(L17Copy("¥\(L17Data.money(values[selected]))", "¥\(L17Data.money(values[selected]))"), style: .title1, weight: .bold)
             HStack(alignment: .bottom, spacing: L17Metric.stack) {
                 ForEach(values.indices, id: \.self) { index in
@@ -611,7 +613,7 @@ struct L17Analysis: View {
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text(L17Copy("\(L17Data.months[index].zh) \(L17Data.money(values[index])) 元", "\(L17Data.months[index].en) \(L17Data.money(values[index])) CNY").text(lang)))
+                    .accessibilityLabel(Text(L17Copy("\(L17Data.months[index].zh) \(yuan(values[index])) 元", "\(L17Data.months[index].en) \(yuan(values[index])) CNY").text(lang)))
                 }
             }
         }
@@ -622,6 +624,10 @@ struct L17Analysis: View {
     private func barHeight(_ value: Double, max peak: Double) -> CGFloat {
         let ratio = CGFloat(value / peak)
         return Swift.max(L17Metric.tight, (L17Metric.hero / 2) * ratio)
+    }
+
+    private func yuan(_ value: Double) -> String {
+        String(format: "%.10g", value)
     }
 
     private var sources: some View {
