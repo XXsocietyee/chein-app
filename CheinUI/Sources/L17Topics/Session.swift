@@ -136,6 +136,7 @@ struct L17Session: Equatable {
     var statusOverride: [String: String] = [:]
     var market: [String: String] = [:]
     var appealed: Set<String> = []
+    var appealPhotos: [String: Int] = [:]
     var savedTemplateIDs: [String] = []
     var favorited: Set<String> = []
     var incomeLoadedMore: Bool = false

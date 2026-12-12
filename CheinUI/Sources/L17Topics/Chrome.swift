@@ -458,7 +458,7 @@ struct L17Host<Content: View>: View {
         .environment(\.l17Session, $session)
         .sheet(item: $session.presented) { item in
             L17SheetWrap(full: item.isFull) {
-                L17SheetRouter(item: item, session: $session)
+                L17OwnedSheets(item: item, session: $session)
             }
         }
     }

@@ -322,7 +322,7 @@ struct L17ReceiverSheet: View {
             Button(action: {
                 session.ask(L17Dialog(
                     title: L17Copy("解除个人收款？", "Unlink personal payouts?"),
-                    message: L17Copy("解除后新的俱乐部收入会暂停，重新绑定后继续", "New club income will pause after unlinking. It resumes once you link again"),
+                    message: L17Copy("解除后新的俱乐部收入会暂停，重新绑定后继续", "New club income will pause after unlinking. It resumes once you link again."),
                     confirmTitle: L17Copy("解除绑定", "Unlink"),
                     cancelTitle: L17Copy("取消", "Cancel"),
                     destructive: true,
@@ -469,8 +469,8 @@ struct L17IncomeDetail: View {
     }
 
     private func badge(_ row: L17Income) -> CheinCopy {
-        if row.event == 1 { return L17Copy("创", "C") }
-        if row.event == 2 { return L17Copy("品", "B") }
+        if row.event == 1 { return L17Copy("创", "New") }
+        if row.event == 2 { return L17Copy("品", "Brand") }
         return L17Copy(String(row.title.zh.prefix(1)), String(row.title.en.prefix(1)))
     }
 
