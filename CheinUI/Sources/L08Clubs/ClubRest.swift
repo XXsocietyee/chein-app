@@ -612,13 +612,13 @@ struct ClubEnrollPage: View {
             team(
                 "t1",
                 CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive"),
-                CheinCopy(zh: "2026-08-09 · 已报名 6 人", en: "2026-08-09 · 6 signed up"),
+                CheinCopy(zh: "2026-08-09 · 已报名 6 人", en: "2026-08-09 · Signed up 6"),
                 summary: CheinCopy(zh: "已支付 6 人 · 可退款 4 人 · 截止 08-09 18:00", en: "6 paid · 4 refundable · Deadline 08-09 18:00")
             )
             team(
                 "t2",
                 CheinCopy(zh: "寻宝猎人 · 豫园篇", en: "Treasure Hunter · Yu Garden edition"),
-                CheinCopy(zh: "2026-12-14 · 已报名 12 人", en: "2026-12-14 · 12 signed up"),
+                CheinCopy(zh: "2026-12-14 · 已报名 12 人", en: "2026-12-14 · Signed up 12"),
                 summary: CheinCopy(zh: "已支付 12 人 · 可退款 12 人", en: "12 paid · 12 refundable")
             )
         }
@@ -758,14 +758,11 @@ struct ClubEnrollPage: View {
     }
 
     private var hits: [(CheinCopy, String)] {
-        let all: [(CheinCopy, String)] = [
+        [
             (CheinCopy(zh: "阿柚", en: "Ayou"), "外滩夜行档案 · 单人票"),
             (CheinCopy(zh: "Kiki", en: "Kiki"), "外滩夜行档案 · 单人票"),
             (CheinCopy(zh: "夜猫子", en: "Night owl"), "外滩夜行档案 · 单人票")
         ]
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return all }
-        return all.filter { $0.0.zh.contains(trimmed) || $0.0.en.localizedCaseInsensitiveContains(trimmed) }
     }
 
     private var searchSheet: some View {
@@ -849,6 +846,10 @@ struct ClubJoinRequestsPage: View {
     private func requestRow(_ row: L08JoinRequest) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             HStack(alignment: .top, spacing: CheinSpace.side) {
+                Image(systemName: "person.crop.circle.fill")
+                    .font(.chein(.title2))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     L08Text(copy: CheinCopy(zh: "\(row.name.zh) \(row.when.zh)", en: "\(row.name.en) \(row.when.en)"), style: .body, weight: .semibold)
                     L08Text(copy: row.note.zh.isEmpty ? CheinCopy(zh: "没有留言", en: "No notes") : CheinCopy(zh: "“\(row.note.zh)”", en: "“\(row.note.en)”"), style: .subhead, color: CheinColor.textSecondary)
@@ -858,7 +859,11 @@ struct ClubJoinRequestsPage: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(spacing: CheinSpace.cardGap) {
-                    Button { rejecting = row } label: {
+                    Button {
+                        rows.removeAll { $0.id == row.id }
+                        if rows.isEmpty { phase = "all-done" }
+                        rejecting = row
+                    } label: {
                         Text(CheinCopy(zh: "拒绝", en: "Decline").text(lang))
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -892,7 +897,7 @@ struct ClubJoinRequestsPage: View {
                 L08Text(copy: CheinCopy(zh: "拒绝理由（会告诉对方）", en: "Decline reason (shared with them)"), style: .title3, weight: .bold)
                 ForEach(reasons, id: \.zh) { reason in
                     Button {
-                        finishReject(row)
+                        finishReject()
                     } label: {
                         L08Text(copy: reason, style: .body, weight: .semibold)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
@@ -923,10 +928,8 @@ struct ClubJoinRequestsPage: View {
         session.say(CheinCopy(zh: "已通过", en: "Approved"))
     }
 
-    private func finishReject(_ row: L08JoinRequest) {
-        rows.removeAll { $0.id == row.id }
+    private func finishReject() {
         rejecting = nil
-        if rows.isEmpty { phase = "all-done" }
         session.say(CheinCopy(zh: "已拒绝", en: "Declined"))
     }
 }
@@ -957,6 +960,8 @@ struct ClubRolesPage: View {
     @State private var picking: String?
     @State private var memberQuery = ""
     @State private var recovered = false
+    @State private var assigning = false
+    @State private var token = UUID()
 
     init(state: String) {
         self.state = state
@@ -1010,6 +1015,7 @@ struct ClubRolesPage: View {
             }
         }
         .background(CheinColor.ground)
+        .onDisappear { token = UUID() }
         .sheet(item: Binding(get: { picking.map { L08Pick(id: $0) } }, set: { picking = $0?.id })) { pick in
             picker(pick.id)
                 .presentationDetents([.large])
@@ -1025,10 +1031,16 @@ struct ClubRolesPage: View {
             }
             L08SectionTitle(copy: CheinCopy(zh: "当前委派", en: "Current assignment"))
             L08Group {
-                HStack {
-                    L08Text(copy: CheinCopy(zh: "阿柚", en: "Ayou"), style: .body, weight: .semibold)
-                    Spacer()
-                    L08Text(copy: CheinCopy(zh: "主理人", en: "Host"), style: .footnote, color: CheinColor.textSecondary)
+                HStack(spacing: CheinSpace.side) {
+                    Image(systemName: "person.crop.circle.fill")
+                        .font(.chein(.title2))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    VStack(alignment: .leading, spacing: 0) {
+                        L08Text(copy: CheinCopy(zh: "阿柚", en: "Ayou"), style: .body, weight: .semibold)
+                        L08Text(copy: CheinCopy(zh: "主理人", en: "Host"), style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    Spacer(minLength: CheinSpace.side)
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinSpace.rowHeight)
@@ -1085,12 +1097,13 @@ struct ClubRolesPage: View {
             L08Foot(copy: eventScope
                 ? CheinCopy(zh: "场次角色只在本场有效，结束后自动收回。", en: "Session roles are valid only for this session and are revoked automatically when it ends.")
                 : CheinCopy(zh: "活动与现场权限按场次单独委派：在「项目 › 场次工具」里分配。", en: "Event and on-site permissions are assigned per session in \"Project > Session tools.\""))
-            L08ReadyButton(title: CheinCopy(zh: "分配", en: "Assign")) { assign() }
+            L08ReadyButton(title: CheinCopy(zh: "分配", en: "Assign"), busy: assigning) { assign() }
                 .padding(.horizontal, CheinSpace.side)
         }
     }
 
     private func assign() {
+        if assigning { return }
         if member.isEmpty {
             session.say(CheinCopy(zh: "先选择成员", en: "Select members first"))
             return
@@ -1099,14 +1112,22 @@ struct ClubRolesPage: View {
             session.say(CheinCopy(zh: "先选择角色", en: "Select a role first"))
             return
         }
+        assigning = true
+        let label = memberLabel
         let title = roleTitle(role)
-        assigned.append((memberLabel, title))
-        session.say(CheinCopy(zh: "已分配：\(memberLabel.zh) · \(title.zh)", en: "Assigned: \(memberLabel.en) · \(title.en)"))
-        member = ""
-        memberLabel = CheinCopy(zh: "", en: "")
-        role = ""
-        summary = CheinCopy(zh: "", en: "")
-        phoneVisible = false
+        let ticket = token
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard ticket == token else { return }
+            assigning = false
+            assigned.append((label, title))
+            session.say(CheinCopy(zh: "已分配：\(label.zh) · \(title.zh)", en: "Assigned: \(label.en) · \(title.en)"))
+            member = ""
+            memberLabel = CheinCopy(zh: "", en: "")
+            role = ""
+            summary = CheinCopy(zh: "", en: "")
+            phoneVisible = false
+        }
     }
 
     private func roleTitle(_ raw: String) -> CheinCopy {
@@ -1307,7 +1328,7 @@ struct ClubGroupCodePage: View {
                             .font(.chein(.title2, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .tracking(CheinRadius.xs / 2)
-                        L08Text(copy: CheinCopy(zh: "\(left)s 后自动刷新", en: "Auto-refreshes in \(left)s"), style: .footnote, color: CheinColor.textSecondary)
+                        L08Text(copy: CheinCopy(zh: "\(left)s 后自动刷新", en: "\(left) s Auto-refreshes in"), style: .footnote, color: CheinColor.textSecondary)
                     }
                 }
                 .padding(CheinSpace.side)
@@ -1353,6 +1374,8 @@ struct ClubNotifyPage: View {
     @State private var bodyError = ""
     @State private var phase: String
     @State private var previewFail = true
+    @State private var previewing = false
+    @State private var previewToken = UUID()
     @State private var previewNote: CheinCopy?
     @State private var delivered = 0
     @State private var failedCount = 0
@@ -1481,8 +1504,23 @@ struct ClubNotifyPage: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            L08ReadyButton(title: CheinCopy(zh: "预览受众", en: "Preview audience"), kind: .secondary) { preview() }
+            L08ReadyButton(title: CheinCopy(zh: "预览受众", en: "Preview audience"), kind: .secondary, busy: previewing) { preview() }
                 .padding(.horizontal, CheinSpace.side)
+            if previewing {
+                L08Group {
+                    HStack(spacing: CheinSpace.side) {
+                        RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                            .fill(CheinColor.surface)
+                            .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.side)
+                        Spacer(minLength: CheinSpace.side)
+                        RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                            .fill(CheinColor.surface)
+                            .frame(width: CheinSpace.rowHeight, height: CheinSpace.side)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinSpace.rowHeight)
+                }
+            }
             if let previewNote {
                 L08InlineNote(title: CheinCopy(zh: "受众预览失败", en: "Audience preview failed"), detail: previewNote, action: L08Strings.retry, onAction: preview)
             }
@@ -1590,6 +1628,8 @@ struct ClubNotifyPage: View {
     private func invalidatePreview() {
         previewed = false
         previewNote = nil
+        previewing = false
+        previewToken = UUID()
     }
 
     private func valid() -> Bool {
@@ -1601,16 +1641,23 @@ struct ClubNotifyPage: View {
     }
 
     private func preview() {
-        guard valid() else { return }
+        guard valid(), !previewing else { return }
         previewNote = nil
-        if previewFail && state == "normal" && audience == 5 {
-            previewFail = false
-            previewed = false
-            previewNote = CheinCopy(zh: "受众预览不可用", en: "Audience preview unavailable")
-            return
+        previewed = false
+        previewing = true
+        let ticket = previewToken
+        let fail = previewFail && state == "normal" && audience == 5
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard ticket == previewToken else { return }
+            previewing = false
+            if fail {
+                previewFail = false
+                previewNote = CheinCopy(zh: "受众预览不可用", en: "Audience preview unavailable")
+                return
+            }
+            previewed = count > 0
         }
-        previewed = count > 0
-        previewNote = nil
     }
 
     private func send() {
@@ -1730,18 +1777,11 @@ struct ClubTransferPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground)
-        .onAppear {
-            if state == "confirm" { ask() }
-        }
     }
 
     private func ask() {
-        let person = people[selected]
-        let title = person.0.zh == "阿柚"
-            ? CheinCopy(zh: "把俱乐部转让给阿柚？", en: "Transfer the club to A-You?")
-            : CheinCopy(zh: "把俱乐部转让给\(person.0.zh)？", en: "Transfer the club to \(person.0.en)?")
         session.ask(L08Dialog(
-            title: title,
+            title: CheinCopy(zh: "把俱乐部转让给阿柚？", en: "Transfer the club to A-You?"),
             message: CheinCopy(zh: "对方确认后立即生效，不能撤回。", en: "Takes effect once they confirm. Can't be undone."),
             confirmTitle: CheinCopy(zh: "确认转让", en: "Confirm transfer"),
             cancelTitle: L08Strings.cancel,
@@ -1783,22 +1823,6 @@ struct ClubAIPlanPage: View {
         _phase = State(initialValue: state)
         _idea = State(initialValue: "周五晚上带新人走一次外滩，轻松一点，结束能拍合照")
         _count = State(initialValue: "15")
-    }
-
-    private var complete: Bool {
-        !idea.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !count.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
-    private var missingPlan: CheinCopy {
-        let ideaEmpty = idea.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let countEmpty = count.trimmingCharacters(in: .whitespaces).isEmpty
-        if ideaEmpty && countEmpty {
-            return CheinCopy(zh: "先写下活动想法和预计人数", en: "Add the event idea and how many people")
-        }
-        if ideaEmpty {
-            return CheinCopy(zh: "先写下活动想法", en: "Add the event idea")
-        }
-        return CheinCopy(zh: "先填写预计人数", en: "Add how many people")
     }
 
     var body: some View {
@@ -1874,7 +1898,7 @@ struct ClubAIPlanPage: View {
                 L08Text(copy: CheinCopy(zh: "越具体，方案越贴合", en: "The more specific, the better the plan"), style: .footnote, color: CheinColor.textSecondary)
                 L08Text(copy: CheinCopy(zh: "预计人数", en: "Expected people"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
                 L08Field(title: "15", text: $count, limit: 5)
-                L08ReadyButton(title: busy ? CheinCopy(zh: "正在策划…", en: "Planning…") : CheinCopy(zh: "生成方案", en: "Generate plans"), ready: complete && !busy) { generate() }
+                L08ReadyButton(title: CheinCopy(zh: "生成方案", en: "Generate plans"), ready: !busy, busy: busy) { generate() }
             }
             .padding(CheinSpace.side)
         }
@@ -2053,10 +2077,7 @@ struct ClubAIPlanPage: View {
     }
 
     private func generate() {
-        guard complete, !busy else {
-            if !complete { session.say(missingPlan) }
-            return
-        }
+        guard !busy else { return }
         busy = true
         let ticket = token
         Task { @MainActor in
