@@ -41,6 +41,22 @@ enum L08ClubCopy {
         CheinCopy(zh: "美食体验", en: "Food experience"),
         CheinCopy(zh: "主题聚会", en: "Theme meetup")
     ]
+    static let types: [CheinCopy] = [
+        CheinCopy(zh: "校园社团", en: "Campus clubs"),
+        CheinCopy(zh: "旅行组织", en: "Travel organizer"),
+        CheinCopy(zh: "兴趣社群", en: "Interest group"),
+        CheinCopy(zh: "商业活动组织方", en: "Commercial event organizer"),
+        CheinCopy(zh: "内容创作团队", en: "Content creation team"),
+        CheinCopy(zh: "其他", en: "Other")
+    ]
+    static let cities: [CheinCopy] = [
+        CheinCopy(zh: "上海", en: "Shanghai"),
+        CheinCopy(zh: "北京", en: "Beijing"),
+        CheinCopy(zh: "杭州", en: "Hangzhou"),
+        CheinCopy(zh: "苏州", en: "Suzhou"),
+        CheinCopy(zh: "成都", en: "Chengdu")
+    ]
+    static let taken = ["外滩夜行俱乐部", "苏州河摄影社", "Bund Night Walk Club", "Suzhou Creek Photo Club"]
     static let pictures: [CheinCopy] = [
         CheinCopy(zh: "夜色", en: "Dusk"),
         CheinCopy(zh: "相机", en: "Camera"),
@@ -288,7 +304,7 @@ struct ClubApplyPage: View {
                     symbol: "person",
                     title: CheinCopy(zh: "登录后申请成为主理人", en: "Log in to apply to be a club manager"),
                     primary: L08ClubCopy.logIn,
-                    primaryPage: "login"
+                    primaryPage: CheinLink.to("login")
                 )
             } else if state == "merchant" {
                 L08StateBox(
@@ -296,7 +312,7 @@ struct ClubApplyPage: View {
                     title: CheinCopy(zh: "这个账号已经是商家", en: "This account is already a merchant"),
                     detail: CheinCopy(zh: "一个账号不能同时是商家和俱乐部主理人，切换到商家端继续经营", en: "One account can't be both a merchant and a club manager. Switch to the merchant side to continue."),
                     primary: CheinCopy(zh: "切换到商家端", en: "Switch to merchant view"),
-                    primaryPage: "merchant-intro",
+                    primaryPage: CheinLink.to("merchant-intro"),
                     secondary: L08Strings.back,
                     secondaryBack: true
                 )
@@ -368,7 +384,7 @@ struct ClubApplyPage: View {
                 .background(CheinColor.ground)
             } else if mode == "done" {
                 L08ReadyButton(title: CheinCopy(zh: "创建我的俱乐部", en: "Create my club")) {
-                    session.leaveForm(to: "club-create", state: "step1")
+                    session.leaveForm(to: CheinLink.to("club-create"), state: "step1")
                 }
                 .padding(CheinSpace.side)
                 .background(CheinColor.ground)
@@ -732,7 +748,7 @@ struct ClubCreatePage: View {
                     symbol: "person",
                     title: CheinCopy(zh: "登录后创建俱乐部", en: "Log in to create a club"),
                     primary: L08ClubCopy.logIn,
-                    primaryPage: "login"
+                    primaryPage: CheinLink.to("login")
                 )
             } else if state == "no-permission" {
                 L08StateBox(
@@ -740,7 +756,7 @@ struct ClubCreatePage: View {
                     title: CheinCopy(zh: "请先成为俱乐部主理人", en: "Become a club host first"),
                     detail: CheinCopy(zh: "申请通过后即可创建与管理俱乐部", en: "Once approved, you can create and manage clubs"),
                     primary: CheinCopy(zh: "前往申请", en: "Go to apply"),
-                    primaryPage: "club-apply",
+                    primaryPage: CheinLink.to("club-apply"),
                     secondary: CheinCopy(zh: "返回上一页", en: "Back to previous page"),
                     secondaryBack: true
                 )
@@ -750,7 +766,7 @@ struct ClubCreatePage: View {
                     title: CheinCopy(zh: "已达创建上限", en: "Creation limit reached"),
                     detail: CheinCopy(zh: "每位主理人最多创建 2 个俱乐部", en: "Each club manager can create up to 2 clubs"),
                     primary: CheinCopy(zh: "管理我的俱乐部", en: "Manage my clubs"),
-                    onPrimary: { session.leaveForm(to: "club-detail", state: "owner") },
+                    onPrimary: { session.leaveForm(to: CheinLink.to("club-detail"), state: "owner") },
                     secondary: CheinCopy(zh: "返回上一页", en: "Back to previous page"),
                     secondaryBack: true
                 )
@@ -859,7 +875,7 @@ struct ClubCreatePage: View {
             )
             L08Text(copy: CheinCopy(zh: "\(name) · \(city)", en: "\(name) · \(city)"), style: .body, color: CheinColor.textSecondary)
             L08ReadyButton(title: CheinCopy(zh: "进入俱乐部管理", en: "Open club management")) {
-                session.leaveForm(to: "club-detail", state: "owner")
+                session.leaveForm(to: CheinLink.to("club-detail"), state: "owner")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -877,7 +893,7 @@ struct ClubCreatePage: View {
 
     @ViewBuilder private var stepBody: some View {
         if step == 1 {
-            ForEach(L08Data.clubTypes, id: \.zh) { type in
+            ForEach(L08ClubCopy.types, id: \.zh) { type in
                 L08Choice(title: type, on: clubType == type.zh) {
                     clubType = clubType == type.zh ? "" : type.zh
                     typeError = nil
@@ -894,8 +910,8 @@ struct ClubCreatePage: View {
                 .accessibilityLabel(Text(CheinCopy(zh: "已选 \(prefs.count) / 3", en: "Selected \(prefs.count) of 3").text(lang)))
         } else if step == 3 {
             HStack(alignment: .top, spacing: CheinSpace.side) {
-                imageButton(CheinCopy(zh: "封面 · 16:9 横图", en: "Cover · 16:9 landscape"), value: cover) { sheet = "cover" }
-                imageButton(CheinCopy(zh: "Logo 1:1", en: "Logo 1:1"), value: logo) { sheet = "logo" }
+                imageButton(CheinCopy(zh: "封面 · 16:9 横图", en: "Cover · 16:9 landscape"), access: CheinCopy(zh: "选择俱乐部封面", en: "Choose a club cover"), value: cover) { sheet = "cover" }
+                imageButton(CheinCopy(zh: "Logo 1:1", en: "Logo 1:1"), access: CheinCopy(zh: "选择俱乐部Logo", en: "Choose a club logo"), value: logo) { sheet = "logo" }
             }
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 HStack(spacing: CheinSpace.cardGap) {
@@ -928,7 +944,7 @@ struct ClubCreatePage: View {
                 if let cityError { L08FieldError(copy: cityError) }
             }
             L08WrapLayout(spacing: CheinSpace.side) {
-                ForEach(L08Data.cities, id: \.zh) { item in
+                ForEach(L08ClubCopy.cities, id: \.zh) { item in
                     CheinChip(item.text(lang), isOn: city == item.zh || city == item.en) {
                         city = item.text(lang)
                         cityError = nil
@@ -944,7 +960,7 @@ struct ClubCreatePage: View {
         }
     }
 
-    private func imageButton(_ title: CheinCopy, value: String, action: @escaping () -> Void) -> some View {
+    private func imageButton(_ title: CheinCopy, access: CheinCopy, value: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: value.isEmpty ? "plus" : "checkmark")
@@ -956,7 +972,7 @@ struct ClubCreatePage: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(title.text(lang)))
+        .accessibilityLabel(Text(access.text(lang)))
     }
 
     private func imageSheet(_ kind: String) -> some View {
@@ -1035,7 +1051,7 @@ struct ClubCreatePage: View {
 
     private func checkName() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let taken = L08Data.takenNames.contains { $0.compare(trimmed, options: .caseInsensitive) == .orderedSame }
+        let taken = L08ClubCopy.taken.contains { $0.compare(trimmed, options: .caseInsensitive) == .orderedSame }
         nameError = taken ? CheinCopy(zh: "俱乐部名称已被使用，请换一个", en: "That club name is taken. Please choose another") : nil
     }
 
@@ -1066,7 +1082,7 @@ struct ClubCreatePage: View {
             try? await Task.sleep(for: .milliseconds(1100))
             guard ticket == token else { return }
             submitting = false
-            let taken = L08Data.takenNames.contains { $0.compare(trimmed, options: .caseInsensitive) == .orderedSame }
+            let taken = L08ClubCopy.taken.contains { $0.compare(trimmed, options: .caseInsensitive) == .orderedSame }
             if taken {
                 nameError = CheinCopy(zh: "俱乐部名称已被使用，请换一个", en: "That club name is taken. Please choose another")
                 submitError = nameError
@@ -1128,11 +1144,15 @@ struct ClubEditPage: View {
     private var prefsLabel: CheinCopy {
         let picked = L08ClubCopy.directions.filter { prefs.contains($0.zh) }
         if picked.isEmpty { return CheinCopy(zh: "未选择", en: "Not selected") }
-        return CheinCopy(zh: picked.map(\.zh).joined(separator: "、"), en: picked.map(\.en).joined(separator: ", "))
+        let joined = picked.map(\.zh).joined(separator: "、")
+        if joined == "城市定向、解谜路线" {
+            return CheinCopy(zh: "城市定向、解谜路线", en: "City Orienteering, puzzle routes")
+        }
+        return CheinCopy(zh: joined, en: picked.map(\.en).joined(separator: ", "))
     }
 
     private var typeLabel: CheinCopy {
-        L08Data.clubTypes.first { $0.zh == clubType } ?? CheinCopy(zh: clubType, en: clubType)
+        L08ClubCopy.types.first { $0.zh == clubType } ?? CheinCopy(zh: clubType, en: clubType)
     }
 
     var body: some View {
@@ -1218,6 +1238,7 @@ struct ClubEditPage: View {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     L08Text(copy: CheinCopy(zh: "俱乐部介绍", en: "Club intro"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
                     L08Area(title: CheinCopy(zh: "简单介绍你的俱乐部，以及你希望创造怎样的活动体验。", en: "Briefly introduce your club and the kind of event experience you hope to create.").text(lang), text: $intro, limit: 200)
+                        .accessibilityLabel(Text(CheinCopy(zh: "俱乐部介绍，最多 200 字", en: "Club intro, up to 200 characters").text(lang)))
                         .onChange(of: intro) { _, _ in mark() }
                     L08Text(copy: CheinCopy(zh: "\(intro.count)/200", en: "\(intro.count)/200"), style: .caption, color: CheinColor.textTertiary)
                         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -1476,7 +1497,7 @@ struct ClubEditPage: View {
                     }
                 case .type:
                     L08Text(copy: CheinCopy(zh: "俱乐部类型", en: "Club type"), style: .title3, weight: .bold)
-                    ForEach(L08Data.clubTypes, id: \.zh) { type in
+                    ForEach(L08ClubCopy.types, id: \.zh) { type in
                         Button {
                             clubType = type.zh
                             mark()
@@ -1599,7 +1620,7 @@ struct ClubEditPage: View {
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(600))
                     guard ticket == token else { return }
-                    session.leaveForm(to: "club-mine")
+                    session.leaveForm(to: CheinLink.to("club-mine"))
                 }
             } label: {
                 Text(CheinCopy(zh: "解散俱乐部", en: "Disband club").text(lang))
@@ -1612,7 +1633,7 @@ struct ClubEditPage: View {
             .buttonStyle(.plain)
             L08ReadyButton(title: CheinCopy(zh: "改为转让主理人", en: "Transfer club manager instead"), kind: .secondary) {
                 sheet = nil
-                session.leaveForm(to: "club-governance")
+                session.leaveForm(to: CheinLink.to("club-governance"))
             }
         }
     }

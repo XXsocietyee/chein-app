@@ -545,7 +545,7 @@ struct ClubEnrollPage: View {
                         symbol: state == "offline" ? "wifi.slash" : "exclamationmark.triangle",
                         title: state == "offline" ? CheinCopy(zh: "网络连接失败", en: "Network connection failed") : CheinCopy(zh: "报名名册加载失败", en: "Couldn't load sign-up roster"),
                         detail: L08ClubCopy.hiccup,
-                        primary: L08Strings.reload,
+                        primary: CheinCopy(zh: "重新加载", en: "Reload"),
                         onPrimary: { recovered = true }
                     )
                 }
@@ -733,7 +733,7 @@ struct ClubEnrollPage: View {
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 HStack(spacing: CheinSpace.side) {
-                    Button { session.open("club-checkin") } label: {
+                    Button { session.open(CheinLink.to("club-checkin")) } label: {
                         Text(row.0.text(lang))
                             .font(.chein(.body))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -742,7 +742,7 @@ struct ClubEnrollPage: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(CheinCopy(zh: "查看 \(row.0.zh) 的报名与退款", en: "View \(row.0.en) sign-up and refund").text(lang)))
-                    Button { session.open("club-checkin", state: row.1 ? "normal" : "pending") } label: {
+                    Button { session.open(CheinLink.to("club-checkin"), state: row.1 ? "normal" : "pending") } label: {
                         Text((row.1 ? CheinCopy(zh: "已核销", en: "Redeemed") : CheinCopy(zh: "待核销", en: "Awaiting redemption")).text(lang))
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(row.1 ? CheinColor.success : CheinColor.warning)
@@ -774,7 +774,7 @@ struct ClubEnrollPage: View {
                     ForEach(Array(hits.enumerated()), id: \.offset) { _, hit in
                         CheinRow(hit.0.text(lang), subtitle: CheinCopy(zh: "外滩夜行档案 · 单人票", en: "Bund Night Walk archive · Solo ticket").text(lang)) {
                             search = false
-                            session.open("club-checkin")
+                            session.open(CheinLink.to("club-checkin"))
                         }
                     }
                 }
@@ -996,7 +996,7 @@ struct ClubRolesPage: View {
                         symbol: state == "offline" ? "wifi.slash" : "exclamationmark.triangle",
                         title: state == "offline" ? CheinCopy(zh: "网络连接失败", en: "Network connection failed") : CheinCopy(zh: "角色管理暂时不可用", en: "Role management is unavailable right now"),
                         detail: state == "offline" ? CheinCopy(zh: "检查网络后重试", en: "Check your network and retry") : CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"),
-                        primary: L08Strings.reload,
+                        primary: CheinCopy(zh: "重新加载", en: "Reload"),
                         onPrimary: { recovered = true }
                     )
                 }
@@ -1247,7 +1247,7 @@ struct ClubGroupCodePage: View {
                     L08StateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "缺少路线或场次信息", en: "Route or session info is missing"))
                     L08Group {
                         CheinRow(CheinCopy(zh: "进入俱乐部管理", en: "Open club management").text(lang)) {
-                            session.open("club-detail", state: "owner")
+                            session.open(CheinLink.to("club-detail"), state: "owner")
                         }
                     }
                 }
@@ -1257,7 +1257,7 @@ struct ClubGroupCodePage: View {
                         symbol: "lock",
                         title: CheinCopy(zh: "当前身份不能出码", en: "Your current role can't issue codes"),
                         primary: CheinCopy(zh: "进入俱乐部管理", en: "Open club management"),
-                        onPrimary: { session.open("club-detail", state: "owner") }
+                        onPrimary: { session.open(CheinLink.to("club-detail"), state: "owner") }
                     )
                 }
             case "normal":
@@ -1267,7 +1267,7 @@ struct ClubGroupCodePage: View {
                             CheinRow(item.text(lang)) {
                                 L08GroupSession.name = item
                                 session.back()
-                                session.open("club-group-code", state: "ready")
+                                session.open(CheinLink.to("club-group-code"), state: "ready")
                             }
                         }
                     }
@@ -1319,7 +1319,9 @@ struct ClubGroupCodePage: View {
                         .frame(minHeight: CheinSpace.rowHeight * 3)
                     } else {
                         Image(systemName: "qrcode")
-                            .font(.system(size: CheinSpace.rowHeight, weight: .regular))
+                            .resizable()
+                            .scaledToFit()
+                            .padding(CheinSpace.side)
                             .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
                             .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
                             .foregroundStyle(CheinColor.primaryText)
@@ -1344,7 +1346,7 @@ struct ClubGroupCodePage: View {
                                 confirmTitle: CheinCopy(zh: "保存", en: "Save"),
                                 cancelTitle: L08Strings.cancel,
                                 destructive: false,
-                                onConfirm: { session.say(L08Strings.savedPhotos) }
+                                onConfirm: { session.say(CheinCopy(zh: "已保存到相册", en: "Saved to Photos")) }
                             ))
                         }
                         L08ReadyButton(title: CheinCopy(zh: "刷新", en: "Refresh"), kind: .secondary) { refresh() }
@@ -1422,17 +1424,20 @@ struct ClubNotifyPage: View {
                         symbol: state == "offline" ? "wifi.slash" : "exclamationmark.triangle",
                         title: state == "offline" ? CheinCopy(zh: "网络连接失败", en: "Network connection failed") : CheinCopy(zh: "通知工具暂时不可用", en: "Notification tool unavailable right now"),
                         detail: state == "offline" ? CheinCopy(zh: "检查网络后重试", en: "Check your network and retry") : CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"),
-                        primary: L08Strings.reload,
+                        primary: CheinCopy(zh: "重新加载", en: "Reload"),
                         onPrimary: { recovered = true }
                     )
                 }
-            } else {
+            } else if state == "normal" || state == "previewed" || state == "sending" || state == "delivered" || state == "partial-failed" {
                 form
             }
         }
         .background(CheinColor.ground)
         .onAppear {
             localize()
+            if state == "previewed" {
+                previewed = true
+            }
             if state == "sending" || state == "delivered" || state == "partial-failed" {
                 beginDelivery(fail: state == "partial-failed", announce: false)
             }
@@ -1737,7 +1742,7 @@ struct ClubTransferPage: View {
                         primaryBack: true
                     )
                 }
-            } else {
+            } else if state == "normal" || state == "confirm" {
                 L08Scaffold(title: CheinCopy(zh: "转让主理人", en: "Transfer club manager"), forceBack: true) {
                     HStack(alignment: .top, spacing: CheinSpace.side) {
                         Image(systemName: "exclamationmark.triangle")
@@ -1988,7 +1993,7 @@ struct ClubAIPlanPage: View {
                     .buttonStyle(.plain)
                     Button {
                         sheet = nil
-                        session.open("publish-template")
+                        session.open(CheinLink.to("publish-template"))
                     } label: {
                         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                             L08Text(copy: CheinCopy(zh: "发布玩法模板", en: "Publish game"), style: .body, weight: .semibold)
@@ -2011,13 +2016,7 @@ struct ClubAIPlanPage: View {
     private var themeReady: Bool { !themeName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private var themeFont: Font {
-        switch font {
-        case 1: return .system(.title2, design: .serif, weight: .semibold)
-        case 2: return .system(.title2, design: .rounded, weight: .semibold)
-        case 3: return .system(.title2, design: .monospaced, weight: .semibold)
-        case 4: return .system(.title3, design: .default, weight: .semibold)
-        default: return .chein(.title2, weight: .bold)
-        }
+        font == 4 ? .chein(.title3, weight: .semibold) : .chein(.title2, weight: .semibold)
     }
 
     private var themeSheet: some View {
@@ -2096,7 +2095,7 @@ struct ClubAIPlanPage: View {
         }
         sheet = nil
         session.say(CheinCopy(zh: "已创建「\(trimmed)」", en: "Created “\(trimmed)”"))
-        session.open("publish-topic")
+        session.open(CheinLink.to("publish-topic"))
     }
 }
 
