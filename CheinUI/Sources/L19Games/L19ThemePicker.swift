@@ -24,7 +24,7 @@ struct L19ThemePicker: View {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         Color.clear.frame(height: 0).id("theme-top")
                         if model.state == "offline" {
-                            L19Banner(text: L19Copy.offline.text(lang))
+                            L19Banner(text: L19Proto.text(L19Copy.offline, lang))
                         }
                         content
                     }
@@ -95,21 +95,21 @@ struct L19ThemePicker: View {
                 }
                 gameTile(
                     title: screenTitle("monopoly"),
-                    detail: L19Copy.monopolyBlurb.text(lang),
+                    detail: L19Proto.text(L19Copy.monopolyBlurb, lang),
                     wash: CheinColor.warning
                 ) {
                     model.go("monopoly", outcome: CheinCopy(zh: "已进入城市大富翁", en: "Entered City Monopoly"))
                 }
                 gameTile(
                     title: screenTitle("city-fog"),
-                    detail: L19Copy.fogBlurb.text(lang),
+                    detail: L19Proto.text(L19Copy.fogBlurb, lang),
                     wash: CheinColor.accent
                 ) {
                     model.go("city-fog", outcome: CheinCopy(zh: "已进入城市迷雾", en: "Entered City Mist"))
                 }
                 gameTile(
                     title: screenTitle("orienteering"),
-                    detail: L19Copy.orientBlurb.text(lang),
+                    detail: L19Proto.text(L19Copy.orientBlurb, lang),
                     wash: CheinColor.success
                 ) {
                     model.go("orienteering", outcome: CheinCopy(zh: "已进入城市定向", en: "Entered City Orienteering"))
@@ -126,7 +126,7 @@ struct L19ThemePicker: View {
             }
             strip(
                 title: L19Copy.perks.text(lang),
-                detail: L19Copy.perksDetail.text(lang),
+                detail: L19Proto.text(L19Copy.perksDetail, lang),
                 wash: CheinColor.accent
             ) {
                 model.go("free-explore", outcome: CheinCopy(zh: "已打开自由探索权益", en: "Opened Free Explore perks"))
@@ -136,8 +136,8 @@ struct L19ThemePicker: View {
 
     private var errorBody: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L19Text(text: L19Copy.themeFailed.text(lang), style: .title3, weight: .semibold)
-            L19Text(text: L19Copy.networkBlip.text(lang), style: .body, color: CheinColor.textSecondary)
+            L19Text(text: L19Proto.text(L19Copy.themeFailed, lang), style: .title3, weight: .semibold)
+            L19Text(text: L19Proto.text(L19Copy.networkBlip, lang), style: .body, color: CheinColor.textSecondary)
             if model.busy {
                 ProgressView()
                     .tint(CheinColor.textPrimary)
@@ -200,9 +200,9 @@ struct L19ThemePicker: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L19Text(text: theme.subtitle.text(lang), style: .footnote, color: CheinColor.textSecondary)
                 HStack(alignment: .top, spacing: CheinSpace.side) {
-                    centeredStat("\(theme.minutes)", L19Copy.minutes.text(lang))
+                    centeredStat("\(theme.minutes)", L19Proto.text(L19Copy.minutes, lang))
                     centeredStat(theme.kilometers, L19Copy.kilometers.text(lang))
-                    centeredStat("\(theme.playable.count)", L19Copy.chapters.text(lang))
+                    centeredStat("\(theme.playable.count)", L19Proto.text(L19Copy.chapters, lang))
                     Button {
                         model.editTheme(index)
                     } label: {
@@ -220,7 +220,7 @@ struct L19ThemePicker: View {
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
                     L19Text(
-                        text: "● \(L19Format.people(theme.live, lang))",
+                        text: liveLine(theme.live),
                         style: .footnote,
                         weight: .semibold,
                         color: CheinColor.success
@@ -314,6 +314,12 @@ struct L19ThemePicker: View {
     private func wash(_ index: Int) -> Color {
         let colors = [CheinColor.sealInk, CheinColor.accent, CheinColor.warning, CheinColor.success, CheinColor.textSecondary]
         return colors[index % colors.count]
+    }
+
+    /// `● 11 人正在玩这条线` rewrites to `● 11 people are playing this route`.
+    private func liveLine(_ count: Int) -> String {
+        if lang == .en { return "● \(count) people are playing this route" }
+        return "● \(L19Format.people(count, lang))"
     }
 
     private func meta(_ theme: L19Theme) -> String {

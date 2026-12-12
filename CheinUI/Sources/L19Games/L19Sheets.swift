@@ -86,11 +86,11 @@ struct L19SheetHost: View {
     private var share: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: CheinSpace.side) {
-                shareTarget(L19Copy.wechat.text(lang), system: "message") { model.shareWeChat() }
+                shareTarget(L19Proto.text(L19Copy.wechat, lang), system: "message") { model.shareWeChat() }
                 shareTarget(L19Copy.moments.text(lang), system: "sparkles") { model.shareMoments() }
                 shareTarget(L19Copy.copyLink.text(lang), system: "square.and.arrow.up") { model.copyShareLink() }
-                shareTarget(L19Copy.makePoster.text(lang), system: "camera") { model.makePoster() }
-                shareTarget(L19Copy.savePicture.text(lang), system: "arrow.down") { model.saveImage() }
+                shareTarget(L19Proto.text(L19Copy.makePoster, lang), system: "camera") { model.makePoster() }
+                shareTarget(L19Proto.text(L19Copy.savePicture, lang), system: "arrow.down") { model.saveImage() }
             }
         }
     }
