@@ -70,16 +70,23 @@ struct L13Pill: View {
     var dimmed = false
     var fills = true
     var tall = true
+    var symbol: String? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(maxWidth: fills ? .infinity : nil, minHeight: tall ? CheinSpace.cta : CheinHit.minimum)
+            HStack(spacing: CheinRadius.s) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.chein(.body, weight: .semibold))
+                }
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: fills ? .infinity : nil, minHeight: tall ? CheinSpace.cta : CheinHit.minimum)
         }
         .buttonStyle(L13PillStyle(role: role, dimmed: dimmed))
         .accessibilityAddTraits(.isButton)
@@ -114,6 +121,8 @@ struct L13KVRow: View {
     let value: String
     var emphasize = false
     var valueColor: Color = CheinColor.textPrimary
+    var labelColor: Color? = nil
+    var symbol: String? = nil
     var tail: String?
     var showsChevron = false
     var action: (() -> Void)?
@@ -129,9 +138,15 @@ struct L13KVRow: View {
 
     private var row: some View {
         HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(labelColor ?? CheinColor.textSecondary)
+                    .frame(width: 20, height: 20)
+            }
             Text(label)
                 .font(.chein(emphasize ? .body : .subhead, weight: emphasize ? .bold : .regular))
-                .foregroundStyle(emphasize ? CheinColor.textPrimary : CheinColor.textSecondary)
+                .foregroundStyle(labelColor ?? (emphasize ? CheinColor.textPrimary : CheinColor.textSecondary))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: CheinSpace.side)
             if value.isEmpty == false || tail != nil {
@@ -235,13 +250,16 @@ struct L13Skeleton: View {
     var body: some View {
         if detail {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                block(height: 300, radius: 0)
-                block(height: 28).padding(.trailing, 80)
-                block(height: 16).padding(.trailing, 140)
-                block(height: 120)
-                block(height: 120)
+                block(height: 260, radius: 0)
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    block(height: 28).padding(.trailing, 80)
+                    block(height: 16).padding(.trailing, 140)
+                    block(height: 120)
+                    block(height: 120)
+                }
+                .padding(.horizontal, CheinSpace.side)
             }
-            .padding(CheinSpace.side)
+            .padding(.top, CheinSpace.side)
         } else if thumbs {
             VStack(spacing: CheinSpace.cardGap) {
                 ForEach(0..<rows, id: \.self) { _ in

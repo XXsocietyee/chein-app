@@ -32,6 +32,7 @@ struct L13OrderDetailView: View {
         Group {
             if live == "loading" {
                 L13Skeleton(detail: true)
+                    .ignoresSafeArea(edges: .top)
             } else if live == "error" {
                 L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.unavailableDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
                     recover()
@@ -52,7 +53,7 @@ struct L13OrderDetailView: View {
             trailing: .orderDetailMenu
         ))
         .onPreferenceChange(L13ScrollMinY.self) { y in
-            let next = y < -160
+            let next = y < -120
             if next != showTitle { showTitle = next }
         }
     }
@@ -137,7 +138,9 @@ struct L13OrderDetailView: View {
                 nextBlock
                 policy
                 danger
-                Color.clear.frame(height: CheinSpace.rowHeight)
+                if hasFooter == false {
+                    Color.clear.frame(height: 40)
+                }
             }
         }
         .coordinateSpace(name: "l13scroll")
@@ -212,13 +215,11 @@ struct L13OrderDetailView: View {
     private var teamBlock: some View {
         if paid && order.team && (status == .notStarted || status == .inProgress) {
             section(L13Copy.withTeam) {
-                VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    L13Text(copy: L13Copy.teamNote, style: .subhead, color: CheinColor.textSecondary)
-                    if status == .inProgress {
-                        L13Text(copy: L13Copy.teamStarted, style: .subhead, color: CheinColor.textSecondary)
-                    }
-                }
-                .padding(CheinSpace.side)
+                Text(L13Copy.teamNote.text(lang) + (status == .inProgress ? "\n" + L13Copy.teamStarted.text(lang) : ""))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(CheinSpace.side)
                 if status != .inProgress {
                     HStack {
                         L13Text(copy: L13Copy.inviteOnly)
@@ -234,7 +235,7 @@ struct L13OrderDetailView: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                kv(L13Copy.inviteTeammates, "", chevron: true) { session.sheet = .team }
+                kv(L13Copy.inviteTeammates, "", labelColor: CheinColor.textPrimary, chevron: true) { session.sheet = .team }
             }
         }
     }
@@ -348,21 +349,34 @@ struct L13OrderDetailView: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: CheinSpace.side) {
                 ForEach(L13Fixtures.stamps, id: \.0.zh) { stamp in
                     Button { session.sheet = .stamp } label: {
-                        VStack(spacing: CheinRadius.s) {
+                        VStack(spacing: CheinRadius.xs) {
                             Image(systemName: stamp.1 ? "star" : "lock")
                                 .font(.chein(.body))
+                                .foregroundStyle(stamp.1 ? CheinColor.warning : CheinColor.textTertiary)
                             Text(stamp.0.text(lang))
                                 .font(.chein(.caption, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                             Text((stamp.1 ? L13Copy.collected : L13Copy.notCollected).text(lang))
                                 .font(.chein(.caption))
+                                .foregroundStyle(stamp.1 ? CheinColor.warning : CheinColor.textTertiary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .foregroundStyle(stamp.1 ? CheinColor.warning : CheinColor.textTertiary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .aspectRatio(1, contentMode: .fit)
                         .padding(CheinRadius.s)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+                        .background(
+                            stamp.1 ? CheinColor.warning.opacity(0.08) : CheinColor.surface,
+                            in: CheinRadius.continuous(CheinRadius.s)
+                        )
+                        .overlay {
+                            RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                                .stroke(
+                                    stamp.1 ? CheinColor.warning.opacity(0.5) : CheinColor.textTertiary.opacity(0.35),
+                                    style: StrokeStyle(lineWidth: 0.5, dash: stamp.1 ? [] : [4, 3])
+                                )
+                        }
                     }
                     .buttonStyle(.plain)
                 }
@@ -379,9 +393,9 @@ struct L13OrderDetailView: View {
     private var rewardBlock: some View {
         if status == .completed {
             section(L13Copy.rewards) {
-                kv(L13Copy.pointsReward, L13Copy.pointsPlus.text(lang), valueColor: CheinColor.success) { session.go("points-history") }
-                kv(L13Copy.nightBadge, L13Copy.issuedWord.text(lang)) { session.go("badges") }
-                kv(L13Copy.coffeeReward, L13Copy.inCoupons.text(lang)) { session.go("coupon-wallet") }
+                kv(L13Copy.pointsReward, L13Copy.pointsPlus.text(lang), valueColor: CheinColor.success, symbol: "circle.circle") { session.go("points-history") }
+                kv(L13Copy.nightBadge, L13Copy.issuedWord.text(lang), symbol: "medal") { session.go("badges") }
+                kv(L13Copy.coffeeReward, L13Copy.inCoupons.text(lang), symbol: "gift") { session.go("coupon-wallet") }
             }
         }
     }
@@ -468,9 +482,18 @@ struct L13OrderDetailView: View {
         } else if status == .completed {
             bar { L13Pill(title: L13Copy.viewRecord.text(lang)) { session.go("roam-history") } }
         } else if status == .notStarted || status == .inProgress {
-            bar { L13Pill(title: L13Copy.viewTickets.text(lang)) { session.go("ticket-wallet") } }
+            bar { L13Pill(title: L13Copy.viewTickets.text(lang), symbol: "ticket") { session.go("ticket-wallet") } }
         } else if status == .refunding || status == .refunded || status == .cancelled {
             bar { L13Pill(title: L13Copy.signUpAgain.text(lang), role: .secondary) { session.go("activity-detail") } }
+        }
+    }
+
+    private var hasFooter: Bool {
+        switch status {
+        case .pendingPayment, .completed, .notStarted, .inProgress, .refunding, .refunded, .cancelled:
+            true
+        default:
+            false
         }
     }
 
@@ -538,6 +561,8 @@ struct L13OrderDetailView: View {
         _ value: String,
         emphasize: Bool = false,
         valueColor: Color = CheinColor.textPrimary,
+        labelColor: Color? = nil,
+        symbol: String? = nil,
         tail: String? = nil,
         chevron: Bool = false,
         action: (() -> Void)? = nil
@@ -547,6 +572,8 @@ struct L13OrderDetailView: View {
             value: value,
             emphasize: emphasize,
             valueColor: valueColor,
+            labelColor: labelColor,
+            symbol: symbol,
             tail: tail,
             showsChevron: chevron,
             action: action

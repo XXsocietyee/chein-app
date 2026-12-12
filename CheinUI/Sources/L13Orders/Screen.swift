@@ -468,15 +468,15 @@ struct L13SheetHost: View {
                 }
                 .buttonStyle(.plain)
                 Button { session.openShare() } label: {
-                    seatRow(L13Copy.seatTwo, L13Copy.seatTwoDetail)
+                    seatRow(L13Copy.seatTwo, L13Copy.seatTwoDetail, chevron: true)
                 }
                 .buttonStyle(.plain)
             }
-            L13Pill(title: L13Copy.sendSeat.text(lang)) { session.openShare() }
+            L13Pill(title: L13Copy.sendSeat.text(lang), symbol: "square.and.arrow.up") { session.openShare() }
         }
     }
 
-    private func seatRow(_ title: CheinCopy, _ detail: CheinCopy) -> some View {
+    private func seatRow(_ title: CheinCopy, _ detail: CheinCopy, chevron: Bool = false) -> some View {
         HStack(spacing: CheinSpace.side) {
             Image(systemName: "person")
                 .font(.chein(.body))
@@ -486,6 +486,11 @@ struct L13SheetHost: View {
                 L13Text(copy: detail, style: .footnote, color: CheinColor.textSecondary)
             }
             Spacer(minLength: 0)
+            if chevron {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
         }
         .foregroundStyle(CheinColor.textPrimary)
         .padding(.horizontal, CheinSpace.side)

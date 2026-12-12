@@ -74,7 +74,7 @@ struct L13OrderListView: View {
                 session.go("my-projects")
             }
         case "loading":
-            L13Skeleton(thumbs: true)
+            L13Skeleton(rows: 5, thumbs: true)
         case "error":
             L13StatusBlock(title: L13Copy.loadFailed, detail: L13Copy.loadFailedDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
                 recover()
@@ -215,62 +215,58 @@ struct L13OrderCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: CheinSpace.side) {
-                RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                    .fill(L13ToneColor.ink(order.modeTone).opacity(0.35))
-                    .frame(width: 118, height: 74)
-                    .overlay {
-                        Image(systemName: "map")
-                            .font(.chein(.title3))
-                            .foregroundStyle(CheinColor.textPrimary)
-                    }
-                VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
-                        Text(order.mode.text(lang))
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(modeInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, CheinRadius.xs)
-                            .padding(.vertical, 2)
-                            .background(modeFill, in: CheinRadius.continuous(CheinRadius.xs))
-                        Spacer(minLength: CheinRadius.s)
-                        Text(order.status.text.text(lang))
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(L13ToneColor.ink(order.status.tone))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Text(order.title.text(lang))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Label(order.when.text(lang), systemImage: "clock")
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let address = order.address {
-                        Button {
-                            onAction(.map)
-                        } label: {
-                            Label(address.text(lang), systemImage: "mappin")
-                                .font(.chein(.caption))
-                                .foregroundStyle(CheinColor.textSecondary)
+            Button { onAction(.open) } label: {
+                HStack(alignment: .top, spacing: CheinSpace.side) {
+                    cover
+                    VStack(alignment: .leading, spacing: CheinRadius.s) {
+                        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+                            Text(order.mode.text(lang))
+                                .font(.chein(.caption, weight: .semibold))
+                                .foregroundStyle(modeInk)
                                 .fixedSize(horizontal: false, vertical: true)
-                                .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                                .padding(.horizontal, CheinRadius.xs)
+                                .padding(.vertical, 2)
+                                .background(modeFill, in: CheinRadius.continuous(CheinRadius.xs))
+                            Spacer(minLength: CheinRadius.s)
+                            Text(order.status.text.text(lang))
+                                .font(.chein(.caption, weight: .semibold))
+                                .foregroundStyle(L13ToneColor.ink(order.status.tone))
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(L13Copy.openMap(address.text(lang)).text(lang)))
+                        Text(order.title.text(lang))
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Label(order.when.text(lang), systemImage: "clock")
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
-            .contentShape(Rectangle())
-            .onTapGesture { onAction(.open) }
+            .buttonStyle(.plain)
+            if let address = order.address {
+                Button { onAction(.map) } label: {
+                    Label(address.text(lang), systemImage: "mappin")
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 118 + CheinSpace.side)
+                .accessibilityLabel(Text(L13Copy.openMap(address.text(lang)).text(lang)))
+            }
             Rectangle()
                 .fill(CheinColor.textTertiary.opacity(0.35))
                 .frame(height: 0.5)
                 .padding(.top, CheinRadius.s)
             HStack(alignment: .center, spacing: CheinSpace.side) {
-                amount
-                    .onTapGesture { onAction(.open) }
+                Button { onAction(.open) } label: {
+                    amount
+                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                }
+                .buttonStyle(.plain)
                 Spacer(minLength: CheinSpace.side)
                 actions
             }
@@ -278,6 +274,21 @@ struct L13OrderCard: View {
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.card)
+                .stroke(CheinColor.textTertiary.opacity(0.25), lineWidth: 0.5)
+        }
+    }
+
+    private var cover: some View {
+        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+            .fill(L13ToneColor.ink(order.modeTone).opacity(0.35))
+            .frame(width: 118, height: 74)
+            .overlay {
+                Image(systemName: "map")
+                    .font(.chein(.title3))
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
     }
 
     private var modeInk: Color {
@@ -324,7 +335,7 @@ struct L13OrderCard: View {
         case .manualRefund:
             cardButton(L13Copy.progress, access: L13Copy.viewProgress, primary: false) { onAction(.open) }
         case .refunding, .refunded:
-            cardButton(L13Copy.refundDetails, access: L13Copy.refundDetails, primary: false) { onAction(.open) }
+            cardButton(L13Copy.refundDetails, access: L13Copy.viewRefundDetails, primary: false) { onAction(.open) }
         default:
             cardButton(L13Copy.details, access: L13Copy.viewDetails, primary: false) { onAction(.open) }
         }

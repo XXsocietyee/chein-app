@@ -63,6 +63,7 @@ enum L13Copy {
     static let progress = CheinCopy(zh: "进度", en: "Progress")
     static let viewProgress = CheinCopy(zh: "查看处理进度", en: "View progress")
     static let refundDetails = CheinCopy(zh: "退款详情", en: "Refund details")
+    static let viewRefundDetails = CheinCopy(zh: "查看退款详情", en: "View refund details")
     static let refund = CheinCopy(zh: "退款", en: "Refund")
     static let due = CheinCopy(zh: "待付款", en: "Awaiting payment")
     static let paidLabel = CheinCopy(zh: "实付款", en: "Paid")
