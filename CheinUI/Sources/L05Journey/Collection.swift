@@ -550,7 +550,7 @@ struct StampAlbumPage: View {
                         .offset(x: box.x, y: box.y)
                         .zIndex(Double(index))
                         .opacity(openStamp?.id == stamp.id ? 0 : 1)
-                        .accessibilityLabel(Text(lang == .en ? "Stamp from \(stamp.place.en)" : "\(stamp.place.zh) 的邮票"))
+                        .accessibilityLabel(Text(CheinCopy(zh: "\(stamp.place.zh) 的邮票", en: "\(stamp.place.en)’s stamp").text(lang)))
                     }
                 }
             }
@@ -1104,7 +1104,11 @@ struct RenameSheet: View {
                         .foregroundStyle(CheinColor.textTertiary)
                 }
             }
-            CheinButton(CheinCopy(zh: "保存", en: "Save").text(lang), enabled: !saving) { save() }
+            CheinButton(
+                CheinCopy(zh: "保存", en: "Save").text(lang),
+                kind: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .secondary : .primary,
+                enabled: !saving
+            ) { save() }
             Spacer(minLength: 0)
         }
         .padding(CheinSpace.side)

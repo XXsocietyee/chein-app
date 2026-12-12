@@ -217,7 +217,7 @@ struct JourneySettlePage: View {
                             .frame(width: CheinSpace.hit, height: CheinSpace.hit)
                             .scaleEffect(mark <= stars ? 1.1 : 1)
                     }
-                    .accessibilityLabel(Text(lang == .en ? "\(mark) stars" : "\(mark)星"))
+                    .accessibilityLabel(Text(CheinCopy(zh: "\(mark)星", en: mark == 1 ? "1 star" : "\(mark) stars").text(lang)))
                 }
             }
             if stars > 0 {
