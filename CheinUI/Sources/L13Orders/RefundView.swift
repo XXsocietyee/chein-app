@@ -1,0 +1,357 @@
+import SwiftUI
+import CheinDesign
+
+struct L13RefundView: View {
+    let state: String
+    @EnvironmentObject private var session: L13Session
+    @Environment(\.cheinLang) private var lang
+    @State private var live: String
+    @State private var reason = -1
+    @State private var qty = 1
+    @State private var note = ""
+    @State private var missing: String?
+    @State private var primed = false
+
+    init(state: String) {
+        self.state = state
+        _live = State(initialValue: state)
+    }
+
+    private var order: L13Order { session.order() }
+    private var calc: (gross: Double, points: Int, cash: Double) { L13Fixtures.refund(order: order, qty: qty) }
+
+    var body: some View {
+        Group {
+            if live == "loading" {
+                L13Skeleton()
+            } else if live == "success" {
+                success
+            } else if live == "failed" {
+                failed
+            } else if live == "closed" {
+                closed
+            } else if live == "half" {
+                half
+            } else {
+                form
+            }
+        }
+        .modifier(L13Chrome(title: L13Copy.refundTitle, trailing: nil))
+        .onAppear(perform: prime)
+        .task(id: live) {
+            guard live == "submitting" else { return }
+            try? await Task.sleep(nanoseconds: 1_400_000_000)
+            session.updateOrder(order.id) {
+                $0.status = .refunding
+                $0.reason = reason >= 0 ? L13Fixtures.reasons[reason] : nil
+            }
+            live = "success"
+            session.pulse(.success)
+        }
+    }
+
+    private func prime() {
+        guard !primed else { return }
+        primed = true
+        qty = order.qty
+    }
+
+    private var summary: some View {
+        Button {
+            session.orderID = order.id
+            session.go("order-detail")
+        } label: {
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                    .fill(L13ToneColor.ink(order.modeTone).opacity(0.35))
+                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    Text(order.title.text(lang))
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(L13Copy.ticketLine(order.ticket.text(lang), order.qty, order.when.text(lang)).text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(L13Copy.paidLine(L13Money.exact(order.wechat), order.points).text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(CheinSpace.side)
+            .frame(minHeight: CheinSpace.rowHeight)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+        .contextMenu {
+            Button(L13Copy.share.text(lang)) { session.openShare() }
+            Button(L13Copy.favorite.text(lang)) { session.toast(L13Copy.saved, haptic: .success) }
+            Button(L13Copy.linkCopied.text(lang)) { session.copyOutcome(order.number, L13Copy.linkCopied) }
+            Button(L13Copy.lessLikeThis.text(lang)) { session.toast(L13Copy.lessLikeThis, haptic: .selection) }
+        }
+    }
+
+    private var form: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                summary
+                if order.qty > 1 {
+                    L13SectionTitle(copy: L13Copy.howMany)
+                    L13Group {
+                        HStack {
+                            L13Text(copy: L13Copy.refundCount(qty, order.qty))
+                            Spacer()
+                            HStack(spacing: CheinSpace.side) {
+                                step(false)
+                                step(true)
+                            }
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinSpace.rowHeight)
+                    }
+                    L13Footnote(copy: L13Copy.partialNote)
+                }
+                L13SectionTitle(copy: L13Copy.reasonHeading)
+                L13Group {
+                    ForEach(L13Fixtures.reasons.indices, id: \.self) { index in
+                        Button {
+                            reason = index
+                            missing = nil
+                            session.pulse(.selection)
+                        } label: {
+                            HStack(spacing: CheinSpace.side) {
+                                Image(systemName: reason == index ? "largecircle.fill.circle" : "circle")
+                                    .font(.chein(.title3))
+                                    .foregroundStyle(reason == index ? CheinColor.success : CheinColor.textTertiary)
+                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                L13Text(copy: L13Fixtures.reasons[index])
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinSpace.rowHeight)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(reason == index ? .isSelected : [])
+                    }
+                }
+                if reason == L13Fixtures.reasons.count - 1 {
+                    TextEditor(text: $note)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .scrollContentBackground(.hidden)
+                        .padding(CheinSpace.side)
+                        .frame(minHeight: CheinSpace.rowHeight)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinSpace.side)
+                        .accessibilityLabel(Text(L13Copy.noteLabel.text(lang)))
+                        .onChange(of: note) { _, new in
+                            if new.count > 200 { note = String(new.prefix(200)) }
+                        }
+                    L13Text(copy: L13Copy.noteCount(note.count), style: .caption, color: CheinColor.textTertiary, alignment: .trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.horizontal, CheinSpace.side)
+                    L13Text(copy: L13Copy.notePlaceholder, style: .caption, color: CheinColor.textTertiary)
+                        .padding(.horizontal, CheinSpace.side)
+                }
+                L13SectionTitle(copy: L13Copy.refundAmount)
+                L13Group {
+                    L13KVRow(label: L13Copy.ticketRefund.text(lang), value: L13Money.exact(calc.gross))
+                    L13KVRow(label: L13Copy.fee.text(lang), value: L13Copy.noFee.text(lang), valueColor: CheinColor.success)
+                    if order.points > 0 {
+                        L13KVRow(label: L13Copy.pointsBack.text(lang), value: L13Copy.pointsValue(calc.points).text(lang))
+                    }
+                    L13KVRow(label: L13Copy.cashBack.text(lang), value: L13Money.exact(calc.cash), emphasize: true)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                    L13Text(copy: L13Copy.cashNote, style: .footnote, color: CheinColor.textTertiary)
+                    Button { session.sheet = .refundRules } label: {
+                        L13Text(copy: L13Copy.refundRules, style: .footnote, weight: .semibold)
+                            .frame(minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side)
+                L13SectionTitle(copy: L13Copy.afterCancel)
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    consequence("calendar", L13Copy.spotReleased)
+                    if order.qty > 1 { consequence("exclamationmark.triangle", L13Copy.companionLoses) }
+                    consequence("exclamationmark.triangle", L13Copy.cannotUndo)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+                VStack(spacing: CheinSpace.side) {
+                    if live == "submitting" {
+                        ProgressView()
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                            .background(CheinColor.destructive, in: Capsule())
+                    } else {
+                        L13Pill(title: L13Copy.submitRefund.text(lang), role: .destructive, dimmed: reason < 0) {
+                            submit()
+                        }
+                    }
+                    if let missing {
+                        Text(missing)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(CheinSpace.side)
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+    }
+
+    private func step(_ up: Bool) -> some View {
+        Button {
+            let next = qty + (up ? 1 : -1)
+            if next < 1 {
+                session.toast(L13Copy.atLeastOne, haptic: .warning)
+            } else if next > order.qty {
+                session.toast(L13Copy.atMost(order.qty), haptic: .warning)
+            } else {
+                qty = next
+                session.pulse(.selection)
+            }
+        } label: {
+            Image(systemName: up ? "plus" : "minus")
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(CheinColor.secondaryFill, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text((up ? L13Copy.moreTickets : L13Copy.fewer).text(lang)))
+    }
+
+    private func consequence(_ symbol: String, _ copy: CheinCopy) -> some View {
+        HStack(alignment: .top, spacing: CheinSpace.side) {
+            Image(systemName: symbol)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.warning)
+            L13Text(copy: copy, style: .subhead, color: CheinColor.textSecondary)
+        }
+    }
+
+    private func submit() {
+        guard reason >= 0 else {
+            missing = L13Copy.chooseReason.text(lang)
+            session.pulse(.warning)
+            return
+        }
+        missing = nil
+        let quote = calc
+        session.ask(L13Dialog(
+            title: L13Copy.cancelSignupTitle,
+            message: L13Copy.confirmCancel(cash: L13Money.exact(quote.cash), points: quote.points),
+            confirm: L13Copy.confirmRefund,
+            cancel: L13Copy.notNow,
+            destructive: true,
+            onConfirm: { live = "submitting" }
+        ))
+    }
+
+    private var success: some View {
+        ScrollView {
+            VStack(spacing: CheinSpace.side) {
+                result(symbol: "checkmark", tint: CheinColor.success, title: L13Copy.submitted, detail: L13Copy.refundEstimate(cash: L13Money.exact(calc.cash), points: calc.points))
+                L13Timeline(steps: [
+                    L13TimelineStep(id: "ask", title: L13Copy.submitRefund, time: L13Copy.justReason(reason >= 0 ? L13Fixtures.reasons[reason].text(lang) : L13Fixtures.reasons[0].text(lang)), phase: .done),
+                    L13TimelineStep(id: "review", title: L13Copy.reviewStep, time: L13Copy.withinTwoHours, phase: .current),
+                    L13TimelineStep(id: "back", title: L13Copy.backWeChat, time: nil, phase: .todo)
+                ])
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .padding(.horizontal, CheinSpace.side)
+                L13Pill(title: L13Copy.viewRefund.text(lang)) {
+                    session.orderID = order.id
+                    session.go("order-detail", state: "refunding")
+                }
+                L13Pill(title: L13Copy.backTickets.text(lang), role: .secondary) { session.go("ticket-wallet") }
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+
+    private var failed: some View {
+        VStack(spacing: CheinSpace.side) {
+            result(symbol: "xmark", tint: CheinColor.destructive, title: L13Copy.notSubmitted, detail: L13Copy.notSubmittedDetail)
+            L13Pill(title: L13Copy.refreshRetry.text(lang)) {
+                live = "normal"
+                session.pulse(.success)
+            }
+            L13Pill(title: L13Copy.contact.text(lang), role: .secondary) { session.sheet = .customerService }
+        }
+        .padding(CheinSpace.side)
+    }
+
+    private var closed: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L13Banner(copy: L13Copy.deadlineBanner)
+                summary
+                L13StatusBlock(title: L13Copy.cannotSelf, detail: L13Copy.cannotSelfDetail, symbol: "lock", actionTitle: L13Copy.requestManual) {
+                    session.ask(L13Dialog(
+                        title: L13Copy.manualTitle,
+                        message: L13Copy.manualDetail,
+                        confirm: L13Copy.submitRequest,
+                        cancel: L13Copy.cancel,
+                        destructive: false,
+                        onConfirm: { session.toast(L13Copy.manualSent, haptic: .success) }
+                    ))
+                }
+                L13Pill(title: L13Copy.contact.text(lang), role: .secondary) { session.sheet = .customerService }
+                    .padding(.horizontal, CheinSpace.side)
+            }
+        }
+    }
+
+    private var half: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L13LargeTitle(copy: L13Copy.refundTitle)
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L13KVRow(label: L13Copy.paidShort.text(lang), value: L13Copy.halfAmount.text(lang))
+                L13KVRow(label: L13Copy.halfRule.text(lang), value: L13Copy.halfRefund.text(lang), valueColor: CheinColor.warning)
+                L13KVRow(label: L13Copy.feeWord.text(lang), value: L13Copy.halfRefund.text(lang))
+            }
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+            L13Footnote(copy: L13Copy.halfFoot)
+            Spacer()
+            HStack(spacing: CheinSpace.side) {
+                L13Pill(title: L13Copy.notNow.text(lang), role: .secondary) { session.back() }
+                L13Pill(title: L13Copy.halfButton.text(lang)) {
+                    session.ask(L13Dialog(
+                        title: L13Copy.halfConfirmTitle,
+                        message: L13Copy.halfConfirmDetail,
+                        confirm: L13Copy.confirmRefund,
+                        cancel: L13Copy.notNow,
+                        destructive: true,
+                        onConfirm: { live = "success" }
+                    ))
+                }
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+
+    private func result(symbol: String, tint: Color, title: CheinCopy, detail: CheinCopy) -> some View {
+        VStack(spacing: CheinSpace.side) {
+            Image(systemName: symbol)
+                .font(.chein(.title1, weight: .bold))
+                .foregroundStyle(tint)
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                .background(tint.opacity(0.2), in: Circle())
+            L13Text(copy: title, style: .title2, weight: .bold, alignment: .center)
+            L13Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, CheinSpace.sectionTop)
+    }
+}

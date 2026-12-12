@@ -1,0 +1,655 @@
+import CheinDesign
+import SwiftUI
+
+struct L14TitleYKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+struct L14Press: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L14LargeTitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.chein(.largeTitle, weight: .bold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
+            .padding(.bottom, CheinSpace.side)
+            .background(
+                GeometryReader { geo in
+                    Color.clear.preference(
+                        key: L14TitleYKey.self,
+                        value: geo.frame(in: .named("l14")).minY
+                    )
+                }
+            )
+    }
+}
+
+struct L14Page<Content: View, Footer: View>: View {
+    @ObservedObject var session: L14Session
+    @ViewBuilder var content: () -> Content
+    @ViewBuilder var footer: () -> Footer
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    L14LargeTitle(text: session.largeTitle())
+                    content()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, CheinSpace.sectionTop)
+            }
+            footer()
+        }
+    }
+}
+
+struct L14Footer<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content()
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+            .padding(.bottom, CheinSpace.sectionTop)
+            .frame(maxWidth: .infinity)
+            .background(CheinColor.ground)
+    }
+}
+
+struct L14SectionTitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textTertiary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, CheinSpace.titleToContent)
+            .padding(.horizontal, CheinSpace.sectionTop)
+            .padding(.bottom, CheinRadius.xs)
+    }
+}
+
+struct L14Group<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+struct L14FootNote: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.sectionTop)
+            .padding(.top, CheinRadius.s)
+    }
+}
+
+struct L14Pill: View {
+    let text: String
+    let tone: L14Tone
+
+    var body: some View {
+        Text(text)
+            .font(.chein(.caption, weight: .semibold))
+            .foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, CheinRadius.s)
+            .padding(.vertical, CheinRadius.xs)
+            .background(color.opacity(0.2), in: Capsule())
+    }
+
+    private var color: Color {
+        switch tone {
+        case .ok: CheinColor.success
+        case .warn: CheinColor.warning
+        case .err: CheinColor.destructive
+        case .mute: CheinColor.textSecondary
+        }
+    }
+}
+
+struct L14StateBox: View {
+    let system: String
+    let title: String
+    let detail: String?
+    var primaryTitle: String?
+    var secondaryTitle: String?
+    var primaryAction: (() -> Void)?
+    var secondaryAction: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: CheinSpace.side) {
+            Image(systemName: system)
+                .font(.chein(.title2, weight: .semibold))
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            Text(title)
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let detail {
+                Text(detail)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let primaryTitle, let primaryAction {
+                CheinButton(primaryTitle, action: primaryAction)
+            }
+            if let secondaryTitle, let secondaryAction {
+                CheinButton(secondaryTitle, kind: .secondary, action: secondaryAction)
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct L14Banner: View {
+    let title: String
+    var detail: String?
+    var actionTitle: String?
+    var tone: L14Tone = .warn
+    var action: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.chein(.body))
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(tone == .err ? CheinColor.destructive : CheinColor.warning)
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                Text(title)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail {
+                    Text(detail)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let actionTitle, let action {
+                Button(action: action) {
+                    Text(actionTitle)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(L14Press())
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+struct L14Chips: View {
+    let titles: [String]
+    let selected: Int
+    let onSelect: (Int) -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: CheinRadius.xs) {
+                ForEach(titles.indices, id: \.self) { index in
+                    CheinChip(titles[index], isOn: selected == index) {
+                        taps += 1
+                        onSelect(index)
+                    }
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .scrollIndicators(.hidden)
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L14Skeleton: View {
+    var rows: Int = 5
+
+    var body: some View {
+        VStack(spacing: CheinRadius.s) {
+            ForEach(0..<rows, id: \.self) { _ in
+                CheinRadius.continuous(CheinRadius.m)
+                    .fill(CheinColor.surface)
+                    .frame(height: CheinSpace.rowHeight)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+    }
+}
+
+struct L14Result: View {
+    let system: String
+    let tone: L14Tone
+    let title: String
+    let message: String
+
+    var body: some View {
+        VStack(spacing: CheinRadius.s) {
+            Image(systemName: system)
+                .font(.chein(.largeTitle, weight: .bold))
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(tone == .err ? CheinColor.destructive : CheinColor.success)
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                .background(
+                    (tone == .err ? CheinColor.destructive : CheinColor.success).opacity(0.18),
+                    in: Circle()
+                )
+            Text(title)
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(message)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
+    }
+}
+
+struct L14PrimaryButton: View {
+    let title: String
+    var busy = false
+    var enabled = true
+    var missing = ""
+    var onMissing: () -> Void = {}
+    let action: () -> Void
+    @State private var note: String?
+    @State private var goTaps = 0
+    @State private var warnTaps = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            Button {
+                if busy { return }
+                if enabled {
+                    note = nil
+                    goTaps += 1
+                    action()
+                } else {
+                    note = missing
+                    warnTaps += 1
+                    onMissing()
+                }
+            } label: {
+                ZStack {
+                    Text(title)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .opacity(busy ? 0 : 1)
+                    if busy {
+                        ProgressView()
+                            .tint(CheinColor.primaryText)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
+                .opacity(enabled || busy ? 1 : 0.35)
+            }
+            .buttonStyle(L14Press())
+            .cheinHaptic(.medium, trigger: goTaps)
+            .cheinHaptic(.warning, trigger: warnTaps)
+
+            if let note, !note.isEmpty {
+                Text(note)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+struct L14DangerButton: View {
+    let title: String
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.destructive, in: Capsule())
+        }
+        .buttonStyle(L14Press())
+        .cheinHaptic(.warning, trigger: taps)
+    }
+}
+
+struct L14MiniButton: View {
+    let title: String
+    var danger = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(danger ? CheinColor.destructive : CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinRadius.s)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(L14Press())
+    }
+}
+
+struct L14IconButton: View {
+    let system: String
+    let label: String
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: system)
+                .font(.chein(.body, weight: .semibold))
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L14Press())
+        .accessibilityLabel(Text(label))
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L14TextNavButton: View {
+    let title: String
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: CheinHit.minimum)
+                .padding(.horizontal, CheinRadius.s)
+        }
+        .buttonStyle(L14Press())
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L14KV: View {
+    let key: String
+    let value: String
+    var valueColor = CheinColor.textPrimary
+    var strong = false
+    var showsCopy = false
+    var action: (() -> Void)?
+
+    var body: some View {
+        if let action {
+            Button(action: action) { label }
+                .buttonStyle(L14Press())
+        } else {
+            label
+        }
+    }
+
+    private var label: some View {
+        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+            Text(key)
+                .font(.chein(.body, weight: strong ? .bold : .regular))
+                .foregroundStyle(strong ? CheinColor.textPrimary : CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: CheinRadius.xs)
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                Text(value)
+                    .font(.chein(.body, weight: strong ? .bold : .regular))
+                    .foregroundStyle(strong ? CheinColor.textPrimary : valueColor)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                if showsCopy {
+                    Image(systemName: "doc.on.doc")
+                        .font(.chein(.footnote))
+                        .symbolRenderingMode(.monochrome)
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+        .padding(.horizontal, CheinSpace.side)
+        .contentShape(Rectangle())
+    }
+}
+
+struct L14EndNote: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textTertiary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .padding(.top, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+struct L14FieldBlock: View {
+    let title: String
+    let required: Bool
+    let text: Binding<String>
+    let placeholder: String
+    var hint: String
+    var counter: String
+    var bad = false
+    var locked = false
+    var capital = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            (Text(title).foregroundStyle(CheinColor.textSecondary) + Text(required ? " *" : "").foregroundStyle(CheinColor.destructive))
+                .font(.chein(.subhead))
+                .fixedSize(horizontal: false, vertical: true)
+            field
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                Text(hint)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(bad ? CheinColor.destructive : CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CheinRadius.xs)
+                Text(counter)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+    }
+
+    private var field: some View {
+        TextField("", text: text, prompt: Text(placeholder).foregroundStyle(CheinColor.textTertiary))
+            .font(.chein(.body))
+            .foregroundStyle(CheinColor.textPrimary)
+            .tint(CheinColor.textPrimary)
+            .l14Capital(capital)
+            .autocorrectionDisabled()
+            .disabled(locked)
+            .frame(minHeight: CheinSpace.fieldHeight)
+            .padding(.horizontal, CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func l14Capital(_ on: Bool) -> some View {
+        #if os(iOS)
+        self.textInputAutocapitalization(on ? .characters : .never)
+        #else
+        self
+        #endif
+    }
+
+    @ViewBuilder
+    func l14Detents(full: Bool) -> some View {
+        #if os(iOS)
+        self
+            .presentationDetents(full ? [.large] : [.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(CheinRadius.sheet)
+            .presentationBackground(CheinColor.ground)
+        #else
+        self
+        #endif
+    }
+}
+
+struct L14DialogLayer: View {
+    @ObservedObject var session: L14Session
+
+    var body: some View {
+        if let dialog = session.dialog {
+            ZStack {
+                CheinColor.ground.opacity(0.72)
+                    .ignoresSafeArea()
+                    .onTapGesture { session.dialog = nil }
+                VStack(spacing: CheinSpace.side) {
+                    Text(title(dialog))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let message = message(dialog) {
+                        Text(message)
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if isDanger(dialog) {
+                        L14DangerButton(title: confirmTitle(dialog)) { confirm(dialog) }
+                    } else {
+                        CheinButton(confirmTitle(dialog)) { confirm(dialog) }
+                    }
+                    CheinButton(cancelTitle(dialog), kind: .secondary) { session.dialog = nil }
+                }
+                .padding(CheinSpace.side)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+                .padding(.horizontal, CheinSpace.side)
+            }
+            .transition(.opacity)
+        }
+    }
+
+    private func title(_ dialog: L14Dialog) -> String {
+        switch dialog {
+        case .withdrawInvoice: session.t(L14Copy.withdrawTitle)
+        case .deleteTitle: session.t(L14Copy.deleteTitleAsk)
+        case .callSupport: session.t(L14Copy.callAsk)
+        }
+    }
+
+    private func message(_ dialog: L14Dialog) -> String? {
+        switch dialog {
+        case .withdrawInvoice: session.t(L14Copy.withdrawMessage)
+        case .deleteTitle(let id):
+            session.titles.first { $0.id == id }?.name(session.lang)
+        case .callSupport: session.t(L14Copy.callDetail)
+        }
+    }
+
+    private func confirmTitle(_ dialog: L14Dialog) -> String {
+        switch dialog {
+        case .withdrawInvoice: session.t(L14Copy.withdrawRequest)
+        case .deleteTitle: session.t(L14Copy.delete)
+        case .callSupport: session.t(L14Copy.call)
+        }
+    }
+
+    private func cancelTitle(_ dialog: L14Dialog) -> String {
+        switch dialog {
+        case .withdrawInvoice: session.t(L14Copy.dontWithdraw)
+        default: session.t(L14Copy.cancel)
+        }
+    }
+
+    private func isDanger(_ dialog: L14Dialog) -> Bool {
+        switch dialog {
+        case .callSupport: false
+        default: true
+        }
+    }
+
+    private func confirm(_ dialog: L14Dialog) {
+        switch dialog {
+        case .withdrawInvoice(let id): session.withdrawInvoice(id)
+        case .deleteTitle(let id): session.deleteTitle(id)
+        case .callSupport: session.placeCall()
+        }
+    }
+}

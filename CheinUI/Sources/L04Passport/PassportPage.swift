@@ -1,0 +1,395 @@
+import SwiftUI
+import CheinDesign
+
+struct PassportPage: View {
+    let state: String
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var session: L04Session
+    @State private var opening: PassportTile?
+    @State private var mode: String
+
+    init(state: String) {
+        self.state = state
+        _mode = State(initialValue: state)
+    }
+
+    private var guest: Bool { mode == "signed-out" }
+    private var showsBody: Bool { mode == "normal" || mode == "mist" || mode == "signed-out" }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+                L04Header(title: L04Copy.passport, showsShare: mode != "loading" && mode != "error")
+                if mode == "normal" || mode == "mist" { streak }
+                if mode == "mist" { mist }
+                if mode == "loading" { loading }
+                if mode == "error" { failed }
+                if showsBody {
+                    if guest == false { stats }
+                    tiles
+                    photos
+                }
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .l04Fill(CheinColor.settingsGround)
+        .overlay { openingCard }
+    }
+
+    private var stats: some View {
+        HStack(alignment: .top, spacing: 0) {
+            reading("4", L04Copy.roam)
+            reading("7", L04Copy.shops)
+            reading("5", L04Copy.activeDays)
+            reading("12.6", L04Copy.km)
+        }
+        .padding(.horizontal, CheinSpace.titleToContent)
+    }
+
+    private func reading(_ value: String, _ label: CheinCopy) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            Text(value)
+                .font(L04Font(.title1, weight: .heavy, italic: true))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l04Wrap()
+            Text(label.text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
+                .l04Wrap()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var tiles: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                ForEach(PassportTile.deck(guest: guest)) { tile in
+                    tileButton(tile)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    private func tileButton(_ tile: PassportTile) -> some View {
+        L04Hit(haptic: .light) { openTile(tile) } label: {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                ZStack {
+                    Image(systemName: tile.symbol)
+                        .font(L04Font(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryText)
+                }
+                .frame(width: L04Metric.tile, height: L04Metric.tile)
+                .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                Text(tile.title.text(lang))
+                    .font(.chein(.subhead, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l04Wrap()
+                    .frame(width: L04Metric.tile, alignment: .leading)
+            }
+            .accessibilityLabel(Text(tile.title.text(lang) + " " + tile.value.text(lang)))
+        }
+    }
+
+    private var photos: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CheinSpace.cardGap) {
+                photo(L04Copy.officialEvent, L04Copy.timedRewards, "flag.fill", "official-detail")
+                photo(L04Copy.officialRoute, L04Copy.routeCount(6), "map.fill", "official-routes")
+                photo(L04Copy.discoverShops, L04Copy.whereNow, "storefront.fill", "roam-nearby")
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    private func photo(_ title: CheinCopy, _ sub: CheinCopy, _ symbol: String, _ page: String) -> some View {
+        L04Hit(haptic: .light) { session.open(page) } label: {
+            ZStack {
+                CheinColor.surface
+                Image(systemName: symbol)
+                    .font(L04Font(.largeTitle, weight: .bold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                VStack {
+                    Spacer(minLength: 0)
+                    Text(title.text(lang))
+                        .font(.chein(.title2, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .l04Wrap(.center)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                VStack {
+                    Spacer(minLength: 0)
+                    Text(sub.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l04Wrap(.center)
+                        .padding(.bottom, CheinSpace.side)
+                        .padding(.horizontal, CheinSpace.side)
+                }
+            }
+            .frame(width: L04Metric.photoWidth, height: L04Metric.photoHeight)
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
+            .accessibilityLabel(Text(title.text(lang) + " " + sub.text(lang)))
+        }
+    }
+
+    private var streak: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    HStack(spacing: CheinRadius.xs) {
+                        Image(systemName: "flame.fill")
+                            .foregroundStyle(CheinColor.warning)
+                        Text(L04Copy.streakTitle.text(lang))
+                            .font(.chein(.title3, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .l04Wrap()
+                    }
+                    Text(L04Copy.streakTomorrow.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l04Wrap()
+                }
+                Spacer(minLength: CheinSpace.side)
+                VStack(alignment: .trailing, spacing: CheinRadius.xs) {
+                    Text(L04Copy.level.text(lang))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    Text(L04Copy.expLeft.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l04Wrap(.trailing)
+                }
+            }
+            L04Bar(fraction: 0.72)
+            HStack(spacing: CheinRadius.xs) {
+                ForEach(0..<7, id: \.self) { index in
+                    Text(weekday(index))
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(index < 6 ? CheinColor.primaryText : CheinColor.textTertiary)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.titleToContent)
+                        .background(index < 6 ? CheinColor.warning : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                }
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func weekday(_ index: Int) -> String {
+        let zh = ["一", "二", "三", "四", "五", "六", "日"]
+        let en = ["M", "T", "W", "T", "F", "S", "S"]
+        return lang == .en ? en[index] : zh[index]
+    }
+
+    private var mist: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                Text("12")
+                    .font(L04Font(.largeTitle, weight: .heavy))
+                    .foregroundStyle(CheinColor.textPrimary)
+                Text("%")
+                    .font(.chein(.title2, weight: .heavy))
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
+            Text(L04Copy.mistLine.text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l04Wrap()
+            ForEach(L04Data.districts) { district in
+                HStack(spacing: CheinSpace.side) {
+                    Text(district.name.text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinSpace.rowHeight + CheinSpace.side, alignment: .leading)
+                        .l04Wrap()
+                    L04Bar(fraction: district.fraction)
+                    Text(district.tier.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(width: CheinSpace.cta, alignment: .trailing)
+                        .l04Wrap(.trailing)
+                }
+                .frame(minHeight: CheinHit.minimum)
+            }
+            letter
+        }
+        .padding(.horizontal, CheinSpace.titleToContent)
+    }
+
+    private var letter: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: CheinSpace.side) {
+                Image(systemName: "pawprint.fill")
+                    .font(.chein(.title3))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(CheinColor.surface, in: Circle())
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    Text(L04Copy.todayLetter.text(lang))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .l04Wrap()
+                    Text(L04Copy.anyRiddle.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l04Wrap()
+                }
+            }
+            .padding(.bottom, CheinSpace.side)
+            ForEach(L04Data.riddles) { riddle in
+                L04Hit(haptic: .selection) { tapRiddle(riddle) } label: {
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        Text(riddle.done ? "✓" : riddle.tag.text(lang))
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(riddle.done ? CheinColor.primaryText : CheinColor.textPrimary)
+                            .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                            .background(riddle.done ? CheinColor.success : CheinColor.secondaryFill, in: Circle())
+                        Text(riddle.text.text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(riddle.done ? CheinColor.textTertiary : CheinColor.textPrimary)
+                            .strikethrough(riddle.done)
+                            .l04Wrap()
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    private var loading: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            HStack {
+                ForEach([L04Copy.roam, L04Copy.shops, L04Copy.activeDays, L04Copy.km], id: \.zh) { label in
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        Text("—")
+                            .font(L04Font(.title1, weight: .heavy, italic: true))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        Text(label.text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .l04Wrap()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .accessibilityLabel(Text(L04Copy.loadingPassport.text(lang)))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CheinSpace.cardGap) {
+                    ForEach(0..<5, id: \.self) { _ in
+                        CheinRadius.continuous(CheinRadius.m)
+                            .fill(CheinColor.surface)
+                            .frame(width: L04Metric.tile, height: L04Metric.tile)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var failed: some View {
+        L04StateBox(
+            symbol: "exclamationmark.triangle",
+            title: L04Copy.passportFailed,
+            detail: L04Copy.networkAgain,
+            actionTitle: L04Copy.retry,
+            primary: false
+        ) {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(700))
+                session.succeed()
+                mode = "normal"
+            }
+        }
+    }
+
+    @ViewBuilder private var openingCard: some View {
+        if let tile = opening {
+            ZStack(alignment: .bottom) {
+                CheinColor.settingsGround.ignoresSafeArea()
+                VStack {
+                    Spacer(minLength: CheinSpace.rowHeight)
+                    ZStack(alignment: .bottom) {
+                        CheinColor.primaryFill
+                        Image(systemName: tile.symbol)
+                            .font(L04Font(.largeTitle, weight: .heavy))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                            Text(tile.title.text(lang))
+                                .font(.chein(.title2, weight: .bold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .l04Wrap()
+                            Text((guest ? L04Copy.ownHistory : tile.value).text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .l04Wrap()
+                        }
+                        .padding(CheinSpace.side)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(CheinColor.surface)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: L04Metric.photoWidth + L04Metric.tile)
+                    .clipShape(CheinRadius.continuous(CheinRadius.l))
+                    .padding(.horizontal, CheinSpace.side)
+                    Spacer(minLength: CheinSpace.sectionTop)
+                }
+            }
+            .transition(.opacity)
+        }
+    }
+
+    private func openTile(_ tile: PassportTile) {
+        if reduceMotion {
+            finish(tile)
+            return
+        }
+        withAnimation(CheinMotion.pop) { opening = tile }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(560))
+            withAnimation(CheinMotion.push) { opening = nil }
+            finish(tile)
+        }
+    }
+
+    private func finish(_ tile: PassportTile) {
+        if guest {
+            session.open("login")
+        } else {
+            session.open(tile.page)
+        }
+    }
+
+    private func tapRiddle(_ riddle: L04Riddle) {
+        if riddle.done {
+            session.say(L04Copy.riddleSolved)
+        } else {
+            session.open("roam-start")
+        }
+    }
+}
+
+struct PassportTile: Identifiable {
+    var id: String { key }
+    var key: String
+    var title: CheinCopy
+    var value: CheinCopy
+    var symbol: String
+    var page: String
+
+    static func deck(guest: Bool) -> [PassportTile] {
+        let blank = CheinCopy(zh: "", en: "")
+        return [
+            PassportTile(key: "history", title: L04Copy.historyTrips, value: guest ? blank : L04Copy.journeysDone(4), symbol: "point.topleft.down.to.point.bottomright.curvepath", page: "roam-history"),
+            PassportTile(key: "stamp", title: L04Copy.stampAlbum, value: guest ? blank : L04Copy.deviceStamps(7), symbol: "seal.fill", page: "p3-stamp-album"),
+            PassportTile(key: "goals", title: L04Copy.goals, value: guest ? blank : L04Copy.setSmallGoal, symbol: "flag.fill", page: "tools-goals")
+        ]
+    }
+}

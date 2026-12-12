@@ -1,0 +1,202 @@
+import SwiftUI
+import CheinDesign
+
+struct L02Frame: Equatable {
+    var id: String
+    var state: String
+}
+
+struct L02UndoBox: Identifiable {
+    let id = UUID()
+    let message: CheinCopy
+    let restore: () -> Void
+}
+
+enum L02Timing {
+    /// Info toasts stay up for the undo window — the only duration token.
+    static var toast: UInt64 { UInt64(CheinUndo.window * 1_000_000_000) }
+}
+
+final class L02Session: ObservableObject {
+    @Published var stack: [L02Frame]
+    @Published var toast: String?
+    @Published var toastID = 0
+    @Published var undo: L02UndoBox?
+    @Published var city = L02City.shanghai
+    @Published var history: [String] = ["外滩", "夜行"]
+    @Published var notices: [L02Notice] = L02Notice.seed
+    @Published var hiddenFavs: Set<String> = []
+    @Published var pushOn = false
+    @Published var quietLabel: CheinCopy?
+    @Published var filter = L02Filter()
+    @Published var keyword = "路线"
+    @Published var route = ""
+
+    init(pageID: String, state: String) {
+        stack = [L02Frame(id: pageID, state: state)]
+        if state == "no-history" { history = [] }
+        if state == "quiet" { quietLabel = L02Copy.quietNight }
+        if pageID == "search-results", state == "empty" { keyword = "zzz" }
+    }
+
+    var pageID: String { stack.last?.id ?? "home-feed" }
+
+    func open(_ id: String, state: String = "normal") {
+        let dest = CheinLink.to(id)
+        route = dest
+        stack.append(L02Frame(id: dest, state: state))
+    }
+
+    func pop() {
+        guard stack.count > 1 else { return }
+        stack.removeLast()
+    }
+
+    func replaceState(_ state: String) {
+        guard var last = stack.last else { return }
+        last.state = state
+        stack[stack.count - 1] = last
+    }
+
+    func say(_ copy: CheinCopy, _ lang: CheinLang) {
+        toast = copy.text(lang)
+        toastID += 1
+    }
+
+    func beginUndo(_ message: CheinCopy, restore: @escaping () -> Void) {
+        let box = L02UndoBox(message: message, restore: restore)
+        undo = box
+        let token = box.id
+        Task {
+            try? await Task.sleep(nanoseconds: L02Timing.toast)
+            if undo?.id == token { undo = nil }
+        }
+    }
+
+    var unread: Int { notices.filter(\.unread).count }
+
+    func markAllRead() {
+        for index in notices.indices { notices[index].unread = false }
+    }
+
+    func markRead(_ id: String) {
+        guard let index = notices.firstIndex(where: { $0.id == id }) else { return }
+        notices[index].unread = false
+    }
+
+    func removeNotice(_ id: String) {
+        guard let index = notices.firstIndex(where: { $0.id == id }) else { return }
+        let item = notices[index]
+        notices.remove(at: index)
+        beginUndo(L02Copy.noticeDeleted) { [weak self] in
+            self?.notices.insert(item, at: min(index, self?.notices.count ?? 0))
+        }
+    }
+}
+
+enum L02Copy {
+    static let back = CheinCopy(zh: "返回", en: "Back")
+    static let close = CheinCopy(zh: "关闭", en: "Close")
+    static let retry = CheinCopy(zh: "重试", en: "Retry")
+    static let cancel = CheinCopy(zh: "取消", en: "Cancel")
+    static let delete = CheinCopy(zh: "删除", en: "Delete")
+    static let confirm = CheinCopy(zh: "确定", en: "OK")
+    static let gotIt = CheinCopy(zh: "知道了", en: "Got it")
+    static let share = CheinCopy(zh: "分享", en: "Share")
+    static let search = CheinCopy(zh: "搜索", en: "Search")
+    static let filter = CheinCopy(zh: "筛选", en: "Filter")
+    static let reset = CheinCopy(zh: "重置", en: "Reset")
+    static let done = CheinCopy(zh: "完成", en: "Done")
+    static let save = CheinCopy(zh: "保存", en: "Save")
+    static let all = CheinCopy(zh: "全部", en: "All")
+    static let login = CheinCopy(zh: "登录", en: "Log in")
+    static let settings = CheinCopy(zh: "去设置", en: "Go to settings")
+    static let notNow = CheinCopy(zh: "暂不", en: "Not now")
+    static let allow = CheinCopy(zh: "允许", en: "Allow")
+    static let dontAllow = CheinCopy(zh: "不允许", en: "Don't Allow")
+    static let undone = CheinCopy(zh: "已撤销", en: "Undone")
+    static let deleted = CheinCopy(zh: "已删除", en: "Deleted")
+    static let noticeDeleted = CheinCopy(zh: "已删除这条通知", en: "Notification deleted")
+    static let favRemoved = CheinCopy(zh: "已从收藏移除", en: "Removed from saved")
+    static let missingPage = CheinCopy(zh: "这个页面还没有内容", en: "This page has no content yet")
+    static let offline = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time")
+    static let net = CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment.")
+    static let noMore = CheinCopy(zh: "没有更多了", en: "No more")
+    static let noMoreDot = CheinCopy(zh: "· 没有更多了 ·", en: "Nothing more to load")
+    static let loadingMore = CheinCopy(zh: "正在加载更多", en: "Loading more")
+    static let switchCity = CheinCopy(zh: "切换城市", en: "Switch city")
+    static let free = CheinCopy(zh: "免费", en: "Free")
+    static let view = CheinCopy(zh: "查看", en: "View")
+    static let quietNight = CheinCopy(zh: "22:00–08:00", en: "22:00–08:00")
+    static let quietLate = CheinCopy(zh: "23:00–09:00", en: "23:00–09:00")
+    static let off = CheinCopy(zh: "关闭", en: "Off")
+    static let wechat = CheinCopy(zh: "微信好友", en: "WeChat friends")
+    static let moments = CheinCopy(zh: "朋友圈", en: "Moments")
+    static let copyLink = CheinCopy(zh: "复制链接", en: "Copy link")
+    static let poster = CheinCopy(zh: "生成海报", en: "Create poster")
+    static let saveImage = CheinCopy(zh: "保存图片", en: "Save image")
+    static let sentWechat = CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend")
+    static let sentMoments = CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments")
+    static let linkCopied = CheinCopy(zh: "已复制链接", en: "Link copied")
+    static let posterMade = CheinCopy(zh: "海报已生成，长按可保存", en: "Poster is ready. Touch and hold to save it.")
+    static let savedPhotos = CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
+    static let needKeyword = CheinCopy(zh: "请输入搜索内容", en: "Enter a search term")
+    static let themes = CheinCopy(zh: "主题", en: "Themes")
+    static let events = CheinCopy(zh: "活动", en: "Events")
+    static let posts = CheinCopy(zh: "帖文", en: "Posts")
+    static let shops = CheinCopy(zh: "店铺", en: "Shops")
+    static let follow = CheinCopy(zh: "关注", en: "Follow")
+    static let following = CheinCopy(zh: "已关注", en: "Following")
+    static let unfollowed = CheinCopy(zh: "已取消关注", en: "Unfollowed")
+    static let liked = CheinCopy(zh: "已点赞", en: "Liked")
+    static let unliked = CheinCopy(zh: "已取消点赞", en: "Like removed")
+    static let price = CheinCopy(zh: "价格", en: "Price")
+    static let time = CheinCopy(zh: "时间", en: "Time")
+    static let place = CheinCopy(zh: "地点", en: "Place")
+    static let openLong = CheinCopy(zh: "长期开放", en: "Open long term")
+    static let today = CheinCopy(zh: "今天", en: "Today")
+    static let tomorrow = CheinCopy(zh: "明天", en: "Tomorrow")
+    static let pickDate = CheinCopy(zh: "选择日期", en: "Choose a date")
+    static let recent = CheinCopy(zh: "最近", en: "Recent")
+    static let undo = CheinCopy(zh: "撤销", en: "Undo")
+}
+
+struct L02Filter: Equatable {
+    var date = ""
+    var start = ""
+    var end = ""
+    var minPrice = 0
+    var maxPrice = 500
+    var recent = true
+    var category = ""
+    var tag = ""
+    var role = ""
+
+    var isNarrow: Bool {
+        !date.isEmpty || minPrice > 0 || maxPrice < 500 || !recent || !category.isEmpty || !tag.isEmpty || !role.isEmpty
+    }
+
+    func summary(_ lang: CheinLang) -> String {
+        var parts: [String] = []
+        if date == "1" { parts.append(L02Copy.today.text(lang)) }
+        if date == "2" { parts.append(L02Copy.tomorrow.text(lang)) }
+        if date == "3" { parts.append(CheinCopy(zh: "自选日期", en: "Custom dates").text(lang)) }
+        if minPrice > 0 || maxPrice < 500 { parts.append("¥\(minPrice)–\(maxPrice)") }
+        if !category.isEmpty { parts.append(category) }
+        if !tag.isEmpty { parts.append(tag) }
+        if !role.isEmpty { parts.append(role) }
+        if !recent { parts.append(CheinCopy(zh: "不限时间", en: "Any time").text(lang)) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+extension View {
+    func l02Wrap() -> some View {
+        fixedSize(horizontal: false, vertical: true)
+    }
+
+    func l02Screen(_ ground: CheinGround = .content) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .cheinGround(ground)
+    }
+}

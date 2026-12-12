@@ -1,0 +1,216 @@
+import SwiftUI
+import CheinDesign
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
+
+struct L13Hop: Hashable {
+    var id: String
+    var state: String
+}
+
+enum L13Sheet: String, Identifiable {
+    case orderListMenu
+    case orderDetailMenu
+    case ticketWalletMenu
+    case ticketDetailMenu
+    case couponWalletMenu
+    case customerService
+    case map
+    case share
+    case refundRules
+    case team
+    case seats
+    case stamp
+    case couponRules
+    case couponInfo
+    case walletPass
+    case companionSeats
+    case squadInvite
+    case seatClaim
+
+    var id: String { rawValue }
+}
+
+struct L13Dialog {
+    var title: CheinCopy
+    var message: CheinCopy
+    var confirm: CheinCopy
+    var cancel: CheinCopy
+    var destructive: Bool
+    var onConfirm: () -> Void
+}
+
+struct L13UndoOffer {
+    var message: String
+    var onUndo: () -> Void
+}
+
+enum L13Consent {
+    case idle
+    case saving
+    case saved
+}
+
+@MainActor
+final class L13Session: ObservableObject {
+    @Published var path: [L13Hop] = []
+    @Published var orders: [L13Order] = L13Fixtures.orders
+    @Published var sheet: L13Sheet?
+    @Published var dialog: L13Dialog?
+    @Published var toastText: String?
+    @Published var undo: L13UndoOffer?
+    @Published var mapAddress: CheinCopy?
+    @Published var inviteOnly = false
+    @Published var consent: L13Consent = .idle
+    @Published var following = false
+    @Published var passCheckedIn = false
+    @Published var haptic: CheinHaptic = .selection
+    @Published var hapticTick = 0
+
+    var lang: CheinLang = .zh
+    var orderID = "o1"
+    var ticketID = "w1"
+    var couponID = "q1"
+    private var toastGeneration = 0
+    private var undoTask: Task<Void, Never>?
+    private var consentTask: Task<Void, Never>?
+
+    func text(_ copy: CheinCopy) -> String { copy.text(lang) }
+
+    func pulse(_ haptic: CheinHaptic) {
+        self.haptic = haptic
+        hapticTick += 1
+    }
+
+    func toast(_ copy: CheinCopy, haptic: CheinHaptic = .selection) {
+        toastText = text(copy)
+        pulse(haptic)
+        toastGeneration += 1
+        let generation = toastGeneration
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            guard let self, self.toastGeneration == generation else { return }
+            self.toastText = nil
+        }
+    }
+
+    func go(_ pageID: String, state: String = "normal") {
+        path.append(L13Hop(id: CheinLink.to(pageID), state: state))
+        pulse(.light)
+    }
+
+    func back() {
+        guard !path.isEmpty else { return }
+        path.removeLast()
+        pulse(.selection)
+    }
+
+    func ask(_ dialog: L13Dialog) {
+        self.dialog = dialog
+        pulse(.warning)
+    }
+
+    func confirmDialog() {
+        let action = dialog?.onConfirm
+        dialog = nil
+        action?()
+    }
+
+    func openShare() {
+        sheet = .share
+        pulse(.light)
+    }
+
+    func openMap(_ address: CheinCopy) {
+        mapAddress = address
+        sheet = .map
+        pulse(.light)
+    }
+
+    func copyOutcome(_ value: String, _ outcome: CheinCopy) {
+        #if os(iOS)
+        UIPasteboard.general.string = value
+        #elseif os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(value, forType: .string)
+        #endif
+        toast(outcome, haptic: .light)
+    }
+
+    func order(id: String? = nil) -> L13Order {
+        L13Fixtures.order(id ?? orderID, in: orders)
+    }
+
+    func updateOrder(_ id: String, _ change: (inout L13Order) -> Void) {
+        guard let index = orders.firstIndex(where: { $0.id == id }) else { return }
+        change(&orders[index])
+    }
+
+    func deleteOrder(_ id: String) {
+        guard let index = orders.firstIndex(where: { $0.id == id }) else { return }
+        let removed = orders.remove(at: index)
+        pulse(.medium)
+        offerUndo(L13Copy.deleted) { [weak self] in
+            guard let self else { return }
+            let insert = min(index, self.orders.count)
+            self.orders.insert(removed, at: insert)
+            self.pulse(.light)
+        }
+    }
+
+    func pinOrder(_ id: String) {
+        guard let index = orders.firstIndex(where: { $0.id == id }) else { return }
+        let order = orders.remove(at: index)
+        orders.insert(order, at: 0)
+        toast(L13Copy.pinned, haptic: .light)
+    }
+
+    func offerUndo(_ copy: CheinCopy, restore: @escaping () -> Void) {
+        undo = nil
+        undoTask?.cancel()
+        self.undo = L13UndoOffer(message: text(copy), onUndo: restore)
+        undoTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
+            guard let self, !Task.isCancelled else { return }
+            self.undo = nil
+        }
+    }
+
+    func takeUndo() {
+        undoTask?.cancel()
+        let action = undo?.onUndo
+        undo = nil
+        action?()
+    }
+
+    func toggleConsent() {
+        if consent == .saving { return }
+        if consent == .saved {
+            consent = .idle
+            toast(L13Copy.unsubscribed, haptic: .selection)
+            return
+        }
+        consent = .saving
+        pulse(.selection)
+        consentTask?.cancel()
+        consentTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            guard let self, !Task.isCancelled, self.consent == .saving else { return }
+            self.consent = .saved
+            self.pulse(.success)
+        }
+    }
+
+    func toggleFollow() {
+        following.toggle()
+        toast(following ? L13Copy.followed : L13Copy.unfollowed, haptic: following ? .success : .selection)
+    }
+
+    func toggleInvite() {
+        inviteOnly.toggle()
+        toast(inviteOnly ? L13Copy.inviteNext : L13Copy.openNext, haptic: .selection)
+    }
+}

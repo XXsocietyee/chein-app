@@ -1,7 +1,53 @@
 import CheinDesign
 
 public enum L13Orders {
-    /// Fill this with one spec per id in the test contract, same order.
-    /// Read states from the prototype page registration. Do not invent ids.
-    public static let pages: [CheinPageSpec] = []
+    /// Page ids, titles, and states from the prototype registration in
+    /// `proto/pages/ticketing-b/orders.js` and `tickets.js`.
+    /// `refund` also lists `half`, which `zz-opt.js` appends to that page.
+    ///
+    /// Token notes, where CheinDesign has no nearer value:
+    /// - Informational status uses `accent`. Route-mode chips and ticket art use `warning`, `success`, or `secondaryFill`.
+    /// - Hero and wallet photography is a `surface` panel; the prototype assets are not in this target.
+    /// - Cards use the 22 pt card radius and rows use the 62 pt row, from the spacing tokens.
+    /// - The timeline connector uses the extra-small radius.
+    /// - The half-refund confirm is a white primary. The prototype painted that one control warning orange.
+    /// - The share sheet is a vertical list so English wraps and every target stays at least 44 pt.
+    /// - Review-only “模拟” controls are represented by their screen states.
+    public static let pages: [CheinPageSpec] = [
+        CheinPageSpec(
+            id: "order-list",
+            title: "我的订单",
+            states: ["normal", "loading", "empty", "error", "partial", "signed-out", "no-permission"]
+        ),
+        CheinPageSpec(
+            id: "order-detail",
+            title: "订单详情",
+            states: ["normal", "pending", "in-progress", "done", "refunding", "refunded", "closed", "non-refundable", "manual", "loading", "error", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "refund",
+            title: "取消并退款",
+            states: ["normal", "submitting", "success", "failed", "closed", "loading", "half"]
+        ),
+        CheinPageSpec(
+            id: "ticket-wallet",
+            title: "票夹",
+            states: ["normal", "loading", "empty", "error", "signed-out", "flipped", "qr-error", "locked", "focus-missing"]
+        ),
+        CheinPageSpec(
+            id: "ticket-detail",
+            title: "入场码",
+            states: ["normal", "loading", "error", "offline", "used", "expired", "landscape"]
+        ),
+        CheinPageSpec(
+            id: "coupon-wallet",
+            title: "优惠券",
+            states: ["normal", "loading", "empty", "error", "signed-out", "no-permission"]
+        ),
+        CheinPageSpec(
+            id: "coupon-detail",
+            title: "出示核销码",
+            states: ["normal", "loading", "error", "poll-error", "used", "expired", "unavailable", "not-started", "not-mine", "missing-param", "landscape"]
+        )
+    ]
 }

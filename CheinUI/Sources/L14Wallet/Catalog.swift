@@ -1,7 +1,95 @@
 import CheinDesign
+import SwiftUI
 
 public enum L14Wallet {
-    /// Fill this with one spec per id in the test contract, same order.
-    /// Read states from the prototype page registration. Do not invent ids.
-    public static let pages: [CheinPageSpec] = []
+    /// Page order matches the lane contract. Titles and states come from each
+    /// page's prototype registration. withdraw-apply uses the states zz-opt.js
+    /// writes over the original bank-form registration, because that is the
+    /// screen the prototype renders.
+    ///
+    /// Nearest tokens where CheinDesign has no exact match:
+    /// - Grouped rows use spacing 0 (rows already carry rowHeight; no zero token).
+    /// - Section inset uses sectionTop (30) for the prototype's 32, and
+    ///   titleToContent (24) for the prototype's 22.
+    /// - 12pt gaps use radius s; 8pt gaps use radius xs.
+    /// - Cards use radius card (22). Prototype CSS often uses 16.
+    /// - The success ring uses rowHeight (62). The prototype draws 84.
+    /// - Step index circles use the 44pt hit size. The prototype draws about 26.
+    /// - The balance card is surface. The prototype is a blue gradient, and
+    ///   there is no gradient token. Accent is reserved and is not used here.
+    /// - Page ground is CheinColor.ground. There is no blurred-gradient token.
+    /// - Filters are CheinChip. There is no segmented control.
+    /// - Hairlines are omitted. There is no hairline token.
+    /// - The nav row is rowHeight. The prototype nav is about 76pt.
+    /// - Dimmed primary buttons use opacity 0.35, matching CheinFormConfirm.
+    /// - Press feedback copies the private CheinPressStyle (opacity 0.72, scale 0.98).
+    /// - Pill, banner, scrim, and result washes use opacity. There is no wash token.
+    /// - Skeleton bars use rowHeight. The prototype uses 112 by 70 thumbs.
+    /// - Submitting uses ProgressView. There is no busy-spinner component.
+    /// - The large title collapses using hit (44) as the threshold. The prototype uses about 56.
+    public static let pages: [CheinPageSpec] = [
+        CheinPageSpec(
+            id: "invoice-list",
+            title: "我的发票",
+            states: ["normal", "loading", "empty", "error", "signed-out", "unavailable", "unknown"]
+        ),
+        CheinPageSpec(
+            id: "invoice-apply",
+            title: "申请开票",
+            states: ["normal", "loading", "error", "signed-out", "unavailable", "no-title", "empty", "submitting", "success", "failed", "max", "unknown"]
+        ),
+        CheinPageSpec(
+            id: "invoice-detail",
+            title: "发票详情",
+            states: ["normal", "issued", "rejected", "paused", "cancelled", "cancel-pending", "loading", "error", "signed-out", "unavailable", "missing-param"]
+        ),
+        CheinPageSpec(
+            id: "invoice-titles",
+            title: "发票抬头",
+            states: ["normal", "loading", "empty", "error", "signed-out", "unavailable", "unknown"]
+        ),
+        CheinPageSpec(
+            id: "invoice-title-edit",
+            title: "发票抬头",
+            states: ["normal", "edit", "loading", "error", "signed-out", "unavailable", "submitting", "failed", "unknown"]
+        ),
+        CheinPageSpec(
+            id: "points-history",
+            title: "积分明细",
+            states: ["normal", "loading", "empty", "error", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "withdraw-history",
+            title: "提现记录",
+            states: ["normal", "loading", "empty", "error", "more-error", "signed-out", "no-permission"]
+        ),
+        CheinPageSpec(
+            id: "withdraw-apply",
+            title: "提现",
+            states: ["normal", "cs", "loading", "error", "empty", "signed-out"]
+        )
+    ]
 }
+
+public struct L14Screen: View {
+    @StateObject private var session: L14Session
+
+    public init(pageID: String, state: String = "normal", lang: CheinLang = .zh) {
+        _session = StateObject(wrappedValue: L14Session(pageID: pageID, state: state, lang: lang))
+    }
+
+    public var body: some View {
+        L14Host(session: session)
+            .environment(\.cheinLang, session.lang)
+    }
+}
+
+#Preview("我的发票") { L14Screen(pageID: "invoice-list") }
+#Preview("申请开票") { L14Screen(pageID: "invoice-apply") }
+#Preview("发票详情") { L14Screen(pageID: "invoice-detail") }
+#Preview("发票抬头") { L14Screen(pageID: "invoice-titles") }
+#Preview("发票抬头编辑") { L14Screen(pageID: "invoice-title-edit", state: "edit") }
+#Preview("积分明细") { L14Screen(pageID: "points-history") }
+#Preview("提现记录") { L14Screen(pageID: "withdraw-history") }
+#Preview("提现") { L14Screen(pageID: "withdraw-apply") }
+#Preview("Invoices") { L14Screen(pageID: "invoice-list", lang: .en) }

@@ -1,0 +1,263 @@
+import SwiftUI
+import CheinDesign
+
+struct TeamJoinView: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.l10Router) private var router
+    @EnvironmentObject private var session: L10Session
+
+    @State private var phase: String
+    @State private var code = ""
+
+    init(state: String) {
+        _phase = State(initialValue: state)
+        if state == "code-error" {
+            _code = State(initialValue: "TEAM-0000")
+        }
+    }
+
+    var body: some View {
+        L10Scaffold(title: CheinCopy(zh: "加入队伍", en: "Join team")) {
+            VStack(alignment: .leading, spacing: 0) {
+                L10Text(copy: CheinCopy(zh: "加入队伍", en: "Join team"), style: .title1, weight: .bold)
+                    .padding(.horizontal, CheinSpace.side)
+                content
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .task(id: phase) { await advanceIfNeeded() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch phase {
+        case "loading":
+            L10Skeleton(rows: 3)
+            L10Foot(copy: CheinCopy(zh: "正在读取队伍邀请", en: "Loading the team invite"))
+        case "missing-param":
+            gate(
+                CheinCopy(zh: "邀请链接不完整", en: "Invite link is incomplete"),
+                CheinCopy(zh: "请从队长分享的邀请重新进入", en: "Open it again from the invite the captain shared"),
+                "exclamationmark.triangle"
+            )
+        case "expired":
+            gate(
+                CheinCopy(zh: "邀请已失效", en: "Invite has expired"),
+                CheinCopy(zh: "请让队长重新分享", en: "Ask the captain to share it again"),
+                "clock"
+            )
+        case "error":
+            L10Status(
+                title: CheinCopy(zh: "网络没连上", en: "Not connected to the network"),
+                detail: CheinCopy(zh: "检查网络连接后重试", en: "Check your network connection and retry"),
+                systemImage: "wifi.slash",
+                primary: L10Word.reload
+            ) { phase = "normal" }
+        case "code-entry", "code-error":
+            codeEntry
+        default:
+            preview
+        }
+    }
+
+    private var codeEntry: some View {
+        let failed = phase == "code-error"
+        return VStack(alignment: .leading, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                L10Text(copy: L10Word.joinCodeLabel, style: .footnote, color: CheinColor.textSecondary)
+                    .padding(.horizontal, CheinSpace.side)
+                TextField(CheinCopy(zh: "粘贴队长给的加入码", en: "Paste the join code from the captain").text(lang), text: $code)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .autocorrectionDisabled()
+                    .frame(minHeight: CheinSpace.fieldHeight)
+                    .padding(.horizontal, CheinSpace.side)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    .overlay(
+                        CheinRadius.continuous(CheinRadius.m)
+                            .strokeBorder(failed ? CheinColor.destructive : Color.clear)
+                    )
+                    .padding(.horizontal, CheinSpace.side)
+                    .accessibilityLabel(Text(L10Word.joinCodeLabel.text(lang)))
+                L10Text(
+                    copy: failed
+                        ? CheinCopy(zh: "加入码不对，检查一下再输", en: "That join code doesn't match. Check it and try again.")
+                        : CheinCopy(zh: "加入码在队长分享的邀请卡片上", en: "The join code is on the invite card the captain shared"),
+                    style: .footnote,
+                    color: failed ? CheinColor.destructive : CheinColor.textTertiary
+                )
+                .padding(.horizontal, CheinSpace.side)
+            }
+            .padding(.top, CheinRadius.s)
+
+            L10MiniButton(title: CheinCopy(zh: "粘贴", en: "Paste").text(lang)) {
+                code = L10Word.teamCode
+                session.say(CheinCopy(zh: "已从剪贴板粘贴", en: "Pasted from the clipboard"), lang)
+            }
+            .padding(.horizontal, CheinSpace.side)
+
+            L10FormButton(
+                title: CheinCopy(zh: "下一步", en: "Next"),
+                isComplete: !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                missing: CheinCopy(zh: "还差加入码", en: "Add a join code first")
+            ) {
+                lookup()
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .accessibilityLabel(Text(CheinCopy(zh: "用加入码查找队伍", en: "Find a team with a join code").text(lang)))
+        }
+    }
+
+    private var seats: Int {
+        switch phase {
+        case "full": return 4
+        case "joined": return 3
+        default: return 2
+        }
+    }
+
+    private var preview: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L10Text(copy: CheinCopy(zh: "探索者的队伍", en: "Explorer's team"), style: .title3, weight: .bold)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.xs)
+            L10Card {
+                VStack(spacing: CheinSpace.side) {
+                    HStack(spacing: CheinRadius.s) {
+                        ForEach(0..<4, id: \.self) { index in
+                            let filled = index < seats
+                            Image(systemName: filled ? "person" : "plus")
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(filled ? CheinColor.textPrimary : CheinColor.textTertiary)
+                                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                                .background(filled ? CheinColor.secondaryFill : Color.clear, in: Circle())
+                                .overlay {
+                                    if !filled { Circle().strokeBorder(CheinColor.textTertiary) }
+                                }
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    HStack {
+                        stat(CheinCopy(zh: "\(seats)/4", en: "\(seats)/4"), CheinCopy(zh: "当前成员", en: "Current members"))
+                        stat(
+                            CheinCopy(zh: "公开招募", en: "Open recruitment"),
+                            CheinCopy(zh: "加入方式", en: "How people join")
+                        )
+                    }
+                    HStack(spacing: CheinRadius.xs) {
+                        Image(systemName: "clock")
+                            .font(.chein(.footnote))
+                        L10Text(copy: CheinCopy(zh: "邀请 3 天后失效", en: "Invite expires in 3 days"), style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    .foregroundStyle(CheinColor.textSecondary)
+                }
+                .padding(CheinSpace.side)
+            }
+            .padding(.top, CheinSpace.side)
+
+            if phase == "join-error" {
+                L10InlineError(
+                    title: CheinCopy(zh: "暂时不能加入这支队伍", en: "You can't join this team right now"),
+                    detail: CheinCopy(zh: "你的申请已被拒绝", en: "Your request was declined"),
+                    action: L10Word.back
+                ) { router.back() }
+                .padding(.top, CheinSpace.side)
+            }
+            if phase == "ticket-required" {
+                L10Foot(
+                    copy: CheinCopy(zh: "需要先买这一场的票", en: "Buy a ticket for this session first"),
+                    tone: .warn
+                )
+            }
+            cta
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+        }
+    }
+
+    @ViewBuilder
+    private var cta: some View {
+        switch phase {
+        case "joined":
+            CheinButton(CheinCopy(zh: "查看队伍", en: "View team").text(lang)) {
+                router.to("team-detail", state: "member")
+            }
+            .accessibilityLabel(Text(CheinCopy(zh: "查看已加入的队伍", en: "View joined teams").text(lang)))
+        case "ticket-required":
+            CheinButton(CheinCopy(zh: "去买这一场的票", en: "Buy tickets for this session").text(lang)) {
+                router.to("activity-detail")
+            }
+        case "full":
+            CheinButton(
+                CheinCopy(zh: "队伍已满", en: "Team is full").text(lang),
+                kind: .secondary,
+                enabled: false,
+                disabledReason: CheinCopy(zh: "这支队伍已经没有空位", en: "This team has no open seats").text(lang)
+            ) {}
+        case "ended":
+            CheinButton(
+                CheinCopy(zh: "队伍已结束", en: "Team has ended").text(lang),
+                kind: .secondary,
+                enabled: false,
+                disabledReason: CheinCopy(zh: "这支队伍已经结束", en: "This team has already ended").text(lang)
+            ) {}
+        case "joining":
+            ProgressView()
+                .tint(CheinColor.primaryText)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
+                .accessibilityLabel(Text(CheinCopy(zh: "加入中…", en: "Joining…").text(lang)))
+        case "join-error":
+            CheinButton(
+                CheinCopy(zh: "接受邀请并加入", en: "Accept invitation and join").text(lang),
+                enabled: false,
+                disabledReason: CheinCopy(zh: "你的申请已被拒绝", en: "Your request was declined").text(lang)
+            ) {}
+        default:
+            CheinButton(CheinCopy(zh: "接受邀请并加入", en: "Accept invitation and join").text(lang)) {
+                phase = "joining"
+            }
+        }
+    }
+
+    private func gate(_ title: CheinCopy, _ detail: CheinCopy, _ symbol: String) -> some View {
+        L10Status(
+            title: title,
+            detail: detail,
+            systemImage: symbol,
+            primary: L10Word.backPrevious,
+            primaryKind: .secondary
+        ) { router.back() }
+    }
+
+    private func stat(_ value: CheinCopy, _ label: CheinCopy) -> some View {
+        VStack(spacing: CheinRadius.xs) {
+            L10Text(copy: value, style: .body, weight: .bold, alignment: .center)
+            L10Text(copy: label, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func lookup() {
+        let typed = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !typed.isEmpty else { return }
+        session.say(CheinCopy(zh: "正在查找队伍…", en: "Looking up the team…"), lang)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            phase = typed == L10Word.teamCode ? "normal" : "code-error"
+            if phase == "code-error" { session.feel(.error) }
+        }
+    }
+
+    private func advanceIfNeeded() async {
+        guard phase == "joining" else { return }
+        try? await Task.sleep(nanoseconds: 1_100_000_000)
+        guard !Task.isCancelled, phase == "joining" else { return }
+        phase = "joined"
+        session.feel(.success)
+        session.say(CheinCopy(zh: "已加入队伍", en: "Joined the team"), lang)
+    }
+}

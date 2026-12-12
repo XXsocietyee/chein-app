@@ -1,0 +1,177 @@
+import CheinDesign
+
+struct L12Destination: Hashable {
+    var pageID: String
+    var state: String
+    var params: [String: String]
+}
+
+struct L12Product: Identifiable {
+    let id: String
+    let kind: CheinCopy
+    let city: CheinCopy
+    let name: CheinCopy
+    let validity: CheinCopy
+    let cover: Int
+    let seats: CheinCopy?
+    let seatsArePeople: Bool
+    let price: String
+    let points: Int?
+    let topics: [CheinCopy]
+    let canGift: Bool
+
+    var included: CheinCopy { L12Copy.included(cover, extra: seats) }
+}
+
+struct L12OrderRow: Identifiable {
+    let id: String
+    let name: CheinCopy
+    let status: CheinCopy
+    let amount: String
+    let date: CheinCopy
+    let pageState: String
+}
+
+struct L12Theme: Identifiable {
+    let id: String
+    let topicID: String
+    let title: CheinCopy
+    let city: CheinCopy
+    let kind: Int
+    let free: Bool
+    let detail: CheinCopy
+    let tags: [CheinCopy]
+    let symbol: String
+}
+
+struct L12Record: Identifiable {
+    let id: String
+    let activityID: String
+    let name: CheinCopy
+    let shortName: CheinCopy
+    let status: CheinCopy
+    let tone: L12Tone
+    let tab: Int
+    let date: CheinCopy
+    let type: CheinCopy
+    let address: CheinCopy
+    let verify: CheinCopy?
+    let voucher: Bool
+    let symbol: String
+}
+
+enum L12Tone {
+    case success
+    case accent
+    case neutral
+}
+
+struct L12ShareAction: Identifiable {
+    let id: String
+    let title: CheinCopy
+    let outcome: CheinCopy
+    let symbol: String
+    let copiesLink: Bool
+}
+
+enum L12Data {
+    static let priceMonth = "¥19.90"
+    static let priceYear = "¥168.00"
+    static let orderNumber = "CY202612022103"
+    static let supportDial = "400-820-1314"
+    static let shareURL = "https://chein.app"
+
+    static let products: [L12Product] = [
+        L12Product(
+            id: "m1",
+            kind: L12Copy.cityPack,
+            city: L12Copy.shanghai,
+            name: L12Copy.riverside,
+            validity: L12Copy.cityExplore,
+            cover: 3,
+            seats: L12Copy.cityExplore,
+            seatsArePeople: false,
+            price: "¥69.00",
+            points: 690,
+            topics: [L12Copy.bundArchive, L12Copy.creekFilm, L12Copy.streetFood],
+            canGift: false
+        ),
+        L12Product(
+            id: "m2",
+            kind: L12Copy.timedPass,
+            city: L12Copy.shanghai,
+            name: L12Copy.nightPass,
+            validity: L12Copy.weekValidity,
+            cover: 5,
+            seats: nil,
+            seatsArePeople: false,
+            price: "¥99.00",
+            points: 990,
+            topics: [L12Copy.bundArchive, L12Copy.cityCamera, L12Copy.heat, L12Copy.midlife, L12Copy.prefab],
+            canGift: true
+        ),
+        L12Product(
+            id: "m3",
+            kind: L12Copy.groupTicket,
+            city: L12Copy.shanghai,
+            name: L12Copy.hunterTeam,
+            validity: L12Copy.monthValidity,
+            cover: 1,
+            seats: L12Copy.fourPeople,
+            seatsArePeople: true,
+            price: "¥268.00",
+            points: nil,
+            topics: [L12Copy.prefab],
+            canGift: false
+        )
+    ]
+
+    static func product(_ id: String?) -> L12Product {
+        products.first { $0.id == id } ?? products[0]
+    }
+
+    static let orders: [L12OrderRow] = [
+        L12OrderRow(id: "paid", name: L12Copy.memberName, status: L12Copy.purchasedNote, amount: "¥19.90", date: L12Copy.dec2, pageState: "normal"),
+        L12OrderRow(id: "pending", name: L12Copy.nightPass, status: L12Copy.awaitingPay, amount: "¥99.00", date: L12Copy.dec10, pageState: "pending"),
+        L12OrderRow(id: "refunding", name: L12Copy.riverside, status: L12Copy.refundReview, amount: "¥69.00", date: L12Copy.nov28, pageState: "refunding"),
+        L12OrderRow(id: "refunded", name: L12Copy.hunterTeam, status: L12Copy.refunded, amount: "¥268.00", date: L12Copy.nov3, pageState: "refunded")
+    ]
+
+    static let themes: [L12Theme] = [
+        L12Theme(id: "lib-1", topicID: "t1", title: L12Copy.bundPlan, city: L12Copy.shanghai, kind: 1, free: true, detail: L12Copy.nodesFive, tags: [L12Copy.orienteering], symbol: "moon.stars"),
+        L12Theme(id: "lib-2", topicID: "t2", title: L12Copy.creekFilm, city: L12Copy.shanghai, kind: 2, free: true, detail: L12Copy.shotsFour, tags: [L12Copy.freeExplore], symbol: "camera"),
+        L12Theme(id: "lib-3", topicID: "t3", title: L12Copy.heat, city: L12Copy.shanghai, kind: 1, free: false, detail: L12Copy.escapeSix, tags: [L12Copy.orienteering], symbol: "sun.max"),
+        L12Theme(id: "lib-4", topicID: "t1", title: L12Copy.streetFood, city: L12Copy.shanghai, kind: 2, free: true, detail: L12Copy.foodFour, tags: [L12Copy.freeExplore], symbol: "fork.knife")
+    ]
+
+    static let records: [L12Record] = [
+        L12Record(id: "r1", activityID: "a1", name: L12Copy.nightFull, shortName: L12Copy.nightWalk, status: L12Copy.inProgress, tone: .success, tab: 2, date: L12Copy.rangeAugust, type: L12Copy.orienteering, address: L12Copy.bundDeck, verify: L12Copy.redeemed, voucher: true, symbol: "moon.stars"),
+        L12Record(id: "r2", activityID: "a3", name: L12Copy.hunter, shortName: L12Copy.hunter, status: L12Copy.notStarted, tone: .accent, tab: 1, date: L12Copy.dec14, type: L12Copy.orienteering, address: L12Copy.yuGarden, verify: L12Copy.awaitingRedeem, voucher: true, symbol: "map"),
+        L12Record(id: "r3", activityID: "a2", name: L12Copy.cameraWalk, shortName: L12Copy.cameraWalk, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.nov23, type: L12Copy.photoGame, address: L12Copy.wukang, verify: nil, voucher: false, symbol: "camera"),
+        L12Record(id: "r4", activityID: "a1", name: L12Copy.creekFilm, shortName: L12Copy.creekFilm, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.nov2, type: L12Copy.freeExplore, address: L12Copy.creek, verify: nil, voucher: false, symbol: "photo")
+    ]
+
+    static func record(_ id: String?) -> L12Record {
+        records.first { $0.id == id } ?? records[0]
+    }
+
+    static let shareActions: [L12ShareAction] = [
+        L12ShareAction(id: "wechat", title: L12Copy.wechat, outcome: L12Copy.sentWechat, symbol: "bubble.left", copiesLink: false),
+        L12ShareAction(id: "moments", title: L12Copy.moments, outcome: L12Copy.sharedMoments, symbol: "sparkles", copiesLink: false),
+        L12ShareAction(id: "link", title: L12Copy.copyLink, outcome: L12Copy.linkCopied, symbol: "link", copiesLink: true),
+        L12ShareAction(id: "poster", title: L12Copy.poster, outcome: L12Copy.posterReady, symbol: "photo", copiesLink: false),
+        L12ShareAction(id: "save", title: L12Copy.saveImage, outcome: L12Copy.savedPhotos, symbol: "square.and.arrow.down", copiesLink: false)
+    ]
+}
+
+enum L12Metric {
+    static let tight = CheinSpace.side / 2
+    static let hair = CheinSpace.side / 4
+    static let none = CheinSpace.side - CheinSpace.side
+    static let passWidth = CheinSpace.rowHeight * 4
+    static let passHeight = CheinSpace.rowHeight * 2 + CheinSpace.side
+    static let thumb = CheinSpace.rowHeight * 2
+    static let hero = CheinSpace.cta * 4
+    static let tile = CheinSpace.rowHeight + CheinSpace.titleToContent
+    static let dimOpacity = 0.35
+}

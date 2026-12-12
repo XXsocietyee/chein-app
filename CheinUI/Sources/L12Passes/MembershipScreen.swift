@@ -1,0 +1,236 @@
+import CheinDesign
+import SwiftUI
+
+struct MarketMembershipScreen: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L12Session
+    let state: String
+    let showsBack: Bool
+    @State private var live: String
+    @State private var consentAlert = false
+    @State private var busy = false
+
+    init(state: String, showsBack: Bool) {
+        self.state = state
+        self.showsBack = showsBack
+        _live = State(initialValue: state)
+    }
+
+    private var active: Bool { live == "active" }
+    private var selectedPrice: String { session.plan == "YEAR" ? L12Data.priceYear : L12Data.priceMonth }
+
+    var body: some View {
+        L12Nav(title: L12Copy.memberName.text(lang), showsBack: showsBack, clear: true) {
+            Group {
+                if live == "loading" {
+                    L12Skeleton()
+                } else if live == "error" {
+                    L12Status(symbol: "exclamationmark.triangle", title: L12Copy.loadFailed.text(lang), detail: L12Copy.networkBlip.text(lang), actionTitle: L12Copy.retry.text(lang)) {
+                        live = "normal"
+                    }
+                } else if live == "merchant" {
+                    L12Status(symbol: "lock", title: L12Copy.merchantNone.text(lang))
+                } else if live == "not-open" {
+                    L12Status(symbol: "clock", title: L12Copy.notOpen.text(lang))
+                } else {
+                    content
+                }
+            }
+        }
+    }
+
+    private var content: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                hero
+                L12Group {
+                    L12Cell(title: L12Copy.viewThemes.text(lang), subtitle: L12Copy.twelveThemes.text(lang), symbol: "flag", symbolColor: CheinColor.warning, chevron: true) {
+                        session.open("market-library")
+                    }
+                }
+                plans
+                facts
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .safeAreaInset(edge: .bottom) { pay }
+    }
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: L12Metric.tight) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: L12Metric.tight) {
+                    Text(L12Copy.memberName.text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(active ? L12Copy.activated.text(lang) : L12Copy.notEnabled.text(lang))
+                        .font(.chein(.title2, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    if active {
+                        Text(L12Copy.validDec29.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                        HStack(spacing: L12Metric.tight) {
+                            L12Badge(title: L12Copy.monthCard.text(lang))
+                            L12Badge(title: L12Copy.companions.text(lang))
+                        }
+                    }
+                }
+                Spacer(minLength: CheinSpace.side)
+                Image(systemName: "key.fill")
+                    .font(.chein(.largeTitle))
+                    .foregroundStyle(CheinColor.warning)
+                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+            }
+            if active {
+                L12Progress(fraction: CGFloat(0.6), fill: CheinColor.warning)
+                Text(L12Copy.daysLeft.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var plans: some View {
+        HStack(alignment: .top, spacing: CheinSpace.side) {
+            planCard(code: "MONTH", price: L12Copy.monthPrice, line: L12Copy.monthPlan, best: false)
+            planCard(code: "YEAR", price: L12Copy.yearPrice, line: L12Copy.yearPlan, best: true)
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func planCard(code: String, price: CheinCopy, line: CheinCopy, best: Bool) -> some View {
+        let on = session.plan == code
+        return Button {
+            session.plan = code
+        } label: {
+            VStack(spacing: L12Metric.tight) {
+                if best {
+                    Text(L12Copy.bestValue.text(lang))
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .padding(.horizontal, L12Metric.tight)
+                        .padding(.vertical, L12Metric.hair)
+                        .background(CheinColor.warning, in: Capsule())
+                }
+                Text(price.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(line.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: L12Metric.tile)
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .overlay {
+                RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
+                    .stroke(on ? CheinColor.warning : CheinColor.surface)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private var period: CheinCopy { session.plan == "YEAR" ? L12Copy.days365 : L12Copy.days30 }
+
+    private var facts: some View {
+        let rows: [(CheinCopy, CheinCopy)] = [
+            (L12Copy.validity, period),
+            (L12Copy.playableThemes, L12Copy.twelveThemes),
+            (L12Copy.scope, L12Copy.youAndOne),
+            (L12Copy.renewKey, L12Copy.renewOff),
+            (L12Copy.refundRules, L12Copy.wholeRefund)
+        ]
+        return L12Group {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                if index > 0 { Divider().padding(.leading, CheinSpace.side) }
+                Button {
+                    session.report(L12Copy.fact(row.0, row.1), lang: lang, haptic: .selection)
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: L12Metric.hair) {
+                            Text(row.1.text(lang))
+                                .font(.chein(.body))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(row.0.text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                        }
+                        Spacer(minLength: CheinSpace.side)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinSpace.rowHeight)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var pay: some View {
+        VStack(alignment: .leading, spacing: L12Metric.tight) {
+            Button {
+                session.agreed.toggle()
+                if session.agreed { consentAlert = false }
+            } label: {
+                HStack(alignment: .center, spacing: L12Metric.tight) {
+                    ZStack {
+                        Circle().stroke(consentAlert && !session.agreed ? CheinColor.destructive : CheinColor.textTertiary)
+                        if session.agreed {
+                            Circle().fill(CheinColor.success)
+                            Image(systemName: "checkmark")
+                                .font(.chein(.caption, weight: .bold))
+                                .foregroundStyle(CheinColor.primaryText)
+                        }
+                    }
+                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                    Text(L12Copy.consent.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(minHeight: CheinHit.minimum)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(session.agreed ? .isSelected : [])
+            if busy {
+                L12BusyButton(title: L12Copy.processing.text(lang))
+            } else {
+                CheinButton(L12Copy.openPass(selectedPrice, renew: active).text(lang)) { buy() }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, L12Metric.tight)
+        .background {
+            Rectangle().fill(CheinColor.ground).ignoresSafeArea()
+        }
+    }
+
+    private func buy() {
+        guard !busy else { return }
+        guard session.agreed else {
+            consentAlert = true
+            session.report(L12Copy.needConsent, lang: lang, haptic: .warning)
+            return
+        }
+        busy = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            session.membershipActive = true
+            busy = false
+            session.open("pass-reveal", state: "active")
+        }
+    }
+}

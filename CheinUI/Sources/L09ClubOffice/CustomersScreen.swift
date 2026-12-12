@@ -1,0 +1,236 @@
+import CheinDesign
+import SwiftUI
+
+struct ClubCustomer: Identifiable {
+    let id: Int
+    let name: CheinCopy
+    let verified: Int
+    let pending: Int
+    let last: CheinCopy
+    let day: String
+    var remark: CheinCopy
+    let phone: CheinCopy
+    var tags: [CheinCopy]
+    let isNew: Bool
+
+    var showsCall: Bool { phone.zh.contains("*") }
+
+    func meta(_ lang: CheinLang) -> String {
+        if pending > 0 {
+            let head = CheinCopy(zh: "待核销 \(pending) 张", en: "\(pending) awaiting redemption").text(lang)
+            if last.zh.isEmpty { return head }
+            let joined = CheinCopy(zh: "最近参加「\(last.zh)」", en: "Recently joined \"\(last.en)\"").text(lang)
+            return head + " · " + joined
+        }
+        let head = CheinCopy(zh: "核销 \(verified) 次", en: "Redeemed \(verified) times").text(lang)
+        if day.isEmpty { return head }
+        return head + " · " + CheinCopy(zh: "最近 \(day)", en: "Last \(day)").text(lang)
+    }
+
+    func matches(filter: Int, keyword: String) -> Bool {
+        if filter == 1 && verified < 2 { return false }
+        if filter == 2 && !isNew { return false }
+        if filter == 3 && remark.zh.isEmpty { return false }
+        let needle = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        if needle.isEmpty { return true }
+        let hay = [name.zh, name.en, remark.zh, remark.en, last.zh, last.en].joined()
+        return hay.contains(needle)
+    }
+}
+
+enum ClubFixtures {
+    static let customers: [ClubCustomer] = [
+        ClubCustomer(id: 41, name: CheinCopy(zh: "林夏", en: "Lin Xia"), verified: 3, pending: 0, last: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), day: "08-31", remark: CheinCopy(zh: "喜欢夜场，常带两位朋友", en: "Likes night sessions, often brings two friends"), phone: CheinCopy(zh: "138****5621", en: "138****5621"), tags: [CheinCopy(zh: "常客", en: "Regular"), CheinCopy(zh: "夜场", en: "Evening session")], isNew: false),
+        ClubCustomer(id: 52, name: CheinCopy(zh: "阿柚", en: "Ayou"), verified: 0, pending: 2, last: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), day: "09-02", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "139****0218", en: "139****0218"), tags: [], isNew: true),
+        ClubCustomer(id: 63, name: CheinCopy(zh: "周一一", en: "Mon Mon"), verified: 5, pending: 1, last: CheinCopy(zh: "外滩建筑线索", en: "Bund building clues"), day: "08-20", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "无号码查看权限", en: "No permission to view the number"), tags: [CheinCopy(zh: "回头客", en: "Regular")], isNew: false),
+        ClubCustomer(id: 74, name: CheinCopy(zh: "未留姓名", en: "No name left"), verified: 1, pending: 0, last: CheinCopy(zh: "", en: ""), day: "07-28", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "137****8890", en: "137****8890"), tags: [], isNew: true),
+        ClubCustomer(id: 85, name: CheinCopy(zh: "Momo", en: "Momo"), verified: 2, pending: 0, last: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), day: "08-12", remark: CheinCopy(zh: "对坚果过敏", en: "Nut allergy"), phone: CheinCopy(zh: "186****3321", en: "186****3321"), tags: [CheinCopy(zh: "过敏提醒", en: "Allergy alert")], isNew: false)
+    ]
+
+    static func customer(memberId: Int) -> ClubCustomer {
+        customers.first { $0.id == memberId } ?? customers[0]
+    }
+}
+
+struct CustomersScreen: View {
+    private let filters: [CheinCopy] = [
+        CheinCopy(zh: "全部", en: "All"),
+        CheinCopy(zh: "回头客", en: "Regular"),
+        CheinCopy(zh: "新客", en: "New customer"),
+        CheinCopy(zh: "有备注", en: "Has notes")
+    ]
+
+    @State private var mode: String
+    @State private var filter: Int
+    @State private var keyword: String
+    @State private var applied: String
+    @Environment(\.office) private var office
+    @Environment(\.cheinLang) private var lang
+
+    init(state: String) {
+        _mode = State(initialValue: state)
+        if state == "no-match" {
+            _filter = State(initialValue: 3)
+            _keyword = State(initialValue: "不存在的人")
+            _applied = State(initialValue: "不存在的人")
+        } else {
+            _filter = State(initialValue: 0)
+            _keyword = State(initialValue: "")
+            _applied = State(initialValue: "")
+        }
+    }
+
+    private var sourceEmpty: Bool { mode == "empty" }
+
+    private var visible: [ClubCustomer] {
+        if sourceEmpty { return [] }
+        return ClubFixtures.customers.filter { $0.matches(filter: filter, keyword: applied) }
+    }
+
+    var body: some View {
+        OfficePage(title: CheinCopy(zh: "客户", en: "Customers")) {
+            switch mode {
+            case "loading":
+                OfficeLoading(label: CheinCopy(zh: "正在加载客户名单", en: "Loading customer list"))
+            case "missing-param":
+                OfficeStatus(
+                    symbol: "exclamationmark.triangle",
+                    title: CheinCopy(zh: "缺少俱乐部信息", en: "Club info is missing"),
+                    detail: CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"),
+                    actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                    primary: false,
+                    action: { office.back() }
+                )
+            case "no-permission":
+                OfficeStatus(
+                    symbol: "lock",
+                    title: CheinCopy(zh: "当前身份不能查看客户", en: "Your current role can't view customers"),
+                    detail: CheinCopy(zh: "请联系主理人调整角色权限", en: "Contact the club manager to adjust role permissions"),
+                    actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                    primary: false,
+                    action: { office.back() }
+                )
+            case "error":
+                OfficeStatus(
+                    symbol: "exclamationmark.triangle",
+                    title: CheinCopy(zh: "客户名单加载失败", en: "Couldn't load customer list"),
+                    detail: CheinCopy(zh: "客户名单暂时不可用", en: "Customer list is temporarily unavailable"),
+                    actionTitle: CheinCopy(zh: "重试加载", en: "Retry loading"),
+                    action: { mode = "normal" }
+                )
+            case "offline":
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
+                    OfficeStatus(
+                        symbol: "wifi.slash",
+                        title: CheinCopy(zh: "客户名单加载失败", en: "Couldn't load customer list"),
+                        detail: CheinCopy(zh: "检查网络后重新加载客户名单", en: "Check your network, then reload the customer list"),
+                        actionTitle: CheinCopy(zh: "重试加载", en: "Retry loading"),
+                        action: { mode = "normal" }
+                    )
+                }
+            default:
+                list
+            }
+        }
+        .onChange(of: keyword) { _, _ in
+            if mode == "no-match" { mode = "normal" }
+        }
+        .task(id: keyword) {
+            try? await Task.sleep(nanoseconds: OfficeWait.search)
+            guard !Task.isCancelled else { return }
+            applied = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }
+
+    private var list: some View {
+        let total = sourceEmpty ? 0 : ClubFixtures.customers.count
+        let added = sourceEmpty ? 0 : 2
+        return VStack(alignment: .leading, spacing: 0) {
+            OfficeText(
+                copy: CheinCopy(zh: "\(total) 位 · 本月新增 \(added)", en: "\(total) people · \(added) new this month"),
+                style: .footnote,
+                color: CheinColor.textTertiary
+            )
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
+
+            ScrollView(.horizontal) {
+                HStack(spacing: CheinSpace.side) {
+                    ForEach(Array(filters.enumerated()), id: \.offset) { index, item in
+                        CheinChip(item.text(lang), isOn: filter == index) {
+                            filter = index
+                            if mode == "no-match" { mode = "normal" }
+                        }
+                        .accessibilityLabel(Text(CheinCopy(zh: "按 \(item.zh) 筛选客户", en: "Filter customers by \(item.en)").text(lang)))
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+            }
+
+            HStack(spacing: CheinSpace.side) {
+                Image(systemName: "magnifyingglass")
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textSecondary)
+                TextField(CheinCopy(zh: "搜索", en: "Search").text(lang), text: $keyword)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityLabel(Text(CheinCopy(zh: "搜索客户", en: "Search customers").text(lang)))
+                if !keyword.isEmpty {
+                    OfficeIconButton(systemName: "xmark", label: CheinCopy(zh: "清除", en: "Remove"), tint: CheinColor.textTertiary) {
+                        clearFilters()
+                    }
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinSpace.fieldHeight)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+
+            if sourceEmpty && applied.isEmpty && filter == 0 {
+                OfficeStatus(
+                    symbol: "person.2",
+                    title: CheinCopy(zh: "还没有客户", en: "No customers yet"),
+                    detail: CheinCopy(zh: "有人在你的俱乐部报名后，会按人汇总在这里", en: "When someone signs up for your club, it's summarized by person here")
+                )
+            } else if visible.isEmpty {
+                OfficeStatus(
+                    symbol: "magnifyingglass",
+                    title: CheinCopy(zh: "没有符合条件的客户", en: "No matching customers"),
+                    actionTitle: CheinCopy(zh: "查看全部客户", en: "View all customers"),
+                    action: clearFilters
+                )
+            } else {
+                OfficeCard {
+                    ForEach(visible) { customer in
+                        OfficeLine(
+                            title: customer.name.text(lang) + (customer.remark.zh.isEmpty ? "" : "  " + CheinCopy(zh: "备注", en: "Note").text(lang)),
+                            subtitle: customer.meta(lang) + "\n" + (customer.remark.zh.isEmpty ? customer.phone.text(lang) : customer.remark.text(lang)),
+                            showsChevron: true,
+                            action: { office.open(CheinLink.to("club-customer-detail")) }
+                        )
+                        .accessibilityLabel(Text(CheinCopy(zh: "查看客户 \(customer.name.zh)", en: "View customer \(customer.name.en)").text(lang)))
+                    }
+                }
+                .padding(.top, CheinSpace.side)
+                OfficeText(copy: CheinCopy(zh: "没有更多了", en: "No more"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CheinSpace.side)
+            }
+        }
+    }
+
+    private func clearFilters() {
+        filter = 0
+        keyword = ""
+        applied = ""
+        if mode == "no-match" || mode == "empty" { mode = "normal" }
+    }
+}
+
+#Preview("club-customers") {
+    OfficeStateGallery(states: ["normal", "loading", "empty", "no-match", "error", "offline", "no-permission", "missing-param"]) {
+        CustomersScreen(state: $0)
+    }
+}

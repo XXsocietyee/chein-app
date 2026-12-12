@@ -1,0 +1,169 @@
+import SwiftUI
+import CheinDesign
+
+/// Token stand-ins for prototype sizes CheinDesign does not name.
+/// Spacing uses the nearest token: 8 → `CheinRadius.xs`, 12 → `CheinRadius.s`,
+/// 24 → `CheinSpace.titleToContent`. Hero and cover sizes are multiples of
+/// `CheinSpace.rowHeight` (248 and 86), nearest to the prototype's 250 and 94.
+enum L17Metric {
+    static var tight: CGFloat { CheinRadius.xs }
+    static var stack: CGFloat { CheinRadius.s }
+    static var inset: CGFloat { CheinSpace.side }
+    static var block: CGFloat { CheinSpace.titleToContent }
+    static var section: CGFloat { CheinSpace.sectionTop }
+    static var control: CGFloat { CheinHit.minimum }
+    static var field: CGFloat { CheinSpace.fieldHeight }
+    static var row: CGFloat { CheinSpace.rowHeight }
+    static var cta: CGFloat { CheinSpace.cta }
+    static var cover: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent }
+    static var hero: CGFloat { CheinSpace.rowHeight * 4 }
+    static var poster: CGFloat { CheinSpace.rowHeight * 9 }
+    static var bar: CGFloat { CheinRadius.l }
+}
+
+func L17Copy(_ zh: String, _ en: String) -> CheinCopy {
+    CheinCopy(zh: zh, en: en)
+}
+
+struct L17MenuItem: Identifiable, Equatable {
+    let id: String
+    var title: CheinCopy
+    var destructive: Bool = false
+}
+
+struct L17Menu: Identifiable, Equatable {
+    let id: String
+    var title: CheinCopy?
+    var items: [L17MenuItem]
+}
+
+struct L17Dialog: Equatable {
+    var title: CheinCopy
+    var message: CheinCopy
+    var confirmTitle: CheinCopy
+    var cancelTitle: CheinCopy?
+    var destructive: Bool = false
+    var confirmID: String
+}
+
+enum L17Presented: Identifiable, Equatable {
+    case menu(L17Menu)
+    case share(String)
+    case audit(String)
+    case appeal(String)
+    case clubs
+    case merchants
+    case customers
+    case broadcast
+    case qr
+    case withdraw
+    case receiver
+    case preview(String)
+    case report
+    case viewer(String)
+    case reviews(String)
+    case allTags
+    case buy
+    case sessionPick
+    case checkout
+    case vote
+    case prep
+    case photo
+    case loginHint
+
+    var id: String {
+        switch self {
+        case .menu(let menu): return "menu-\(menu.id)"
+        case .share: return "share"
+        case .audit(let id): return "audit-\(id)"
+        case .appeal(let id): return "appeal-\(id)"
+        case .clubs: return "clubs"
+        case .merchants: return "merchants"
+        case .customers: return "customers"
+        case .broadcast: return "broadcast"
+        case .qr: return "qr"
+        case .withdraw: return "withdraw"
+        case .receiver: return "receiver"
+        case .preview(let id): return "preview-\(id)"
+        case .report: return "report"
+        case .viewer(let caption): return "viewer-\(caption)"
+        case .reviews(let id): return "reviews-\(id)"
+        case .allTags: return "all-tags"
+        case .buy: return "buy"
+        case .sessionPick: return "session"
+        case .checkout: return "checkout"
+        case .vote: return "vote"
+        case .prep: return "prep"
+        case .photo: return "photo"
+        case .loginHint: return "login-hint"
+        }
+    }
+
+    var isFull: Bool {
+        switch self {
+        case .menu, .share, .qr, .loginHint, .photo, .viewer:
+            return false
+        default:
+            return true
+        }
+    }
+}
+
+struct L17Session: Equatable {
+    init(pageState: String) {
+        self.pageState = pageState
+    }
+
+    var pageState: String
+    var notice: CheinCopy?
+    var noticeTick: Int = 0
+    var presented: L17Presented?
+    var dialog: L17Dialog?
+    var menuPick: String?
+    var menuTick: Int = 0
+    var dialogPick: String?
+    var dialogTick: Int = 0
+    var destination: String?
+    var removed: Set<String> = []
+    var statusOverride: [String: String] = [:]
+    var market: [String: String] = [:]
+    var appealed: Set<String> = []
+    var savedTemplateIDs: [String] = []
+    var favorited: Set<String> = []
+    var incomeLoadedMore: Bool = false
+    var shelfTab: Int = 0
+    var topicFilter: String = "all"
+    var gameFilter: String = "all"
+
+    mutating func report(_ copy: CheinCopy) {
+        notice = copy
+        noticeTick += 1
+    }
+
+    mutating func go(_ pageID: String) {
+        destination = CheinLink.to(pageID)
+    }
+
+    mutating func ask(_ dialog: L17Dialog) {
+        presented = nil
+        self.dialog = dialog
+    }
+
+    mutating func show(_ sheet: L17Presented) {
+        dialog = nil
+        presented = sheet
+    }
+
+    mutating func pickMenu(_ id: String) {
+        presented = nil
+        menuPick = id
+        menuTick += 1
+    }
+
+    mutating func confirmDialog() {
+        guard let dialog else { return }
+        self.dialog = nil
+        dialogPick = dialog.confirmID
+        dialogTick += 1
+    }
+}

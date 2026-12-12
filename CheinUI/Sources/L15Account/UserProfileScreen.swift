@@ -1,0 +1,225 @@
+import CheinDesign
+import SwiftUI
+
+struct UserProfileScreen: View {
+    @EnvironmentObject private var hub: AccountHub
+    let state: String
+    let params: [String: String]
+    @State private var phase: String
+    @State private var tab = 0
+
+    init(state: String, params: [String: String]) {
+        self.state = state
+        self.params = params
+        _phase = State(initialValue: state)
+    }
+
+    private var isSelf: Bool { phase == "self" || params["self"] == "1" }
+
+    private var person: AccountPerson {
+        if let id = params["id"], let found = AccountSample.people.first(where: { $0.id == id }) {
+            return found
+        }
+        return AccountSample.people[0]
+    }
+
+    var body: some View {
+        AccountScreen(ground: .content) {
+            ZStack(alignment: .top) {
+                ScrollView {
+                    if phase == "missing-param" {
+                        AccountLargeTitle(title: C("个人主页", "Profile"))
+                        AccountStatus(
+                            systemImage: "person",
+                            title: C("链接已失效", "Link has expired"),
+                            detail: C("这个主页链接缺少用户信息", "This profile link is missing user info"),
+                            actionTitle: C("返回", "Back")
+                        ) { hub.back() }
+                    } else if phase == "loading" {
+                        AccountSkeleton(rows: 6)
+                    } else if phase == "error" {
+                        AccountStatus(systemImage: "exclamationmark.triangle", title: C("资料加载失败", "Couldn't load info"))
+                    } else if phase == "blocked" {
+                        header(dimmed: true)
+                        AccountStatus(
+                            systemImage: "lock",
+                            title: C("你已拉黑对方", "You've blocked them"),
+                            detail: C("对方不能关注你或给你发消息", "They can't follow you or message you"),
+                            actionTitle: C("解除拉黑", "Unblock")
+                        ) { unblock() }
+                    } else {
+                        header(dimmed: false)
+                        stats
+                        actions
+                        AccountTabs(titles: [C("帖文", "Posts"), C("成就", "Achievements"), C("关于", "About")], selection: $tab)
+                        pane
+                    }
+                }
+                AccountNav(showsBack: true, trailing: phase == "missing-param" || isSelf ? nil : AnyView(navButtons))
+            }
+        }
+    }
+
+    private var navButtons: some View {
+        HStack(spacing: 0) {
+            AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }
+            AccountIconButton(systemImage: "ellipsis", label: C("更多", "More")) { more() }
+        }
+    }
+
+    private func header(dimmed: Bool) -> some View {
+        VStack(spacing: AccountMetrics.tight) {
+            Image(systemName: "person.crop.circle.fill")
+                .font(.chein(.largeTitle))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: AccountMetrics.personPhoto, height: AccountMetrics.personPhoto)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .grayscale(dimmed ? 1 : 0)
+            Text(hub.text(isSelf ? selfName : person.name))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !dimmed {
+                Text(hub.text(isSelf ? C("Lv.1 城市探索者", "Lv.1 City Explorer") : person.sub))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Label(hub.text(C("上海", "Shanghai")), systemImage: "mappin")
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, CheinSpace.sectionTop)
+        .padding(.bottom, CheinSpace.side)
+    }
+
+    private var selfName: CheinCopy {
+        let name = hub.profile.name
+        if name.isEmpty || name == "城瘾玩家" { return C("城瘾玩家", "Chein player") }
+        return C(name, name)
+    }
+
+    private var followed: Bool { hub.following[person.id] == true }
+
+    private var stats: some View {
+        HStack(spacing: 0) {
+            stat(isSelf ? "12" : "86", C("关注", "Following")) { hub.go("follow-list", params: ["who": hub.text(isSelf ? selfName : person.name)]) }
+            stat(fans, C("粉丝", "Followers")) { hub.go("follow-list", params: ["who": hub.text(isSelf ? selfName : person.name), "tab": "1"]) }
+            stat("1,024", C("获赞", "Likes received")) {}
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var fans: String {
+        if isSelf { return "34" }
+        return followed ? "213" : "212"
+    }
+
+    private func stat(_ value: String, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: AccountMetrics.hair) {
+                Text(value)
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                Text(hub.text(label))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var actions: some View {
+        HStack(spacing: AccountMetrics.tight) {
+            if isSelf {
+                CheinButton(hub.text(C("编辑资料", "Edit profile"))) { hub.go("profile-edit") }
+            } else {
+                CheinButton(hub.text(followed ? C("已关注", "Following") : C("关注", "Follow")), kind: followed ? .secondary : .primary) {
+                    hub.following[person.id] = !followed
+                    hub.say(hub.following[person.id] == true ? C("已关注", "Following") : C("已取消关注", "Unfollowed"))
+                }
+                CheinButton(hub.text(C("发消息", "Send message")), kind: .secondary) {
+                    hub.go("im-chat", params: ["name": hub.text(person.name)])
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.side)
+    }
+
+    @ViewBuilder private var pane: some View {
+        if tab == 0 {
+            if phase == "empty" {
+                AccountStatus(systemImage: "bubble.left", title: C("还没有帖文", "No posts yet"))
+            } else {
+                VStack(spacing: CheinSpace.cardGap) {
+                    ForEach(AccountSample.posts, id: \.id) { post in
+                        Button {
+                            hub.go("post-detail", params: ["id": post.id])
+                        } label: {
+                            CheinThreadPost(name: hub.text(post.whereWhen), body: hub.text(post.text), meta: "")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+            }
+        } else if tab == 1 {
+            AccountGroup {
+                AccountRow(title: C("徽章 6 枚", "6 badges"), subtitle: C("夜行者 · 初探 · 开始在场", "Night walker · First look · Start on site"), systemImage: "medal", action: { hub.go("badges") })
+                AccountRow(title: C("总积分榜 · 第 4 名", "#4 on the points leaderboard"), subtitle: C("本周 +320 EXP", "This week +320 EXP"), systemImage: "trophy", action: { hub.go("leaderboard") })
+            }
+            .padding(.top, CheinSpace.side)
+        } else {
+            AccountGroup {
+                AccountRow(
+                    title: C("个人介绍", "Bio"),
+                    subtitle: isSelf ? (hub.profile.intro.isEmpty ? C("未填写", "Not set") : C(hub.profile.intro, hub.profile.intro)) : C("喜欢胶片和老街的人。", "For people who love film and old streets."),
+                    action: aboutBio
+                )
+                AccountRow(title: C("路线偏好", "Route preferences"), value: prefValue, action: { hub.go("topic-list") })
+                AccountRow(title: C("加入俱乐部", "Join club"), value: C("苏州河摄影社", "Suzhou Creek Photo Club"), action: { hub.go("club-detail", params: ["id": "c2"]) })
+            }
+            .padding(.top, CheinSpace.side)
+        }
+    }
+
+    private var prefValue: CheinCopy {
+        let prefs = isSelf ? hub.profile.prefs : ["摄影", "夜游"]
+        let zh = prefs.joined(separator: " · ")
+        let en = prefs.map { ProfilePrefs.english[$0] ?? $0 }.joined(separator: " · ")
+        return C(zh.isEmpty ? "未填写" : zh, en.isEmpty ? "Not set" : en)
+    }
+
+    private func aboutBio() {
+        if isSelf {
+            hub.go("profile-edit")
+        } else {
+            hub.choose(nil, [
+                AccountAction(title: C("复制简介", "Copy bio")) { hub.say(C("已复制简介", "Bio copied")) }
+            ])
+        }
+    }
+
+    private func more() {
+        hub.choose(nil, [
+            AccountAction(title: C("举报", "Report")) { hub.go("report", params: ["target": "用户"]) },
+            AccountAction(title: C("拉黑", "Block"), destructive: true) {
+                hub.ask(
+                    C("拉黑\(hub.text(person.name))？", "Block \(hub.text(person.name))?"),
+                    message: C("拉黑后对方不能关注你、给你发消息，也看不到你的帖文", "Once blocked, they can't follow you, message you, or see your posts"),
+                    confirm: C("拉黑", "Block"),
+                    destructive: true
+                ) { phase = "blocked" }
+            }
+        ])
+    }
+
+    private func unblock() {
+        hub.ask(C("解除拉黑？", "Unblock?"), confirm: C("解除", "Unblock")) { phase = "normal" }
+    }
+}

@@ -1,7 +1,51 @@
 import CheinDesign
 
 public enum L19Games {
-    /// Fill this with one spec per id in the test contract, same order.
-    /// Read states from the prototype page registration. Do not invent ids.
-    public static let pages: [CheinPageSpec] = []
+    /// Page ids, titles, and states from the prototype registrations in proto/pages.
+    public static let pages: [CheinPageSpec] = [
+        CheinPageSpec(
+            id: "monopoly",
+            title: "城市大富翁",
+            states: ["normal", "place", "place-mine", "place-rival", "claim", "deed", "pay", "challenge", "dice", "dice-win", "dice-lose", "chance", "buyout", "buyout-sent", "offer-in", "wall", "settings", "privacy-off", "my-shops", "rent", "weekly", "season", "season-end", "list", "loading", "empty", "unavailable"]
+        ),
+        CheinPageSpec(
+            id: "city-fog",
+            title: "城市迷雾",
+            states: ["normal", "ledger", "walking", "street-done", "loop", "riddles", "pocket", "place", "paused", "settle", "fog-off", "no-location", "loading"]
+        ),
+        CheinPageSpec(
+            id: "orienteering",
+            title: "城市定向",
+            states: ["normal", "running", "checkpoint", "paused", "done", "loading", "no-location", "not-started"]
+        ),
+        CheinPageSpec(
+            id: "play-session",
+            title: "游玩",
+            states: ["normal", "loading", "intro", "flight", "gate", "leg", "hold", "journal", "story", "success", "free", "ended", "offline", "need-pass", "signup", "signed-out", "error", "empty", "missing-param"]
+        ),
+        CheinPageSpec(
+            id: "theme-picker",
+            title: "主题",
+            states: ["normal", "loading", "empty", "error", "offline"]
+        ),
+        CheinPageSpec(
+            id: "theme-editor",
+            title: "外观",
+            states: ["normal", "submitting", "success", "error"]
+        ),
+        CheinPageSpec(
+            id: "xmas-intro",
+            title: "圣诞寻树",
+            states: ["normal", "loading", "empty"]
+        ),
+        CheinPageSpec(
+            id: "xmas-hunt",
+            title: "圣诞寻树",
+            states: ["normal", "detail", "book", "flip", "hunting", "xmas-finale", "map-failed", "not-found"]
+        ),
+    ]
+
+    public static func title(for id: String) -> String {
+        pages.first { $0.id == id }?.title ?? id
+    }
 }

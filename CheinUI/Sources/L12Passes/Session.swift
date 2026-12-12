@@ -1,0 +1,51 @@
+import CheinDesign
+import SwiftUI
+
+final class L12Session: ObservableObject {
+    @Published var path: [L12Destination] = []
+    @Published var toast: String?
+    @Published var toastTick = 0
+    @Published var toastHaptic: CheinHaptic = .success
+    @Published var points = 320
+    @Published var membershipActive = false
+    @Published var plan = "MONTH"
+    @Published var agreed = false
+    @Published var forGift = false
+    @Published var giftRevoked = false
+    @Published var clipboard = ""
+    @Published private(set) var lastLink = ""
+
+    func report(_ message: CheinCopy, lang: CheinLang, haptic: CheinHaptic) {
+        toastHaptic = haptic
+        toast = message.text(lang)
+        toastTick += 1
+    }
+
+    func open(_ pageID: String, state: String = "normal", params: [String: String] = [:]) {
+        let id = CheinLink.to(pageID)
+        lastLink = id
+        path.append(L12Destination(pageID: id, state: state, params: params))
+    }
+
+    func back() {
+        guard !path.isEmpty else { return }
+        path.removeLast()
+        if let id = path.last?.pageID {
+            lastLink = CheinLink.to(id)
+        }
+    }
+
+    func share(_ action: L12ShareAction, lang: CheinLang) {
+        if action.copiesLink {
+            clipboard = L12Data.shareURL
+        }
+        report(action.outcome, lang: lang, haptic: .success)
+    }
+
+    func dismissToast() async {
+        let tick = toastTick
+        try? await Task.sleep(nanoseconds: 1_600_000_000)
+        guard !Task.isCancelled, tick == toastTick else { return }
+        toast = nil
+    }
+}

@@ -1,0 +1,375 @@
+import SwiftUI
+import CheinDesign
+
+struct DiscordRolesPage: View {
+    let showsBack: Bool
+
+    @EnvironmentObject private var session: DiscordSession
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                DiscordSubtitle(copy: DiscordData.server)
+                DiscordGroup {
+                    ForEach(DiscordData.roleRows.indices, id: \.self) { index in
+                        let row = DiscordData.roleRows[index]
+                        if index > 0 { DiscordHairline() }
+                        Button {
+                            session.openRole(name: row.name)
+                        } label: {
+                            HStack(spacing: CheinRadius.s) {
+                                Circle()
+                                    .fill(discordTint(DiscordData.colorIndex(for: row.name)))
+                                    .frame(width: CheinSpace.side, height: CheinSpace.side)
+                                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                    DiscordText(
+                                        copy: DiscordData.roleName(row.name),
+                                        style: .body,
+                                        weight: .semibold,
+                                        color: discordTint(DiscordData.colorIndex(for: row.name))
+                                    )
+                                    DiscordText(copy: row.detail, style: .footnote, color: CheinColor.textTertiary)
+                                }
+                                Spacer(minLength: CheinRadius.s)
+                                DiscordText(
+                                    copy: CheinCopy(zh: "\(row.count) 人", en: "\(row.count) people"),
+                                    style: .footnote,
+                                    color: CheinColor.textSecondary
+                                )
+                                Image(systemName: "chevron.right")
+                                    .font(.chein(.footnote, weight: .semibold))
+                                    .foregroundStyle(CheinColor.textTertiary)
+                            }
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(DiscordPress())
+                        .accessibilityLabel(Text(CheinCopy(
+                            zh: "编辑身份组 \(row.name)，\(row.count) 人",
+                            en: "Edit \(DiscordData.roleName(row.name).en), \(row.count) people"
+                        ).text(lang)))
+                    }
+                }
+                DiscordSectionTitle(copy: CheinCopy(zh: "频道权限", en: "Channel permissions"))
+                DiscordGroup {
+                    ForEach(DiscordData.channelGroups) { group in
+                        if group.id != DiscordData.channelGroups.first?.id { DiscordHairline() }
+                        let line = group.channels.map { lang == .en ? $0.en : $0.zh }.joined(separator: " · ")
+                        DiscordRow(
+                            title: group.title,
+                            subtitle: CheinCopy(zh: line, en: line),
+                            symbol: "tray",
+                            chevron: true
+                        ) {
+                            session.openRole(name: "成员", category: group.title)
+                        }
+                    }
+                }
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .discordChrome(title: CheinCopy(zh: "频道和身份组", en: "Channels and roles").text(lang), showsBack: showsBack, settings: true)
+        .toolbar {
+            ToolbarItem(placement: DiscordBar.trailing) {
+                DiscordIconButton(systemName: "plus", label: CheinCopy(zh: "新建身份组", en: "New role group")) {
+                    session.openRole(name: "")
+                }
+            }
+        }
+    }
+}
+
+struct DiscordRoleEditPage: View {
+    let state: String
+    let showsBack: Bool
+
+    @EnvironmentObject private var session: DiscordSession
+    @Environment(\.cheinLang) private var lang
+
+    private var roleKey: String { state == "new" ? "" : session.editingRole }
+    private var locked: Bool { state == "owner-locked" || roleKey == "群主" }
+    private var saving: Bool { state == "saving" }
+    private var category: CheinCopy? { state == "new" ? nil : session.editingCategory }
+    private var ready: Bool {
+        if category != nil { return true }
+        return !session.roleNameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    private var missing: CheinCopy { CheinCopy(zh: "请填写身份组名称", en: "Enter a role name") }
+    private var members: [DiscordPerson] {
+        let limit = roleKey == "成员" ? 4 : 2
+        return Array(DiscordData.people.filter { !session.removedMembers.contains($0.id) }.prefix(limit))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                DiscordSubtitle(copy: subtitle)
+                if category == nil {
+                    DiscordSectionTitle(copy: CheinCopy(zh: "名称与颜色", en: "Name and color"))
+                    TextField(
+                        CheinCopy(zh: "例如：摄影组", en: "e.g. Photography group").text(lang),
+                        text: session.binding(\.roleNameText)
+                    )
+                    .discordInput()
+                    .disabled(locked)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.s)
+                    .onChange(of: session.roleNameText) { value in
+                        if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            session.roleNameError = false
+                        }
+                    }
+                    if session.roleNameError {
+                        DiscordText(copy: missing, style: .footnote, color: CheinColor.destructive)
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.top, CheinRadius.xs)
+                    }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: CheinRadius.s) {
+                            ForEach(0..<7, id: \.self) { index in
+                                Button {
+                                    guard !locked else { return }
+                                    session.roleColor = index
+                                } label: {
+                                    Circle()
+                                        .fill(discordTint(index))
+                                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                        .overlay {
+                                            if session.roleColor == index {
+                                                Circle().strokeBorder(CheinColor.textPrimary, lineWidth: CheinRadius.xs)
+                                            }
+                                        }
+                                }
+                                .buttonStyle(DiscordPress())
+                                .disabled(locked)
+                                .accessibilityLabel(Text(lang == .en ? "Color \(index + 1)" : "颜色 \(index + 1)"))
+                                .accessibilityAddTraits(session.roleColor == index ? .isSelected : [])
+                            }
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.vertical, CheinRadius.s)
+                    }
+                    .cheinHaptic(.selection, trigger: session.roleColor)
+                }
+                DiscordSectionTitle(copy: CheinCopy(zh: "权限", en: "Permissions"))
+                DiscordGroup {
+                    ForEach(DiscordData.perms.indices, id: \.self) { index in
+                        if index > 0 { DiscordHairline() }
+                        DiscordRow(
+                            title: DiscordData.perms[index].title,
+                            subtitle: DiscordData.perms[index].detail,
+                            toggle: permBinding(index)
+                        )
+                        .disabled(locked)
+                    }
+                }
+                DiscordFoot(copy: locked
+                    ? CheinCopy(zh: "群主拥有全部权限，不能修改。", en: "The owner has all permissions, which can't be changed.")
+                    : CheinCopy(zh: "改动只影响这个俱乐部服务器。", en: "Changes only affect this club's server."))
+                if category == nil {
+                    DiscordSectionTitle(copy: CheinCopy(zh: "成员 · \(members.count)", en: "Members · \(members.count)"))
+                    DiscordGroup {
+                        ForEach(members) { person in
+                            if person.id != members.first?.id { DiscordHairline() }
+                            DiscordRow(
+                                title: person.name,
+                                subtitle: CheinCopy(zh: "点按移除", en: "Tap to remove"),
+                                chevron: true
+                            ) {
+                                session.dialog = DiscordDialog(
+                                    title: CheinCopy(zh: "从这个身份组移除？", en: "Remove from this role?"),
+                                    message: nil,
+                                    confirm: CheinCopy(zh: "移除", en: "Remove"),
+                                    destructive: true,
+                                    action: .removeMember(person.id)
+                                )
+                            }
+                        }
+                        if !members.isEmpty { DiscordHairline() }
+                        DiscordRow(title: CheinCopy(zh: "添加成员", en: "Add members"), symbol: "plus", chevron: true) {
+                            session.show(CheinCopy(zh: "选择成员", en: "Choose members"))
+                        }
+                    }
+                }
+                if !roleKey.isEmpty, !locked, category == nil {
+                    DiscordDangerButton(title: CheinCopy(zh: "删除身份组", en: "Delete role")) {
+                        let name = session.roleNameText.isEmpty ? DiscordData.roleName(roleKey).text(lang) : session.roleNameText
+                        session.dialog = DiscordDialog(
+                            title: CheinCopy(zh: "删除身份组「\(name)」？", en: "Delete the “\(name)” role?"),
+                            message: CheinCopy(zh: "成员会回到「成员」身份组。", en: "Members will go back to the \"Members\" role."),
+                            confirm: CheinCopy(zh: "删除", en: "Delete"),
+                            destructive: true,
+                            action: .deleteRole
+                        )
+                    }
+                    .padding(CheinSpace.side)
+                }
+                Color.clear.frame(height: CheinSpace.sectionTop)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if !locked {
+                DiscordPrimaryBar(title: CheinCopy(zh: "保存", en: "Save"), isComplete: ready, missing: missing, saving: saving, onIncomplete: { session.roleNameError = true }) {
+                    session.saveRole()
+                }
+                .padding(CheinSpace.side)
+                .background(CheinColor.settingsGround)
+            }
+        }
+        .discordChrome(title: navTitle.text(lang), showsBack: showsBack, settings: true)
+        .toolbar {
+            if !locked {
+                ToolbarItem(placement: DiscordBar.trailing) {
+                    DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
+                        session.saveRole()
+                    }
+                }
+            }
+        }
+        .onAppear(perform: seed)
+    }
+
+    private var navTitle: CheinCopy {
+        if let category {
+            return CheinCopy(zh: "\(category.zh) · 权限", en: "\(category.en) · Permissions")
+        }
+        if roleKey.isEmpty {
+            return CheinCopy(zh: "新建身份组", en: "New role group")
+        }
+        return DiscordData.roleName(roleKey)
+    }
+
+    private var subtitle: CheinCopy {
+        if let category {
+            return CheinCopy(
+                zh: "\(DiscordData.server.zh) · 分类「\(category.zh)」",
+                en: "\(DiscordData.server.en) · Category “\(category.en)”"
+            )
+        }
+        return DiscordData.server
+    }
+
+    private func seed() {
+        guard !session.roleNameSeeded else { return }
+        session.roleNameSeeded = true
+        if state == "new" {
+            session.editingRole = ""
+            session.editingCategory = nil
+            session.roleNameText = ""
+            session.rolePerms = DiscordData.permDefaults("")
+            return
+        }
+        if state == "owner-locked" {
+            session.rolePerms = DiscordData.permDefaults(session.editingRole)
+        }
+        session.roleNameText = DiscordData.roleName(session.editingRole).text(lang)
+        if session.rolePerms.count != DiscordData.perms.count {
+            session.rolePerms = DiscordData.permDefaults(session.editingRole)
+        }
+    }
+
+    private func permBinding(_ index: Int) -> Binding<Bool> {
+        Binding(
+            get: {
+                guard session.rolePerms.indices.contains(index) else { return false }
+                return session.rolePerms[index]
+            },
+            set: { newValue in
+                guard !locked, session.rolePerms.indices.contains(index) else { return }
+                session.rolePerms[index] = newValue
+            }
+        )
+    }
+}
+
+struct DiscordServerProfilePage: View {
+    let state: String
+    let showsBack: Bool
+
+    @EnvironmentObject private var session: DiscordSession
+    @Environment(\.cheinLang) private var lang
+
+    private var saving: Bool { state == "saving" }
+    private var ready: Bool { !session.profileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var missing: CheinCopy { CheinCopy(zh: "请填写服务器昵称", en: "Enter a server nickname") }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                DiscordSubtitle(copy: CheinCopy(
+                    zh: "只在「\(DiscordData.server.zh)」中显示",
+                    en: "Only shown in “\(DiscordData.server.en)”"
+                ))
+                Button {
+                    session.show(CheinCopy(zh: "打开相册", en: "Open Photos"))
+                } label: {
+                    ZStack(alignment: .topTrailing) {
+                        DiscordAvatar(letter: "探", tint: 4, size: DiscordMeasure.upload)
+                        Image(systemName: "pencil")
+                            .font(.chein(.footnote, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .background(CheinColor.primaryFill, in: Circle())
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DiscordPress())
+                .accessibilityLabel(CheinCopy(zh: "更换头像", en: "Change avatar").text(lang))
+                .padding(.top, CheinSpace.cardGap)
+
+                DiscordField(
+                    label: CheinCopy(zh: "服务器昵称", en: "Server nickname"),
+                    error: session.profileError ? missing : nil
+                ) {
+                    TextField("", text: session.binding(\.profileName))
+                        .discordInput()
+                        .onChange(of: session.profileName) { value in
+                            if value.count > 32 { session.profileName = String(value.prefix(32)) }
+                            if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                session.profileError = false
+                            }
+                        }
+                }
+                DiscordField(label: CheinCopy(zh: "个人简介", en: "Bio")) {
+                    TextField(
+                        CheinCopy(zh: "在这个服务器里介绍一下自己", en: "Introduce yourself in this server").text(lang),
+                        text: session.binding(\.profileBio),
+                        axis: .vertical
+                    )
+                    .lineLimit(3...6)
+                    .discordInput()
+                }
+                DiscordGroup {
+                    DiscordRow(
+                        title: CheinCopy(zh: "身份组", en: "Role group"),
+                        value: CheinCopy(zh: "成员", en: "Member").text(lang),
+                        symbol: "shield"
+                    )
+                }
+                Color.clear.frame(height: CheinSpace.sectionTop)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            DiscordPrimaryBar(title: CheinCopy(zh: "保存", en: "Save"), isComplete: ready, missing: missing, saving: saving, onIncomplete: { session.profileError = true }) {
+                session.saveProfile()
+            }
+            .padding(CheinSpace.side)
+            .background(CheinColor.settingsGround)
+        }
+        .discordChrome(title: CheinCopy(zh: "服务器个人资料", en: "Server profile").text(lang), showsBack: showsBack, settings: true)
+        .toolbar {
+            ToolbarItem(placement: DiscordBar.trailing) {
+                DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
+                    session.saveProfile()
+                }
+            }
+        }
+        .onAppear {
+            guard !session.profileSeeded else { return }
+            session.profileSeeded = true
+            session.profileName = CheinCopy(zh: "探索者", en: "Explorer").text(lang)
+        }
+    }
+}
