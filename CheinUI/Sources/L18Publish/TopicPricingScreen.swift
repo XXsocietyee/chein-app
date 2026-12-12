@@ -88,10 +88,16 @@ struct TopicPricingScreen: View {
                     L18Card {
                         L18Label(copy: CheinCopy(zh: "带队成本", en: "Cost of leading a team"), style: .body, weight: .semibold)
                             .padding(.horizontal, CheinSpace.side)
-                        L18Multiline(title: CheinCopy(zh: "本团带队总成本", en: "Total team leader cost for this group"), text: $leadCost)
+                        L18Label(copy: CheinCopy(zh: "本团带队总成本", en: "Total team leader cost for this group"), style: .footnote, color: CheinColor.textSecondary)
+                            .padding(.horizontal, CheinSpace.side)
+                        CheinField("0", text: $leadCost)
                             .disabled(locked)
-                        L18Multiline(title: CheinCopy(zh: "成团人数", en: "Minimum to run"), text: $teamSize)
+                            .padding(.horizontal, CheinSpace.side)
+                        L18Req(copy: CheinCopy(zh: "成团人数", en: "Minimum to run"))
+                            .padding(.horizontal, CheinSpace.side)
+                        CheinField("0", text: $teamSize)
                             .disabled(locked)
+                            .padding(.horizontal, CheinSpace.side)
                         if let teamError = math.teamError {
                             L18Label(copy: teamError, style: .footnote, color: CheinColor.destructive)
                                 .padding(.horizontal, CheinSpace.side)
@@ -201,6 +207,9 @@ struct TopicPricingScreen: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(Text(lang == .en
+                            ? "View settlement terms for \(row.name.en)"
+                            : "查看\(row.name.zh)的结算条款"))
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -225,16 +234,22 @@ struct TopicPricingScreen: View {
                         report(CheinCopy(zh: "可以重新调整终价", en: "You can adjust the final price again"))
                     }
                     .padding(.horizontal, CheinSpace.side)
+                } else if live == "submitting" {
+                    ProgressView()
+                        .tint(CheinColor.primaryText)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                        .padding(.horizontal, CheinSpace.side)
+                        .accessibilityLabel(CheinCopy(zh: "确认终价并提交开售审核", en: "Confirm final price and submit for sales review").text(lang))
                 } else {
                     L18GateButton(
                         title: CheinCopy(zh: "确认终价并提交开售审核", en: "Confirm final price and submit for sales review"),
-                        ready: math.ok && live != "submitting",
+                        ready: math.ok,
                         missing: math.teamError ?? math.priceError ?? CheinCopy(zh: "请先把终价调到最低价以上", en: "Raise the final price to at least the minimum"),
                         action: { live = "submitting" },
                         onMissing: { report($0) }
                     )
                     .padding(.horizontal, CheinSpace.side)
-                    .opacity(live == "submitting" ? 0.4 : 1)
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -572,6 +587,9 @@ struct TopicPricingPartnerScreen: View {
                         .frame(minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text(lang == .en
+                    ? "View \(partner.name.en)'s full page"
+                    : "查看\(partner.name.zh)完整主页"))
             }
             .padding(.horizontal, CheinSpace.side)
             if let blurb = partner.blurb {
@@ -588,7 +606,12 @@ struct TopicPricingPartnerScreen: View {
                     HStack {
                         L18Label(copy: row.0, style: .body, color: CheinColor.textSecondary)
                         Spacer(minLength: CheinSpace.side)
-                        L18Label(copy: row.1, style: .body)
+                        L18Label(
+                            copy: row.2
+                                ? CheinCopy(zh: "\(row.1.zh) ›", en: "\(row.1.en) ›")
+                                : row.1,
+                            style: .body
+                        )
                     }
                     .frame(minHeight: CheinHit.minimum)
                     .padding(.horizontal, CheinSpace.side)

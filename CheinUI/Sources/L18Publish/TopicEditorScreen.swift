@@ -20,6 +20,8 @@ struct TopicEditorScreen: View {
     @State private var share: CheinCopy?
     @State private var undo: CheinCopy?
     @State private var undoSnap: [Chapter] = []
+    @State private var undoIdents: [Ident]?
+    @State private var undoRoles: [Role]?
     @State private var undoToken = 0
     @State private var failWhy = false
     @State private var chapterEdit: Chapter?
@@ -333,7 +335,7 @@ struct TopicEditorScreen: View {
 
     private var chapterHeader: some View {
         HStack {
-            L18Label(copy: c("章节", "Chapters"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+            L18Label(copy: c("章节", "Chapters"), style: .body, weight: .semibold)
             Spacer(minLength: CheinSpace.side)
             if !form.chapters.isEmpty {
                 let nodes = form.chapters.reduce(0) { $0 + $1.nodes.count }
@@ -412,7 +414,7 @@ struct TopicEditorScreen: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .gesture(reorderGesture(onMove: { delta in moveChapter(index, delta) }, onDelete: {
-            rememberUndo(c("已删除章节", "Chapter deleted"))
+            rememberUndo(c("已删除", "Deleted"))
             form.chapters.removeAll { $0.id == chapter.id }
             markDirty()
         }))
@@ -420,7 +422,10 @@ struct TopicEditorScreen: View {
 
     private func nodeRow(chapterIndex: Int, nodeIndex: Int, node: Stop) -> some View {
         HStack(spacing: CheinSpace.cardGap) {
-            Button { beginNodeEdit(chapterIndex, nodeIndex) } label: {
+            Button {
+                nodeDirect = false
+                beginNodeEdit(chapterIndex, nodeIndex)
+            } label: {
                 Text("\(nodeIndex + 1)")
                     .font(.chein(.body, weight: .bold))
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -428,18 +433,19 @@ struct TopicEditorScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(c("第 \(nodeIndex + 1) 个节点", "Stop \(nodeIndex + 1)").text(lang))
-            Button { beginNodeEdit(chapterIndex, nodeIndex) } label: {
+            Button {
+                nodeDirect = false
+                beginNodeEdit(chapterIndex, nodeIndex)
+            } label: {
                 CheinColor.secondaryFill.frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .clipShape(CheinRadius.continuous(CheinRadius.s))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(c("更换节点照片", "Change the stop photo").text(lang))
             Button {
-                lockOr {
-                    nodeDirect = true
-                    beginNodeEdit(chapterIndex, nodeIndex)
-                    sheet = .loc
-                }
+                nodeDirect = true
+                beginNodeEdit(chapterIndex, nodeIndex)
+                sheet = .loc
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     L18Label(copy: show(node.name.isEmpty ? "添加地点" : node.name), style: .body, weight: .semibold)
@@ -449,7 +455,10 @@ struct TopicEditorScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(c("选择地点", "Choose a place").text(lang))
-            Button { beginNodeEdit(chapterIndex, nodeIndex) } label: {
+            Button {
+                nodeDirect = false
+                beginNodeEdit(chapterIndex, nodeIndex)
+            } label: {
                 Image(systemName: "ellipsis").frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
             .buttonStyle(.plain)
@@ -457,7 +466,7 @@ struct TopicEditorScreen: View {
         }
         .foregroundStyle(CheinColor.textPrimary)
         .gesture(reorderGesture(onMove: { delta in moveNode(chapterIndex, nodeIndex, delta) }, onDelete: {
-            rememberUndo(c("已删除节点", "Stop deleted"))
+            rememberUndo(c("已删除", "Deleted"))
             guard form.chapters.indices.contains(chapterIndex) else { return }
             form.chapters[chapterIndex].nodes.removeAll { $0.id == node.id }
             markDirty()
@@ -484,18 +493,22 @@ struct TopicEditorScreen: View {
     }
 
     private var ticketsPage: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 statusBanner
                 L18Label(copy: c("票务设置", "Ticketing"), style: .largeTitle, weight: .bold)
                     .padding(.horizontal, CheinSpace.side)
-                sectionHead(c("档期", "Schedule"), missing: dateGaps, anchor: "dates")
+                sectionHead(c("档期", "Schedule"), missing: dateGaps, anchor: "dates") {
+                    proxy.scrollTo("fabu-dates", anchor: .top)
+                }
                 L18Card {
                     dateRow("start", c("开始日期", "Start date"))
                     dateRow("end", c("结束日期", "End date"))
                     if form.merchantOpen { dateRow("recruit", c("招商截止日期", "Recruiting deadline")) }
                 }
                 .padding(.horizontal, CheinSpace.side)
+                .id("fabu-dates")
                 sectionHead(c("商家招商", "Merchant recruiting"), missing: 0, anchor: "")
                 L18Card {
                     L18ToggleRow(title: c("开放给商家承接", "Open for merchants to host"), isOn: merchantBinding)
@@ -534,7 +547,9 @@ struct TopicEditorScreen: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                sectionHead(c("票务", "Tickets"), missing: form.tickets.isEmpty ? 4 : 0, anchor: "tickets")
+                sectionHead(c("票务", "Tickets"), missing: form.tickets.isEmpty ? 4 : 0, anchor: "tickets") {
+                    proxy.scrollTo("fabu-tickets", anchor: .top)
+                }
                 L18Card {
                     ForEach(Array(form.tickets.enumerated()), id: \.element.id) { index, ticket in
                         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -584,7 +599,10 @@ struct TopicEditorScreen: View {
                     .padding(.horizontal, CheinSpace.side)
                 }
                 .padding(.horizontal, CheinSpace.side)
-                sectionHead(c("发布者实名", "Publisher identity"), missing: identityGaps, anchor: "identity")
+                .id("fabu-tickets")
+                sectionHead(c("发布者实名", "Publisher identity"), missing: identityGaps, anchor: "identity") {
+                    proxy.scrollTo("fabu-identity", anchor: .top)
+                }
                 VStack(alignment: .leading, spacing: 10) {
                     L18Label(copy: c("真实姓名", "Legal name"), style: .footnote, color: CheinColor.textSecondary)
                     CheinField(c("与身份证一致", "Must match your ID").text(lang), text: realNameBinding)
@@ -594,6 +612,7 @@ struct TopicEditorScreen: View {
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
+                .id("fabu-identity")
                 Button { askRealName() } label: {
                     L18Label(copy: c("修改实名请联系客服", "Contact support to change your legal name"), style: .footnote, weight: .semibold)
                         .frame(minHeight: CheinHit.minimum)
@@ -602,6 +621,7 @@ struct TopicEditorScreen: View {
                 .padding(.horizontal, CheinSpace.side)
             }
             .padding(.bottom, CheinSpace.sectionTop)
+        }
         }
     }
 
@@ -771,7 +791,11 @@ struct TopicEditorScreen: View {
             Spacer(minLength: CheinSpace.side)
             Button {
                 form.chapters = undoSnap
+                if let undoIdents { form.idents = undoIdents }
+                if let undoRoles { form.cast = undoRoles }
                 undo = nil
+                self.undoIdents = nil
+                self.undoRoles = nil
                 report(c("已撤销", "Undone"))
             } label: {
                 L18Label(copy: c("撤销", "Undo"), style: .footnote, weight: .semibold)
@@ -1189,7 +1213,9 @@ struct TopicEditorScreen: View {
                             }
                             .accessibilityLabel(c("第 \(index + 1) 个身份，长按拖动，拖到底部删除", "Role \(index + 1). Long-press to move, drag to the bottom to delete").text(lang))
                             .gesture(reorderGesture(onMove: { delta in moveIdent(index, delta) }, onDelete: {
+                                let snap = form.idents
                                 form.idents.remove(at: index)
+                                rememberUndo(c("已删除", "Deleted"), idents: snap)
                             }))
                         }
                         CheinButton(c("添加身份", "Add a role").text(lang), kind: .secondary) {
@@ -1215,6 +1241,11 @@ struct TopicEditorScreen: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(c("编辑\(role.name)，长按拖动，拖到底部删除", "Edit \(Self.english[role.name] ?? role.name). Long-press to move, drag to the bottom to delete").text(lang))
+                            .simultaneousGesture(reorderGesture(onMove: { delta in moveRole(index, delta) }, onDelete: {
+                                let snap = form.cast
+                                form.cast.remove(at: index)
+                                rememberUndo(c("已删除", "Deleted"), roles: snap)
+                            }))
                         }
                         CheinButton(c("添加角色", "Add a character").text(lang), kind: .secondary) { beginRole(-1) }
                     }
@@ -1277,8 +1308,11 @@ struct TopicEditorScreen: View {
                     }
                     labeled(c("结局台词", "Ending lines")) {
                         TextField(c("你走吧，别回头。", "Go. Don't look back.").text(lang), text: roleLine(\.low), axis: .vertical).font(.chein(.body)).foregroundStyle(CheinColor.textPrimary).lineLimit(1...3)
+                            .accessibilityLabel(c("信任低时的结局台词", "Ending line when trust is low").text(lang))
                         TextField(c("下次再一起唱吧。", "Let's sing together again.").text(lang), text: roleLine(\.mid), axis: .vertical).font(.chein(.body)).foregroundStyle(CheinColor.textPrimary).lineLimit(1...3)
+                            .accessibilityLabel(c("信任中等时的结局台词", "Ending line when trust is middling").text(lang))
                         TextField(c("谢谢你今晚来了。", "Thank you for coming tonight.").text(lang), text: roleLine(\.high), axis: .vertical).font(.chein(.body)).foregroundStyle(CheinColor.textPrimary).lineLimit(1...3)
+                            .accessibilityLabel(c("信任高时的结局台词", "Ending line when trust is high").text(lang))
                         L18Label(copy: c("依次为 信任低 / 信任中 / 信任高", "Low trust, then mid, then high"), style: .caption, color: CheinColor.textTertiary)
                     }
                     if roleIndex >= 0 {
@@ -1309,7 +1343,7 @@ struct TopicEditorScreen: View {
                     .clipShape(CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSpace.side)
                     labeled(c("一键预设", "Presets")) {
-                        chipWrap(Self.presets.map { (c($0.name, $0.en), form.lookPreset == $0.id) }) { index in
+                        chipWrap(Self.presets.map { (c($0.name, $0.en), form.lookPreset == $0.id) }, label: { c("套用预设\($0.zh)", "Apply preset \($0.en)") }) { index in
                             let preset = Self.presets[index]
                             form.lookPreset = preset.id
                             form.lookStyle = preset.style
@@ -1318,13 +1352,13 @@ struct TopicEditorScreen: View {
                         }
                     }
                     labeled(c("风格", "Style")) {
-                        segment(Self.styleNames, selected: form.lookStyle) {
+                        segment(Self.styleNames, selected: form.lookStyle, label: { c("选择\($0.zh)风格", "Choose the \($0.en) style") }) {
                             form.lookStyle = $0
                             form.lookPreset = ""
                         }
                     }
                     labeled(c("配色", "Palette")) {
-                        chipWrap(Self.paletteNames.enumerated().map { (c($0.element.0, $0.element.1), form.lookPalette == $0.offset) }) {
+                        chipWrap(Self.paletteNames.enumerated().map { (c($0.element.0, $0.element.1), form.lookPalette == $0.offset) }, label: { c("配色：\($0.zh)", "Palette: \($0.en)") }) {
                             form.lookPalette = $0
                             form.lookPreset = ""
                         }
@@ -2776,10 +2810,20 @@ struct TopicEditorScreen: View {
         return false
     }
 
-    private func rememberUndo(_ label: CheinCopy) {
+    private func rememberUndo(_ label: CheinCopy, idents: [Ident]? = nil, roles: [Role]? = nil) {
         undoSnap = form.chapters
+        undoIdents = idents
+        undoRoles = roles
         undo = label
         undoToken += 1
+    }
+
+    private func moveRole(_ index: Int, _ delta: Int) {
+        let next = index + delta
+        guard form.cast.indices.contains(next) else { return }
+        let item = form.cast.remove(at: index)
+        form.cast.insert(item, at: next)
+        markDirty()
     }
 
     private func moveChapter(_ index: Int, _ delta: Int) {
@@ -2841,12 +2885,12 @@ struct TopicEditorScreen: View {
         .buttonStyle(.plain)
     }
 
-    private func sectionHead(_ title: CheinCopy, missing: Int, anchor: String) -> some View {
+    private func sectionHead(_ title: CheinCopy, missing: Int, anchor: String, scroll: @escaping () -> Void = {}) -> some View {
         HStack {
-            L18Label(copy: title, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+            L18Label(copy: title, style: .body, weight: .semibold)
             Spacer(minLength: CheinSpace.side)
             if missing > 0 {
-                Button { } label: {
+                Button(action: scroll) {
                     L18Label(copy: missCount(missing), style: .footnote, weight: .semibold, color: CheinColor.destructive)
                         .frame(minHeight: CheinHit.minimum)
                 }
@@ -2908,16 +2952,17 @@ struct TopicEditorScreen: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private func chipWrap(_ items: [(CheinCopy, Bool)], pick: @escaping (Int) -> Void) -> some View {
+    private func chipWrap(_ items: [(CheinCopy, Bool)], label: ((CheinCopy) -> CheinCopy)? = nil, pick: @escaping (Int) -> Void) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], alignment: .leading, spacing: 8) {
             ForEach(items.indices, id: \.self) { index in
                 CheinChip(items[index].0.text(lang), isOn: items[index].1) { pick(index) }
+                    .accessibilityLabel((label?(items[index].0) ?? items[index].0).text(lang))
             }
         }
         .cheinHaptic(.selection, trigger: items.map(\.1))
     }
 
-    private func segment(_ items: [CheinCopy], selected: Int, pick: @escaping (Int) -> Void) -> some View {
+    private func segment(_ items: [CheinCopy], selected: Int, label: ((CheinCopy) -> CheinCopy)? = nil, pick: @escaping (Int) -> Void) -> some View {
         HStack(spacing: 4) {
             ForEach(items.indices, id: \.self) { index in
                 Button { pick(index) } label: {
@@ -2927,6 +2972,7 @@ struct TopicEditorScreen: View {
                         .background(selected == index ? CheinColor.primaryFill : Color.clear, in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel((label?(items[index]) ?? items[index]).text(lang))
             }
         }
         .padding(4)
