@@ -1,0 +1,862 @@
+import SwiftUI
+import CheinDesign
+
+enum DiscordSheet: String, Identifiable {
+    case share
+    case eventMenu
+    case repeats
+    case invite
+    case setup
+
+    var id: String { rawValue }
+}
+
+enum DiscordConfirm: Equatable {
+    case cancelEvent
+    case deleteChannel
+    case removeMember(String)
+    case deleteRole
+    case deleteNotice(String)
+}
+
+struct DiscordDialog: Identifiable {
+    let id = UUID()
+    let title: CheinCopy
+    let message: CheinCopy?
+    let confirm: CheinCopy
+    let destructive: Bool
+    let action: DiscordConfirm
+}
+
+struct DiscordNotice: Identifiable, Equatable {
+    let id: String
+    let letter: String
+    let tint: Int
+    let mention: Bool
+    let title: CheinCopy
+    let body: CheinCopy
+    let when: CheinCopy
+    let unread: Bool
+    let order: Int
+}
+
+struct DiscordUndo: Equatable {
+    let token: Int
+    let message: CheinCopy
+    let notice: DiscordNotice
+}
+
+struct DiscordEvent: Identifiable, Equatable {
+    let id: String
+    let title: CheinCopy
+    let day: Int
+    let time: String
+    let place: CheinCopy
+    let about: CheinCopy
+    let interested: Int
+    let series: [Int]
+    let skipped: [Int]
+    let live: Bool
+    let voice: Bool
+    let detailPage: String?
+    let tint: Int
+
+    var startTime: String { time.split(separator: " ").first.map(String.init) ?? time }
+}
+
+struct DiscordTemplate: Identifiable, Equatable {
+    let id: Int
+    let name: CheinCopy
+    let symbol: String
+    let tint: Int
+}
+
+struct DiscordChannelKind: Identifiable, Equatable {
+    let id: String
+    let symbol: String
+    let title: CheinCopy
+    let detail: CheinCopy
+}
+
+struct DiscordCategory: Identifiable, Equatable {
+    let id: String
+    let title: CheinCopy
+    let channels: [CheinCopy]
+}
+
+struct DiscordSetupStep: Identifiable, Equatable {
+    let id: String
+    let title: CheinCopy
+    let detail: CheinCopy
+    let busy: CheinCopy
+}
+
+struct DiscordPerm: Identifiable, Equatable {
+    let id: String
+    let title: CheinCopy
+    let detail: CheinCopy
+}
+
+struct DiscordPerson: Identifiable, Equatable {
+    let id: String
+    let name: CheinCopy
+    let letter: String
+    let role: CheinCopy
+    let tint: Int
+    let online: Bool
+    let isMe: Bool
+}
+
+struct DiscordSearchHit: Identifiable, Equatable {
+    let id: String
+    let name: CheinCopy
+    let letter: String
+    let tint: Int
+    let channel: CheinCopy
+    let time: CheinCopy?
+    let body: CheinCopy
+}
+
+enum DiscordData {
+    static let server = CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club")
+    static let host = CheinCopy(zh: "群主·老陈", en: "Lao Chen")
+    static let channelTitle = CheinCopy(zh: "集合点", en: "Meeting point")
+
+    static let events: [DiscordEvent] = [
+        DiscordEvent(
+            id: "e1",
+            title: CheinCopy(zh: "外滩夜行 · 老码头集合", en: "Bund Night Walk · Meet at Old Dock"),
+            day: 12,
+            time: "19:30 – 22:00",
+            place: CheinCopy(zh: "老码头 · 中山南路 505 号", en: "Old Dock · 505 Zhongshan South Road"),
+            about: CheinCopy(
+                zh: "沿外滩一路往北，夜里的灯光最好看。迟到 10 分钟以上视为自动放弃，记得带充电宝。",
+                en: "Head north along the Bund — the lights are best at night. More than 10 minutes late counts as a no-show. Bring a power bank."
+            ),
+            interested: 18,
+            series: [12, 19, 26],
+            skipped: [],
+            live: true,
+            voice: false,
+            detailPage: "activity-detail",
+            tint: 0
+        ),
+        DiscordEvent(
+            id: "e2",
+            title: CheinCopy(zh: "苏州河骑行 · 周日慢骑", en: "Suzhou Creek ride · Sunday slow ride"),
+            day: 14,
+            time: "09:00 – 11:30",
+            place: CheinCopy(zh: "昌化路桥北岸", en: "North bank of Changhua Road Bridge"),
+            about: CheinCopy(
+                zh: "12 公里慢骑，中途在四行仓库停留拍照，自备头盔。",
+                en: "A 12 km slow ride, with a photo stop at Four Banks Warehouse. Bring your own helmet."
+            ),
+            interested: 9,
+            series: [],
+            skipped: [],
+            live: false,
+            voice: false,
+            detailPage: "activity-detail",
+            tint: 1
+        ),
+        DiscordEvent(
+            id: "e3",
+            title: CheinCopy(zh: "新人见面会", en: "Newcomer meetup"),
+            day: 17,
+            time: "20:00 – 21:00",
+            place: CheinCopy(zh: "#夜行语音", en: "#Night Walk voice"),
+            about: CheinCopy(
+                zh: "语音频道里的新人见面会，聊聊你想走的路线。",
+                en: "Newcomer meetup in the voice channel. Tell us the routes you want to walk."
+            ),
+            interested: 6,
+            series: [3, 17, 31],
+            skipped: [3],
+            live: false,
+            voice: true,
+            detailPage: nil,
+            tint: 2
+        ),
+        DiscordEvent(
+            id: "e4",
+            title: CheinCopy(zh: "圣诞夜 · 城市寻树", en: "Christmas Eve · City Tree Hunt"),
+            day: 24,
+            time: "18:00 – 23:00",
+            place: CheinCopy(zh: "豫园 · 九曲桥", en: "Yu Garden · Nine-Turn Bridge"),
+            about: CheinCopy(
+                zh: "和圣诞颂歌联动的夜游，找到 5 棵圣诞树换限定印章。",
+                en: "A night walk tied to Christmas Carol: find 5 Christmas trees for a limited stamp."
+            ),
+            interested: 42,
+            series: [],
+            skipped: [],
+            live: false,
+            voice: false,
+            detailPage: "xmas-intro",
+            tint: 3
+        )
+    ]
+
+    static let templates: [DiscordTemplate] = [
+        DiscordTemplate(id: 0, name: CheinCopy(zh: "从零开始创建", en: "Create from scratch"), symbol: "plus", tint: 0),
+        DiscordTemplate(id: 1, name: CheinCopy(zh: "城市夜行俱乐部", en: "City Night Walk Club"), symbol: "moon.stars", tint: 1),
+        DiscordTemplate(id: 2, name: CheinCopy(zh: "摄影外拍社", en: "Photo outing club"), symbol: "camera", tint: 0),
+        DiscordTemplate(id: 3, name: CheinCopy(zh: "骑行队", en: "Cycling team"), symbol: "bicycle", tint: 2),
+        DiscordTemplate(id: 4, name: CheinCopy(zh: "剧本 · 解谜小组", en: "Script · Puzzle group"), symbol: "puzzlepiece", tint: 3),
+        DiscordTemplate(id: 5, name: CheinCopy(zh: "朋友小圈子", en: "Friends circle"), symbol: "person.2", tint: 4)
+    ]
+
+    static let channelKinds: [DiscordChannelKind] = [
+        DiscordChannelKind(id: "text", symbol: "number", title: CheinCopy(zh: "文字", en: "Text"), detail: CheinCopy(zh: "发送消息、图片、表情和 GIF", en: "Send messages, photos, emoji, and GIFs")),
+        DiscordChannelKind(id: "voice", symbol: "speaker.wave.2", title: CheinCopy(zh: "语音", en: "Voice"), detail: CheinCopy(zh: "一起语音聊天、集合时报位置", en: "Voice chat together and share your location when meeting up")),
+        DiscordChannelKind(id: "announce", symbol: "megaphone", title: CheinCopy(zh: "公告", en: "Announcements"), detail: CheinCopy(zh: "只有管理员发言，成员可关注", en: "Only admins can post. Members can follow.")),
+        DiscordChannelKind(id: "event", symbol: "calendar", title: CheinCopy(zh: "活动", en: "Events"), detail: CheinCopy(zh: "集中发布和讨论俱乐部活动", en: "Post and discuss club events in one place"))
+    ]
+
+    static let categories: [CheinCopy] = [
+        CheinCopy(zh: "信息", en: "Info"),
+        CheinCopy(zh: "聊天", en: "Chat"),
+        CheinCopy(zh: "语音", en: "Voice")
+    ]
+
+    static let channelGroups: [DiscordCategory] = [
+        DiscordCategory(id: "info", title: CheinCopy(zh: "信息", en: "Info"), channels: [
+            CheinCopy(zh: "#公告", en: "#Announcements"),
+            CheinCopy(zh: "#活动通知", en: "#Event updates")
+        ]),
+        DiscordCategory(id: "chat", title: CheinCopy(zh: "聊天", en: "Chat"), channels: [
+            CheinCopy(zh: "#闲聊", en: "#Chat"),
+            CheinCopy(zh: "#集合点", en: "#Meeting point"),
+            CheinCopy(zh: "#照片墙", en: "#Photo wall")
+        ]),
+        DiscordCategory(id: "voice", title: CheinCopy(zh: "语音", en: "Voice"), channels: [
+            CheinCopy(zh: "语音 夜行语音", en: "Voice Night Walk voice")
+        ])
+    ]
+
+    static let perms: [DiscordPerm] = [
+        DiscordPerm(id: "view", title: CheinCopy(zh: "查看频道", en: "View channel"), detail: CheinCopy(zh: "看到这些频道里的消息", en: "See messages in these channels")),
+        DiscordPerm(id: "send", title: CheinCopy(zh: "发送消息", en: "Send message"), detail: CheinCopy(zh: "在文字频道发言", en: "Post in text channels")),
+        DiscordPerm(id: "pin", title: CheinCopy(zh: "置顶消息", en: "Pinned messages"), detail: CheinCopy(zh: "把消息设为置顶", en: "Pin message")),
+        DiscordPerm(id: "event", title: CheinCopy(zh: "创建活动", en: "Create event"), detail: CheinCopy(zh: "发布俱乐部活动和组队", en: "Post club events and team-ups")),
+        DiscordPerm(id: "manage", title: CheinCopy(zh: "管理频道", en: "Manage channels"), detail: CheinCopy(zh: "创建、编辑和删除频道", en: "Create, edit, and delete channels")),
+        DiscordPerm(id: "mute", title: CheinCopy(zh: "禁言成员", en: "Mute members"), detail: CheinCopy(zh: "暂时阻止成员发言", en: "Temporarily mute members")),
+        DiscordPerm(id: "announce", title: CheinCopy(zh: "在 #公告 发言", en: "Post in #announcements"), detail: CheinCopy(zh: "向全体成员发布公告", en: "Post an announcement to all members"))
+    ]
+
+    static func permDefaults(_ role: String) -> [Bool] {
+        switch role {
+        case "群主", "管理员":
+            return Array(repeating: true, count: perms.count)
+        case "领队":
+            return [true, true, true, true, false, false, true]
+        default:
+            return [true, true, false, false, false, false, false]
+        }
+    }
+
+    static func colorIndex(for role: String) -> Int {
+        switch role {
+        case "群主": return 0
+        case "管理员": return 1
+        case "领队": return 2
+        case "成员": return 3
+        default: return 0
+        }
+    }
+
+    static func roleName(_ role: String) -> CheinCopy {
+        switch role {
+        case "群主": return CheinCopy(zh: "群主", en: "Owner")
+        case "管理员": return CheinCopy(zh: "管理员", en: "Admin")
+        case "领队": return CheinCopy(zh: "领队", en: "Group leader")
+        case "成员": return CheinCopy(zh: "成员", en: "Member")
+        default: return CheinCopy(zh: role, en: role)
+        }
+    }
+
+    static let roleRows: [(name: String, detail: CheinCopy, count: Int)] = [
+        ("群主", CheinCopy(zh: "全部权限", en: "All permissions"), 1),
+        ("管理员", CheinCopy(zh: "管理频道、置顶消息、禁言", en: "Manage channels, pinned messages, mutes"), 2),
+        ("领队", CheinCopy(zh: "创建活动、在 #公告 发言", en: "Create events, post in #announcements"), 3),
+        ("成员", CheinCopy(zh: "查看与发言", en: "View and post"), 6)
+    ]
+
+    static let people: [DiscordPerson] = [
+        DiscordPerson(id: "host", name: host, letter: "陈", role: CheinCopy(zh: "群主", en: "Owner"), tint: 2, online: true, isMe: false),
+        DiscordPerson(id: "you", name: CheinCopy(zh: "阿柚", en: "Ayou"), letter: "柚", role: CheinCopy(zh: "成员", en: "Member"), tint: 3, online: true, isMe: false),
+        DiscordPerson(id: "lin", name: CheinCopy(zh: "林野", en: "Lin Ye"), letter: "野", role: CheinCopy(zh: "管理员", en: "Admin"), tint: 0, online: true, isMe: false),
+        DiscordPerson(id: "bei", name: CheinCopy(zh: "小北", en: "Xiao Bei"), letter: "北", role: CheinCopy(zh: "成员", en: "Member"), tint: 0, online: false, isMe: false),
+        DiscordPerson(id: "mo", name: CheinCopy(zh: "墨墨", en: "Mo Mo"), letter: "墨", role: CheinCopy(zh: "成员", en: "Member"), tint: 0, online: false, isMe: false),
+        DiscordPerson(id: "me", name: CheinCopy(zh: "探索者", en: "Explorer"), letter: "探", role: CheinCopy(zh: "成员", en: "Member"), tint: 4, online: true, isMe: true)
+    ]
+
+    static let messages: [DiscordSearchHit] = [
+        DiscordSearchHit(id: "m1", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "公告", en: "Announcements"), time: CheinCopy(zh: "12月9日 10:00", en: "Dec 9, 10:00"), body: CheinCopy(zh: "俱乐部守则：集合不迟到、拍照先征得同意、离队前在频道里说一声。", en: "Club rules: be on time, ask before taking photos, and say so in the channel before you leave the group.")),
+        DiscordSearchHit(id: "m2", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "公告", en: "Announcements"), time: nil, body: CheinCopy(zh: "本周活动：周五外滩夜行，周日苏州河骑行。报名请看 #活动通知", en: "This week: Bund Night Walk on Friday, Suzhou Creek ride on Sunday. Sign up in #event-notices.")),
+        DiscordSearchHit(id: "m3", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "闲聊", en: "Chat"), time: CheinCopy(zh: "今天 18:02", en: "Today 18:02"), body: CheinCopy(zh: "各位今晚的外滩夜行照常，天气不错", en: "Tonight's Bund Night Walk is on. The weather looks good.")),
+        DiscordSearchHit(id: "m4", name: CheinCopy(zh: "林野", en: "Lin Ye"), letter: "野", tint: 1, channel: CheinCopy(zh: "闲聊", en: "Chat"), time: nil, body: CheinCopy(zh: "收到，我带两位朋友", en: "Got it. I'll bring two friends.")),
+        DiscordSearchHit(id: "m5", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "闲聊", en: "Chat"), time: CheinCopy(zh: "21:04", en: "21:04"), body: CheinCopy(zh: "今晚 19:30 老码头集合 @探索者 记得带上次的通关卡", en: "Meet at Old Dock at 19:30 tonight. @Explorer, bring last time's clear card.")),
+        DiscordSearchHit(id: "m6", name: CheinCopy(zh: "林野", en: "Lin Ye"), letter: "野", tint: 1, channel: CheinCopy(zh: "集合点", en: "Meeting point"), time: nil, body: CheinCopy(zh: "@探索者 你从哪个口进来？我在 2 号门等", en: "@Explorer, which entrance are you using? I'll wait at gate 2.")),
+        DiscordSearchHit(id: "m7", name: CheinCopy(zh: "墨墨", en: "Mo Mo"), letter: "墨", tint: 0, channel: CheinCopy(zh: "照片墙", en: "Photo wall"), time: nil, body: CheinCopy(zh: "这组好出片！", en: "This set looks great."))
+    ]
+
+    static let notices: [DiscordNotice] = [
+        DiscordNotice(id: "n1", letter: "夜", tint: 1, mention: true, title: CheinCopy(zh: "林野 在 #集合点 提到了你", en: "Lin Ye mentioned you in #meetup"), body: CheinCopy(zh: "@探索者 你从哪个口进来？我在 2 号门等", en: "@Explorer, which entrance are you using? I'll wait at gate 2."), when: CheinCopy(zh: "2 分钟前", en: "2 min ago"), unread: true, order: 0),
+        DiscordNotice(id: "n2", letter: "夜", tint: 1, mention: true, title: CheinCopy(zh: "群主·老陈 在 #闲聊 提到了你", en: "Lao Chen mentioned you in #chat"), body: CheinCopy(zh: "今晚 19:30 老码头集合 @探索者 记得带上次的通关卡", en: "Meet at Old Dock at 19:30 tonight. @Explorer, bring last time's clear card."), when: CheinCopy(zh: "21:04", en: "21:04"), unread: true, order: 1),
+        DiscordNotice(id: "n3", letter: "夜", tint: 1, mention: false, title: CheinCopy(zh: "外滩夜行俱乐部 有新活动", en: "Bund Night Walk Club has a new event"), body: CheinCopy(zh: "圣诞夜 · 城市寻树 · 12月24日 18:00", en: "Christmas Eve · City Tree Hunt · Dec 24, 18:00"), when: CheinCopy(zh: "1 小时前", en: "1 hr ago"), unread: false, order: 2),
+        DiscordNotice(id: "n4", letter: "摄", tint: 0, mention: false, title: CheinCopy(zh: "苏州河摄影社 · #器材交流", en: "Suzhou Creek Photo Club · #gear-talk"), body: CheinCopy(zh: "阿柚：别买过期卷就行", en: "Ayou: Just don't buy expired film."), when: CheinCopy(zh: "昨天", en: "Yesterday"), unread: false, order: 3),
+        DiscordNotice(id: "n5", letter: "圣", tint: 3, mention: false, title: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City night walk"), body: CheinCopy(zh: "第 3 条线索已解锁", en: "Clue 3 unlocked"), when: CheinCopy(zh: "周一", en: "Monday"), unread: false, order: 4)
+    ]
+
+    static let repeats: [CheinCopy] = [
+        CheinCopy(zh: "不重复", en: "Don't repeat"),
+        CheinCopy(zh: "每周", en: "Weekly"),
+        CheinCopy(zh: "每两周", en: "Every two weeks"),
+        CheinCopy(zh: "每月", en: "Monthly")
+    ]
+
+    static let slowOptions: [CheinCopy] = [
+        CheinCopy(zh: "关闭", en: "Off"),
+        CheinCopy(zh: "5 秒", en: "5 seconds"),
+        CheinCopy(zh: "30 秒", en: "30 seconds"),
+        CheinCopy(zh: "1 分钟", en: "1 minute"),
+        CheinCopy(zh: "5 分钟", en: "5 minutes"),
+        CheinCopy(zh: "1 小时", en: "1 hour")
+    ]
+
+    static let hideOptions: [CheinCopy] = [
+        CheinCopy(zh: "1 小时", en: "1 hour"),
+        CheinCopy(zh: "24 小时", en: "24 hours"),
+        CheinCopy(zh: "3 天", en: "3 days"),
+        CheinCopy(zh: "1 周", en: "1 week")
+    ]
+
+    static let setupSteps: [DiscordSetupStep] = [
+        DiscordSetupStep(id: "icon", title: CheinCopy(zh: "上传服务器图标", en: "Upload server icon"), detail: CheinCopy(zh: "让成员一眼认出你的俱乐部", en: "Help members recognize your club at a glance"), busy: CheinCopy(zh: "上传中…", en: "Uploading…")),
+        DiscordSetupStep(id: "invite", title: CheinCopy(zh: "邀请你的好友", en: "Invite your friends"), detail: CheinCopy(zh: "分享邀请链接，7 天内有效", en: "Share an invite link. It works for 7 days."), busy: CheinCopy(zh: "发送中…", en: "Sending…")),
+        DiscordSetupStep(id: "chan", title: CheinCopy(zh: "创建第一个频道", en: "Create your first channel"), detail: CheinCopy(zh: "比如 #集合点、#照片墙", en: "For example #meetup or #photo-wall"), busy: CheinCopy(zh: "处理中…", en: "Processing…")),
+        DiscordSetupStep(id: "msg", title: CheinCopy(zh: "发送第一条消息", en: "Send the first message"), detail: CheinCopy(zh: "在 #闲聊 打个招呼", en: "Say hi in #chat"), busy: CheinCopy(zh: "处理中…", en: "Processing…")),
+        DiscordSetupStep(id: "event", title: CheinCopy(zh: "创建第一个活动", en: "Create your first event"), detail: CheinCopy(zh: "成员可以标记感兴趣", en: "Members can mark interest"), busy: CheinCopy(zh: "处理中…", en: "Processing…"))
+    ]
+
+    static let friends: [DiscordPerson] = people.filter { ["lin", "you", "bei", "mo"].contains($0.id) }
+
+    static func serverName(template id: Int) -> CheinCopy {
+        let template = templates[id]
+        if id == 0 {
+            return CheinCopy(zh: "探索者的服务器", en: "Explorer's server")
+        }
+        return CheinCopy(zh: "探索者的\(template.name.zh)", en: "Explorer's \(template.name.en)")
+    }
+
+    static func joinedServer(from link: String) -> CheinCopy {
+        if link.contains("c2") { return CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club") }
+        if link.contains("c3") { return CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City night walk") }
+        if link.contains("c4") { return CheinCopy(zh: "城瘾官方", en: "Chein Official") }
+        return server
+    }
+
+    static func linkIsValid(_ text: String) -> Bool {
+        ["c1", "c2", "c3", "c4"].contains { text.contains($0) }
+    }
+}
+
+enum DiscordCalendar {
+    struct Day: Identifiable, Equatable {
+        let index: Int
+        let day: Int
+        let inMonth: Bool
+        let isToday: Bool
+        let hasEvent: Bool
+        var id: Int { index }
+    }
+
+    struct Page: Equatable {
+        let title: CheinCopy
+        let cells: [Day]
+        let isDecember: Bool
+    }
+
+    static func page(offset: Int, events: [DiscordEvent], showEvents: Bool) -> Page {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        let base = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1)) ?? Date()
+        let start = calendar.date(byAdding: .month, value: offset, to: base) ?? base
+        let year = calendar.component(.year, from: start)
+        let month = calendar.component(.month, from: start)
+        let isDecember = year == 2026 && month == 12
+        let dayCount = calendar.range(of: .day, in: .month, for: start)?.count ?? 30
+        let leading = calendar.component(.weekday, from: start) - 1
+        let previous = calendar.date(byAdding: .month, value: -1, to: start) ?? start
+        let previousCount = calendar.range(of: .day, in: .month, for: previous)?.count ?? 30
+        let marked = showEvents && isDecember ? eventDays(events) : []
+        var cells: [Day] = []
+        var index = 0
+        if leading > 0 {
+            for day in (previousCount - leading + 1)...previousCount {
+                cells.append(Day(index: index, day: day, inMonth: false, isToday: false, hasEvent: false))
+                index += 1
+            }
+        }
+        for day in 1...dayCount {
+            cells.append(Day(index: index, day: day, inMonth: true, isToday: isDecember && day == 11, hasEvent: marked.contains(day)))
+            index += 1
+        }
+        var trailing = 1
+        while cells.count % 7 != 0 {
+            cells.append(Day(index: index, day: trailing, inMonth: false, isToday: false, hasEvent: false))
+            trailing += 1
+            index += 1
+        }
+        let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+        let title = CheinCopy(zh: "\(year)年\(month)月", en: "\(months[month - 1]) \(year)")
+        return Page(title: title, cells: cells, isDecember: isDecember)
+    }
+
+    static func eventDays(_ events: [DiscordEvent]) -> Set<Int> {
+        var days: Set<Int> = []
+        for event in events {
+            for day in event.series.isEmpty ? [event.day] : event.series where !event.skipped.contains(day) {
+                days.insert(day)
+            }
+        }
+        return days
+    }
+
+    static func events(on day: Int, from events: [DiscordEvent]) -> [DiscordEvent] {
+        events.filter { event in
+            let days = event.series.isEmpty ? [event.day] : event.series
+            return days.contains(day) && !event.skipped.contains(day)
+        }
+    }
+
+    static func decemberLabel(day: Int) -> CheinCopy {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: day)) ?? Date()
+        let index = max(0, calendar.component(.weekday, from: date) - 1)
+        let zh = ["日", "一", "二", "三", "四", "五", "六"][index]
+        let en = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][index]
+        return CheinCopy(zh: "12月\(day)日 周\(zh)", en: "\(en), Dec \(day)")
+    }
+}
+
+final class DiscordSession: ObservableObject {
+    let rootPage: String
+    let rootState: String
+
+    @Published var path: [String] = []
+    @Published var sheet: DiscordSheet?
+    @Published var dialog: DiscordDialog?
+    @Published var toast: CheinCopy?
+    @Published var toastToken = 0
+    @Published var undo: DiscordUndo?
+    @Published var undoToken = 0
+    @Published var deleteHaptic = 0
+
+    @Published var events: [DiscordEvent]
+    @Published var interestOn: Set<String> = []
+    @Published var seededInterest: Set<String> = []
+    @Published var accepted: Set<String> = []
+    @Published var acceptExtra: Set<String> = []
+    @Published var inviteExpanded: Set<String> = []
+    @Published var monthOffset = 0
+    @Published var selectedDay = 12
+    @Published var selectedEvent = "e1"
+    @Published var draftDay = 20
+
+    @Published var eventVoice = true
+    @Published var eventName = ""
+    @Published var eventAbout = ""
+    @Published var eventRemind = true
+    @Published var eventSync = true
+    @Published var eventRepeat = 0
+    @Published var eventNameError = false
+
+    @Published var channelType = 0
+    @Published var channelName = ""
+    @Published var channelCategory = 1
+    @Published var channelPrivate = false
+    @Published var channelNameError = false
+    @Published var extraCategories: [CheinCopy] = []
+
+    @Published var categoryName = ""
+    @Published var categoryPrivate = false
+    @Published var categoryNameError = false
+
+    @Published var settingsName = ""
+    @Published var settingsTopic = ""
+    @Published var slowIndex = 0
+    @Published var hideIndex = 2
+    @Published var settingsNameError = false
+    @Published var didAutoDelete = false
+
+    @Published var serverPhase = ""
+    @Published var serverTemplateID = 1
+    @Published var serverName = ""
+    @Published var serverNameError = false
+    @Published var didAutoSetup = false
+
+    @Published var joinLink = ""
+    @Published var joinTried = false
+
+    @Published var searchQuery = ""
+    @Published var searchTab = 0
+    @Published var notifyTab = 0
+    @Published var notices: [DiscordNotice]
+
+    @Published var editingRole = ""
+    @Published var editingCategory: CheinCopy?
+    @Published var roleNameText = ""
+    @Published var roleNameSeeded = false
+    @Published var roleNameError = false
+    @Published var roleColor = 0
+    @Published var rolePerms: [Bool]
+    @Published var removedMembers: Set<String> = []
+
+    @Published var profileName = ""
+    @Published var profileBio = ""
+    @Published var profileSeeded = false
+    @Published var profileError = false
+
+    @Published var setupDone: Set<String> = []
+    @Published var setupFold = false
+    @Published var setupBusy: String?
+    @Published var inviteSent: Set<String> = []
+    @Published var inviteQuery = ""
+    @Published var didAutoCalendar = false
+
+    init(pageID: String, state: String) {
+        rootPage = pageID
+        rootState = state
+        events = DiscordData.events
+        notices = DiscordData.notices
+        rolePerms = DiscordData.permDefaults("")
+        if pageID == "dc-event", state == "interested" {
+            interestOn.insert("e1")
+            seededInterest.insert("e1")
+        }
+        if pageID == "dc-channel-create", state == "private" {
+            channelPrivate = true
+        }
+        if pageID == "dc-event-create", state == "error" {
+            eventNameError = true
+        }
+        if pageID == "dc-channel-create", state == "error" {
+            channelNameError = true
+        }
+        if pageID == "dc-join", state != "normal" {
+            joinLink = "chein.cn/i/xx"
+        }
+        if pageID == "dc-join", state == "invalid" {
+            joinTried = true
+        }
+        if pageID == "dc-search", state == "no-results" {
+            searchQuery = "火星"
+        }
+        if pageID == "dc-notify", state == "mentions" {
+            notifyTab = 1
+        }
+    }
+
+    func binding<T>(_ keyPath: ReferenceWritableKeyPath<DiscordSession, T>) -> Binding<T> {
+        Binding(get: { self[keyPath: keyPath] }, set: { self[keyPath: keyPath] = $0 })
+    }
+
+    func show(_ copy: CheinCopy) {
+        toastToken += 1
+        toast = copy
+    }
+
+    func open(_ pageID: String) {
+        path.append(CheinLink.to(pageID))
+    }
+
+    func pop() {
+        guard !path.isEmpty else { return }
+        path.removeLast()
+    }
+
+    func openCalendarIfNeeded() {
+        guard !didAutoCalendar else { return }
+        didAutoCalendar = true
+        open("dc-calendar")
+    }
+
+    func openEvent(_ id: String) {
+        selectedEvent = id
+        inviteExpanded.insert(id)
+        open("dc-event")
+    }
+
+    func openEventCreate(day: Int?) {
+        if let day { draftDay = day }
+        open("dc-event-create")
+    }
+
+    func openRole(name: String, category: CheinCopy? = nil) {
+        editingRole = name
+        editingCategory = category
+        rolePerms = DiscordData.permDefaults(name)
+        roleColor = DiscordData.colorIndex(for: name)
+        roleNameSeeded = false
+        roleNameText = ""
+        removedMembers = []
+        open("dc-role-edit")
+    }
+
+    func interestedCount(_ event: DiscordEvent) -> Int {
+        var count = event.interested
+        let on = interestOn.contains(event.id)
+        let seeded = seededInterest.contains(event.id)
+        if on != seeded { count += on ? 1 : -1 }
+        if acceptExtra.contains(event.id) { count += 1 }
+        return max(0, count)
+    }
+
+    func toggleInterest(_ id: String, detail: Bool) {
+        if interestOn.contains(id) {
+            interestOn.remove(id)
+            show(CheinCopy(zh: "已取消", en: "Canceled"))
+        } else {
+            interestOn.insert(id)
+            show(detail
+                ? CheinCopy(zh: "开始前 30 分钟会提醒你", en: "We'll remind you 30 minutes before it starts")
+                : CheinCopy(zh: "已标记感兴趣 · 开始前会提醒你", en: "Marked interested · We'll remind you before it starts"))
+        }
+    }
+
+    func acceptInvite(_ id: String) {
+        guard !accepted.contains(id) else { return }
+        if interestOn.contains(id) { acceptExtra.insert(id) }
+        accepted.insert(id)
+        interestOn.insert(id)
+        show(CheinCopy(zh: "已接受邀请 · 出发前 30 分钟提醒你", en: "Invite accepted · We'll remind you 30 minutes before departure"))
+    }
+
+    func shiftMonth(_ delta: Int) {
+        monthOffset += delta
+        let shown = DiscordCalendar.page(offset: monthOffset, events: events, showEvents: true)
+        selectedDay = shown.isDecember ? 12 : 1
+    }
+
+    func createEvent() {
+        let name = eventName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            eventNameError = true
+            return
+        }
+        let voice = eventVoice
+        let about = eventAbout.trimmingCharacters(in: .whitespacesAndNewlines)
+        let event = DiscordEvent(
+            id: "n\(events.count)",
+            title: CheinCopy(zh: name, en: name),
+            day: draftDay,
+            time: "19:30",
+            place: voice ? CheinCopy(zh: "#语音", en: "#Voice") : CheinCopy(zh: "待定集合点", en: "Meeting point TBD"),
+            about: about.isEmpty ? CheinCopy(zh: "新活动", en: "New event") : CheinCopy(zh: about, en: about),
+            interested: 1,
+            series: [],
+            skipped: [],
+            live: false,
+            voice: voice,
+            detailPage: nil,
+            tint: 0
+        )
+        events.append(event)
+        interestOn.insert(event.id)
+        seededInterest.insert(event.id)
+        show(CheinCopy(zh: "活动已创建 · 已同步到 #活动通知", en: "Event created · Synced to #event-notices"))
+        pop()
+    }
+
+    func chooseRepeat(_ index: Int) {
+        eventRepeat = index
+        let copy = DiscordData.repeats[index]
+        show(CheinCopy(zh: "重复：\(copy.zh)", en: "Repeat: \(copy.en)"))
+        sheet = nil
+    }
+
+    func createChannel() {
+        let name = channelName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            channelNameError = true
+            return
+        }
+        show(CheinCopy(zh: "已创建 #\(name)", en: "Created #\(name)"))
+    }
+
+    func createCategory() {
+        let name = categoryName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            categoryNameError = true
+            return
+        }
+        extraCategories.append(CheinCopy(zh: name, en: name))
+        show(CheinCopy(zh: "已创建分类「\(name)」", en: "Created the “\(name)” category"))
+        pop()
+    }
+
+    func saveSettings() {
+        let name = settingsName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            settingsNameError = true
+            return
+        }
+        show(CheinCopy(zh: "已保存", en: "Saved"))
+        pop()
+    }
+
+    func presentDeleteChannel() {
+        let name = settingsName.isEmpty ? DiscordData.channelTitle.zh : settingsName
+        dialog = DiscordDialog(
+            title: CheinCopy(zh: "删除 #\(name)？", en: "Delete #\(name)?"),
+            message: CheinCopy(zh: "删除后频道里的所有消息都会消失，无法恢复。", en: "All messages in the channel will disappear and can't be recovered."),
+            confirm: CheinCopy(zh: "删除频道", en: "Delete channel"),
+            destructive: true,
+            action: .deleteChannel
+        )
+    }
+
+    func pickTemplate(_ id: Int) {
+        serverTemplateID = id
+        serverName = ""
+        serverPhase = "step2"
+    }
+
+    func createServer(lang: CheinLang) {
+        let name = serverName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallback = DiscordData.serverName(template: serverTemplateID).text(lang)
+        if name.isEmpty && fallback.isEmpty {
+            serverNameError = true
+            return
+        }
+        if serverName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            serverName = fallback
+        }
+        serverPhase = "step3"
+        didAutoSetup = false
+        sheet = .setup
+    }
+
+    func joinServer() {
+        let text = joinLink.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard DiscordData.linkIsValid(text) else {
+            joinTried = true
+            return
+        }
+        let server = DiscordData.joinedServer(from: text)
+        show(CheinCopy(zh: "已加入「\(server.zh)」", en: "Joined “\(server.en)”"))
+    }
+
+    func saveProfile() {
+        let name = profileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            profileError = true
+            return
+        }
+        show(CheinCopy(zh: "已保存", en: "Saved"))
+        pop()
+    }
+
+    func saveRole() {
+        if editingCategory == nil {
+            let name = roleNameText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else {
+                roleNameError = true
+                return
+            }
+        }
+        show(CheinCopy(zh: "已保存", en: "Saved"))
+        pop()
+    }
+
+    func ask(_ dialog: DiscordDialog) {
+        self.dialog = dialog
+    }
+
+    func confirmDialog() {
+        guard let dialog else { return }
+        let action = dialog.action
+        self.dialog = nil
+        switch action {
+        case .cancelEvent:
+            show(CheinCopy(zh: "已取消本次活动", en: "This event was canceled"))
+            pop()
+        case .deleteChannel:
+            let name = settingsName.isEmpty ? DiscordData.channelTitle.zh : settingsName
+            show(CheinCopy(zh: "已删除 #\(name)", en: "Deleted #\(name)"))
+            pop()
+        case .removeMember(let id):
+            removedMembers.insert(id)
+            show(CheinCopy(zh: "已移除", en: "Removed"))
+        case .deleteRole:
+            show(CheinCopy(zh: "已删除身份组", en: "Role deleted"))
+            pop()
+        case .deleteNotice(let id):
+            deleteNotice(id)
+        }
+    }
+
+    func deleteNotice(_ id: String) {
+        guard let index = notices.firstIndex(where: { $0.id == id }) else { return }
+        let notice = notices.remove(at: index)
+        undoToken += 1
+        deleteHaptic += 1
+        undo = DiscordUndo(
+            token: undoToken,
+            message: CheinCopy(zh: "已删除这条通知", en: "This notification was deleted"),
+            notice: notice
+        )
+    }
+
+    func undoDelete() {
+        guard let undo else { return }
+        notices.append(undo.notice)
+        notices.sort { $0.order < $1.order }
+        self.undo = nil
+    }
+
+    func expireUndoIfNeeded() {
+        undo = nil
+    }
+
+    func startSetup(_ id: String) {
+        guard !setupDone.contains(id) else { return }
+        setupBusy = id
+        setupBusy = nil
+        setupDone.insert(id)
+        if setupDone.count == DiscordData.setupSteps.count {
+            show(CheinCopy(zh: "服务器设置完成", en: "Server setup complete"))
+        }
+    }
+
+    func resetSetup() {
+        setupDone = []
+        setupFold = false
+        setupBusy = nil
+    }
+
+    func sendInvite(_ id: String) {
+        guard !inviteSent.contains(id) else { return }
+        inviteSent.insert(id)
+        show(CheinCopy(zh: "已发送邀请", en: "Invite sent"))
+    }
+
+    func phase(for state: String) -> String {
+        if serverPhase == "step3" || state == "step3" { return "step3" }
+        if state == "saving" { return "saving" }
+        if serverPhase == "step2" || state == "step2" { return "step2" }
+        return "normal"
+    }
+
+    var inviteTarget: DiscordEvent? {
+        events.first { !$0.voice && !accepted.contains($0.id) } ?? events.first
+    }
+
+    func event(_ id: String?) -> DiscordEvent? {
+        let key = id ?? selectedEvent
+        return events.first { $0.id == key } ?? events.first
+    }
+}

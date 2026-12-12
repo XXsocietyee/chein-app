@@ -1,0 +1,866 @@
+import SwiftUI
+import CheinDesign
+
+enum DiscordMeasure {
+    static var cover: CGFloat { CheinSpace.rowHeight + CheinSpace.rowHeight }
+    static var hero: CGFloat { cover + cover + CheinSpace.rowHeight }
+    static var avatar: CGFloat { CheinSpace.side + CheinSpace.side }
+    static var avatarSmall: CGFloat { CheinSpace.side + CheinRadius.s }
+    static var tile: CGFloat { CheinSpace.titleToContent + CheinRadius.s }
+    static var radio: CGFloat { CheinSpace.titleToContent }
+    static var upload: CGFloat { CheinSpace.rowHeight + CheinSpace.side + CheinRadius.m }
+}
+
+enum DiscordBar {
+    static var leading: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarLeading
+        #else
+        .navigation
+        #endif
+    }
+
+    static var trailing: ToolbarItemPlacement {
+        #if os(iOS)
+        .topBarTrailing
+        #else
+        .primaryAction
+        #endif
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func discordLargeTitle(_ large: Bool) -> some View {
+        #if os(iOS)
+        self.navigationBarTitleDisplayMode(large ? .large : .inline)
+        #else
+        self
+        #endif
+    }
+
+    @ViewBuilder
+    func discordHideSystemBack() -> some View {
+        #if os(iOS)
+        self.navigationBarBackButtonHidden(true)
+        #else
+        self
+        #endif
+    }
+
+    @ViewBuilder
+    func discordSheetDetents(full: Bool) -> some View {
+        #if os(iOS)
+        self.presentationDetents(full ? [.large] : [.medium, .large])
+            .presentationDragIndicator(.visible)
+        #else
+        self
+        #endif
+    }
+
+    func discordInput() -> some View {
+        font(.chein(.body))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+    }
+}
+
+func discordTint(_ index: Int) -> Color {
+    switch index % 5 {
+    case 0: CheinColor.accent
+    case 1: CheinColor.success
+    case 2: CheinColor.warning
+    case 3: CheinColor.sealInk
+    default: CheinColor.textSecondary
+    }
+}
+
+func discordInk(on index: Int) -> Color {
+    switch index % 5 {
+    case 1, 2: CheinColor.primaryText
+    default: CheinColor.textPrimary
+    }
+}
+
+struct DiscordText: View {
+    let copy: CheinCopy
+    var style: CheinTextStyle = .body
+    var weight: Font.Weight?
+    var color: Color = CheinColor.textPrimary
+    var alignment: TextAlignment = .leading
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Text(copy.text(lang))
+            .font(.chein(style, weight: weight))
+            .foregroundStyle(color)
+            .multilineTextAlignment(alignment)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct DiscordChrome: ViewModifier {
+    let title: String
+    let large: Bool
+    let showsBack: Bool
+    let settings: Bool
+    let heroBack: Bool
+
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title)
+            .discordLargeTitle(large)
+            .discordHideSystemBack()
+            .toolbar {
+                if showsBack && !heroBack {
+                    ToolbarItem(placement: DiscordBar.leading) {
+                        CheinBackButton { dismiss() }
+                    }
+                }
+                if showsBack && heroBack {
+                    ToolbarItem(placement: DiscordBar.leading) {
+                        CheinBackButton { dismiss() }
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                }
+            }
+            .background {
+                (settings ? CheinColor.settingsGround : CheinColor.ground).ignoresSafeArea()
+            }
+    }
+}
+
+extension View {
+    func discordChrome(title: String, large: Bool = true, showsBack: Bool, settings: Bool = false, heroBack: Bool = false) -> some View {
+        modifier(DiscordChrome(title: title, large: large, showsBack: showsBack, settings: settings, heroBack: heroBack))
+    }
+
+    @ViewBuilder
+    func discordDeleteSwipe(title: String, action: @escaping () -> Void) -> some View {
+        #if os(iOS)
+        self.swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button(action: action) {
+                Text(title)
+            }
+            .tint(CheinColor.destructive)
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+struct DiscordPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct DiscordIconButton: View {
+    let systemName: String
+    let label: CheinCopy
+    var haptic: CheinHaptic = .selection
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: systemName)
+                .font(.chein(.body, weight: .semibold))
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(DiscordPress())
+        .foregroundStyle(CheinColor.textPrimary)
+        .accessibilityLabel(label.text(lang))
+        .cheinHaptic(haptic, trigger: taps)
+    }
+}
+
+struct DiscordSectionTitle: View {
+    let copy: CheinCopy
+
+    var body: some View {
+        DiscordText(copy: copy, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.sectionTop)
+    }
+}
+
+struct DiscordSubtitle: View {
+    let copy: CheinCopy
+    var alignment: TextAlignment = .leading
+
+    var body: some View {
+        DiscordText(copy: copy, style: .subhead, color: CheinColor.textSecondary, alignment: alignment)
+            .frame(maxWidth: .infinity, alignment: alignment == .center ? .center : .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+    }
+}
+
+struct DiscordFoot: View {
+    let copy: CheinCopy
+
+    var body: some View {
+        DiscordText(copy: copy, style: .footnote, color: CheinColor.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+    }
+}
+
+struct DiscordGroup<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) { content() }
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.cardGap)
+    }
+}
+
+struct DiscordRow: View {
+    let title: CheinCopy
+    var subtitle: CheinCopy?
+    var value: String?
+    var symbol: String?
+    var destructive: Bool = false
+    var chevron: Bool = false
+    var toggle: Binding<Bool>?
+    var action: (() -> Void)?
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Group {
+            if let toggle {
+                labeled.frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.side)
+                    .overlay(alignment: .trailing) {
+                        Toggle("", isOn: toggle)
+                            .labelsHidden()
+                            .tint(CheinColor.accent)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            .padding(.trailing, CheinSpace.side)
+                    }
+            } else if let action {
+                Button {
+                    taps += 1
+                    action()
+                } label: {
+                    labeled
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(DiscordPress())
+                .cheinHaptic(.selection, trigger: taps)
+            } else {
+                labeled
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.side)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var labeled: some View {
+        HStack(spacing: CheinRadius.s) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(destructive ? CheinColor.destructive : CheinColor.textSecondary)
+                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+            }
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                DiscordText(
+                    copy: title,
+                    style: .body,
+                    color: destructive ? CheinColor.destructive : CheinColor.textPrimary
+                )
+                if let subtitle {
+                    DiscordText(copy: subtitle, style: .footnote, color: CheinColor.textSecondary)
+                }
+            }
+            Spacer(minLength: CheinRadius.s)
+            if let value {
+                Text(value)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if chevron {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            if toggle != nil {
+                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            }
+        }
+    }
+}
+
+struct DiscordHairline: View {
+    var body: some View {
+        Divider()
+            .overlay(CheinColor.textTertiary)
+            .padding(.leading, CheinSpace.side)
+            .accessibilityHidden(true)
+    }
+}
+
+struct DiscordWideButton: View {
+    let title: CheinCopy
+    var symbol: String?
+    var kind: CheinButton.Kind = .primary
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: CheinRadius.s) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.chein(.body, weight: .semibold))
+                }
+                Text(title.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .padding(.horizontal, CheinSpace.side)
+            .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(DiscordPress())
+        .cheinHaptic(.medium, trigger: taps)
+    }
+}
+
+struct DiscordDangerButton: View {
+    let title: CheinCopy
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .padding(.horizontal, CheinSpace.side)
+                .background(CheinColor.destructive, in: Capsule())
+        }
+        .buttonStyle(DiscordPress())
+        .cheinHaptic(.warning, trigger: taps)
+    }
+}
+
+struct DiscordPrimaryBar: View {
+    let title: CheinCopy
+    let isComplete: Bool
+    let missing: CheinCopy
+    var saving: Bool = false
+    var onIncomplete: () -> Void = {}
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @State private var note: CheinCopy?
+    @State private var taps = 0
+
+    var body: some View {
+        VStack(spacing: CheinRadius.s) {
+            Button {
+                guard !saving else { return }
+                taps += 1
+                if isComplete {
+                    note = nil
+                    action()
+                } else {
+                    note = missing
+                    onIncomplete()
+                }
+            } label: {
+                Group {
+                    if saving {
+                        ProgressView()
+                            .tint(CheinColor.primaryText)
+                    } else {
+                        Text(title.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .foregroundStyle(CheinColor.primaryText)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .padding(.horizontal, CheinSpace.side)
+                .background(CheinColor.primaryFill, in: Capsule())
+            }
+            .buttonStyle(DiscordPress())
+            .disabled(saving)
+            .opacity(saving || isComplete ? 1 : 0.35)
+            .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)
+
+            if let note, !saving {
+                DiscordText(copy: note, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+}
+
+struct DiscordPill: View {
+    let title: CheinCopy
+    var symbol: String?
+    var kind: CheinButton.Kind = .secondary
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: CheinRadius.xs) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.chein(.footnote, weight: .semibold))
+                }
+                Text(title.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinHit.minimum)
+            .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(DiscordPress())
+        .cheinHaptic(.medium, trigger: taps)
+    }
+}
+
+struct DiscordEmpty: View {
+    let symbol: String
+    let title: CheinCopy
+    var detail: CheinCopy?
+    var actionTitle: CheinCopy?
+    var action: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: CheinSpace.side) {
+            Image(systemName: symbol)
+                .font(.chein(.title2, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                .background(CheinColor.surface, in: Circle())
+            DiscordText(copy: title, style: .title3, weight: .bold, alignment: .center)
+                .frame(maxWidth: .infinity)
+            if let detail {
+                DiscordText(copy: detail, style: .body, color: CheinColor.textSecondary, alignment: .center)
+                    .frame(maxWidth: .infinity)
+            }
+            if let actionTitle, let action {
+                CheinButton(actionTitle.text(lang), action: action)
+            }
+        }
+        .padding(CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
+    }
+
+    @Environment(\.cheinLang) private var lang
+}
+
+struct DiscordSkeleton: View {
+    var rows: Int = 4
+
+    var body: some View {
+        VStack(spacing: CheinSpace.cardGap) {
+            ForEach(0..<rows, id: \.self) { _ in
+                CheinRadius.continuous(CheinRadius.card)
+                    .fill(CheinColor.surface)
+                    .frame(height: DiscordMeasure.cover)
+            }
+        }
+        .padding(CheinSpace.side)
+        .accessibilityLabel(Text("Loading"))
+    }
+}
+
+struct DiscordField<Content: View>: View {
+    let label: CheinCopy
+    var hint: CheinCopy?
+    var error: CheinCopy?
+    var counter: String?
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            DiscordText(copy: label, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+            content()
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+                if let error {
+                    DiscordText(copy: error, style: .footnote, color: CheinColor.destructive)
+                } else if let hint {
+                    DiscordText(copy: hint, style: .footnote, color: CheinColor.textTertiary)
+                }
+                Spacer(minLength: CheinRadius.s)
+                if let counter {
+                    Text(counter)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textTertiary)
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.cardGap)
+    }
+}
+
+struct DiscordSegments: View {
+    let titles: [CheinCopy]
+    @Binding var selection: Int
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CheinRadius.s) {
+                ForEach(titles.indices, id: \.self) { index in
+                    CheinChip(titles[index].text(lang), isOn: selection == index) {
+                        selection = index
+                    }
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .cheinHaptic(.selection, trigger: selection)
+    }
+}
+
+struct DiscordSearchField: View {
+    let prompt: CheinCopy
+    @Binding var text: String
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        HStack(spacing: CheinRadius.s) {
+            Image(systemName: "magnifyingglass")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+            TextField(prompt.text(lang), text: $text)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .textFieldStyle(.plain)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .frame(minHeight: CheinSpace.fieldHeight)
+        .background(CheinColor.surface, in: Capsule())
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityLabel(prompt.text(lang))
+    }
+}
+
+struct DiscordChoice: View {
+    let title: CheinCopy
+    let detail: CheinCopy
+    let symbol: String
+    let selected: Bool
+    let action: () -> Void
+
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: CheinRadius.s) {
+                Image(systemName: symbol)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: DiscordMeasure.tile, height: DiscordMeasure.tile)
+                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    DiscordText(copy: title, style: .body, weight: .semibold)
+                    DiscordText(copy: detail, style: .footnote, color: CheinColor.textSecondary)
+                }
+                Spacer(minLength: CheinRadius.s)
+                DiscordRadioMark(on: selected)
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .overlay {
+                CheinRadius.continuous(CheinRadius.m)
+                    .strokeBorder(selected ? CheinColor.accent : Color.clear)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(DiscordPress())
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct DiscordRadioMark: View {
+    let on: Bool
+
+    var body: some View {
+        ZStack {
+            Circle().fill(on ? CheinColor.accent : CheinColor.textTertiary)
+            Circle().fill(CheinColor.surface).padding(on ? CheinRadius.s : CheinRadius.xs)
+        }
+        .frame(width: DiscordMeasure.radio, height: DiscordMeasure.radio)
+        .accessibilityHidden(true)
+    }
+}
+
+struct DiscordRadioRow: View {
+    let title: CheinCopy
+    let selected: Bool
+    let action: () -> Void
+
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: CheinRadius.s) {
+                DiscordText(copy: title, style: .body)
+                Spacer(minLength: CheinRadius.s)
+                DiscordRadioMark(on: selected)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(DiscordPress())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct DiscordAvatar: View {
+    let letter: String
+    let tint: Int
+    var size: CGFloat = DiscordMeasure.avatarSmall
+
+    var body: some View {
+        Text(letter)
+            .font(.chein(.footnote, weight: .bold))
+            .foregroundStyle(discordInk(on: tint))
+            .frame(width: size, height: size)
+            .background(discordTint(tint), in: Circle())
+    }
+}
+
+struct DiscordStatusChip: View {
+    let title: CheinCopy
+    var live: Bool
+
+    var body: some View {
+        DiscordText(
+            copy: title,
+            style: .footnote,
+            weight: .bold,
+            color: live ? CheinColor.primaryText : CheinColor.textPrimary
+        )
+        .padding(.horizontal, CheinRadius.s)
+        .padding(.vertical, CheinRadius.xs)
+        .background(live ? CheinColor.accent : CheinColor.secondaryFill, in: Capsule())
+    }
+}
+
+struct DiscordToastBar: View {
+    @EnvironmentObject private var session: DiscordSession
+
+    var body: some View {
+        if let toast = session.toast {
+            DiscordText(copy: toast, style: .subhead, weight: .semibold, alignment: .center)
+                .frame(maxWidth: .infinity)
+                .padding(CheinSpace.side)
+                .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinRadius.s)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+}
+
+struct DiscordUndoBar: View {
+    @EnvironmentObject private var session: DiscordSession
+    @State private var taps = 0
+
+    var body: some View {
+        if let undo = session.undo {
+            HStack(spacing: CheinRadius.s) {
+                DiscordText(copy: undo.message, style: .subhead, weight: .semibold)
+                Spacer(minLength: CheinRadius.s)
+                Button {
+                    taps += 1
+                    session.undoDelete()
+                } label: {
+                    DiscordText(copy: CheinCopy(zh: "撤销", en: "Undo"), style: .subhead, weight: .bold, color: CheinColor.primaryText)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .padding(.horizontal, CheinRadius.s)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                }
+                .buttonStyle(DiscordPress())
+                .cheinHaptic(.success, trigger: taps)
+            }
+            .padding(.leading, CheinSpace.side)
+            .padding(.trailing, CheinRadius.s)
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+        }
+    }
+}
+
+struct DiscordDialogCard: View {
+    @EnvironmentObject private var session: DiscordSession
+
+    var body: some View {
+        if let dialog = session.dialog {
+            ZStack {
+                Button {
+                    session.dialog = nil
+                } label: {
+                    Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(CheinCopy(zh: "取消", en: "Cancel").text(lang)))
+
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    DiscordText(copy: dialog.title, style: .title3, weight: .bold)
+                    if let message = dialog.message {
+                        DiscordText(copy: message, style: .body, color: CheinColor.textSecondary)
+                    }
+                    if dialog.destructive {
+                        DiscordDangerButton(title: dialog.confirm) { session.confirmDialog() }
+                    } else {
+                        DiscordWideButton(title: dialog.confirm) { session.confirmDialog() }
+                    }
+                    DiscordWideButton(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary) {
+                        session.dialog = nil
+                    }
+                }
+                .padding(CheinSpace.side)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .padding(CheinSpace.side)
+            }
+            .transition(.opacity)
+        }
+    }
+
+    @Environment(\.cheinLang) private var lang
+}
+
+struct DiscordShareSheet: View {
+    @EnvironmentObject private var session: DiscordSession
+    @Environment(\.dismiss) private var dismiss
+
+    private let items: [(String, CheinCopy, CheinCopy)] = [
+        ("bubble.left", CheinCopy(zh: "微信好友", en: "WeChat friends"), CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend")),
+        ("sparkles", CheinCopy(zh: "朋友圈", en: "Moments"), CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments")),
+        ("link", CheinCopy(zh: "复制链接", en: "Copy link"), CheinCopy(zh: "已复制链接", en: "Link copied")),
+        ("camera", CheinCopy(zh: "生成海报", en: "Create poster"), CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Touch and hold to save.")),
+        ("arrow.down", CheinCopy(zh: "保存图片", en: "Save image"), CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
+    ]
+
+    var body: some View {
+        DiscordSheetFrame(title: CheinCopy(zh: "分享", en: "Share"), full: false) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CheinSpace.side) {
+                    ForEach(items.indices, id: \.self) { index in
+                        let item = items[index]
+                        VStack(spacing: CheinRadius.s) {
+                            DiscordIconButton(systemName: item.0, label: item.1) {
+                                session.show(item.2)
+                                dismiss()
+                            }
+                            .background(CheinColor.secondaryFill, in: Circle())
+                            DiscordText(copy: item.1, style: .caption, color: CheinColor.textSecondary, alignment: .center)
+                                .frame(width: CheinSpace.rowHeight)
+                        }
+                    }
+                }
+                .padding(CheinSpace.side)
+            }
+        }
+    }
+}
+
+struct DiscordSheetFrame<Content: View>: View {
+    let title: CheinCopy
+    var full: Bool
+    @ViewBuilder var content: () -> Content
+
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView { content() }
+                .navigationTitle(title.text(lang))
+                .discordLargeTitle(false)
+                .toolbar {
+                    ToolbarItem(placement: DiscordBar.leading) {
+                        CheinGlassClose { dismiss() }
+                    }
+                }
+                .background(CheinColor.ground.ignoresSafeArea())
+        }
+        .discordSheetDetents(full: full)
+        .overlay(alignment: .bottom) { DiscordToastBar() }
+        .preferredColorScheme(.dark)
+    }
+}
+
+struct DiscordFormCheck: View {
+    let isComplete: Bool
+    let missing: CheinCopy
+    let action: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        CheinFormConfirm(isComplete: isComplete, missing: missing.text(lang), action: action)
+    }
+}
