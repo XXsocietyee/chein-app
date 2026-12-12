@@ -605,6 +605,14 @@
       g('d20', 'D20 自定难度', '自己定难度 DC 和加值，成败各写一句', 'star')] },
   ];
   const GAMES = {}; GAME_GROUPS.forEach((gr) => gr.items.forEach((it) => { GAMES[it.key] = Object.assign({ tint: gr.tint, group: gr.title }, it); }));
+  // owner 12-12: the picker follows the mini-program catalog (utils/publish/node-game-catalog.js BASE_GAMES): tabs 全部/问答/推理/互动/挑战,
+  // that exact order, grey icons, no 九宫格 (it lives in the theme editor)
+  const MP_ORDER = [['问答', ['qaPick', 'pricePair', 'blindTaste', 'predict', 'qaText', 'qaShot', 'photoCheck', 'objectCard']],
+    ['互动', ['coin', 'dice', 'random']], ['挑战', ['check', 'd20']], ['推理', ['sort', 'match', 'classify', 'barter']],
+    ['互动', ['estimate', 'hidden', 'profile', 'mixer', 'note', 'dailySign', 'album']],
+    ['挑战', ['steps', 'react', 'shake', 'quiet', 'compass', 'shout', 'countdown', 'stopwatch', 'typeIn']]];
+  const MP_ALL = []; MP_ORDER.forEach(([cat, keys]) => keys.forEach((k) => { if (GAMES[k]) { GAMES[k].cat = cat; MP_ALL.push(GAMES[k]); } }));
+  const PICK_TABS = [{ title: '全部', items: MP_ALL }].concat(['问答', '推理', '互动', '挑战'].map((t) => ({ title: t, items: MP_ALL.filter((x) => x.cat === t) })));
   const PARTICIPATION = [{ key: 'direct', label: '直接参与', sub: '直接开始' }, { key: 'gps', label: '定位到达', sub: '到达节点后开始' }, { key: 'scan', label: '扫码参与', sub: '扫现场码后开始' }];
   const PRESENT = [{ key: 'inline', label: '内嵌故事流' }, { key: 'fullscreen', label: '整屏' }];
   const DIFF = [{ key: 'easy', label: '简单' }, { key: 'medium', label: '中等' }, { key: 'hard', label: '困难' }];
@@ -980,13 +988,13 @@
   ACTS.pick = (el) => { const inSheet = !!el.closest('#sheet'); const cfg = PICKS[el.dataset.what](); cfg.back = inSheet ? 'mod' : ''; if (inSheet) { P.closeOverlays(); setTimeout(() => openChoice(cfg), 320); } else openChoice(cfg); };
   /* game sheet */
   const GS = { tab: 0, pick: '' };
-  ACTS.gamesheet = (el) => { const inSheet = !!el.closest('#sheet'); GS.pick = ED.game; const gi = ED.game ? GAME_GROUPS.findIndex((gr) => gr.items.some((it) => it.key === ED.game)) : 0; GS.tab = gi < 0 ? 0 : gi; GS.back = inSheet; if (inSheet) { P.closeOverlays(); setTimeout(() => P.openSheet('game'), 320); } else P.openSheet('game'); };
+  ACTS.gamesheet = (el) => { const inSheet = !!el.closest('#sheet'); GS.pick = ED.game; GS.tab = 0; GS.back = inSheet; if (inSheet) { P.closeOverlays(); setTimeout(() => P.openSheet('game'), 320); } else P.openSheet('game'); };
   SHEETS.game = () => {
-    const gr = GAME_GROUPS[GS.tab]; const sel = GS.pick ? GAMES[GS.pick] : null;
+    const gr = PICK_TABS[GS.tab] || PICK_TABS[0]; const sel = GS.pick ? GAMES[GS.pick] : null;
     return `<div data-pt-sheet="game"><div class="${C}eh"><button class="tt-gx" data-close-own${act('gameexit')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>选择玩法</b><button class="tt-gc"${act('gamedone')} aria-label="完成">${P.icon('check', 18)}</button></div>
-      <div class="${C}gtabs" role="tablist">${GAME_GROUPS.map((x, i) => `<button role="tab" aria-selected="${i === GS.tab}" class="${i === GS.tab ? 'sel' : ''}"${act('gtab', { i })}>${x.title}</button>`).join('')}</div>
-      <div class="${C}glist">${gr.items.map((it) => `<div class="${C}grow${it.reason ? ' off' : ''}" role="radio" aria-checked="${GS.pick === it.key}"${act('gpick', { k: it.key })}><span class="${C}gi ${gr.tint}">${I(it.icon, 22)}</span><div class="tx"><b>${it.label}</b><span>${esc(it.reason || it.sub)}</span></div><span class="${C}ck${GS.pick === it.key ? ' on' : ''}">${GS.pick === it.key ? I('check', 13) : ''}</span></div>`).join('')}</div>
-      <div class="${C}sfoot"><div class="grow">${sel ? `<b>${sel.label}</b>${esc(sel.sub)}` : '<b>九宫格</b>在主题里配置'}</div>${sel ? `<button class="${C}pill"${act('gprev')}>预览</button>` : `<button class="${C}pill"${act('gprevnone')}>预览</button>`}</div></div>`;
+      <div class="${C}gtabs" role="tablist">${PICK_TABS.map((x, i) => `<button role="tab" aria-selected="${i === GS.tab}" class="${i === GS.tab ? 'sel' : ''}"${act('gtab', { i })}>${x.title}</button>`).join('')}</div>
+      <div class="${C}glist">${gr.items.map((it) => `<div class="${C}grow${it.reason ? ' off' : ''}" role="radio" aria-checked="${GS.pick === it.key}"${act('gpick', { k: it.key })}><span class="${C}gi grey">${I(it.icon, 22)}</span><div class="tx"><b>${it.label}</b><span>${esc(it.reason || it.sub)}</span></div><span class="${C}ck${GS.pick === it.key ? ' on' : ''}">${GS.pick === it.key ? I('check', 13) : ''}</span></div>`).join('')}</div>
+      <div class="${C}sfoot"><div class="grow">${sel ? `<b>${sel.label}</b>${esc(sel.sub)}` : '<b>还没选玩法</b>点一行选中'}</div>${sel ? `<button class="${C}pill"${act('gprev')}>预览</button>` : `<button class="${C}pill"${act('gprevnone')}>预览</button>`}</div></div>`;
   };
   ACTS.gtab = (el) => { GS.tab = +el.dataset.i; repaintSheet(); };
   ACTS.gpick = (el) => { const it = GAMES[el.dataset.k]; if (it.reason) { P.toast(it.reason); return; } GS.pick = el.dataset.k; repaintSheet(); };

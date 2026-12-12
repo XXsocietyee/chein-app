@@ -42,7 +42,7 @@
 .dc-panel::-webkit-scrollbar{display:none}
 .dc-panel.in{animation:dc-in .38s var(--spring)}
 @keyframes dc-in{from{opacity:.2;transform:translateX(14px)}to{opacity:1;transform:none}}
-.dc-banner{height:128px;background:center/cover var(--raised);position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:12px 10px 12px 16px;border-radius:22px 0 0 0;overflow:hidden}
+.dc-banner{height:128px;background:center 30%/cover var(--raised);position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:12px 10px 12px 16px;border-radius:22px 0 0 0;overflow:hidden}
 .dc-banner::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.72))}
 .dc-banner>*{position:relative}
 .dc-banner b{display:flex;align-items:center;gap:6px;font:700 19px var(--sysd);text-shadow:0 1px 8px rgba(0,0,0,.5)}
@@ -275,7 +275,7 @@
       <div class="dc-hbtns">
         <button data-push="dc-search" data-params='${P1({ id: c.id })}'>${I('search', 18)}<span>搜索</span></button>
         <button ${ui.attrs({ sheet: 'dc-invite' })}>${I('person-plus', 18)}<span>邀请</span></button>
-        <button data-push="dc-events" data-params='${P1({ id: c.id })}'>${I('calendar', 18)}<span>${evN ? evN + ' 个活动' : '活动'}</span></button>
+        <button data-push="dc-events" data-params='${P1({ id: c.id })}'>${I('calendar', 18)}<span>活动</span></button>
         ${c.club ? `<button data-push="club-detail" data-params='${P1({ id: c.club })}'>${I('people', 18)}<span>俱乐部</span></button>` : `<button data-push="dc-notify" data-params='${P1({ id: c.id })}'>${I('bell', 18)}<span>通知</span></button>`}
       </div>
       ${DC.boostHtml ? DC.boostHtml(c) : ''}

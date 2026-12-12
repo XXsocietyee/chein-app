@@ -798,3 +798,27 @@ html[lang="en"] .gameplay-sub,html[lang="en"] .gameplay-k{font-family:var(--sys)
 .cyt-fill button .lb{display:block;text-align:center}
 html[lang="en"] .cyt-fill{justify-content:space-between!important;padding:0 6px!important}
 html[lang="en"] .cyt-fill button{flex:0 0 auto!important;padding-left:8px!important;padding-right:8px!important}
+/* game picker icons are grey, not category colours (owner 12-12) */
+.topic-template-pt-gi.grey{background:rgba(255,255,255,.1)!important;color:#C7C7CC!important}
+
+/* ---- one close control for every pop-up (owner 12-12, Revolut): a 40pt frosted-glass circle with a 17pt ✕ ---- */
+.sh-x,.tt-gx,.cover-x,.gameplay-sheetx,.ios-x,.mono9-x,.roam-journey-qrx,.roam-journey-camx,.sheet .x,.sheet [data-close][aria-label="关闭"],.sheet [data-close-own][aria-label="关闭"]{
+  width:40px!important;height:40px!important;min-width:40px!important;border-radius:20px!important;padding:0!important;border:.5px solid rgba(255,255,255,.16)!important;
+  background:rgba(120,120,128,.28)!important;backdrop-filter:blur(20px) saturate(170%)!important;-webkit-backdrop-filter:blur(20px) saturate(170%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 14px rgba(0,0,0,.25)!important;color:#fff!important;display:grid!important;place-items:center!important;cursor:pointer}
+.sh-x svg,.tt-gx svg,.cover-x svg,.gameplay-sheetx svg,.ios-x svg,.mono9-x svg,.roam-journey-qrx svg,.roam-journey-camx svg,.sheet .x svg,.sheet [data-close][aria-label="关闭"] svg,.sheet [data-close-own][aria-label="关闭"] svg{width:17px!important;height:17px!important}
+.sh-x:active,.tt-gx:active,.cover-x:active,.gameplay-sheetx:active{transform:scale(.92)}
+/* search results: round avatars, Threads-style */
+.dcx-res .dcav,.dcx-res img.dcav,.dcx-res>.av{width:40px!important;height:40px!important;border-radius:50%!important;flex:0 0 40px;object-fit:cover;display:grid;place-items:center;font:700 15px var(--sysd);color:#fff;align-self:flex-start}
+.dcx-res{display:flex;gap:12px;align-items:flex-start}
+/* expanded dock: 频道 / 发布 use exactly the left capsule's look — dark see-through well for the selected tab, same icon/label */
+#tab-right .extra .ti.sel::before{display:block!important;content:"";position:absolute;inset:0;border-radius:27px;background:rgba(0,0,0,.55)!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.55),inset 0 0 0 .5px rgba(255,255,255,.1)!important;backdrop-filter:blur(6px) brightness(.85);-webkit-backdrop-filter:blur(6px) brightness(.85);animation:none;z-index:-1}
+#tab-right .extra .ti{z-index:1;color:var(--ink)}
+#tab-right .extra .ti.sel{color:#0A84FF}
+#tab-right .extra .ti svg{width:25px;height:25px}
+#tab-right .extra .ti span{font:600 10px var(--sys)}
+#tab-right .extra{padding:4px;gap:0}
+/* channel: the selected club's photo shows through the glass panel */
+.screen[data-page="channel"] .dc-panel{background:rgba(22,22,26,.56)!important;backdrop-filter:blur(30px) saturate(170%)!important;-webkit-backdrop-filter:blur(30px) saturate(170%)!important}
+.screen[data-page="me"]>.lt{margin-bottom:30px!important}
+.sheet.fit{top:auto!important;height:auto!important;max-height:86%!important;bottom:8px}

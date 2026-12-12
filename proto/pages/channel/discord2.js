@@ -593,7 +593,7 @@
 
   /* ---------------- 搜索 ---------------- */
   P.page({
-    id: 'dc-search', title: '搜索', area: AREA, route: null, large: false,
+    id: 'dc-search', title: '搜索', area: AREA, route: null, large: true, nav: { right: [{ icon: 'search', label: '搜索', on: { toast: '输入关键词搜索' } }] },
     states: ['normal', 'no-results', 'loading'],
     render: ({ state, params }) => {
       const c = srv(params); const subs = DC.subConvs(c).concat([c]);

@@ -469,7 +469,8 @@
     sheetEl.classList.toggle('pop', !!(pop || (res && res.pop)));
     sheetEl.scrollTop = 0;
     initControls(sheetEl); progressive(sheetEl); bindCreateTheme(sheetEl);
-    if (!isPop && !isCover && !sheetEl.classList.contains('full') && sheetEl.scrollHeight > sheetEl.clientHeight + 8) sheetEl.classList.add('full');
+    sheetEl.classList.toggle('fit', !!(res && res.fit));
+    if (!isPop && !isCover && !(res && res.fit) && !sheetEl.classList.contains('full') && sheetEl.scrollHeight > sheetEl.clientHeight + 8) sheetEl.classList.add('full');
     // owner 12-12: no scrolling centred pop-ups — a centred card that would scroll becomes the full-screen style
     if (isPop && sheetEl.scrollHeight > sheetEl.clientHeight + 8) { sheetEl.classList.remove('pop'); sheetEl.classList.add('full'); }
     scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => sheetEl.classList.add('on')));

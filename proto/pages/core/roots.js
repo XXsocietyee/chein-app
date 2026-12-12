@@ -206,7 +206,7 @@
   });
 
   P.page({
-    id: 'me', title: '我的', area: '核心', route: '/pages/member/index/index',
+    id: 'me', title: '主页', area: '核心', route: '/pages/member/index/index',
     bg: 'assets/member/profile-hero.jpg',
     states: ['normal', 'empty', 'loading', 'signed-out'],
     refs: { normal: 'A32-member-home-player', empty: 'A34-member-home-empty' },
