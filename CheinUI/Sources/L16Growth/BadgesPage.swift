@@ -11,7 +11,7 @@ struct L16BadgeDetail: View {
     var body: some View {
         L16Sheet(title: CheinCopy(zh: "", en: "")) {
             VStack(spacing: CheinSpace.side) {
-                medalFace(badge, lockedGlyph: false, side: CheinSpace.rowHeight + CheinSpace.titleToContent)
+                medalFace(badge, lockedGlyph: false, side: CheinSpace.rowHeight * 2, corner: CheinRadius.sheet)
                     .frame(maxWidth: .infinity)
                 Text(badge.name.text(lang))
                     .font(.chein(.title3, weight: .bold))
@@ -58,9 +58,9 @@ struct L16BadgeDetail: View {
         }
     }
 
-    private func medalFace(_ badge: L16Badge, lockedGlyph: Bool, side: CGFloat) -> some View {
+    private func medalFace(_ badge: L16Badge, lockedGlyph: Bool, side: CGFloat, corner: CGFloat = CheinRadius.l) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
                 .fill(badge.locked ? CheinColor.secondaryFill : CheinColor.surface)
                 .frame(width: side, height: side)
             Circle()
@@ -222,7 +222,7 @@ struct BadgesPage: View {
     }
 
     private func medal(_ badge: L16Badge) -> some View {
-        let side = CheinSpace.rowHeight + CheinRadius.s
+        let side = CheinSpace.rowHeight + CheinRadius.l
         return VStack(spacing: CheinRadius.xs) {
             ZStack {
                 RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
@@ -282,6 +282,7 @@ struct Badge3DPage: View {
     @State private var angle: Double = 0
     @State private var dragStart: Double = 0
     @State private var dragging = false
+    @State private var held = false
 
     init(state: String, name: String?) {
         self.state = state
@@ -337,7 +338,7 @@ struct Badge3DPage: View {
     }
 
     private var spins: Bool {
-        phase != "loading" && phase != "fallback" && !dragging && !reduceMotion
+        phase != "loading" && phase != "fallback" && !dragging && !held && !reduceMotion
     }
 
     private var liveSpin: Double {
@@ -358,16 +359,19 @@ struct Badge3DPage: View {
                     coin(displayed: angle + spin)
                 }
                 .gesture(
-                    DragGesture()
+                    DragGesture(minimumDistance: 0)
                         .onChanged { value in
                             if !dragging {
-                                dragStart = angle + liveSpin
+                                if !held {
+                                    angle += liveSpin
+                                    held = true
+                                }
+                                dragStart = angle
                                 dragging = true
                             }
-                            angle = dragStart + value.translation.width
+                            angle = dragStart + value.translation.width * 0.8
                         }
                         .onEnded { _ in
-                            angle -= liveSpin
                             dragStart = angle
                             dragging = false
                         }
@@ -375,7 +379,7 @@ struct Badge3DPage: View {
                 .accessibilityLabel(Text(status.text(lang)))
             }
         }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 4)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 6 - CheinRadius.s)
     }
 
     private var backLabel: String {
@@ -407,7 +411,7 @@ struct Badge3DPage: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(CheinSpace.side)
             }
-            .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
+            .frame(width: CheinSpace.rowHeight * 3 + CheinSpace.titleToContent, height: CheinSpace.rowHeight * 3 + CheinSpace.titleToContent)
     }
 
     private func isBack(_ degrees: Double) -> Bool {
@@ -417,6 +421,10 @@ struct Badge3DPage: View {
 
     private func flip() {
         guard phase != "loading" else { return }
+        if !held {
+            angle += liveSpin
+            held = true
+        }
         withAnimation(CheinMotion.pop) {
             angle += 180
             dragStart = angle

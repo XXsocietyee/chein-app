@@ -143,14 +143,14 @@ struct GrowthCenterPage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CheinSpace.side)
-                VStack(alignment: .trailing, spacing: CheinRadius.xs) {
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                     if phase == "loading" {
                         RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
                             .fill(CheinColor.surface)
-                            .frame(width: CheinSpace.rowHeight, height: CheinSpace.titleToContent)
+                            .frame(width: CheinSpace.hit * 2 - CheinRadius.xs, height: CheinSpace.sectionTop)
                     } else {
                         Text(empty ? "0" : "450")
-                            .font(.chein(.title2, weight: .bold))
+                            .font(.chein(.largeTitle, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
                     }
                     Text(CheinCopy(zh: "积分", en: "pts").text(lang))
@@ -173,7 +173,24 @@ struct GrowthCenterPage: View {
     @ViewBuilder
     private var footprint: some View {
         if phase == "loading" {
-            L16Skeleton(rows: 4)
+            L16Group {
+                ForEach(0..<4, id: \.self) { _ in
+                    GeometryReader { geo in
+                        HStack(spacing: 0) {
+                            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                                .fill(CheinColor.secondaryFill)
+                                .frame(width: geo.size.width * 0.3, height: CheinSpace.side)
+                            Spacer(minLength: 0)
+                            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                                .fill(CheinColor.secondaryFill)
+                                .frame(width: geo.size.width * 0.2, height: CheinSpace.side)
+                        }
+                    }
+                    .frame(height: CheinSpace.side)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, CheinSpace.side)
+                }
+            }
         } else {
             L16Group {
                 ForEach(stats.indices, id: \.self) { i in
@@ -195,6 +212,7 @@ struct GrowthCenterPage: View {
                                     .font(.chein(.caption))
                                     .foregroundStyle(CheinColor.textTertiary)
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .frame(minWidth: CheinSpace.side, alignment: .leading)
                             }
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
@@ -216,8 +234,8 @@ struct GrowthCenterPage: View {
 
     private func unit(_ raw: String) -> String {
         switch raw {
-        case "枚": return lang == .en ? " pcs" : "枚"
-        case "条": return lang == .en ? " items" : "条"
+        case "枚": return lang == .en ? "" : "枚"
+        case "条": return "条"
         default: return raw
         }
     }
@@ -225,7 +243,10 @@ struct GrowthCenterPage: View {
     @ViewBuilder
     private var badgesBlock: some View {
         if phase == "loading" {
-            L16Skeleton(rows: 1)
+            RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                .fill(CheinColor.surface)
+                .frame(height: CheinSpace.rowHeight + CheinRadius.xs)
+                .padding(.horizontal, CheinSpace.side)
         } else if phase == "error" {
             L16Card {
                 Text(CheinCopy(zh: "成长数据没有加载出来", en: "Growth data didn't load").text(lang))
@@ -341,7 +362,7 @@ struct LeaderboardPage: View {
     var body: some View {
         L16Page(title: title, footer: {
             if showsBoard {
-                rankRow(place: me.rank, name: CheinCopy(zh: "我", en: "Me").text(lang), mark: "我", tone: .warning, score: growth ? L16Format.growthPoints(me.points) : me.points, mine: true) {
+                rankRow(place: me.rank, name: CheinCopy(zh: "我", en: "我").text(lang), mark: "我", tone: .warning, score: growth ? L16Format.growthPoints(me.points) : me.points, mine: true) {
                     bus.push("growth", lang: lang)
                 }
                 .padding(.bottom, CheinSpace.side)
@@ -351,7 +372,10 @@ struct LeaderboardPage: View {
             controls
             switch phase {
             case "loading":
-                L16Skeleton(rows: 1)
+                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                    .fill(CheinColor.surface)
+                    .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent)
+                    .padding(.horizontal, CheinSpace.side)
                 L16Skeleton(rows: 6)
             case "empty":
                 L16Status(symbol: "trophy", title: CheinCopy(zh: "这张榜还没有人上榜", en: "No one is on this leaderboard yet"), detail: CheinCopy(zh: "完成一次打卡就能上榜", en: "Check in once to make the leaderboard"), actionTitle: CheinCopy(zh: "去探索", en: "Explore")) { bus.push("roam", lang: lang) }
@@ -373,13 +397,34 @@ struct LeaderboardPage: View {
     }
 
     private var controls: some View {
-        L16Wrap(spacing: CheinRadius.xs) {
-            CheinChip(CheinCopy(zh: "周榜", en: "Weekly").text(lang), isOn: !total) { phase = "normal" }
-            CheinChip(CheinCopy(zh: "总榜", en: "All-time").text(lang), isOn: total) { phase = "total" }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: CheinSpace.side) {
+                period
+                Spacer(minLength: CheinSpace.side)
+                metrics
+            }
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                period
+                metrics
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var period: some View {
+        L16Segment(
+            titles: [CheinCopy(zh: "周榜", en: "Weekly"), CheinCopy(zh: "总榜", en: "All-time")],
+            index: total ? 1 : 0
+        ) { index in
+            phase = index == 0 ? "normal" : "total"
+        }
+    }
+
+    private var metrics: some View {
+        HStack(spacing: CheinRadius.xs) {
             CheinChip(CheinCopy(zh: "积分榜", en: "Points").text(lang), isOn: !growth) { growth = false }
             CheinChip(CheinCopy(zh: "成长榜", en: "Growth").text(lang), isOn: growth) { growth = true }
         }
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private var board: some View {
@@ -423,9 +468,9 @@ struct LeaderboardPage: View {
                     Text("\(rank)")
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinRadius.l, height: CheinRadius.l)
+                        .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
                         .background(CheinColor.warning, in: Circle())
-                        .offset(y: CheinRadius.s)
+                        .offset(y: CheinRadius.xs)
                 }
                 Text(row.name.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
@@ -460,7 +505,7 @@ struct LeaderboardPage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if mine {
-                    L16Tag(text: CheinCopy(zh: "我", en: "Me").text(lang), tone: .warning)
+                    L16Tag(text: CheinCopy(zh: "我", en: "我").text(lang), tone: .warning)
                 }
                 Spacer(minLength: CheinSpace.side)
                 Text("\(L16Format.grouped(score)) \(unit)")

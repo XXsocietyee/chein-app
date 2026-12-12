@@ -375,6 +375,39 @@ struct L16FillTabs: View {
     }
 }
 
+struct L16Segment: View {
+    @Environment(\.cheinLang) private var lang
+    let titles: [CheinCopy]
+    let index: Int
+    let select: (Int) -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(titles.indices, id: \.self) { i in
+                Button {
+                    select(i)
+                    taps += 1
+                } label: {
+                    Text(titles[i].text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(index == i ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: CheinHit.minimum)
+                        .padding(.horizontal, CheinSpace.side)
+                        .background(index == i ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(index == i ? .isSelected : AccessibilityTraits())
+            }
+        }
+        .padding(CheinRadius.xs / 2)
+        .background(CheinColor.surface, in: Capsule())
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
 struct L16Wrap: Layout {
     var spacing: CGFloat = CheinSpace.side
 

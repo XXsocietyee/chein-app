@@ -217,7 +217,7 @@ struct CharacterPage: View {
             HStack {
                 Text(attr.scope.text(lang))
                 Spacer(minLength: CheinSpace.side)
-                Text(CheinCopy(zh: "范围 \(attr.min)–\(attr.max)", en: "Range \(attr.min)–\(attr.max)").text(lang))
+                Text(CheinCopy(zh: "范围 \(attr.min)–\(attr.max)", en: "Radius \(attr.min)–\(attr.max)").text(lang))
             }
             .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textSecondary)
