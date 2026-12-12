@@ -97,10 +97,11 @@ struct L01ShellBody: View {
 
     private var dock: some View {
         VStack(spacing: CheinSpace.cardGap) {
-            if session.showsMiniPlayer { miniPlayer }
+            if session.showsMiniPlayer && !session.dockCollapsed { miniPlayer }
             HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                 if session.dockCollapsed {
                     collapsedTab
+                    if session.showsMiniPlayer { miniPlayer }
                 } else {
                     CheinDock(selection: Binding(
                         get: { session.tab },
@@ -118,14 +119,43 @@ struct L01ShellBody: View {
     }
 
     private var miniPlayer: some View {
-        HStack(spacing: CheinSpace.cardGap) {
+        ZStack(alignment: .trailing) {
             Button { session.open("play-hub") } label: {
-                CheinMiniPlayer(
-                    title: L01Fixtures.continueTitle.text(lang),
-                    chapter: L01Fixtures.continueChapter.text(lang)
-                )
+                ZStack(alignment: .leading) {
+                    LinearGradient(
+                        colors: [CheinColor.ground.opacity(0.1), CheinColor.accent.opacity(0.72)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !session.dockCollapsed {
+                            Text(L01Fixtures.continueChapter.text(lang))
+                                .font(.chein(.caption, weight: .semibold))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Text(L01Fixtures.continueTitle.text(lang))
+                            .font(.chein(.subhead, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !session.dockCollapsed {
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(CheinColor.secondaryFill)
+                                    Capsule().fill(CheinColor.accent).frame(width: geo.size.width * 0.42)
+                                }
+                            }
+                            .frame(width: CheinSpace.rowHeight, height: CheinRadius.xs / 2)
+                        }
+                    }
+                    .padding(.leading, CheinSpace.side)
+                    .padding(.trailing, CheinSpace.rowHeight)
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
+                .background(.ultraThinMaterial, in: Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text(CheinCopy(zh: "继续上次的游戏：外滩夜行计划 第 3 章", en: "Continue the last game: Bund Night Walk, chapter 3").text(lang)))
             L01IconButton(
                 system: session.playing ? "pause.fill" : "play.fill",
                 label: session.playing ? CheinCopy(zh: "暂停", en: "Pause") : CheinCopy(zh: "继续", en: "Continue"),
@@ -138,6 +168,7 @@ struct L01ShellBody: View {
                     session.toast(CheinCopy(zh: "已暂停计时", en: "Timer paused"))
                 }
             }
+            .padding(.trailing, CheinSpace.cardGap)
         }
     }
 
@@ -274,14 +305,7 @@ struct L01ShellBody: View {
             Spacer()
             Button {
                 if session.rootID == "template" {
-                    session.menu = L01Menu(
-                        title: CheinCopy(zh: "发布模板", en: "Publish"),
-                        message: CheinCopy(zh: "选择你要发布的内容", en: "What would you like to publish?"),
-                        items: [
-                            L01MenuItem(title: CheinCopy(zh: "发布主题", en: "Publish theme")) { session.open("publish-topic") },
-                            L01MenuItem(title: CheinCopy(zh: "发布玩法模板", en: "Publish game")) { session.open("publish-template") }
-                        ]
-                    )
+                    session.menu = session.publishMenu()
                 } else {
                     session.open("post-compose")
                 }
@@ -354,7 +378,7 @@ struct L01ShellBody: View {
                     .foregroundStyle(CheinColor.textSecondary)
                 L01Button(
                     title: ask.confirm,
-                    kind: ask.destructive ? .secondary : .primary,
+                    kind: .primary,
                     haptic: ask.destructive ? .warning : .success
                 ) {
                     session.ask = nil
@@ -426,6 +450,8 @@ struct L01ShellBody: View {
                 case .shareProfile: shareProfileSheet
                 case .widgetEdit: WidgetEditSheet()
                 case .standby: StandbySheet()
+                case .server: ServerInfoSheet()
+                case .invite: InviteSheet()
                 }
             }
             .padding(CheinSpace.side)
@@ -466,23 +492,27 @@ struct L01ShellBody: View {
                 (CheinCopy(zh: "生成海报", en: "Create poster"), "photo"),
                 (CheinCopy(zh: "保存图片", en: "Save image"), "square.and.arrow.down")
             ]
-            ForEach(items.indices, id: \.self) { i in
-                Button {
-                    session.shareOutcome(i)
-                } label: {
-                    HStack(spacing: CheinSpace.side) {
-                        Image(systemName: items[i].1)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .background(CheinColor.secondaryFill, in: Circle())
-                        Text(items[i].0.text(lang))
-                            .font(.chein(.body))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: CheinSpace.side)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: CheinSpace.side) {
+                    ForEach(items.indices, id: \.self) { i in
+                        Button {
+                            session.shareOutcome(i)
+                        } label: {
+                            VStack(spacing: CheinSpace.cardGap) {
+                                Image(systemName: items[i].1)
+                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                                Text(items[i].0.text(lang))
+                                    .font(.chein(.caption))
+                                    .foregroundStyle(CheinColor.textSecondary)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(width: CheinSpace.rowHeight)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .frame(minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(.plain)
             }
         }
     }
@@ -500,14 +530,14 @@ struct L01ShellBody: View {
             Text(L01Fixtures.playerCode)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-            L01Text(CheinCopy(zh: "好友扫码或输入玩家码注册，你们各得 200 积分。已邀请 3 人。", en: "Friends who sign up by scanning your code or entering your player code each earn 200 points. 3 invited."))
+            L01Text(CheinCopy(zh: "好友扫码或输入玩家码注册，你们各得 200 积分。已邀请 3 人。", en: "Friends who sign up by scanning your code or entering your player code each get 200 points. 3 invited."))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .multilineTextAlignment(.center)
             L01Button(title: CheinCopy(zh: "复制玩家码", en: "Copy player code"), kind: .secondary, haptic: .success) {
                 session.toast(CheinCopy(zh: "玩家码已复制", en: "Player code copied"))
             }
-            L01Button(title: CheinCopy(zh: "发给好友", en: "Send to a friend")) {
+            L01Button(title: CheinCopy(zh: "发给好友", en: "Send to friends")) {
                 session.sheet = .share
             }
         }
@@ -549,5 +579,192 @@ struct L01ShellBody: View {
             L01Text(label).font(.chein(.caption)).foregroundStyle(CheinColor.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct ServerInfoSheet: View {
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+
+    private var server: L01Fixtures.Server? { session.server(id: session.channelServer) }
+
+    var body: some View {
+        if let server {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L01Text(server.name).font(.chein(.title2, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
+                L01Text(server.blurb).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary)
+                HStack(spacing: CheinSpace.side) {
+                    L01Text(CheinCopy(zh: "\(server.online) 在线", en: "\(server.online) online")).font(.chein(.footnote)).foregroundStyle(CheinColor.success)
+                    L01Text(CheinCopy(zh: "\(server.members) 位成员", en: "\(server.members) members")).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+                }
+                if server.hasClub {
+                    L01Button(title: CheinCopy(zh: "查看俱乐部主页", en: "View club page")) { session.open("club-detail") }
+                }
+                HStack(spacing: CheinSpace.cardGap) {
+                    quick(CheinCopy(zh: "邀请", en: "Invite")) { session.sheet = .invite }
+                    quick(CheinCopy(zh: "通知", en: "Notifications")) { notifyMenu() }
+                    quick(CheinCopy(zh: "设置", en: "Settings")) { session.open("channel-info") }
+                }
+                group([
+                    row(CheinCopy(zh: "标记为已读", en: "Mark as read")) { session.markServerRead(server.id) },
+                    row(CheinCopy(zh: "活动与日历", en: "Events and calendar"), value: CheinCopy(zh: "\(server.events) 个", en: "\(server.events) items")) { session.open("dc-events") },
+                    row(CheinCopy(zh: "频道和身份组", en: "Channels and roles")) { session.open("dc-roles") },
+                    row(CheinCopy(zh: "编辑服务器个人资料", en: "Edit server profile")) { session.open("dc-server-profile") },
+                    row(CheinCopy(zh: "显示所有频道", en: "Show all channels")) { toggleChannels() }
+                ])
+                group([
+                    row(CheinCopy(zh: "创建频道", en: "Create channel")) { session.open("dc-channel-create") },
+                    row(CheinCopy(zh: "创建分类", en: "Create category")) { session.open("dc-category-create") },
+                    row(CheinCopy(zh: "创建活动", en: "Create event")) { session.open("dc-event-create") }
+                ])
+                Button {
+                    session.sheet = nil
+                    session.askConfirm(L01Ask(
+                        title: CheinCopy(zh: "离开「\(server.name.zh)」？", en: "Leave “\(server.name.en)”?"),
+                        message: CheinCopy(zh: "离开后不会再收到这个服务器的消息，可以随时通过邀请重新加入。", en: "You won’t get messages from this server after you leave. You can rejoin with an invite."),
+                        confirm: CheinCopy(zh: "离开", en: "Leave"),
+                        destructive: true,
+                        action: { session.leaveServer(server.id) }
+                    ))
+                } label: {
+                    L01Text(CheinCopy(zh: "离开服务器", en: "Leave server"))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.destructive)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func notifyMenu() {
+        session.menu = L01Menu(
+            title: CheinCopy(zh: "通知设置", en: "Notification settings"),
+            items: [
+                L01MenuItem(title: CheinCopy(zh: "所有消息", en: "All messages")) { session.toast(CheinCopy(zh: "已设为所有消息", en: "Set to all messages")) },
+                L01MenuItem(title: CheinCopy(zh: "仅 @提及", en: "@mentions only")) { session.toast(CheinCopy(zh: "已设为仅 @提及", en: "Set to @mentions only")) },
+                L01MenuItem(title: CheinCopy(zh: "无", en: "None")) { session.toast(CheinCopy(zh: "已关闭通知", en: "Notifications turned off")) }
+            ]
+        )
+    }
+
+    private func toggleChannels() {
+        session.showAllChannels.toggle()
+        if session.showAllChannels {
+            session.toast(CheinCopy(zh: "已显示所有频道", en: "Showing all channels"))
+        } else {
+            session.toast(CheinCopy(zh: "已关闭显示所有频道", en: "Not showing every channel"))
+        }
+    }
+
+    private func quick(_ title: CheinCopy, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title.text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .background(CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func group(_ rows: [AnyView]) -> some View {
+        VStack(spacing: 0) { ForEach(rows.indices, id: \.self) { rows[$0] } }
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    private func row(_ title: CheinCopy, value: CheinCopy? = nil, action: @escaping () -> Void) -> AnyView {
+        AnyView(Button(action: action) {
+            HStack {
+                L01Text(title).font(.chein(.body)).foregroundStyle(CheinColor.textPrimary)
+                Spacer(minLength: CheinSpace.side)
+                if let value { L01Text(value).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary) }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinSpace.rowHeight)
+        }
+        .buttonStyle(.plain))
+    }
+}
+
+struct InviteSheet: View {
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+
+    private var serverName: CheinCopy {
+        session.server(id: session.channelServer)?.name ?? CheinCopy(zh: "频道", en: "Channels")
+    }
+
+    private var people: [L01Fixtures.Contact] {
+        let query = session.inviteQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return L01Fixtures.invitees }
+        return L01Fixtures.invitees.filter {
+            [$0.name.zh, $0.name.en].joined(separator: " ").localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L01Text(CheinCopy(zh: "邀请好友加入 \(serverName.zh)", en: "Invite friends to join \(serverName.en)"))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+            CheinField(CheinCopy(zh: "搜索好友", en: "Search friends").text(lang), text: $session.inviteQuery)
+            ForEach(people) { person in
+                HStack(spacing: CheinSpace.side) {
+                    Text(person.glyph)
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background(CheinColor.secondaryFill, in: Circle())
+                    L01Text(person.name).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
+                    Spacer(minLength: CheinSpace.side)
+                    Button {
+                        session.toast(CheinCopy(zh: "已发送邀请", en: "Invite sent"))
+                    } label: {
+                        Text(CheinCopy(zh: "邀请", en: "Invite").text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            .padding(.horizontal, CheinSpace.side)
+                            .background(CheinColor.secondaryFill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .frame(minHeight: CheinSpace.rowHeight)
+            }
+            Button {
+                session.toast(CheinCopy(zh: "链接已复制", en: "Link copied"))
+            } label: {
+                HStack {
+                    L01Text(CheinCopy(zh: "chein.cn/i/\(session.channelServer)x7Kz", en: "chein.cn/i/\(session.channelServer)x7Kz"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                    Spacer(minLength: CheinSpace.side)
+                    L01Text(CheinCopy(zh: "复制", en: "Copy"))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinSpace.rowHeight)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            }
+            .buttonStyle(.plain)
+            HStack(spacing: CheinSpace.cardGap) {
+                L01Text(CheinCopy(zh: "邀请链接 7 天后失效", en: "Invite link expires in 7 days"))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
+                Button {
+                    session.toast(CheinCopy(zh: "已设为永不过期", en: "Set to never expire"))
+                } label: {
+                    Text(CheinCopy(zh: "设为永久", en: "Make permanent").text(lang))
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 }

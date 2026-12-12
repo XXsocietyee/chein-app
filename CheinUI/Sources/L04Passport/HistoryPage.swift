@@ -8,11 +8,13 @@ struct HistoryPage: View {
     @State private var mode: String
     @State private var runs: [L04Run]
     @State private var loadingMore = false
+    @State private var canLoadMore: Bool
 
     init(state: String) {
         self.state = state
         _mode = State(initialValue: state)
         _runs = State(initialValue: state == "partial" ? Array(L04Data.runs.prefix(2)) : L04Data.runs)
+        _canLoadMore = State(initialValue: state == "normal")
     }
 
     var body: some View {
@@ -30,6 +32,7 @@ struct HistoryPage: View {
                             session.succeed()
                             mode = "normal"
                             runs = L04Data.runs
+                            canLoadMore = true
                         }
                     }
                 } else if mode == "loading" {
@@ -41,17 +44,27 @@ struct HistoryPage: View {
                     skeleton
                 } else {
                     if mode == "partial" {
-                        L04Banner(text: L04Copy.partialBanner, actionTitle: L04Copy.retry) {
+                        L04Hit(haptic: .warning) {
                             mode = "normal"
                             runs = L04Data.runs
+                            canLoadMore = true
+                        } label: {
+                            Text(L04Copy.partialBanner.text(lang))
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.destructive)
+                                .l04Wrap()
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                                .padding(CheinSpace.side)
+                                .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
                         }
+                        .padding(.horizontal, CheinSpace.side)
                     }
                     if mode == "normal" || mode == "partial" {
                         totals
                         tools
                         map
                         cards
-                        if mode != "partial" { more }
+                        if canLoadMore { more }
                     } else {
                         tools
                         if mode == "in-progress" {
@@ -161,7 +174,10 @@ struct HistoryPage: View {
     }
 
     private func runCard(_ run: L04Run) -> some View {
-        L04Hit(haptic: .light) { session.open("roam-record", state: "normal") } label: {
+        L04Hit(haptic: .light) {
+            session.selectRun(run.id)
+            session.open("roam-record", state: "normal")
+        } label: {
             VStack(alignment: .leading, spacing: 0) {
                 L04FogMap(litCount: 6, showsRoute: true)
                     .frame(height: L04Metric.cardMap)
@@ -186,11 +202,7 @@ struct HistoryPage: View {
                     if run.medals.isEmpty == false || run.stamps > 0 {
                         HStack(spacing: CheinRadius.xs) {
                             ForEach(run.medals, id: \.zh) { _ in
-                                Image(systemName: "star.fill")
-                                    .font(.chein(.caption))
-                                    .foregroundStyle(CheinColor.primaryText)
-                                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                                    .background(CheinColor.warning, in: Circle())
+                                L04Mark(symbol: "star.fill", gold: true, compact: true)
                             }
                             if run.stamps > 0 {
                                 Text(L04Copy.stamps(run.stamps).text(lang))
@@ -254,6 +266,7 @@ struct HistoryPage: View {
             try? await Task.sleep(for: .milliseconds(700))
             runs.append(L04Data.extraRun)
             loadingMore = false
+            canLoadMore = false
         }
     }
 }

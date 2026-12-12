@@ -1,43 +1,148 @@
 import CheinDesign
 import SwiftUI
 
+enum L19XmasBest {
+    static func english(_ source: CheinCopy) -> String {
+        table[source.zh] ?? source.en
+    }
+
+    private static let table: [String: String] = [
+        "15:30 出发，17:00 灯塔边点灯": "Leave at 15:30; the lighthouse lights up at 17:00",
+        "16:00 出发，蓝调时刻亮灯": "Leave at 16:00; lights come on at blue hour",
+        "16:30 出发，17:30 老建筑亮灯": "Leave at 16:30; the old buildings light up at 17:30",
+        "16:30 出发，17:40 天黑亮灯后": "Leave at 16:30; after dark, from 17:40",
+        "16:30 出发，海河边看亮灯": "Leave at 16:30; watch the lights come on by the Hai River",
+        "17:00 出发，18:00 亮灯后看光影秀": "Leave at 17:00; light show after 18:00",
+        "17:00 出发，18:30 亮灯": "Leave at 17:00; lights on at 18:30",
+        "17:00 出发，18:30 灯光节开场": "Leave at 17:00; the light festival opens at 18:30",
+        "17:00 出发，前地亮灯后转路氹": "Leave at 17:00; after the square lights up, head on to Cotai",
+        "17:00 出发，天黑亮灯后逛": "Leave at 17:00; wander once it is dark and lit",
+    ]
+}
+
+struct L19XmasHUD: View {
+    let title: String
+    let back: () -> Void
+
+    var body: some View {
+        HStack(spacing: CheinSpace.side) {
+            CheinBackButton(action: back)
+                .background(.ultraThinMaterial, in: Circle())
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.side / 2)
+    }
+}
+
+struct L19Knit: View {
+    var title: String = ""
+    var subtitle: String?
+    var showsLabel: Bool = true
+
+    var body: some View {
+        ZStack {
+            Canvas { context, size in
+                let stripe = CheinSpace.side
+                let gap = CheinSpace.side / 8
+                var x: CGFloat = 0
+                var red = true
+                while x < size.width {
+                    let width = red ? stripe : gap
+                    let rect = CGRect(x: x, y: 0, width: width, height: size.height)
+                    context.fill(Path(rect), with: .color(red ? CheinColor.sealInk : CheinColor.primaryFill))
+                    x += width
+                    red.toggle()
+                }
+                var y = CheinSpace.side
+                while y < size.height {
+                    let rect = CGRect(x: 0, y: y, width: size.width, height: CheinSpace.side / 4)
+                    context.fill(Path(rect), with: .color(CheinColor.primaryFill.opacity(0.85)))
+                    y += CheinSpace.rowHeight / 2
+                }
+            }
+            if showsLabel, !title.isEmpty {
+                VStack(spacing: CheinSpace.side / 4) {
+                    L19Text(text: title, style: .title2, weight: .bold, color: CheinColor.sealInk, align: .center)
+                    if let subtitle, !subtitle.isEmpty {
+                        L19Text(text: subtitle, style: .footnote, color: CheinColor.primaryText, align: .center)
+                    }
+                }
+                .padding(CheinSpace.side)
+                .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                .padding(CheinSpace.side)
+            }
+        }
+        .clipShape(CheinRadius.continuous(CheinRadius.card))
+    }
+}
+
 struct L19XmasIntro: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            L19TopBar(title: L19Games.title(for: "xmas-intro"), back: { model.back() })
-            ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    L19Text(text: L19Copy.pickCity.text(lang), style: .title3, weight: .bold)
-                    L19Text(text: L19Copy.pickCityDetail.text(lang), style: .footnote, color: CheinColor.textSecondary)
-                    bodyContent
-                    if model.state == "normal" {
-                        L19SectionTitle(text: L19Copy.withFriends.text(lang))
-                        CheinRow(L19Copy.invite.text(lang), subtitle: L19Copy.inviteDetail.text(lang)) {
-                            model.go("journey-landing", outcome: CheinCopy(zh: "去看同行邀请", en: "Opening the walk invite"))
-                        }
-                        CheinRow(L19Copy.inviteEarnings.text(lang), subtitle: L19Copy.inviteEarningsDetail.text(lang)) {
-                            model.go("journey-promo", outcome: CheinCopy(zh: "去看邀请与收益", en: "Opening invites and earnings"))
+        ZStack {
+            film.ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 0) {
+                L19XmasHUD(title: huntTitle, back: { model.back() })
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        L19Text(text: L19Copy.pickCity.text(lang), style: .title3, weight: .bold)
+                        L19Text(text: L19Copy.pickCityDetail.text(lang), style: .footnote, color: CheinColor.textSecondary)
+                        bodyContent
+                        if model.state == "normal" {
+                            friends
                         }
                     }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.sectionTop)
                 }
-                .padding(CheinSpace.side)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
-        .cheinGround(.content)
+    }
+
+    private var huntTitle: String {
+        CheinCopy(zh: "圣诞寻树", en: "Christmas Tree Hunt").text(lang)
+    }
+
+    private var film: some View {
+        ZStack {
+            CheinColor.ground
+            LinearGradient(
+                colors: [
+                    CheinColor.accent.opacity(0.45),
+                    CheinColor.ground.opacity(0.86),
+                    CheinColor.settingsGround,
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
     }
 
     @ViewBuilder
     private var bodyContent: some View {
         switch model.state {
         case "loading":
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: CheinSpace.cardGap), GridItem(.flexible(), spacing: CheinSpace.cardGap)], spacing: CheinSpace.cardGap) {
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: CheinSpace.cardGap),
+                    GridItem(.flexible(), spacing: CheinSpace.cardGap),
+                ],
+                spacing: CheinSpace.cardGap
+            ) {
                 ForEach(0..<6, id: \.self) { _ in
-                    L19BlockSkeleton(height: CheinSpace.rowHeight * 2)
+                    CheinRadius.continuous(CheinRadius.m)
+                        .fill(CheinColor.surface)
+                        .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent)
                 }
             }
         case "empty":
@@ -49,41 +154,115 @@ struct L19XmasIntro: View {
             )
         default:
             if model.xmasResume {
-                L19Card {
-                    L19Text(text: L19Copy.lastReached.text(lang), style: .caption, weight: .semibold, color: CheinColor.warning)
-                    L19Text(text: L19Copy.lastStop.text(lang), style: .body, weight: .bold)
-                    HStack(spacing: CheinSpace.side) {
-                        CheinButton(L19Copy.startOver.text(lang), kind: .secondary) {
-                            model.ask(.clearXmas, title: L19Copy.startOverTitle, message: L19Copy.startOverMessage, confirm: L19Copy.startOver, cancel: L19Copy.cancel)
-                        }
-                        CheinButton(L19Copy.continueWalk.text(lang), haptic: .success) {
-                            model.openXmas(city: "sh", state: "hunting", outcome: CheinCopy(zh: "从第二节接着走", en: "Continuing from part 2"))
-                        }
-                    }
-                }
+                resumeCard
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: CheinSpace.cardGap), GridItem(.flexible(), spacing: CheinSpace.cardGap)], spacing: CheinSpace.cardGap) {
-                ForEach(L19Content.cities) { city in
-                    Button {
-                        model.openXmas(city: city.id, state: "normal", outcome: CheinCopy(zh: "已进入\(city.name.zh)", en: "Entered \(city.name.en)"))
-                    } label: {
-                        VStack(alignment: .leading, spacing: CheinSpace.side) {
-                            if let lit = model.xmasLit[city.id] {
-                                L19Text(text: "\(L19Copy.lit.text(lang)) \(lit)", style: .caption, weight: .semibold, color: CheinColor.warning)
-                            }
-                            Spacer(minLength: 0)
-                            L19Text(text: city.name.text(lang), style: .title3, weight: .bold)
-                            L19Text(text: lang == .en ? "\(city.trees) \(L19Copy.treesWord.en) · \(city.routes.count) \(L19Copy.routesWord.en)" : "\(city.trees) \(L19Copy.treesWord.zh) · \(city.routes.count) \(L19Copy.routesWord.zh)", style: .caption, color: CheinColor.textSecondary)
-                        }
-                        .padding(CheinSpace.side)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2, alignment: .bottomLeading)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                    }
-                    .buttonStyle(.plain)
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: CheinSpace.cardGap),
+                    GridItem(.flexible(), spacing: CheinSpace.cardGap),
+                ],
+                spacing: CheinSpace.cardGap
+            ) {
+                ForEach(Array(L19Content.cities.enumerated()), id: \.element.id) { index, city in
+                    cityCard(city, index: index)
                 }
             }
             L19Text(text: L19Copy.credit.text(lang), style: .caption, color: CheinColor.textSecondary)
+                .padding(.top, CheinSpace.side)
         }
+    }
+
+    private var resumeCard: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L19Text(text: L19Copy.lastReached.text(lang), style: .caption, weight: .semibold, color: CheinColor.warning)
+            L19Text(text: L19Copy.lastStop.text(lang), style: .body, weight: .bold)
+            HStack(spacing: CheinSpace.side) {
+                CheinButton(L19Copy.startOver.text(lang), kind: .secondary) {
+                    model.ask(.clearXmas, title: L19Copy.startOverTitle, message: L19Copy.startOverMessage, confirm: L19Copy.startOver, cancel: L19Copy.cancel)
+                }
+                CheinButton(L19Copy.continueWalk.text(lang), haptic: .success) {
+                    model.openXmas(city: "sh", state: "hunting", outcome: CheinCopy(zh: "从第二节接着走", en: "Continuing from part 2"))
+                }
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.warning.opacity(0.12), in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    private func cityCard(_ city: L19XmasCity, index: Int) -> some View {
+        Button {
+            model.openXmas(city: city.id, state: "normal", outcome: CheinCopy(zh: "已进入\(city.name.zh)", en: "Entered \(city.name.en)"))
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Spacer(minLength: 0)
+                    if let lit = model.xmasLit[city.id], lit > 0 {
+                        Text(CheinCopy(zh: "\(L19Copy.lit.zh) \(lit)", en: "\(L19Copy.lit.en) \(lit)").text(lang))
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .padding(.horizontal, CheinSpace.side / 2)
+                            .padding(.vertical, CheinSpace.side / 4)
+                            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                    }
+                }
+                Spacer(minLength: CheinSpace.side)
+                L19Text(text: city.name.text(lang), style: .title3, weight: .bold)
+                L19Text(
+                    text: CheinCopy(
+                        zh: "\(city.trees) \(L19Copy.treesWord.zh) · \(city.routes.count) \(L19Copy.routesWord.zh)",
+                        en: "\(city.trees) \(L19Copy.treesWord.en) · \(city.routes.count) \(L19Copy.routesWord.en)"
+                    ).text(lang),
+                    style: .caption,
+                    color: CheinColor.textPrimary.opacity(0.82)
+                )
+            }
+            .padding(CheinSpace.side)
+            .frame(
+                maxWidth: .infinity,
+                minHeight: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent,
+                alignment: .bottomLeading
+            )
+            .background {
+                ZStack {
+                    LinearGradient(
+                        colors: [cityWash(index).opacity(0.7), CheinColor.ground],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    LinearGradient(
+                        colors: [Color.clear, CheinColor.ground.opacity(0.85)],
+                        startPoint: .center,
+                        endPoint: .bottom
+                    )
+                }
+            }
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(city.name.text(lang)))
+    }
+
+    private var friends: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L19Text(text: L19Copy.withFriends.text(lang), style: .title3, weight: .bold)
+                .padding(.top, CheinSpace.titleToContent)
+            VStack(spacing: 0) {
+                CheinRow(L19Copy.invite.text(lang), subtitle: L19Copy.inviteDetail.text(lang)) {
+                    model.go("journey-landing", outcome: CheinCopy(zh: "去看同行邀请", en: "Opening the walk invite"))
+                }
+                Rectangle().fill(CheinColor.textTertiary).frame(height: 1).padding(.horizontal, CheinSpace.side)
+                CheinRow(L19Copy.inviteEarnings.text(lang), subtitle: L19Copy.inviteEarningsDetail.text(lang)) {
+                    model.go("journey-promo", outcome: CheinCopy(zh: "去看邀请与收益", en: "Opening invites and earnings"))
+                }
+            }
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        }
+    }
+
+    private func cityWash(_ index: Int) -> Color {
+        let colors = [CheinColor.sealInk, CheinColor.accent, CheinColor.warning, CheinColor.success, CheinColor.textSecondary]
+        return colors[index % colors.count]
     }
 }
 
@@ -96,7 +275,7 @@ struct L19XmasHunt: View {
             if model.state == "not-found" || model.city == nil {
                 missing
             } else {
-                city
+                cityBody
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -106,75 +285,105 @@ struct L19XmasHunt: View {
 
     private var missing: some View {
         VStack(spacing: 0) {
-            L19TopBar(title: L19Games.title(for: "xmas-hunt"), back: { model.back() })
+            L19XmasHUD(title: huntWord, back: { model.back() })
             L19Empty(title: L19Copy.noCity.text(lang), detail: "", actionTitle: L19Copy.back.text(lang), action: { model.back() })
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(film)
+    }
+
+    private var cityBody: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                mapLayer
+                VStack(spacing: 0) {
+                    LinearGradient(
+                        colors: [CheinColor.ground.opacity(0.9), Color.clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: CheinSpace.rowHeight * 2)
+                    .allowsHitTesting(false)
+                    Spacer(minLength: 0)
+                }
+                .allowsHitTesting(false)
+                VStack(spacing: 0) {
+                    L19XmasHUD(title: cityTitle, back: { model.back() })
+                    Color.clear.allowsHitTesting(false)
+                    ScrollView {
+                        sheet
+                    }
+                    .padding(CheinSpace.side)
+                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.side)
+                    .frame(maxHeight: geo.size.height * 0.62, alignment: .bottom)
+                }
+                if model.state == "book" { book }
+                if model.state == "flip" { flip }
+            }
         }
     }
 
-    private var city: some View {
-        let name = model.city?.name.text(lang) ?? ""
-        return ZStack {
-            VStack(spacing: 0) {
-                ZStack(alignment: .topLeading) {
-                    map
-                        .frame(height: CheinSpace.rowHeight * 5)
-                    L19TopBar(title: "\(name) · \(L19Games.title(for: "xmas-hunt"))", back: { model.back() })
-                }
-                ScrollView { sheet.padding(CheinSpace.side) }
-                    .background(CheinColor.surface)
-            }
-            if model.state == "book" { book }
-            if model.state == "flip" { flip }
+    private var huntWord: String {
+        CheinCopy(zh: "圣诞寻树", en: "Christmas Tree Hunt").text(lang)
+    }
+
+    private var cityTitle: String {
+        let name = model.city?.name
+        return CheinCopy(
+            zh: "\(name?.zh ?? "") · 圣诞寻树",
+            en: "\(name?.en ?? "") · Christmas Tree Hunt"
+        ).text(lang)
+    }
+
+    private var film: some View {
+        LinearGradient(
+            colors: [CheinColor.accent.opacity(0.35), CheinColor.ground],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    /// Highlight the chosen route except on the open map and the failed map.
+    private var selectedRoute: Int? {
+        switch model.state {
+        case "normal", "map-failed": return nil
+        default: return model.xmasRoute
         }
     }
 
     @ViewBuilder
-    private var map: some View {
+    private var mapLayer: some View {
         if model.state == "map-failed" {
             L19Text(text: L19Copy.mapFailed.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(CheinColor.ground)
-        } else if let city = model.city {
-            let selected: Int? = (model.state == "normal" || model.state == "book" || model.state == "flip" || model.state == "map-failed") ? nil : model.xmasRoute
-            ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    ForEach(Array(city.routes.enumerated()), id: \.offset) { index, route in
-                        VStack(alignment: .leading, spacing: CheinSpace.side) {
-                            Button { model.openXmasRoute(index) } label: {
-                                HStack(spacing: CheinSpace.side) {
-                                    Text(L19Format.letter(index))
-                                        .font(.chein(.body, weight: .bold))
-                                        .foregroundStyle(CheinColor.primaryText)
-                                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                        .background(routeColor(index), in: Circle())
-                                    Capsule()
-                                        .fill(routeColor(index))
-                                        .frame(height: CheinSpace.side)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            HStack(spacing: CheinSpace.side) {
-                                ForEach(Array(route.stops.enumerated()), id: \.offset) { stopIndex, _ in
-                                    Button {
-                                        model.toastTree(index, stopIndex)
-                                    } label: {
-                                        Text("\(stopIndex + 1)")
-                                            .font(.chein(.caption, weight: .bold))
-                                            .foregroundStyle(CheinColor.primaryText)
-                                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                            .background(selected == index ? routeColor(index) : CheinColor.primaryFill, in: Circle())
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-                    }
-                }
                 .padding(CheinSpace.side)
-                .padding(.top, CheinSpace.rowHeight)
-            }
-            .background(CheinColor.ground)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .padding(.bottom, CheinSpace.rowHeight * 3)
+                .background(mapFill)
+        } else if let city = model.city {
+            L19XmasMap(
+                city: city,
+                selected: selectedRoute,
+                lang: lang,
+                routeColor: routeColor,
+                onRoute: { model.openXmasRoute($0) },
+                onTree: { model.toastTree($0, $1) }
+            )
+            .background(mapFill)
         }
+    }
+
+    private var mapFill: some View {
+        ZStack {
+            CheinColor.ground
+            LinearGradient(
+                colors: [CheinColor.accent.opacity(0.28), CheinColor.ground],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .ignoresSafeArea()
     }
 
     @ViewBuilder
@@ -190,36 +399,54 @@ struct L19XmasHunt: View {
 
     private func list(_ city: L19XmasCity) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L19Card {
-                L19Text(text: L19Copy.lastReached.text(lang), style: .caption, weight: .semibold, color: CheinColor.warning)
-                L19Text(text: "\(city.routes.first?.name.text(lang) ?? "") · \(L19Copy.partTwo.text(lang))", style: .footnote, weight: .bold)
+            HStack(alignment: .center, spacing: CheinSpace.side) {
+                VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
+                    L19Text(text: L19Copy.lastReached.text(lang), style: .caption, weight: .semibold, color: CheinColor.warning)
+                    L19Text(
+                        text: "\(city.routes.first?.name.text(lang) ?? "") · \(L19Copy.partTwo.text(lang))",
+                        style: .footnote,
+                        weight: .bold
+                    )
+                }
                 CheinButton(L19Copy.continueWalk.text(lang), haptic: .success) {
                     model.show("hunting")
                     model.report(CheinCopy(zh: "接着走", en: "Continuing the walk"))
                 }
+                .frame(maxWidth: CheinSpace.rowHeight * 2)
             }
+            .padding(CheinSpace.side)
+            .background(CheinColor.warning.opacity(0.12), in: CheinRadius.continuous(CheinRadius.m))
             L19Text(text: city.blurb.text(lang), style: .footnote, weight: .semibold)
-            L19Text(text: city.best.text(lang), style: .caption, color: CheinColor.textSecondary)
+            L19Text(text: bestLine(city), style: .caption, color: CheinColor.textSecondary)
             ForEach(Array(city.routes.enumerated()), id: \.offset) { index, route in
                 Button { model.openXmasRoute(index) } label: {
-                    HStack(alignment: .top, spacing: CheinSpace.side) {
-                        Text(L19Format.letter(index))
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .background(routeColor(index), in: Circle())
-                        VStack(alignment: .leading, spacing: CheinSpace.side) {
-                            L19Text(text: route.name.text(lang), style: .body, weight: .semibold)
-                            L19Text(text: L19Format.routeMeta(route, lang) + L19Format.paidLine(route.paid, lang), style: .caption, color: CheinColor.textSecondary)
-                            L19Text(text: L19Format.fit(index, lang), style: .caption, color: CheinColor.success)
+                    HStack(alignment: .top, spacing: 0) {
+                        routeColor(index).frame(width: CheinSpace.side / 4)
+                        HStack(alignment: .top, spacing: CheinSpace.side) {
+                            Text(L19Format.letter(index))
+                                .font(.chein(.body, weight: .bold))
+                                .foregroundStyle(CheinColor.primaryText)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .background(routeColor(index), in: Circle())
+                            VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
+                                L19Text(text: route.name.text(lang), style: .body, weight: .semibold)
+                                L19Text(
+                                    text: L19Format.routeMeta(route, lang) + L19Format.paidLine(route.paid, lang),
+                                    style: .caption,
+                                    color: CheinColor.textSecondary
+                                )
+                                L19Text(text: L19Format.fit(index, lang), style: .caption, color: CheinColor.success)
+                            }
                         }
+                        .padding(CheinSpace.side)
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 }
                 .buttonStyle(.plain)
             }
             HStack(alignment: .center, spacing: CheinSpace.side) {
-                CheinButton(lang == .en ? "\(model.xmasGot) / \(city.trees) \(L19Copy.collection.en)" : "\(model.xmasGot) / \(city.trees) \(L19Copy.collection.zh)", kind: .secondary) {
+                CheinButton(collectionCount(got: model.xmasGot, trees: city.trees), kind: .secondary) {
                     model.show("book")
                     model.report(CheinCopy(zh: "图鉴翻开了", en: "The collection is open"))
                 }
@@ -236,28 +463,43 @@ struct L19XmasHunt: View {
                     .foregroundStyle(CheinColor.primaryText)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .background(routeColor(model.xmasRoute), in: Circle())
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
                     L19Text(text: route.name.text(lang), style: .body, weight: .bold)
                     L19Text(text: L19Format.routeMeta(route, lang), style: .caption, color: CheinColor.textSecondary)
                 }
             }
-            L19Text(text: "\(L19Copy.fromWord.text(lang)) \(route.start.text(lang)) · \(route.how.text(lang))", style: .footnote)
+            L19Text(
+                text: CheinCopy(
+                    zh: "从 \(route.start.zh) 出发 · \(route.how.zh)",
+                    en: "From \(route.start.en) · \(route.how.en)"
+                ).text(lang),
+                style: .footnote
+            )
             L19Text(text: L19Copy.storyLonger.text(lang), style: .footnote, color: CheinColor.textSecondary)
-            L19Text(text: "\(L19Copy.suggest.text(lang)): \(model.city?.best.text(lang) ?? "")", style: .footnote, color: CheinColor.textSecondary)
-            let fees = route.stops.filter { !$0.free && !$0.fee.text(lang).isEmpty }.map { $0.fee.text(lang) }
-            if !fees.isEmpty {
-                L19Text(text: fees.joined(separator: lang == .en ? "; " : "；"), style: .footnote, color: CheinColor.destructive)
+            if let city = model.city {
+                L19Text(
+                    text: CheinCopy(
+                        zh: "建议：\(city.best.zh)",
+                        en: "Suggestion: \(L19XmasBest.english(city.best))"
+                    ).text(lang),
+                    style: .footnote,
+                    color: CheinColor.textSecondary
+                )
             }
+            feeLine(route)
             ForEach(Array(route.stops.enumerated()), id: \.offset) { index, stop in
                 HStack(alignment: .top, spacing: CheinSpace.side) {
                     Text("\(index + 1)")
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(Circle().stroke(routeColor(model.xmasRoute)))
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        .frame(
+                            width: CheinSpace.side + CheinSpace.side / 2,
+                            height: CheinSpace.side + CheinSpace.side / 2
+                        )
+                        .overlay(Circle().stroke(routeColor(model.xmasRoute), lineWidth: CheinSpace.side / 8))
+                    VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
                         L19Text(text: stop.name.text(lang), style: .footnote, weight: .semibold)
-                        L19Text(text: stop.address.text(lang) + (stop.free ? "" : " · \(L19Copy.needTicket.text(lang))"), style: .caption, color: CheinColor.textSecondary)
+                        L19Text(text: addressLine(stop), style: .caption, color: CheinColor.textSecondary)
                     }
                 }
             }
@@ -275,19 +517,42 @@ struct L19XmasHunt: View {
         }
     }
 
+    @ViewBuilder
+    private func feeLine(_ route: L19XmasRoute) -> some View {
+        let paid = route.stops.filter { !$0.free }
+        if !paid.isEmpty {
+            L19Text(
+                text: CheinCopy(
+                    zh: "收费：\(paid.map(\.fee.zh).joined(separator: "；"))",
+                    en: "Fee: \(paid.map(\.fee.en).joined(separator: "; "))"
+                ).text(lang),
+                style: .footnote,
+                color: CheinColor.sealInk
+            )
+        }
+    }
+
     private func hunt(_ route: L19XmasRoute) -> some View {
         let index = min(model.xmasStep, max(route.stops.count - 1, 0))
         let stop = route.stops.indices.contains(index) ? route.stops[index] : nil
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             if model.state == "xmas-finale" {
                 L19Text(text: L19Copy.theEnd.text(lang), style: .caption, weight: .semibold, color: CheinColor.warning, align: .center)
-                L19Text(text: lang == .en ? "Tonight you passed \(route.stops.count) trees and took \(route.stops.count) photos" : "这一晚，你们走过 \(route.stops.count) 棵树，拍下 \(route.stops.count) 张", style: .title3, weight: .bold, align: .center)
+                L19Text(
+                    text: CheinCopy(
+                        zh: "这一晚，你们走过 \(route.stops.count) 棵树，拍下 \(route.stops.count) 张",
+                        en: "Tonight you passed \(route.stops.count) trees and took \(route.stops.count) photos"
+                    ).text(lang),
+                    style: .title3,
+                    weight: .bold,
+                    align: .center
+                )
                 CheinButton(L19Copy.makeCard.text(lang), haptic: .success) {
                     model.sheet = .card
                     model.pulse()
                 }
                 HStack(spacing: CheinSpace.side) {
-                    CheinButton(lang == .en ? "\(model.city?.name.en ?? "") \(L19Copy.collection.en)" : "\(model.city?.name.zh ?? "")\(L19Copy.collection.zh)", kind: .secondary) {
+                    CheinButton(finaleBook, kind: .secondary) {
                         model.show("book")
                         model.report(CheinCopy(zh: "图鉴翻开了", en: "The collection is open"))
                     }
@@ -299,20 +564,38 @@ struct L19XmasHunt: View {
                     Text(L19Copy.raffle.text(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.warning)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(.plain)
             } else if let stop {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
-                    L19Text(text: lang == .en ? "Tree \(model.xmasStep + 1) of \(route.stops.count)" : "第 \(model.xmasStep + 1) 棵 / 共 \(route.stops.count) 棵", style: .caption, color: CheinColor.textSecondary)
-                    CheinButton(L19Copy.enoughToday.text(lang), kind: .secondary) {
+                    L19Text(
+                        text: CheinCopy(
+                            zh: "第 \(model.xmasStep + 1) 棵 / 共 \(route.stops.count) 棵",
+                            en: "Tree \(model.xmasStep + 1) of \(route.stops.count)"
+                        ).text(lang),
+                        style: .caption,
+                        color: CheinColor.textSecondary
+                    )
+                    Button {
                         model.ask(.leaveHunt, title: L19Copy.enoughTitle, message: L19Copy.enoughMessage, confirm: L19Copy.saveAndLeave, cancel: L19Copy.cancel)
+                    } label: {
+                        Text(L19Copy.enoughToday.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.secondaryFill, in: Capsule())
                     }
+                    .buttonStyle(.plain)
                 }
-                CheinRadius.continuous(CheinRadius.m).fill(CheinColor.ground).frame(height: CheinSpace.rowHeight * 2)
                 L19Text(text: stop.name.text(lang), style: .body, weight: .bold)
                 L19Text(text: stop.say.text(lang), style: .footnote, color: CheinColor.textSecondary)
-                L19Text(text: "\(L19Copy.badgeFor.text(lang))「\(stop.name.text(lang).split(separator: "·").first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? stop.name.text(lang))」", style: .footnote, color: CheinColor.warning)
+                L19Text(text: badgeLine(stop), style: .footnote, color: CheinColor.warning)
                 HStack(spacing: CheinSpace.side) {
                     CheinButton(L19Copy.howToWalk.text(lang), kind: .secondary) { model.report(L19Copy.openedMaps) }
                     CheinButton(L19Copy.arrived.text(lang), enabled: !model.busy, haptic: .success) { model.arriveTree() }
@@ -321,46 +604,67 @@ struct L19XmasHunt: View {
         }
     }
 
+    private var finaleBook: String {
+        let name = model.city?.name
+        return CheinCopy(
+            zh: "\(name?.zh ?? "")\(L19Copy.collection.zh)",
+            en: "\(name?.en ?? "") \(L19Copy.collection.en)"
+        ).text(lang)
+    }
+
     private var book: some View {
         let city = model.city
-        let stops = city?.routes.flatMap(\.stops).prefix(9) ?? []
+        let stops = Array((city?.routes.flatMap(\.stops) ?? []).prefix(9))
         return ZStack {
-            CheinColor.settingsGround.ignoresSafeArea()
-            L19Card {
-                HStack {
-                    L19Text(text: "\(city?.name.text(lang) ?? "") · \(L19Copy.collection.text(lang))", style: .body, weight: .bold)
-                    Spacer()
-                    CheinGlassClose {
-                        model.show("normal")
-                        model.report(CheinCopy(zh: "合上了图鉴", en: "Closed the collection"))
-                    }
+            CheinColor.settingsGround.opacity(0.6).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                HStack(alignment: .top, spacing: CheinSpace.side) {
+                    L19Text(
+                        text: CheinCopy(
+                            zh: "\(city?.name.zh ?? "") · 圣诞树图鉴",
+                            en: "\(city?.name.en ?? "") · Christmas tree codex"
+                        ).text(lang),
+                        style: .body,
+                        weight: .bold
+                    )
+                    CheinGlassClose { closeBook() }
                 }
-                L19Text(text: lang == .en ? "\(model.xmasGot) / \(city?.trees ?? 0) lit" : "\(model.xmasGot) / \(city?.trees ?? 0) 棵已点亮", style: .caption, color: CheinColor.textSecondary)
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: CheinSpace.side) {
+                L19Text(
+                    text: CheinCopy(
+                        zh: "\(model.xmasGot) / \(city?.trees ?? 0) 棵已点亮",
+                        en: "\(model.xmasGot) / \(city?.trees ?? 0) trees lit"
+                    ).text(lang),
+                    style: .caption,
+                    color: CheinColor.textSecondary
+                )
+                LazyVGrid(
+                    columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())],
+                    spacing: CheinSpace.side
+                ) {
                     ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
                         Button {
                             model.report(CheinCopy(zh: "\(stop.name.zh)　\(stop.say.zh)", en: "\(stop.name.en) — \(stop.say.en)"))
                         } label: {
-                            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                                CheinRadius.continuous(CheinRadius.s)
-                                    .fill(index < model.xmasGot ? CheinColor.surface : CheinColor.ground)
-                                    .frame(height: CheinSpace.rowHeight)
-                                L19Text(text: stop.name.text(lang), style: .caption)
+                            VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
+                                L19Knit(showsLabel: false)
+                                    .frame(height: CheinSpace.rowHeight + CheinSpace.side)
+                                    .saturation(index < model.xmasGot ? 1 : 0)
+                                    .brightness(index < model.xmasGot ? 0 : -0.3)
+                                L19Text(text: shortName(stop.name.text(lang)), style: .caption)
                                 L19Text(
                                     text: index < model.xmasGot ? L19Copy.lit.text(lang) : (stop.free ? L19Copy.notLit.text(lang) : L19Copy.needTicket.text(lang)),
                                     style: .caption,
-                                    color: index < model.xmasGot ? CheinColor.success : (stop.free ? CheinColor.textSecondary : CheinColor.destructive)
+                                    color: index < model.xmasGot ? CheinColor.success : (stop.free ? CheinColor.textSecondary : CheinColor.sealInk)
                                 )
                             }
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                CheinButton(L19Copy.ok.text(lang)) {
-                    model.show("normal")
-                    model.report(CheinCopy(zh: "合上了图鉴", en: "Closed the collection"))
-                }
+                CheinButton(L19Copy.ok.text(lang)) { closeBook() }
             }
+            .padding(CheinSpace.side)
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
             .padding(CheinSpace.side)
         }
     }
@@ -369,15 +673,57 @@ struct L19XmasHunt: View {
         let route = model.xmasRouteValue
         return ZStack {
             CheinColor.settingsGround.ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { model.startHunt() }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L19Card(fill: CheinColor.primaryFill) {
-                    L19Text(text: L19Copy.christmasCarol.text(lang), style: .title2, weight: .bold, color: CheinColor.destructive, align: .center)
-                    L19Text(text: "\(model.city?.name.text(lang) ?? "") · \(route?.name.text(lang) ?? "")", style: .footnote, color: CheinColor.primaryText, align: .center)
-                }
+                L19Knit(
+                    title: L19Copy.christmasCarol.text(lang),
+                    subtitle: "\(model.city?.name.text(lang) ?? "") · \(route?.name.text(lang) ?? "")"
+                )
+                .frame(minHeight: CheinSpace.rowHeight * 4)
+                .contentShape(Rectangle())
+                .onTapGesture { model.startHunt() }
                 CheinButton(L19Copy.go.text(lang), haptic: .success) { model.startHunt() }
             }
             .padding(CheinSpace.side)
         }
+    }
+
+    private func closeBook() {
+        model.show("normal")
+        model.report(CheinCopy(zh: "合上了图鉴", en: "Closed the collection"))
+    }
+
+    private func bestLine(_ city: L19XmasCity) -> String {
+        lang == .en ? L19XmasBest.english(city.best) : city.best.zh
+    }
+
+    private func collectionCount(got: Int, trees: Int) -> String {
+        CheinCopy(
+            zh: "\(got) / \(trees) \(L19Copy.collection.zh)",
+            en: "\(got) / \(trees) \(L19Copy.collection.en)"
+        ).text(lang)
+    }
+
+    private func addressLine(_ stop: L19XmasStop) -> String {
+        CheinCopy(
+            zh: stop.address.zh + (stop.free ? "" : " · \(L19Copy.needTicket.zh)"),
+            en: stop.address.en + (stop.free ? "" : " · \(L19Copy.needTicket.en)")
+        ).text(lang)
+    }
+
+    private func badgeLine(_ stop: L19XmasStop) -> String {
+        CheinCopy(
+            zh: "拍下这里，得徽章「\(shortName(stop.name.zh))」",
+            en: "Photograph this spot to earn the badge \"\(shortName(stop.name.en))\""
+        ).text(lang)
+    }
+
+    private func shortName(_ name: String) -> String {
+        if let range = name.range(of: " · ") {
+            return String(name[..<range.lowerBound])
+        }
+        return name
     }
 
     private func routeColor(_ index: Int) -> Color {
@@ -388,5 +734,147 @@ struct L19XmasHunt: View {
         case 3: return CheinColor.accent
         default: return CheinColor.textSecondary
         }
+    }
+}
+
+private struct L19XmasMap: View {
+    let city: L19XmasCity
+    let selected: Int?
+    let lang: CheinLang
+    let routeColor: (Int) -> Color
+    let onRoute: (Int) -> Void
+    let onTree: (Int, Int) -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            ZStack {
+                Canvas { context, canvasSize in
+                    drawGrid(context, canvasSize)
+                    drawRiver(context, canvasSize)
+                    for index in city.routes.indices {
+                        drawRoute(context, canvasSize, index)
+                    }
+                }
+                ForEach(Array(city.routes.enumerated()), id: \.offset) { index, route in
+                    let start = stopPoint(route: index, stop: 0, count: max(route.stops.count, 1), size: size)
+                    Button { onRoute(index) } label: {
+                        Text(L19Format.letter(index))
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .background(routeColor(index).opacity(opacity(index)), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .position(x: start.x - CheinSpace.side, y: max(CheinSpace.rowHeight, start.y - CheinSpace.side))
+                    .accessibilityLabel(Text(route.name.text(lang)))
+                    ForEach(Array(route.stops.enumerated()), id: \.offset) { stopIndex, stop in
+                        let point = stopPoint(route: index, stop: stopIndex, count: route.stops.count, size: size)
+                        Button { onTree(index, stopIndex) } label: {
+                            ZStack {
+                                Circle()
+                                    .fill(selected == index ? routeColor(index) : CheinColor.primaryFill)
+                                    .frame(
+                                        width: selected == index ? CheinSpace.side + CheinSpace.side / 2 : CheinSpace.side / 2,
+                                        height: selected == index ? CheinSpace.side + CheinSpace.side / 2 : CheinSpace.side / 2
+                                    )
+                                    .opacity(opacity(index))
+                                if selected == index {
+                                    Text("\(stopIndex + 1)")
+                                        .font(.chein(.caption, weight: .bold))
+                                        .foregroundStyle(CheinColor.primaryText)
+                                }
+                            }
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        }
+                        .buttonStyle(.plain)
+                        .position(point)
+                        .accessibilityLabel(Text(stop.name.text(lang)))
+                    }
+                }
+            }
+        }
+    }
+
+    private func opacity(_ index: Int) -> Double {
+        if selected == nil || selected == index { return 1 }
+        return 0.35
+    }
+
+    private func drawGrid(_ context: GraphicsContext, _ size: CGSize) {
+        var path = Path()
+        let step = CheinSpace.rowHeight
+        var y = step
+        while y < size.height {
+            path.move(to: CGPoint(x: 0, y: y))
+            path.addLine(to: CGPoint(x: size.width, y: y - CheinSpace.side))
+            y += step
+        }
+        var x = step
+        while x < size.width {
+            path.move(to: CGPoint(x: x, y: 0))
+            path.addLine(to: CGPoint(x: x + CheinSpace.side, y: size.height))
+            x += step
+        }
+        context.stroke(path, with: .color(CheinColor.textPrimary.opacity(0.08)), lineWidth: CheinSpace.side / 8)
+    }
+
+    private func drawRiver(_ context: GraphicsContext, _ size: CGSize) {
+        var river = Path()
+        river.move(to: CGPoint(x: 0, y: size.height * 0.22))
+        river.addQuadCurve(
+            to: CGPoint(x: size.width, y: size.height * 0.18),
+            control: CGPoint(x: size.width * 0.45, y: size.height * 0.1)
+        )
+        context.stroke(
+            river,
+            with: .color(CheinColor.accent.opacity(0.55)),
+            style: StrokeStyle(lineWidth: CheinSpace.side + CheinSpace.side / 2, lineCap: .round)
+        )
+    }
+
+    private func drawRoute(_ context: GraphicsContext, _ size: CGSize, _ index: Int) {
+        var path = Path()
+        let samples = 8
+        for step in 0..<samples {
+            let t = CGFloat(step) / CGFloat(samples - 1)
+            let point = curve(route: index, t: 0.08 + 0.84 * t, size: size)
+            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        let shown = opacity(index)
+        context.stroke(
+            path,
+            with: .color(CheinColor.ground.opacity(shown)),
+            style: StrokeStyle(lineWidth: CheinSpace.side * 0.7, lineCap: .round, lineJoin: .round)
+        )
+        context.stroke(
+            path,
+            with: .color(routeColor(index).opacity(shown)),
+            style: StrokeStyle(lineWidth: CheinSpace.side * 0.4, lineCap: .round, lineJoin: .round)
+        )
+    }
+
+    private func stopPoint(route: Int, stop: Int, count: Int, size: CGSize) -> CGPoint {
+        let t: CGFloat
+        if count <= 1 {
+            t = 0.5
+        } else {
+            t = 0.12 + 0.76 * CGFloat(stop) / CGFloat(count - 1)
+        }
+        return curve(route: route, t: t, size: size)
+    }
+
+    private func curve(route: Int, t: CGFloat, size: CGSize) -> CGPoint {
+        let insetX = CheinSpace.side * 2
+        let top = CheinSpace.rowHeight + CheinSpace.side
+        let usable = max(size.height * 0.42 - top, CheinSpace.rowHeight)
+        let lanes = max(city.routes.count, 1)
+        let band = usable / CGFloat(lanes)
+        let y0 = top + band * (CGFloat(route) + 0.5)
+        let phase = t + CGFloat(route) * 0.17
+        let unit = phase - phase.rounded(.down)
+        let wave = (4 * unit * (1 - unit) - 0.5) * band * 0.56
+        let x = insetX + max(size.width - insetX * 2, 1) * t
+        return CGPoint(x: x, y: y0 + wave)
     }
 }

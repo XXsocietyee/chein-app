@@ -7,7 +7,9 @@ struct CropScreen: View {
     let params: [String: String]
     @State private var phase: String
     @State private var offset: CGSize = .zero
+    @State private var base: CGSize = .zero
     @State private var scale: CGFloat = AccountMetrics.cropMin
+    @State private var pinchBase: CGFloat = AccountMetrics.cropMin
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -24,14 +26,16 @@ struct CropScreen: View {
             Text(hub.text(title))
                 .font(.chein(.title3, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
-                .padding(.top, CheinSpace.sectionTop)
+                .padding(.top, CheinSpace.rowHeight)
             stage
             bar
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
-            try? await Task.sleep(for: .seconds(CheinUndo.window))
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
             guard phase == "submitting" else { return }
             finish()
         }
@@ -46,8 +50,9 @@ struct CropScreen: View {
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("图片没能打开", "Couldn't open image"),
-                    detail: C("图片文件可能已损坏或被删除", "The image file may be damaged or deleted")
-                )
+                    detail: C("图片文件可能已损坏或被删除", "The image file may be damaged or deleted"),
+                    actionTitle: C("重试", "Retry")
+                ) { phase = "normal" }
             case "loading":
                 VStack(spacing: AccountMetrics.tight) {
                     ProgressView()
@@ -66,6 +71,12 @@ struct CropScreen: View {
     private var cropper: some View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height) - CheinSpace.side * 2
+            let frame = CGRect(
+                x: (geo.size.width - side) / 2,
+                y: (geo.size.height - side) / 2,
+                width: side,
+                height: side
+            )
             ZStack {
                 Image(systemName: hero ? "photo" : "person.crop.circle")
                     .font(.chein(.largeTitle))
@@ -74,7 +85,7 @@ struct CropScreen: View {
                     .background(CheinColor.surface)
                     .scaleEffect(scale)
                     .offset(offset)
-                    .gesture(drag)
+                scrim(in: geo.size, hole: frame)
                 cropWindow(side: side)
                 if phase == "failed" {
                     AccountBanner(
@@ -83,6 +94,7 @@ struct CropScreen: View {
                         actionTitle: C("使用原图", "Use original")
                     ) { finish() }
                     .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, CheinSpace.cta + CheinSpace.side)
                 }
                 HStack(spacing: CheinSpace.side) {
                     zoomButton("minus", C("缩小", "Zoom out"), -1)
@@ -92,30 +104,78 @@ struct CropScreen: View {
                 .padding(.bottom, CheinSpace.side)
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .contentShape(Rectangle())
+            .gesture(drag.simultaneously(with: pinch))
             .clipped()
         }
     }
 
-    private func cropWindow(side: CGFloat) -> some View {
-        Group {
+    private func scrim(in size: CGSize, hole: CGRect) -> some View {
+        Path { path in
+            path.addRect(CGRect(origin: .zero, size: size))
             if round {
-                Circle().stroke(CheinColor.textPrimary, lineWidth: 1).frame(width: side, height: side)
+                path.addEllipse(in: hole)
             } else {
-                CheinRadius.continuous(CheinRadius.m).stroke(CheinColor.textPrimary, lineWidth: 1).frame(width: side, height: side)
+                path.addRect(hole)
             }
         }
+        .fill(CheinColor.settingsGround.opacity(AccountMetrics.scrim), style: FillStyle(eoFill: true))
         .allowsHitTesting(false)
+    }
+
+    private func cropWindow(side: CGFloat) -> some View {
+        ZStack {
+            if round {
+                Circle().stroke(CheinColor.textPrimary, lineWidth: AccountMetrics.rule)
+            } else {
+                Rectangle().stroke(CheinColor.textPrimary, lineWidth: AccountMetrics.rule)
+                thirds(side: side)
+            }
+        }
+        .frame(width: side, height: side)
+        .allowsHitTesting(false)
+    }
+
+    private func thirds(side: CGFloat) -> some View {
+        let step = side / 3
+        return Path { path in
+            path.move(to: CGPoint(x: step, y: 0))
+            path.addLine(to: CGPoint(x: step, y: side))
+            path.move(to: CGPoint(x: step * 2, y: 0))
+            path.addLine(to: CGPoint(x: step * 2, y: side))
+            path.move(to: CGPoint(x: 0, y: step))
+            path.addLine(to: CGPoint(x: side, y: step))
+            path.move(to: CGPoint(x: 0, y: step * 2))
+            path.addLine(to: CGPoint(x: side, y: step * 2))
+        }
+        .stroke(CheinColor.textPrimary.opacity(AccountMetrics.dim), lineWidth: AccountMetrics.rule)
     }
 
     private var drag: some Gesture {
         DragGesture()
             .onChanged { value in
-                offset = value.translation
+                offset = CGSize(width: base.width + value.translation.width, height: base.height + value.translation.height)
             }
             .onEnded { value in
-                withAnimation(CheinMotion.glass) {
-                    offset = value.translation
-                }
+                let next = CGSize(width: base.width + value.translation.width, height: base.height + value.translation.height)
+                let lim = AccountMetrics.cropPan * scale
+                let clamped = CGSize(
+                    width: min(lim, max(-lim, next.width)),
+                    height: min(lim, max(-lim, next.height))
+                )
+                base = clamped
+                withAnimation(CheinMotion.glass) { offset = clamped }
+            }
+    }
+
+    private var pinch: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                let next = pinchBase * value.magnification
+                scale = min(AccountMetrics.cropMax, max(AccountMetrics.cropMin, next))
+            }
+            .onEnded { _ in
+                pinchBase = scale
             }
     }
 
@@ -123,6 +183,7 @@ struct CropScreen: View {
         Button {
             let next = scale + AccountMetrics.cropStep * direction
             scale = min(AccountMetrics.cropMax, max(AccountMetrics.cropMin, next))
+            pinchBase = scale
             hub.pulse(.selection)
         } label: {
             Image(systemName: symbol)
@@ -152,7 +213,9 @@ struct CropScreen: View {
                 Button {
                     withAnimation(CheinMotion.glass) {
                         offset = .zero
+                        base = .zero
                         scale = AccountMetrics.cropMin
+                        pinchBase = AccountMetrics.cropMin
                     }
                     hub.say(C("已还原", "Restored"), haptic: .light)
                 } label: {

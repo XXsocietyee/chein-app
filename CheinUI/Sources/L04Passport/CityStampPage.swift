@@ -9,11 +9,12 @@ struct CityStampPage: View {
     @State private var note = ""
     @State private var drag: CGSize = .zero
     @State private var armed = false
-    @State private var scratch: CGFloat = 0
     @State private var revealed = false
     @State private var askSettings = false
     @State private var flash = false
     @State private var seeded = false
+    @State private var paperOut = false
+    @State private var saving = false
 
     init(state: String) {
         self.state = state
@@ -21,16 +22,13 @@ struct CityStampPage: View {
     }
 
     private var limit: Int { 30 }
+    private var ink: Color { CheinColor.primaryText }
+    private var paper: Color { CheinColor.primaryFill }
+    private var mute: Color { CheinColor.primaryText.opacity(0.45) }
 
     var body: some View {
         ZStack {
-            CheinColor.ground.ignoresSafeArea()
-            switch mode {
-            case "cam", "cam-denied": camera
-            case "print-empty": emptyPrint
-            case "print": ticket
-            default: composer
-            }
+            scene
             if askSettings { settingsDialog }
         }
         .onAppear {
@@ -45,37 +43,63 @@ struct CityStampPage: View {
         }
     }
 
+    @ViewBuilder private var scene: some View {
+        switch mode {
+        case "cam", "cam-denied":
+            camera
+        case "print-empty":
+            emptyPrint
+        case "print":
+            ticket
+        default:
+            composer
+        }
+    }
+
+    private var backdrop: some View {
+        RadialGradient(
+            colors: [CheinColor.surface, CheinColor.ground],
+            center: .top,
+            startRadius: CheinSpace.side,
+            endRadius: L04Metric.photoWidth + L04Metric.photoWidth
+        )
+        .ignoresSafeArea()
+    }
+
     private var camera: some View {
+        ZStack(alignment: .topLeading) {
+            L04FogMap(litCount: 10)
+                .ignoresSafeArea()
+            CheinColor.ground.opacity(0.55).ignoresSafeArea()
+            finder
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.rowHeight)
+                .padding(.bottom, L04Metric.shutter)
+            if mode == "cam" { cameraControls }
+            glassClose
+                .padding(.leading, CheinSpace.sectionTop)
+                .padding(.top, CheinSpace.rowHeight + CheinSpace.side)
+        }
+    }
+
+    private var finder: some View {
         ZStack {
-            CheinColor.surface.ignoresSafeArea()
-            Image(systemName: "camera.viewfinder")
-                .font(L04Font(.largeTitle, weight: .bold))
-                .foregroundStyle(CheinColor.textTertiary)
+            LinearGradient(
+                colors: [CheinColor.warning.opacity(0.85), CheinColor.surface, CheinColor.ground],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
             if mode == "cam" {
                 VStack {
-                    Spacer()
                     Text(L04Copy.aim.text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
+                        .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l04Wrap(.center)
-                        .padding(CheinSpace.side)
-                        .background(CheinColor.surface, in: Capsule())
-                        .padding(.bottom, L04Metric.shutter)
-                    HStack {
-                        side("arrow.up.left.and.arrow.down.right", L04Copy.fullFinder) {
-                            session.say(L04Copy.finderOpened)
-                        }
-                        Spacer()
-                        shutter
-                        Spacer()
-                        side("arrow.triangle.2.circlepath.camera", L04Copy.flipped) {
-                            session.say(L04Copy.flipped)
-                        }
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.sectionTop)
+                        .padding(.top, CheinRadius.s)
+                    Spacer()
                 }
             } else {
+                CheinColor.ground.opacity(0.92)
                 VStack(spacing: CheinSpace.side) {
                     Text(L04Copy.needCamera.text(lang))
                         .font(.chein(.title3, weight: .bold))
@@ -90,26 +114,40 @@ struct CityStampPage: View {
                 .padding(CheinSpace.side)
             }
             if flash {
-                CheinColor.primaryFill.ignoresSafeArea()
+                paper.opacity(0.95)
+                    .allowsHitTesting(false)
             }
-            VStack {
-                HStack {
-                    Spacer()
-                    CheinGlassClose { session.pop() }
+        }
+        .clipShape(CheinRadius.continuous(CheinRadius.l))
+        .accessibilityElement(children: .contain)
+    }
+
+    private var cameraControls: some View {
+        VStack {
+            Spacer()
+            HStack {
+                pad("iphone", L04Copy.c("全屏", "Full screen")) {
+                    session.say(L04Copy.fullFinder)
                 }
-                .padding(CheinSpace.side)
                 Spacer()
+                shutter
+                Spacer()
+                pad("arrow.triangle.2.circlepath.camera", L04Copy.c("翻转", "Flip")) {
+                    session.say(L04Copy.flipped)
+                }
             }
+            .padding(.horizontal, CheinSpace.sectionTop + CheinSpace.side)
+            .padding(.bottom, CheinSpace.sectionTop)
         }
     }
 
-    private func side(_ symbol: String, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
+    private func pad(_ symbol: String, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
         L04Hit(haptic: .light, action: action) {
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Circle())
+                .background(CheinColor.ground.opacity(0.55), in: Circle())
         }
         .accessibilityLabel(Text(label.text(lang)))
     }
@@ -117,41 +155,53 @@ struct CityStampPage: View {
     private var shutter: some View {
         L04Hit(haptic: .medium) { shoot() } label: {
             Circle()
-                .fill(CheinColor.primaryFill)
+                .stroke(paper, lineWidth: CheinRadius.xs / 2)
+                .background(Circle().fill(paper.opacity(0.25)))
                 .frame(width: L04Metric.shutter, height: L04Metric.shutter)
-                .overlay(Circle().stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs))
+                .overlay {
+                    Circle()
+                        .fill(paper)
+                        .padding(CheinRadius.xs)
+                }
         }
-        .accessibilityLabel(Text(L04Copy.cityStamp.text(lang)))
+        .accessibilityLabel(Text(L04Copy.c("拍照", "Take photo").text(lang)))
+    }
+
+    private var glassClose: some View {
+        L04Hit(haptic: .light) { session.pop() } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .accessibilityLabel(Text(L04Copy.close.text(lang)))
     }
 
     private var composer: some View {
-        VStack(spacing: CheinSpace.side) {
+        VStack(spacing: 0) {
             stampNav
             noteCard
-                .offset(drag)
-                .rotationEffect(.degrees(Double(drag.width / CheinSpace.sectionTop)))
+                .offset(mode == "sending" ? CGSize(width: 0, height: L04Metric.photoWidth) : drag)
+                .rotationEffect(.degrees(mode == "sending" ? 0 : Double(drag.width / CheinSpace.sectionTop)))
+                .scaleEffect(mode == "sending" ? 0.3 : (drag == .zero ? 1 : 0.88))
+                .opacity(mode == "sending" ? 0 : 1)
+                .animation(.easeIn(duration: 0.4), value: mode)
                 .animation(CheinMotion.press, value: drag)
+            Spacer(minLength: CheinSpace.side)
             mailbox
             Text(hint.text(lang))
-                .font(.chein(.subhead))
+                .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap(.center)
                 .padding(.horizontal, CheinSpace.side)
-            Spacer(minLength: 0)
-            Group {
-                if mode == "sending" {
-                    ProgressView()
-                        .tint(CheinColor.primaryText)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                        .accessibilityLabel(Text(L04Copy.swapping.text(lang)))
-                } else {
-                    CheinButton(L04Copy.intoBox.text(lang)) { dropIn() }
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, CheinSpace.side)
+            dropButton
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.sectionTop)
         }
+        .background(backdrop)
     }
 
     private var hint: CheinCopy {
@@ -160,10 +210,37 @@ struct CityStampPage: View {
         return L04Copy.dragHint
     }
 
+    private var dropButton: some View {
+        Group {
+            if mode == "sending" {
+                HStack(spacing: CheinSpace.side) {
+                    ProgressView()
+                        .tint(ink)
+                    Text(L04Copy.swapping.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(ink)
+                        .l04Wrap(.center)
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(paper, in: Capsule())
+                .accessibilityLabel(Text(L04Copy.swapping.text(lang)))
+            } else {
+                CheinButton(L04Copy.intoBox.text(lang)) { dropIn() }
+            }
+        }
+    }
+
     private var stampNav: some View {
         HStack(spacing: CheinSpace.side) {
-            CheinBackButton { session.pop() }
-            VStack(spacing: CheinRadius.xs) {
+            L04Hit(haptic: .selection) { session.pop() } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+            .accessibilityLabel(Text(L04Copy.back.text(lang)))
+            VStack(spacing: CheinRadius.xs / 2) {
                 Text(L04Copy.cityStamp.text(lang))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -177,50 +254,55 @@ struct CityStampPage: View {
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
     }
 
     private var noteCard: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             HStack(alignment: .top, spacing: CheinSpace.side) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     Text(L04Copy.leaveLine.text(lang))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .font(.chein(.footnote, weight: .bold))
+                        .foregroundStyle(ink)
                         .l04Wrap()
                     Text("\(min(note.count, limit))/\(limit)")
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(mute)
                 }
-                Spacer(minLength: CheinSpace.side)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 L04Hit(haptic: .light) { mode = "cam" } label: {
-                    Image(systemName: "camera.fill")
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
+                    placePhoto
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                        .clipShape(CheinRadius.continuous(CheinRadius.xs / 2))
                 }
                 .accessibilityLabel(Text(L04Copy.retake.text(lang)))
             }
-            Text(L04Copy.sampleHint.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l04Wrap()
-            CheinField(L04Copy.leaveLine.text(lang), text: $note)
-                .onChange(of: note) { _, new in
-                    if new.count > limit { note = String(new.prefix(limit)) }
+            TextField(L04Copy.sampleHint.text(lang), text: $note, axis: .vertical)
+                .lineLimit(2...4)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(ink)
+                .tint(ink)
+                .onChange(of: note) { _, next in
+                    if next.count > limit { note = String(next.prefix(limit)) }
                 }
-            HStack {
+            DashLine(color: mute)
+            HStack(alignment: .top) {
                 Text(L04Copy.stampPlace.text(lang))
-                Spacer()
+                    .l04Wrap()
+                Spacer(minLength: CheinSpace.side)
                 Text(L04Copy.stampWhen.text(lang))
             }
             .font(.chein(.caption))
-            .foregroundStyle(CheinColor.textTertiary)
+            .foregroundStyle(mute)
         }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
-        .gesture(dragNote)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinRadius.s)
+        .background(paper, in: CheinRadius.continuous(CheinRadius.xs))
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
+        .padding(.top, CheinRadius.s)
+        .simultaneousGesture(dragNote)
+        .accessibilityElement(children: .contain)
     }
 
     private var dragNote: some Gesture {
@@ -242,150 +324,225 @@ struct CityStampPage: View {
     }
 
     private var mailbox: some View {
-        VStack(spacing: CheinRadius.xs) {
-            Image(systemName: "tray.full.fill")
-                .font(L04Font(.largeTitle, weight: .bold))
-                .foregroundStyle(armed ? CheinColor.primaryText : CheinColor.textPrimary)
-                .frame(width: L04Metric.tile, height: L04Metric.tile)
-                .background(armed ? CheinColor.warning : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        ZStack {
+            RoundedRectangle(cornerRadius: CheinRadius.xs / 2, style: .continuous)
+                .fill(CheinColor.surface)
+                .frame(width: CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
+                .offset(y: CheinSpace.sectionTop)
+            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                .fill(paper)
+                .frame(width: L04Metric.seal - CheinSpace.side, height: CheinSpace.rowHeight + CheinRadius.s)
+            Capsule()
+                .fill(ink)
+                .frame(width: CheinSpace.rowHeight, height: CheinRadius.xs)
+                .offset(y: -CheinRadius.xs)
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(armed ? CheinColor.destructive : CheinColor.warning)
+                .frame(width: CheinRadius.xs, height: CheinSpace.sectionTop)
+                .offset(x: CheinSpace.rowHeight - CheinSpace.side, y: -CheinSpace.sectionTop)
         }
-        .frame(maxWidth: .infinity)
-        .accessibilityLabel(Text(L04Copy.intoBox.text(lang)))
+        .frame(height: L04Metric.tile)
+        .scaleEffect(armed ? 1.04 : 1)
+        .offset(y: armed ? -CheinRadius.xs : 0)
+        .animation(CheinMotion.glass, value: armed)
+        .accessibilityLabel(Text(L04Copy.c("信箱", "Mailbox").text(lang)))
     }
 
     private var emptyPrint: some View {
         VStack(spacing: CheinSpace.sectionTop) {
             stampNav
             printer
-            Text(L04Copy.noTicket.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l04Wrap(.center)
-            Text(L04Copy.waitingSwap.text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l04Wrap(.center)
-                .padding(.horizontal, CheinSpace.side)
+            VStack(spacing: CheinSpace.side) {
+                Text(L04Copy.noTicket.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l04Wrap(.center)
+                Text(L04Copy.waitingSwap.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l04Wrap(.center)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.sectionTop)
             Spacer()
             CheinButton(L04Copy.takeAndGo.text(lang)) { session.pop() }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.sectionTop)
         }
+        .background(backdrop)
     }
 
     private var ticket: some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
                 stampNav
-                printer
-                paper
+                VStack(spacing: -CheinSpace.side - CheinRadius.xs) {
+                    printer
+                    paperTicket
+                        .offset(y: paperOut ? 0 : -L04Metric.photoHeight)
+                }
                 Text((revealed ? L04Copy.takeHint : L04Copy.scratchLine).text(lang))
-                    .font(.chein(.footnote))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap(.center)
                     .padding(.horizontal, CheinSpace.side)
-                L04BusyButton(title: L04Copy.savePhotos, kind: .secondary, busyTitle: L04Copy.savedPhotos) {
-                    session.say(L04Copy.savedPhotos)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                CheinButton(L04Copy.takeAndGo.text(lang), enabled: revealed, haptic: .heavy) {
-                    session.seal()
+                saveLink
+                CheinButton(L04Copy.takeAndGo.text(lang), enabled: revealed) {
                     session.say(L04Copy.stampSaved)
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(420))
-                        session.pop()
-                    }
+                    session.pop()
                 }
+                .opacity(revealed ? 1 : 0.4)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.sectionTop)
+            }
+        }
+        .background(backdrop)
+        .onAppear {
+            guard paperOut == false else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(150))
+                withAnimation(.easeOut(duration: 1.6)) { paperOut = true }
             }
         }
     }
 
     private var printer: some View {
-        CheinRadius.continuous(CheinRadius.m)
-            .fill(CheinColor.surface)
-            .frame(height: CheinSpace.rowHeight)
-            .padding(.horizontal, L04Metric.tile)
+        ZStack(alignment: .bottom) {
+            LinearGradient(
+                colors: [paper, CheinColor.textTertiary],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            Capsule()
+                .fill(ink)
+                .frame(height: CheinRadius.xs)
+                .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
+                .padding(.bottom, CheinSpace.side)
+        }
+        .frame(height: CheinSpace.fieldHeight)
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
+        .accessibilityHidden(true)
     }
 
-    private var paper: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(alignment: .top) {
-                labeled(L04Copy.departed, L04Copy.stampPlace.text(lang))
-                Spacer()
-                labeled(L04Copy.slipNo, L04Copy.slipNumber.text(lang))
-            }
-            Divider().overlay(CheinColor.primaryText)
-            HStack {
-                labeled(L04Copy.signedBy, L04Copy.someone.text(lang))
-                Spacer()
-                labeled(L04Copy.leftOn, L04Copy.leftWhen.text(lang))
-            }
-            CheinRadius.continuous(CheinRadius.s)
-                .fill(CheinColor.surface)
-                .frame(height: L04Metric.cardMap)
-                .overlay {
-                    Image(systemName: "photo")
-                        .font(L04Font(.largeTitle))
-                        .foregroundStyle(CheinColor.textPrimary)
+    private var paperTicket: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                labeled(L04Copy.departed, L04Copy.stampPlace.text(lang), big: false)
+                Spacer(minLength: CheinSpace.side)
+                VStack(alignment: .trailing, spacing: CheinRadius.xs / 2) {
+                    Text(L04Copy.slipNo.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(mute)
+                    Text(L04Copy.slipNumber.text(lang))
+                        .font(.system(.title3, design: .monospaced).weight(.heavy))
+                        .foregroundStyle(ink)
+                        .l04Wrap(.trailing)
                 }
+            }
+            DashLine(color: mute)
+            HStack(alignment: .top, spacing: CheinSpace.sectionTop) {
+                labeled(L04Copy.signedBy, L04Copy.someone.text(lang), big: false)
+                labeled(L04Copy.leftOn, L04Copy.leftWhen.text(lang), big: false)
+            }
+            DashLine(color: mute)
+            placePhoto
+                .frame(maxWidth: .infinity)
+                .frame(height: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.titleToContent)
+                .clipShape(Rectangle())
+            DashLine(color: mute)
             Text(L04Copy.lineForYou.text(lang))
                 .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryText)
-            ZStack {
-                Text(L04Copy.poem.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .l04Wrap()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if revealed == false {
-                    Text(L04Copy.scratchHere.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-                        .background(CheinColor.surface)
-                        .gesture(scratchGesture)
-                }
-            }
-            .accessibilityAction(named: Text(L04Copy.scratchHere.text(lang))) { revealed = true }
+                .foregroundStyle(mute)
+            ScratchCard(
+                revealed: $revealed,
+                prompt: L04Copy.scratchHere.text(lang),
+                label: L04Copy.scratchLine.text(lang),
+                poem: L04Copy.poem.text(lang),
+                ink: ink
+            )
+            DashLine(color: mute)
             barcode
+            perforation
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
+        .background(paper)
+        .padding(.horizontal, CheinSpace.sectionTop + CheinSpace.side)
     }
 
-    private func labeled(_ title: CheinCopy, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+    private func labeled(_ title: CheinCopy, _ value: String, big: Bool) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
             Text(title.text(lang))
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.primaryText)
+                .foregroundStyle(mute)
             Text(value)
-                .font(.chein(.subhead, weight: .bold))
-                .foregroundStyle(CheinColor.primaryText)
+                .font(big ? .chein(.title3, weight: .heavy) : .chein(.subhead, weight: .bold))
+                .foregroundStyle(ink)
                 .l04Wrap()
         }
     }
 
-    private var scratchGesture: some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { value in
-                let travel = (value.translation.width * value.translation.width + value.translation.height * value.translation.height).squareRoot()
-                scratch = min(1, travel / L04Metric.photoWidth)
-                if scratch > 0.6 { revealed = true }
-            }
+    private var placePhoto: some View {
+        LinearGradient(
+            colors: [CheinColor.warning.opacity(0.9), Color(red: 0.35, green: 0.27, blue: 0.2), CheinColor.ground],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        .accessibilityHidden(true)
     }
 
     private var barcode: some View {
-        HStack(alignment: .bottom, spacing: CheinRadius.xs) {
-            ForEach(0..<12, id: \.self) { index in
-                CheinColor.primaryText
-                    .frame(width: index.isMultiple(of: 3) ? CheinRadius.xs : CheinRadius.xs / 2, height: CheinSpace.titleToContent)
+        Canvas { context, size in
+            var x: CGFloat = 0
+            let spans = (0..<46).map { index -> (CGFloat, CGFloat) in
+                (CGFloat(1 + (index * 7) % 3), CGFloat(1 + (index * 5) % 3))
+            }
+            let units = spans.reduce(CGFloat(0)) { $0 + $1.0 + $1.1 }
+            let unit = size.width / units
+            for span in spans {
+                let width = span.0 * unit
+                let gap = span.1 * unit
+                context.fill(
+                    Path(CGRect(x: x, y: 0, width: max(unit, width), height: size.height)),
+                    with: .color(ink)
+                )
+                x += width + gap
+            }
+        }
+        .frame(height: CheinSpace.titleToContent + CheinRadius.xs)
+        .accessibilityHidden(true)
+    }
+
+    private var perforation: some View {
+        HStack(spacing: CheinRadius.xs / 2) {
+            ForEach(0..<18, id: \.self) { _ in
+                Circle()
+                    .fill(CheinColor.ground)
+                    .frame(width: CheinRadius.s, height: CheinRadius.s)
             }
         }
         .frame(maxWidth: .infinity)
+        .padding(.top, CheinRadius.xs)
         .accessibilityHidden(true)
+    }
+
+    private var saveLink: some View {
+        L04Hit(haptic: .light) { savePhoto() } label: {
+            Group {
+                if saving {
+                    ProgressView()
+                        .tint(CheinColor.textPrimary)
+                } else {
+                    Text(L04Copy.savePhotos.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .l04Wrap(.center)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+        }
+        .disabled(saving)
+        .accessibilityLabel(Text((saving ? L04Copy.savedPhotos : L04Copy.savePhotos).text(lang)))
     }
 
     private var settingsDialog: some View {
@@ -403,7 +560,6 @@ struct CityStampPage: View {
 
     private func shoot() {
         flash = true
-        withAnimation(CheinMotion.press) { flash = true }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(450))
             flash = false
@@ -415,5 +571,117 @@ struct CityStampPage: View {
         drag = .zero
         armed = false
         mode = "sending"
+    }
+
+    private func savePhoto() {
+        guard saving == false else { return }
+        saving = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(900))
+            session.succeed()
+            saving = false
+            session.say(L04Copy.savedPhotos)
+        }
+    }
+}
+
+private struct DashLine: View {
+    var color: Color
+
+    var body: some View {
+        Canvas { context, size in
+            var path = Path()
+            path.move(to: .zero)
+            path.addLine(to: CGPoint(x: size.width, y: 0))
+            context.stroke(
+                path,
+                with: .color(color),
+                style: StrokeStyle(lineWidth: 1, dash: [4, 3])
+            )
+        }
+        .frame(height: 1)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct ScratchCard: View {
+    @Binding var revealed: Bool
+    let prompt: String
+    let label: String
+    let poem: String
+    let ink: Color
+    private let columns = 16
+    private let rows = 6
+    @State private var cleared: Set<Int> = []
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Text(poem)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(ink)
+                .l04Wrap()
+                .padding(CheinRadius.s)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
+            if revealed == false {
+                cover
+            }
+        }
+        .background(ink.opacity(0.06), in: CheinRadius.continuous(CheinRadius.xs))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(revealed ? poem : label))
+        .accessibilityAction(named: Text(prompt)) { revealed = true }
+    }
+
+    private var cover: some View {
+        GeometryReader { geo in
+            Canvas { context, size in
+                let cellW = size.width / CGFloat(columns)
+                let cellH = size.height / CGFloat(rows)
+                for index in 0..<(columns * rows) where cleared.contains(index) == false {
+                    let rect = CGRect(
+                        x: CGFloat(index % columns) * cellW,
+                        y: CGFloat(index / columns) * cellH,
+                        width: cellW + 1,
+                        height: cellH + 1
+                    )
+                    context.fill(Path(rect), with: .color(Color(white: 0.73)))
+                }
+            }
+            .overlay {
+                if cleared.isEmpty {
+                    Text(prompt)
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(ink.opacity(0.55))
+                        .l04Wrap(.center)
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(scratch(in: geo.size))
+            .onTapGesture(count: 2) { revealed = true }
+        }
+        .frame(minHeight: CheinSpace.fieldHeight)
+        .clipShape(CheinRadius.continuous(CheinRadius.xs))
+    }
+
+    private func scratch(in size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                let cellW = size.width / CGFloat(columns)
+                let cellH = size.height / CGFloat(rows)
+                let column = min(columns - 1, max(0, Int(value.location.x / cellW)))
+                let row = min(rows - 1, max(0, Int(value.location.y / cellH)))
+                for dy in -1...1 {
+                    for dx in -1...1 {
+                        let nextColumn = column + dx
+                        let nextRow = row + dy
+                        guard nextColumn >= 0, nextColumn < columns, nextRow >= 0, nextRow < rows else { continue }
+                        cleared.insert(nextRow * columns + nextColumn)
+                    }
+                }
+            }
+            .onEnded { _ in
+                let total = columns * rows
+                if cleared.count * 10 > total * 6 { revealed = true }
+            }
     }
 }

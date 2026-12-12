@@ -11,21 +11,20 @@ struct CustomerDetailScreen: View {
         let tone: Color
     }
 
-    private enum ActiveSheet: String, Identifiable {
-        case phone
-        var id: String { rawValue }
-    }
-
     @State private var mode: String
     @State private var editing: Bool
     @State private var tags: [CheinCopy]
-    @State private var remark: String
+    @State private var remark: CheinCopy
     @State private var draftTags: [CheinCopy]
     @State private var draftRemark: String
     @State private var tagDraft = ""
     @State private var saveError = false
     @State private var saving = false
-    @State private var sheet: ActiveSheet?
+    @State private var reloading = false
+    @State private var reloaded = 0
+    @State private var seeded = false
+    @State private var showPhone = false
+    @State private var cancelTaps = 0
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -43,24 +42,37 @@ struct CustomerDetailScreen: View {
         let startEditing = state == "editing" || state == "save-failed"
         _editing = State(initialValue: startEditing)
         _tags = State(initialValue: person.tags)
-        _remark = State(initialValue: person.remark.zh)
+        _remark = State(initialValue: person.remark)
         _draftTags = State(initialValue: person.tags)
         _draftRemark = State(initialValue: person.remark.zh)
         _saveError = State(initialValue: state == "save-failed")
     }
 
+    private var isStatus: Bool {
+        switch mode {
+        case "loading", "no-permission", "refused", "error":
+            return true
+        default:
+            return false
+        }
+    }
+
     var body: some View {
-        OfficePage(title: person.name, navTitle: CheinCopy(zh: "客户", en: "Customer")) {
+        OfficePage(
+            title: person.name,
+            navTitle: CheinCopy(zh: "客户", en: "Customers"),
+            showsLargeTitle: !isStatus,
+            titleAccessory: isStatus ? nil : AnyView(OfficeMark(name: person.name.text(lang), diameter: CheinSpace.fieldHeight))
+        ) {
             switch mode {
             case "loading":
-                OfficeLoading(label: CheinCopy(zh: "正在加载客户详情", en: "Loading customer details"))
+                OfficeLoading(label: CheinCopy(zh: "正在加载客户详情", en: "Loading customer details"), kind: .profile)
             case "no-permission":
                 OfficeStatus(
                     symbol: "lock",
                     title: CheinCopy(zh: "当前身份不能查看客户", en: "Your current role can't view customers"),
-                    detail: CheinCopy(zh: "请联系主理人调整角色权限，或返回客户列表", en: "Contact the club manager to adjust role permissions, or go back to the customer list"),
+                    detail: CheinCopy(zh: "请联系主理人调整角色权限，或返回客户列表", en: "Contact the club host to adjust role permissions, or go back to the customer list"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back"),
-                    primary: false,
                     action: { office.back() }
                 )
             case "refused":
@@ -77,61 +89,82 @@ struct CustomerDetailScreen: View {
                     title: CheinCopy(zh: "客户详情加载失败", en: "Couldn't load customer details"),
                     detail: CheinCopy(zh: "网络异常，稍后再试一次", en: "Network error. Try again in a bit"),
                     actionTitle: CheinCopy(zh: "重试加载", en: "Retry loading"),
-                    action: { mode = "normal" }
+                    busy: reloading,
+                    action: { reloading = true }
                 )
             default:
                 bodyContent
             }
         }
-        .sheet(item: $sheet) { _ in
-            OfficeSheet(title: CheinCopy(zh: "联系 \(person.name.zh)", en: "Contact \(person.name.en)"), onClose: { sheet = nil }) {
-                CheinButton(CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)").text(lang)) {
-                    sheet = nil
-                    office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
-                }
-                CheinButton(CheinCopy(zh: "复制号码", en: "Copy number").text(lang), kind: .secondary) {
-                    OfficePasteboard.copy(person.phone.zh)
-                    sheet = nil
-                    office.report(CheinCopy(zh: "号码已复制", en: "Number copied"), .success)
-                }
+        .overlay {
+            if showPhone {
+                OfficeActionCard(
+                    title: CheinCopy(zh: "联系 \(person.name.zh)", en: "Contact \(person.name.en)"),
+                    actions: [
+                        (CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)"), {
+                            showPhone = false
+                            office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
+                        }),
+                        (CheinCopy(zh: "复制号码", en: "Copy number"), {
+                            OfficePasteboard.copy(person.phone.zh)
+                            showPhone = false
+                            office.report(CheinCopy(zh: "号码已复制", en: "Number copied"), .success)
+                        })
+                    ],
+                    onCancel: { showPhone = false }
+                )
             }
-            .officeFullSheet()
+        }
+        .animation(CheinMotion.sheet, value: showPhone)
+        .onAppear(perform: seedDraft)
+        .onChange(of: lang) { previous, _ in
+            if draftRemark == remark.text(previous) {
+                draftRemark = remark.text(lang)
+            }
+        }
+        .onChange(of: tagDraft) { _, value in
+            if value.count > 12 { tagDraft = String(value.prefix(12)) }
+        }
+        .onChange(of: draftRemark) { _, value in
+            if value.count > 200 { draftRemark = String(value.prefix(200)) }
         }
         .task(id: saving) {
             guard saving else { return }
             try? await Task.sleep(nanoseconds: OfficeWait.save)
             guard !Task.isCancelled, saving else { return }
+            let trimmed = draftRemark.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed != remark.text(lang) {
+                remark = CheinCopy(zh: trimmed, en: trimmed)
+            }
             tags = draftTags
-            remark = draftRemark.trimmingCharacters(in: .whitespacesAndNewlines)
             editing = false
             saveError = false
             saving = false
             mode = "normal"
             office.report(CheinCopy(zh: "已保存", en: "Saved"), .success)
         }
+        .task(id: reloading) {
+            guard reloading else { return }
+            try? await Task.sleep(nanoseconds: OfficeWait.save)
+            guard !Task.isCancelled, reloading else { return }
+            reloading = false
+            reloaded += 1
+            mode = "normal"
+        }
+        .cheinHaptic(.success, trigger: reloaded)
     }
 
     private var bodyContent: some View {
         let locked = mode == "no-amount"
         let shownRecords = mode == "no-records" ? [] : records
+        let stats: [(String, CheinCopy)] = [
+            ("\(person.verified)", CheinCopy(zh: "到店次数", en: "Store visits")),
+            ("\(person.pending)", CheinCopy(zh: "待核销", en: "Awaiting redemption")),
+            ("1", CheinCopy(zh: "已退款", en: "Refunded"))
+        ]
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
-                OfficeText(copy: person.name, style: .largeTitle, weight: .bold)
-                Spacer(minLength: CheinSpace.side)
-                OfficeMark(name: person.name.text(lang), diameter: CheinSpace.fieldHeight)
-            }
-            .padding(.horizontal, CheinSpace.side)
-
-            OfficeText(
-                copy: CheinCopy(
-                    zh: "最近互动 \(person.day.replacingOccurrences(of: "-", with: "月"))日" + (remark.isEmpty ? "" : " · \(remark)"),
-                    en: "Recent interactions \(person.day)" + (remark.isEmpty ? "" : " · \(remark)")
-                ),
-                style: .footnote,
-                color: CheinColor.textTertiary
-            )
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            OfficeText(copy: recentLine, style: .footnote, color: CheinColor.textTertiary)
+                .padding(.horizontal, CheinSpace.side)
 
             VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
                 OfficeText(copy: CheinCopy(zh: "累计实付", en: "Total paid"), style: .caption, color: CheinColor.textTertiary)
@@ -141,19 +174,19 @@ struct CustomerDetailScreen: View {
                     Text("¥1,280.00")
                         .font(.chein(.title1, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.titleToContent)
 
-            HStack(spacing: CheinSpace.side) {
+            HStack(alignment: .center, spacing: CheinSpace.side) {
                 OfficeText(copy: person.phone, style: .subhead, color: CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if person.showsCall {
-                    OfficeIconButton(
-                        systemName: "phone.fill",
+                    OfficeCallButton(
                         label: CheinCopy(zh: "拨打 \(person.name.zh) 的电话", en: "Call \(person.name.en)"),
-                        tint: CheinColor.success,
-                        action: { sheet = .phone }
+                        action: { showPhone = true }
                     )
                 }
             }
@@ -161,10 +194,22 @@ struct CustomerDetailScreen: View {
             .padding(.top, CheinSpace.side)
 
             OfficeSection(CheinCopy(zh: "客户概览", en: "Customer overview"))
-            HStack(spacing: CheinSpace.side) {
-                OfficeStat(value: "\(person.verified)", label: CheinCopy(zh: "到店次数", en: "Store visits").text(lang))
-                OfficeStat(value: "\(person.pending)", label: CheinCopy(zh: "待核销", en: "Awaiting redemption").text(lang))
-                OfficeStat(value: "1", label: CheinCopy(zh: "已退款", en: "Refunded").text(lang))
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                ForEach(Array(stats.enumerated()), id: \.offset) { _, item in
+                    VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
+                        Text(item.0)
+                            .font(.chein(.title1, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(item.1.text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                    .padding(CheinSpace.side)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+                }
             }
             .padding(.horizontal, CheinSpace.side)
 
@@ -179,7 +224,7 @@ struct CustomerDetailScreen: View {
                 VStack(spacing: CheinSpace.side) {
                     ForEach(shownRecords) { record in
                         Button {
-                            office.open(CheinLink.to("topic-detail"))
+                            office.open(CheinLink.to("topic-detail") + "?id=t1")
                         } label: {
                             HStack(alignment: .center, spacing: CheinSpace.side) {
                                 VStack(spacing: CheinSpace.xsSpace) {
@@ -188,17 +233,18 @@ struct CustomerDetailScreen: View {
                                         .foregroundStyle(CheinColor.textPrimary)
                                     OfficeText(copy: record.month, style: .caption, color: CheinColor.textTertiary, alignment: .center)
                                 }
-                                .frame(minWidth: CheinSpace.hit)
+                                .frame(minWidth: CheinHit.minimum)
                                 VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
                                     OfficeText(copy: record.title, style: .subhead, weight: .medium)
-                                    HStack(spacing: CheinSpace.xsSpace) {
+                                    HStack(alignment: .firstTextBaseline, spacing: CheinSpace.xsSpace) {
                                         Text(record.status.text(lang))
                                             .font(.chein(.footnote))
                                             .foregroundStyle(record.tone)
+                                            .fixedSize(horizontal: false, vertical: true)
                                         OfficeText(copy: CheinCopy(zh: "· 查看活动", en: "· View event"), style: .footnote, color: CheinColor.textTertiary)
                                     }
                                 }
-                                Spacer(minLength: CheinSpace.side)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 Image(systemName: "chevron.right")
                                     .font(.chein(.footnote, weight: .semibold))
                                     .foregroundStyle(CheinColor.textTertiary)
@@ -216,16 +262,14 @@ struct CustomerDetailScreen: View {
             OfficeSection(editing ? CheinCopy(zh: "编辑标签与备注", en: "Edit tags and notes") : CheinCopy(zh: "标签与备注", en: "Tags and notes")) {
                 if editing {
                     Button {
-                        editing = false
-                        saveError = false
-                        draftTags = tags
-                        draftRemark = remark
+                        cancelEdit()
                     } label: {
                         OfficeText(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, weight: .medium)
                             .frame(minHeight: CheinHit.minimum)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(CheinCopy(zh: "取消编辑标签与备注", en: "Cancel editing tags and notes").text(lang)))
+                    .cheinHaptic(.light, trigger: cancelTaps)
                 }
             }
 
@@ -239,19 +283,15 @@ struct CustomerDetailScreen: View {
                         }
                         HStack(alignment: .center, spacing: CheinSpace.side) {
                             OfficeText(
-                                copy: remark.isEmpty
+                                copy: remark.zh.isEmpty
                                     ? CheinCopy(zh: "还没有备注", en: "No notes yet")
-                                    : CheinCopy(zh: "备注：\(remark)", en: "Note: \(remark)"),
+                                    : CheinCopy(zh: "备注：\(remark.zh)", en: "Note: \(remark.en)"),
                                 style: .subhead,
-                                color: remark.isEmpty ? CheinColor.textTertiary : CheinColor.textSecondary
+                                color: remark.zh.isEmpty ? CheinColor.textTertiary : CheinColor.textSecondary
                             )
                             Spacer(minLength: CheinSpace.side)
                             OfficeMiniButton(title: CheinCopy(zh: "编辑", en: "Edit").text(lang), prominent: false) {
-                                draftTags = tags
-                                draftRemark = remark
-                                saveError = false
-                                editing = true
-                                mode = "editing"
+                                beginEdit()
                             }
                             .accessibilityLabel(Text(CheinCopy(zh: "编辑标签与备注", en: "Edit tags and notes").text(lang)))
                         }
@@ -262,31 +302,53 @@ struct CustomerDetailScreen: View {
         }
     }
 
+    private var recentLine: CheinCopy {
+        let zhDay = person.day.replacingOccurrences(of: "-", with: "月") + "日"
+        let head = CheinCopy(zh: "最近互动 \(zhDay)", en: "Recent interactions \(englishDay(person.day))")
+        guard !remark.zh.isEmpty else { return head }
+        return CheinCopy(zh: head.zh + " · " + remark.zh, en: head.en + " · " + remark.en)
+    }
+
     private var editor: some View {
         OfficeCard {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 if !draftTags.isEmpty {
                     tagWrap(draftTags, removable: true)
                 }
-                HStack(spacing: CheinSpace.side) {
-                    TextField(CheinCopy(zh: "加个标签，例如：常客", en: "Add a tag, e.g. Regular").text(lang), text: $tagDraft)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(minHeight: CheinSpace.fieldHeight)
-                        .padding(.horizontal, CheinSpace.side)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-                        .accessibilityLabel(Text(CheinCopy(zh: "新标签", en: "New tag").text(lang)))
+                HStack(alignment: .center, spacing: CheinSpace.side) {
+                    ZStack(alignment: .leading) {
+                        if tagDraft.isEmpty {
+                            Text(CheinCopy(zh: "加个标签，例如：常客", en: "Add a tag, e.g. Regular").text(lang))
+                                .font(.chein(.body))
+                                .foregroundStyle(CheinColor.textTertiary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .allowsHitTesting(false)
+                        }
+                        TextField("", text: $tagDraft)
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .onSubmit(addTag)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
+                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                    .accessibilityLabel(Text(CheinCopy(zh: "新标签", en: "New tag").text(lang)))
                     OfficeMiniButton(title: CheinCopy(zh: "添加", en: "Add").text(lang)) { addTag() }
                 }
-                TextField(
-                    CheinCopy(zh: "备注：口味偏好、常带谁、下次要留意什么", en: "Note: taste preferences, who they usually bring, what to watch for next time").text(lang),
-                    text: $draftRemark,
-                    axis: .vertical
-                )
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(minHeight: CheinSpace.fieldHeight)
+                ZStack(alignment: .topLeading) {
+                    if draftRemark.isEmpty {
+                        Text(CheinCopy(zh: "备注：口味偏好、常带谁、下次要留意什么", en: "Note: taste preferences, who they usually bring, what to watch for next time").text(lang))
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .allowsHitTesting(false)
+                    }
+                    TextField("", text: $draftRemark, axis: .vertical)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                }
                 .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .topLeading)
                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                 .accessibilityLabel(Text(CheinCopy(zh: "备注", en: "Note").text(lang)))
                 OfficeText(
@@ -298,21 +360,29 @@ struct CustomerDetailScreen: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 if saveError {
                     OfficeInlineError(
-                        title: CheinCopy(zh: "标签与备注没保存成功", en: "Couldn't save tags and notes. Try again."),
+                        title: CheinCopy(zh: "标签与备注没保存成功", en: "Tags and notes weren't saved"),
                         detail: CheinCopy(zh: "标签与备注没保存成功，请重试", en: "Couldn't save tags and notes. Try again."),
                         actionTitle: CheinCopy(zh: "重试保存", en: "Retry saving"),
+                        busy: saving,
+                        inset: false,
                         action: save
                     )
                 }
-                CheinButton(saving ? CheinCopy(zh: "正在保存…", en: "Saving…").text(lang) : CheinCopy(zh: "保存", en: "Save").text(lang), enabled: !saving, action: save)
+                if saving {
+                    ProgressView()
+                        .tint(CheinColor.primaryText)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                } else {
+                    CheinButton(CheinCopy(zh: "保存", en: "Save").text(lang), action: save)
+                }
             }
             .padding(CheinSpace.side)
         }
     }
 
     private func tagWrap(_ items: [CheinCopy], removable: Bool) -> some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: CheinSpace.side) {
+        OfficeWrap(spacing: CheinSpace.side) {
             ForEach(Array(items.enumerated()), id: \.offset) { index, tag in
                 if removable {
                     Button {
@@ -321,6 +391,8 @@ struct CustomerDetailScreen: View {
                         Text(tag.text(lang) + " ×")
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Capsule())
@@ -331,13 +403,36 @@ struct CustomerDetailScreen: View {
                     Text(tag.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
+                        .padding(.vertical, CheinRadius.xs)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
             }
-            }
         }
+    }
+
+    private func seedDraft() {
+        guard !seeded else { return }
+        draftRemark = remark.text(lang)
+        seeded = true
+    }
+
+    private func beginEdit() {
+        draftTags = tags
+        draftRemark = remark.text(lang)
+        saveError = false
+        editing = true
+        mode = "editing"
+    }
+
+    private func cancelEdit() {
+        cancelTaps += 1
+        editing = false
+        saveError = false
+        draftTags = tags
+        draftRemark = remark.text(lang)
+        mode = "normal"
     }
 
     private func addTag() {
@@ -354,7 +449,7 @@ struct CustomerDetailScreen: View {
             office.report(CheinCopy(zh: "标签最多 8 个", en: "Up to 8 tags"), .warning)
             return
         }
-        if !draftTags.contains(where: { $0.zh == value }) {
+        if !draftTags.contains(where: { $0.zh == value || $0.en == value }) {
             draftTags.append(CheinCopy(zh: value, en: value))
         }
         tagDraft = ""
@@ -366,6 +461,15 @@ struct CustomerDetailScreen: View {
             return
         }
         saving = true
+    }
+
+    private func englishDay(_ day: String) -> String {
+        let parts = day.split(separator: "-")
+        guard parts.count == 2, let month = Int(parts[0]), let date = Int(parts[1]), (1...12).contains(month) else {
+            return day
+        }
+        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return "\(names[month - 1]) \(date)"
     }
 }
 

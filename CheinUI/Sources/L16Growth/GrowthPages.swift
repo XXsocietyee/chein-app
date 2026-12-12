@@ -18,6 +18,7 @@ struct GrowthCenterPage: View {
     let state: String
     @State private var phase: String
     @State private var sheet: GrowthSheet?
+    @State private var burst = 0
 
     private let stats: [(String, CheinCopy, String, String)] = [
         ("探索值", CheinCopy(zh: "探索值", en: "Exploration points"), "1,280", ""),
@@ -40,9 +41,9 @@ struct GrowthCenterPage: View {
         L16Page(title: title) {
             switch phase {
             case "signed-out":
-                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看成长记录", en: "Log in to view your growth record"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) { bus.push("login", lang: lang) }
+                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看成长记录", en: "Sign in to view your growth record"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push("login", lang: lang) }
             case "no-permission":
-                L16Status(symbol: "lock", title: CheinCopy(zh: "当前身份不能查看成长记录", en: "Your current role can't view growth records"), actionTitle: CheinCopy(zh: "刷新", en: "Refresh")) { phase = "normal" }
+                L16Status(symbol: "lock", title: CheinCopy(zh: "当前身份不能查看成长记录", en: "Your current role can't view growth records"), actionTitle: CheinCopy(zh: "刷新", en: "Refresh")) { reload() }
             default:
                 if showsLevel { levelCard }
                 summary
@@ -53,9 +54,17 @@ struct GrowthCenterPage: View {
                 L16Section(title: CheinCopy(zh: "我的徽章", en: "My badges").text(lang), trailing: empty ? "0" : "\(featured.count)")
                 badgesBlock
                 if phase == "celebrate" {
-                    L16Banner(text: CheinCopy(zh: "新徽章「夜行者」已点亮！", en: "New badge “Night walker” lit up!").text(lang), systemName: "sparkles", tone: CheinColor.success)
+                    L16Banner(text: CheinCopy(zh: "新徽章「夜行者」已点亮！", en: "New badge \"Night Walker\" lit up!").text(lang), systemName: "sparkles", tone: CheinColor.accent)
                         .transition(.scale)
                 }
+            }
+        }
+        .overlay { L16Confetti(token: burst) }
+        .onAppear {
+            guard phase == "celebrate" else { return }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                burst += 1
             }
         }
         .animation(CheinMotion.pop, value: phase)
@@ -78,14 +87,14 @@ struct GrowthCenterPage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CheinSpace.side)
-                Text(CheinCopy(zh: "再 220 经验升级", en: "220 XP to the next level").text(lang))
+                Text(CheinCopy(zh: "再 220 经验升级", en: "220 XP to next level").text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.trailing)
             }
             L16Meter(fraction: 1280.0 / 1500.0, fill: CheinColor.accent)
-            Text("1,280 / 1,500 EXP")
+            Text(lang == .en ? "1,280 / 1,500 XP" : "1,280 / 1,500 EXP")
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
             HStack(spacing: CheinRadius.xs) {
@@ -110,7 +119,7 @@ struct GrowthCenterPage: View {
                         : CheinCopy(zh: "未探索", en: "Not explored").text(lang)))
                 }
             }
-            Text(CheinCopy(zh: "连续探索 5 天 · 今天再走 1 站就能保持", en: "5-day streak · walk 1 more stop today to keep it").text(lang))
+            Text(CheinCopy(zh: "🔥 连续探索 5 天 · 今天再走 1 站就能保持", en: "🔥 5-day streak · walk 1 more stop today to keep it").text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -154,7 +163,7 @@ struct GrowthCenterPage: View {
                 L16LinkRow(
                     title: empty
                         ? CheinCopy(zh: "总积分榜", en: "Points leaderboard").text(lang)
-                        : CheinCopy(zh: "总积分榜 · 第 2 名", en: "Points leaderboard · 2nd").text(lang),
+                        : CheinCopy(zh: "总积分榜 · 第 2 名", en: "#2 on the points leaderboard").text(lang),
                     value: CheinCopy(zh: "查看榜单", en: "View leaderboard").text(lang)
                 ) { bus.push("leaderboard", lang: lang) }
             }
@@ -178,13 +187,15 @@ struct GrowthCenterPage: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: CheinSpace.side)
-                            Text(phase == "error" ? "—" : row.2)
-                                .font(.chein(.title3, weight: .bold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                            Text(unit(row.3))
-                                .font(.chein(.caption))
-                                .foregroundStyle(CheinColor.textTertiary)
-                                .frame(minWidth: CheinSpace.titleToContent, alignment: .leading)
+                            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                                Text(phase == "error" ? "—" : row.2)
+                                    .font(.chein(.title3, weight: .bold))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                Text(unit(row.3))
+                                    .font(.chein(.caption))
+                                    .foregroundStyle(CheinColor.textTertiary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
                         .padding(.horizontal, CheinSpace.side)
@@ -196,10 +207,17 @@ struct GrowthCenterPage: View {
         }
     }
 
+    private func reload() {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            phase = "normal"
+        }
+    }
+
     private func unit(_ raw: String) -> String {
         switch raw {
-        case "枚": return lang == .en ? "pcs" : "枚"
-        case "条": return lang == .en ? "items" : "条"
+        case "枚": return lang == .en ? " pcs" : "枚"
+        case "条": return lang == .en ? " items" : "条"
         default: return raw
         }
     }
@@ -214,7 +232,7 @@ struct GrowthCenterPage: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(maxWidth: .infinity)
-                CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang), kind: .secondary) { phase = "normal" }
+                CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang), kind: .secondary) { reload() }
             }
         } else if empty {
             L16Card {
@@ -313,18 +331,32 @@ struct LeaderboardPage: View {
     private var total: Bool { phase == "total" }
     private var rows: [L16BoardRow] { total ? L16Library.totalBoard : L16Library.weekBoard }
     private var me: (rank: Int, points: Int) { total ? L16Library.totalMe : L16Library.weekMe }
-    private var unit: String { growth ? "EXP" : CheinCopy(zh: "积分", en: "pts").text(lang) }
+    private var unit: String {
+        if growth { return lang == .en ? "XP" : "EXP" }
+        return CheinCopy(zh: "积分", en: "pts").text(lang)
+    }
+
+    private var showsBoard: Bool { phase == "normal" || phase == "total" }
 
     var body: some View {
-        L16Page(title: title) {
+        L16Page(title: title, footer: {
+            if showsBoard {
+                rankRow(place: me.rank, name: CheinCopy(zh: "我", en: "Me").text(lang), mark: "我", tone: .warning, score: growth ? L16Format.growthPoints(me.points) : me.points, mine: true) {
+                    bus.push("growth", lang: lang)
+                }
+                .padding(.bottom, CheinSpace.side)
+                .background(CheinColor.ground)
+            }
+        }) {
             controls
             switch phase {
             case "loading":
+                L16Skeleton(rows: 1)
                 L16Skeleton(rows: 6)
             case "empty":
-                L16Status(symbol: "trophy", title: CheinCopy(zh: "这张榜还没有人上榜", en: "No one is on this leaderboard yet"), detail: CheinCopy(zh: "完成一次打卡就能上榜", en: "Finish one check-in to get on the board"), actionTitle: CheinCopy(zh: "去探索", en: "Explore")) { bus.push("roam", lang: lang) }
+                L16Status(symbol: "trophy", title: CheinCopy(zh: "这张榜还没有人上榜", en: "No one is on this leaderboard yet"), detail: CheinCopy(zh: "完成一次打卡就能上榜", en: "Check in once to make the leaderboard"), actionTitle: CheinCopy(zh: "去探索", en: "Explore")) { bus.push("roam", lang: lang) }
             case "error":
-                L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "排行榜加载失败", en: "Couldn't load the leaderboard"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
+                L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "排行榜加载失败", en: "Couldn't load the leaderboard"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry")) { reloadBoard() }
             case "no-permission":
                 L16Status(symbol: "lock", title: CheinCopy(zh: "当前内容无法查看", en: "This content can't be viewed right now"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
             default:
@@ -333,18 +365,19 @@ struct LeaderboardPage: View {
         }
     }
 
+    private func reloadBoard() {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            phase = "normal"
+        }
+    }
+
     private var controls: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(spacing: CheinRadius.xs) {
-                CheinChip(CheinCopy(zh: "周榜", en: "Weekly").text(lang), isOn: !total) { phase = "normal" }
-                CheinChip(CheinCopy(zh: "总榜", en: "All-time").text(lang), isOn: total) { phase = "total" }
-                Spacer(minLength: 0)
-            }
-            HStack(spacing: CheinRadius.xs) {
-                CheinChip(CheinCopy(zh: "积分榜", en: "Points").text(lang), isOn: !growth) { growth = false }
-                CheinChip(CheinCopy(zh: "成长榜", en: "Growth").text(lang), isOn: growth) { growth = true }
-                Spacer(minLength: 0)
-            }
+        L16Wrap(spacing: CheinRadius.xs) {
+            CheinChip(CheinCopy(zh: "周榜", en: "Weekly").text(lang), isOn: !total) { phase = "normal" }
+            CheinChip(CheinCopy(zh: "总榜", en: "All-time").text(lang), isOn: total) { phase = "total" }
+            CheinChip(CheinCopy(zh: "积分榜", en: "Points").text(lang), isOn: !growth) { growth = false }
+            CheinChip(CheinCopy(zh: "成长榜", en: "Growth").text(lang), isOn: growth) { growth = true }
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -367,9 +400,6 @@ struct LeaderboardPage: View {
                     bus.push("user-profile", lang: lang)
                 }
             }
-            rankRow(place: me.rank, name: CheinCopy(zh: "我", en: "Me").text(lang), mark: "我", tone: .warning, score: growth ? L16Format.growthPoints(me.points) : me.points, mine: true) {
-                bus.push("growth", lang: lang)
-            }
         }
     }
 
@@ -389,6 +419,7 @@ struct LeaderboardPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: rank == 1 ? CheinSpace.rowHeight + CheinRadius.s : CheinSpace.fieldHeight, height: rank == 1 ? CheinSpace.rowHeight + CheinRadius.s : CheinSpace.fieldHeight)
                         .background(row.tone.color, in: Circle())
+                        .overlay(Circle().stroke(CheinColor.warning, lineWidth: CheinRadius.xs / 2))
                     Text("\(rank)")
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(CheinColor.primaryText)

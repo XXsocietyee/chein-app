@@ -13,13 +13,7 @@ enum L19GameFile {
         case "orienteering": relative = "proto/games/world/index.html"
         default: return nil
         }
-        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        for _ in 0..<8 {
-            let candidate = directory.appendingPathComponent(relative)
-            if FileManager.default.fileExists(atPath: candidate.path) { return candidate }
-            directory.deleteLastPathComponent()
-        }
-        return nil
+        return L19Media.locate(relative)
     }
 }
 
@@ -29,6 +23,7 @@ struct L19GameShell: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
+            CheinColor.settingsGround.ignoresSafeArea()
             #if canImport(WebKit)
             if let url = L19GameFile.url(for: model.pageID) {
                 L19WebBox(url: url)
@@ -39,12 +34,19 @@ struct L19GameShell: View {
             #else
             missing
             #endif
-            CheinBackButton { model.leaveGame() }
-                .background(.ultraThinMaterial, in: Circle())
-                .padding(CheinSpace.side)
+            gameBack
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .cheinGround(.content)
+        .cheinGround(.settings)
+    }
+
+    private var gameBack: some View {
+        CheinBackButton { model.leaveGame() }
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            .background(CheinColor.surface.opacity(0.55), in: Circle())
+            .padding(.leading, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+            .accessibilityLabel(Text(L19Copy.back.text(lang)))
     }
 
     private var missing: some View {
@@ -65,8 +67,10 @@ private struct L19WebBox: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration)
         web.isOpaque = false
-        web.backgroundColor = .clear
+        web.backgroundColor = .black
+        web.scrollView.backgroundColor = .black
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.allowsBackForwardNavigationGestures = false
         web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         return web
     }
@@ -80,6 +84,7 @@ private struct L19WebBox: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration)
         web.setValue(false, forKey: "drawsBackground")
+        web.allowsBackForwardNavigationGestures = false
         web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         return web
     }

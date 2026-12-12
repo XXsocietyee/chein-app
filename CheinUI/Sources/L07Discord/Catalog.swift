@@ -36,6 +36,31 @@ public struct L07DiscordRoot: View {
         _session = StateObject(wrappedValue: DiscordSession(pageID: pageID, state: state))
     }
 
+    private var systemSheet: Binding<DiscordSheet?> {
+        Binding(
+            get: {
+                switch session.sheet {
+                case .share, .invite, .setup:
+                    return session.sheet
+                default:
+                    return nil
+                }
+            },
+            set: { newValue in
+                if newValue == nil {
+                    switch session.sheet {
+                    case .share, .invite, .setup:
+                        session.sheet = nil
+                    default:
+                        break
+                    }
+                } else {
+                    session.sheet = newValue
+                }
+            }
+        )
+    }
+
     public var body: some View {
         NavigationStack(path: session.binding(\.path)) {
             DiscordRouter(pageID: pageID, state: state, showsBack: false)
@@ -46,9 +71,10 @@ public struct L07DiscordRoot: View {
         .environmentObject(session)
         .tint(CheinColor.accent)
         .preferredColorScheme(.dark)
-        .sheet(item: session.binding(\.sheet)) { kind in
+        .sheet(item: systemSheet) { kind in
             DiscordSheetHost(kind: kind)
         }
+        .overlay { DiscordDecisionOverlay() }
         .overlay { DiscordDialogCard() }
         .overlay(alignment: .bottom) {
             VStack(spacing: CheinRadius.s) {
@@ -61,6 +87,7 @@ public struct L07DiscordRoot: View {
         .animation(CheinMotion.sheet, value: session.toastToken)
         .animation(CheinMotion.sheet, value: session.undoToken)
         .animation(CheinMotion.sheet, value: session.dialog?.id)
+        .animation(CheinMotion.sheet, value: session.sheet?.id)
         .task(id: session.toastToken) {
             guard session.toast != nil else { return }
             try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
@@ -141,10 +168,8 @@ struct DiscordSheetHost: View {
         switch kind {
         case .share:
             DiscordShareSheet()
-        case .eventMenu:
-            DiscordEventMenuSheet()
-        case .repeats:
-            DiscordRepeatSheet()
+        case .eventMenu, .repeats:
+            EmptyView()
         case .invite:
             DiscordInviteSheet()
         case .setup:

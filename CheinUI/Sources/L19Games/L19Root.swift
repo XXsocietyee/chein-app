@@ -68,8 +68,32 @@ struct L19Stage: View {
     L19GamesRoot(pageID: "theme-editor", state: "normal")
 }
 
+#Preview("Monopoly") {
+    L19GamesRoot(pageID: "monopoly", state: "normal")
+}
+
+#Preview("City fog") {
+    L19GamesRoot(pageID: "city-fog", state: "normal")
+}
+
+#Preview("Orienteering") {
+    L19GamesRoot(pageID: "orienteering", state: "normal")
+}
+
 #Preview("Play") {
     L19GamesRoot(pageID: "play-session", state: "intro")
+}
+
+#Preview("Play story") {
+    L19GamesRoot(pageID: "play-session", state: "normal")
+}
+
+#Preview("Play free") {
+    L19GamesRoot(pageID: "play-session", state: "free")
+}
+
+#Preview("Play done") {
+    L19GamesRoot(pageID: "play-session", state: "success")
 }
 
 #Preview("Christmas") {

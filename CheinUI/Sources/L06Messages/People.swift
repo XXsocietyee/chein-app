@@ -31,7 +31,7 @@ enum L06People {
         case "c1": "夜"
         case "c2": "摄"
         case "c3": "圣"
-        case "c4": "印"
+        case "c4": "城"
         default: String(name(id).zh.prefix(1))
         }
     }
@@ -50,12 +50,13 @@ enum L06People {
 
     static func level(_ id: String) -> CheinCopy {
         switch id {
-        case "you": CheinCopy(zh: "Lv.4 城市摄影师", en: "Lv.4 City photographer")
-        case "lin": CheinCopy(zh: "Lv.3 城市漫游者", en: "Lv.3 City roamer")
-        case "bei", "mo": CheinCopy(zh: "Lv.2 城市探索者", en: "Lv.2 City explorer")
-        case "host": CheinCopy(zh: "Lv.6 俱乐部主理人", en: "Lv.6 Club host")
+        case "you": CheinCopy(zh: "Lv.4 城市摄影师", en: "Lv.4 City Photographer")
+        case "lin": CheinCopy(zh: "Lv.3 城市漫游者", en: "Lv.3 City Roamer")
+        case "bei": CheinCopy(zh: "Lv.2 城市探索者", en: "Lv.2 City Explorer")
+        case "mo": CheinCopy(zh: "Lv.1 城市探索者", en: "Lv.1 City Explorer")
+        case "host": CheinCopy(zh: "Lv.6 俱乐部主理人", en: "Lv.6 Club Host")
         case "hub": CheinCopy(zh: "官方账号", en: "Official account")
-        default: CheinCopy(zh: "Lv.1 城市探索者", en: "Lv.1 City explorer")
+        default: CheinCopy(zh: "Lv.1 城市探索者", en: "Lv.1 City Explorer")
         }
     }
 
@@ -69,7 +70,7 @@ enum L06People {
         case "lin": CheinCopy(zh: "今天沿着街区找到了一处新的城市细节。", en: "Found a new city detail along the neighborhood today.")
         case "host": CheinCopy(zh: "外滩夜行俱乐部主理人。", en: "Bund Night Walk Club manager.")
         case "hub": CheinCopy(zh: "城瘾官方。", en: "Chein Official.")
-        default: CheinCopy(zh: "这个人很懒，什么都没写", en: "This person hasn't written a bio yet.")
+        default: CheinCopy(zh: "这个人很懒，什么都没写", en: "This person is lazy and wrote nothing")
         }
     }
 
@@ -115,12 +116,12 @@ enum L06Lists {
     ]
 
     static let topics: [L06Named] = [
-        L06Named(id: "t1", title: CheinCopy(zh: "街头寻味猎人", en: "Street Flavor Hunter"), detail: CheinCopy(zh: "4.9 km · 7 个点", en: "4.9 km · 7 stops")),
-        L06Named(id: "t2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), detail: CheinCopy(zh: "5.5 km · 5 个点", en: "5.5 km · 5 stops")),
-        L06Named(id: "t3", title: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), detail: CheinCopy(zh: "6.0 km · 7 个点", en: "6.0 km · 7 stops")),
-        L06Named(id: "t4", title: CheinCopy(zh: "反预制人生实验", en: "Unscripted Life"), detail: CheinCopy(zh: "4.5 km · 5 个点", en: "4.5 km · 5 stops")),
-        L06Named(id: "t5", title: CheinCopy(zh: "中年的一天", en: "A Day in Midlife"), detail: CheinCopy(zh: "4.9 km · 7 个点", en: "4.9 km · 7 stops")),
-        L06Named(id: "t6", title: CheinCopy(zh: "城市相机", en: "City Camera"), detail: CheinCopy(zh: "3.0 km · 4 个点", en: "3.0 km · 4 stops"))
+        L06Named(id: "t1", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), detail: CheinCopy(zh: "4.9 km · 7 个点", en: "4.9 km · 7 points")),
+        L06Named(id: "t2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), detail: CheinCopy(zh: "5.5 km · 5 个点", en: "5.5 km · 5 points")),
+        L06Named(id: "t3", title: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), detail: CheinCopy(zh: "6.0 km · 7 个点", en: "6.0 km · 7 points")),
+        L06Named(id: "t4", title: CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"), detail: CheinCopy(zh: "4.5 km · 5 个点", en: "4.5 km · 5 points")),
+        L06Named(id: "t5", title: CheinCopy(zh: "中年的一天", en: "A day in midlife"), detail: CheinCopy(zh: "4.9 km · 7 个点", en: "4.9 km · 7 points")),
+        L06Named(id: "t6", title: CheinCopy(zh: "城市相机", en: "City Camera"), detail: CheinCopy(zh: "3.0 km · 4 个点", en: "3.0 km · 4 points"))
     ]
 
     static let activities: [L06Named] = [
@@ -130,11 +131,11 @@ enum L06Lists {
     ]
 
     static let places: [L06Named] = [
-        L06Named(id: "here", title: CheinCopy(zh: "我的位置", en: "My location"), detail: CheinCopy(zh: "上海市黄浦区中山东一路 · 精确到 15 米", en: "Zhongshan East 1st Road, Huangpu, Shanghai · accurate to 15 m")),
-        L06Named(id: "dock", title: CheinCopy(zh: "老码头", en: "Old Dock"), detail: CheinCopy(zh: "上海市黄浦区中山南路 505 号", en: "505 Zhongshan South Road, Huangpu, Shanghai")),
-        L06Named(id: "warehouse", title: CheinCopy(zh: "四行仓库", en: "Four Banks Warehouse"), detail: CheinCopy(zh: "上海市静安区光复路 1 号", en: "1 Guangfu Road, Jing'an, Shanghai")),
-        L06Named(id: "yuyuan", title: CheinCopy(zh: "豫园", en: "Yu Garden"), detail: CheinCopy(zh: "上海市黄浦区福佑路 168 号", en: "168 Fuyou Road, Huangpu, Shanghai")),
-        L06Named(id: "wukang", title: CheinCopy(zh: "武康大楼", en: "Wukang Mansion"), detail: CheinCopy(zh: "上海市徐汇区淮海中路 1850 号", en: "1850 Middle Huaihai Road, Xuhui, Shanghai"))
+        L06Named(id: "here", title: CheinCopy(zh: "我的位置", en: "My location"), detail: CheinCopy(zh: "上海市黄浦区中山东一路 · 精确到 15 米", en: "Zhongshan East 1st Road, Huangpu District, Shanghai · Accurate to 15 m")),
+        L06Named(id: "dock", title: CheinCopy(zh: "老码头", en: "Old Dock"), detail: CheinCopy(zh: "上海市黄浦区中山南路 505 号", en: "505 Zhongshan South Road, Huangpu District, Shanghai")),
+        L06Named(id: "warehouse", title: CheinCopy(zh: "四行仓库", en: "Four Banks Warehouse"), detail: CheinCopy(zh: "上海市静安区光复路 1 号", en: "1 Guangfu Road, Jing'an District, Shanghai")),
+        L06Named(id: "yuyuan", title: CheinCopy(zh: "豫园", en: "Yu Garden"), detail: CheinCopy(zh: "上海市黄浦区福佑路 168 号", en: "168 Fuyou Road, Huangpu District, Shanghai")),
+        L06Named(id: "wukang", title: CheinCopy(zh: "武康大楼", en: "Wukang Mansion"), detail: CheinCopy(zh: "上海市徐汇区淮海中路 1850 号", en: "1850 Middle Huaihai Road, Xuhui District, Shanghai"))
     ]
 
     static let topicTags: [CheinCopy] = [

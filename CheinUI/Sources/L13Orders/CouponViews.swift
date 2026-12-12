@@ -17,6 +17,9 @@ struct L13CouponWalletView: View {
         [L13Copy.all, L13Copy.ready, L13Copy.used, L13Copy.expired]
     }
 
+    /// Non-normal renders highlight 全部. The last real tab comes back after a retry.
+    private var shownTab: Int { live == "normal" ? tab : 0 }
+
     private var visible: [L13Coupon] {
         L13Fixtures.coupons.filter { matches($0, tab) }
     }
@@ -25,8 +28,13 @@ struct L13CouponWalletView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 L13LargeTitle(copy: L13Copy.coupons)
-                if live == "loading" || live == "error" || live == "empty" || live == "normal" {
-                    chipRow.padding(.top, CheinSpace.side)
+                if showsTabs {
+                    L13CouponTabs(tabs: tabs, selected: shownTab) { index in
+                        guard live == "normal", tab != index else { return }
+                        tab = index
+                        session.pulse(.selection)
+                    }
+                    .padding(.top, CheinSpace.side)
                 }
                 content
             }
@@ -35,19 +43,8 @@ struct L13CouponWalletView: View {
         .modifier(L13Chrome(title: L13Copy.coupons, showsHeading: false, trailing: .couponWalletMenu))
     }
 
-    private var chipRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinSpace.side) {
-                ForEach(tabs.indices, id: \.self) { index in
-                    CheinChip(tabs[index].text(lang), isOn: tab == index && live == "normal") {
-                        guard live == "normal" else { return }
-                        tab = index
-                        session.pulse(.selection)
-                    }
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-        }
+    private var showsTabs: Bool {
+        live == "loading" || live == "error" || live == "empty" || live == "normal"
     }
 
     @ViewBuilder
@@ -60,14 +57,24 @@ struct L13CouponWalletView: View {
         case "no-permission":
             L13StatusBlock(title: L13Copy.couponNoPerm, detail: L13Copy.switchPlayer, symbol: "lock", actionTitle: L13Copy.retry) {
                 live = "normal"
-                session.pulse(.success)
+                session.pulse(.light)
             }
         case "loading":
-            L13Skeleton(rows: 3)
+            VStack(spacing: CheinSpace.cardGap) {
+                ForEach(0..<3, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
+                        .fill(CheinColor.surface)
+                        .frame(height: CheinSpace.rowHeight * 3)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(L13Copy.coupons.text(lang)))
         case "error":
             L13StatusBlock(title: L13Copy.couponError, detail: L13Copy.walletErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
                 live = "normal"
-                session.pulse(.success)
+                session.pulse(.light)
             }
         case "empty":
             L13StatusBlock(title: L13Copy.noCoupons, detail: L13Copy.noCouponsDetail, symbol: "gift", actionTitle: L13Copy.seeEvents) {
@@ -92,6 +99,7 @@ struct L13CouponWalletView: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
+                .animation(CheinMotion.pop, value: tab)
             }
         }
     }
@@ -101,6 +109,46 @@ struct L13CouponWalletView: View {
             || (tab == 1 && coupon.status == .ready)
             || (tab == 2 && coupon.status == .used)
             || (tab == 3 && (coupon.status == .expired || coupon.status == .voided))
+    }
+}
+
+private struct L13CouponTabs: View {
+    let tabs: [CheinCopy]
+    let selected: Int
+    let onSelect: (Int) -> Void
+    @Environment(\.cheinLang) private var lang
+    @Namespace private var thumb
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(tabs.indices, id: \.self) { index in
+                Button {
+                    onSelect(index)
+                } label: {
+                    Text(tabs[index].text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(selected == index ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .padding(.vertical, CheinRadius.xs)
+                        .background {
+                            if selected == index {
+                                Capsule()
+                                    .fill(CheinColor.primaryFill)
+                                    .matchedGeometryEffect(id: "coupon-tab", in: thumb)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected == index ? .isSelected : AccessibilityTraits())
+            }
+        }
+        .padding(3)
+        .background(CheinColor.surface, in: Capsule())
+        .animation(CheinMotion.push, value: selected)
+        .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -118,33 +166,43 @@ struct L13CouponCard: View {
                 Text(coupon.name.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .opacity(usable ? 1 : 0.55)
                 Spacer(minLength: CheinSpace.side)
                 Text(coupon.label.text(lang))
                     .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(L13ToneColor.ink(coupon.tone))
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.secondaryFill, in: Capsule())
+                    .foregroundStyle(pillInk)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinRadius.s)
+                    .padding(.vertical, 2)
+                    .background(pillFill, in: Capsule())
             }
+            .allowsHitTesting(false)
             Text(coupon.detail.text(lang))
-                .font(.chein(.subhead))
+                .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .opacity(usable ? 1 : 0.55)
+                .allowsHitTesting(false)
             if let shop = coupon.shop {
-                HStack(spacing: CheinSpace.side) {
+                HStack(alignment: .center, spacing: CheinSpace.side) {
                     Button(action: map) {
                         Label(shop.text(lang), systemImage: "storefront")
                             .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textSecondary)
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(L13Copy.openMap(shop.text(lang)).text(lang)))
                     Button(action: map) {
                         Label(L13Copy.directions.text(lang), systemImage: "mappin")
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinHit.minimum)
@@ -153,30 +211,68 @@ struct L13CouponCard: View {
                     .buttonStyle(.plain)
                 }
             }
-            HStack {
-                Text(coupon.date.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinSpace.side)
-                Text(foot.text(lang))
-                    .font(.chein(.caption, weight: usable ? .semibold : .regular))
-                    .foregroundStyle(usable ? CheinColor.textPrimary : CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if usable {
-                    Image(systemName: "chevron.right")
-                        .font(.chein(.caption, weight: .semibold))
+            VStack(spacing: CheinSpace.side) {
+                L13Dash(color: CheinColor.textPrimary.opacity(0.12))
+                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                    Text(coupon.date.text(lang))
+                        .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: CheinSpace.side)
+                    Text(foot.text(lang))
+                        .font(.chein(.caption, weight: usable ? .semibold : .regular))
+                        .foregroundStyle(usable ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if usable {
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinColor.textTertiary)
+                    }
                 }
             }
-            .frame(minHeight: CheinHit.minimum)
+            .allowsHitTesting(false)
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .opacity(usable ? 1 : 0.72)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: open)
+        .background {
+            Button(action: open) {
+                LinearGradient(
+                    colors: usable ? [CheinColor.surface, CheinColor.ground] : [CheinColor.surface, CheinColor.surface],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(coupon.name.text(lang)))
+        }
+        .overlay {
+            if usable {
+                RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
+                    .stroke(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private var pillFill: Color {
+        if coupon.notStarted { return CheinColor.accent.opacity(0.2) }
+        switch coupon.status {
+        case .ready: return CheinColor.success.opacity(0.2)
+        case .used: return CheinColor.secondaryFill
+        case .expired, .voided: return CheinColor.destructive.opacity(0.2)
+        }
+    }
+
+    private var pillInk: Color {
+        if coupon.notStarted { return CheinColor.accent }
+        switch coupon.status {
+        case .ready: return CheinColor.success
+        case .used: return CheinColor.textSecondary
+        case .expired, .voided: return CheinColor.destructive
+        }
     }
 
     private var foot: CheinCopy {
@@ -192,7 +288,7 @@ struct L13CouponDetailView: View {
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
     @State private var bright = true
-    @State private var land = false
+    @State private var land: Bool
     @State private var seed = 0
     @State private var left = 60
     @State private var retrying = false
@@ -201,9 +297,11 @@ struct L13CouponDetailView: View {
     init(state: String) {
         self.state = state
         _live = State(initialValue: state)
+        _land = State(initialValue: state == "landscape")
     }
 
     private var coupon: L13Coupon { L13Fixtures.coupon(session.couponID) }
+    private var counting: Bool { live == "normal" || live == "landscape" || live == "poll-error" }
 
     var body: some View {
         Group {
@@ -221,44 +319,61 @@ struct L13CouponDetailView: View {
                     session.toast(L13Copy.notYet, haptic: .warning)
                 }
             case "loading":
-                L13Skeleton(rows: 5)
+                RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
+                    .fill(CheinColor.surface)
+                    .frame(width: L13PresentMetrics.cardWidth, height: L13PresentMetrics.couponLoadHeight)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, CheinSpace.side)
             case "used":
-                ended(symbol: "checkmark", tint: CheinColor.success, title: L13Copy.redeemed, detail: coupon.used ?? L13Copy.usedOnDec11)
+                ended(
+                    ring: "checkmark",
+                    tint: CheinColor.success,
+                    fill: CheinColor.success.opacity(0.18),
+                    title: L13Copy.redeemed,
+                    detail: usedLine,
+                    showDate: false,
+                    contact: false
+                )
             case "expired":
-                ended(symbol: "clock", tint: CheinColor.textSecondary, title: L13Copy.couponExpired, detail: coupon.date)
+                ended(
+                    ring: "clock",
+                    tint: CheinColor.textSecondary,
+                    fill: CheinColor.surface,
+                    title: L13Copy.couponExpired,
+                    detail: nil,
+                    showDate: true,
+                    contact: false
+                )
             case "unavailable":
-                VStack(spacing: CheinSpace.side) {
-                    couponSummary
-                    ended(symbol: "xmark", tint: CheinColor.destructive, title: L13Copy.couponVoid, detail: L13Copy.couponVoidDetail)
-                    L13Pill(title: L13Copy.contact.text(lang), role: .secondary) { session.sheet = .customerService }
-                }
-                .padding(CheinSpace.side)
+                ended(
+                    ring: "xmark",
+                    tint: CheinColor.destructive,
+                    fill: CheinColor.destructive.opacity(0.18),
+                    title: L13Copy.couponVoid,
+                    detail: L13Copy.couponVoidDetail,
+                    showDate: false,
+                    contact: true
+                )
             default:
                 present
             }
         }
         .modifier(L13Chrome(title: L13Copy.showCoupon, trailing: .couponInfo, info: true))
-        .onAppear { if live == "landscape" { land = true } }
-        .task(id: live) {
-            guard live == "normal" || live == "landscape" || live == "poll-error" else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                left -= 1
-                if left <= 0 {
-                    left = 60
-                    seed += 1
-                }
-            }
-        }
+        .task(id: live) { await tick() }
+    }
+
+    private var usedLine: CheinCopy {
+        let used = coupon.used ?? L13Copy.usedOnDec11
+        return CheinCopy(zh: "\(used.zh) · \(coupon.merchant.zh)", en: "\(used.en) · \(coupon.merchant.en)")
     }
 
     private var present: some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
                 if live == "poll-error" {
-                    L13Banner(copy: L13Copy.pollError, symbol: "wifi.slash", actionTitle: L13Copy.retry) {
+                    L13ErrBanner(copy: L13Copy.pollError, actionTitle: L13Copy.retry) {
                         live = "normal"
-                        session.pulse(.success)
+                        session.pulse(.light)
                     }
                 }
                 VStack(spacing: CheinSpace.side) {
@@ -267,137 +382,190 @@ struct L13CouponDetailView: View {
                         .foregroundStyle(CheinColor.primaryText)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("\(coupon.merchant.text(lang)) · \(coupon.date.text(lang))")
+                    Text(CheinCopy(
+                        zh: "\(coupon.merchant.zh) · \(coupon.date.zh)",
+                        en: "\(coupon.merchant.en) · \(coupon.date.en)"
+                    ).text(lang))
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.primaryText.opacity(0.6))
+                        .foregroundStyle(CheinColor.primaryText.opacity(0.55))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                    qr
-                    HStack(spacing: CheinSpace.side) {
-                        if live != "error" {
-                            Text(L13Copy.couponSeconds(left).text(lang))
-                                .font(.chein(.caption))
-                                .foregroundStyle(CheinColor.primaryText.opacity(0.6))
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Button(action: refresh) {
-                            Label(L13Copy.refreshCode.text(lang), systemImage: "arrow.clockwise")
-                                .font(.chein(.caption, weight: .semibold))
-                                .foregroundStyle(CheinColor.primaryText)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(minHeight: CheinHit.minimum)
-                        }
-                        .buttonStyle(.plain)
-                    }
+                    qrBlock
+                    countdown
                 }
                 .padding(CheinSpace.side)
+                .frame(maxWidth: L13PresentMetrics.cardWidth)
                 .frame(maxWidth: .infinity)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
+                .brightness(bright ? 0.08 : 0)
+                .shadow(color: CheinColor.textPrimary.opacity(bright ? 0.25 : 0), radius: bright ? 30 : 0)
                 .rotationEffect(.degrees(land ? 90 : 0))
+                .scaleEffect(land ? 0.8 : 1)
+                .padding(.vertical, land ? CheinSpace.sectionTop : 0)
                 .animation(CheinMotion.push, value: land)
-                .opacity(bright ? 1 : 0.85)
-                HStack(spacing: CheinSpace.side) {
-                    couponTool(L13Copy.brighten, "sun.max", bright) {
-                        bright.toggle()
-                        session.toast(bright ? L13Copy.maxBright : L13Copy.brightRestored, haptic: .light)
-                    }
-                    couponTool(L13Copy.landscape, "rotate.right", land) {
-                        land.toggle()
-                        session.pulse(.selection)
-                    }
-                    couponTool(L13Copy.wallet, "wallet.pass", false) {
-                        session.sheet = .walletPass
-                    }
-                }
+                .animation(CheinMotion.push, value: bright)
+                L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet)
                 L13Text(copy: L13Copy.showStaff, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                    .frame(maxWidth: 280)
             }
             .padding(CheinSpace.side)
+            .padding(.bottom, CheinSpace.sectionTop)
         }
+        .background { glow }
+    }
+
+    private var glow: some View {
+        RadialGradient(
+            colors: [CheinColor.textPrimary.opacity(bright ? 0.22 : 0), .clear],
+            center: UnitPoint(x: 0.5, y: 0.38),
+            startRadius: 0,
+            endRadius: 280
+        )
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder
-    private var qr: some View {
-        if live == "error" {
-            ZStack {
+    private var qrBlock: some View {
+        ZStack {
+            if live == "error" {
                 L13QRCode(seed: "coupon-error", dimmed: true)
-                VStack(spacing: CheinSpace.side) {
+                VStack(spacing: CheinRadius.xs) {
                     Text(L13Copy.codeMissing.text(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.primaryText)
-                    Button {
-                        retrying = true
-                        Task {
-                            try? await Task.sleep(nanoseconds: 700_000_000)
-                            retrying = false
-                            live = "normal"
-                            session.pulse(.success)
-                        }
-                    } label: {
-                        Text((retrying ? L13Copy.generating : L13Copy.tapRetry).text(lang))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(action: retry) {
+                        Text((retrying ? CheinCopy(zh: "加载中…", en: "Loading…") : L13Copy.tapRetry).text(lang))
                             .font(.chein(.subhead, weight: .semibold))
                             .foregroundStyle(CheinColor.primaryFill)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.primaryText, in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
+                .padding(CheinSpace.side)
+            } else {
+                Button(action: refresh) {
+                    L13QRCode(seed: coupon.id + "\(seed)")
+                        .padding(CheinRadius.s)
+                        .overlay { L13ScanBand() }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(L13Copy.refreshCode.text(lang)))
             }
-        } else {
+        }
+        .frame(maxWidth: L13PresentMetrics.codeBox, maxHeight: L13PresentMetrics.codeBox)
+        .aspectRatio(1, contentMode: .fit)
+        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
+    }
+
+    private var countdown: some View {
+        HStack(alignment: .center, spacing: CheinSpace.side) {
+            if live != "error" {
+                Text(L13Copy.couponSeconds(left).text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.primaryText.opacity(0.55))
+                    .multilineTextAlignment(.center)
+                    .monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Button(action: refresh) {
-                L13QRCode(seed: coupon.id + "\(seed)")
+                Label(L13Copy.refreshCode.text(lang), systemImage: "arrow.clockwise")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: CheinHit.minimum)
             }
             .buttonStyle(.plain)
         }
     }
 
-    private func couponTool(_ title: CheinCopy, _ symbol: String, _ on: Bool, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            VStack(spacing: CheinRadius.s) {
-                Image(systemName: symbol).font(.chein(.body))
-                Text(title.text(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-            .padding(CheinRadius.s)
-            .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var couponSummary: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            L13Text(copy: coupon.name, style: .body, weight: .semibold)
-            L13Text(copy: coupon.detail, style: .footnote, color: CheinColor.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-    }
-
-    private func ended(symbol: String, tint: Color, title: CheinCopy, detail: CheinCopy) -> some View {
-        VStack(spacing: CheinSpace.side) {
-            if live == "used" || live == "expired" { couponSummary }
-            Image(systemName: symbol)
-                .font(.chein(.title1, weight: .bold))
-                .foregroundStyle(tint)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-            L13Text(copy: title, style: .title2, weight: .bold, alignment: .center)
-            L13Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-            if live != "unavailable" {
-                L13Pill(title: L13Copy.backCoupons.text(lang), role: .secondary) { session.back() }
-            } else {
+    private func ended(
+        ring: String,
+        tint: Color,
+        fill: Color,
+        title: CheinCopy,
+        detail: CheinCopy?,
+        showDate: Bool,
+        contact: Bool
+    ) -> some View {
+        ScrollView {
+            VStack(spacing: CheinSpace.side) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    L13Text(copy: coupon.name, style: .body, weight: .semibold)
+                    L13Text(copy: coupon.detail, style: .footnote, color: CheinColor.textSecondary)
+                    if showDate {
+                        L13Text(copy: coupon.date, style: .footnote, color: CheinColor.textTertiary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CheinSpace.side)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                L13ResultRing(symbol: ring, tint: tint, fill: fill)
+                L13Text(copy: title, style: .title2, weight: .bold, alignment: .center)
+                if let detail {
+                    L13Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                }
+                if contact {
+                    L13Pill(title: L13Copy.contact.text(lang), role: .secondary) { session.sheet = .customerService }
+                }
                 L13Pill(title: L13Copy.backCoupons.text(lang), role: .secondary) { session.back() }
             }
+            .padding(CheinSpace.side)
         }
+    }
+
+    private func toggleBright() {
+        bright.toggle()
+        session.toast(bright ? L13Copy.maxBright : L13Copy.brightRestored, haptic: .light)
+    }
+
+    private func toggleLand() {
+        land.toggle()
+        session.pulse(.selection)
+    }
+
+    private func openWallet() {
+        session.sheet = .walletPass
+        session.pulse(.light)
     }
 
     private func refresh() {
         seed += 1
         left = 60
         session.toast(L13Copy.codeRefreshed, haptic: .light)
+    }
+
+    private func retry() {
+        guard !retrying else { return }
+        retrying = true
+        session.pulse(.light)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            retrying = false
+            seed += 1
+            left = 60
+            live = "normal"
+        }
+    }
+
+    private func tick() async {
+        guard counting else { return }
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            left -= 1
+            if left <= 0 {
+                left = 60
+                seed += 1
+            }
+        }
     }
 }

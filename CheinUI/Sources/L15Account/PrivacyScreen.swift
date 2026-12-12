@@ -6,6 +6,7 @@ struct PrivacyScreen: View {
     let state: String
     @State private var phase: String
     @State private var agreed = false
+    @State private var consentNote: String?
 
     init(state: String) {
         self.state = state
@@ -36,29 +37,7 @@ struct PrivacyScreen: View {
                 }
             }
             if consent {
-                HStack(spacing: AccountMetrics.tight) {
-                    Button {
-                        hub.ask(
-                            C("暂不同意？", "Don't agree yet?"),
-                            message: C("不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权", "If you decline, location, upload and similar features won't work. You can re-authorize later in Settings"),
-                            confirm: C("暂不同意", "Don't agree yet")
-                        ) { hub.back() }
-                    } label: {
-                        Text(hub.text(C("暂不同意", "Don't agree yet")))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.secondaryFill, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    AccountPrimaryBar(
-                        title: phase == "submitting" ? C("保存中…", "Saving…") : C("同意并继续", "Agree and continue"),
-                        enabled: agreed && phase != "submitting",
-                        missing: agreed ? nil : C("请先阅读并同意《用户服务协议》和《隐私保护指引》", "Read and agree to the Terms of Service and the Privacy Guidelines first")
-                    ) { phase = "submitting" }
-                }
-                .padding(.horizontal, CheinSpace.side)
+                consentBar
             }
         }
         .task(id: phase) {
@@ -80,6 +59,7 @@ struct PrivacyScreen: View {
             HStack(alignment: .top, spacing: AccountMetrics.tight) {
                 Button {
                     agreed.toggle()
+                    if agreed { consentNote = nil }
                     hub.pulse(.selection)
                 } label: {
                     Image(systemName: agreed ? "checkmark.circle.fill" : "circle")
@@ -90,7 +70,7 @@ struct PrivacyScreen: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(hub.text(C("我已阅读并同意", "I have read and agree"))))
                 .accessibilityAddTraits(agreed ? .isSelected : [])
-                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                WrappingRow(spacing: AccountMetrics.tight) {
                     Text(hub.text(C("我已阅读并同意", "I have read and agree")))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
@@ -99,6 +79,7 @@ struct PrivacyScreen: View {
                         Text(hub.text(C("《用户服务协议》", "Terms of Service")))
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(minHeight: CheinHit.minimum, alignment: .leading)
                     }
                     .buttonStyle(.plain)
@@ -106,10 +87,12 @@ struct PrivacyScreen: View {
                         Text(hub.text(C("《隐私保护指引》", "Privacy Protection Guidelines")))
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(minHeight: CheinHit.minimum, alignment: .leading)
                     }
                     .buttonStyle(.plain)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, CheinSpace.side)
         }
@@ -216,12 +199,20 @@ struct PrivacyScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(hub.text(hub.roamWithdrawn ? C("已撤回", "Withdrawn") : C("撤回", "Withdraw")))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                    .padding(.horizontal, CheinSpace.side)
-                    .background(CheinColor.secondaryFill, in: Capsule())
+                if hub.roamWithdrawn {
+                    Text(hub.text(C("已撤回", "Withdrawn")))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(hub.text(C("撤回", "Withdraw")))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .padding(.horizontal, CheinSpace.side)
+                        .background(CheinColor.secondaryFill, in: Capsule())
+                }
             }
             .frame(minHeight: CheinSpace.rowHeight)
             .padding(.horizontal, CheinSpace.side)
@@ -259,6 +250,7 @@ struct PrivacyScreen: View {
                         Text(hub.text(item.status))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(item.tone == .failure ? CheinColor.destructive : (item.tone == .warning ? CheinColor.warning : CheinColor.success))
+                            .fixedSize(horizontal: true, vertical: true)
                     }
                     if let reason = item.reason {
                         Text(hub.text(reason))
@@ -268,7 +260,7 @@ struct PrivacyScreen: View {
                     }
                 }
             }
-            HStack(spacing: AccountMetrics.tight) {
+            WrappingRow(spacing: AccountMetrics.tight) {
                 small(C("本人预览", "Your preview")) {
                     if item.photo {
                         hub.present(MediaPreviewSheet())
@@ -305,6 +297,68 @@ struct PrivacyScreen: View {
                 .background(CheinColor.secondaryFill, in: Capsule())
         }
         .buttonStyle(.plain)
+    }
+
+    private var consentBar: some View {
+        let ready = agreed && phase != "submitting"
+        return VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+            HStack(alignment: .top, spacing: AccountMetrics.tight) {
+                Button {
+                    hub.ask(
+                        C("暂不同意？", "Don't agree yet?"),
+                        message: C("不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权", "If you decline, location, upload and similar features won't work. You can re-authorize later in Settings"),
+                        confirm: C("暂不同意", "Don't agree yet")
+                    ) { hub.back() }
+                } label: {
+                    Text(hub.text(C("暂不同意", "Don't agree yet")))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .padding(.horizontal, AccountMetrics.tight)
+                        .background(CheinColor.secondaryFill, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                Button {
+                    if ready {
+                        consentNote = nil
+                        phase = "submitting"
+                    } else if !agreed {
+                        consentNote = hub.text(C("请先阅读并同意《用户服务协议》和《隐私保护指引》", "Read and agree to the Terms of Service and the Privacy Guidelines first"))
+                        hub.pulse(.warning)
+                    }
+                } label: {
+                    Group {
+                        if phase == "submitting" {
+                            ProgressView()
+                                .tint(CheinColor.primaryText)
+                        } else {
+                            Text(hub.text(C("同意并继续", "Agree and continue")))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.primaryText)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .padding(.horizontal, AccountMetrics.tight)
+                    .background(CheinColor.primaryFill, in: Capsule())
+                    .opacity(ready || phase == "submitting" ? 1 : AccountMetrics.dim)
+                }
+                .buttonStyle(.plain)
+                .disabled(phase == "submitting")
+            }
+            if let consentNote {
+                Text(consentNote)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, AccountMetrics.tight)
     }
 
     private func openGuide() {
@@ -354,6 +408,8 @@ private struct MediaPreviewSheet: View {
                 Text(hub.text(C("关闭本人预览", "Turn off self preview")))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
@@ -362,5 +418,46 @@ private struct MediaPreviewSheet: View {
             Spacer(minLength: 0)
         }
         .padding(.top, CheinSpace.side)
+    }
+}
+
+private struct WrappingRow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let limit = proposal.width ?? .greatestFiniteMagnitude
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(ProposedViewSize(width: limit, height: nil))
+            let width = min(size.width, limit)
+            if x > 0, x + width > limit {
+                x = 0
+                y += row + spacing
+                row = 0
+            }
+            row = max(row, size.height)
+            x += width + spacing
+        }
+        return CGSize(width: limit == .greatestFiniteMagnitude ? x : limit, height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+            let width = min(size.width, bounds.width)
+            if x > bounds.minX, x + width > bounds.maxX {
+                x = bounds.minX
+                y += row + spacing
+                row = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: width, height: size.height))
+            row = max(row, size.height)
+            x += width + spacing
+        }
     }
 }
