@@ -8,12 +8,12 @@ struct IMNewView: View {
     let state: String
     @State private var query = ""
 
-    private var people: [(String, CheinCopy)] {
+    private var people: [(String, CheinCopy, CheinCopy)] {
         state == "empty" ? [] : [
-            ("you", CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club")),
-            ("lin", CheinCopy(zh: "常一起走", en: "Often walk together")),
-            ("host", CheinCopy(zh: "外滩夜行俱乐部 · 群主", en: "Bund Night Walk Club · Owner")),
-            ("bei", CheinCopy(zh: "杭州", en: "Hangzhou"))
+            ("you", CheinCopy(zh: "阿柚", en: "Ayou"), CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club")),
+            ("lin", CheinCopy(zh: "林野", en: "Lin Ye"), CheinCopy(zh: "常一起走", en: "Often walk together")),
+            ("host", CheinCopy(zh: "老周", en: "Lao Zhou"), CheinCopy(zh: "外滩夜行俱乐部 · 群主", en: "Bund Night Walk Club · Owner")),
+            ("bei", CheinCopy(zh: "小北", en: "Xiao Bei"), CheinCopy(zh: "杭州", en: "Hangzhou"))
         ]
     }
 
@@ -41,8 +41,8 @@ struct IMNewView: View {
                                     HStack(spacing: CheinRadius.s) {
                                         L06Avatar(id: person.0)
                                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                                            L06Label(L06People.name(person.0), weight: .semibold)
-                                            L06Label(person.1, style: .footnote, color: CheinColor.textSecondary)
+                                            L06Label(person.1, weight: .semibold)
+                                            L06Label(person.2, style: .footnote, color: CheinColor.textSecondary)
                                         }
                                         Spacer(minLength: CheinRadius.xs)
                                     }
@@ -50,7 +50,7 @@ struct IMNewView: View {
                                     .frame(minHeight: CheinSpace.rowHeight)
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel(Text(CheinCopy(zh: "给 \(L06People.name(person.0).zh) 发消息", en: "Message \(L06People.name(person.0).en)").text(lang)))
+                                .accessibilityLabel(Text(CheinCopy(zh: "给 \(person.1.zh) 发消息", en: "Message \(person.1.en)").text(lang)))
                             }
                         }
                     }
@@ -60,11 +60,11 @@ struct IMNewView: View {
         }
     }
 
-    private var filtered: [(String, CheinCopy)] {
+    private var filtered: [(String, CheinCopy, CheinCopy)] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return people }
         return people.filter {
-            L06People.name($0.0).text(lang).localizedCaseInsensitiveContains(q) || $0.1.text(lang).localizedCaseInsensitiveContains(q)
+            $0.1.text(lang).localizedCaseInsensitiveContains(q) || $0.2.text(lang).localizedCaseInsensitiveContains(q)
         }
     }
 
@@ -149,13 +149,13 @@ struct FriendProfileView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text(CheinCopy(zh: "查看头像", en: "View avatar").text(lang)))
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                L06Label(L06People.name(person), style: .title3, weight: .bold)
-                L06Label(phase == "empty" ? CheinCopy(zh: "Lv.1 城市探索者", en: "Lv.1 City explorer") : L06People.level(person), style: .footnote, color: CheinColor.textSecondary)
+                L06Label(profileName(person), style: .title3, weight: .bold)
+                L06Label(phase == "empty" ? CheinCopy(zh: "Lv.1 城市探索者", en: "Lv.1 City explorer") : profileLevel(person), style: .footnote, color: CheinColor.textSecondary)
                 HStack(spacing: CheinRadius.xs) {
                     Image(systemName: "location.north.line")
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)
-                    L06Label(L06People.city(person), style: .footnote, color: CheinColor.textSecondary)
+                    L06Label(profileCity(person), style: .footnote, color: CheinColor.textSecondary)
                 }
             }
             Spacer(minLength: 0)
@@ -291,7 +291,7 @@ struct FriendProfileView: View {
                 .padding(.vertical, CheinRadius.sheet)
         } else {
             L06Group {
-                L06Line(title: CheinCopy(zh: "城市点亮 8%", en: "City lit up 8%"), subtitle: CheinCopy(zh: "\(L06People.city(person).zh) · 已点亮 21 个街区", en: "\(L06People.city(person).en) · Lit up 21 districts")) {
+                L06Line(title: CheinCopy(zh: "城市点亮 8%", en: "City lit up 8%"), subtitle: CheinCopy(zh: "\(profileCity(person).zh) · 已点亮 21 个街区", en: "\(profileCity(person).en) · Lit up 21 districts")) {
                     session.toast("仅本人可查看详细点亮地图", "Only you can view the detailed lit-up map", haptic: .selection)
                 }
                 L06Line(title: CheinCopy(zh: "徽章", en: "Badges"), subtitle: CheinCopy(zh: "已获得 4 枚", en: "Earned 4"), chevron: true) { sheet = .badges }
@@ -301,8 +301,8 @@ struct FriendProfileView: View {
 
     private var about: some View {
         L06Group {
-            L06Line(title: CheinCopy(zh: "个人简介", en: "Bio"), subtitle: phase == "empty" ? CheinCopy(zh: "这个人很懒，什么都没写", en: "This person is lazy and wrote nothing") : L06People.bio(person))
-            L06Line(title: CheinCopy(zh: "常驻城市", en: "Home city"), value: L06People.city(person))
+            L06Line(title: CheinCopy(zh: "个人简介", en: "Bio"), subtitle: phase == "empty" ? CheinCopy(zh: "这个人很懒，什么都没写", en: "This person is lazy and wrote nothing") : profileBio(person))
+            L06Line(title: CheinCopy(zh: "常驻城市", en: "Home city"), value: profileCity(person))
             L06Line(title: CheinCopy(zh: "加入城瘾", en: "Joined Chein"), value: CheinCopy(zh: "2025年3月", en: "March 2025"))
         }
     }
@@ -311,7 +311,7 @@ struct FriendProfileView: View {
         if phase == "signed-out" { open("login"); return }
         if phase == "blocked" { session.toast("已拉黑，无法关注", "Blocked; can't follow", haptic: .warning); return }
         if following {
-            session.ask(CheinCopy(zh: "不再关注 \(L06People.name(person).zh)？", en: "Unfollow \(L06People.name(person).en)?"), confirm: CheinCopy(zh: "不再关注", en: "Unfollow")) {
+            session.ask(CheinCopy(zh: "不再关注 \(profileName(person).zh)？", en: "Unfollow \(profileName(person).en)?"), confirm: CheinCopy(zh: "不再关注", en: "Unfollow")) {
                 following = false
                 fans = max(0, fans - 1)
                 session.toast("已取消关注", "Unfollowed")
@@ -341,7 +341,7 @@ struct FriendProfileView: View {
                 if blocked {
                     confirmUnblock()
                 } else {
-                    session.ask(CheinCopy(zh: "拉黑 \(L06People.name(person).zh)？", en: "Block \(L06People.name(person).en)?"), message: CheinCopy(zh: "拉黑后对方无法关注你、给你发消息，也看不到你的动态。", en: "Once blocked, they can't follow you, message you, or see your updates."), confirm: CheinCopy(zh: "拉黑", en: "Block")) {
+                    session.ask(CheinCopy(zh: "拉黑 \(profileName(person).zh)？", en: "Block \(profileName(person).en)?"), message: CheinCopy(zh: "拉黑后对方无法关注你、给你发消息，也看不到你的动态。", en: "Once blocked, they can't follow you, message you, or see your updates."), confirm: CheinCopy(zh: "拉黑", en: "Block")) {
                         phase = "blocked"
                         following = false
                         session.toast("已拉黑", "Blocked", haptic: .warning)
@@ -357,7 +357,7 @@ struct FriendProfileView: View {
             HStack {
                 CheinGlassClose { sheet = nil }
                 Spacer()
-                L06Label(item == .avatar ? L06People.name(person) : CheinCopy(zh: "TA 的徽章", en: "Their badges"), style: .title3, weight: .bold)
+                L06Label(item == .avatar ? profileName(person) : CheinCopy(zh: "TA 的徽章", en: "Their badges"), style: .title3, weight: .bold)
                 Spacer()
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
@@ -421,6 +421,44 @@ private struct ProfilePost: Identifiable {
 private enum ProfileSheet: String, Identifiable {
     case avatar, badges
     var id: String { rawValue }
+}
+
+private func profileName(_ id: String) -> CheinCopy {
+    switch id {
+    case "me": CheinCopy(zh: "探索者", en: "Explorer")
+    case "you": CheinCopy(zh: "阿柚", en: "Ayou")
+    case "lin": CheinCopy(zh: "林野", en: "Lin Ye")
+    case "bei": CheinCopy(zh: "小北", en: "Xiao Bei")
+    case "host": CheinCopy(zh: "群主·老陈", en: "Lao Chen")
+    case "mo": CheinCopy(zh: "墨墨", en: "Mo Mo")
+    case "hub": CheinCopy(zh: "城瘾Hub", en: "Chein Hub")
+    default: CheinCopy(zh: id, en: id)
+    }
+}
+
+private func profileLevel(_ id: String) -> CheinCopy {
+    switch id {
+    case "you": CheinCopy(zh: "Lv.4 城市摄影师", en: "Lv.4 City Photographer")
+    case "lin": CheinCopy(zh: "Lv.3 城市漫游者", en: "Lv.3 City Roamer")
+    case "bei": CheinCopy(zh: "Lv.2 城市探索者", en: "Lv.2 City Explorer")
+    case "host": CheinCopy(zh: "Lv.6 俱乐部主理人", en: "Lv.6 Club Host")
+    case "hub": CheinCopy(zh: "官方账号", en: "Official account")
+    default: CheinCopy(zh: "Lv.1 城市探索者", en: "Lv.1 City Explorer")
+    }
+}
+
+private func profileCity(_ id: String) -> CheinCopy {
+    id == "bei" ? CheinCopy(zh: "杭州", en: "Hangzhou") : CheinCopy(zh: "上海", en: "Shanghai")
+}
+
+private func profileBio(_ id: String) -> CheinCopy {
+    switch id {
+    case "you": CheinCopy(zh: "用胶片记住每一条街。", en: "Remember every street on film.")
+    case "lin": CheinCopy(zh: "今天沿着街区找到了一处新的城市细节。", en: "Found a new city detail along the neighborhood today.")
+    case "host": CheinCopy(zh: "外滩夜行俱乐部主理人。", en: "Bund Night Walk Club manager.")
+    case "hub": CheinCopy(zh: "城瘾官方。", en: "Chein Official.")
+    default: CheinCopy(zh: "这个人很懒，什么都没写", en: "This person is lazy and wrote nothing")
+    }
 }
 
 @MainActor

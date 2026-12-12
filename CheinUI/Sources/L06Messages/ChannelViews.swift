@@ -1,6 +1,30 @@
 import SwiftUI
 import CheinDesign
 
+fileprivate func channelPerson(_ id: String) -> CheinCopy {
+    switch id {
+    case "me": CheinCopy(zh: "探索者", en: "Explorer")
+    case "you": CheinCopy(zh: "阿柚", en: "Ayou")
+    case "lin": CheinCopy(zh: "林野", en: "Lin Ye")
+    case "bei": CheinCopy(zh: "小北", en: "Xiao Bei")
+    case "host": CheinCopy(zh: "群主·老陈", en: "Lao Chen")
+    case "mo": CheinCopy(zh: "墨墨", en: "Mo Mo")
+    case "hub": CheinCopy(zh: "城瘾Hub", en: "Chein Hub")
+    default: CheinCopy(zh: id, en: id)
+    }
+}
+
+fileprivate func channelLevel(_ id: String) -> CheinCopy {
+    switch id {
+    case "you": CheinCopy(zh: "Lv.4 城市摄影师", en: "Lv.4 City Photographer")
+    case "lin": CheinCopy(zh: "Lv.3 城市漫游者", en: "Lv.3 City Roamer")
+    case "bei": CheinCopy(zh: "Lv.2 城市探索者", en: "Lv.2 City Explorer")
+    case "host": CheinCopy(zh: "Lv.6 俱乐部主理人", en: "Lv.6 Club Host")
+    case "hub": CheinCopy(zh: "官方账号", en: "Official account")
+    default: CheinCopy(zh: "Lv.1 城市探索者", en: "Lv.1 City Explorer")
+    }
+}
+
 @MainActor
 struct ChannelCreateView: View {
     @EnvironmentObject private var session: L06Session
@@ -175,7 +199,7 @@ struct ChannelCreateView: View {
                         ForEach(picks, id: \.self) { id in
                             Button { toggle(id) } label: { L06Avatar(id: id) }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel(Text(CheinCopy(zh: "移除\(L06People.name(id).zh)", en: "Remove \(L06People.name(id).en)").text(lang)))
+                                .accessibilityLabel(Text(CheinCopy(zh: "移除\(channelPerson(id).zh)", en: "Remove \(channelPerson(id).en)").text(lang)))
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -194,8 +218,8 @@ struct ChannelCreateView: View {
                                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                 L06Avatar(id: id)
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                                    L06Label(L06People.name(id))
-                                    L06Label(L06People.level(id), style: .footnote, color: CheinColor.textSecondary)
+                                    L06Label(channelPerson(id))
+                                    L06Label(channelLevel(id), style: .footnote, color: CheinColor.textSecondary)
                                 }
                                 Spacer(minLength: CheinRadius.xs)
                             }
@@ -212,7 +236,7 @@ struct ChannelCreateView: View {
 
     private var shownFriends: [String] {
         L06People.friends.filter { id in
-            query.isEmpty || L06People.name(id).text(lang).localizedCaseInsensitiveContains(query)
+            query.isEmpty || channelPerson(id).text(lang).localizedCaseInsensitiveContains(query)
         }
     }
 
@@ -232,7 +256,12 @@ struct ChannelCreateView: View {
     }
 
     private var clubSheet: some View {
-        let choices = [L06Named(id: "", title: CheinCopy(zh: "不关联", en: "Not linked"), detail: CheinCopy(zh: "只作为普通群聊", en: "Regular group chat only"))] + L06Lists.clubs
+        let choices = [
+            L06Named(id: "", title: CheinCopy(zh: "不关联", en: "Not linked"), detail: CheinCopy(zh: "只作为普通群聊", en: "Regular group chat only")),
+            L06Named(id: "c1", title: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), detail: CheinCopy(zh: "上海 · 26 位成员", en: "Shanghai · 26 members")),
+            L06Named(id: "c2", title: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), detail: CheinCopy(zh: "上海 · 58 位成员", en: "Shanghai · 58 members")),
+            L06Named(id: "c3", title: CheinCopy(zh: "寻味城市小队", en: "Taste the City squad"), detail: CheinCopy(zh: "上海 · 12 位成员", en: "Shanghai · 12 members"))
+        ]
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             sheetHead(CheinCopy(zh: "关联俱乐部", en: "Linked club")) { showClubs = false }
             ForEach(choices) { club in
@@ -450,7 +479,7 @@ struct ChannelInfoView: View {
                                             .offset(x: CheinRadius.xs, y: -CheinRadius.xs)
                                     }
                                 }
-                                L06Label(id == "me" ? CheinCopy(zh: "我", en: "Me") : L06People.name(id), style: .caption, color: CheinColor.textSecondary)
+                                L06Label(id == "me" ? CheinCopy(zh: "我", en: "Me") : channelPerson(id), style: .caption, color: CheinColor.textSecondary)
                                     .multilineTextAlignment(.center)
                                     .frame(maxWidth: CheinSpace.rowHeight + CheinRadius.s)
                             }
@@ -460,7 +489,7 @@ struct ChannelInfoView: View {
                     }
                     stripAction("plus", CheinCopy(zh: "邀请", en: "Invite")) { sheet = .invite }
                     if owner {
-                        stripAction("minus", CheinCopy(zh: "移除", en: "Remove")) { sheet = .members }
+                        stripAction("minus", CheinCopy(zh: "移除", en: "Remove"), access: CheinCopy(zh: "移除成员", en: "Remove member")) { sheet = .members }
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -522,7 +551,7 @@ struct ChannelInfoView: View {
         .buttonStyle(.plain)
     }
 
-    private func stripAction(_ icon: String, _ title: CheinCopy, action: @escaping () -> Void) -> some View {
+    private func stripAction(_ icon: String, _ title: CheinCopy, access: CheinCopy? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: CheinRadius.xs) {
                 Image(systemName: icon)
@@ -535,6 +564,7 @@ struct ChannelInfoView: View {
             .frame(minWidth: CheinHit.minimum)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text((access ?? title).text(lang)))
     }
 
     private func retry() {
@@ -555,7 +585,7 @@ struct ChannelInfoView: View {
         displayName = current.name
         notice = current.notice?.text(lang) ?? ""
         rename = current.name.text(lang)
-        nickname = L06People.name("me").text(lang)
+        nickname = channelPerson("me").text(lang)
         ownersOnly = current.readonly
     }
 
@@ -581,14 +611,14 @@ struct ChannelInfoView: View {
         var items = [
             L06MenuItem("查看主页", "View profile") { open("friend-profile", context: ["person": id]) },
             L06MenuItem("发私信", "Send direct message") { open("im-chat", context: ["peer": id]) },
-            L06MenuItem("@ TA", "@ them") { open("channel-chat", context: ["channel": roomID, "draft": "@\(L06People.name(id).text(lang)) "]) }
+            L06MenuItem("@ TA", "@ them") { open("channel-chat", context: ["channel": roomID, "draft": "@\(channelPerson(id).text(lang)) "]) }
         ]
         if owner {
             items += [
                 L06MenuItem("设为管理员", "Set as admin") { session.toast("已设为管理员", "Set as admin") },
                 L06MenuItem("禁言 1 小时", "Muted for 1 hour") { session.toast("已禁言 1 小时", "Muted for 1 hour") },
                 L06MenuItem("移出频道", "Remove from channel", destructive: true) {
-                    session.ask(CheinCopy(zh: "把 \(L06People.name(id).zh) 移出频道？", en: "Remove \(L06People.name(id).en) from the channel?"), confirm: CheinCopy(zh: "移出", en: "Remove")) {
+                    session.ask(CheinCopy(zh: "把 \(channelPerson(id).zh) 移出频道？", en: "Remove \(channelPerson(id).en) from the channel?"), confirm: CheinCopy(zh: "移出", en: "Remove")) {
                         members.removeAll { $0 == id }
                         session.toast("已移出", "Removed", haptic: .medium)
                     }
@@ -597,7 +627,7 @@ struct ChannelInfoView: View {
         } else {
             items.append(L06MenuItem("举报", "Report") { report() })
         }
-        session.showMenu(L06People.name(id), items: items)
+        session.showMenu(channelPerson(id), items: items)
     }
 
     private func clearHistory() {
@@ -767,13 +797,13 @@ struct ChannelInfoView: View {
                     HStack(spacing: CheinRadius.s) {
                         L06Avatar(id: id)
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                            L06Label(L06People.name(id), weight: .semibold)
-                            L06Label(L06People.level(id), style: .footnote, color: CheinColor.textSecondary)
+                            L06Label(channelPerson(id), weight: .semibold)
+                            L06Label(channelLevel(id), style: .footnote, color: CheinColor.textSecondary)
                         }
                         Spacer(minLength: CheinRadius.xs)
                         Button {
                             if !members.contains(id) { members.append(id) }
-                            session.toast("已邀请 \(L06People.name(id).zh)", "Invited \(L06People.name(id).en)")
+                            session.toast("已邀请 \(channelPerson(id).zh)", "Invited \(channelPerson(id).en)")
                         } label: {
                             L06Label(CheinCopy(zh: "邀请", en: "Invite"), style: .footnote, weight: .semibold)
                                 .padding(.horizontal, CheinSpace.side)
@@ -790,14 +820,14 @@ struct ChannelInfoView: View {
     }
 
     private var filteredMembers: [String] {
-        members.filter { memberQuery.isEmpty || L06People.name($0).text(lang).localizedCaseInsensitiveContains(memberQuery) || ($0 == "me" && (memberQuery == "我" || memberQuery.localizedCaseInsensitiveContains("me"))) }
+        members.filter { memberQuery.isEmpty || channelPerson($0).text(lang).localizedCaseInsensitiveContains(memberQuery) || ($0 == "me" && (memberQuery == "我" || memberQuery.localizedCaseInsensitiveContains("me"))) }
     }
 
     private func memberTitle(_ id: String) -> CheinCopy {
         if id == "me" {
-            return CheinCopy(zh: "\(L06People.name("me").zh)（我）", en: "\(L06People.name("me").en) (Me)")
+            return CheinCopy(zh: "\(channelPerson("me").zh)（我）", en: "\(channelPerson("me").en) (Me)")
         }
-        return L06People.name(id)
+        return channelPerson(id)
     }
 
     private func publishNotice(clear: Bool) {
@@ -829,7 +859,7 @@ struct ChannelInfoView: View {
 
     private func saveNick() {
         if nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            nickname = L06People.name("me").text(lang)
+            nickname = channelPerson("me").text(lang)
         }
         session.toast("已保存", "Saved")
         sheet = nil
@@ -856,7 +886,7 @@ struct ChannelInfoView: View {
         }
         return L06ChatBox.roomMessages(roomID).filter { allowed.contains($0.kind) }.compactMap { bubble in
             let detail = preview(bubble)
-            let title = bubble.author == "me" ? CheinCopy(zh: "我", en: "Me") : L06People.name(bubble.author)
+            let title = bubble.author == "me" ? CheinCopy(zh: "我", en: "Me") : channelPerson(bubble.author)
             let blob = title.text(lang) + detail.text(lang)
             guard historyQuery.isEmpty || blob.localizedCaseInsensitiveContains(historyQuery) else { return nil }
             return HistoryRow(id: bubble.id, title: title, detail: detail, image: bubble.kind == .image)
