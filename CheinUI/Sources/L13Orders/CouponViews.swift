@@ -178,7 +178,7 @@ struct L13CouponCard: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinRadius.s)
-                    .padding(.vertical, CheinRadius.xs)
+                    .padding(.vertical, 2)
                     .background(pillFill, in: Capsule())
             }
             .allowsHitTesting(false)
@@ -260,20 +260,20 @@ struct L13CouponCard: View {
     }
 
     private var pillFill: Color {
-        if coupon.notStarted { return CheinColor.accent.opacity(0.2) }
+        if coupon.notStarted { return Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255).opacity(0.2) }
         switch coupon.status {
-        case .ready: return CheinColor.success.opacity(0.2)
+        case .ready: return Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255).opacity(0.2)
         case .used: return CheinColor.textPrimary.opacity(0.14)
-        case .expired, .voided: return CheinColor.destructive.opacity(0.2)
+        case .expired, .voided: return Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255).opacity(0.2)
         }
     }
 
     private var pillInk: Color {
-        if coupon.notStarted { return CheinColor.accent }
+        if coupon.notStarted { return Color(red: 100 / 255, green: 168 / 255, blue: 255 / 255) }
         switch coupon.status {
-        case .ready: return CheinColor.success
+        case .ready: return Color(red: 91 / 255, green: 229 / 255, blue: 132 / 255)
         case .used: return CheinColor.textPrimary
-        case .expired, .voided: return CheinColor.destructive
+        case .expired, .voided: return Color(red: 255 / 255, green: 105 / 255, blue: 97 / 255)
         }
     }
 
@@ -405,7 +405,7 @@ struct L13CouponDetailView: View {
                 .shadow(color: CheinColor.textPrimary.opacity(bright ? 0.25 : 0), radius: bright ? 30 : 0)
                 .rotationEffect(.degrees(land ? 90 : 0))
                 .scaleEffect(land ? 0.8 : 1)
-                .padding(.vertical, land ? CheinRadius.sheet : 0)
+                .padding(.vertical, land ? L13PresentMetrics.landMargin : 0)
                 .animation(CheinMotion.push, value: land)
                 .animation(CheinMotion.push, value: bright)
                 L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet)
@@ -483,11 +483,12 @@ struct L13CouponDetailView: View {
     private var countdown: some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
             if live != "error" {
-                Text(CheinCopy(
-                    zh: "二维码 \(left)s 后自动刷新",
-                    en: "QR code refreshes in \(left) s"
-                ).text(lang))
-                .font(.chein(.caption, weight: .semibold))
+                (
+                    Text(lang == .en ? "QR code refreshes in " : "二维码 ")
+                    + Text("\(left)").fontWeight(.bold)
+                    + Text(lang == .en ? " s" : "s 后自动刷新")
+                )
+                .font(.chein(.caption))
                 .foregroundStyle(CheinColor.primaryText.opacity(0.55))
                 .multilineTextAlignment(.center)
                 .monospacedDigit()
@@ -496,7 +497,7 @@ struct L13CouponDetailView: View {
             Button(action: refresh) {
                 Label(L13Copy.refreshCode.text(lang), systemImage: "arrow.clockwise")
                     .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryText)
+                    .foregroundStyle(L13TicketPaint.refreshLink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: CheinHit.minimum)
