@@ -52,7 +52,7 @@ struct UserProfileScreen: View {
                             detail: C("对方不能关注你或给你发消息", "They can't follow you or message you"),
                             actionTitle: C("解除拉黑", "Unblock")
                         ) { unblock() }
-                    } else {
+                    } else if phase == "normal" || phase == "self" || phase == "empty" {
                         header(dimmed: false)
                         stats
                         actions
@@ -165,15 +165,14 @@ struct UserProfileScreen: View {
             if isSelf {
                 CheinButton(hub.text(C("编辑资料", "Edit profile"))) { hub.go("profile-edit") }
             } else {
-                profilePill(
-                    followed ? C("已关注", "Following") : C("关注", "Following"),
-                    systemImage: followed ? "checkmark" : nil,
-                    primary: !followed
+                CheinButton(
+                    hub.text(followed ? C("已关注", "Following") : C("关注", "Following")),
+                    kind: followed ? .secondary : .primary
                 ) {
                     hub.following[person.id] = !followed
                     hub.say(hub.following[person.id] == true ? C("已关注", "Following") : C("已取消关注", "Unfollowed"))
                 }
-                profilePill(C("发消息", "Send message"), systemImage: "bubble.left", primary: false) {
+                CheinButton(hub.text(C("发消息", "Send message")), kind: .secondary) {
                     hub.go("im-chat", params: ["name": hub.text(person.name)])
                 }
             }
@@ -242,9 +241,9 @@ struct UserProfileScreen: View {
     }
 
     private var prefValue: CheinCopy {
-        let prefs = isSelf ? hub.profile.prefs : ["摄影", "夜游"]
-        let zh = prefs.joined(separator: " · ")
-        let en = prefs.map { ProfilePrefs.english[$0] ?? $0 }.joined(separator: " · ")
+        if !isSelf { return C("摄影 · 夜游", "Photography · Night tours") }
+        let zh = hub.profile.prefs.joined(separator: " · ")
+        let en = hub.profile.prefs.map { ProfilePrefs.english[$0] ?? $0 }.joined(separator: " · ")
         return C(zh.isEmpty ? "未填写" : zh, en.isEmpty ? "Not set" : en)
     }
 
@@ -305,25 +304,5 @@ struct UserProfileScreen: View {
         }
         .padding(CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop)
-    }
-
-    private func profilePill(_ title: CheinCopy, systemImage: String?, primary: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: AccountMetrics.tight) {
-                if let systemImage {
-                    Image(systemName: systemImage)
-                        .font(.chein(.body, weight: .semibold))
-                }
-                Text(hub.text(title))
-                    .font(.chein(.body, weight: .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.center)
-            }
-            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .padding(.horizontal, AccountMetrics.tight)
-            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-        }
-        .buttonStyle(.plain)
     }
 }

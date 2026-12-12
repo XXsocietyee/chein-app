@@ -23,9 +23,7 @@ enum AccountMetrics {
     static let cropMin: CGFloat = 1
     static let cropMax: CGFloat = 3
     static let cropStep: CGFloat = 0.25
-    static let cropPan: CGFloat = 110
-    static let cropScrim = 0.6
-    static let cropFrame = 0.8
+    static let cropPan = CheinSpace.rowHeight + CheinSpace.cta
     static let rule: CGFloat = 1
     static let tabMark = CheinSpace.titleToContent + CheinRadius.s
     /// Prototype save, crop, and avatar waits. The 4s undo window is only for swipe-delete.

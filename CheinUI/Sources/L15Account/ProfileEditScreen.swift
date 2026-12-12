@@ -46,7 +46,7 @@ struct ProfileEditScreen: View {
                             actionTitle: C("重新加载", "Reload")
                         ) { phase = "normal" }
                         .padding(.top, CheinSpace.rowHeight)
-                    } else {
+                    } else if phase == "normal" || phase == "editing" || phase == "empty" || phase == "submitting" || phase == "success" || phase == "failed" {
                         form
                     }
                 }
@@ -54,10 +54,12 @@ struct ProfileEditScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if showsSave {
-                AccountPrimaryBar(
-                    title: phase == "submitting" ? C("保存中…", "Saving…") : C("保存", "Save"),
+                CheinButton(
+                    hub.text(phase == "submitting" ? C("保存中…", "Saving…") : C("保存", "Save")),
                     enabled: phase != "submitting"
                 ) { phase = "submitting" }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
                 .background(alignment: .top) {
                     LinearGradient(
                         colors: [CheinColor.ground.opacity(0), CheinColor.ground],
@@ -221,7 +223,7 @@ struct ProfileEditScreen: View {
             AccountAction(title: C("预览我的公开主页", "Preview my public profile")) { hub.go("user-profile", params: ["self": "1"]) },
             AccountAction(title: C("参与人信息", "Attendee info")) { hub.go("address-list") },
             AccountAction(title: C("复制我的城瘾号", "Copy my Chein ID")) {
-                hub.say(C("已复制城瘾号 \(AccountSample.cheinID)", "Copied Chein ID \(AccountSample.cheinID)"))
+                hub.say(C("已复制城瘾号 CY208816", "Copied Chein ID CY208816"))
             }
         ])
     }
@@ -412,7 +414,7 @@ private struct NameSheet: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.horizontal, CheinSpace.side)
-                FlowChips(titles: suggestions, accent: true) { pick in
+                FlowChips(titles: suggestions) { pick in
                     text = pick
                 }
             }
@@ -611,7 +613,6 @@ private struct FlowChips: View {
     @EnvironmentObject private var hub: AccountHub
     let titles: [String]
     var selected: Set<String> = []
-    var accent: Bool = false
     let tap: (String) -> Void
 
     var body: some View {
@@ -621,7 +622,7 @@ private struct FlowChips: View {
                 Button { tap(title) } label: {
                     Text(hub.text(C(title, ProfilePrefs.english[title] ?? title)))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(on ? CheinColor.primaryText : (accent ? CheinColor.accent : CheinColor.textPrimary))
+                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.center)
                         .frame(minHeight: CheinHit.minimum)
@@ -635,9 +636,7 @@ private struct FlowChips: View {
     }
 
     private func chipFill(on: Bool) -> Color {
-        if on { return CheinColor.primaryFill }
-        if accent { return CheinColor.accent.opacity(AccountMetrics.dim) }
-        return CheinColor.secondaryFill
+        on ? CheinColor.primaryFill : CheinColor.secondaryFill
     }
 }
 

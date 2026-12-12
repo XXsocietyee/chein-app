@@ -45,6 +45,8 @@ struct CropScreen: View {
     @ViewBuilder private var stage: some View {
         ZStack {
             switch phase {
+            case "normal", "submitting", "failed":
+                cropper
             case "missing-param":
                 AccountStatus(systemImage: "photo", title: C("没有可裁剪的图片", "No image to crop"))
             case "error":
@@ -71,7 +73,7 @@ struct CropScreen: View {
 
     private var cropper: some View {
         GeometryReader { geo in
-            let side = min(CheinSpace.sectionTop * 10, min(geo.size.width, geo.size.height) - CheinSpace.side * 2)
+            let side = min(AccountMetrics.hero, min(geo.size.width, geo.size.height) - CheinSpace.side * 2)
             let frame = CGRect(
                 x: (geo.size.width - side) / 2,
                 y: (geo.size.height - side) / 2,
@@ -117,16 +119,16 @@ struct CropScreen: View {
                 path.addRect(hole)
             }
         }
-        .fill(CheinColor.settingsGround.opacity(AccountMetrics.cropScrim), style: FillStyle(eoFill: true))
+        .fill(CheinColor.settingsGround.opacity(AccountMetrics.scrim), style: FillStyle(eoFill: true))
         .allowsHitTesting(false)
     }
 
     private func cropWindow(side: CGFloat) -> some View {
         ZStack {
             if round {
-                Circle().stroke(CheinColor.textPrimary.opacity(AccountMetrics.cropFrame), lineWidth: AccountMetrics.rule)
+                Circle().stroke(CheinColor.textPrimary, lineWidth: AccountMetrics.rule)
             } else {
-                Rectangle().stroke(CheinColor.textPrimary.opacity(AccountMetrics.cropFrame), lineWidth: AccountMetrics.rule)
+                Rectangle().stroke(CheinColor.textPrimary, lineWidth: AccountMetrics.rule)
                 thirds(side: side)
             }
         }

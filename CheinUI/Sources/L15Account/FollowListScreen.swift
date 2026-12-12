@@ -62,7 +62,7 @@ struct FollowListScreen: View {
                 .accessibilityLabel(Text(hub.text(C("搜索关注与粉丝", "Search following and followers"))))
         }
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.titleToContent * 2)
+        .frame(minHeight: CheinSpace.cta)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, AccountMetrics.tight)
@@ -87,7 +87,7 @@ struct FollowListScreen: View {
                     : C("去俱乐部和广场找找有趣的人", "Find interesting people in clubs and the Plaza"),
                 actionTitle: C("去发现", "Discover")
             ) { hub.go("clubs") }
-        } else {
+        } else if phase == "normal" {
             VStack(spacing: 0) {
                 ForEach(visible) { person in
                     row(person, fans: fans)

@@ -19,7 +19,7 @@ struct LegalScreen: View {
             AccountNav(trailing: AnyView(AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }))
             if state == "loading" {
                 legalSkeleton
-            } else {
+            } else if state == "normal" || state == "deregister" {
                 ScrollView {
                     Text(hub.text(document.title))
                         .font(.chein(.title1, weight: .bold))
