@@ -16,8 +16,16 @@ struct TopicEditorScreen: View {
     @State private var toast: CheinCopy?
     @State private var opened: String?
     @State private var sheet: Sheet?
+    @State private var sheetBehind: Sheet?
     @State private var ask: L18Ask<Ask>?
     @State private var share: CheinCopy?
+    @State private var holdID: String?
+    @State private var holdDY: CGFloat = 0
+    @State private var holdArmed = false
+    @State private var holdAte = false
+    @State private var trashShown = false
+    @State private var trashHot = false
+    @State private var holdTask: Task<Void, Never>?
     @State private var undo: CheinCopy?
     @State private var undoSnap: [Chapter] = []
     @State private var undoIdents: [Ident]?
@@ -105,17 +113,42 @@ struct TopicEditorScreen: View {
                 if showsBar { bottomBar }
             }
             if live == "submitting" { publishingMask }
-            if let ask { dialog(ask) }
+            if trashShown { trashTray }
+            if let ask { L18PopCard { dialog(ask) } }
+            if share != nil || sheet != nil {
+                L18MotionSheet(pop: frontIsMenu, showsBehind: coverBehind, onDismiss: dismissCover) {
+                    if share != nil, let kind = sheet {
+                        sheetBody(kind)
+                    } else if let kind = sheetBehind {
+                        sheetBody(kind)
+                    }
+                } front: {
+                    if let message = share {
+                        L18ShareSheet(message: message)
+                    } else if let kind = sheet {
+                        sheetBody(kind)
+                    }
+                }
+            }
         }
+        .animation(CheinMotion.push, value: opened)
+        .modifier(L18SwipeBack { report(c("已返回", "Went back")) })
         .overlay(alignment: .bottom) {
             if let toast {
                 L18Toast(copy: toast).padding(.bottom, showsBar ? CheinSpace.cta + CheinSpace.sectionTop : CheinSpace.sectionTop)
             }
         }
-        .sheet(item: $sheet) { kind in
-            sheetChrome { sheetBody(kind) }
+        .onChange(of: sheet) { old, new in
+            guard let new, let old, new != old else {
+                if new == nil { sheetBehind = nil }
+                return
+            }
+            if sheetBehind == new || isMenu(old) {
+                sheetBehind = nil
+            } else {
+                sheetBehind = old
+            }
         }
-        .sheet(item: $share) { L18ShareSheet(message: $0) }
         .task(id: undoToken) {
             guard undo != nil else { return }
             try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
@@ -188,6 +221,7 @@ struct TopicEditorScreen: View {
                     ForEach(form.chapters) { chapter in
                         chapterCard(chapter)
                     }
+                    .animation(CheinMotion.push, value: form.chapters.count)
                     addChapterPills
                 }
             }
@@ -244,7 +278,7 @@ struct TopicEditorScreen: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .padding(.horizontal, CheinSpace.side)
         .accessibilityLabel(c("打开主题详情", "Open theme details").text(lang))
     }
@@ -267,7 +301,7 @@ struct TopicEditorScreen: View {
                 .padding(18)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(c("切换创作模式", "Switch how this theme plays").text(lang))
             Button { live = "step3" } label: {
                 VStack(alignment: .leading, spacing: 6) {
@@ -286,7 +320,7 @@ struct TopicEditorScreen: View {
                 .padding(18)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(c("编辑票务设置", "Edit ticketing").text(lang))
         }
         .padding(.horizontal, CheinSpace.side)
@@ -321,7 +355,7 @@ struct TopicEditorScreen: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(c("打开角色", "Open characters").text(lang))
             Toggle("", isOn: castOnBinding).labelsHidden().tint(CheinColor.success)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -356,7 +390,7 @@ struct TopicEditorScreen: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.primaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
         }
         .frame(maxWidth: .infinity)
         .padding(CheinSpace.side)
@@ -367,7 +401,10 @@ struct TopicEditorScreen: View {
         let storyDone = !chapter.story.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let games = chapter.nodes.filter { !$0.game.isEmpty }.count
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Button { openStory(index) } label: {
+            Button {
+                guard !holdAte else { return }
+                openStory(index)
+            } label: {
                 HStack {
                     L18Label(copy: chTitle(chapter, index), style: .body, weight: .semibold)
                     if chapter.ending {
@@ -378,7 +415,7 @@ struct TopicEditorScreen: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(c("编辑\(chTitle(chapter, index).zh)故事流", "Edit the story for \(chTitle(chapter, index).en)").text(lang))
             if form.playMode == 2 {
                 L18Label(
@@ -413,7 +450,10 @@ struct TopicEditorScreen: View {
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
-        .gesture(reorderGesture(onMove: { delta in moveChapter(index, delta) }, onDelete: {
+        .scaleEffect(holdID == chapter.id ? 1.03 : 1)
+        .offset(y: holdID == chapter.id ? holdDY : 0)
+        .animation(CheinMotion.pop, value: holdID == chapter.id)
+        .simultaneousGesture(reorderGesture(id: chapter.id, onMove: { delta in moveChapter(index, delta) }, onDelete: {
             rememberUndo(c("已删除", "Deleted"))
             form.chapters.removeAll { $0.id == chapter.id }
             markDirty()
@@ -423,6 +463,7 @@ struct TopicEditorScreen: View {
     private func nodeRow(chapterIndex: Int, nodeIndex: Int, node: Stop) -> some View {
         HStack(spacing: CheinSpace.cardGap) {
             Button {
+                guard !holdAte else { return }
                 nodeDirect = false
                 beginNodeEdit(chapterIndex, nodeIndex)
             } label: {
@@ -431,18 +472,20 @@ struct TopicEditorScreen: View {
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(c("第 \(nodeIndex + 1) 个节点", "Stop \(nodeIndex + 1)").text(lang))
             Button {
+                guard !holdAte else { return }
                 nodeDirect = false
                 beginNodeEdit(chapterIndex, nodeIndex)
             } label: {
                 CheinColor.secondaryFill.frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .clipShape(CheinRadius.continuous(CheinRadius.s))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(c("更换节点照片", "Change the stop photo").text(lang))
             Button {
+                guard !holdAte else { return }
                 nodeDirect = true
                 beginNodeEdit(chapterIndex, nodeIndex)
                 sheet = .loc
@@ -453,19 +496,23 @@ struct TopicEditorScreen: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(c("选择地点", "Choose a place").text(lang))
             Button {
+                guard !holdAte else { return }
                 nodeDirect = false
                 beginNodeEdit(chapterIndex, nodeIndex)
             } label: {
                 Image(systemName: "ellipsis").frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(c("编辑节点 \(node.name)", "Edit stop \(Self.english[node.name] ?? node.name)").text(lang))
         }
         .foregroundStyle(CheinColor.textPrimary)
-        .gesture(reorderGesture(onMove: { delta in moveNode(chapterIndex, nodeIndex, delta) }, onDelete: {
+        .scaleEffect(holdID == node.id ? 1.03 : 1)
+        .offset(y: holdID == node.id ? holdDY : 0)
+        .animation(CheinMotion.pop, value: holdID == node.id)
+        .simultaneousGesture(reorderGesture(id: node.id, onMove: { delta in moveNode(chapterIndex, nodeIndex, delta) }, onDelete: {
             rememberUndo(c("已删除", "Deleted"))
             guard form.chapters.indices.contains(chapterIndex) else { return }
             form.chapters[chapterIndex].nodes.removeAll { $0.id == node.id }
@@ -520,7 +567,7 @@ struct TopicEditorScreen: View {
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                             .padding(.horizontal, CheinSpace.side)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                 }
                 .padding(.horizontal, CheinSpace.side)
                 sectionHead(c("俱乐部承接", "Club hosting"), missing: 0, anchor: "")
@@ -565,7 +612,7 @@ struct TopicEditorScreen: View {
                                         .frame(minHeight: CheinHit.minimum)
                                         .background(CheinColor.secondaryFill, in: Capsule())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(L18PressStyle())
                             }
                             HStack {
                                 L18Label(copy: c("票价", "Price"), style: .footnote, color: CheinColor.textSecondary)
@@ -577,7 +624,7 @@ struct TopicEditorScreen: View {
                                             .frame(minHeight: CheinHit.minimum)
                                             .background(CheinColor.secondaryFill, in: Capsule())
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(L18PressStyle())
                                 } else {
                                     stepper(ticket.price, text: money(ticket.price), range: 0...9999) { next in
                                         form.tickets[index].price = next
@@ -617,7 +664,7 @@ struct TopicEditorScreen: View {
                     L18Label(copy: c("修改实名请联系客服", "Contact support to change your legal name"), style: .footnote, weight: .semibold)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .padding(.horizontal, CheinSpace.side)
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -641,7 +688,7 @@ struct TopicEditorScreen: View {
                 L18Label(copy: c("为什么会这样", "Why this happened"), style: .footnote, weight: .semibold)
                     .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .padding(.horizontal, CheinSpace.side)
             if failWhy {
                 L18Label(copy: c("草稿已存本机，可稍后重试", "The draft is on this device. Try again later."), style: .footnote, color: CheinColor.textSecondary)
@@ -714,7 +761,7 @@ struct TopicEditorScreen: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .padding(.horizontal, CheinSpace.side)
         } else if isLocked && (live == "normal" || live == "step3") {
             L18Banner(title: c("已过审开卖：日期、章节节点结构、票种与价格已锁定", "Approved and on sale: dates, chapter structure, ticket types, and prices are locked"), tone: .wait)
@@ -724,7 +771,7 @@ struct TopicEditorScreen: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .padding(.horizontal, CheinSpace.side)
         } else if mode == .edit && (live == "normal" || live == "step3") {
             L18Banner(
@@ -805,7 +852,7 @@ struct TopicEditorScreen: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.cardGap)
@@ -863,7 +910,7 @@ struct TopicEditorScreen: View {
                     L18Label(copy: c("预览", "Preview"), style: .footnote, weight: .semibold)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: CheinSpace.cardGap) {
@@ -886,7 +933,7 @@ struct TopicEditorScreen: View {
                 .frame(maxWidth: .infinity, minHeight: 120)
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(c(chapter.cover == nil ? "添加封面" : "更换封面", chapter.cover == nil ? "Add a cover" : "Change the cover").text(lang))
             CheinField(c("章节名称", "Chapter name").text(lang), text: chapterTitleBinding(index))
             TextField(c("开场白：玩家进入本章先看到的话", "Opening line: what players read first").text(lang), text: chapterStoryBinding(index), axis: .vertical)
@@ -901,7 +948,7 @@ struct TopicEditorScreen: View {
                 L18Label(copy: c("在文末继续写", "Keep writing at the end"), style: .body, weight: .semibold)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L18Label(copy: c("章节结束", "Chapter ends"), style: .caption, color: CheinColor.textTertiary)
                 TextField(c("结语：本章完成时弹窗里的话", "Closing line: the words when the chapter ends").text(lang), text: chapterOutroBinding(index), axis: .vertical)
@@ -929,7 +976,10 @@ struct TopicEditorScreen: View {
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .gesture(reorderGesture(onMove: { delta in moveBlock(ci, bi, delta) }, onDelete: {
+            .scaleEffect(holdID == block.id ? 1.03 : 1)
+            .offset(y: holdID == block.id ? holdDY : 0)
+            .animation(CheinMotion.pop, value: holdID == block.id)
+            .simultaneousGesture(reorderGesture(id: block.id, onMove: { delta in moveBlock(ci, bi, delta) }, onDelete: {
                 rememberUndo(c("已删除，可在 5 秒内撤销", "Deleted. Undo within 5 seconds"))
                 form.chapters[ci].blocks.remove(at: bi)
                 markDirty()
@@ -957,7 +1007,7 @@ struct TopicEditorScreen: View {
                     Image(systemName: block.playing ? "pause.fill" : "play.fill")
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .accessibilityLabel(c(block.playing ? "暂停" : "预听音频", block.playing ? "Pause" : "Preview the audio").text(lang))
                 L18Label(copy: show(block.text.isEmpty ? "音频片段" : block.text), style: .footnote)
                 Spacer(minLength: CheinSpace.side)
@@ -989,7 +1039,7 @@ struct TopicEditorScreen: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(c("编辑节点", "Edit the stop").text(lang))
         }
     }
@@ -1069,7 +1119,7 @@ struct TopicEditorScreen: View {
                             Button { sheet = .covers } label: {
                                 Image(systemName: "plus").frame(width: 72, height: 96).background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .accessibilityLabel(c(form.coverV ? "更换竖版封面" : "上传竖版封面", form.coverV ? "Replace the portrait cover" : "Upload a portrait cover").text(lang))
                         }
                     }
@@ -1086,7 +1136,7 @@ struct TopicEditorScreen: View {
                                 } label: {
                                     Image(systemName: "plus").frame(width: 120, height: 72).background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(L18PressStyle())
                                 .accessibilityLabel(c(form.coversH == 0 ? "上传横版封面" : "继续上传横版封面", form.coversH == 0 ? "Upload a landscape cover" : "Upload another landscape cover").text(lang))
                             }
                         }
@@ -1130,7 +1180,7 @@ struct TopicEditorScreen: View {
                             .padding(.horizontal, CheinSpace.side)
                             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .padding(.horizontal, CheinSpace.side)
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
@@ -1152,7 +1202,7 @@ struct TopicEditorScreen: View {
                         } label: {
                             CheinColor.secondaryFill.frame(height: 150).clipShape(CheinRadius.continuous(CheinRadius.m))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .accessibilityLabel(c("选用这张封面", "Use this cover").text(lang))
                         .accessibilityIdentifier("cover-\(index)")
                     }
@@ -1217,7 +1267,10 @@ struct TopicEditorScreen: View {
                                 }
                             }
                             .accessibilityLabel(c("第 \(index + 1) 个身份，长按拖动，拖到底部删除", "Identity \(index + 1), identities · long-press to drag, drag to bottom to delete").text(lang))
-                            .gesture(reorderGesture(onMove: { delta in moveIdent(index, delta) }, onDelete: {
+                            .scaleEffect(holdID == ident.id ? 1.03 : 1)
+                            .offset(y: holdID == ident.id ? holdDY : 0)
+                            .animation(CheinMotion.pop, value: holdID == ident.id)
+                            .simultaneousGesture(reorderGesture(id: ident.id, onMove: { delta in moveIdent(index, delta) }, onDelete: {
                                 let snap = form.idents
                                 form.idents.remove(at: index)
                                 rememberUndo(c("已删除", "Deleted"), idents: snap)
@@ -1229,7 +1282,10 @@ struct TopicEditorScreen: View {
                     }
                     labeled(c("角色", "Characters"), trailing: c("\(form.cast.count) 位 · 长按拖动排序", "\(form.cast.count) · long-press to reorder")) {
                         ForEach(Array(form.cast.enumerated()), id: \.element.id) { index, role in
-                            Button { beginRole(index) } label: {
+                            Button {
+                                guard !holdAte else { return }
+                                beginRole(index)
+                            } label: {
                                 HStack {
                                     Text(String(show(role.name.isEmpty ? "?" : role.name).text(lang).prefix(1)))
                                         .font(.chein(.body, weight: .bold))
@@ -1244,9 +1300,12 @@ struct TopicEditorScreen: View {
                                 }
                                 .frame(minHeight: CheinSpace.rowHeight)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .accessibilityLabel(c("编辑\(role.name)，长按拖动，拖到底部删除", "Edit \(Self.english[role.name] ?? role.name). Long-press to move, drag to the bottom to delete").text(lang))
-                            .simultaneousGesture(reorderGesture(onMove: { delta in moveRole(index, delta) }, onDelete: {
+                            .scaleEffect(holdID == role.id ? 1.03 : 1)
+                            .offset(y: holdID == role.id ? holdDY : 0)
+                            .animation(CheinMotion.pop, value: holdID == role.id)
+                            .simultaneousGesture(reorderGesture(id: role.id, onMove: { delta in moveRole(index, delta) }, onDelete: {
                                 let snap = form.cast
                                 form.cast.remove(at: index)
                                 rememberUndo(c("已删除", "Deleted"), roles: snap)
@@ -1280,7 +1339,7 @@ struct TopicEditorScreen: View {
                             .background(Self.face[role.color % Self.face.count], in: Circle())
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .accessibilityLabel(c("上传头像", "Upload a portrait").text(lang))
                     labeled(c("名字", "Name")) { CheinField(c("苏禾", "Suhe").text(lang), text: roleNameBinding) }
                     labeled(c("一句话身份", "Who they are, in one line")) {
@@ -1291,10 +1350,10 @@ struct TopicEditorScreen: View {
                         HStack {
                             Button { report(c("正在试听：温柔女声", "Previewing: a soft voice")) } label: {
                                 L18Label(copy: c("试听", "Preview"), style: .footnote, weight: .semibold).frame(minHeight: CheinHit.minimum).padding(.horizontal, CheinSpace.side).background(CheinColor.secondaryFill, in: Capsule())
-                            }.buttonStyle(.plain)
+                            }.buttonStyle(L18PressStyle())
                             Button { report(c("录音中，点一下停止", "Recording. Tap again to stop.")) } label: {
                                 L18Label(copy: c("用自己的声音录", "Record your own voice"), style: .footnote, weight: .semibold).frame(minHeight: CheinHit.minimum).padding(.horizontal, CheinSpace.side).background(CheinColor.secondaryFill, in: Capsule())
-                            }.buttonStyle(.plain)
+                            }.buttonStyle(L18PressStyle())
                         }
                     }
                     labeled(c("颜色", "Color")) {
@@ -1306,7 +1365,7 @@ struct TopicEditorScreen: View {
                                     Circle().fill(Self.face[index]).frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                         .overlay { if role.color == index { Image(systemName: "checkmark").foregroundStyle(CheinColor.primaryText) } }
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(L18PressStyle())
                                 .accessibilityLabel(c("颜色 \(index + 1)", "Color \(index + 1)").text(lang))
                             }
                         }
@@ -1459,7 +1518,7 @@ struct TopicEditorScreen: View {
                             .padding(CheinSpace.side)
                             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .padding(.horizontal, CheinSpace.side)
                     }
                     labeled(c("照片", "Photos"), trailing: c("\(node.photos) / 9", "\(node.photos) / 9")) {
@@ -1472,7 +1531,7 @@ struct TopicEditorScreen: View {
                                     } label: {
                                         Image(systemName: "xmark").frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(L18PressStyle())
                                     .accessibilityLabel(c("删除节点照片 \(index + 1)", "Delete node photo \(index + 1)").text(lang))
                                 }
                             }
@@ -1487,7 +1546,7 @@ struct TopicEditorScreen: View {
                             } label: {
                                 Image(systemName: "plus").frame(width: 72, height: 72).background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .accessibilityLabel(c("添加节点照片", "Add a stop photo").text(lang))
                         }
                     }
@@ -1542,7 +1601,7 @@ struct TopicEditorScreen: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
             }
             .padding(.horizontal, CheinSpace.side)
             ScrollView {
@@ -1574,7 +1633,7 @@ struct TopicEditorScreen: View {
                             .frame(minHeight: CheinSpace.rowHeight)
                             .padding(.horizontal, CheinSpace.side)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .accessibilityLabel(c("选用\(game.title)", "Use \(Self.english[game.title] ?? game.title)").text(lang))
                     }
                 }
@@ -1607,7 +1666,7 @@ struct TopicEditorScreen: View {
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                             .padding(.horizontal, CheinSpace.side)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                     }
                 }
             }
@@ -1634,7 +1693,7 @@ struct TopicEditorScreen: View {
                                         .frame(minHeight: CheinHit.minimum)
                                         .background(CheinColor.secondaryFill, in: Capsule())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(L18PressStyle())
                             }
                         }
                     }
@@ -1682,7 +1741,7 @@ struct TopicEditorScreen: View {
                             L18Label(copy: c("删除这个票种", "Delete this ticket type"), style: .body, weight: .semibold, color: CheinColor.destructive)
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .padding(.horizontal, CheinSpace.side)
                     }
                 }
@@ -1716,13 +1775,13 @@ struct TopicEditorScreen: View {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     HStack {
                         Button { shiftMonth(-1) } label: { Image(systemName: "chevron.left").frame(width: CheinHit.minimum, height: CheinHit.minimum) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .accessibilityLabel(c("上个月", "Previous month").text(lang))
                         Spacer(minLength: CheinSpace.side)
                         L18Label(copy: c("\(dateEdit.year)年\(dateEdit.month)月", "\(Self.monthEn[dateEdit.month] ?? "") \(dateEdit.year)"), style: .body, weight: .semibold)
                         Spacer(minLength: CheinSpace.side)
                         Button { shiftMonth(1) } label: { Image(systemName: "chevron.right").frame(width: CheinHit.minimum, height: CheinHit.minimum) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .accessibilityLabel(c("下个月", "Next month").text(lang))
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -1747,7 +1806,7 @@ struct TopicEditorScreen: View {
                                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                                     .background(on ? CheinColor.primaryFill : Color.clear, in: Circle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .disabled(disabled)
                         }
                     }
@@ -1764,7 +1823,7 @@ struct TopicEditorScreen: View {
                                                 .background(dateEdit.hour == hour ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
                                                 .foregroundStyle(dateEdit.hour == hour ? CheinColor.primaryText : CheinColor.textPrimary)
                                         }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(L18PressStyle())
                                     }
                                 }
                             }
@@ -1777,7 +1836,7 @@ struct TopicEditorScreen: View {
                                             .background(dateEdit.minute == minute ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
                                             .foregroundStyle(dateEdit.minute == minute ? CheinColor.primaryText : CheinColor.textPrimary)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(L18PressStyle())
                                 }
                             }
                         }
@@ -1802,7 +1861,7 @@ struct TopicEditorScreen: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .opacity(issues.isEmpty ? 1 : 0.55)
                 .accessibilityLabel(c("预览主题，填完后可发布", "Preview. You can publish once it's filled in.").text(lang))
             }
@@ -1840,7 +1899,7 @@ struct TopicEditorScreen: View {
                                 .frame(minHeight: CheinHit.minimum)
                                 .padding(.horizontal, CheinSpace.side)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .accessibilityLabel(c("\(issue.label.zh)，去修改", "\(issue.label.en), edit").text(lang))
                         }
                     }
@@ -1893,7 +1952,7 @@ struct TopicEditorScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
                         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityLabel(c("画面风格，去修改", "Look, edit").text(lang))
                     if !form.chapters.isEmpty {
@@ -1963,7 +2022,7 @@ struct TopicEditorScreen: View {
                             .frame(height: 100)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .accessibilityLabel(c("图片 \(index + 1)", "Image \(index + 1)").text(lang))
                     }
                 }
@@ -1989,7 +2048,7 @@ struct TopicEditorScreen: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
             }
             .padding(.horizontal, CheinSpace.side)
             ScrollView {
@@ -2080,7 +2139,7 @@ struct TopicEditorScreen: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
             }
             Button {
                 opened = CheinLink.to("club-create")
@@ -2090,7 +2149,7 @@ struct TopicEditorScreen: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     .padding(.horizontal, CheinSpace.side)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
         }
     }
 
@@ -2106,7 +2165,7 @@ struct TopicEditorScreen: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
             }
         }
     }
@@ -2874,12 +2933,97 @@ struct TopicEditorScreen: View {
         form.idents.insert(item, at: next)
     }
 
-    private func reorderGesture(onMove: @escaping (Int) -> Void, onDelete: @escaping () -> Void) -> some Gesture {
-        DragGesture(minimumDistance: 28).onEnded { value in
-            if value.translation.height > 140 { onDelete() }
-            else if value.translation.height > 56 { onMove(1) }
-            else if value.translation.height < -56 { onMove(-1) }
+    private func reorderGesture(id: String, onMove: @escaping (Int) -> Void, onDelete: @escaping () -> Void) -> some Gesture {
+        DragGesture(minimumDistance: 0).onChanged { value in
+            if holdTask == nil && holdID != id {
+                holdTask = Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    guard !Task.isCancelled else { return }
+                    holdID = id
+                    holdArmed = true
+                    holdAte = true
+                    trashShown = true
+                }
+            }
+            guard holdID == id else {
+                if abs(value.translation.width) > 8 || abs(value.translation.height) > 8 {
+                    holdTask?.cancel()
+                    holdTask = nil
+                }
+                return
+            }
+            holdDY = value.translation.height
+            trashHot = value.translation.height > 120
+        }.onEnded { value in
+            let mine = holdID == id
+            holdTask?.cancel()
+            holdTask = nil
+            if mine {
+                if trashHot || value.translation.height > 140 { onDelete() }
+                else if value.translation.height > 56 { onMove(1) }
+                else if value.translation.height < -56 { onMove(-1) }
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 80_000_000)
+                    holdAte = false
+                }
+            }
+            if holdID == id {
+                holdID = nil
+                holdArmed = false
+                holdDY = 0
+                trashShown = false
+                trashHot = false
+            }
         }
+    }
+
+    private var frontIsMenu: Bool {
+        if share != nil { return false }
+        return sheet.map(isMenu) ?? false
+    }
+
+    private var coverBehind: Bool {
+        if share != nil { return sheet != nil }
+        return sheetBehind != nil
+    }
+
+    private func isMenu(_ kind: Sheet) -> Bool {
+        switch kind {
+        case .menu, .withdraw, .hours, .nextStop, .clubs: true
+        default: false
+        }
+    }
+
+    private func dismissCover() {
+        if share != nil {
+            share = nil
+            return
+        }
+        if let behind = sheetBehind {
+            sheet = behind
+        } else {
+            sheet = nil
+        }
+    }
+
+    private var trashTray: some View {
+        VStack(spacing: 4) {
+            Image(systemName: "trash")
+                .font(.chein(.title3))
+            L18Label(copy: c("拖到这里删除", "Drag here to delete"), style: .caption, weight: .semibold)
+        }
+        .foregroundStyle(trashHot ? CheinColor.primaryText : CheinColor.textSecondary)
+        .frame(maxWidth: .infinity, minHeight: 86)
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
+        .overlay {
+            if trashHot {
+                CheinColor.destructive.clipShape(CheinRadius.continuous(CheinRadius.card))
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+        .animation(CheinMotion.glass, value: trashShown)
+        .animation(CheinMotion.pop, value: trashHot)
     }
 
     private func dateRow(_ key: String, _ title: CheinCopy) -> some View {
@@ -2897,7 +3041,7 @@ struct TopicEditorScreen: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .padding(.horizontal, CheinSpace.side)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
     }
 
     private func sectionHead(_ title: CheinCopy, missing: Int, anchor: String, scroll: @escaping () -> Void = {}) -> some View {
@@ -2909,7 +3053,7 @@ struct TopicEditorScreen: View {
                     L18Label(copy: missCount(missing), style: .footnote, weight: .semibold, color: CheinColor.destructive)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .accessibilityLabel(c("还有 \(missing) 项未填，去填写", "\(missing) to fill in").text(lang))
                 .accessibilityIdentifier(anchor)
             }
@@ -2930,7 +3074,7 @@ struct TopicEditorScreen: View {
             .padding(.horizontal, CheinSpace.side)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
     }
 
     private func header(_ title: CheinCopy, complete: Bool, missing: CheinCopy, confirm: Bool = true, close: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
@@ -2986,7 +3130,7 @@ struct TopicEditorScreen: View {
                         .padding(.horizontal, 6)
                         .background(selected == index ? CheinColor.primaryFill : Color.clear, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .accessibilityLabel((label?(items[index]) ?? items[index]).text(lang))
             }
         }
@@ -3000,13 +3144,13 @@ struct TopicEditorScreen: View {
             Button { set(max(range.lowerBound, value - step)) } label: {
                 Image(systemName: "minus").frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(Text(lang == .en ? "Decrease" : "减少"))
             L18Label(copy: text, style: .body, weight: .semibold, align: .center).frame(minWidth: 58)
             Button { set(min(range.upperBound, value + step)) } label: {
                 Image(systemName: "plus").frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             .accessibilityLabel(Text(lang == .en ? "Increase" : "增加"))
         }
         .foregroundStyle(CheinColor.textPrimary)
@@ -3028,7 +3172,7 @@ struct TopicEditorScreen: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .background(modePick == value ? CheinColor.secondaryFill : Color.clear, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -3046,7 +3190,7 @@ struct TopicEditorScreen: View {
                 .frame(minHeight: CheinHit.minimum)
                 .background(CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
     }
 
     private func storyAdd(_ title: CheinCopy, _ icon: String, action: @escaping () -> Void) -> some View {
@@ -3057,7 +3201,7 @@ struct TopicEditorScreen: View {
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .accessibilityLabel(c("添加\(title.zh)", "Add \(title.en)").text(lang))
     }
 
@@ -3067,7 +3211,7 @@ struct TopicEditorScreen: View {
             Button(action: delete) {
                 Image(systemName: "xmark").frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
         }
     }
 
@@ -3078,7 +3222,7 @@ struct TopicEditorScreen: View {
                 .frame(minHeight: CheinHit.minimum)
                 .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
     }
 
     private func result(tone: L18Banner.Tone, title: CheinCopy, message: CheinCopy, why: CheinCopy? = nil, buttons: AnyView) -> some View {
@@ -3405,6 +3549,152 @@ extension TopicEditorScreen {
         "主题描述": "Theme description", "竖版封面": "Portrait cover", "主题类别": "Theme category",
         "外滩夜行俱乐部": "Bund Night Walk Club", "苏州河摄影社": "Suzhou Creek Photo Club", "寻味城市小队": "Flavor City Crew"
     ]
+}
+
+struct L18PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L18PopCard<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @State private var shown = false
+
+    var body: some View {
+        content()
+            .scaleEffect(shown ? 1 : 1.08)
+            .opacity(shown ? 1 : 0)
+            .animation(CheinMotion.pop, value: shown)
+            .task { shown = true }
+    }
+}
+
+struct L18PushCover<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @State private var shown = false
+
+    var body: some View {
+        content()
+            .scaleEffect(shown ? 1 : 0.92)
+            .opacity(shown ? 1 : 0)
+            .animation(CheinMotion.push, value: shown)
+            .task { shown = true }
+    }
+}
+
+struct L18SwipeBack: ViewModifier {
+    var onBack: () -> Void
+    @State private var dx: CGFloat = 0
+    @State private var tracking = false
+    @State private var finishing = false
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: dx)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8).onChanged { value in
+                    guard value.startLocation.x < 24 || tracking else { return }
+                    tracking = true
+                    let raw = value.translation.width
+                    dx = raw < 0 ? raw / 3 : raw
+                }.onEnded { value in
+                    guard tracking else { return }
+                    tracking = false
+                    finishing = value.predictedEndTranslation.width > 180
+                    dx = finishing ? 390 : 0
+                    if finishing { onBack() }
+                }
+            )
+            .animation(tracking ? nil : (finishing ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel), value: dx)
+    }
+}
+
+struct L18MotionSheet<Front: View, Behind: View>: View {
+    var pop: Bool
+    var showsBehind: Bool
+    var onDismiss: () -> Void
+    @ViewBuilder var behind: () -> Behind
+    @ViewBuilder var front: () -> Front
+    @State private var drag: CGFloat = 0
+    @State private var tracking = false
+    @State private var shown = false
+    @State private var closing = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let height = max(geo.size.height, 1)
+            let fade = max(0, 1 - max(0, drag) / height)
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(0.5 * (shown ? fade : 0))
+                    .ignoresSafeArea()
+                    .onTapGesture { close(height) }
+                if showsBehind {
+                    behind()
+                        .scaleEffect(0.92)
+                        .offset(y: 8)
+                        .opacity(0.8)
+                        .allowsHitTesting(false)
+                }
+                VStack(spacing: 0) {
+                    Capsule()
+                        .fill(CheinColor.textTertiary)
+                        .frame(width: 36, height: 5)
+                        .padding(.top, 8)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                        .opacity(shown ? 1 : 0.6)
+                        .animation(CheinMotion.glass, value: shown)
+                        .accessibilityLabel(Text("调整高度"))
+                    front()
+                }
+                .frame(maxWidth: .infinity, maxHeight: pop ? nil : .infinity, alignment: .top)
+                .background(CheinColor.ground.ignoresSafeArea())
+                .offset(y: shown ? drag : height)
+                .simultaneousGesture(dragGesture(height))
+            }
+            .animation(tracking ? nil : (pop ? CheinMotion.pop : CheinMotion.sheet), value: drag)
+            .animation(pop ? CheinMotion.pop : CheinMotion.sheet, value: shown)
+            .animation(CheinMotion.sheet, value: showsBehind)
+        }
+        .task { shown = true }
+        .task(id: closing) {
+            guard closing else { return }
+            try? await Task.sleep(nanoseconds: 320_000_000)
+            onDismiss()
+        }
+    }
+
+    private func dragGesture(_ height: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 6).onChanged { value in
+            guard !closing else { return }
+            if !tracking && value.startLocation.y >= 96 { return }
+            tracking = true
+            let raw = value.translation.height
+            drag = raw < 0 ? raw / 3 : raw
+        }.onEnded { value in
+            guard tracking, !closing else {
+                tracking = false
+                return
+            }
+            tracking = false
+            if value.predictedEndTranslation.height > height * 0.5 {
+                close(height)
+            } else {
+                drag = 0
+            }
+        }
+    }
+
+    private func close(_ height: CGFloat) {
+        guard !closing else { return }
+        closing = true
+        tracking = false
+        drag = height
+        shown = false
+    }
 }
 
 #Preview("publish-topic") {

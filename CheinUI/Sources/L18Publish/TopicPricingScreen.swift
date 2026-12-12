@@ -31,11 +31,16 @@ struct TopicPricingScreen: View {
                 nav
                 content
             }
+            .scaleEffect(partner == nil ? 1 : 0.94)
+            if let pick = partner {
+                L18PushCover {
+                    TopicPricingPartnerScreen(state: "normal", partnerIndex: pick.id, onClose: { partner = nil })
+                }
+            }
         }
+        .animation(CheinMotion.push, value: partner?.id)
+        .modifier(L18SwipeBack { report(CheinCopy(zh: "已返回", en: "Went back")) })
         .overlay(alignment: .bottom) { if let toast { L18Toast(copy: toast).padding(.bottom, CheinSpace.sectionTop) } }
-        .fullScreenCover(item: $partner) { pick in
-            TopicPricingPartnerScreen(state: "normal", partnerIndex: pick.id)
-        }
         .onChange(of: state) { _, _ in live = state }
         .task(id: live) {
             guard live == "submitting" else { return }
@@ -206,7 +211,7 @@ struct TopicPricingScreen: View {
                             .padding(.horizontal, CheinSpace.side)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .accessibilityLabel(Text(lang == .en
                             ? "View settlement terms for \(row.name.en)"
                             : "查看\(row.name.zh)的结算条款"))
@@ -278,7 +283,7 @@ struct TopicPricingScreen: View {
                 .padding(.horizontal, CheinSpace.cardGap)
                 .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .disabled(locked)
     }
 
@@ -291,7 +296,7 @@ struct TopicPricingScreen: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .accessibilityLabel(Text(delta < 0 ? (lang == .en ? "Decrease" : "减少") : (lang == .en ? "Increase" : "增加")))
     }
 
@@ -461,6 +466,7 @@ struct PartnerPick: Identifiable {
 struct TopicPricingPartnerScreen: View {
     var state: String
     var partnerIndex: Int
+    var onClose: () -> Void = {}
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @State private var live: String
@@ -468,9 +474,10 @@ struct TopicPricingPartnerScreen: View {
     @State private var opened: String?
     @State private var profile = false
 
-    init(state: String, partnerIndex: Int = 0) {
+    init(state: String, partnerIndex: Int = 0, onClose: @escaping () -> Void = {}) {
         self.state = state
         self.partnerIndex = partnerIndex
+        self.onClose = onClose
         _live = State(initialValue: state)
     }
 
@@ -495,6 +502,7 @@ struct TopicPricingPartnerScreen: View {
                 HStack {
                     CheinBackButton {
                         report(CheinCopy(zh: "已返回定价", en: "Back to pricing"))
+                        onClose()
                         dismiss()
                     }
                     Spacer(minLength: CheinSpace.side)
@@ -510,8 +518,19 @@ struct TopicPricingPartnerScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 bodyContent
             }
-            if profile { profileSheet }
+            if profile {
+                L18MotionSheet(pop: false, showsBehind: false, onDismiss: { profile = false }) {
+                    EmptyView()
+                } front: {
+                    profileBody
+                }
+            }
         }
+        .modifier(L18SwipeBack {
+            report(CheinCopy(zh: "已返回定价", en: "Back to pricing"))
+            onClose()
+            dismiss()
+        })
         .overlay(alignment: .bottom) { if let toast { L18Toast(copy: toast).padding(.bottom, CheinSpace.sectionTop) } }
         .onChange(of: state) { _, _ in live = state }
         .accessibilityIdentifier(opened ?? "topic-pricing-partner")
@@ -587,7 +606,7 @@ struct TopicPricingPartnerScreen: View {
                     L18Label(copy: CheinCopy(zh: "查看", en: "View"), style: .footnote, weight: .semibold)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(lang == .en
                     ? "View \(partner.name.en)'s full page"
                     : "查看\(partner.name.zh)完整主页"))
@@ -620,7 +639,7 @@ struct TopicPricingPartnerScreen: View {
                     .frame(minHeight: CheinHit.minimum)
                     .padding(.horizontal, CheinSpace.side)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .disabled(!row.2)
             }
         }
@@ -686,11 +705,8 @@ struct TopicPricingPartnerScreen: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private var profileSheet: some View {
-        ZStack(alignment: .bottom) {
-            CheinColor.ground.opacity(0.72).ignoresSafeArea()
-                .onTapGesture { profile = false }
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+    private var profileBody: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L18SheetHeader(title: partner.name, onClose: { profile = false })
                 if let blurb = partner.blurb {
                     L18Label(copy: blurb, style: .body, color: CheinColor.textSecondary)
@@ -706,9 +722,8 @@ struct TopicPricingPartnerScreen: View {
                 }
                 CheinButton(L18Copy.close.text(lang), kind: .secondary) { profile = false }
                     .padding(CheinSpace.side)
-            }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
         }
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
     }
 
     private func missing(_ title: CheinCopy, _ button: CheinCopy, detail: CheinCopy? = nil) -> some View {

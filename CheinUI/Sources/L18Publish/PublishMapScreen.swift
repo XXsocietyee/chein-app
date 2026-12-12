@@ -11,6 +11,7 @@ struct PublishMapScreen: View {
     @State private var nodes: [MapStop]
     @State private var selected: Int = 0
     @State private var opened: String?
+    @State private var dragging: String?
 
     struct MapStop: Identifiable, Equatable {
         var id: String
@@ -45,6 +46,8 @@ struct PublishMapScreen: View {
                 hint
             }
         }
+        .animation(CheinMotion.push, value: nodes.count)
+        .modifier(L18SwipeBack { report(CheinCopy(zh: "已返回", en: "Went back")) })
         .overlay(alignment: .bottom) { toastView }
         .onChange(of: state) { _, next in
             live = next
@@ -84,7 +87,9 @@ struct PublishMapScreen: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             .background(selected == index ? CheinColor.primaryFill : CheinColor.warning, in: Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
+                    .scaleEffect(dragging == stop.id ? 1.03 : 1)
+                    .animation(CheinMotion.pop, value: dragging == stop.id)
                     .accessibilityLabel(Text(lang == .en
                         ? "Stop \(index + 1) \(stop.name.en), drag to move"
                         : "第 \(index + 1) 个节点 \(stop.name.zh)，拖动可移动"))
@@ -110,12 +115,14 @@ struct PublishMapScreen: View {
     private func drag(index: Int, in size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 12, coordinateSpace: .named("l18map"))
             .onChanged { value in
+                dragging = nodes[index].id
                 let x = min(max(value.location.x / size.width, 0.04), 0.96)
                 let y = min(max(value.location.y / size.height, 0.10), 0.78)
                 nodes[index].x = x
                 nodes[index].y = y
             }
             .onEnded { value in
+                dragging = nil
                 let moved = abs(value.translation.width) >= 12 || abs(value.translation.height) >= 12
                 if moved { report(CheinCopy(zh: "已移动节点位置", en: "Stop moved")) }
             }
@@ -186,7 +193,7 @@ struct PublishMapScreen: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(CheinColor.primaryFill, in: Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .accessibilityLabel(CheinCopy(zh: "添加节点", en: "Add stop").text(lang))
         .cheinHaptic(.medium, trigger: nodes.count)
     }

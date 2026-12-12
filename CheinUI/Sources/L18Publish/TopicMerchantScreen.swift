@@ -54,13 +54,26 @@ struct TopicMerchantInfoScreen: View {
                 nav
                 content
             }
-            if let ask { dialog(ask) }
+            if let ask { L18PopCard { dialog(ask) } }
+            if share != nil || navMenu || qaMenu || sheet != nil {
+                L18MotionSheet(pop: share == nil && sheet == nil, showsBehind: share != nil && (sheet != nil || navMenu || qaMenu), onDismiss: dismissCover) {
+                    if navMenu { navMore } else if qaMenu { qaMore } else if let kind = sheet { sheetContent(kind) }
+                } front: {
+                    if let message = share {
+                        L18ShareSheet(message: message)
+                    } else if navMenu {
+                        navMore
+                    } else if qaMenu {
+                        qaMore
+                    } else if let kind = sheet {
+                        sheetContent(kind)
+                    }
+                }
+            }
         }
+        .animation(CheinMotion.push, value: opened)
+        .modifier(L18SwipeBack { report(CheinCopy(zh: "已返回", en: "Went back")) })
         .overlay(alignment: .bottom) { if let toast { L18Toast(copy: toast).padding(.bottom, CheinSpace.cta) } }
-        .sheet(item: $sheet) { sheetContent($0) }
-        .sheet(isPresented: $navMenu) { navMore }
-        .sheet(isPresented: $qaMenu) { qaMore }
-        .sheet(item: $share) { L18ShareSheet(message: $0) }
         .onChange(of: state) { _, _ in live = state }
         .accessibilityIdentifier(opened ?? "topic-merchant-info")
     }
@@ -200,7 +213,7 @@ struct TopicMerchantInfoScreen: View {
                         L18Label(copy: CheinCopy(zh: "台账", en: "Ledger"), style: .footnote, color: CheinColor.textTertiary)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                 }
                 .padding(.top, CheinSpace.sectionTop)
                 .padding(.horizontal, CheinSpace.side)
@@ -228,7 +241,7 @@ struct TopicMerchantInfoScreen: View {
                         .padding(.horizontal, CheinSpace.side)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 }
 
@@ -344,7 +357,7 @@ struct TopicMerchantInfoScreen: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                     }
                 }
             }
@@ -369,7 +382,7 @@ struct TopicMerchantInfoScreen: View {
             }
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .accessibilityIdentifier(id)
     }
 
@@ -413,7 +426,7 @@ struct TopicMerchantInfoScreen: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .foregroundStyle(CheinColor.textPrimary)
     }
 
@@ -623,7 +636,7 @@ struct TopicMerchantInfoScreen: View {
             .padding(CheinSpace.side)
             .background(on ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -647,6 +660,13 @@ struct TopicMerchantInfoScreen: View {
                 ask = nil
             }, onCancel: { ask = nil })
         }
+    }
+
+    private func dismissCover() {
+        if share != nil { share = nil; return }
+        if navMenu { navMenu = false; return }
+        if qaMenu { qaMenu = false; return }
+        sheet = nil
     }
 
     private func report(_ copy: CheinCopy) { toast = copy }
@@ -849,9 +869,17 @@ struct TopicMerchantApplyScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 content
             }
+            if let kind = sheet {
+                L18MotionSheet(pop: false, showsBehind: false, onDismiss: { sheet = nil }) {
+                    EmptyView()
+                } front: {
+                    sheetContent(kind)
+                }
+            }
         }
+        .animation(CheinMotion.push, value: photos)
+        .modifier(L18SwipeBack { report(CheinCopy(zh: "已返回", en: "Went back")) })
         .overlay(alignment: .bottom) { if let toast { L18Toast(copy: toast).padding(.bottom, CheinSpace.sectionTop) } }
-        .sheet(item: $sheet) { sheetContent($0) }
         .onChange(of: state) { _, next in
             live = next
             takeEditRequest()
@@ -952,7 +980,7 @@ struct TopicMerchantApplyScreen: View {
                         .padding(.horizontal, CheinSpace.side)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .padding(.horizontal, CheinSpace.side)
 
                 fieldButton(
@@ -1056,7 +1084,7 @@ struct TopicMerchantApplyScreen: View {
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .foregroundStyle(CheinColor.textPrimary)
             } else {
                 HStack {
@@ -1073,7 +1101,7 @@ struct TopicMerchantApplyScreen: View {
                                     .font(.chein(.caption, weight: .bold))
                                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .accessibilityLabel(Text(lang == .en ? "Remove photo \(index + 1)" : "删除场地照片 \(index + 1)"))
                         }
                     }
@@ -1088,7 +1116,7 @@ struct TopicMerchantApplyScreen: View {
                             }
                             .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityLabel(CheinCopy(zh: "添加场地照片", en: "Add a venue photo").text(lang))
                     }
@@ -1138,7 +1166,7 @@ struct TopicMerchantApplyScreen: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         return Group {
             if framed {
                 button
@@ -1173,7 +1201,7 @@ struct TopicMerchantApplyScreen: View {
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                             .padding(.horizontal, CheinSpace.side)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                     }
                 case .time:
@@ -1197,7 +1225,7 @@ struct TopicMerchantApplyScreen: View {
                             .frame(minHeight: CheinSpace.rowHeight)
                             .padding(.horizontal, CheinSpace.side)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                     }
                 case .cal:
@@ -1235,7 +1263,7 @@ struct TopicMerchantApplyScreen: View {
                                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                                     .background(on ? CheinColor.primaryFill : inside ? CheinColor.secondaryFill : Color.clear, in: Circle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .disabled(disabled)
                             .accessibilityLabel(Text(lang == .en ? "\(day) December" : "12月\(day)日"))
                         }
