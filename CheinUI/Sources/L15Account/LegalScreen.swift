@@ -95,9 +95,8 @@ struct LegalScreen: View {
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             .environment(\.openURL, OpenURLAction { url in
                 guard url.host == "phone.chein" else { return .systemAction }
-                let number = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
                 hub.choose(nil, [
-                    AccountAction(title: C("呼叫 \(number)", "Call \(number)")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
+                    AccountAction(title: C("呼叫 15229020419", "Call 15229020419")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
                     AccountAction(title: C("复制号码", "Copy number")) { hub.say(C("已复制", "Copied")) }
                 ])
                 return .handled

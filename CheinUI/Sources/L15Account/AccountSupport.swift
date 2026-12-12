@@ -23,7 +23,11 @@ enum AccountMetrics {
     static let cropMin: CGFloat = 1
     static let cropMax: CGFloat = 3
     static let cropStep: CGFloat = 0.25
-    static let cropPan = CheinSpace.rowHeight + CheinSpace.cta
+    static let cropSide = CheinSpace.sectionTop * 10
+    static let cropPan: CGFloat = 110
+    static let cropScrim = 0.6
+    static let cropEdge = 0.8
+    static let cropGrid = 0.3
     static let rule: CGFloat = 1
     static let tabMark = CheinSpace.titleToContent + CheinRadius.s
     /// Prototype save, crop, and avatar waits. The 4s undo window is only for swipe-delete.
@@ -908,6 +912,7 @@ struct AccountSheetHeader: View {
                 .frame(maxWidth: .infinity)
             if let onConfirm {
                 CheinFormConfirm(isComplete: isComplete, missing: missing, action: onConfirm)
+                    .accessibilityLabel(Text(hub.text(C("完成", "Done"))))
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }

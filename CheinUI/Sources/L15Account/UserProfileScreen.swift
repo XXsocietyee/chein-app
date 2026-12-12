@@ -165,14 +165,15 @@ struct UserProfileScreen: View {
             if isSelf {
                 CheinButton(hub.text(C("编辑资料", "Edit profile"))) { hub.go("profile-edit") }
             } else {
-                CheinButton(
-                    hub.text(followed ? C("已关注", "Following") : C("关注", "Following")),
-                    kind: followed ? .secondary : .primary
+                labeledButton(
+                    followed ? C("已关注", "Following") : C("关注", "Following"),
+                    systemImage: followed ? "checkmark" : nil,
+                    primary: !followed
                 ) {
                     hub.following[person.id] = !followed
                     hub.say(hub.following[person.id] == true ? C("已关注", "Following") : C("已取消关注", "Unfollowed"))
                 }
-                CheinButton(hub.text(C("发消息", "Send message")), kind: .secondary) {
+                labeledButton(C("发消息", "Send message"), systemImage: "bubble.left", primary: false) {
                     hub.go("im-chat", params: ["name": hub.text(person.name)])
                 }
             }
@@ -304,5 +305,25 @@ struct UserProfileScreen: View {
         }
         .padding(CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop)
+    }
+
+    private func labeledButton(_ title: CheinCopy, systemImage: String?, primary: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: AccountMetrics.tight) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.chein(.body, weight: .semibold))
+                }
+                Text(hub.text(title))
+                    .font(.chein(.body, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+            }
+            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .padding(.horizontal, AccountMetrics.tight)
+            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }

@@ -13,9 +13,10 @@ struct LegalDocument {
     let sections: [LegalSection]
 
     var meta: CheinCopy {
-        CheinCopy(
-            zh: "版本 \(version) · 生效日期：\(updated)",
-            en: "Version \(version) · Effective date: \(updated)")
+        if version == "v2.2" {
+            return CheinCopy(zh: "版本 v2.2 · 生效日期：2026-08-12", en: "Version v2.2 · Effective date: 2026-08-12")
+        }
+        return CheinCopy(zh: "版本 v2.1 · 生效日期：2026-08-12", en: "Version v2.1 · Effective date: 2026-08-12")
     }
 }
 

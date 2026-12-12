@@ -49,6 +49,7 @@ struct FollowListScreen: View {
                 }
             }
         }
+        .accessibilityInputLabels([Text(hub.text(C("关注与粉丝", "Following and followers")))])
     }
 
     private var search: some View {
