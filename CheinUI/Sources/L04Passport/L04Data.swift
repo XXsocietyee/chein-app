@@ -76,12 +76,12 @@ enum L04Data {
         L04Run(id: "s4", title: L04Copy.oldTown, dateCard: L04Copy.nov15, dateFull: L04Copy.fullNov15, start: "14:00", km: "4.0", shops: 4, time: "1:30", foot: 7, pct: 9, medals: [L04Copy.firstRoamBadge], stamps: 1, month: nil)
     ]
 
-    static let extraRun = L04Run(id: "s5", title: L04Copy.wukang, dateCard: L04Copy.oct30, dateFull: L04Copy.fullOct30, start: "16:10", km: "2.4", shops: 2, time: "0:58", foot: 2, pct: 4, medals: [], stamps: 1, month: L04Copy.monthOct)
+    static let extraRun = L04Run(id: "s5", title: L04Copy.wukang, dateCard: L04Copy.oct30, dateFull: L04Copy.oct30, start: "", km: "2.4", shops: 2, time: "0:58", foot: 0, pct: 0, medals: [], stamps: 1, month: L04Copy.monthOct)
 
+    /// A history card can carry a timestamp that is not in the session list.
+    /// The record page then shows the first session, matching `sessions.find(ts) || sessions[0]`.
     static func run(_ id: String) -> L04Run {
-        if let found = runs.first(where: { $0.id == id }) { return found }
-        if extraRun.id == id { return extraRun }
-        return runs[0]
+        runs.first { $0.id == id } ?? runs[0]
     }
 
     static let places: [L04Place] = [

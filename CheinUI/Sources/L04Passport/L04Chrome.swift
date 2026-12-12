@@ -435,9 +435,9 @@ struct L04ShareSheet: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinSpace.side) {
                     share(L04Copy.wechatFriend, "bubble.left", L04Copy.sentWeChat)
-                    share(L04Copy.moments, "sparkles", L04Copy.sharedMoments)
-                    share(L04Copy.copyLink, "link", L04Copy.linkCopied)
-                    share(L04Copy.makePoster, "photo", L04Copy.posterReady)
+                    share(L04Copy.moments, "sparkle", L04Copy.sharedMoments)
+                    share(L04Copy.copyLink, "square.and.arrow.up", L04Copy.linkCopied)
+                    share(L04Copy.makePoster, "camera", L04Copy.posterReady)
                     share(L04Copy.saveImage, "square.and.arrow.down", L04Copy.savedPhotos)
                 }
                 .padding(.vertical, CheinSpace.side)

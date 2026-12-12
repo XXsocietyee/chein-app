@@ -70,9 +70,9 @@ struct RecordPage: View {
             }
         case "gone":
             L04StateBox(symbol: "lock", title: L04Copy.footprintHidden, actionTitle: L04Copy.goRoam) {
-                session.open("roam")
+                session.open(CheinLink.to("roam"))
             }
-        default:
+        case "normal":
             replay
             facts
             section(L04Copy.rewards)
@@ -98,6 +98,8 @@ struct RecordPage: View {
             CheinButton(L04Copy.shareCard.text(lang)) { showCard = true }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
+        default:
+            EmptyView()
         }
     }
 
@@ -139,7 +141,7 @@ struct RecordPage: View {
                             .font(.chein(.footnote, weight: .semibold))
                             .l04Wrap()
                         if playing == false {
-                            Image(systemName: "play.fill")
+                            Image(systemName: "play")
                                 .font(.chein(.caption, weight: .bold))
                         }
                     }
@@ -174,7 +176,7 @@ struct RecordPage: View {
                     .fill(place.tint)
                     .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
                 Circle()
-                    .stroke(CheinColor.textPrimary, lineWidth: 2)
+                    .stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs / 4)
                     .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
                 Circle()
                     .fill(CheinColor.textPrimary)
@@ -236,14 +238,14 @@ struct RecordPage: View {
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(CheinColor.textTertiary).frame(height: 1)
+            Divider()
         }
     }
 
     private func rewardRow(_ medal: CheinCopy) -> some View {
-        L04Hit(haptic: .light) { session.open("p3-badge-wall") } label: {
+        L04Hit(haptic: .light) { session.open(CheinLink.to("p3-badge-wall")) } label: {
             HStack(spacing: CheinSpace.side) {
-                L04Mark(symbol: "star.fill", gold: true)
+                L04Mark(symbol: "star", gold: true)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(medal.text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -263,7 +265,7 @@ struct RecordPage: View {
     }
 
     private func placeRow(_ place: L04Place) -> some View {
-        L04Hit(haptic: .light) { session.open("poi-detail") } label: {
+        L04Hit(haptic: .light) { session.open(CheinLink.to("poi-detail")) } label: {
             HStack(spacing: CheinSpace.side) {
                 L04Mark(symbol: "mappin")
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -428,7 +430,7 @@ struct RecordPage: View {
             HStack(alignment: .top, spacing: CheinSpace.side) {
                 CheinButton(L04Copy.stronghold.text(lang), kind: .secondary) {
                     pinID = nil
-                    session.open("poi-detail")
+                    session.open(CheinLink.to("poi-detail"))
                 }
                 CheinButton(L04Copy.directions.text(lang)) { showDirections = true }
             }
@@ -441,7 +443,7 @@ struct RecordPage: View {
         Button {
             castTick += 1
             pinID = nil
-            session.open("city-stamp")
+            session.open(CheinLink.to("city-stamp"))
         } label: {
             HStack(spacing: CheinRadius.xs) {
                 Image(systemName: "camera")
