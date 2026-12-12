@@ -18,7 +18,7 @@ struct SettingsScreen: View {
             ScrollView {
                 AccountLargeTitle(title: C("设置", "Settings"))
                 if phase == "offline" {
-                    AccountBanner(tone: .failure, text: C("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"))
+                    LaneBanner(tone: .failure, text: C("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"))
                 }
                 AccountGroup {
                     firstRow
@@ -168,6 +168,15 @@ struct SettingsScreen: View {
 private struct HowToSheet: View {
     @EnvironmentObject private var hub: AccountHub
 
+    private var stepToasts: [CheinCopy] {
+        [
+            C("第 1 步：选一条主题路线", "Step 1: Pick a themed route"),
+            C("第 2 步：报名并拿到票", "Step 2: Sign up and get your ticket"),
+            C("第 3 步：到点打卡、解谜", "Step 3: Check in and solve puzzles on time"),
+            C("第 4 步：点亮城市", "Step 4: Light up the city")
+        ]
+    }
+
     private var steps: [(String, CheinCopy, CheinCopy)] {
         [
             ("point.topleft.down", C("选一条主题路线", "Pick a themed route"), C("在模板或附近活动里挑一条感兴趣的城市路线", "Pick a city route you like from templates or nearby events")),
@@ -185,7 +194,7 @@ private struct HowToSheet: View {
                     let step = steps[index]
                     Button {
                         hub.sheet = nil
-                        hub.say(C("第 \(index + 1) 步：\(hub.text(step.1))", "Step \(index + 1): \(hub.text(step.1))"))
+                        hub.say(stepToasts[index])
                     } label: {
                         HStack(alignment: .top, spacing: AccountMetrics.tight) {
                             Image(systemName: step.0)
@@ -223,11 +232,11 @@ private struct HowToSheet: View {
 private struct AIHistorySheet: View {
     @EnvironmentObject private var hub: AccountHub
 
-    private var rows: [(CheinCopy, CheinCopy)] {
+    private var rows: [(CheinCopy, CheinCopy, CheinCopy)] {
         [
-            (C("外滩夜行 · 线索助手", "Bund Night Walk · Clue helper"), C("12月10日 21:40 · 6 条对话", "Dec 10 21:40 · 6 messages")),
-            (C("寻味城市 · 店铺推荐", "Taste the City · Shop picks"), C("12月6日 13:12 · 3 条对话", "Dec 6 13:12 · 3 messages")),
-            (C("发布主题 · 文案润色", "Publish theme · Copy polish"), C("11月29日 18:03 · 9 条对话", "Nov 29 18:03 · 9 messages"))
+            (C("外滩夜行 · 线索助手", "Bund Night Walk · Clue helper"), C("12月10日 21:40 · 6 条对话", "Dec 10 21:40 · 6 messages"), C("打开：外滩夜行 · 线索助手", "Open: Bund Night Walk · Clue helper")),
+            (C("寻味城市 · 店铺推荐", "Taste the City · Shop picks"), C("12月6日 13:12 · 3 条对话", "Dec 6 13:12 · 3 messages"), C("打开：寻味城市 · 店铺推荐", "Open: Taste the City · Shop picks")),
+            (C("发布主题 · 文案润色", "Publish theme · Copy polish"), C("11月29日 18:03 · 9 条对话", "Nov 29 18:03 · 9 messages"), C("打开：发布主题 · 文案润色", "Open: Publish theme · Copy polish"))
         ]
     }
 
@@ -241,7 +250,7 @@ private struct AIHistorySheet: View {
                     AccountGroup {
                         ForEach(rows.indices, id: \.self) { index in
                             AccountRow(title: rows[index].0, subtitle: rows[index].1, systemImage: "sparkles", action: {
-                                hub.say(C("打开：\(hub.text(rows[index].0))", "Open: \(hub.text(rows[index].0))"), haptic: .light)
+                                hub.say(rows[index].2, haptic: .light)
                             })
                         }
                     }
@@ -282,12 +291,12 @@ private struct GovernanceSheet: View {
                 AccountSheetHeader(title: C("帖文处置与申诉", "Post actions & appeals"), onConfirm: nil)
                 AccountGroup {
                     AccountRow(
-                        title: C("「昨晚的外滩夜行…」", "\"Last night's Bund Night Walk…\""),
+                        title: C("「昨晚的外滩夜行…」", "“Last night's Bund Night Walk…”"),
                         subtitle: C("12月3日 · 限制展示 · 可申诉至 12月10日", "Dec 3 · limited visibility · appeal by Dec 10"),
                         action: { hub.go(CheinLink.to("appeal")) }
                     )
                     AccountRow(
-                        title: C("「胶片第二站…」", "\"Film, stop two…\""),
+                        title: C("「胶片第二站…」", "“Film, stop two…”"),
                         subtitle: C("11月20日 · 申诉已通过，已恢复展示", "Nov 20 · appeal approved, listing restored"),
                         action: { hub.go(CheinLink.to("post-detail"), params: ["id": "p2"]) }
                     )
@@ -301,5 +310,43 @@ private struct GovernanceSheet: View {
             }
             .padding(.top, CheinSpace.side)
         }
+    }
+}
+
+private struct LaneBanner: View {
+    @EnvironmentObject private var hub: AccountHub
+    enum Tone { case info, success, failure }
+    var tone: Tone = .info
+    let text: CheinCopy
+    var actionTitle: CheinCopy?
+    var action: (() -> Void)?
+
+    var body: some View {
+        let ink = tone == .failure ? CheinColor.destructive : (tone == .success ? CheinColor.success : CheinColor.accent)
+        let wash = (tone == .failure ? CheinColor.sealInk : ink).opacity(0.14)
+        HStack(alignment: .center, spacing: AccountMetrics.tight) {
+            Image(systemName: tone == .failure ? "exclamationmark.triangle" : (tone == .success ? "checkmark.circle" : "info.circle"))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(ink)
+            Text(hub.text(text))
+                .font(.chein(.footnote))
+                .foregroundStyle(ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let actionTitle, let action {
+                Button(action: action) {
+                    Text(hub.text(actionTitle))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, AccountMetrics.tight)
+        .background(wash, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
     }
 }

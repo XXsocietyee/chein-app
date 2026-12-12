@@ -267,7 +267,7 @@ struct DeregisterScreen: View {
             VStack(spacing: 0) {
                 AccountRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go(CheinLink.to("withdraw-history")) })
                 AccountRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: { hub.go(CheinLink.to("ticket-wallet")) })
-                AccountRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of \"Bund Night Walk Club\""), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
+                AccountRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
             }
             .padding(.horizontal, -CheinSpace.side)
             Button {
@@ -302,7 +302,7 @@ struct DeregisterScreen: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button { hub.go(CheinLink.to("legal"), params: ["type": "deregister"]) } label: {
-                    Text(hub.text(C("查看《账号注销须知》", "View \"Account Deletion Notice\"")))
+                    Text(hub.text(C("查看《账号注销须知》", "View “Account Deletion Notice”")))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)

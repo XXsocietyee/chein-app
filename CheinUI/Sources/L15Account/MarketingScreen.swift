@@ -76,7 +76,7 @@ struct MarketingScreen: View {
             )
         } else if phase == "normal" || phase == "failed" {
             if phase == "failed" {
-                AccountBanner(tone: .failure, text: C("营销同意状态未更新：网络超时，开关已还原", "Marketing consent status wasn’t updated: network timed out, toggle restored"))
+                LaneBanner(tone: .failure, text: C("营销同意状态未更新：网络超时，开关已还原", "Marketing consent status wasn’t updated: network timed out, toggle restored"))
             }
             ForEach(merchants, id: \.id) { merchant in
                 HStack(spacing: AccountMetrics.tight) {
@@ -118,12 +118,67 @@ struct MarketingScreen: View {
             get: { hub.marketing[key] ?? false },
             set: { hub.marketing[key] = $0 }
         )
-        let onText = coupon
-            ? C("已接收 \(name.zh) 的优惠券", "Received \(name.en) ’s coupons")
-            : C("已接收 \(name.zh) 的活动消息", "Received \(name.en) ’s event messages")
-        let offText = coupon
-            ? C("不再接收 \(name.zh) 的优惠券", "Stop receiving \(name.en) ’s coupons")
-            : C("不再接收 \(name.zh) 的活动消息", "Stop receiving \(name.en) ’s event messages")
+        let onText = merchantReceipt(name.zh, coupon: coupon, on: true)
+        let offText = merchantReceipt(name.zh, coupon: coupon, on: false)
         return AccountToggleRow(title: title, isOn: binding, onText: onText, offText: offText)
+    }
+}
+
+private func merchantReceipt(_ name: String, coupon: Bool, on: Bool) -> CheinCopy {
+    switch (name, coupon, on) {
+    case ("外滩老码头咖啡", false, true): return C("已接收 外滩老码头咖啡 的活动消息", "Received Bund Old Dock Coffee ’s event messages")
+    case ("外滩老码头咖啡", false, false): return C("不再接收 外滩老码头咖啡 的活动消息", "Stop receiving Bund Old Dock Coffee ’s event messages")
+    case ("外滩老码头咖啡", true, true): return C("已接收 外滩老码头咖啡 的优惠券", "Received Bund Old Dock Coffee ’s coupons")
+    case ("外滩老码头咖啡", true, false): return C("不再接收 外滩老码头咖啡 的优惠券", "Stop receiving Bund Old Dock Coffee ’s coupons")
+    case ("寻味弄堂小馆", false, true): return C("已接收 寻味弄堂小馆 的活动消息", "Received Taste Seeker Alley Diner ’s event messages")
+    case ("寻味弄堂小馆", false, false): return C("不再接收 寻味弄堂小馆 的活动消息", "Stop receiving Taste Seeker Alley Diner ’s event messages")
+    case ("寻味弄堂小馆", true, true): return C("已接收 寻味弄堂小馆 的优惠券", "Received Taste Seeker Alley Diner ’s coupons")
+    case ("寻味弄堂小馆", true, false): return C("不再接收 寻味弄堂小馆 的优惠券", "Stop receiving Taste Seeker Alley Diner ’s coupons")
+    case ("苏州河胶片冲印", false, true): return C("已接收 苏州河胶片冲印 的活动消息", "Received Suzhou Creek film lab ’s event messages")
+    case ("苏州河胶片冲印", false, false): return C("不再接收 苏州河胶片冲印 的活动消息", "Stop receiving Suzhou Creek film lab ’s event messages")
+    case ("苏州河胶片冲印", true, true): return C("已接收 苏州河胶片冲印 的优惠券", "Received Suzhou Creek film lab ’s coupons")
+    case ("苏州河胶片冲印", true, false): return C("不再接收 苏州河胶片冲印 的优惠券", "Stop receiving Suzhou Creek film lab ’s coupons")
+    default:
+        return on
+            ? C("已接收 \(name) 的\(coupon ? "优惠券" : "活动消息")", "Received \(name) ’s \(coupon ? "coupons" : "event messages")")
+            : C("不再接收 \(name) 的\(coupon ? "优惠券" : "活动消息")", "Stop receiving \(name) ’s \(coupon ? "coupons" : "event messages")")
+    }
+}
+
+private struct LaneBanner: View {
+    @EnvironmentObject private var hub: AccountHub
+    enum Tone { case info, success, failure }
+    var tone: Tone = .info
+    let text: CheinCopy
+    var actionTitle: CheinCopy?
+    var action: (() -> Void)?
+
+    var body: some View {
+        let ink = tone == .failure ? CheinColor.destructive : (tone == .success ? CheinColor.success : CheinColor.accent)
+        let wash = (tone == .failure ? CheinColor.sealInk : ink).opacity(0.14)
+        HStack(alignment: .center, spacing: AccountMetrics.tight) {
+            Image(systemName: tone == .failure ? "exclamationmark.triangle" : (tone == .success ? "checkmark.circle" : "info.circle"))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(ink)
+            Text(hub.text(text))
+                .font(.chein(.footnote))
+                .foregroundStyle(ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let actionTitle, let action {
+                Button(action: action) {
+                    Text(hub.text(actionTitle))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, AccountMetrics.tight)
+        .background(wash, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
     }
 }

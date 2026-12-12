@@ -57,7 +57,7 @@ struct AboutScreen: View {
                 .padding(.bottom, CheinSpace.sectionTop)
                 if phase == "update" {
                     ZStack(alignment: .trailing) {
-                        AccountBanner(
+                        LaneBanner(
                             text: C("发现新版本 1.0.1", "New version 1.0.1 available"),
                             actionTitle: C("更新", "Update")
                         ) {
@@ -248,5 +248,43 @@ private struct CheinMark: Shape {
             clockwise: false
         )
         return path
+    }
+}
+
+private struct LaneBanner: View {
+    @EnvironmentObject private var hub: AccountHub
+    enum Tone { case info, success, failure }
+    var tone: Tone = .info
+    let text: CheinCopy
+    var actionTitle: CheinCopy?
+    var action: (() -> Void)?
+
+    var body: some View {
+        let ink = tone == .failure ? CheinColor.destructive : (tone == .success ? CheinColor.success : CheinColor.accent)
+        let wash = (tone == .failure ? CheinColor.sealInk : ink).opacity(0.14)
+        HStack(alignment: .center, spacing: AccountMetrics.tight) {
+            Image(systemName: tone == .failure ? "exclamationmark.triangle" : (tone == .success ? "checkmark.circle" : "info.circle"))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(ink)
+            Text(hub.text(text))
+                .font(.chein(.footnote))
+                .foregroundStyle(ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let actionTitle, let action {
+                Button(action: action) {
+                    Text(hub.text(actionTitle))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, AccountMetrics.tight)
+        .background(wash, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
     }
 }

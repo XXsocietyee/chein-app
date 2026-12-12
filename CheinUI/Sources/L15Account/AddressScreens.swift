@@ -23,7 +23,7 @@ struct AddressListScreen: View {
                     subtitle: params["pick"] == "1" ? C("选择本次报名的参与人", "Choose participants for this sign-up") : nil
                 )
                 if phase == "refreshing" {
-                    AccountBanner(text: C("正在更新参与人信息…", "Updating participant info…"))
+                    LaneBanner(text: C("正在更新参与人信息…", "Updating participant info…"))
                 }
                 bodyContent
             }
@@ -88,7 +88,7 @@ struct AddressListScreen: View {
         HStack(spacing: AccountMetrics.tight) {
             Button {
                 picked = person.id
-                hub.say(C("已选择 \(person.name)", "Selected \(participantEnglish(person.name))"), haptic: .selection)
+                hub.say(selectedCopy(person.name), haptic: .selection)
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: AccountMetrics.tight) {
                     Text(person.name)
@@ -119,7 +119,7 @@ struct AddressListScreen: View {
             Button {
                 hub.ask(
                     C("删除参与人信息？", "Delete attendee info?"),
-                    message: C("删除「\(person.name)」后，报名时需要重新填写", "Delete “ \(participantEnglish(person.name))”, you'll need to fill it in again when signing up"),
+                    message: deleteMessage(person.name),
                     confirm: C("删除", "Delete"),
                     destructive: true
                 ) {
@@ -136,11 +136,11 @@ struct AddressListScreen: View {
                     .background(CheinColor.secondaryFill, in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(hub.text(C("删除\(person.name)", "Delete \(person.name)"))))
+            .accessibilityLabel(Text(hub.text(deleteName(person.name))))
         }
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
-        .background(picked == person.id ? CheinColor.accent.opacity(AccountMetrics.dim) : Color.clear)
+        .background(picked == person.id ? CheinColor.accent.opacity(0.14) : Color.clear)
         .animation(CheinMotion.glass, value: picked)
     }
 }
@@ -234,11 +234,11 @@ struct AddressEditScreen: View {
                     }
                     .padding(.top, CheinSpace.side)
                     if phase == "submitting" {
-                        AccountBanner(text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"))
+                        LaneBanner(text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"))
                     } else if phase == "success" {
-                        AccountBanner(tone: .success, text: C("参与人信息已保存", "Attendee info saved"))
+                        LaneBanner(tone: .success, text: C("参与人信息已保存", "Attendee info saved"))
                     } else if phase == "failed" {
-                        AccountBanner(tone: .failure, text: C("参与人信息没有保存", "Attendee info wasn't saved"), actionTitle: C("重试保存", "Retry saving")) {
+                        LaneBanner(tone: .failure, text: C("参与人信息没有保存", "Attendee info wasn't saved"), actionTitle: C("重试保存", "Retry saving")) {
                             save()
                         }
                     }
@@ -423,11 +423,27 @@ private struct ParticipantField: View {
     }
 }
 
-private func participantEnglish(_ name: String) -> String {
+private func selectedCopy(_ name: String) -> CheinCopy {
     switch name {
-    case "林野": return "Lin Ye"
-    case "周小满": return "Zhou Xiaoman"
-    default: return name
+    case "林野": return C("已选择 林野", "Selected Lin Ye")
+    case "周小满": return C("已选择 周小满", "Selected Zhou Xiaoman")
+    default: return C("已选择 \(name)", "Selected \(name)")
+    }
+}
+
+private func deleteName(_ name: String) -> CheinCopy {
+    switch name {
+    case "林野": return C("删除林野", "Delete Lin Ye")
+    case "周小满": return C("删除周小满", "Delete Zhou Xiaoman")
+    default: return C("删除\(name)", "Delete \(name)")
+    }
+}
+
+private func deleteMessage(_ name: String) -> CheinCopy {
+    switch name {
+    case "林野": return C("删除「林野」后，报名时需要重新填写", "Delete “ Lin Ye”, you'll need to fill it in again when signing up")
+    case "周小满": return C("删除「周小满」后，报名时需要重新填写", "Delete “ Zhou Xiaoman”, you'll need to fill it in again when signing up")
+    default: return C("删除「\(name)」后，报名时需要重新填写", "Delete “ \(name)”, you'll need to fill it in again when signing up")
     }
 }
 
@@ -441,5 +457,43 @@ private struct AccountBusyBar: View {
             .background(destructive ? CheinColor.destructive.opacity(AccountMetrics.dim) : CheinColor.primaryFill, in: Capsule())
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, AccountMetrics.tight)
+    }
+}
+
+private struct LaneBanner: View {
+    @EnvironmentObject private var hub: AccountHub
+    enum Tone { case info, success, failure }
+    var tone: Tone = .info
+    let text: CheinCopy
+    var actionTitle: CheinCopy?
+    var action: (() -> Void)?
+
+    var body: some View {
+        let ink = tone == .failure ? CheinColor.destructive : (tone == .success ? CheinColor.success : CheinColor.accent)
+        let wash = (tone == .failure ? CheinColor.sealInk : ink).opacity(0.14)
+        HStack(alignment: .center, spacing: AccountMetrics.tight) {
+            Image(systemName: tone == .failure ? "exclamationmark.triangle" : (tone == .success ? "checkmark.circle" : "info.circle"))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(ink)
+            Text(hub.text(text))
+                .font(.chein(.footnote))
+                .foregroundStyle(ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let actionTitle, let action {
+                Button(action: action) {
+                    Text(hub.text(actionTitle))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, AccountMetrics.tight)
+        .background(wash, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
     }
 }

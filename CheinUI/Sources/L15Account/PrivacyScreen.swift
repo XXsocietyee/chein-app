@@ -59,9 +59,9 @@ struct PrivacyScreen: View {
     private var consentBody: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             AccountGroup {
-                purpose(C("位置信息", "Location info"), C("地图、附近地点、到点打卡和漫游轨迹", "Map, nearby places, check-ins, and Roam trails"), C("只在你主动使用相关功能时申请，不在后台持续采集", "Requested only when you use the related feature, never collected in the background"), "mappin")
-                purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, exploration works and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), "camera")
-                purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Account login and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), "phone")
+                purpose(C("位置信息", "Location info"), C("地图、附近地点、到点打卡和漫游轨迹", "Map, nearby places, check-ins, and Roam trails"), C("只在你主动使用相关功能时申请，不在后台持续采集", "Requested only when you use the related feature, never collected in the background"), C("已了解位置信息用途", "Got it Location info Purpose"), "mappin")
+                purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, exploration works and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), C("已了解相机与相册用途", "Got it Camera and photos Purpose"), "camera")
+                purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Account login and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), C("已了解手机号用途", "Got it Phone number Purpose"), "phone")
             }
             HStack(alignment: .top, spacing: AccountMetrics.tight) {
                 Button {
@@ -91,7 +91,7 @@ struct PrivacyScreen: View {
                     }
                     .buttonStyle(.plain)
                     Button(action: openGuide) {
-                        Text(hub.text(C("《隐私保护指引》", "“Privacy Protection Guidelines”")))
+                        Text(hub.text(C("《隐私保护指引》", #"“Privacy Protection Guidelines""#)))
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -105,10 +105,10 @@ struct PrivacyScreen: View {
         }
     }
 
-    private func purpose(_ title: CheinCopy, _ sub: CheinCopy, _ detail: CheinCopy, _ icon: String) -> some View {
+    private func purpose(_ title: CheinCopy, _ sub: CheinCopy, _ detail: CheinCopy, _ outcome: CheinCopy, _ icon: String) -> some View {
         AccountRow(title: title, subtitle: sub, systemImage: icon) {
             hub.ask(title, message: detail, confirm: C("知道了", "Got it"), cancel: nil) {
-                hub.say(C("已了解\(title.zh)用途", "Got it \(title.en) Purpose"), haptic: .light)
+                hub.say(outcome, haptic: .light)
             }
         }
     }
@@ -116,7 +116,7 @@ struct PrivacyScreen: View {
     private var manageBody: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             if phase == "error" {
-                AccountBanner(tone: .failure, text: C("保存失败，请重试", "Save failed. Please try again"), actionTitle: C("重试", "Retry")) {
+                LaneBanner(tone: .failure, text: C("保存失败，请重试", "Save failed. Please try again"), actionTitle: C("重试", "Retry")) {
                     phase = "normal"
                 }
             }
@@ -174,7 +174,7 @@ struct PrivacyScreen: View {
                 }
             }
             AccountGroup {
-                AccountRow(title: C("查看《隐私保护指引》", "View \"Privacy Policy\""), systemImage: "doc.text", action: openGuide)
+                AccountRow(title: C("查看《隐私保护指引》", "View “Privacy Policy”"), systemImage: "doc.text", action: openGuide)
                 AccountRow(title: C("系统权限设置", "System permission settings"), subtitle: C("定位、相机、通知", "Location, camera, notifications"), systemImage: "lock", action: {
                     hub.say(C("打开 iPhone 设置 › 城瘾", "Open iPhone Settings › Chein"), haptic: .light)
                 })
@@ -240,12 +240,12 @@ struct PrivacyScreen: View {
 
     private var media: [MediaItem] {
         var items = [
-            MediaItem(id: "1", kind: C("图片", "Image"), when: C("12月10日 21:02", "Dec 10 21:02"), status: C("审核中", "Under review"), tone: .warning, picture: "night", reason: nil),
-            MediaItem(id: "2", kind: C("图片", "Image"), when: C("12月6日 13:40", "Dec 6 13:40"), status: C("未通过", "Didn't pass"), tone: .failure, picture: "flavor", reason: C("图片中含有他人清晰面部，请打码后重新提审", "The image shows someone else's clear face. Blur it and resubmit for review")),
-            MediaItem(id: "3", kind: C("音频", "Audio"), when: C("11月30日 19:22", "Nov 30 19:22"), status: C("已通过", "Approved"), tone: .success, picture: nil, reason: nil)
+            MediaItem(id: "1", line: C("图片 · 12月10日 21:02", "Image · Dec 10 21:02"), status: C("审核中", "Under review"), statusToast: C("当前状态：审核中", "Current status: Under review"), tone: .warning, picture: "night", reason: nil),
+            MediaItem(id: "2", line: C("图片 · 12月6日 13:40", "Image · Dec 6 13:40"), status: C("未通过", "Didn't pass"), statusToast: C("当前状态：未通过", "Current status: Didn't pass"), tone: .failure, picture: "flavor", reason: C("图片中含有他人清晰面部，请打码后重新提审", "The image shows someone else's clear face. Blur it and resubmit for review")),
+            MediaItem(id: "3", line: C("音频 · 11月30日 19:22", "Audio · Nov 30 19:22"), status: C("已通过", "Approved"), statusToast: C("当前状态：已通过", "Current status: Approved"), tone: .success, picture: nil, reason: nil)
         ]
         if hub.mediaMore {
-            items.append(MediaItem(id: "4", kind: C("图片", "Image"), when: C("11月12日 10:05", "Nov 12 10:05"), status: C("已通过", "Approved"), tone: .success, picture: "slice", reason: nil))
+            items.append(MediaItem(id: "4", line: C("图片 · 11月12日 10:05", "Image · Nov 12 10:05"), status: C("已通过", "Approved"), statusToast: C("当前状态：已通过", "Current status: Approved"), tone: .success, picture: "slice", reason: nil))
         }
         return items
     }
@@ -267,7 +267,7 @@ struct PrivacyScreen: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                     HStack {
-                        Text("\(hub.text(item.kind)) · \(hub.text(item.when))")
+                        Text(hub.text(item.line))
                             .font(.chein(.subhead, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -295,7 +295,7 @@ struct PrivacyScreen: View {
                 }
                 small(C("查询状态", "Check status"), busy: "status-\(item.id)") {
                     afterSettle("status-\(item.id)") {
-                        hub.say(C("当前状态：\(item.status.zh)", "Current status: \(item.status.en)"), haptic: .light)
+                        hub.say(item.statusToast, haptic: .light)
                     }
                 }
                 if item.tone == .failure {
@@ -411,9 +411,9 @@ struct PrivacyScreen: View {
 private struct MediaItem: Identifiable {
     enum Tone { case warning, failure, success }
     let id: String
-    let kind: CheinCopy
-    let when: CheinCopy
+    let line: CheinCopy
     let status: CheinCopy
+    let statusToast: CheinCopy
     let tone: Tone
     let picture: String?
     let reason: CheinCopy?
@@ -535,5 +535,43 @@ private struct WrappingRow: Layout {
             row = max(row, size.height)
             x += width + spacing
         }
+    }
+}
+
+private struct LaneBanner: View {
+    @EnvironmentObject private var hub: AccountHub
+    enum Tone { case info, success, failure }
+    var tone: Tone = .info
+    let text: CheinCopy
+    var actionTitle: CheinCopy?
+    var action: (() -> Void)?
+
+    var body: some View {
+        let ink = tone == .failure ? CheinColor.destructive : (tone == .success ? CheinColor.success : CheinColor.accent)
+        let wash = (tone == .failure ? CheinColor.sealInk : ink).opacity(0.14)
+        HStack(alignment: .center, spacing: AccountMetrics.tight) {
+            Image(systemName: tone == .failure ? "exclamationmark.triangle" : (tone == .success ? "checkmark.circle" : "info.circle"))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(ink)
+            Text(hub.text(text))
+                .font(.chein(.footnote))
+                .foregroundStyle(ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let actionTitle, let action {
+                Button(action: action) {
+                    Text(hub.text(actionTitle))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, AccountMetrics.tight)
+        .background(wash, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
     }
 }
