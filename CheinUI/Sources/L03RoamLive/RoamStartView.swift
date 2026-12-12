@@ -22,7 +22,7 @@ struct RoamStartPage: View {
         Group {
             if shown == "signed-out" {
                 L03StateBox(symbol: "person", title: L03Text.signInTitle.text(lang), detail: L03Text.signInDetail.text(lang), actionTitle: L03Text.signIn.text(lang)) {
-                    chrome.go("login")
+                    chrome.go(CheinLink.to("login"))
                 }
             } else if shown == "loading" {
                 loading
@@ -61,7 +61,7 @@ struct RoamStartPage: View {
                         .padding(.top, CheinSpace.side)
                     HStack(spacing: CheinSpace.cardGap) {
                         CheinButton(L03Text.endSave.text(lang), kind: .secondary) { askEnd() }
-                        CheinButton(L03Text.resume.text(lang)) { chrome.go("roam-session") }
+                        CheinButton(L03Text.resume.text(lang)) { chrome.go(CheinLink.to("roam-session")) }
                     }
                     .padding(CheinSpace.side)
                 }
@@ -149,7 +149,7 @@ struct RoamStartPage: View {
                 Task {
                     try? await Task.sleep(for: .milliseconds(700))
                     starting = false
-                    chrome.go("roam-session")
+                    chrome.go(CheinLink.to("roam-session"))
                 }
             }
             .padding(.horizontal, CheinSpace.side)

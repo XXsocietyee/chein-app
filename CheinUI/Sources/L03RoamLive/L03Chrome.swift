@@ -725,18 +725,18 @@ struct L03SpotSheet: View {
                     HStack(spacing: CheinSpace.cardGap) {
                         CheinButton(L03Text.spot.text(lang), kind: .secondary) {
                             dismiss()
-                            chrome.go("poi-detail")
+                            chrome.go(CheinLink.to("poi-detail"))
                         }
                         CheinButton(L03Text.code.text(lang), kind: .secondary) {
                             dismiss()
-                            chrome.go("citynode-code")
+                            chrome.go(CheinLink.to("citynode-code"))
                         }
                     }
                 } else {
                     HStack(spacing: CheinSpace.cardGap) {
                         CheinButton(L03Text.spot.text(lang), kind: .secondary) {
                             dismiss()
-                            chrome.go("poi-detail")
+                            chrome.go(CheinLink.to("poi-detail"))
                         }
                         CheinButton(L03Text.navigate.text(lang)) {
                             dismiss()
@@ -745,7 +745,7 @@ struct L03SpotSheet: View {
                     }
                     CheinButton(L03Text.cast.text(lang), kind: .secondary) {
                         dismiss()
-                        chrome.go("city-stamp")
+                        chrome.go(CheinLink.to("city-stamp"))
                     }
                 }
             }
