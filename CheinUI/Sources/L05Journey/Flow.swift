@@ -1,7 +1,8 @@
 import SwiftUI
 import CheinDesign
 
-struct L05Frame {
+struct L05Frame: Identifiable {
+    let id = UUID()
     var pageID: String
     var state: String
 }
@@ -11,6 +12,9 @@ public struct L05JourneyFlow: View {
     @State private var cityID: String
     @State private var badgeIndex: Int
     @State private var toast: CheinCopy?
+    @State private var drag: CGFloat = 0
+    @State private var swiping = false
+    @State private var finishing = false
 
     public init(pageID: String, state: String = "normal", cityID: String = "sh", badgeIndex: Int = 0) {
         _stack = State(initialValue: [L05Frame(pageID: pageID, state: state)])
@@ -19,22 +23,34 @@ public struct L05JourneyFlow: View {
     }
 
     public var body: some View {
-        let index = stack.index(before: stack.endIndex)
-        page(stack[index].pageID, state: binding(index))
-            .id(stack[index].pageID)
-            .environment(\.l05, bridge)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .l05Toast($toast)
-            .animation(CheinMotion.push, value: stack.count)
+        GeometryReader { geo in
+            let width = max(geo.size.width, 1)
+            ZStack {
+                ForEach(Array(stack.enumerated()), id: \.element.id) { index, frame in
+                    page(frame.pageID, state: binding(index))
+                        .environment(\.l05, bridge(isRoot: index == 0))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .offset(x: travel(index: index, width: width))
+                        .zIndex(Double(index))
+                        .allowsHitTesting(index == stack.count - 1)
+                        .transition(.move(edge: .trailing))
+                }
+            }
+            .simultaneousGesture(backSwipe(width: width))
+        }
+        .l05Toast($toast)
     }
 
-    private var bridge: L05Bridge {
+    private func bridge(isRoot: Bool) -> L05Bridge {
         L05Bridge(
             open: { raw in
-                stack.append(L05Frame(pageID: CheinLink.to(raw), state: "normal"))
+                withAnimation(CheinMotion.push) {
+                    stack.append(L05Frame(pageID: CheinLink.to(raw), state: "normal"))
+                }
             },
             back: {
-                if stack.count > 1 { stack.removeLast() }
+                guard stack.count > 1, !finishing else { return }
+                withAnimation(CheinMotion.swipeBackFinish) { stack.removeLast() }
             },
             swap: { raw in
                 let id = CheinLink.to(raw)
@@ -48,8 +64,51 @@ public struct L05JourneyFlow: View {
             chooseCity: { cityID = $0 },
             chooseBadge: { badgeIndex = $0 },
             notice: { toast = $0 },
-            isRoot: stack.count <= 1
+            isRoot: isRoot
         )
+    }
+
+    private func travel(index: Int, width: CGFloat) -> CGFloat {
+        let last = stack.count - 1
+        if index == last { return drag }
+        if index == last - 1 {
+            let progress = min(1, max(0, drag / width))
+            return -width * 0.3 * (1 - progress)
+        }
+        return -width
+    }
+
+    private func backSwipe(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 18, coordinateSpace: .local)
+            .onChanged { value in
+                guard stack.count > 1, !finishing else { return }
+                if !swiping {
+                    let horizontal = value.translation.width > 12 && abs(value.translation.width) > abs(value.translation.height)
+                    guard value.startLocation.x < CheinSpace.side + CheinRadius.s, horizontal else { return }
+                    swiping = true
+                }
+                drag = max(0, value.translation.width)
+            }
+            .onEnded { value in
+                guard swiping else { return }
+                swiping = false
+                if value.predictedEndTranslation.width > width * 0.5 {
+                    finishing = true
+                    withAnimation(CheinMotion.swipeBackFinish) { drag = width }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 340_000_000)
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
+                            if stack.count > 1 { stack.removeLast() }
+                            drag = 0
+                            finishing = false
+                        }
+                    }
+                } else {
+                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                }
+            }
     }
 
     private func binding(_ index: Int) -> Binding<String> {

@@ -126,13 +126,11 @@ struct JourneyReportPage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
-    @State private var sheet: ReportSheet?
-    @State private var share = false
+    @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
 
-    private enum ReportSheet: String, Identifiable {
-        case rank, memory, photo
-        var id: String { rawValue }
+    private func present(_ kind: String, full: Bool, title: CheinCopy?) {
+        covers.append(L05Cover(kind: kind, full: full, title: title))
     }
 
     private var pageTitle: CheinCopy { CheinCopy(zh: "本局战报", en: "This round's report") }
@@ -151,7 +149,7 @@ struct JourneyReportPage: View {
                 VStack(spacing: 0) {
                     if showsReplay {
                         L05ReplayCard(
-                            share: { share = true },
+                            share: { present("share", full: false, title: CheinCopy(zh: "分享", en: "Share")) },
                             saved: { toast = CheinCopy(zh: "已保存到相册", en: "Saved to Photos") },
                             note: { toast = $0 }
                         )
@@ -169,16 +167,17 @@ struct JourneyReportPage: View {
                 if !blocked { cta }
             }
         }
-        .sheet(isPresented: $share) {
-            L05ShareSheet { outcome in
-                share = false
-                toast = outcome
+        .overlay {
+            L05SheetStack(covers: $covers) { cover in
+                switch cover.kind {
+                case "share":
+                    L05ShareSheet { toast = $0 }
+                case "rank", "memory", "nodephoto":
+                    sheetBody(cover.kind)
+                default:
+                    EmptyView()
+                }
             }
-            .l05Detent(full: false)
-        }
-        .sheet(item: $sheet) { item in
-            sheetBody(item)
-                .l05Detent(full: item != .photo)
         }
         .l05Toast($toast)
     }
@@ -227,11 +226,11 @@ struct JourneyReportPage: View {
                     value: inProgress ? CheinCopy(zh: "—", en: "—") : CheinCopy(zh: "第 3 名", en: "3rd place"),
                     strong: !inProgress,
                     chevron: true
-                ) { sheet = .rank }
+                ) { present("rank", full: true, title: CheinCopy(zh: "榜单", en: "Leaderboard")) }
                 L05Cell(title: CheinCopy(zh: "提示扣减", en: "Hint deduction"), value: L05ReportData.hintCost)
                 if state != "legacy" {
                     L05Cell(title: CheinCopy(zh: "主题背包", en: "Theme backpack"), value: L05ReportData.backpack)
-                    L05Cell(title: CheinCopy(zh: "本局回忆", en: "This round's memories"), chevron: true) { sheet = .memory }
+                    L05Cell(title: CheinCopy(zh: "本局回忆", en: "This round's memories"), chevron: true) { present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories")) }
                 }
                 L05Cell(title: CheinCopy(zh: "同行席位", en: "Companion seat"), chevron: true) {
                     l05.open(CheinLink.to("journey-seats"))
@@ -282,7 +281,7 @@ struct JourneyReportPage: View {
 
     private func nodeRow(_ node: L05Node) -> some View {
         L05HitButton {
-            if node.photo { sheet = .photo }
+            if node.photo { present("nodephoto", full: false, title: nil) }
         } label: {
             HStack(spacing: CheinRadius.s) {
                 if node.photo {
@@ -322,29 +321,25 @@ struct JourneyReportPage: View {
                     CheinButton(CheinCopy(zh: "结算", en: "Checkout").text(lang), kind: .secondary) {
                         l05.open(CheinLink.to("journey-settle"))
                     }
-                    CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) { share = true }
+                    CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) { present("share", full: false, title: CheinCopy(zh: "分享", en: "Share")) }
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func sheetBody(_ item: ReportSheet) -> some View {
+    private func sheetBody(_ kind: String) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                switch item {
-                case .rank:
-                    L05Text(copy: CheinCopy(zh: "榜单", en: "Leaderboard"), style: .body, weight: .semibold, align: .center)
-                        .frame(maxWidth: .infinity)
+                switch kind {
+                case "rank":
                     L05RankBoard()
-                case .memory:
-                    L05Text(copy: CheinCopy(zh: "本局回忆", en: "This round's memories"), style: .body, weight: .semibold, align: .center)
-                        .frame(maxWidth: .infinity)
+                case "memory":
                     L05Text(copy: CheinCopy(zh: "探索者 · 阿柚 · 小北", en: "Explorer · A-You · Xiao Bei"), style: .subhead, color: CheinColor.textSecondary)
                     ForEach(Array(L05Memories.beats.enumerated()), id: \.offset) { _, beat in
                         memoryRow(beat)
                     }
-                case .photo:
+                default:
                     RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
                         .fill(L05Tone.color(0))
                         .frame(height: CheinSpace.rowHeight * 3)
@@ -354,12 +349,12 @@ struct JourneyReportPage: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                         }
                         .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
-                    CheinButton(CheinCopy(zh: "关闭", en: "Close").text(lang), kind: .secondary) { sheet = nil }
+                    L05SheetClose(title: CheinCopy(zh: "关闭", en: "Close"))
                 }
             }
             .padding(CheinSpace.side)
         }
-        .background(CheinColor.ground)
+        .background(CheinColor.ground.opacity(0.01))
     }
 
     private func memoryRow(_ beat: L05Memory) -> some View {
@@ -408,6 +403,8 @@ struct L05ReplayCard: View {
     @State private var runID = 0
     @State private var stamped = 0
     @State private var toggleTaps = 0
+    @State private var settled = true
+    @State private var glass = false
 
     private var clip: CGFloat { hideEnds ? CGFloat(L05ReplayData.clip) : 0 }
     private var planeWave: Double { sin(min(1, plane * 1.15) * Double.pi) }
@@ -461,7 +458,9 @@ struct L05ReplayCard: View {
                     .padding(.horizontal, CheinRadius.s)
                     .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
                     .background(.ultraThinMaterial, in: Capsule())
+                    .opacity(glass ? 1 : 0)
                 }
+                .onAppear { withAnimation(CheinMotion.glass) { glass = true } }
                 .accessibilityLabel(Text(CheinCopy(zh: "重新回放", en: "Replay again").text(lang)))
             }
             .padding(CheinSpace.side)
@@ -513,7 +512,7 @@ struct L05ReplayCard: View {
             .scaleEffect(visible ? 1 : 1.6)
             .position(point)
             .opacity(visible ? 1 : 0)
-            .animation(reduceMotion ? nil : CheinMotion.pop, value: visible)
+            .animation(CheinMotion.pop, value: visible)
     }
 
     private func endCap(at fraction: CGFloat, in size: CGSize) -> some View {
@@ -577,6 +576,7 @@ struct L05ReplayCard: View {
                             .padding(2)
                     }
                     .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+                    .animation(CheinMotion.push, value: hideEnds)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(L05ReplayData.hideEndsLabel.text(lang)))
@@ -623,6 +623,7 @@ struct L05ReplayCard: View {
         }
         .padding(CheinSpace.side)
         .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
+        .scaleEffect(settled ? 1 : 0.97)
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.cardGap)
         .accessibilityElement(children: .combine)
@@ -654,6 +655,7 @@ struct L05ReplayCard: View {
             plane = 1
             counted = 1
             stamped = L05ReplayData.stops.count
+            settleCard()
             return
         }
         try? await Task.sleep(nanoseconds: 350_000_000)
@@ -663,6 +665,7 @@ struct L05ReplayCard: View {
             plane = 1
             counted = 1
             revealStamps()
+            settleCard()
             return
         }
         progress = 0
@@ -680,6 +683,14 @@ struct L05ReplayCard: View {
             let elapsed = min(1, (Double(step) * 0.1) / 0.9)
             counted = 1 - pow(1 - elapsed, 3)
             revealStamps()
+        }
+        settleCard()
+    }
+
+    private func settleCard() {
+        settled = false
+        Task { @MainActor in
+            withAnimation(CheinMotion.push) { settled = true }
         }
     }
 }
