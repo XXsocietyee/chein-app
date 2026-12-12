@@ -52,10 +52,10 @@ struct L17TemplateDetail: View {
                         L17Mark(symbol: game.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text(L17Copy("查看封面", "View cover").text(lang)))
+                    .accessibilityLabel(Text(L17Copy("\(game.title.zh) 的封面", "Cover of \(game.title.en)").text(lang)))
                     VStack(alignment: .leading, spacing: L17Metric.tight) {
                         L17Text(game.title, style: .title3, weight: .bold)
-                        Button(action: { session.go(mine ? "me" : "template-shelf") }) {
+                        Button(action: { session.go(CheinLink.to(mine ? "me" : "template-shelf")) }) {
                             L17Text(publisher, style: .subhead, color: CheinColor.textSecondary)
                                 .frame(minHeight: CheinHit.minimum, alignment: .leading)
                         }
@@ -70,12 +70,12 @@ struct L17TemplateDetail: View {
                 }
                 .padding(.horizontal, L17Metric.inset)
                 if signedOut {
-                    L17Banner(symbol: "person", text: L17Copy("登录后可以应用和收藏玩法", "Log in to apply and save gameplay"), actionTitle: L17Copy("登录", "Log in")) { session.go("login") }
+                    L17Banner(symbol: "person", text: L17Copy("登录后可以应用和收藏玩法", "Log in to apply and save gameplay"), actionTitle: L17Copy("登录", "Log in")) { session.go(CheinLink.to("login")) }
                         .padding(.horizontal, L17Metric.inset)
                 }
                 HStack(spacing: L17Metric.stack) {
                     CheinButton(mine ? L17Copy("继续编辑", "Continue editing").text(lang) : L17Copy("应用", "Use").text(lang)) {
-                        if signedOut { session.go("login") } else { session.go("template-editor") }
+                        if signedOut { session.go(CheinLink.to("login")) } else { session.go(CheinLink.to("template-editor")) }
                     }
                     L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享玩法", "Share game"), haptic: .medium) {
                         session.show(.share(shareLine(game.title)))
@@ -122,7 +122,7 @@ struct L17TemplateDetail: View {
             } else {
                 Button(action: {
                     heartTick += 1
-                    if signedOut { session.go("login") }
+                    if signedOut { session.go(CheinLink.to("login")) }
                     else {
                         saved.toggle()
                         if saved { session.report(L17Copy("已收藏", "Saved")) }
@@ -167,7 +167,7 @@ struct L17TemplateDetail: View {
                 L17Text(L17Copy("未通过", "Didn't pass"), style: .caption, weight: .bold, color: CheinColor.destructive)
                 L17Text(L17Copy("修改后可重新提交", "Edit it, then submit again"), style: .footnote, color: CheinColor.textSecondary)
                 Spacer()
-                Button(action: { session.go("template-editor") }) {
+                Button(action: { session.go(CheinLink.to("template-editor")) }) {
                     L17Text(L17Copy("去修改", "Edit it"), style: .caption, weight: .semibold, color: CheinColor.primaryText)
                         .padding(.horizontal, L17Metric.stack)
                         .frame(minHeight: CheinHit.minimum)
@@ -181,7 +181,7 @@ struct L17TemplateDetail: View {
                 L17Text(L17Copy("已上架", "Listed"), style: .caption, weight: .bold, color: CheinColor.success)
                 L17Text(L17Copy("\(game.uses) 次采用 · 96 次浏览", "\(game.uses) uses · 96 views"), style: .footnote, color: CheinColor.textSecondary)
                 Spacer()
-                Button(action: { session.go("my-projects") }) {
+                Button(action: { session.go(CheinLink.to("my-projects")) }) {
                     L17Text(L17Copy("我的模板", "My templates"), style: .caption, weight: .semibold)
                         .padding(.horizontal, L17Metric.stack)
                         .frame(minHeight: CheinHit.minimum)
@@ -225,7 +225,7 @@ struct L17TemplateDetail: View {
                 }
             }
             .padding(L17Metric.stack)
-            .frame(maxHeight: rulesOpen ? nil : 132, alignment: .top)
+            .frame(maxHeight: rulesOpen ? nil : CheinSpace.rowHeight * 2, alignment: .top)
             .clipped()
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
             .mask {
@@ -254,7 +254,7 @@ struct L17TemplateDetail: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: L17Metric.inset) {
                     ForEach(Array(detail.scenes.enumerated()), id: \.offset) { index, scene in
-                        Button(action: { session.go("template-shelf") }) {
+                        Button(action: { session.go(CheinLink.to("template-shelf")) }) {
                             VStack(spacing: L17Metric.tight) {
                                 L17Icon(name: detail.sceneIcons[index])
                                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
@@ -435,7 +435,7 @@ struct L17TemplateDetail: View {
     }
 
     private func report() {
-        if signedOut { session.go("login"); return }
+        if signedOut { session.go(CheinLink.to("login")); return }
         session.ask(L17Dialog(
             title: L17Copy("举报内容", "Report this"),
             message: L17Copy("确认举报这条内容？举报后将提交平台审核。", "Report this? It goes to the platform for review."),
@@ -458,7 +458,7 @@ struct L17TemplateDetail: View {
 
     private func handleMenu() {
         switch session.menuPick {
-        case "tpl-edit": session.go("template-editor")
+        case "tpl-edit": session.go(CheinLink.to("template-editor"))
         case "tpl-copy":
             session.ask(L17Dialog(
                 title: L17Copy("复制为新模板？", "Copy as a new template?"),
@@ -503,7 +503,7 @@ struct L17TemplateDetail: View {
         case "tpl-unlist-go":
             session.pageState = "off-shelf"
             session.report(L17Copy("已下架", "Unlisted"))
-        case "tpl-copy-go": session.go("template-editor")
+        case "tpl-copy-go": session.go(CheinLink.to("template-editor"))
         case "tpl-delete-go": session.report(L17Copy("已返回上一页", "Went back"))
         default: break
         }
@@ -716,8 +716,8 @@ struct L17TopicPreview: View {
                         L17Text(theme.title, style: .title1, weight: .bold)
                         L17Text(theme.subtitle, style: .body, color: CheinColor.textSecondary)
                         HStack(spacing: L17Metric.stack) {
-                            CheinButton(L17Copy("查看详情", "View details").text(lang), kind: .secondary) { session.go("topic-template-detail") }
-                            CheinButton(L17Copy("用这个模板", "Use this template").text(lang)) { session.go("publish-topic") }
+                            CheinButton(L17Copy("查看详情", "View details").text(lang), kind: .secondary) { session.go(CheinLink.to("topic-template-detail")) }
+                            CheinButton(L17Copy("用这个模板", "Use this template").text(lang)) { session.go(CheinLink.to("publish-topic")) }
                         }
                     }
                     .padding(L17Metric.inset)
@@ -855,9 +855,10 @@ struct L17TopicTemplateDetail: View {
                         L17Mark(symbol: theme.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(L17Copy("\(theme.title.zh) 的封面", "Cover of \(theme.title.en)").text(lang)))
                     VStack(alignment: .leading, spacing: L17Metric.tight) {
                         L17Text(theme.title, style: .title3, weight: .bold)
-                        Button(action: { session.go("template-shelf") }) {
+                        Button(action: { session.go(CheinLink.to("template-shelf")) }) {
                             L17Text(theme.author, style: .subhead, color: CheinColor.textSecondary).frame(minHeight: CheinHit.minimum, alignment: .leading)
                         }
                         .buttonStyle(.plain)
@@ -870,7 +871,7 @@ struct L17TopicTemplateDetail: View {
                     }
                 }
                 HStack {
-                    CheinButton(L17Copy("用这个模板", "Use this template").text(lang)) { session.go("publish-topic") }
+                    CheinButton(L17Copy("用这个模板", "Use this template").text(lang)) { session.go(CheinLink.to("publish-topic")) }
                     L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享主题模板", "Share theme template"), haptic: .medium) {
                         let brand = lang == .en ? "Chein" : "城瘾"
                         session.show(.share("\(brand) · \(theme.title.text(lang))"))
@@ -947,7 +948,7 @@ struct L17TopicTemplateDetail: View {
                 L17Icon(name: "star", color: CheinColor.warning)
                 L17Text(L17Copy("通关勋章", "Finish badge"), style: .title3, weight: .bold)
             }
-            Button(action: { session.go("badges") }) {
+            Button(action: { session.go(CheinLink.to("badges")) }) {
                 HStack(alignment: .top, spacing: L17Metric.stack) {
                     L17Icon(name: "star", color: CheinColor.warning)
                         .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
@@ -993,7 +994,7 @@ struct L17TopicTemplateDetail: View {
                                     .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                                 VStack(alignment: .leading, spacing: L17Metric.tight) {
                                     L17Text(stop.name, style: .body, weight: .bold)
-                                    Button(action: { session.go("template-detail") }) {
+                                    Button(action: { session.go(CheinLink.to("template-detail")) }) {
                                         HStack(spacing: L17Metric.tight) {
                                             L17Icon(name: stop.symbol, style: .caption)
                                             L17Text(stop.game, style: .footnote, weight: .semibold)
@@ -1085,7 +1086,7 @@ struct L17TemplateShelf: View {
                 HStack { CheinBackButton {}; Spacer() }
                 HStack(spacing: L17Metric.stack) {
                     shelfTabs
-                    Button(action: { session.go("search") }) {
+                    Button(action: { session.go(CheinLink.to("search")) }) {
                         HStack(spacing: L17Metric.tight) {
                             L17Icon(name: "magnifyingglass", style: .caption, color: CheinColor.textSecondary)
                             L17Text(L17Copy("搜索主题与玩法", "Search themes and games"), style: .footnote, color: CheinColor.textSecondary)
@@ -1111,7 +1112,7 @@ struct L17TemplateShelf: View {
                         title: session.shelfTab == 0 ? L17Copy("还没有主题", "No themes yet") : L17Copy("还没有玩法", "No game modes yet"),
                         detail: L17Copy("上新后会出现在这里，也可以自己发布一个", "New ones show up here, or you can publish your own"),
                         actionTitle: L17Copy("去发布", "Post")
-                    ) { session.go("publish") }
+                    ) { session.go(CheinLink.to("publish")) }
                 default:
                     if session.shelfTab == 0 { topicPane } else { gamePane }
                 }
@@ -1158,10 +1159,10 @@ struct L17TemplateShelf: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .top, spacing: L17Metric.stack) {
                             ForEach(Array(featuredTopics.enumerated()), id: \.element.id) { index, theme in
-                                Button(action: { session.go("topic-preview") }) {
+                                Button(action: { session.go(CheinLink.to("topic-preview")) }) {
                                     VStack(alignment: .leading, spacing: L17Metric.tight) {
                                         L17Mark(symbol: theme.symbol).frame(width: L17Metric.poster, height: L17Metric.hero)
-                                        L17Text(theme.kind, style: .caption, weight: .semibold, color: typeColor(theme))
+                                        L17Text(theme.kind, style: .caption, weight: .semibold, color: kindTint(theme))
                                         L17Text(theme.title, style: .title3, weight: .bold)
                                         L17Text(topicMeta(theme), style: .caption, color: CheinColor.textTertiary)
                                     }
@@ -1242,11 +1243,11 @@ struct L17TemplateShelf: View {
                 }
             }
             ForEach(items) { theme in
-                Button(action: { session.go("topic-preview") }) {
+                Button(action: { session.go(CheinLink.to("topic-preview")) }) {
                     HStack(alignment: .top, spacing: L17Metric.stack) {
                         L17Mark(symbol: theme.symbol).frame(width: L17Metric.row, height: L17Metric.row)
                         VStack(alignment: .leading, spacing: L17Metric.tight) {
-                            L17Text(L17Copy("\(theme.kind.zh) · \(topicMeta(theme).zh)", "\(theme.kind.en) · \(topicMeta(theme).en)"), style: .caption, color: typeColor(theme))
+                            L17Text(L17Copy("\(theme.kind.zh) · \(topicMeta(theme).zh)", "\(theme.kind.en) · \(topicMeta(theme).en)"), style: .caption, color: kindTint(theme))
                             L17Text(theme.title, style: .body, weight: .bold)
                             L17Text(theme.subtitle, style: .footnote, color: CheinColor.textSecondary)
                             L17Text(L17Copy("\(theme.subtitle.zh)。整包复制后可以替换任意一站的地点与玩法，剧情会跟着你的路线重新串起来。", "\(theme.subtitle.en). Copy it whole, then swap any stop’s place or game. The story re-threads itself along your route."), style: .footnote, color: CheinColor.textSecondary)
@@ -1267,14 +1268,14 @@ struct L17TemplateShelf: View {
                 ForEach(Array(stride(from: 0, to: items.count, by: 3)), id: \.self) { start in
                     VStack(alignment: .leading, spacing: L17Metric.stack) {
                         ForEach(items[start..<min(start + 3, items.count)]) { theme in
-                            Button(action: { session.go("topic-preview") }) {
+                            Button(action: { session.go(CheinLink.to("topic-preview")) }) {
                                 HStack(spacing: L17Metric.stack) {
                                     L17Mark(symbol: theme.symbol).frame(width: L17Metric.row, height: L17Metric.row)
                                     VStack(alignment: .leading, spacing: L17Metric.tight) {
                                         L17Text(theme.title, style: .subhead, weight: .semibold)
                                         L17Text(theme.subtitle, style: .caption, color: CheinColor.textTertiary)
                                         HStack(spacing: L17Metric.tight) {
-                                            L17Text(theme.kind, style: .caption, weight: .semibold, color: typeColor(theme))
+                                            L17Text(theme.kind, style: .caption, weight: .semibold, color: kindTint(theme))
                                             L17Text(topicMeta(theme), style: .caption, color: CheinColor.textSecondary)
                                         }
                                     }
@@ -1304,7 +1305,7 @@ struct L17TemplateShelf: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: L17Metric.stack) {
                     ForEach(Array(items.prefix(8))) { theme in
-                        Button(action: { session.go("topic-preview") }) {
+                        Button(action: { session.go(CheinLink.to("topic-preview")) }) {
                             VStack(alignment: .leading, spacing: L17Metric.tight) {
                                 L17Mark(symbol: theme.symbol).frame(width: L17Metric.hero, height: L17Metric.cover)
                                 L17Text(theme.title, style: .subhead, weight: .semibold)
@@ -1349,7 +1350,7 @@ struct L17TemplateShelf: View {
                     }
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: L17Metric.stack) {
                         ForEach(items) { game in
-                            Button(action: { session.go("template-detail") }) {
+                            Button(action: { session.go(CheinLink.to("template-detail")) }) {
                                 VStack(alignment: .leading, spacing: L17Metric.tight) {
                                     L17Mark(symbol: game.symbol).frame(maxWidth: .infinity).frame(height: L17Metric.row)
                                     L17Text(game.title, style: .subhead, weight: .semibold)
@@ -1377,7 +1378,7 @@ struct L17TemplateShelf: View {
                 + Text(restText).font(.chein(.title3)).foregroundStyle(CheinColor.textTertiary))
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 0) {
-                Button(action: { session.go("template-detail") }) {
+                Button(action: { session.go(CheinLink.to("template-detail")) }) {
                     L17Mark(symbol: item.game.symbol).frame(maxWidth: .infinity).frame(height: L17Metric.hero)
                 }
                 .buttonStyle(.plain)
@@ -1388,7 +1389,7 @@ struct L17TemplateShelf: View {
                         L17Text(item.game.short, style: .caption, color: CheinColor.textTertiary)
                     }
                     Spacer(minLength: 0)
-                    Button(action: { session.go("template-editor") }) {
+                    Button(action: { session.go(CheinLink.to("template-editor")) }) {
                         L17Text(L17Copy("使用", "Use"), style: .footnote, weight: .semibold, color: CheinColor.primaryText)
                             .padding(.horizontal, L17Metric.stack)
                             .frame(minHeight: CheinHit.minimum)
@@ -1421,7 +1422,7 @@ struct L17TemplateShelf: View {
                     ForEach(Array(stride(from: 0, to: items.count, by: 3)), id: \.self) { start in
                         VStack(alignment: .leading, spacing: L17Metric.stack) {
                             ForEach(items[start..<min(start + 3, items.count)]) { game in
-                                Button(action: { session.go("template-detail") }) {
+                                Button(action: { session.go(CheinLink.to("template-detail")) }) {
                                     HStack(spacing: L17Metric.stack) {
                                         L17Mark(symbol: game.symbol).frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight).clipShape(Circle())
                                         VStack(alignment: .leading, spacing: L17Metric.tight) {
@@ -1485,10 +1486,8 @@ struct L17TemplateShelf: View {
         .buttonStyle(.plain)
     }
 
-    private func typeColor(_ theme: L17Theme) -> Color {
-        theme.productType == 1
-            ? Color(red: 203 / 255, green: 184 / 255, blue: 1)
-            : Color(red: 139 / 255, green: 230 / 255, blue: 196 / 255)
+    private func kindTint(_ theme: L17Theme) -> Color {
+        theme.productType == 1 ? CheinColor.textSecondary : CheinColor.success
     }
 
     private func themes(for key: String) -> [L17Theme] {
