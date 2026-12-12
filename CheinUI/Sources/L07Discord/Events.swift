@@ -39,10 +39,7 @@ struct DiscordEventsPage: View {
         let today = events.filter(\.live)
         let later = events.filter { !$0.live }
         return VStack(alignment: .leading, spacing: 0) {
-            DiscordSubtitle(copy: CheinCopy(
-                zh: "\(DiscordData.server.zh) · \(events.count) 个活动",
-                en: "\(DiscordData.server.en) · \(events.count) \(events.count == 1 ? "event" : "events")"
-            ))
+            DiscordSubtitle(copy: DiscordData.listSubtitle(count: events.count))
             if let invite = session.inviteTarget {
                 DiscordInviteCard(event: invite, startsOpen: false)
                     .padding(.horizontal, CheinSpace.side)
@@ -197,10 +194,7 @@ struct DiscordEventPage: View {
                 statusChip(past: past, live: event.live)
                 DiscordText(copy: event.title, style: .title2, weight: .bold)
                 DiscordText(
-                    copy: CheinCopy(
-                        zh: "\(DiscordData.server.zh) · 由 \(DiscordData.host.zh) 发起",
-                        en: "\(DiscordData.server.en) · hosted by \(DiscordData.host.en)"
-                    ),
+                    copy: DiscordData.hostedBy,
                     style: .footnote,
                     color: CheinColor.textSecondary
                 )
@@ -213,7 +207,7 @@ struct DiscordEventPage: View {
             DiscordGroup {
                 DiscordRow(
                     title: DiscordCalendar.decemberLabel(day: event.day),
-                    subtitle: CheinCopy(zh: event.time, en: event.time.replacingOccurrences(of: " – ", with: "–")),
+                    subtitle: CheinCopy(zh: event.time, en: event.timeEnglish),
                     symbol: "calendar"
                 )
                 DiscordRow(
@@ -231,7 +225,7 @@ struct DiscordEventPage: View {
                 if event.series.count > 1 {
                     DiscordRow(
                         title: CheinCopy(zh: "每周重复", en: "Repeats weekly"),
-                        subtitle: seriesCopy(event),
+                        subtitle: DiscordCalendar.seriesLine(event.series),
                         symbol: "repeat"
                     )
                 }
@@ -247,10 +241,7 @@ struct DiscordEventPage: View {
             DiscordText(copy: event.about, style: .body, color: CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)
 
-            DiscordEventHeading(copy: CheinCopy(
-                zh: "\(count) 人感兴趣",
-                en: "\(count) interested"
-            ))
+            DiscordEventHeading(copy: DiscordData.interestLine(count: count))
             HStack(spacing: CheinSpace.side) {
                 HStack(spacing: -CheinRadius.xs) {
                     ForEach(DiscordData.people.prefix(4)) { person in
@@ -292,12 +283,6 @@ struct DiscordEventPage: View {
             .padding(.horizontal, CheinRadius.s)
             .padding(.vertical, CheinRadius.xs)
             .background(wash, in: Capsule())
-    }
-
-    private func seriesCopy(_ event: DiscordEvent) -> CheinCopy {
-        let zh = event.series.map { "\($0)日" }.joined(separator: " · ")
-        let en = event.series.map { "Dec \($0)" }.joined(separator: " · ")
-        return CheinCopy(zh: zh, en: en)
     }
 
     @ToolbarContentBuilder
@@ -450,10 +435,7 @@ struct DiscordInviteCard: View {
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         DiscordText(copy: CheinCopy(zh: "活动邀请", en: "Event invite"), style: .footnote, weight: .semibold)
                         DiscordText(
-                            copy: CheinCopy(
-                                zh: "\(DiscordData.host.zh) 邀请你参加「\(event.title.zh)」",
-                                en: "\(DiscordData.host.en) invited you to “\(event.title.en)”"
-                            ),
+                            copy: DiscordData.inviteLine(title: event.title),
                             style: .caption,
                             color: CheinColor.textTertiary
                         )
@@ -603,7 +585,7 @@ struct DiscordInviteCard: View {
         HStack(spacing: CheinRadius.xs) {
             Image(systemName: symbol)
                 .font(.chein(.caption, weight: .bold))
-            DiscordText(copy: title, style: .caption, weight: .semibold, color: color, lines: 2)
+            DiscordText(copy: title, style: .caption, weight: .semibold, color: color)
         }
         .foregroundStyle(color)
         .padding(.horizontal, CheinRadius.xs)
@@ -639,13 +621,9 @@ struct DiscordEventCard: View {
                                 Image(systemName: "calendar")
                                     .font(.chein(.caption, weight: .bold))
                                 DiscordText(
-                                    copy: CheinCopy(
-                                        zh: "\(DiscordCalendar.decemberLabel(day: event.day).zh) · \(event.startTime)",
-                                        en: "\(DiscordCalendar.decemberLabel(day: event.day).en) · \(event.startTime)"
-                                    ),
+                                    copy: DiscordCalendar.cardWhen(day: event.day, start: event.startTime),
                                     style: .caption,
-                                    weight: .semibold,
-                                    lines: 2
+                                    weight: .semibold
                                 )
                             }
                             .padding(.horizontal, CheinRadius.s)
@@ -670,9 +648,9 @@ struct DiscordEventCard: View {
                             Image(systemName: event.voice ? "speaker.wave.2" : "mappin")
                                 .font(.chein(.caption, weight: .semibold))
                                 .foregroundStyle(CheinColor.textTertiary)
-                            DiscordText(copy: event.place, style: .caption, color: CheinColor.textTertiary, lines: 2)
+                            DiscordText(copy: event.place, style: .caption, color: CheinColor.textTertiary)
                         }
-                        DiscordText(copy: event.about, style: .footnote, color: CheinColor.textSecondary, lines: 2)
+                        DiscordText(copy: event.about, style: .footnote, color: CheinColor.textSecondary)
                         if event.series.count > 1 {
                             seriesRow
                         }
@@ -692,10 +670,7 @@ struct DiscordEventCard: View {
                     }
                 }
                 DiscordText(
-                    copy: CheinCopy(
-                        zh: "\(session.interestedCount(event)) 人感兴趣",
-                        en: "\(session.interestedCount(event)) interested"
-                    ),
+                    copy: DiscordData.interestLine(count: session.interestedCount(event)),
                     style: .caption,
                     color: CheinColor.textTertiary
                 )
@@ -736,7 +711,7 @@ struct DiscordEventCard: View {
             DiscordFlow(spacing: CheinRadius.xs) {
                 ForEach(event.series, id: \.self) { day in
                     let skipped = event.skipped.contains(day)
-                    Text(seriesDay(day))
+                    Text(DiscordCalendar.seriesChip(day).text(lang))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(skipped ? CheinColor.destructive : CheinColor.textSecondary)
                         .strikethrough(skipped, color: CheinColor.destructive)
@@ -748,10 +723,7 @@ struct DiscordEventCard: View {
         }
     }
 
-    private func seriesDay(_ day: Int) -> String {
-        lang == .en ? "\(day)" : "\(day)日"
     }
-}
 
 struct DiscordCalendarPage: View {
     let state: String
@@ -884,7 +856,7 @@ struct DiscordCalendarPage: View {
         }
         .buttonStyle(DiscordPress())
         .allowsHitTesting(cell.inMonth)
-        .accessibilityLabel(dayLabel(cell))
+        .accessibilityLabel(cell.inMonth ? DiscordCalendar.dayAria(day: cell.day, hasEvent: cell.hasEvent).text(lang) : "\(cell.day)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -893,14 +865,6 @@ struct DiscordCalendarPage: View {
         if selected { return CheinColor.textPrimary }
         if cell.isToday { return CheinColor.accent }
         return CheinColor.textPrimary
-    }
-
-    private func dayLabel(_ cell: DiscordCalendar.Day) -> String {
-        let base = lang == .en ? "Dec \(cell.day)" : "12月\(cell.day)日"
-        if cell.hasEvent {
-            return base + (lang == .en ? ", Has events" : "，有活动")
-        }
-        return base
     }
 }
 
@@ -947,10 +911,7 @@ struct DiscordEventCreatePage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                DiscordSubtitle(copy: CheinCopy(
-                    zh: "在 \(DiscordData.server.zh) 中",
-                    en: "In \(DiscordData.server.en)"
-                ))
+                DiscordSubtitle(copy: DiscordData.inServer)
                 DiscordField(label: CheinCopy(zh: "活动地点", en: "Event location")) {
                     VStack(spacing: CheinRadius.s) {
                         DiscordChoice(
@@ -970,7 +931,7 @@ struct DiscordEventCreatePage: View {
                 DiscordField(
                     label: CheinCopy(zh: "活动名称", en: "Event name"),
                     error: session.eventNameError ? missing : nil,
-                    counter: "\(session.eventName.count)/40",
+                    counter: session.eventName.isEmpty ? "0/40" : "\(session.eventName.count)/40",
                     insetLabel: true
                 ) {
                     TextField(CheinCopy(zh: "例如：周五外滩夜行", en: "e.g. Friday Bund Night Walk").text(lang), text: session.binding(\.eventName))
@@ -1050,7 +1011,7 @@ struct DiscordEventCreatePage: View {
         .onAppear {
             if state == "normal" || state == "saving" || state == "error" {
                 if state == "error" { session.eventNameError = true }
-                dateDraft = CheinCopy(zh: "12月\(session.draftDay)日", en: "Dec \(session.draftDay)").text(lang)
+                dateDraft = DiscordCalendar.shortLabel(day: session.draftDay).text(lang)
                 timeDraft = "19:30"
             }
         }
