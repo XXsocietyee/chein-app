@@ -1,4 +1,5 @@
 import CheinDesign
+import Combine
 import SwiftUI
 
 func C(_ zh: String, _ en: String) -> CheinCopy {
@@ -8,7 +9,8 @@ func C(_ zh: String, _ en: String) -> CheinCopy {
 /// Layout stand-ins where CheinDesign has no token at the prototype's size.
 /// Hero band uses eight section gaps (the prototype hero is taller than one token).
 /// Tight stacks use the 12 pt radius. Icon wells use the 44 pt hit target (prototype wells are slightly smaller).
-/// Crop zoom limits are the prototype's scale range, not a spacing token.
+/// Crop zoom, pan and the 1 pt frame rule are the prototype's crop stage, not spacing tokens.
+/// The tab indicator width is the prototype's 36 pt fill thumb (24 + 12).
 enum AccountMetrics {
     static let hero = CheinSpace.sectionTop * 8
     static let tight = CheinRadius.s
@@ -21,6 +23,11 @@ enum AccountMetrics {
     static let cropMin: CGFloat = 1
     static let cropMax: CGFloat = 3
     static let cropStep: CGFloat = 0.25
+    static let cropPan: CGFloat = 110
+    static let rule: CGFloat = 1
+    static let tabMark = CheinSpace.titleToContent + CheinRadius.s
+    /// Prototype save, crop, and avatar waits. The 4s undo window is only for swipe-delete.
+    static let settle: TimeInterval = 1.3
 }
 
 struct L15Route: Hashable {
@@ -37,6 +44,7 @@ struct AccountProfile {
     var wechat: Bool
     var prefs: [String]
     var avatarReview: Bool
+    var uploading: Bool = false
 
     static let sample = AccountProfile(
         name: "城瘾玩家",
@@ -86,7 +94,7 @@ enum AccountSample {
         AccountAddress(id: "a2", name: "周小满", phone: "13912345678")
     ]
     static let people = [
-        AccountPerson(id: "u2", name: C("阿柚", "Ayou"), sub: C("Lv.4 · 苏州河摄影社", "Lv.4 · Suzhou Creek Photo Society"), mutual: true),
+        AccountPerson(id: "u2", name: C("阿柚", "A-You"), sub: C("Lv.4 · 苏州河摄影社", "Lv.4 · Suzhou Creek Photo Society"), mutual: true),
         AccountPerson(id: "u3", name: C("老周", "Lao Zhou"), sub: C("Lv.3 · 外滩夜行俱乐部", "Lv.3 · Bund Night Walk Club"), mutual: false),
         AccountPerson(id: "u4", name: C("一颗橙", "An orange"), sub: C("Lv.2 · 上海", "Lv.2 · Shanghai"), mutual: true),
         AccountPerson(id: "u5", name: C("河岸记录者", "Riverbank recorder"), sub: C("Lv.6 · 本周 +320 EXP", "Lv.6 · +320 XP this week"), mutual: false),
@@ -115,7 +123,7 @@ enum AccountSample {
 
     static func suggestions(for raw: String) -> [String] {
         let base = String((raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "城瘾玩家" : raw).prefix(8))
-        return ["\(base)_沪", "\(base)2026", "夜行\(base)"]
+        return ["\(base)_沪", "\(base)2026", "夜行\(base)", "\(base)·漫游"]
     }
 
     static func validMobile(_ raw: String) -> Bool {
@@ -433,19 +441,31 @@ struct AccountIconButton: View {
 struct AccountNav: View {
     @EnvironmentObject private var hub: AccountHub
     var showsBack: Bool = true
+    var title: CheinCopy? = nil
     var trailing: AnyView? = nil
 
     var body: some View {
-        HStack(spacing: CheinSpace.side) {
-            if showsBack {
-                CheinBackButton { hub.back() }
-                    .accessibilityLabel(Text(hub.text(C("返回", "Back"))))
-            } else {
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        ZStack {
+            if let title {
+                Text(hub.text(title))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinHit.minimum + CheinSpace.side)
+                    .frame(maxWidth: .infinity)
             }
-            Spacer(minLength: 0)
-            if let trailing {
-                trailing
+            HStack(spacing: CheinSpace.side) {
+                if showsBack {
+                    CheinBackButton { hub.back() }
+                        .accessibilityLabel(Text(hub.text(C("返回", "Back"))))
+                } else {
+                    Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                }
+                Spacer(minLength: 0)
+                if let trailing {
+                    trailing
+                }
             }
         }
         .padding(.horizontal, AccountMetrics.tight)
@@ -747,12 +767,12 @@ struct AccountTabs: View {
                     VStack(spacing: AccountMetrics.hair) {
                         Text(hub.text(titles[index]))
                             .font(.chein(.body, weight: selection == index ? .bold : .regular))
-                            .foregroundStyle(selection == index ? CheinColor.textPrimary : CheinColor.textSecondary)
+                            .foregroundStyle(selection == index ? CheinColor.textPrimary : CheinColor.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.center)
                         Capsule()
                             .fill(selection == index ? CheinColor.textPrimary : CheinColor.textPrimary.opacity(0))
-                            .frame(height: AccountMetrics.hair)
+                            .frame(width: AccountMetrics.tabMark, height: AccountMetrics.hair)
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
@@ -939,7 +959,7 @@ struct AccountField: View {
 
 enum AccountLinks {
     static let titles: [String: CheinCopy] = [
-        "login": C("登录", "Sign in"),
+        "login": C("登录", "Log in"),
         "post-detail": C("帖文", "Post"),
         "badges": C("收集册", "Collection"),
         "leaderboard": C("完整排行榜", "Full leaderboard"),
