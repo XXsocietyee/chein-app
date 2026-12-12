@@ -33,12 +33,18 @@ struct PlayHubPage: View {
                             Txt("外滩夜行计划 · 第 3 章", style: .footnote, role: .secondary)
                         }
                         Spacer(minLength: 0)
-                        PButton("继续") { session.open("play-session", state: "leg", outcome: "已打开这一局") }
+                        Text(L20Copy.s("继续").text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.primaryFill, in: Capsule())
                     }
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
                 .padding(.horizontal, CheinSpace.side)
+                .accessibilityLabel(Text(L20Copy.both("继续 外滩夜行计划", "Continue Bund Night Walk").text(lang)))
             }
             ForEach(HubGames.all, id: \.mode) { game in
                 gameCard(game)
@@ -104,20 +110,29 @@ struct PlayHubPage: View {
         let active = showActive && (game.mode == "orient")
         return ZStack(alignment: .topTrailing) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                Txt(game.tag, style: .caption, weight: .bold)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(.ultraThinMaterial, in: Capsule())
+                HStack(spacing: CheinSpace.cardGap) {
+                    Circle().fill(game.ink.color).frame(width: CheinRadius.xs, height: CheinRadius.xs)
+                    Txt(game.tag, style: .caption, weight: .bold)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Capsule())
                 Spacer(minLength: CheinSpace.sectionTop)
                 Txt(game.title, style: .title1, weight: .bold)
                 Txt(game.en, en: game.en, style: .footnote, weight: .semibold, role: .secondary)
                 Txt(game.rule, style: .footnote)
                 HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-                    PButton(active ? "继续" : "开始") { start(game) }
-                    if game.mode == "orient" {
-                        Txt("上次 · 老建筑年份线索", style: .caption, role: .secondary)
-                    } else if game.mode == "explore" {
-                        Txt("上次 · 城市附近发现", style: .caption, role: .secondary)
+                    Text(L20Copy.s(active ? "继续" : "开始").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                    if let last = lastPlayed(game.mode) {
+                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                            Txt("上次 · \(last.title)", en: "Last played · \(L20Copy.s(last.title).en)", style: .caption, weight: .semibold)
+                            Txt(last.line, style: .caption, role: .secondary)
+                        }
                     }
                 }
             }
@@ -127,6 +142,8 @@ struct PlayHubPage: View {
                 LinearGradient(colors: [game.ink.color, CheinColor.ground], startPoint: .top, endPoint: .bottom),
                 in: CheinRadius.continuous(CheinRadius.l)
             )
+            .contentShape(Rectangle())
+            .onTapGesture { start(game) }
             Tap(action: { session.sheet = .hubRules(game.mode) }, haptic: .light) {
                 Image(systemName: "info.circle")
                     .font(.chein(.body, weight: .semibold))
@@ -138,6 +155,15 @@ struct PlayHubPage: View {
             .padding(CheinSpace.side)
         }
         .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .contain)
+        .accessibilityAction { start(game) }
+    }
+
+    private func lastPlayed(_ mode: String) -> RecapFix? {
+        if mode == "orient" {
+            return HubGames.history.first { $0.mode == "orient" || $0.mode == "score" }
+        }
+        return HubGames.history.first { $0.mode == mode }
     }
 
     private func start(_ game: HubGame) {
@@ -192,6 +218,7 @@ struct HubRulesSheet: View {
 }
 
 struct OrientPickSheet: View {
+    @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
@@ -229,7 +256,146 @@ struct OrientPickSheet: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .accessibilityLabel(Text(L20Copy.s(title).zh))
+        .accessibilityLabel(Text(L20Copy.s(title).text(lang)))
+    }
+}
+
+struct ReplayStage: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    let title: String
+    let when: String
+    let km: String
+    let stamps: String
+    let hideEnds: Bool
+    let onReplay: () -> Void
+    @State private var progress: CGFloat = 0
+
+    private let route = [
+        CGPoint(x: 40, y: 250), CGPoint(x: 70, y: 214), CGPoint(x: 96, y: 196),
+        CGPoint(x: 120, y: 160), CGPoint(x: 150, y: 150), CGPoint(x: 182, y: 128),
+        CGPoint(x: 210, y: 132), CGPoint(x: 238, y: 104), CGPoint(x: 262, y: 96),
+        CGPoint(x: 292, y: 120), CGPoint(x: 318, y: 112), CGPoint(x: 340, y: 84),
+        CGPoint(x: 362, y: 60)
+    ]
+    private let stops: [CGFloat] = [0.12, 0.33, 0.52, 0.70, 0.88]
+    private let glyphs = ["印", "游", "定", "点", "章"]
+
+    @ViewBuilder var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            map
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                Txt("回放 · \(when)", en: "Replay · \(L20Copy.s(when).en)", style: .footnote, role: .secondary)
+                Txt(title, style: .title3, weight: .bold)
+            }
+            .padding(CheinSpace.side)
+            HStack {
+                Spacer()
+                PButton("重播", kind: .secondary, haptic: .selection) {
+                    onReplay()
+                    play()
+                }
+            }
+            .padding(CheinSpace.side)
+        }
+        .frame(height: PlayMeasure.map)
+        .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+        .onAppear { play() }
+    }
+
+    private var map: some View {
+        GeometryReader { geo in
+            let fitted = scaled(geo.size)
+            let kmValue = CGFloat(Double(km) ?? 3.2)
+            let clip: CGFloat = hideEnds ? min(CGFloat(0.2), CGFloat(0.15) / kmValue) : 0
+            let upto = clip + (1 - clip * 2) * progress
+            ZStack {
+                Canvas { context, _ in
+                    context.stroke(
+                        path(fitted, from: clip, to: 1 - clip),
+                        with: .color(CheinColor.textTertiary),
+                        style: StrokeStyle(lineWidth: CheinRadius.xs, dash: [2, 6])
+                    )
+                    context.stroke(
+                        path(fitted, from: clip, to: upto),
+                        with: .color(CheinColor.success),
+                        style: StrokeStyle(lineWidth: CheinRadius.xs, lineCap: .round, lineJoin: .round)
+                    )
+                    if hideEnds {
+                        for fraction in [clip, 1 - clip] {
+                            let p = point(fitted, at: fraction)
+                            let side = CheinRadius.xs * 2
+                            let mark = Path(ellipseIn: CGRect(x: p.x - CheinRadius.xs, y: p.y - CheinRadius.xs, width: side, height: side))
+                            context.stroke(mark, with: .color(CheinColor.textSecondary), style: StrokeStyle(lineWidth: CheinRadius.xs, dash: [2, 2]))
+                        }
+                    }
+                }
+                ForEach(Array(stops.enumerated()), id: \.offset) { index, fraction in
+                    let slop = CGFloat(0.001)
+                    let visible = fraction + slop >= clip && fraction <= 1 - clip + slop && fraction <= upto + slop
+                    if visible {
+                        Text(glyphs[index])
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryFill)
+                            .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                            .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
+                            .rotationEffect(.degrees(-6))
+                            .position(point(fitted, at: fraction))
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            .background(CheinColor.surface)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(L20Copy.both("\(title) 路线回放：\(km) 公里，\(stamps) 枚印章", "\(L20Copy.s(title).en) route replay: \(km) km, \(stamps) stamps").text(lang)))
+        }
+    }
+
+    private func play() {
+        progress = reduce ? 1 : 0
+        guard !reduce else { return }
+        withAnimation(CheinMotion.push) { progress = 1 }
+    }
+
+    private func scaled(_ size: CGSize) -> [CGPoint] {
+        route.map { CGPoint(x: $0.x / 400 * size.width, y: $0.y / 300 * size.height) }
+    }
+
+    private func measures(_ pts: [CGPoint]) -> (CGFloat, [CGFloat]) {
+        var acc = [CGFloat(0)]
+        var total: CGFloat = 0
+        for index in 1..<pts.count {
+            total += hypot(pts[index].x - pts[index - 1].x, pts[index].y - pts[index - 1].y)
+            acc.append(total)
+        }
+        return (max(total, 1), acc)
+    }
+
+    private func point(_ pts: [CGPoint], at fraction: CGFloat) -> CGPoint {
+        let (total, acc) = measures(pts)
+        let target = min(max(fraction, 0), 1) * total
+        for index in 1..<pts.count where acc[index] >= target {
+            let span = acc[index] - acc[index - 1]
+            let t = span == 0 ? 0 : (target - acc[index - 1]) / span
+            return CGPoint(
+                x: pts[index - 1].x + (pts[index].x - pts[index - 1].x) * t,
+                y: pts[index - 1].y + (pts[index].y - pts[index - 1].y) * t
+            )
+        }
+        return pts.last ?? .zero
+    }
+
+    private func path(_ pts: [CGPoint], from start: CGFloat, to end: CGFloat) -> Path {
+        var line = Path()
+        let steps = 24
+        guard end > start else { return line }
+        for step in 0...steps {
+            let fraction = start + (end - start) * CGFloat(step) / CGFloat(steps)
+            let spot = point(pts, at: fraction)
+            if step == 0 { line.move(to: spot) } else { line.addLine(to: spot) }
+        }
+        return line
     }
 }
 
@@ -242,25 +408,18 @@ struct PlayRecapPage: View {
     @ViewBuilder var body: some View {
         PlayScreen(navTitle: "本局回顾") {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                ZStack(alignment: .bottomLeading) {
-                    LinearGradient(colors: [CheinColor.surface, CheinColor.ground], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                        Txt("回放 · \(recap.when)", en: "Replay · \(L20Copy.s(recap.when).en)", style: .footnote, role: .secondary)
-                        Txt(recap.title, style: .title3, weight: .bold)
-                    }
-                    .padding(CheinSpace.side)
-                    HStack {
-                        Spacer()
-                        PButton("重播", kind: .secondary, haptic: .selection) { session.report("路线已重放") }
-                    }
-                    .padding(CheinSpace.side)
-                }
-                .frame(height: PlayMeasure.recap)
-                .accessibilityElement(children: .combine)
+                ReplayStage(
+                    title: recap.title,
+                    when: recap.when,
+                    km: recap.km,
+                    stamps: "5",
+                    hideEnds: session.hideEnds,
+                    onReplay: { session.report("路线已重放") }
+                )
                 HStack {
                     stat(recap.km, "公里")
                     stat(recap.mins, "分钟")
-                    stat(recap.stats.first?.0 ?? "", "枚印章")
+                    stat("5", "枚印章")
                     stat("12.9", "城市 %")
                 }
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -324,16 +483,20 @@ struct PlayRecapPage: View {
                     Txt(recap.title, style: .title3, weight: .bold, role: .inverse)
                 }
                 Spacer(minLength: 0)
-                Txt(recap.glyph, style: .title2, weight: .bold, role: .inverse)
+                Text(recap.glyph)
+                    .font(.chein(.title2, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryFill)
+                    .rotationEffect(.degrees(-6))
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.s))
+                    .accessibilityLabel(Text(recap.glyph))
             }
             CheinColor.surface.frame(height: CheinSpace.rowHeight * 2)
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
             HStack {
                 mini(recap.km, "公里")
                 mini(recap.mins, "分钟")
-                mini("\(recap.stats.contains { $0.1 == "枚印章" } ? (recap.stamps == nil ? "5" : "4") : "5")", "印章")
+                mini("5", "印章")
                 mini("12.9%", "城市")
             }
             HStack {
@@ -373,8 +536,8 @@ struct PlayRecapPage: View {
                 PButton("分享") { session.sheet = .share }
             }
             HStack(spacing: CheinSpace.cardGap) {
-                PButton("再玩一局", kind: .secondary) { session.open("play-hub") }
                 PButton("漫游记录", kind: .secondary) { session.open("roam-history") }
+                PButton("再玩一局") { session.open("play-hub") }
             }
         }
     }
