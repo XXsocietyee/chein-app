@@ -10,6 +10,7 @@ struct L17TemplateDetail: View {
     @State private var rulesOpen = false
     @State private var capsOpen = false
     @State private var saved = false
+    @State private var heartTick = 0
 
     private var game: L17Game { L17Data.game("g1") }
     private var detail: L17GameDetail { L17Data.detail(of: game) }
@@ -22,9 +23,17 @@ struct L17TemplateDetail: View {
             case "loading":
                 VStack { L17PlainBack(title: L17Copy("玩法", "Games")); L17Skeleton(rows: 4) }
             case "error":
-                VStack { L17PlainBack(title: L17Copy("玩法", "Games")); L17ErrorState(title: L17Copy("玩法没能打开", "Couldn’t open gameplay"), detail: L17Copy("网络异常，玩法详情加载失败。", "Network error. The gameplay details failed to load.")) { session.pageState = "normal" } }
+                VStack {
+                    L17PlainBack(title: L17Copy("玩法", "Games"))
+                    L17LoadBack(
+                        title: L17Copy("玩法没能打开", "Couldn’t open gameplay"),
+                        detail: L17Copy("网络异常，玩法详情加载失败。", "Network error. The gameplay details failed to load."),
+                        retry: { session.pageState = "normal" },
+                        back: { session.report(L17Copy("已返回上一页", "Went back")) }
+                    )
+                }
             case "missing-param":
-                VStack { L17PlainBack(title: L17Copy("玩法", "Games")); L17EmptyState(symbol: "info.circle", title: L17Copy("链接已失效", "Link has expired")) }
+                VStack { L17PlainBack(title: L17Copy("玩法", "Games")); L17BrokenLink { session.report(L17Copy("已返回上一页", "Went back")) } }
             default:
                 content
             }
@@ -111,13 +120,20 @@ struct L17TemplateDetail: View {
                     ])))
                 }
             } else {
-                L17IconButton(name: saved ? "heart.fill" : "heart", label: L17Copy("收藏", "Save")) {
+                Button(action: {
+                    heartTick += 1
                     if signedOut { session.go("login") }
                     else {
                         saved.toggle()
                         if saved { session.report(L17Copy("已收藏", "Saved")) }
                     }
+                }) {
+                    L17Icon(name: saved ? "heart.fill" : "heart", color: saved ? CheinColor.destructive : CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(L17Copy("收藏", "Save").text(lang)))
+                .cheinHaptic(.light, trigger: heartTick)
                 L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
                     session.show(.menu(L17Menu(id: "tpl-more", title: nil, items: [
                         L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game")),
@@ -251,7 +267,7 @@ struct L17TemplateDetail: View {
                     }
                 }
             }
-            section("flashlight", L17Copy("所需物料", "Supplies needed"))
+            section("flashlight.on", L17Copy("所需物料", "Supplies needed"))
             HStack {
                 ForEach(Array(detail.materials.enumerated()), id: \.offset) { _, item in
                     L17Text(item, style: .caption)
@@ -314,8 +330,7 @@ struct L17TemplateDetail: View {
     }
 
     private var capabilities: some View {
-        let versions = capsOpen ? versionChips : Array(versionChips.prefix(3))
-        return VStack(alignment: .leading, spacing: L17Metric.stack) {
+        VStack(alignment: .leading, spacing: L17Metric.stack) {
             capRow(L17Copy("方式", "Method")) {
                 metaChip(detail.methodName)
                 Button(action: { session.show(.preview(game.id)) }) {
@@ -333,10 +348,17 @@ struct L17TemplateDetail: View {
             capRow(L17Copy("来源", "Source")) {
                 metaChip(publisher)
             }
-            capRow(L17Copy("版本", "Version")) {
-                ForEach(Array(versions.enumerated()), id: \.offset) { _, chip in
-                    metaChip(chip)
+            HStack(alignment: .top, spacing: L17Metric.stack) {
+                L17Text(L17Copy("版本", "Version"), style: .footnote, color: CheinColor.textTertiary)
+                    .frame(width: CheinHit.minimum, alignment: .leading)
+                    .padding(.top, L17Metric.stack)
+                L17Flow {
+                    ForEach(Array(versionChips.enumerated()), id: \.offset) { _, chip in
+                        metaChip(chip)
+                    }
                 }
+                .frame(maxHeight: capsOpen ? nil : CheinHit.minimum, alignment: .top)
+                .clipped()
                 Button(action: { capsOpen.toggle() }) {
                     L17Text(capsOpen ? L17Copy("收起", "Collapse") : L17Copy("展开", "Expand"), style: .footnote, weight: .semibold)
                         .frame(minHeight: CheinHit.minimum)
@@ -352,7 +374,7 @@ struct L17TemplateDetail: View {
             L17Text(label, style: .footnote, color: CheinColor.textTertiary)
                 .frame(width: CheinHit.minimum, alignment: .leading)
                 .padding(.top, L17Metric.stack)
-            L17Wrap(content: chips)
+            L17Flow { chips() }
         }
     }
 
@@ -482,7 +504,7 @@ struct L17TemplateDetail: View {
             session.pageState = "off-shelf"
             session.report(L17Copy("已下架", "Unlisted"))
         case "tpl-copy-go": session.go("template-editor")
-        case "tpl-delete-go": session.report(L17Copy("模板已删除", "Template deleted"))
+        case "tpl-delete-go": session.report(L17Copy("已返回上一页", "Went back"))
         default: break
         }
     }
@@ -514,7 +536,7 @@ struct L17PreviewSheet: View {
                 ForEach(Array(detail.options.enumerated()), id: \.offset) { index, option in
                     let key = ["A", "B", "C", "D"][index]
                     Button(action: { choice = key }) {
-                        L17Text(L17Copy("\(key). \(option.zh)", "\(key). \(option.en)"), style: .body, weight: choice == key ? .bold : .regular)
+                        L17Text(L17Copy("\(key).\(option.zh)", "\(key).\(option.en)"), style: .body, weight: choice == key ? .bold : .regular)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .frame(minHeight: CheinSpace.rowHeight)
                             .padding(.horizontal, L17Metric.inset)
@@ -600,7 +622,7 @@ struct L17ViewerSheet: View {
 
     var body: some View {
         VStack(spacing: L17Metric.inset) {
-            L17SheetHeader(title: L17Copy("查看大图", "View image"), onClose: { session.presented = nil })
+            L17SheetHeader(title: L17Copy(" ", " "), onClose: { session.presented = nil })
             L17Mark(symbol: "photo").frame(height: L17Metric.poster).frame(maxWidth: .infinity)
             L17Text(L17Copy(caption, caption), style: .body, alignment: .center)
             CheinButton(L17Copy("保存图片", "Save image").text(lang), kind: .secondary) {
@@ -662,7 +684,7 @@ struct L17TopicPreview: View {
             case "error":
                 L17EmptyState(symbol: "exclamationmark.triangle", title: L17Copy("主题模板加载失败", "Theme templates failed to load"), actionTitle: L17Copy("重试", "Try again")) { session.pageState = "normal" }
             case "missing-param":
-                L17EmptyState(symbol: "info.circle", title: L17Copy("链接已失效", "Link has expired"))
+                L17BrokenLink { session.report(L17Copy("已返回上一页", "Went back")) }
             default:
                 content
             }
@@ -708,11 +730,11 @@ struct L17TopicPreview: View {
                             L17Text(item, style: .body)
                         }
                     }
-                    L17Text(intro, style: .body, color: CheinColor.textSecondary)
+                    L17Text(intro, style: .body, color: CheinColor.textSecondary).lineLimit(4)
                     ForEach(chapters) { chapter in
                         VStack(alignment: .leading, spacing: L17Metric.tight) {
                             L17Text(chapter.title, style: .body, weight: .semibold)
-                            L17Text(chapter.story, style: .footnote, color: CheinColor.textSecondary)
+                            L17Text(chapter.story, style: .footnote, color: CheinColor.textSecondary).lineLimit(2)
                         }
                     }
                 }
@@ -775,9 +797,17 @@ struct L17TopicTemplateDetail: View {
             case "loading":
                 VStack { L17PlainBack(title: L17Copy("主题模板", "Theme templates")); L17Skeleton(rows: 4) }
             case "error":
-                VStack { L17PlainBack(title: L17Copy("主题模板", "Theme templates")); L17ErrorState(title: L17Copy("主题模板没能打开", "Couldn't open the theme template"), detail: L17Copy("网络异常，主题模板加载失败。", "Network error. The theme template failed to load.")) { session.pageState = "normal" } }
+                VStack {
+                    L17PlainBack(title: L17Copy("主题模板", "Theme templates"))
+                    L17LoadBack(
+                        title: L17Copy("主题模板没能打开", "Couldn't open the theme template"),
+                        detail: L17Copy("网络异常，主题模板加载失败。", "Network error. The theme template failed to load."),
+                        retry: { session.pageState = "normal" },
+                        back: { session.report(L17Copy("已返回上一页", "Went back")) }
+                    )
+                }
             case "missing-param":
-                VStack { L17PlainBack(title: L17Copy("主题模板", "Theme templates")); L17EmptyState(symbol: "info.circle", title: L17Copy("链接已失效", "Link has expired")) }
+                VStack { L17PlainBack(title: L17Copy("主题模板", "Theme templates")); L17BrokenLink { session.report(L17Copy("已返回上一页", "Went back")) } }
             default:
                 content
             }
@@ -1053,18 +1083,19 @@ struct L17TemplateShelf: View {
         ScrollView {
             VStack(alignment: .leading, spacing: L17Metric.inset) {
                 HStack { CheinBackButton {}; Spacer() }
-                shelfTabs
-                Button(action: { session.go("search") }) {
-                    HStack(spacing: L17Metric.stack) {
-                        L17Icon(name: "magnifyingglass", color: CheinColor.textSecondary)
-                        L17Text(L17Copy("搜索主题与玩法", "Search themes and games"), style: .body, color: CheinColor.textSecondary)
-                        Spacer(minLength: 0)
+                HStack(spacing: L17Metric.stack) {
+                    shelfTabs
+                    Button(action: { session.go("search") }) {
+                        HStack(spacing: L17Metric.tight) {
+                            L17Icon(name: "magnifyingglass", style: .caption, color: CheinColor.textSecondary)
+                            L17Text(L17Copy("搜索主题与玩法", "Search themes and games"), style: .footnote, color: CheinColor.textSecondary)
+                        }
+                        .padding(.horizontal, L17Metric.stack)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .background(CheinColor.surface, in: Capsule())
                     }
-                    .padding(.horizontal, L17Metric.inset)
-                    .frame(minHeight: CheinSpace.fieldHeight)
-                    .background(CheinColor.surface, in: Capsule())
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
                 switch session.pageState {
                 case "loading":
                     L17Skeleton()
@@ -1093,22 +1124,22 @@ struct L17TemplateShelf: View {
 
     private var shelfTabs: some View {
         HStack(spacing: L17Metric.tight) {
-            shelfTab(0, "map", L17Copy("主题", "Themes"), L17Data.themes.count)
-            shelfTab(1, "gamecontroller", L17Copy("玩法", "Games"), L17Data.shelfGames.count)
+            shelfTab(0, "map", L17Copy("主题", "Themes"))
+            shelfTab(1, "gamecontroller", L17Copy("玩法", "Games"))
         }
         .padding(L17Metric.tight)
         .background(CheinColor.secondaryFill, in: Capsule())
     }
 
-    private func shelfTab(_ value: Int, _ symbol: String, _ title: CheinCopy, _ count: Int) -> some View {
+    private func shelfTab(_ value: Int, _ symbol: String, _ title: CheinCopy) -> some View {
         let on = session.shelfTab == value
         return Button(action: { session.shelfTab = value }) {
             HStack(spacing: L17Metric.tight) {
                 L17Icon(name: symbol, style: .subhead, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
                 L17Text(title, style: .subhead, weight: .semibold, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
-                L17Text(L17Copy("\(count)", "\(count)"), style: .caption, weight: .bold, color: on ? CheinColor.primaryText : CheinColor.textSecondary)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .padding(.horizontal, L17Metric.stack)
+            .frame(minHeight: CheinHit.minimum)
             .background(on ? CheinColor.primaryFill : CheinColor.ground.opacity(0.01), in: Capsule())
         }
         .buttonStyle(.plain)
@@ -1122,37 +1153,54 @@ struct L17TemplateShelf: View {
 
     private var topicPane: some View {
         VStack(alignment: .leading, spacing: L17Metric.inset) {
-            if session.topicFilter == "all", featuredTopics.indices.contains(feat) {
-                let theme = featuredTopics[feat]
-                Button(action: { session.go("topic-preview") }) {
-                    VStack(alignment: .leading, spacing: L17Metric.tight) {
-                        L17Mark(symbol: theme.symbol).frame(maxWidth: .infinity).frame(height: L17Metric.hero)
-                        L17Text(theme.kind, style: .caption, color: CheinColor.textSecondary)
-                        L17Text(theme.title, style: .title3, weight: .bold)
-                        L17Text(topicMeta(theme), style: .caption, color: CheinColor.textTertiary)
-                    }
-                    .padding(L17Metric.stack)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                }
-                .buttonStyle(.plain)
-                .gesture(DragGesture(minimumDistance: 24).onEnded { value in
-                    if value.translation.width < 0 { feat = min(feat + 1, featuredTopics.count - 1) }
-                    else { feat = max(feat - 1, 0) }
-                })
-                HStack(spacing: L17Metric.tight) {
-                    ForEach(featuredTopics.indices, id: \.self) { index in
-                        Button(action: { feat = index }) {
-                            Capsule()
-                                .fill(index == feat ? CheinColor.textPrimary : CheinColor.secondaryFill)
-                                .frame(width: index == feat ? 16 : 6, height: 6)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            if session.topicFilter == "all" {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: L17Metric.stack) {
+                            ForEach(Array(featuredTopics.enumerated()), id: \.element.id) { index, theme in
+                                Button(action: { session.go("topic-preview") }) {
+                                    VStack(alignment: .leading, spacing: L17Metric.tight) {
+                                        L17Mark(symbol: theme.symbol).frame(width: L17Metric.poster, height: L17Metric.hero)
+                                        L17Text(theme.kind, style: .caption, weight: .semibold, color: typeColor(theme))
+                                        L17Text(theme.title, style: .title3, weight: .bold)
+                                        L17Text(topicMeta(theme), style: .caption, color: CheinColor.textTertiary)
+                                    }
+                                    .padding(L17Metric.stack)
+                                    .frame(width: L17Metric.poster, alignment: .leading)
+                                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                                }
+                                .buttonStyle(.plain)
+                                .id(index)
+                                .background {
+                                    GeometryReader { geo in
+                                        Color.clear.preference(key: L17FeatOffset.self, value: [index: geo.frame(in: .named("feat")).minX])
+                                    }
+                                }
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(featuredTopics[index].title.text(lang)))
                     }
+                    .coordinateSpace(name: "feat")
+                    .onPreferenceChange(L17FeatOffset.self) { offsets in
+                        guard let nearest = offsets.min(by: { abs($0.value) < abs($1.value) })?.key, nearest != feat else { return }
+                        feat = nearest
+                    }
+                    HStack(spacing: L17Metric.tight) {
+                        ForEach(featuredTopics.indices, id: \.self) { index in
+                            Button(action: {
+                                feat = index
+                                proxy.scrollTo(index, anchor: .center)
+                            }) {
+                                Capsule()
+                                    .fill(index == feat ? CheinColor.textPrimary : CheinColor.secondaryFill)
+                                    .frame(width: index == feat ? 16 : 6, height: 6)
+                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(featuredTopics[index].title.text(lang)))
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
             }
             tagRow(L17ShelfCatalog.topicRow, selected: session.topicFilter) { session.topicFilter = $0 }
             if session.topicFilter == "all" {
@@ -1195,11 +1243,14 @@ struct L17TemplateShelf: View {
             }
             ForEach(items) { theme in
                 Button(action: { session.go("topic-preview") }) {
-                    VStack(alignment: .leading, spacing: L17Metric.tight) {
-                        L17Text(L17Copy("\(theme.kind.zh) · \(topicMeta(theme).zh)", "\(theme.kind.en) · \(topicMeta(theme).en)"), style: .caption, color: CheinColor.textTertiary)
-                        L17Text(theme.title, style: .body, weight: .bold)
-                        L17Text(theme.subtitle, style: .footnote, color: CheinColor.textSecondary)
-                        L17Text(L17Copy("\(theme.subtitle.zh)。整包复制后可以替换任意一站的地点与玩法，剧情会跟着你的路线重新串起来。", "\(theme.subtitle.en). Copy it whole, then swap any stop’s place or game. The story re-threads itself along your route."), style: .footnote, color: CheinColor.textSecondary)
+                    HStack(alignment: .top, spacing: L17Metric.stack) {
+                        L17Mark(symbol: theme.symbol).frame(width: L17Metric.row, height: L17Metric.row)
+                        VStack(alignment: .leading, spacing: L17Metric.tight) {
+                            L17Text(L17Copy("\(theme.kind.zh) · \(topicMeta(theme).zh)", "\(theme.kind.en) · \(topicMeta(theme).en)"), style: .caption, color: typeColor(theme))
+                            L17Text(theme.title, style: .body, weight: .bold)
+                            L17Text(theme.subtitle, style: .footnote, color: CheinColor.textSecondary)
+                            L17Text(L17Copy("\(theme.subtitle.zh)。整包复制后可以替换任意一站的地点与玩法，剧情会跟着你的路线重新串起来。", "\(theme.subtitle.en). Copy it whole, then swap any stop’s place or game. The story re-threads itself along your route."), style: .footnote, color: CheinColor.textSecondary)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(L17Metric.stack)
@@ -1222,7 +1273,10 @@ struct L17TemplateShelf: View {
                                     VStack(alignment: .leading, spacing: L17Metric.tight) {
                                         L17Text(theme.title, style: .subhead, weight: .semibold)
                                         L17Text(theme.subtitle, style: .caption, color: CheinColor.textTertiary)
-                                        L17Text(L17Copy("\(theme.kind.zh) · \(topicMeta(theme).zh)", "\(theme.kind.en) · \(topicMeta(theme).en)"), style: .caption, color: CheinColor.textSecondary)
+                                        HStack(spacing: L17Metric.tight) {
+                                            L17Text(theme.kind, style: .caption, weight: .semibold, color: typeColor(theme))
+                                            L17Text(topicMeta(theme), style: .caption, color: CheinColor.textSecondary)
+                                        }
                                     }
                                 }
                                 .frame(width: L17Metric.poster, alignment: .leading)
@@ -1314,31 +1368,36 @@ struct L17TemplateShelf: View {
     }
 
     private func featuredGame(_ item: (game: L17Game, rest: CheinCopy, tint: Color)) -> some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
+        let lead = item.game.lead ?? item.game.short
+        let leadText = lang == .en ? lead.en : lead.zh
+        let restText = (lang == .en ? " " : "") + (lang == .en ? item.rest.en : item.rest.zh)
+        return VStack(alignment: .leading, spacing: L17Metric.stack) {
             L17Text(groupName(item.game.group), style: .caption, weight: .semibold, color: item.tint)
-            L17Text(item.game.lead ?? item.game.short, style: .title3, weight: .bold)
-            L17Text(item.rest, style: .footnote, color: CheinColor.textSecondary)
-            HStack(spacing: L17Metric.stack) {
+            (Text(leadText).font(.chein(.title3)).foregroundStyle(CheinColor.textPrimary)
+                + Text(restText).font(.chein(.title3)).foregroundStyle(CheinColor.textTertiary))
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 0) {
                 Button(action: { session.go("template-detail") }) {
-                    HStack(spacing: L17Metric.stack) {
-                        L17Mark(symbol: item.game.symbol).frame(width: L17Metric.row, height: L17Metric.row)
-                        VStack(alignment: .leading, spacing: L17Metric.tight) {
-                            L17Text(item.game.title, style: .subhead, weight: .semibold)
-                            L17Text(item.game.short, style: .caption, color: CheinColor.textTertiary)
-                        }
+                    L17Mark(symbol: item.game.symbol).frame(maxWidth: .infinity).frame(height: L17Metric.hero)
+                }
+                .buttonStyle(.plain)
+                HStack(spacing: L17Metric.stack) {
+                    L17Mark(symbol: item.game.symbol).frame(width: CheinHit.minimum, height: CheinHit.minimum).clipShape(Circle())
+                    VStack(alignment: .leading, spacing: L17Metric.tight) {
+                        L17Text(item.game.title, style: .subhead, weight: .semibold)
+                        L17Text(item.game.short, style: .caption, color: CheinColor.textTertiary)
                     }
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    Spacer(minLength: 0)
+                    Button(action: { session.go("template-editor") }) {
+                        L17Text(L17Copy("使用", "Use"), style: .footnote, weight: .semibold, color: CheinColor.primaryText)
+                            .padding(.horizontal, L17Metric.stack)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.primaryFill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
-                Button(action: { session.go("template-editor") }) {
-                    L17Text(L17Copy("使用", "Use"), style: .footnote, weight: .semibold, color: CheinColor.primaryText)
-                        .padding(.horizontal, L17Metric.stack)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                }
-                .buttonStyle(.plain)
+                .padding(L17Metric.stack)
             }
-            .padding(L17Metric.stack)
             .frame(width: L17Metric.poster, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
@@ -1364,7 +1423,7 @@ struct L17TemplateShelf: View {
                             ForEach(items[start..<min(start + 3, items.count)]) { game in
                                 Button(action: { session.go("template-detail") }) {
                                     HStack(spacing: L17Metric.stack) {
-                                        L17Mark(symbol: game.symbol).frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                                        L17Mark(symbol: game.symbol).frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight).clipShape(Circle())
                                         VStack(alignment: .leading, spacing: L17Metric.tight) {
                                             L17Text(game.title, style: .subhead, weight: .semibold)
                                             L17Text(game.short, style: .caption, color: CheinColor.textSecondary)
@@ -1402,19 +1461,34 @@ struct L17TemplateShelf: View {
     private func tagRow(_ tags: [L17ShelfTag], selected: String, pick: @escaping (String) -> Void) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: L17Metric.tight) {
-                CheinChip(L17Copy("全部", "All").text(lang), isOn: selected == "all") { pick("all") }
+                shelfChip(L17Copy("全部", "All"), symbol: nil, on: selected == "all") { pick("all") }
                 ForEach(tags) { tag in
-                    CheinChip(tag.title.text(lang), isOn: selected == tag.key) { pick(tag.key) }
+                    shelfChip(tag.title, symbol: tag.symbol, on: selected == tag.key) { pick(tag.key) }
                 }
-                Button(action: { session.show(.allTags) }) {
-                    L17Text(L17Copy("全部分类", "All categories"), style: .footnote, weight: .semibold)
-                        .padding(.horizontal, L17Metric.inset)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: Capsule())
-                }
-                .buttonStyle(.plain)
+                shelfChip(L17Copy("全部分类", "All categories"), symbol: nil, on: false) { session.show(.allTags) }
             }
         }
+    }
+
+    private func shelfChip(_ title: CheinCopy, symbol: String?, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: L17Metric.tight) {
+                if let symbol {
+                    L17Icon(name: symbol, style: .caption, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
+                }
+                L17Text(title, style: .footnote, weight: .semibold, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
+            }
+            .padding(.horizontal, L17Metric.inset)
+            .frame(minHeight: CheinHit.minimum)
+            .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func typeColor(_ theme: L17Theme) -> Color {
+        theme.productType == 1
+            ? Color(red: 203 / 255, green: 184 / 255, blue: 1)
+            : Color(red: 139 / 255, green: 230 / 255, blue: 196 / 255)
     }
 
     private func themes(for key: String) -> [L17Theme] {
@@ -1719,6 +1793,46 @@ struct L17Stars: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+struct L17FeatOffset: PreferenceKey {
+    static var defaultValue: [Int: CGFloat] = [:]
+    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
+    }
+}
+
+struct L17BrokenLink: View {
+    let back: () -> Void
+
+    var body: some View {
+        L17EmptyState(
+            symbol: "info.circle",
+            title: L17Copy("链接已失效", "Link has expired"),
+            detail: L17Copy("这条链接里没有模板编号，可能是转发时被截断了", "This link has no template number. It may have been cut off when it was forwarded."),
+            actionTitle: L17Copy("返回", "Back"),
+            primary: false,
+            action: back
+        )
+    }
+}
+
+struct L17LoadBack: View {
+    let title: CheinCopy
+    let detail: CheinCopy
+    let retry: () -> Void
+    let back: () -> Void
+
+    var body: some View {
+        VStack(spacing: L17Metric.stack) {
+            L17ErrorState(title: title, detail: detail, action: retry)
+            Button(action: back) {
+                L17Text(L17Copy("返回", "Back"), style: .footnote, color: CheinColor.textSecondary)
+                    .frame(minHeight: CheinHit.minimum)
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
 

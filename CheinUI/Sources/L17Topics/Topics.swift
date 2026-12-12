@@ -1108,12 +1108,12 @@ struct L17SessionSheet: View {
             ("k3", L17Copy("双人票 · 19:00 夜场", "Pair · 19:00 night"), L17Copy("2 人同玩一张票", "Two people, one ticket"), 69, soldOut ? 0 : 3)
         ]
     }
-    private var days: [CheinCopy] {
+    private var days: [(CheinCopy, String, CheinCopy)] {
         [
-            L17Copy("周六 12/13 · 2 场", "Sat 12/13 · 2 sessions"),
-            L17Copy("周日 12/14 · 1 场", "Sun 12/14 · 1 session"),
-            L17Copy("周六 12/20 · 2 场", "Sat 12/20 · 2 sessions"),
-            L17Copy("周日 12/21 · 1 场", "Sun 12/21 · 1 session")
+            (L17Copy("周六", "Sat"), "12/13", L17Copy("2 场", "2 sessions")),
+            (L17Copy("周日", "Sun"), "12/14", L17Copy("1 场", "1 session")),
+            (L17Copy("周六", "Sat"), "12/20", L17Copy("2 场", "2 sessions")),
+            (L17Copy("周日", "Sun"), "12/21", L17Copy("1 场", "1 session"))
         ]
     }
     private var picked: (String, CheinCopy, CheinCopy, Int, Int)? { tickets.first { $0.0 == ticket && $0.4 > 0 } }
@@ -1123,9 +1123,21 @@ struct L17SessionSheet: View {
             L17SheetHeader(title: L17Copy("选择场次", "Choose a session"), onClose: { session.presented = nil })
             L17Text(L17Copy("日期", "Date"), style: .footnote, color: CheinColor.textTertiary)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack {
+                HStack(spacing: L17Metric.tight) {
                     ForEach(days.indices, id: \.self) { index in
-                        CheinChip(days[index].text(lang), isOn: day == index) { day = index }
+                        let item = days[index]
+                        let on = day == index
+                        Button(action: { day = index }) {
+                            VStack(spacing: 0) {
+                                L17Text(item.0, style: .caption, color: on ? CheinColor.primaryText : CheinColor.textTertiary)
+                                L17Text(L17Copy(item.1, item.1), style: .body, weight: .bold, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
+                                L17Text(item.2, style: .caption, color: on ? CheinColor.primaryText : CheinColor.textTertiary)
+                            }
+                            .padding(.horizontal, L17Metric.stack)
+                            .frame(minWidth: 72, minHeight: CheinHit.minimum)
+                            .background(on ? CheinColor.primaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
