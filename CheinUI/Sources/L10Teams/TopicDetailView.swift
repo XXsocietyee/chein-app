@@ -137,7 +137,7 @@ struct TopicDetailView: View {
                     .padding(.vertical, CheinRadius.xs)
                     .background(.ultraThinMaterial, in: Capsule())
                     .padding(CheinSpace.side)
-                    .accessibilityLabel(Text(CheinCopy(zh: "活动状态 \(spec.label.zh)", en: "Event status \(spec.label.en)").text(lang)))
+                    .accessibilityLabel(Text(eventStatus(spec.label).text(lang)))
                 }
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L10Text(copy: L10Word.topicName, style: .title2, weight: .bold)
@@ -296,7 +296,7 @@ struct TopicDetailView: View {
                     )
                     sessionRow(
                         CheinCopy(zh: "12月20日 周六 19:30", en: "Sat, Dec 20 19:30"),
-                        CheinCopy(zh: "主理人 负责 · 已报 0 人", en: "Club manager in charge · 0 signed up"),
+                        CheinCopy(zh: "主理人 负责 · 已报 0 人", en: "Club host in charge · 0 signed up"),
                         CheinCopy(zh: "还有 9 天", en: "9 days left")
                     )
                 }
@@ -316,9 +316,9 @@ struct TopicDetailView: View {
             L10SectionTitle(title: CheinCopy(zh: "准备总览", en: "Prep overview"))
             L10Foot(copy: CheinCopy(zh: "节点状态 · 6/7 站已就绪", en: "Stop status · 6/7 stops ready"))
             L10Card {
-                valueRow(CheinCopy(zh: "和平饭店门廊", en: "Peace Hotel porch"), CheinCopy(zh: "已就绪", en: "Ready"), .ok)
-                valueRow(CheinCopy(zh: "外滩观景平台", en: "Bund viewing deck"), CheinCopy(zh: "已就绪", en: "Ready"), .ok)
-                valueRow(CheinCopy(zh: "外白渡桥", en: "Garden Bridge"), CheinCopy(zh: "商家未确认", en: "Merchant hasn't confirmed"), .warn)
+                valueRow(CheinCopy(zh: "和平饭店门廊", en: "Peace Hotel porch"), CheinCopy(zh: "已就绪", en: "Ready"), .ok, note: .text(CheinCopy(zh: "和平饭店门廊 · 已就绪", en: "Peace Hotel porch · Ready")))
+                valueRow(CheinCopy(zh: "外滩观景平台", en: "Bund viewing deck"), CheinCopy(zh: "已就绪", en: "Ready"), .ok, note: .text(CheinCopy(zh: "外滩观景平台 · 已就绪", en: "Bund viewing deck · Ready")))
+                valueRow(CheinCopy(zh: "外白渡桥", en: "Garden Bridge"), CheinCopy(zh: "商家未确认", en: "Merchant hasn't confirmed"), .warn, note: .text(CheinCopy(zh: "外白渡桥 · 商家未确认", en: "Garden Bridge · Merchant hasn't confirmed")))
             }
             L10Foot(copy: CheinCopy(zh: "队伍进度 · 3 支队伍已签到", en: "Team progress · 3 teams checked in"))
             L10Card {
@@ -437,17 +437,17 @@ struct TopicDetailView: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
             HStack(spacing: CheinRadius.s) {
-                stat("24", CheinCopy(zh: "参与玩家", en: "Participating players"), outcome: true)
-                stat("6", CheinCopy(zh: "完赛队伍", en: "Finished teams"), outcome: true)
-                stat("1:14", CheinCopy(zh: "平均用时", en: "Average time"), outcome: true)
+                stat("24", CheinCopy(zh: "参与玩家", en: "Participating players"), outcome: CheinCopy(zh: "参与玩家 24", en: "Participating players 24"))
+                stat("6", CheinCopy(zh: "完赛队伍", en: "Finished teams"), outcome: CheinCopy(zh: "完赛队伍 6", en: "Finished teams 6"))
+                stat("1:14", CheinCopy(zh: "平均用时", en: "Average time"), outcome: CheinCopy(zh: "平均用时 1:14", en: "Average time 1:14"))
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinRadius.s)
             L10Foot(copy: CheinCopy(zh: "节点完成", en: "Stop complete"))
             L10Card {
-                doneRow(CheinCopy(zh: "和平饭店门廊", en: "Peace Hotel porch"), CheinCopy(zh: "24/24", en: "24/24"))
-                doneRow(CheinCopy(zh: "外滩观景平台", en: "Bund viewing deck"), CheinCopy(zh: "22/24", en: "22/24"))
-                doneRow(CheinCopy(zh: "外白渡桥", en: "Garden Bridge"), CheinCopy(zh: "19/24", en: "19/24"))
+                doneRow(CheinCopy(zh: "和平饭店门廊", en: "Peace Hotel porch"), CheinCopy(zh: "24/24", en: "24/24"), CheinCopy(zh: "和平饭店门廊 完成 24/24", en: "Peace Hotel porch Done 24/24"))
+                doneRow(CheinCopy(zh: "外滩观景平台", en: "Bund viewing deck"), CheinCopy(zh: "22/24", en: "22/24"), CheinCopy(zh: "外滩观景平台 完成 22/24", en: "Bund viewing deck Done 22/24"))
+                doneRow(CheinCopy(zh: "外白渡桥", en: "Garden Bridge"), CheinCopy(zh: "19/24", en: "19/24"), CheinCopy(zh: "外白渡桥 完成 19/24", en: "Garden Bridge Done 19/24"))
             }
             L10Foot(copy: CheinCopy(zh: "榜单", en: "Leaderboard"))
             L10Card {
@@ -578,9 +578,9 @@ struct TopicDetailView: View {
             )
         case .phone(let target):
             TopicActionCard(
-                title: CheinCopy(zh: "联系 \(target.name.zh)", en: "Contact \(target.name.en)"),
+                title: contactTitle(target.name),
                 rows: [
-                    CheinCopy(zh: "呼叫 \(target.phone.zh)", en: "Call \(target.phone.en)"),
+                    callButton(target.phone),
                     CheinCopy(zh: "复制号码", en: "Copy number")
                 ],
                 onRow: { index in
@@ -646,9 +646,9 @@ struct TopicDetailView: View {
                     L10ToggleRow(title: CheinCopy(zh: "开放商家承接", en: "Open to merchants"), isOn: $coopOpen) { on in
                         session.say(on ? CheinCopy(zh: "已开启", en: "On") : CheinCopy(zh: "已关闭", en: "Off"), lang)
                     }
-                    merchantLine(CheinCopy(zh: "第一章 · 外滩起点", en: "Chapter 1 · Bund starting point"), CheinCopy(zh: "巷屿咖啡 已承接", en: "Xiangyu Coffee taken"), .neutral)
-                    merchantLine(CheinCopy(zh: "第二章 · 霓虹段", en: "Chapter 2 · Neon stretch"), CheinCopy(zh: "待招商", en: "Awaiting merchants"), .warn)
-                    merchantLine(CheinCopy(zh: "第三章 · 江边终点", en: "Chapter 3 · Riverside finish"), CheinCopy(zh: "和平饭店 已承接", en: "Peace Hotel Claimed"), .neutral)
+                    merchantLine(CheinCopy(zh: "第一章 · 外滩起点", en: "Chapter 1 · Bund starting point"), CheinCopy(zh: "巷屿咖啡 已承接", en: "Xiangyu Coffee taken"), .neutral, CheinCopy(zh: "第一章 · 外滩起点 · 巷屿咖啡 已承接", en: "Chapter 1 · Bund starting point · Xiangyu Coffee taken"))
+                    merchantLine(CheinCopy(zh: "第二章 · 霓虹段", en: "Chapter 2 · Neon stretch"), CheinCopy(zh: "待招商", en: "Awaiting merchants"), .warn, CheinCopy(zh: "第二章 · 霓虹段 · 待招商", en: "Chapter 2 · Neon stretch · Awaiting merchants"))
+                    merchantLine(CheinCopy(zh: "第三章 · 江边终点", en: "Chapter 3 · Riverside finish"), CheinCopy(zh: "和平饭店 已承接", en: "Peace Hotel Claimed"), .neutral, CheinCopy(zh: "第三章 · 江边终点 · 和平饭店 已承接", en: "Chapter 3 · Riverside finish · Peace Hotel Claimed"))
                 }
                 L10Foot(copy: CheinCopy(zh: "在俱乐部页的展示", en: "Shown on the club page"))
                 L10Card(raised: true) {
@@ -729,7 +729,7 @@ struct TopicDetailView: View {
                                 filter = index
                                 session.feel(.selection)
                             }
-                            .accessibilityLabel(Text(CheinCopy(zh: "只看\(chips[index].zh)", en: "Only show \(chips[index].en)").text(lang)))
+                            .accessibilityLabel(Text(onlyShow(chips[index]).text(lang)))
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -755,9 +755,9 @@ struct TopicDetailView: View {
                 }
                 L10Foot(copy: CheinCopy(zh: "按参与日期 · 报名人数", en: "By participation date · sign-ups"))
                 L10Card(raised: true) {
-                    valueRow(CheinCopy(zh: "12月13日", en: "Dec 13"), CheinCopy(zh: "8 人", en: "8 people"), .neutral)
-                    valueRow(CheinCopy(zh: "12月20日", en: "Dec 20"), CheinCopy(zh: "0 人", en: "0 people"), .neutral)
-                    valueRow(CheinCopy(zh: "12月6日", en: "Dec 6"), CheinCopy(zh: "16 人", en: "16 people"), .neutral)
+                    valueRow(CheinCopy(zh: "12月13日", en: "Dec 13"), CheinCopy(zh: "8 人", en: "8 people"), .neutral, note: .text(CheinCopy(zh: "12月13日 · 8 人", en: "Dec 13 · 8 people")))
+                    valueRow(CheinCopy(zh: "12月20日", en: "Dec 20"), CheinCopy(zh: "0 人", en: "0 people"), .neutral, note: .text(CheinCopy(zh: "12月20日 · 0 人", en: "Dec 20 · 0 people")))
+                    valueRow(CheinCopy(zh: "12月6日", en: "Dec 6"), CheinCopy(zh: "16 人", en: "16 people"), .neutral, note: .text(CheinCopy(zh: "12月6日 · 16 人", en: "Dec 6 · 16 people")))
                 }
             }
             .padding(.bottom, CheinSpace.side)
@@ -934,9 +934,8 @@ struct TopicDetailView: View {
             .pickerStyle(.menu)
             #endif
             CheinButton(CheinCopy(zh: "确定", en: "OK").text(lang)) {
-                let when = "\(days[day].text(lang)) \(hours[hour]):\(minutes[minute])"
                 sheet = nil
-                session.say(CheinCopy(zh: "集合时间已改为 \(days[day].zh) \(hours[hour]):\(minutes[minute])", en: "Meetup time changed to \(when)"), lang)
+                session.say(meetupChanged(days[day], hours[hour], minutes[minute]), lang)
             }
             .padding(.horizontal, CheinSpace.side)
             Spacer(minLength: 0)
@@ -1005,9 +1004,9 @@ struct TopicDetailView: View {
 
     private var teamsSheet: some View {
         let teams: [(CheinCopy, CheinCopy, CheinCopy)] = [
-            (CheinCopy(zh: "霓虹一队", en: "Neon Team 1"), CheinCopy(zh: "第二章 · 第 4 站", en: "Chapter 2 · Stop 4"), CheinCopy(zh: "卡点节点 外白渡桥 · 提示层级 2", en: "Checkpoint node Waibaidu Bridge · Hint level 2")),
-            (CheinCopy(zh: "夜航小分队", en: "Night Flight Squad"), CheinCopy(zh: "第一章 · 第 3 站", en: "Chapter 1 · Stop 3"), CheinCopy(zh: "最近有效事件 2 分钟前", en: "Last valid event 2 min ago")),
-            (CheinCopy(zh: "江边慢慢走", en: "Walk slowly by the river"), CheinCopy(zh: "第一章 · 第 1 站", en: "Chapter 1 · Stop 1"), CheinCopy(zh: "提示层级 待确认", en: "Hint level TBD"))
+            (CheinCopy(zh: "霓虹一队", en: "Neon Team 1"), CheinCopy(zh: "第二章 · 第 4 站 · 卡点节点 外白渡桥 · 提示层级 2", en: "Chapter 2 · Stop 4 · Checkpoint node Waibaidu Bridge · Hint level 2"), CheinCopy(zh: "霓虹一队 · 第二章 · 第 4 站", en: "Neon Team 1 · Chapter 2 · Stop 4")),
+            (CheinCopy(zh: "夜航小分队", en: "Night Flight Squad"), CheinCopy(zh: "第一章 · 第 3 站 · 最近有效事件 2 分钟前", en: "Chapter 1 · Stop 3 · Last valid event 2 min ago"), CheinCopy(zh: "夜航小分队 · 第一章 · 第 3 站", en: "Night Flight Squad · Chapter 1 · Stop 3")),
+            (CheinCopy(zh: "江边慢慢走", en: "Walk slowly by the river"), CheinCopy(zh: "第一章 · 第 1 站 · 提示层级 待确认", en: "Chapter 1 · Stop 1 · Hint level TBD"), CheinCopy(zh: "江边慢慢走 · 第一章 · 第 1 站", en: "Walk slowly by the river · Chapter 1 · Stop 1"))
         ]
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -1016,12 +1015,12 @@ struct TopicDetailView: View {
                     ForEach(teams.indices, id: \.self) { index in
                         let team = teams[index]
                         Button {
-                            session.say(CheinCopy(zh: "\(team.0.zh) · \(team.1.zh)", en: "\(team.0.en) · \(team.1.en)"), lang)
+                            session.say(team.2, lang)
                         } label: {
                             HStack(alignment: .center, spacing: CheinRadius.s) {
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                     L10Text(copy: team.0, style: .body, weight: .semibold)
-                                    L10Text(copy: CheinCopy(zh: "\(team.1.zh) · \(team.2.zh)", en: "\(team.1.en) · \(team.2.en)"), style: .footnote, color: CheinColor.textSecondary)
+                                    L10Text(copy: team.1, style: .footnote, color: CheinColor.textSecondary)
                                 }
                                 Spacer(minLength: CheinRadius.xs)
                                 Image(systemName: "chevron.right")
@@ -1051,7 +1050,7 @@ struct TopicDetailView: View {
     private var rolesSheet: some View {
         let people = [
             CheinCopy(zh: "林夏", en: "Lin Xia"),
-            CheinCopy(zh: "阿柚", en: "Ayou"),
+            CheinCopy(zh: "阿柚", en: "A-You"),
             CheinCopy(zh: "周一一", en: "Mon Mon")
         ]
         let roles = [
@@ -1067,7 +1066,7 @@ struct TopicDetailView: View {
                 ForEach(people.indices, id: \.self) { index in
                     Button {
                         roleMember = index
-                        session.say(CheinCopy(zh: "已选择 \(people[index].zh)", en: "Selected \(people[index].en)"), lang)
+                        session.say(selectedMember(people[index]), lang)
                     } label: {
                         HStack {
                             L10Avatar(name: people[index].text(lang), diameter: CheinHit.minimum)
@@ -1194,10 +1193,122 @@ struct TopicDetailView: View {
             .overlay(Capsule().strokeBorder(CheinColor.textTertiary))
     }
 
-    private func stat(_ value: String, _ label: CheinCopy, outcome: Bool = false) -> some View {
+    private func eventStatus(_ label: CheinCopy) -> CheinCopy {
+        switch label.zh {
+        case "审核中": CheinCopy(zh: "活动状态 审核中", en: "Event status Under review")
+        case "未通过": CheinCopy(zh: "活动状态 未通过", en: "Event status Didn't pass")
+        case "已确认": CheinCopy(zh: "活动状态 已确认", en: "Event status Confirmed")
+        case "准备中": CheinCopy(zh: "活动状态 准备中", en: "Event status Preparing")
+        case "进行中": CheinCopy(zh: "活动状态 进行中", en: "Event status In progress")
+        case "已结束": CheinCopy(zh: "活动状态 已结束", en: "Event status Ended")
+        default: label
+        }
+    }
+
+    private func onlyShow(_ chip: CheinCopy) -> CheinCopy {
+        switch chip.zh {
+        case "全部": CheinCopy(zh: "只看全部", en: "Only show All")
+        case "待核销": CheinCopy(zh: "只看待核销", en: "Only show Awaiting redemption")
+        case "已接洽": CheinCopy(zh: "只看已接洽", en: "Only show Contacted")
+        case "已核销": CheinCopy(zh: "只看已核销", en: "Only show Redeemed")
+        default: chip
+        }
+    }
+
+    private func selectedMember(_ name: CheinCopy) -> CheinCopy {
+        switch name.zh {
+        case "林夏": CheinCopy(zh: "已选择 林夏", en: "Selected Lin Xia")
+        case "阿柚": CheinCopy(zh: "已选择 阿柚", en: "Selected A-You")
+        case "周一一": CheinCopy(zh: "已选择 周一一", en: "Selected Mon Mon")
+        default: name
+        }
+    }
+
+    private func contactTitle(_ name: CheinCopy) -> CheinCopy {
+        switch name.zh {
+        case "林夏": CheinCopy(zh: "联系 林夏", en: "Contact Lin Xia")
+        case "阿柚": CheinCopy(zh: "联系 阿柚", en: "Contact A-You")
+        case "Momo": CheinCopy(zh: "联系 Momo", en: "Contact Momo")
+        default: name
+        }
+    }
+
+    private func callButton(_ phone: CheinCopy) -> CheinCopy {
+        switch phone.zh {
+        case "138****5621": CheinCopy(zh: "呼叫 138****5621", en: "Call 138****5621")
+        case "139****0218": CheinCopy(zh: "呼叫 139****0218", en: "Call 139****0218")
+        case "186****3321": CheinCopy(zh: "呼叫 186****3321", en: "Call 186****3321")
+        default: phone
+        }
+    }
+
+    private func dialLabel(_ name: CheinCopy) -> CheinCopy {
+        switch name.zh {
+        case "林夏": CheinCopy(zh: "拨打 林夏 的电话", en: "Call Lin Xia")
+        case "阿柚": CheinCopy(zh: "拨打 阿柚 的电话", en: "Call A-You’s phone")
+        case "Momo": CheinCopy(zh: "拨打 Momo 的电话", en: "Call Momo’s phone")
+        default: name
+        }
+    }
+
+    private func meetupChanged(_ day: CheinCopy, _ hour: String, _ minute: String) -> CheinCopy {
+        switch (day.zh, hour, minute) {
+        case ("12月13日", "19", "30"): CheinCopy(zh: "集合时间已改为 12月13日 19:30", en: "Meetup time changed to Dec 13 19:30")
+        case ("12月13日", "18", "00"): CheinCopy(zh: "集合时间已改为 12月13日 18:00", en: "Meetup time changed to Dec 13 18:00")
+        case ("12月13日", "18", "15"): CheinCopy(zh: "集合时间已改为 12月13日 18:15", en: "Meetup time changed to Dec 13 18:15")
+        case ("12月13日", "18", "30"): CheinCopy(zh: "集合时间已改为 12月13日 18:30", en: "Meetup time changed to Dec 13 18:30")
+        case ("12月13日", "18", "45"): CheinCopy(zh: "集合时间已改为 12月13日 18:45", en: "Meetup time changed to Dec 13 18:45")
+        case ("12月13日", "19", "00"): CheinCopy(zh: "集合时间已改为 12月13日 19:00", en: "Meetup time changed to Dec 13 19:00")
+        case ("12月13日", "19", "15"): CheinCopy(zh: "集合时间已改为 12月13日 19:15", en: "Meetup time changed to Dec 13 19:15")
+        case ("12月13日", "19", "45"): CheinCopy(zh: "集合时间已改为 12月13日 19:45", en: "Meetup time changed to Dec 13 19:45")
+        case ("12月13日", "20", "00"): CheinCopy(zh: "集合时间已改为 12月13日 20:00", en: "Meetup time changed to Dec 13 20:00")
+        case ("12月13日", "20", "15"): CheinCopy(zh: "集合时间已改为 12月13日 20:15", en: "Meetup time changed to Dec 13 20:15")
+        case ("12月13日", "20", "30"): CheinCopy(zh: "集合时间已改为 12月13日 20:30", en: "Meetup time changed to Dec 13 20:30")
+        case ("12月13日", "20", "45"): CheinCopy(zh: "集合时间已改为 12月13日 20:45", en: "Meetup time changed to Dec 13 20:45")
+        case ("12月13日", "21", "00"): CheinCopy(zh: "集合时间已改为 12月13日 21:00", en: "Meetup time changed to Dec 13 21:00")
+        case ("12月13日", "21", "15"): CheinCopy(zh: "集合时间已改为 12月13日 21:15", en: "Meetup time changed to Dec 13 21:15")
+        case ("12月13日", "21", "30"): CheinCopy(zh: "集合时间已改为 12月13日 21:30", en: "Meetup time changed to Dec 13 21:30")
+        case ("12月13日", "21", "45"): CheinCopy(zh: "集合时间已改为 12月13日 21:45", en: "Meetup time changed to Dec 13 21:45")
+        case ("12月14日", "18", "00"): CheinCopy(zh: "集合时间已改为 12月14日 18:00", en: "Meetup time changed to Dec 14 18:00")
+        case ("12月14日", "18", "15"): CheinCopy(zh: "集合时间已改为 12月14日 18:15", en: "Meetup time changed to Dec 14 18:15")
+        case ("12月14日", "18", "30"): CheinCopy(zh: "集合时间已改为 12月14日 18:30", en: "Meetup time changed to Dec 14 18:30")
+        case ("12月14日", "18", "45"): CheinCopy(zh: "集合时间已改为 12月14日 18:45", en: "Meetup time changed to Dec 14 18:45")
+        case ("12月14日", "19", "00"): CheinCopy(zh: "集合时间已改为 12月14日 19:00", en: "Meetup time changed to Dec 14 19:00")
+        case ("12月14日", "19", "15"): CheinCopy(zh: "集合时间已改为 12月14日 19:15", en: "Meetup time changed to Dec 14 19:15")
+        case ("12月14日", "19", "30"): CheinCopy(zh: "集合时间已改为 12月14日 19:30", en: "Meetup time changed to Dec 14 19:30")
+        case ("12月14日", "19", "45"): CheinCopy(zh: "集合时间已改为 12月14日 19:45", en: "Meetup time changed to Dec 14 19:45")
+        case ("12月14日", "20", "00"): CheinCopy(zh: "集合时间已改为 12月14日 20:00", en: "Meetup time changed to Dec 14 20:00")
+        case ("12月14日", "20", "15"): CheinCopy(zh: "集合时间已改为 12月14日 20:15", en: "Meetup time changed to Dec 14 20:15")
+        case ("12月14日", "20", "30"): CheinCopy(zh: "集合时间已改为 12月14日 20:30", en: "Meetup time changed to Dec 14 20:30")
+        case ("12月14日", "20", "45"): CheinCopy(zh: "集合时间已改为 12月14日 20:45", en: "Meetup time changed to Dec 14 20:45")
+        case ("12月14日", "21", "00"): CheinCopy(zh: "集合时间已改为 12月14日 21:00", en: "Meetup time changed to Dec 14 21:00")
+        case ("12月14日", "21", "15"): CheinCopy(zh: "集合时间已改为 12月14日 21:15", en: "Meetup time changed to Dec 14 21:15")
+        case ("12月14日", "21", "30"): CheinCopy(zh: "集合时间已改为 12月14日 21:30", en: "Meetup time changed to Dec 14 21:30")
+        case ("12月14日", "21", "45"): CheinCopy(zh: "集合时间已改为 12月14日 21:45", en: "Meetup time changed to Dec 14 21:45")
+        case ("12月15日", "18", "00"): CheinCopy(zh: "集合时间已改为 12月15日 18:00", en: "Meetup time changed to Dec 15 18:00")
+        case ("12月15日", "18", "15"): CheinCopy(zh: "集合时间已改为 12月15日 18:15", en: "Meetup time changed to Dec 15 18:15")
+        case ("12月15日", "18", "30"): CheinCopy(zh: "集合时间已改为 12月15日 18:30", en: "Meetup time changed to Dec 15 18:30")
+        case ("12月15日", "18", "45"): CheinCopy(zh: "集合时间已改为 12月15日 18:45", en: "Meetup time changed to Dec 15 18:45")
+        case ("12月15日", "19", "00"): CheinCopy(zh: "集合时间已改为 12月15日 19:00", en: "Meetup time changed to Dec 15 19:00")
+        case ("12月15日", "19", "15"): CheinCopy(zh: "集合时间已改为 12月15日 19:15", en: "Meetup time changed to Dec 15 19:15")
+        case ("12月15日", "19", "30"): CheinCopy(zh: "集合时间已改为 12月15日 19:30", en: "Meetup time changed to Dec 15 19:30")
+        case ("12月15日", "19", "45"): CheinCopy(zh: "集合时间已改为 12月15日 19:45", en: "Meetup time changed to Dec 15 19:45")
+        case ("12月15日", "20", "00"): CheinCopy(zh: "集合时间已改为 12月15日 20:00", en: "Meetup time changed to Dec 15 20:00")
+        case ("12月15日", "20", "15"): CheinCopy(zh: "集合时间已改为 12月15日 20:15", en: "Meetup time changed to Dec 15 20:15")
+        case ("12月15日", "20", "30"): CheinCopy(zh: "集合时间已改为 12月15日 20:30", en: "Meetup time changed to Dec 15 20:30")
+        case ("12月15日", "20", "45"): CheinCopy(zh: "集合时间已改为 12月15日 20:45", en: "Meetup time changed to Dec 15 20:45")
+        case ("12月15日", "21", "00"): CheinCopy(zh: "集合时间已改为 12月15日 21:00", en: "Meetup time changed to Dec 15 21:00")
+        case ("12月15日", "21", "15"): CheinCopy(zh: "集合时间已改为 12月15日 21:15", en: "Meetup time changed to Dec 15 21:15")
+        case ("12月15日", "21", "30"): CheinCopy(zh: "集合时间已改为 12月15日 21:30", en: "Meetup time changed to Dec 15 21:30")
+        case ("12月15日", "21", "45"): CheinCopy(zh: "集合时间已改为 12月15日 21:45", en: "Meetup time changed to Dec 15 21:45")
+        default: CheinCopy(zh: "集合时间已改为 \(day.zh) \(hour):\(minute)", en: "Meetup time changed to \(day.en) \(hour):\(minute)")
+        }
+    }
+
+    private func stat(_ value: String, _ label: CheinCopy, outcome: CheinCopy? = nil) -> some View {
         Button {
-            if outcome {
-                session.say(CheinCopy(zh: "\(label.zh) \(value)", en: "\(label.en) \(value)"), lang)
+            if let outcome {
+                session.say(outcome, lang)
             } else {
                 sheet = .customers
             }
@@ -1253,8 +1364,8 @@ struct TopicDetailView: View {
             .buttonStyle(L10Press())
     }
 
-    private func doneRow(_ title: CheinCopy, _ value: CheinCopy) -> some View {
-        valueRow(title, value, .neutral, note: .text(CheinCopy(zh: "\(title.zh) 完成 \(value.zh)", en: "\(title.en) Done \(value.en)")))
+    private func doneRow(_ title: CheinCopy, _ value: CheinCopy, _ outcome: CheinCopy) -> some View {
+        valueRow(title, value, .neutral, note: .text(outcome))
     }
 
     private func picked(_ on: Bool) -> CheinCopy {
@@ -1290,8 +1401,8 @@ struct TopicDetailView: View {
         .buttonStyle(L10Press())
     }
 
-    private func merchantLine(_ title: CheinCopy, _ value: CheinCopy, _ tone: L10Badge.Tone) -> some View {
-        valueRow(title, value, tone)
+    private func merchantLine(_ title: CheinCopy, _ value: CheinCopy, _ tone: L10Badge.Tone, _ outcome: CheinCopy) -> some View {
+        valueRow(title, value, tone, note: .text(outcome))
     }
 
     private func merchantContact(_ name: CheinCopy, _ sub: CheinCopy, _ phone: String?) -> some View {
@@ -1314,7 +1425,7 @@ struct TopicDetailView: View {
                     session.say(CheinCopy(zh: "手机号已复制", en: "Phone number copied"), lang)
                     session.feel(.success)
                 }
-                .accessibilityLabel(Text(CheinCopy(zh: "复制 \(name.zh) 的手机号", en: "Copy \(name.en)'s phone number").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "复制 巷屿咖啡 的手机号", en: "Copy Xiangyu Coffee ’s phone number").text(lang)))
             }
         }
         .padding(CheinSpace.side)
@@ -1332,14 +1443,14 @@ struct TopicDetailView: View {
                 Button {
                     dialog = .phone(PhoneTarget(name: guest.name, phone: guest.phone))
                 } label: {
-                    Image(systemName: "phone.fill")
+                    Image(systemName: "phone")
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.success)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Circle())
                 }
                 .buttonStyle(L10Press())
-                .accessibilityLabel(Text(CheinCopy(zh: "拨打 \(guest.name.zh) 的电话", en: "Call \(guest.name.en)").text(lang)))
+                .accessibilityLabel(Text(dialLabel(guest.name).text(lang)))
             }
             VStack(alignment: .trailing, spacing: CheinRadius.xs) {
                 L10Badge(text: guest.status.text(lang), tone: guest.tone)
@@ -1418,7 +1529,7 @@ private struct Guest: Identifiable {
 
     static let sample: [Guest] = [
         Guest(name: CheinCopy(zh: "林夏", en: "Lin Xia"), session: CheinCopy(zh: "12月13日 19:30 场", en: "Dec 13 19:30"), phone: CheinCopy(zh: "138****5621", en: "138****5621"), status: CheinCopy(zh: "已核销", en: "Redeemed"), tone: .ok, extra: CheinCopy(zh: "核销 14:08", en: "Redeemed 14:08"), bucket: 3, callable: true),
-        Guest(name: CheinCopy(zh: "阿柚", en: "Ayou"), session: CheinCopy(zh: "12月13日 19:30 场", en: "Dec 13 19:30"), phone: CheinCopy(zh: "139****0218", en: "139****0218"), status: CheinCopy(zh: "待核销", en: "Awaiting redemption"), tone: .warn, extra: nil, bucket: 1, callable: true),
+        Guest(name: CheinCopy(zh: "阿柚", en: "A-You"), session: CheinCopy(zh: "12月13日 19:30 场", en: "Dec 13 19:30"), phone: CheinCopy(zh: "139****0218", en: "139****0218"), status: CheinCopy(zh: "待核销", en: "Awaiting redemption"), tone: .warn, extra: nil, bucket: 1, callable: true),
         Guest(name: CheinCopy(zh: "周一一", en: "Mon Mon"), session: CheinCopy(zh: "12月13日 19:30 场", en: "Dec 13 19:30"), phone: CheinCopy(zh: "无号码查看权限", en: "No permission to view the number"), status: CheinCopy(zh: "已接洽", en: "Contacted"), tone: .warn, extra: nil, bucket: 2, callable: false),
         Guest(name: CheinCopy(zh: "Momo", en: "Momo"), session: CheinCopy(zh: "12月20日 19:30 场", en: "Dec 20 19:30"), phone: CheinCopy(zh: "186****3321", en: "186****3321"), status: CheinCopy(zh: "待核销", en: "Awaiting redemption"), tone: .warn, extra: nil, bucket: 1, callable: true)
     ]
@@ -1447,7 +1558,7 @@ private struct TopicRule: Identifiable {
 
     static let groups: [TopicRule] = [
         TopicRule(id: "club", title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), rows: [
-            RuleRow(id: "a", title: CheinCopy(zh: "主理人不能直接退出", en: "The club manager can't leave directly"), detail: CheinCopy(zh: "要先在成员治理里转让主理人，或解散俱乐部。", en: "Transfer club manager in Member management first, or disband the club.")),
+            RuleRow(id: "a", title: CheinCopy(zh: "主理人不能直接退出", en: "The club host can't leave directly"), detail: CheinCopy(zh: "要先在成员治理里转让主理人，或解散俱乐部。", en: "Transfer club host in Member management first, or disband the club.")),
             RuleRow(id: "b", title: CheinCopy(zh: "退出会一并终止会籍", en: "Leaving also ends membership"), detail: CheinCopy(zh: "会一并处理未到期的会籍：列出已取消的期数、被拦下的账单、待审条数与不可退条数。", en: "Unexpired memberships are handled together: lists canceled periods, blocked bills, pending items and non-refundable items.")),
             RuleRow(id: "c", title: CheinCopy(zh: "群聊清理与退出一起完成", en: "Group cleanup and leaving complete together"), detail: CheinCopy(zh: "群聊权限没清理干净就不会退出，不会出现「退了但群还在」。", en: "If group permissions aren’t fully cleaned up, you won’t leave, so you’ll never be left in a state where you’ve left but the group still shows."), tone: .warn)
         ]),

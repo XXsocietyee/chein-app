@@ -45,7 +45,7 @@ struct TopicStoryView: View {
             if menu { playMenu }
             if let item = place {
                 StoryActionCard(
-                    title: CheinCopy(zh: "\(item.name.zh) · \(item.address.zh)", en: "\(item.name.en) · \(item.address.en)"),
+                    title: placeTitle(item),
                     rows: [
                         CheinCopy(zh: "在地图中查看", en: "View on map"),
                         CheinCopy(zh: "复制地址", en: "Copy address")
@@ -203,7 +203,7 @@ struct TopicStoryView: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
             }
             .buttonStyle(L10Press())
-            .accessibilityLabel(Text(CheinCopy(zh: "\(stop.name.zh) 暂无图片", en: "\(stop.name.en) No images").text(lang)))
+            .accessibilityLabel(Text(noPhoto(stop.name).text(lang)))
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Button {
                     session.say(stop.name, lang)
@@ -254,7 +254,7 @@ struct TopicStoryView: View {
                             expanded = false
                             session.feel(.selection)
                         }
-                        .accessibilityLabel(Text(CheinCopy(zh: "切换到\(Chapter.sample[index].title.zh)", en: "Switch to \(Chapter.sample[index].title.en)").text(lang)))
+                        .accessibilityLabel(Text(chapterSwitch(Chapter.sample[index].title).text(lang)))
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -330,7 +330,7 @@ struct TopicStoryView: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
             .overlay(alignment: .bottom) {
-                LinearGradient(colors: [Color.clear, CheinColor.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom)
                     .frame(height: L10Layout.playArt)
             }
             VStack(alignment: .leading, spacing: CheinRadius.s) {
@@ -341,12 +341,12 @@ struct TopicStoryView: View {
                         CheinCopy(zh: "看看模板", en: "Browse templates"),
                         primary: !play.answered
                     ) { router.to(CheinLink.to("template-detail")) }
-                    .accessibilityLabel(Text(CheinCopy(zh: "查看\(play.title.zh)的模板介绍", en: "View the template intro for \(play.title.en)").text(lang)))
+                    .accessibilityLabel(Text(templateIntro(play.title).text(lang)))
                     if play.answered {
                         playButton(CheinCopy(zh: "查看答案", en: "View answer"), primary: true) {
                             openAnswer(play)
                         }
-                        .accessibilityLabel(Text(CheinCopy(zh: "查看\(play.title.zh)的答案", en: "View the answer for \(play.title.en)").text(lang)))
+                        .accessibilityLabel(Text(answerIntro(play.title).text(lang)))
                     }
                 }
             }
@@ -524,7 +524,7 @@ struct TopicStoryView: View {
                         )
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         Capsule()
-                            .fill(tab == index ? CheinColor.textPrimary : Color.clear)
+                            .fill(tab == index ? CheinColor.textPrimary : CheinColor.ground.opacity(0))
                             .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 4)
                     }
                 }
@@ -540,6 +540,53 @@ struct TopicStoryView: View {
         .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.glass, value: tab)
         .cheinHaptic(.selection, trigger: tab)
+    }
+
+    private func placeTitle(_ item: PlaceSheet) -> CheinCopy {
+        switch (item.name.zh, item.address.zh) {
+        case ("和平饭店门廊", "中山东一路 20 号"):
+            CheinCopy(zh: "和平饭店门廊 · 中山东一路 20 号", en: "Peace Hotel porch · 20 Zhongshan East 1st Road")
+        case ("外滩观景平台", "中山东一路 · 近南京东路"):
+            CheinCopy(zh: "外滩观景平台 · 中山东一路 · 近南京东路", en: "Bund viewing deck · Zhongshan East 1st Road · Near East Nanjing Road")
+        case ("上海大厦", "北苏州路 20 号"):
+            CheinCopy(zh: "上海大厦 · 北苏州路 20 号", en: "Broadway Mansions · 20 North Suzhou Road")
+        default:
+            item.name
+        }
+    }
+
+    private func chapterSwitch(_ title: CheinCopy) -> CheinCopy {
+        switch title.zh {
+        case "第一章 · 外滩起点": CheinCopy(zh: "切换到第一章 · 外滩起点", en: "Switch to Chapter 1 · Bund starting point")
+        case "第二章 · 霓虹段": CheinCopy(zh: "切换到第二章 · 霓虹段", en: "Switch to Chapter 2 · Neon stretch")
+        case "第三章 · 江边终点": CheinCopy(zh: "切换到第三章 · 江边终点", en: "Switch to Chapter 3 · Riverside finish")
+        default: title
+        }
+    }
+
+    private func noPhoto(_ name: CheinCopy) -> CheinCopy {
+        switch name.zh {
+        case "和平饭店门廊": CheinCopy(zh: "和平饭店门廊 暂无图片", en: "Peace Hotel porch No images")
+        case "外滩观景平台": CheinCopy(zh: "外滩观景平台 暂无图片", en: "Bund viewing deck No images")
+        case "外白渡桥": CheinCopy(zh: "外白渡桥 暂无图片", en: "Garden Bridge No images")
+        case "上海大厦": CheinCopy(zh: "上海大厦 暂无图片", en: "Broadway Mansions No images")
+        default: name
+        }
+    }
+
+    private func templateIntro(_ title: CheinCopy) -> CheinCopy {
+        switch title.zh {
+        case "褪色的船票": CheinCopy(zh: "查看褪色的船票的模板介绍", en: "View Faded boat ticket ’s template description")
+        case "栏杆上的相机": CheinCopy(zh: "查看栏杆上的相机的模板介绍", en: "View A camera on the railing ’s template description")
+        default: title
+        }
+    }
+
+    private func answerIntro(_ title: CheinCopy) -> CheinCopy {
+        switch title.zh {
+        case "褪色的船票": CheinCopy(zh: "查看褪色的船票的答案", en: "View Faded boat ticket ’s answer")
+        default: title
+        }
     }
 
     private func playButton(_ title: CheinCopy, primary: Bool, action: @escaping () -> Void) -> some View {
