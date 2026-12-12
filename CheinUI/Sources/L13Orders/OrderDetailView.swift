@@ -139,7 +139,7 @@ struct L13OrderDetailView: View {
                 policy
                 danger
                 if hasFooter == false {
-                    Color.clear.frame(height: 40)
+                    Color.clear.frame(height: CheinSpace.sectionTop)
                 }
             }
         }
@@ -406,16 +406,12 @@ struct L13OrderDetailView: View {
             section(L13Copy.nextTime) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     L13Text(copy: order.org, style: .body, weight: .semibold)
-                    HStack(spacing: CheinSpace.side) {
-                        L13Pill(
-                            title: (session.following ? L13Copy.following : L13Copy.follow).text(lang),
-                            role: session.following ? .secondary : .primary,
-                            fills: false,
-                            tall: false
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        CheinButton(
+                            (session.following ? L13Copy.following : L13Copy.follow).text(lang),
+                            kind: session.following ? .secondary : .primary
                         ) { session.toggleFollow() }
-                        L13Pill(title: L13Copy.joinClub.text(lang), role: .secondary, fills: false, tall: false) {
-                            session.go("club-apply")
-                        }
+                        CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-apply") }
                     }
                 }
                 .padding(CheinSpace.side)
@@ -461,8 +457,8 @@ struct L13OrderDetailView: View {
                 }
             }
             HStack(spacing: CheinSpace.side) {
-                L13Pill(title: L13Copy.contact.text(lang), role: .secondary) { session.sheet = .customerService }
-                L13Pill(title: L13Copy.copyOrder.text(lang), role: .secondary) {
+                CheinButton(L13Copy.contact.text(lang), kind: .secondary) { session.sheet = .customerService }
+                CheinButton(L13Copy.copyOrder.text(lang), kind: .secondary) {
                     session.copyOutcome(order.number, L13Copy.orderCopied)
                 }
             }
@@ -475,16 +471,17 @@ struct L13OrderDetailView: View {
     private var footer: some View {
         if status == .pendingPayment {
             bar {
-                L13Pill(title: (paying ? L13Copy.paying : L13Copy.payAmount(L13Money.exact(order.wechat))).text(lang)) { pay() }
-                    .disabled(paying)
-                    .opacity(paying ? 0.6 : 1)
+                CheinButton(
+                    (paying ? L13Copy.paying : L13Copy.payAmount(L13Money.exact(order.wechat))).text(lang),
+                    enabled: !paying
+                ) { pay() }
             }
         } else if status == .completed {
-            bar { L13Pill(title: L13Copy.viewRecord.text(lang)) { session.go("roam-history") } }
+            bar { CheinButton(L13Copy.viewRecord.text(lang)) { session.go("roam-history") } }
         } else if status == .notStarted || status == .inProgress {
-            bar { L13Pill(title: L13Copy.viewTickets.text(lang), symbol: "ticket") { session.go("ticket-wallet") } }
+            bar { CheinButton(L13Copy.viewTickets.text(lang)) { session.go("ticket-wallet") } }
         } else if status == .refunding || status == .refunded || status == .cancelled {
-            bar { L13Pill(title: L13Copy.signUpAgain.text(lang), role: .secondary) { session.go("activity-detail") } }
+            bar { CheinButton(L13Copy.signUpAgain.text(lang), kind: .secondary) { session.go("activity-detail") } }
         }
     }
 
@@ -660,7 +657,7 @@ struct L13Timeline: View {
                             .fill(CheinColor.textTertiary.opacity(0.45))
                             .frame(width: 1.5)
                             .padding(.leading, CheinSpace.side + (CheinRadius.s - 1.5) / 2)
-                            .padding(.top, 18)
+                            .padding(.top, CheinSpace.side)
                     }
                 }
             }
@@ -672,20 +669,12 @@ struct L13Timeline: View {
 
 private struct L13TimelineDot: View {
     let phase: L13TimelineStep.Phase
-    @State private var dim = false
 
     var body: some View {
         Circle()
             .fill(color)
             .frame(width: CheinRadius.s, height: CheinRadius.s)
-            .opacity(phase == .current && dim ? 0.4 : 1)
-            .padding(.top, 6)
-            .onAppear {
-                guard phase == .current else { return }
-                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
-                    dim = true
-                }
-            }
+            .padding(.top, CheinRadius.xs)
     }
 
     private var color: Color {

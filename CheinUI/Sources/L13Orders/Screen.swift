@@ -321,7 +321,7 @@ struct L13SheetHost: View {
                 ruleLine(L13Copy.ruleLate)
                 ruleLine(L13Copy.rulePoints)
                 ruleLine(L13Copy.ruleSeats)
-                L13Pill(title: L13Copy.gotIt.text(lang)) { session.sheet = nil }
+                CheinButton(L13Copy.gotIt.text(lang)) { session.sheet = nil }
             }
         case .team:
             teamSheet
@@ -331,14 +331,14 @@ struct L13SheetHost: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L13Text(copy: L13Copy.stampGoal, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
                     .frame(maxWidth: .infinity)
-                L13Pill(title: L13Copy.badgeWall.text(lang)) { session.go("badges") }
+                CheinButton(L13Copy.badgeWall.text(lang)) { session.go("badges") }
             }
         case .couponRules:
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L13Text(copy: L13Copy.helpShow, style: .subhead, color: CheinColor.textSecondary)
                 L13Text(copy: L13Copy.helpRefresh, style: .subhead, color: CheinColor.textSecondary)
                 L13Text(copy: L13Copy.helpKeep, style: .subhead, color: CheinColor.textSecondary)
-                L13Pill(title: L13Copy.gotIt.text(lang)) { session.sheet = nil }
+                CheinButton(L13Copy.gotIt.text(lang)) { session.sheet = nil }
             }
         case .couponInfo:
             couponInfo
@@ -365,7 +365,7 @@ struct L13SheetHost: View {
     private func menu(_ rows: [L13SheetRow]) -> some View {
         VStack(spacing: CheinSpace.cardGap) {
             ForEach(rows) { item in
-                L13Pill(title: item.title.text(lang), role: .secondary) { item.run() }
+                CheinButton(item.title.text(lang), kind: .secondary) { item.run() }
             }
         }
     }
@@ -472,7 +472,7 @@ struct L13SheetHost: View {
                 }
                 .buttonStyle(.plain)
             }
-            L13Pill(title: L13Copy.sendSeat.text(lang), symbol: "square.and.arrow.up") { session.openShare() }
+            CheinButton(L13Copy.sendSeat.text(lang)) { session.openShare() }
         }
     }
 
@@ -508,7 +508,7 @@ struct L13SheetHost: View {
             L13Pill(title: L13Copy.navigateStore.text(lang), role: .secondary) {
                 session.openMap(coupon.shop ?? coupon.merchant)
             }
-            L13Pill(title: L13Copy.gotIt.text(lang)) { session.sheet = nil }
+            CheinButton(L13Copy.gotIt.text(lang)) { session.sheet = nil }
         }
     }
 

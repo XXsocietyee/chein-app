@@ -306,11 +306,11 @@ struct L13RefundView: View {
                 ])
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
-                L13Pill(title: L13Copy.viewRefund.text(lang)) {
+                CheinButton(L13Copy.viewRefund.text(lang)) {
                     session.orderID = order.id
                     session.go("order-detail", state: "refunding")
                 }
-                L13Pill(title: L13Copy.backTickets.text(lang), role: .secondary) { session.go("ticket-wallet") }
+                CheinButton(L13Copy.backTickets.text(lang), kind: .secondary) { session.go("ticket-wallet") }
             }
             .padding(CheinSpace.side)
         }
@@ -323,7 +323,7 @@ struct L13RefundView: View {
                 L13ScrollProbe()
                 L13LargeTitle(copy: L13Copy.refundTitle)
                 result(symbol: "xmark", tint: CheinColor.destructive, title: L13Copy.notSubmitted, detail: L13Copy.notSubmittedDetail)
-            L13Pill(title: L13Copy.refreshRetry.text(lang)) {
+            CheinButton(L13Copy.refreshRetry.text(lang), enabled: !refreshing) {
                 guard refreshing == false else { return }
                 refreshing = true
                 Task {
@@ -333,9 +333,7 @@ struct L13RefundView: View {
                     session.pulse(.success)
                 }
             }
-            .disabled(refreshing)
-            .opacity(refreshing ? 0.6 : 1)
-                L13Pill(title: L13Copy.contact.text(lang), role: .secondary) { session.sheet = .customerService }
+            CheinButton(L13Copy.contact.text(lang), kind: .secondary) { session.sheet = .customerService }
             }
             .padding(CheinSpace.side)
         }
@@ -359,7 +357,7 @@ struct L13RefundView: View {
                         onConfirm: { session.toast(L13Copy.manualSent, haptic: .success) }
                     ))
                 }
-                L13Pill(title: L13Copy.contact.text(lang), role: .secondary) { session.sheet = .customerService }
+                CheinButton(L13Copy.contact.text(lang), kind: .secondary) { session.sheet = .customerService }
                     .padding(.horizontal, CheinSpace.side)
             }
         }
@@ -387,8 +385,8 @@ struct L13RefundView: View {
         .coordinateSpace(name: "l13scroll")
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: CheinSpace.side) {
-                L13Pill(title: L13Copy.notNow.text(lang), role: .secondary) { session.back() }
-                L13Pill(title: L13Copy.halfButton.text(lang)) {
+                CheinButton(L13Copy.notNow.text(lang), kind: .secondary) { session.back() }
+                CheinButton(L13Copy.halfButton.text(lang)) {
                     session.ask(L13Dialog(
                         title: L13Copy.halfConfirmTitle,
                         message: L13Copy.halfConfirmDetail,

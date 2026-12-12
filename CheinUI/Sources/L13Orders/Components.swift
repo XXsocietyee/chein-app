@@ -142,7 +142,7 @@ struct L13KVRow: View {
                 Image(systemName: symbol)
                     .font(.chein(.subhead))
                     .foregroundStyle(labelColor ?? CheinColor.textSecondary)
-                    .frame(width: 20, height: 20)
+                    .frame(width: CheinRadius.m, height: CheinRadius.m)
             }
             Text(label)
                 .font(.chein(emphasize ? .body : .subhead, weight: emphasize ? .bold : .regular))
@@ -197,7 +197,7 @@ struct L13StatusBlock: View {
                 L13Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             }
             if let actionTitle, let action {
-                L13Pill(title: actionTitle.text(lang), role: primary ? .primary : .secondary, action: action)
+                CheinButton(actionTitle.text(lang), kind: primary ? .primary : .secondary, action: action)
                     .padding(.top, CheinSpace.side)
             }
         }
