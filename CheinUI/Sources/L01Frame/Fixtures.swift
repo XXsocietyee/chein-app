@@ -142,7 +142,7 @@ enum L01Fixtures {
     static let channels: [Channel] = [
         Channel(id: "night", mark: "夜", name: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), time: CheinCopy(zh: "21:04", en: "21:04"), preview: CheinCopy(zh: "群主：今晚 19:30 老码头集合", en: "Group owner: meet at the Old Dock at 19:30 tonight"), unread: 3),
         Channel(id: "photo", mark: "摄", name: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), time: CheinCopy(zh: "昨天", en: "Yesterday"), preview: CheinCopy(zh: "阿柚：第二站的照片已上传", en: "Ayou: photos for stop 2 are uploaded"), unread: 0),
-        Channel(id: "carol", mark: "圣", name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · city night"), time: CheinCopy(zh: "周一", en: "Monday"), preview: CheinCopy(zh: "活动通知：线索更新", en: "Event notice: clue updated"), unread: 1),
+        Channel(id: "carol", mark: "圣", name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City night walk"), time: CheinCopy(zh: "周一", en: "Monday"), preview: CheinCopy(zh: "活动通知：线索更新", en: "Event notice: clue updated"), unread: 1),
         Channel(id: "official", mark: "印", name: CheinCopy(zh: "城瘾官方", en: "Chein Official"), time: CheinCopy(zh: "12月8日", en: "Dec 8"), preview: CheinCopy(zh: "新的城市主题上线了", en: "A new city theme is live"), unread: 0)
     ]
 
@@ -317,14 +317,14 @@ enum L01Fixtures {
         Direct(id: "you", mark: "柚", name: CheinCopy(zh: "阿柚", en: "Ayou"), preview: CheinCopy(zh: "[位置] 四行仓库", en: "[Location] Sihang Warehouse"), time: CheinCopy(zh: "21:04", en: "21:04"), unread: 2, startsMuted: false),
         Direct(id: "lin", mark: "林", name: CheinCopy(zh: "林野", en: "Lin Ye"), preview: CheinCopy(zh: "这个角度绝了", en: "This angle is perfect"), time: CheinCopy(zh: "昨天", en: "Yesterday"), unread: 0, startsMuted: false),
         Direct(id: "hubdm", mark: "官", name: CheinCopy(zh: "城瘾官方", en: "Chein Official"), preview: CheinCopy(zh: "[路线] 高温末日逃生", en: "[Route] Heatwave Escape"), time: CheinCopy(zh: "周一", en: "Monday"), unread: 1, startsMuted: false),
-        Direct(id: "bei", mark: "北", name: CheinCopy(zh: "小北", en: "Xiaobei"), preview: CheinCopy(zh: "[语音]", en: "[Voice]"), time: CheinCopy(zh: "12月8日", en: "Dec 8"), unread: 4, startsMuted: true)
+        Direct(id: "bei", mark: "北", name: CheinCopy(zh: "小北", en: "Xiao Bei"), preview: CheinCopy(zh: "[语音]", en: "[Voice]"), time: CheinCopy(zh: "12月8日", en: "Dec 8"), unread: 4, startsMuted: true)
     ]
 
     static let invitees: [Contact] = [
         Contact(id: "lin", name: CheinCopy(zh: "林野", en: "Lin Ye"), role: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), glyph: "林"),
         Contact(id: "you", name: CheinCopy(zh: "阿柚", en: "Ayou"), role: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), glyph: "柚"),
-        Contact(id: "bei", name: CheinCopy(zh: "小北", en: "Xiaobei"), role: CheinCopy(zh: "杭州", en: "Hangzhou"), glyph: "北"),
-        Contact(id: "mo", name: CheinCopy(zh: "墨墨", en: "Momo"), role: CheinCopy(zh: "上海", en: "Shanghai"), glyph: "墨")
+        Contact(id: "bei", name: CheinCopy(zh: "小北", en: "Xiao Bei"), role: CheinCopy(zh: "杭州", en: "Hangzhou"), glyph: "北"),
+        Contact(id: "mo", name: CheinCopy(zh: "墨墨", en: "Mo Mo"), role: CheinCopy(zh: "上海", en: "Shanghai"), glyph: "墨")
     ]
 
     static let servers: [Server] = [
@@ -354,7 +354,7 @@ enum L01Fixtures {
                 Room(id: "c2~voice", name: CheinCopy(zh: "外拍语音", en: "Outdoor shoot voice"), kind: "voice", unread: 0, mention: 0, speaking: [])
             ])
         ]),
-        Server(id: "c3", mark: "圣", name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · city night"), members: 4, online: 3, hasClub: false, blurb: CheinCopy(zh: "城瘾官方服务器 · 活动与更新。", en: "Chein Official Server · Events and updates."), boost: nil, events: 1, groups: [
+        Server(id: "c3", mark: "圣", name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City night walk"), members: 4, online: 3, hasClub: false, blurb: CheinCopy(zh: "城瘾官方服务器 · 活动与更新。", en: "Chein Official Server · Events and updates."), boost: nil, events: 1, groups: [
             RoomGroup(id: "c3-act", title: CheinCopy(zh: "活动", en: "Events"), rooms: [
                 Room(id: "c3", name: CheinCopy(zh: "线索广播", en: "Clue broadcast"), kind: "text", unread: 1, mention: 0, speaking: []),
                 Room(id: "c3~team", name: CheinCopy(zh: "组队大厅", en: "Team lobby"), kind: "text", unread: 4, mention: 0, speaking: [])

@@ -249,13 +249,15 @@ final class L01Session: ObservableObject {
             memoryID = state == "mine-empty" ? nil : "m8"
         case "channel":
             switch state {
-            case "dm": channelServer = "dm"
+            case "dm":
+                channelServer = "dm"
+                mutedServers.remove("c1")
             case "muted":
                 channelServer = "c1"
                 mutedServers.insert("c1")
-            case "empty": channelServer = "c1"
-            case "offline", "normal":
+            case "empty", "offline", "normal", "loading", "signed-out":
                 channelServer = "c1"
+                mutedServers.remove("c1")
             default: break
             }
         default: break
@@ -263,7 +265,8 @@ final class L01Session: ObservableObject {
     }
 
     func open(_ id: String) {
-        let dest = CheinLink.to(id)
+        let linked = CheinLink.to(id)
+        let dest = Self.tabPage[linked] ?? linked
         statusOpen = false
         if L01Frame.rootIDs.contains(dest) {
             if ["home", "roam", "clubs", "post-feed"].contains(dest) { menuExpanded = false }
@@ -308,6 +311,9 @@ final class L01Session: ObservableObject {
             statusOpen.toggle()
         }
     }
+
+    /// The dock calls the template page 发布, and the post feed 帖文.
+    private static let tabPage = ["publish": "template", "posts": "post-feed"]
 
     func syncTab(_ id: String) {
         switch id {
@@ -905,12 +911,12 @@ struct L01Banner: View {
 }
 
 struct L01SignedOut: View {
-    var detail: CheinCopy = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your tickets, clubs, and city stamps")
+    var detail: CheinCopy = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps")
     @EnvironmentObject private var session: L01Session
 
     var body: some View {
         L01Empty(
-            title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+            title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
             detail: detail,
             actionTitle: CheinCopy(zh: "登录", en: "Log in")
         ) { session.open("login") }

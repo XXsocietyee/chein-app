@@ -155,7 +155,7 @@ struct L01ShellBody: View {
                 .background(.ultraThinMaterial, in: Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(CheinCopy(zh: "继续上次的游戏：外滩夜行计划 第 3 章", en: "Continue the last game: Bund Night Walk, chapter 3").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "继续上次的游戏：外滩夜行计划 第 3 章", en: "Continue your last game: Bund Night Walk Plan, Chapter 3").text(lang)))
             L01IconButton(
                 system: session.playing ? "pause.fill" : "play.fill",
                 label: session.playing ? CheinCopy(zh: "暂停", en: "Pause") : CheinCopy(zh: "继续", en: "Continue"),
@@ -189,7 +189,7 @@ struct L01ShellBody: View {
     private var menuButtons: some View {
         HStack(spacing: 0) {
             menuLink("channel", CheinCopy(zh: "频道", en: "Channels"), "bubble.left.and.bubble.right")
-            menuLink("template", CheinCopy(zh: "发布", en: "Publish"), "paperplane")
+            menuLink("publish", CheinCopy(zh: "发布", en: "Publish"), "paperplane")
         }
         .background(.ultraThinMaterial, in: Capsule())
     }
@@ -527,6 +527,7 @@ struct L01ShellBody: View {
                 .foregroundStyle(CheinColor.primaryText)
                 .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
+                .accessibilityLabel(Text(CheinCopy(zh: "玩家二维码", en: "Player QR code").text(lang)))
             Text(L01Fixtures.playerCode)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -561,7 +562,7 @@ struct L01ShellBody: View {
                     stat("12.9%", CheinCopy(zh: "城市点亮", en: "City lit"))
                     stat("42.6", CheinCopy(zh: "公里", en: "km"))
                 }
-                Text(L01Fixtures.playerCode + " · " + CheinCopy(zh: "城瘾 CHEIN", en: "Chein CHEIN").text(lang))
+                Text(L01Fixtures.playerCode + " · " + CheinCopy(zh: "城瘾 CHEIN", en: "CHEIN").text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -569,6 +570,8 @@ struct L01ShellBody: View {
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(CheinCopy(zh: "主页分享卡片", en: "Profile share card").text(lang)))
             HStack(spacing: CheinSpace.cardGap) {
                 L01Button(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary, haptic: .success) {
                     session.toast(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
@@ -626,7 +629,7 @@ struct ServerInfoSheet: View {
                     session.sheet = nil
                     session.askConfirm(L01Ask(
                         title: CheinCopy(zh: "离开「\(server.name.zh)」？", en: "Leave “\(server.name.en)”?"),
-                        message: CheinCopy(zh: "离开后不会再收到这个服务器的消息，可以随时通过邀请重新加入。", en: "You won’t get messages from this server after you leave. You can rejoin with an invite."),
+                        message: CheinCopy(zh: "离开后不会再收到这个服务器的消息，可以随时通过邀请重新加入。", en: "You’ll stop receiving messages from this server and can rejoin anytime with an invite."),
                         confirm: CheinCopy(zh: "离开", en: "Leave"),
                         destructive: true,
                         action: { session.leaveServer(server.id) }

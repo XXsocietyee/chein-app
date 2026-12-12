@@ -139,7 +139,7 @@ struct RoamPage: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L01RootChrome(title: CheinCopy(zh: "漫游", en: "Roam")) {
                     L01IconButton(system: "mappin", label: CheinCopy(zh: "定位", en: "Location")) { session.open("city-picker") }
-                    L01IconButton(system: "map", label: CheinCopy(zh: "地图", en: "Map")) { session.open("roam-map") }
+                    L01IconButton(system: "map", label: CheinCopy(zh: "地图", en: "Maps")) { session.open("roam-map") }
                 }
                 if state == "signed-out" {
                     L01SignedOut(detail: CheinCopy(zh: "登录后开始漫游，点亮你走过的城市", en: "Log in to start roaming and light up the cities you’ve walked"))
@@ -282,7 +282,7 @@ struct RoamPage: View {
         .clipShape(CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(CheinCopy(zh: "地图", en: "Map").text(lang)))
+        .accessibilityLabel(Text(CheinCopy(zh: "地图", en: "Maps").text(lang)))
     }
 
     private func pin(_ symbol: String, x: CGFloat, y: CGFloat, page: String) -> some View {
@@ -610,7 +610,7 @@ struct PostFeedPage: View {
                                 .background(session.followed.contains(post.id) ? CheinColor.accent : CheinColor.primaryFill, in: Circle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text(CheinCopy(zh: "关注", en: "Follow").text(lang)))
+                        .accessibilityLabel(Text(CheinCopy(zh: "关注", en: "Following").text(lang)))
                     }
                     Capsule().fill(CheinColor.secondaryFill).frame(width: CheinRadius.xs / 2).frame(maxHeight: .infinity)
                     HStack(spacing: 0) {
@@ -657,7 +657,7 @@ struct PostFeedPage: View {
                                     .accessibilityHidden(true)
                             }
                         }
-                        .accessibilityLabel(Text(CheinCopy(zh: "图片", en: "Photo").text(lang)))
+                        .accessibilityLabel(Text(CheinCopy(zh: "图片", en: "Image").text(lang)))
                     }
                     HStack(spacing: CheinSpace.cardGap) {
                         actionIcon(liked ? "heart.fill" : "heart", text: "\(likes)", tint: liked ? CheinColor.sealInk : CheinColor.textPrimary) { session.toggleLike(post.id) }
@@ -960,7 +960,7 @@ struct MeRoot: View {
                     title: CheinCopy(zh: "还没有订单和项目", en: "No orders or projects yet"),
                     detail: CheinCopy(zh: "去发现一个感兴趣的主题吧", en: "Discover a theme you like"),
                     actionTitle: CheinCopy(zh: "去逛逛", en: "Browse")
-                ) { session.open("template") }
+                ) { session.open("publish") }
             } else {
                 HStack {
                     L01Text(CheinCopy(zh: "我的订单", en: "My orders"))
@@ -1003,8 +1003,8 @@ struct MeRoot: View {
             levelCard
             if empty {
                 HStack(spacing: CheinSpace.cardGap) {
-                    tile(CheinCopy(zh: "积分", en: "pts"), "0", CheinCopy(zh: "完成第一站得 20", en: "+20 for your first stop")) { session.open("points-history") }
-                    tile(CheinCopy(zh: "上海总榜", en: "Shanghai leaderboard"), CheinCopy(zh: "未上榜", en: "Not ranked").text(lang), CheinCopy(zh: "走完一站就上榜", en: "Finish one stop to get ranked").text(lang)) { session.open("leaderboard") }
+                    tile(CheinCopy(zh: "积分", en: "pts"), "0", CheinCopy(zh: "完成第一站得 20", en: "+20 for your first stop"), a11y: CheinCopy(zh: "积分 0", en: "0 points")) { session.open("points-history") }
+                    tile(CheinCopy(zh: "上海总榜", en: "Shanghai leaderboard"), CheinCopy(zh: "未上榜", en: "Not ranked").text(lang), CheinCopy(zh: "走完一站就上榜", en: "Finish one stop to get ranked").text(lang), a11y: CheinCopy(zh: "还没有上榜", en: "Not ranked yet")) { session.open("leaderboard") }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 L01Empty(
@@ -1014,8 +1014,8 @@ struct MeRoot: View {
                 ) { session.open("play-hub") }
             } else {
                 HStack(spacing: CheinSpace.cardGap) {
-                    tile(CheinCopy(zh: "积分", en: "pts"), "2,860", CheinCopy(zh: "本周 +180", en: "+180 this week")) { session.open("points-history") }
-                    tile(CheinCopy(zh: "上海总榜", en: "Shanghai leaderboard"), CheinCopy(zh: "第 2 名", en: "2nd place").text(lang), CheinCopy(zh: "比上周 ↑ 3", en: "Up 3 from last week").text(lang)) { session.open("leaderboard") }
+                    tile(CheinCopy(zh: "积分", en: "pts"), "2,860", CheinCopy(zh: "本周 +180", en: "+180 this week"), a11y: CheinCopy(zh: "积分 2860", en: "2860 pts")) { session.open("points-history") }
+                    tile(CheinCopy(zh: "上海总榜", en: "Shanghai leaderboard"), CheinCopy(zh: "第 2 名", en: "2nd place").text(lang), CheinCopy(zh: "比上周 ↑ 3", en: "Up 3 from last week").text(lang), a11y: CheinCopy(zh: "总榜第 2 名", en: "2nd overall")) { session.open("leaderboard") }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 L01SectionHead(title: CheinCopy(zh: "收集册", en: "Collection"), actionTitle: CheinCopy(zh: "全部", en: "All")) {
@@ -1066,7 +1066,11 @@ struct MeRoot: View {
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text((empty
+            ? CheinCopy(zh: "等级 1，0 经验，还没有开始探索", en: "Level 1, 0 EXP, not started yet")
+            : CheinCopy(zh: "等级 6，1280 / 1500 经验，连续探索 \(L01Fixtures.streak) 天", en: "Level 6, 1280 / 1500 EXP, a \(L01Fixtures.streak)-day streak")
+        ).text(lang)))
     }
 
     private var week: some View {
@@ -1090,13 +1094,15 @@ struct MeRoot: View {
                         : CheinCopy(zh: "未探索", en: "Not explored").text(lang)))
                 }
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text(CheinCopy(zh: "本周已探索 \(L01Fixtures.streak) 天", en: "Explored \(L01Fixtures.streak) days this week").text(lang)))
             L01Text(CheinCopy(zh: "连续探索 \(L01Fixtures.streak) 天 · 今天再走 1 站就能保持", en: "\(L01Fixtures.streak)-day streak · walk 1 more stop today to keep it"))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
         }
     }
 
-    private func tile(_ title: CheinCopy, _ value: String, _ note: CheinCopy, action: @escaping () -> Void) -> some View {
+    private func tile(_ title: CheinCopy, _ value: String, _ note: CheinCopy, a11y: CheinCopy? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
                 L01Text(title).font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
@@ -1108,9 +1114,10 @@ struct MeRoot: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text((a11y ?? title).text(lang)))
     }
 
-    private func tile(_ title: CheinCopy, _ value: String, _ note: String, action: @escaping () -> Void) -> some View {
+    private func tile(_ title: CheinCopy, _ value: String, _ note: String, a11y: CheinCopy? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
                 L01Text(title).font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
@@ -1122,6 +1129,7 @@ struct MeRoot: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text((a11y ?? title).text(lang)))
     }
 
     private func deck(_ title: CheinCopy, _ count: CheinCopy) -> some View {
@@ -1184,7 +1192,7 @@ struct MeRoot: View {
         VStack(alignment: .leading, spacing: 0) {
             L01LinkRow(title: CheinCopy(zh: "个人简介", en: "Bio"), subtitle: CheinCopy(zh: "喜欢在城市里慢慢走的人。", en: "For people who like to wander the city slowly.")) { session.open("profile-edit") }
             L01LinkRow(title: CheinCopy(zh: "常驻城市", en: "Home city"), value: L01Fixtures.city) { session.open("city-picker") }
-            CheinRow(CheinCopy(zh: "加入城瘾", en: "Joined Chein").text(lang), value: CheinCopy(zh: "2026 年 8 月", en: "August 2026").text(lang))
+            CheinRow(CheinCopy(zh: "加入城瘾", en: "Join Chein").text(lang), value: CheinCopy(zh: "2026 年 8 月", en: "August 2026").text(lang))
             if !empty {
                 L01LinkRow(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), subtitle: CheinCopy(zh: "好友用你的玩家码注册，你们各得 200 积分", en: "Friends who sign up with your player code each get 200 points")) { session.sheet = .playerCode }
                 L01LinkRow(title: CheinCopy(zh: "分享我的主页", en: "Share my profile"), subtitle: CheinCopy(zh: "生成主页卡片", en: "Create profile card")) { session.sheet = .shareProfile }
@@ -1222,14 +1230,14 @@ struct ChannelRoot: View {
     private var rail: some View {
         ScrollView {
             VStack(spacing: CheinSpace.cardGap) {
-                railButton(mark: "", system: "bubble.left.and.bubble.right", label: CheinCopy(zh: "消息", en: "Messages"), selected: session.channelServer == "dm", badge: dmUnread) {
+                railButton(mark: "", system: "bubble.left.and.bubble.right", label: dmA11y, selected: session.channelServer == "dm", badge: dmUnread) {
                     session.channelServer = "dm"
                 }
                 Capsule().fill(CheinColor.secondaryFill).frame(width: CheinSpace.cta, height: 2)
                 if state != "empty" {
                     ForEach(session.visibleServers) { server in
                         let muted = session.mutedServers.contains(server.id)
-                        railButton(mark: server.mark, system: nil, label: server.name, selected: session.channelServer == server.id, badge: muted ? server.mention : max(server.mention, 0), unread: !muted && server.unread > 0 && server.mention == 0) {
+                        railButton(mark: server.mark, system: nil, label: serverA11y(server, muted: muted), selected: session.channelServer == server.id, badge: muted ? server.mention : max(server.mention, 0), unread: !muted && server.unread > 0 && server.mention == 0) {
                             session.channelServer = server.id
                         }
                     }
@@ -1244,6 +1252,26 @@ struct ChannelRoot: View {
             .padding(.vertical, CheinSpace.side)
         }
         .frame(width: CheinSpace.rowHeight + CheinSpace.side)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(CheinCopy(zh: "服务器", en: "Server").text(lang)))
+    }
+
+    private var dmA11y: CheinCopy {
+        let n = dmUnread
+        if n > 0 {
+            return CheinCopy(zh: "消息，\(n) 条未读", en: "Messages, \(n) unread")
+        }
+        return CheinCopy(zh: "消息", en: "Messages")
+    }
+
+    private func serverA11y(_ server: L01Fixtures.Server, muted: Bool) -> CheinCopy {
+        if server.mention > 0 {
+            return CheinCopy(zh: "\(server.name.zh)，\(server.mention) 条提及", en: "\(server.name.en), \(server.mention) mentions")
+        }
+        if !muted, server.unread > 0 {
+            return CheinCopy(zh: "\(server.name.zh)，有未读", en: "\(server.name.en), Unread")
+        }
+        return server.name
     }
 
     private var dmUnread: Int {
@@ -1313,6 +1341,7 @@ struct ChannelRoot: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 CheinField(CheinCopy(zh: "查找或开始对话", en: "Find or start a conversation").text(lang), text: $session.channelQuery)
+                    .accessibilityLabel(Text(CheinCopy(zh: "查找私信", en: "Find direct messages").text(lang)))
                     .padding(.horizontal, CheinSpace.side)
                 let rows = filteredDirects
                 if L01Fixtures.directs.isEmpty {
@@ -1538,7 +1567,7 @@ struct ChannelRoot: View {
                         let en = room.speaking.map(\.en).joined(separator: ", ")
                         let message = room.speaking.isEmpty
                             ? CheinCopy(zh: "现在没有人，开个头吧", en: "No one’s here yet. Start it off")
-                            : CheinCopy(zh: "\(zh) 正在语音中", en: "\(en) are in voice chat")
+                            : CheinCopy(zh: "\(zh) 正在语音中", en: "\(en) In voice chat")
                         session.askConfirm(L01Ask(
                             title: CheinCopy(zh: "加入「\(room.name.zh)」？", en: "Join “\(room.name.en)”?"),
                             message: message,
@@ -1571,6 +1600,7 @@ struct ChannelRoot: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .frame(minWidth: CheinRadius.l, minHeight: CheinRadius.l)
                                 .background(CheinColor.destructive, in: Capsule())
+                                .accessibilityLabel(Text(CheinCopy(zh: "\(room.mention) 条提及", en: "\(room.mention) mentions").text(lang)))
                         }
                     }
                     .foregroundStyle(CheinColor.textSecondary)
@@ -1629,7 +1659,7 @@ struct ChannelRoot: View {
         items.append(L01MenuItem(title: CheinCopy(zh: "退出服务器", en: "Leave server"), destructive: true) {
             session.askConfirm(L01Ask(
                 title: CheinCopy(zh: "退出「\(server.name.zh)」？", en: "Leave “\(server.name.en)”?"),
-                message: CheinCopy(zh: "退出后不会再收到这个服务器的消息，可以随时重新加入。", en: "You won’t get messages from this server after you leave. You can rejoin anytime."),
+                message: CheinCopy(zh: "退出后不会再收到这个服务器的消息，可以随时重新加入。", en: "After leaving, you won't get messages from this server. You can rejoin anytime."),
                 confirm: CheinCopy(zh: "退出", en: "Leave"),
                 destructive: true,
                 action: { session.leaveServer(server.id) }
