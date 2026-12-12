@@ -21,7 +21,7 @@
       const B = RJ.badges; const lit = B.filter((b) => !b.locked).length;
       const dots = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2; return `<i data-i="${i}" style="left:${50 + 46 * Math.cos(a)}%;top:${50 + 46 * Math.sin(a)}%;transition-delay:${i * 40}ms"></i>`; }).join('');
       const groups = [...new Set(B.map((b) => b.g))];
-      return `${head}<div class="§ring" data-lit="${Math.round(lit / B.length * 24)}">${dots}<div><b>${lit}</b><span>共 ${B.length}</span></div></div>
+      return `${head}<div class="§ring" data-lit="${Math.round(lit / B.length * 24)}">${dots}<div><b>${lit}</b><span>${P.lang() === 'en' ? `of ${B.length}` : `共 ${B.length}`}</span></div></div>
         ${groups.map((g) => `<div style="font:700 15px var(--sysd);color:var(--ink2);margin:18px 16px 10px">${g}</div><div class="§grid3">${B.map((b, i) => b.g !== g ? '' : `<div class="§rise" style="animation-delay:${i * 0.04}s"><div class="§bcard${b.locked ? ' locked' : ''}" style="background:${MONO[b.tone]}22;transform:rotate(${i % 2 ? 1.5 : -1.5}deg)" data-rjact="sheet" data-name="badge" data-arg="${i}" role="button" aria-label="${esc(b.name)}"><div class="§mono" style="background:${MONO[b.tone]}">${esc(b.glyph)}</div></div><b class="small" style="display:block;margin-top:6px">${esc(b.name)}</b><span class="tiny faint">${b.locked ? esc(b.cond) : esc(b.meta)}</span></div>`).join('')}</div>`).join('')}<div class="spacer"></div>`;
     },
     sheets: {

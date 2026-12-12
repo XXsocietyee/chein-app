@@ -121,7 +121,8 @@
       return html + clusters + `<div style="position:absolute;right:16px;top:108px;z-index:21" class="row"><button class="ro-chip" data-state="${ctx.state === 'zoomed-out' ? 'normal' : 'zoomed-out'}" aria-label="${ctx.state === 'zoomed-out' ? '放大地图' : '缩小地图'}">${ctx.state === 'zoomed-out' ? '＋ 放大' : '－ 缩小'}</button><button class="ro-chip" data-sheet="ro-list" aria-label="用列表查看地图内容">${I('filter', 14)}列表</button></div>`;
     };
     d.bind = (root, ctx) => { if (bind0) bind0(root, ctx); root.classList.toggle('ro-clustered', ctx.state === 'zoomed-out'); };
-    d.sheets = Object.assign({}, d.sheets || {}, { 'ro-list': (c) => P.pages['roam-session'].sheets['ro-list'](c) });
+    // AUDIT-5 P0-1: the list rows (and any pin using pinSheet:'poi') open the same 据点 sheet as roam-session
+    d.sheets = Object.assign({}, d.sheets || {}, { 'ro-list': (c) => P.pages['roam-session'].sheets['ro-list'](c), poi: (c) => P.pages['roam-session'].sheets.poi(c) });
   });
 
   /* ---------------- passport: streak + EXP ---------------- */
@@ -131,7 +132,7 @@
     d.render = (ctx) => {
       const html = render0(ctx);
       if (['loading', 'error', 'guest', 'signed-out'].includes(ctx.state)) return html;
-      const exp = `<div class="ro-exp"><div class="between"><div><b style="font:700 17px var(--sysd)">🔥 连续漫游 ${O.streak} 天</b><div class="tiny muted">明天再走 500 m 就是 7 天</div></div><div style="text-align:right"><b>Lv.6</b><div class="tiny muted">还差 120 EXP</div></div></div><div class="ro-prog"><i style="width:72%"></i></div><div class="days">${['一', '二', '三', '四', '五', '六', '日'].map((w, i) => `<i class="${i < O.streak ? 'on' : ''}">${w}</i>`).join('')}</div></div>`;
+      const exp = `<div class="ro-exp"><div class="between"><div><b style="font:700 17px var(--sysd)">🔥 连续漫游 ${O.streak} 天</b><div class="tiny muted">明天再走 500 m 就是 7 天</div></div><div style="text-align:right"><b>Lv.6</b><div class="tiny muted">还差 120 EXP</div></div></div><div class="ro-prog"><i style="width:72%"></i></div><div class="days">${(P.lang() === 'en' ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['一', '二', '三', '四', '五', '六', '日']).map((w, i) => `<i class="${i < O.streak ? 'on' : ''}" translate="no">${w}</i>`).join('')}</div></div>`;
       const m = html.match(/<div[^>]*class="lt"[^>]*>[^<]*<\/div>/); return m ? html.replace(m[0], m[0] + exp) : exp + html;
     };
   });

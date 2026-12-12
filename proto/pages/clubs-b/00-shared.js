@@ -58,6 +58,8 @@
 .clubs-b-member .tx{flex:1;min-width:0}.clubs-b-member .tx b{display:block;font:500 15px var(--sys)}.clubs-b-member .tx span{display:block;font-size:12px;color:var(--ink3)}
 .clubs-b-mini{height:32px;padding:0 13px;border-radius:100px;border:.5px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:var(--ink);font:600 13px var(--sys);cursor:pointer;flex:0 0 auto;transition:transform .18s var(--spring)}
 .clubs-b-mini:active{transform:scale(.94)}
+.clubs-b-mini,.clubs-b-call{position:relative}.clubs-b-mini::after,.clubs-b-call::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+.clubs-b-call:active{transform:scale(.9)}
 .clubs-b-mini.pri{background:#F8F8F8;color:#0A0A0A;border-color:transparent}.clubs-b-mini.danger{color:#FF6961}
 .clubs-b-mini[disabled]{opacity:.4;pointer-events:none}
 .clubs-b-call{width:34px;height:34px;border-radius:50%;background:rgba(48,209,88,.16);color:#5BE584;display:grid;place-items:center;border:0;cursor:pointer;flex:0 0 auto}

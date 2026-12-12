@@ -183,7 +183,7 @@
       if (state === 'flight') return flight();
       if (state === 'gate') return lookWrap(gate());
       if (state === 'leg') return leg();
-      if (state === 'hold') return lookWrap(`<div class="gameplay-full" style="display:grid;place-items:center;text-align:center"><div><div class="gameplay-h1" style="letter-spacing:.08em">等待放行</div><div class="row" style="justify-content:center;gap:8px;margin:14px 0">${[0, 1, 2].map((i) => `<i style="width:8px;height:8px;border-radius:50%;background:currentColor;animation:gameplay-beat 1.2s ${i * 0.2}s infinite"></i>`).join('')}</div><p class="gameplay-sub">队长放行下一章后会自动打开</p></div><div style="position:absolute;left:16px;right:16px;bottom:36px" class="row"><button class="btn secondary" data-sheet="mappop">返回地图</button><button class="btn primary" data-gp="released">（演示）队长已放行</button></div></div>`);
+      if (state === 'hold') return lookWrap(`<div class="gameplay-full" style="display:grid;place-items:center;text-align:center"><div><div class="gameplay-h1" style="letter-spacing:.08em">等待放行</div><div class="row" style="justify-content:center;gap:8px;margin:14px 0">${[0, 1, 2].map((i) => `<i style="width:8px;height:8px;border-radius:50%;background:currentColor;animation:gameplay-beat 1.2s ${i * 0.2}s infinite"></i>`).join('')}</div><p class="gameplay-sub">队长放行下一章后会自动打开</p></div><div style="position:absolute;left:16px;right:16px;bottom:36px" class="row"><button class="btn secondary" data-sheet="mappop" data-gp-hold>返回地图</button></div></div>${(setTimeout(() => { const t = document.querySelector('#stack > .screen:last-child'); if (t && t.dataset.page === 'play-session' && t.querySelector('[data-gp-hold]')) { P.toast('队长已放行下一章'); P.nav.setState('gate'); } }, 4500), '')}`);
       if (state === 'journal') return journal();
       if (state === 'story') return story();
       if (state === 'success') return finish(false);
@@ -202,7 +202,7 @@
   GP.on('how-to', (el) => { S.cur = el.dataset.id; S.arrived = null; P.openSheet('stop'); });
   GP.on('map-popup', () => P.openSheet('mappop'));
   GP.on('arrive', () => { S.arrived = S.cur; P.closeOverlays(); setTimeout(() => P.openSheet('stop'), 320); });
-  GP.on('scan-arrive', () => { P.closeOverlays(); P.toast('（演示）扫到了这一站的二维码'); const nx = allStops().find((s) => !S.done[s.id]); if (nx) { S.cur = nx.id; S.arrived = nx.id; setTimeout(() => P.openSheet('stop'), 600); } });
+  GP.on('scan-arrive', () => { P.closeOverlays(); P.toast('已扫到这一站的二维码'); const nx = allStops().find((s) => !S.done[s.id]); if (nx) { S.cur = nx.id; S.arrived = nx.id; setTimeout(() => P.openSheet('stop'), 600); } });
   GP.on('lock-walk', () => { P.closeOverlays(); P.toast('锁屏走过去 · 到达时轻敲手腕'); setTimeout(() => { S.arrived = S.cur; P.openSheet('stop'); }, 1400); });
   GP.on('next-chapter', () => { S.ci = Math.min(S.ci + 1, playable().length - 1); P.nav.setState('leg'); });
   GP.on('leg-start', () => P.nav.setState('gate'));

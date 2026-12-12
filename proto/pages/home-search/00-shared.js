@@ -457,7 +457,8 @@
   H.filterSheet = (merchantFields) => {
     const pct = (v) => (v / 500) * 100;
     const dOpt = (v, t) => `<button class="${K}opt" data-hs="fdate" data-v="${v}" data-m="${merchantFields ? 1 : 0}"><span>${t}</span>${f.date === v ? check : ''}</button>`;
-    return `<h4>筛选</h4><div class="${K}fl">
+    // AUDIT-5 P1-8: one confirm only — the 重置 / 搜索 pills at the bottom; the header carries just the ✕ (no ✓)
+    return `${P.ui.sheetHead ? P.ui.sheetHead('筛选', false) : '<h4>筛选</h4>'}<div class="${K}fl">
       ${merchantFields ? `<div class="dt">商家发现</div><div><button class="${K}opt" data-hs="mcat"><span>${esc(f.mcat || '全部品类')}</span>${P.icon('chev', 14)}</button><input class="${K}opt" style="cursor:text" placeholder="探索标签" value="${esc(f.tag)}" data-hs-in="tag" aria-label="探索标签"><input class="${K}opt" style="cursor:text" placeholder="城市角色" value="${esc(f.role)}" data-hs-in="role" aria-label="城市角色"></div>` : ''}
       <div class="dt">日期</div><div>${dOpt('1', '今天')}${dOpt('2', '明天')}${dOpt('3', '选择日期')}</div>
       ${f.date === '3' ? `<div class="${K}dr">${P.icon('calendar', 18)}<button class="${f.start === '开始日期' ? 'ph' : ''}" data-hs="date" data-field="start" data-m="${merchantFields ? 1 : 0}">${esc(f.start)}</button><span>-</span><button class="${f.end === '结束日期' ? 'ph' : ''}" data-hs="date" data-field="end" data-m="${merchantFields ? 1 : 0}">${esc(f.end)}</button></div>` : ''}

@@ -153,6 +153,7 @@
 .dcal .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .dcal .hd b{font:700 17px var(--sysd)}
 .dcal .hd button{width:32px;height:32px;border-radius:16px;border:0;background:rgba(255,255,255,.08);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.dcal .hd button{position:relative}.dcal .hd button::after{content:"";position:absolute;inset:-6px}
 .dcal .wk,.dcal .gd{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
 .dcal .wk span{font-size:12px;color:var(--ink3);padding-bottom:6px}
 .dcal .gd button{height:42px;border:0;background:none;color:var(--ink);font:500 15px var(--sys);cursor:pointer;position:relative;border-radius:12px;font-variant-numeric:tabular-nums;transition:background .2s}
@@ -368,9 +369,9 @@
         <div class="pad" style="margin-top:-90px;position:relative">
           <span class="chip ${past ? '' : 'blue'}">${past ? '已结束' : e.live ? '今天' : '即将举行'}</span>
           <h2 style="font:700 24px/1.2 var(--sysd);margin:10px 0 6px">${esc(e.title)}</h2>
-          <div class="muted small" style="margin-bottom:14px">${esc(c.name)} · 由 ${esc(CH.person('host').name)} 发起</div>
+          <div class="muted small" style="margin-bottom:14px">${esc(c.name)} · ${P.lang() === 'en' ? `hosted by ${esc(P.t ? P.t(CH.person('host').name) : CH.person('host').name)}` : `由 ${esc(CH.person('host').name)} 发起`}</div>
         </div>
-        <div class="group">${ui.cell({ icon: 'calendar', title: dateLabel(e.day), sub: e.time, chev: false })}${ui.cell({ icon: e.voice ? 'speaker' : 'pin', title: e.place, sub: e.voice ? '语音频道' : '点击查看地图', on: e.voice ? { toast: '已加入语音频道' } : { toast: '打开地图导航' } })}${e.series && e.series.length > 1 ? ui.cell({ icon: 'repeat', title: '每周重复', sub: e.series.map((d) => d + '日').join(' · '), chev: false }) : ''}</div>
+        <div class="group">${ui.cell({ icon: 'calendar', title: dateLabel(e.day), sub: e.time, chev: false })}${ui.cell({ icon: e.voice ? 'speaker' : 'pin', title: e.place, sub: e.voice ? '语音频道' : '点击查看地图', on: e.voice ? { toast: '已加入语音频道' } : { toast: '打开地图导航' } })}${e.series && e.series.length > 1 ? ui.cell({ icon: 'repeat', title: '每周重复', sub: e.series.map((d) => (P.lang() === 'en' ? 'Dec ' + d : d + '日')).join(' · '), chev: false }) : ''}</div>
         ${past ? '' : `<div style="margin:16px 16px 0">${DC.inviteHtml(c.id, e, true)}</div>`}
         <div class="group-title">活动介绍</div><div class="pad muted" style="line-height:1.6">${esc(e.desc)}</div>
         <div class="group-title">${e.interested} 人感兴趣</div>
@@ -399,7 +400,7 @@
       DC.calDays = mdays; DC.calSid = c.id; DC.calLabel = `${Y}年${M + 1}月`; DC.calM = M;
       return `<div class="subtitle">${esc(c.name)}</div>
         <div class="dcal"><div class="hd"><button data-dcm="-1" aria-label="上个月">${I('back', 16)}</button><b>${DC.calLabel}</b><button data-dcm="1" aria-label="下个月">${I('chev', 16)}</button></div>
-        <div class="wk">${WD.map((w) => `<span>${w}</span>`).join('')}</div><div class="gd">${cells.join('')}</div></div>
+        <div class="wk">${(P.lang() === 'en' ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] : WD).map((w) => `<span translate="no">${w}</span>`).join('')}</div><div class="gd">${cells.join('')}</div></div>
         <div data-dcal-list></div>`;
     },
     bind: (root) => {
@@ -421,7 +422,7 @@
     states: ['normal', 'saving', 'error'],
     render: ({ state, params }) => {
       const c = srv(params); const d = (params && params.day) || 20;
-      return `<div class="subtitle">在 ${esc(c.name)} 中</div>
+      return `<div class="subtitle">${P.lang() === 'en' ? `In ${esc(P.t ? P.t(c.name) : c.name)}` : `在 ${esc(c.name)} 中`}</div>
         <div class="field"><label>活动地点</label><div class="dcx-types" style="margin:0">
           <div class="dcx-type on" data-pick="loc" role="button"><span class="ic">${I('speaker')}</span><div><b>语音频道</b><span>在 #语音 里举行</span></div><i class="rd"></i></div>
           <div class="dcx-type" data-pick="loc" role="button"><span class="ic">${I('pin')}</span><div><b>线下集合点</b><span>填写地址，成员可一键导航</span></div><i class="rd"></i></div></div></div>
@@ -456,7 +457,7 @@
     states: ['normal', 'private', 'saving', 'error'],
     render: ({ state, params }) => {
       const c = srv(params); const cats = CH.subsFor(c); const ci = params && params.cat != null ? +params.cat : Math.min(1, cats.length - 1);
-      return `<div class="subtitle">在 ${esc(c.name)} 中</div>
+      return `<div class="subtitle">${P.lang() === 'en' ? `In ${esc(P.t ? P.t(c.name) : c.name)}` : `在 ${esc(c.name)} 中`}</div>
         <div class="group-title" style="margin-top:4px">频道类型</div>
         <div class="dcx-types">${TYPES.map(([k, ic, t, s], i) => `<div class="dcx-type${i === 0 ? ' on' : ''}" data-ctype="${k}" role="button"><span class="ic">${I(ic)}</span><div><b>${t}</b><span>${s}</span></div><i class="rd"></i></div>`).join('')}</div>
         <div class="field${state === 'error' ? ' err' : ''}" style="margin-top:12px"><label>频道名称</label><div class="dcx-prefix"><span data-cpre>${I('hash', 18)}</span><input data-dc-req placeholder="新频道" maxlength="20"></div><div class="hint">${state === 'error' ? '频道名称不能为空' : '只能包含文字、数字和连字符'}<span>0/20</span></div></div>
@@ -497,7 +498,7 @@
     states: ['normal', 'saving'],
     render: ({ state, params }) => {
       const c = srv(params);
-      return `<div class="subtitle">在 ${esc(c.name)} 中</div>
+      return `<div class="subtitle">${P.lang() === 'en' ? `In ${esc(P.t ? P.t(c.name) : c.name)}` : `在 ${esc(c.name)} 中`}</div>
         <div class="field"><label>分类名称</label><input data-dc-req placeholder="例如：路线讨论" maxlength="20"></div>
         <div class="group">${ui.cell({ icon: 'lock', title: '私密分类', sub: '新建在这个分类下的频道默认私密', toggle: false })}</div>
         <div style="height:120px"></div>
@@ -606,8 +607,8 @@
       const files = `<div class="dcx-res" data-toast="已下载">${I('file', 22)}<div class="tx"><b>俱乐部守则.pdf</b><p>128 KB · #公告</p></div></div>`;
       const pins = `<div class="dcx-res">${I('pin2', 22)}<div class="tx"><b>俱乐部守则</b><p>集合不迟到、拍照先征得同意、离队前在频道里说一声。</p></div></div>`;
       const none = ui.empty({ icon: 'search', title: '没有找到结果', detail: '换个关键词，或者用上面的分类筛选' });
-      if (state === 'loading') return `<div class="searchf" style="margin:0 16px 10px">${I('search', 16)}<input placeholder="在 ${esc(c.name)} 中搜索" aria-label="搜索"></div>${ui.skeleton('list')}`;
-      return `<div class="searchf" style="margin:0 16px 10px">${I('search', 16)}<input data-dcs value="${esc(q)}" placeholder="在 ${esc(c.name)} 中搜索" aria-label="搜索"></div>
+      if (state === 'loading') return `<div class="searchf" style="margin:0 16px 10px">${I('search', 16)}<input placeholder="${P.lang() === 'en' ? `Search ${esc(P.t ? P.t(c.name) : c.name)}` : `在 ${esc(c.name)} 中搜索`}" aria-label="搜索"></div>${ui.skeleton('list')}`;
+      return `<div class="searchf" style="margin:0 16px 10px">${I('search', 16)}<input data-dcs value="${esc(q)}" placeholder="${P.lang() === 'en' ? `Search ${esc(P.t ? P.t(c.name) : c.name)}` : `在 ${esc(c.name)} 中搜索`}" aria-label="搜索"></div>
         ${ui.seg(['消息', '成员', '媒体', '链接', '文件', '置顶'], 0, 'dcs', 'fill')}<div style="height:8px"></div>
         ${ui.pane('dcs', 0, q ? none : `<div data-dcs-list>${res(msgs)}</div><div data-dcs-none hidden>${none}</div>`)}
         ${ui.pane('dcs', 1, people)}

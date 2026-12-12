@@ -66,6 +66,28 @@
     n.addEventListener('scroll', () => { const y = Math.min(140, n.scrollTop); const p = y / 140; av.style.transform = `translateY(${-y * 0.55}px) scale(${1 - p * 0.75})`; av.style.opacity = String(1 - p * 1.1); }, { passive: true });
   }))).observe(document.getElementById('stack'), { childList: true });
 
+  /* Final audit P0-2: a sheet's header ✓ mirrors its main button — dimmed while the form is incomplete,
+     and a tap on it then says what is missing (warning haptic) instead of doing nothing. */
+  const sh = document.getElementById('sheet');
+  const syncOk = () => {
+    const ok = sh && sh.querySelector('.ios-ok, .tt-gc, .tto-ok'); if (!ok) return;
+    const primary = [...sh.querySelectorAll('.btn.primary, .rv-btn.pri')].pop();
+    const off = !!(primary && (primary.disabled || primary.classList.contains('dim') || primary.getAttribute('aria-disabled') === 'true'));
+    ok.classList.toggle('is-off', off); ok.setAttribute('aria-disabled', String(off));
+  };
+  if (sh) {
+    new MutationObserver(syncOk).observe(sh, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'class', 'aria-disabled'] });
+    sh.addEventListener('input', syncOk);
+    sh.addEventListener('click', (e) => {
+      const ok = e.target.closest('.ios-ok.is-off, .tt-gc.is-off, .tto-ok.is-off'); if (!ok) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      P.haptic && P.haptic('warning');
+      const need = sh.querySelector('.req, [required], .hint, .field label'); const lab = need ? (need.closest('.field') || need).querySelector('label')?.textContent : '';
+      P.toast(lab ? `请先填写「${lab.replace(/[*＊\s]/g, '')}」` : '请先完成必填项');
+      const first = sh.querySelector('input:not([type=hidden]), textarea'); if (first && !first.value) first.focus({ preventScroll: false });
+    }, true);
+  }
+
   /* Reduce Transparency */
   const box = document.getElementById('pp-a11y');
   if (box && !box.querySelector('[data-a11y="transparency"]')) { const b = document.createElement('button'); b.dataset.a11y = 'transparency'; b.textContent = '降低透明度'; b.addEventListener('click', () => { const on = phone.classList.toggle('reduce-transparency'); b.classList.toggle('sel', on); P.toast(on ? '已降低透明度' : '已恢复透明度'); }); box.appendChild(b); }

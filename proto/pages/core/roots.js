@@ -35,7 +35,7 @@
     states: ['normal', 'loading', 'error', 'signed-out'],
     refs: { normal: 'A04-index-logout', loading: 'A02-index-skeleton', error: 'A03-index-error', 'signed-out': 'A04-index-logout' },
     render: ({ state }) => {
-      const menu = [['推荐主题', "EDITOR'S PICKS", { push: 'topic-list' }], ['附近活动', 'NEARBY', { push: 'activity-list' }], ['成为俱乐部', 'CLUBS', { push: 'club-apply' }], ['成为商家', 'MERCHANTS', { push: 'merchant-intro' }], ['圣诞颂歌', 'CHRISTMAS CAROL', { push: 'xmas-intro' }]];
+      const menu = [['推荐主题', "EDITOR'S PICKS", { push: 'topic-list' }], ['附近活动', 'NEARBY', { push: 'activity-list' }], ['创建俱乐部', 'CLUBS', { push: 'club-apply' }], ['成为商家', 'MERCHANTS', { push: 'merchant-intro' }], ['圣诞颂歌', 'CHRISTMAS CAROL', { push: 'xmas-intro' }]];
       const item = ([cn, en, on], big) => `<div class="hm${big ? ' big' : ''}" tabindex="0"${ui.attrs(on)}><b>${cn}</b><i>${en}</i></div>`;
       let body;
       if (state === 'loading') body = `<div class="gap12" style="margin-top:20px">${'<div class="sk" style="height:30px;width:60%"></div>'.repeat(5)}</div>`;
@@ -50,6 +50,10 @@
     id: 'roam', title: '漫游', area: '核心', route: '/pages/roam/index',
     bind: (root, ctx) => {
       if (P.roamPassportBind) P.roamPassportBind(root, { state: ctx.state === 'signed-out' ? 'guest' : 'normal' });
+      // AUDIT-5 P1-16: the map pins live only in the open map window above 附近活动 — never over the section header or cards
+      const pinsL = root.querySelector('.roam-pins'); const win = root.querySelector('.roam-mapwin');
+      const fitPins = () => { if (!pinsL || !win || !win.offsetHeight) return; let y = 0; for (let n = win; n && n !== root; n = n.offsetParent) y += n.offsetTop; pinsL.style.top = y + 'px'; pinsL.style.height = win.offsetHeight + 'px'; pinsL.style.overflow = 'hidden'; };
+      fitPins(); requestAnimationFrame(fitPins); setTimeout(fitPins, 300);
       // 漫游护照 is a fixed dark page: no 继续游戏 over it (owner 12-12)
       const tb = document.getElementById('tabbar');
       root.querySelectorAll('[data-pane="roamseg"] button').forEach((b, i) => b.addEventListener('click', () => { if (tb) tb.classList.toggle('mp-off', i === 1); root.classList.toggle('pp-on', i === 1); })); // 漫游护照 sits on plain black, like the mini-program
@@ -59,16 +63,16 @@
     bg: 'map:assets/gameplay/map-9914601-dark.jpg',
     nav: { title: '', right: [{ icon: 'pin', label: '定位', on: { push: 'city-picker' } }, { icon: 'map', label: '地图', on: { push: 'roam-map' } }] },
     render: ({ state }) => {
-      const pins = state === 'signed-out' || state === 'no-permission' ? '' : `<div class="roam-pins"><span class="roam-me" style="left:52%;top:47%"></span>${[[24, 40, 'flag', 'activity-detail'], [78, 36, 'camera', 'activity-detail'], [66, 60, 'star', 'activity-detail'], [33, 63, 'route', 'roam-start']].map(([x, y, ic, to]) => `<span class="roam-pin" style="left:${x}%;top:${y}%" data-push="${to}" role="button" aria-label="地图标记">${I(ic, 15)}</span>`).join('')}</div>`;
+      const pins = state === 'signed-out' || state === 'no-permission' ? '' : `<div class="roam-pins"><span class="roam-me" style="left:52%;top:50%"></span>${[[22, 30, 'flag', 'activity-detail'], [80, 24, 'camera', 'activity-detail'], [68, 70, 'star', 'activity-detail'], [32, 72, 'route', 'roam-start']].map(([x, y, ic, to]) => `<span class="roam-pin" style="left:${x}%;top:${y}%" data-push="${to}" role="button" aria-label="地图标记">${I(ic, 15)}</span>`).join('')}</div>`;
       if (state === 'signed-out') return `<div class="lt">漫游</div>${ui.signedOut({ detail: '登录后开始漫游，点亮你走过的城市' })}`;
       const perm = state === 'no-permission' ? `<div class="banner">${I('pin', 16)}开启定位后才能点亮附近的街区 <button class="link" data-dialog='{"title":"允许城瘾使用你的位置？","msg":"用于显示附近路线和点亮城市地图","ok":"允许","then":{"state":"normal"}}' style="margin-left:auto">开启</button></div>` : '';
       const tickets = state === 'empty'
         ? ui.empty({ icon: 'route', title: '还没有漫游路线', detail: '从附近活动或主题里选一条，开始你的第一次漫游', action: { label: '去看看主题', on: { push: 'topic-list' } } })
         : `<div class="hscroll">${data.topics.slice(0, 3).map((t, i) => `<div class="ticket" style="--tc:${['#62B26F', '#5B8DEF', '#E8A23A'][i]}" data-push="play-hub" data-params='{"id":"${t.id}"}'><div class="stub">${I(['route', 'compass', 'flag'][i], 26)}<small>NO.0${i + 1}</small></div><div class="body"><b>${t.title}</b><span>${t.sub}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>`;
       return `${pins}<div class="roam-c"><div class="lt">漫游</div>${perm}<div class="roam-tabs" style="display:flex;align-items:center;justify-content:space-between">${ui.seg(['开始漫游', '漫游护照'], 0, 'roamseg', 'plain').replace('margin:0 16px', '')}</div>${ui.pane('roamseg', 0, tickets)}${ui.pane('roamseg', 1, P.roamPassport ? P.roamPassport({ state, P, ui, data }, { state: state === 'signed-out' ? 'guest' : 'normal' }) : '')}
-        ${ui.pane('roamseg', 0, `<div style="height:196px"></div>
+        ${ui.pane('roamseg', 0, `<div class="roam-mapwin" style="height:176px"></div>
         <div class="sec"><h3>附近活动</h3><button class="link" data-push="activity-list">全部 ${I('chev', 14)}</button></div>
-        <div class="hscroll">${data.activities.map((a) => `<div class="pcard" style="width:250px;height:170px;background-image:url(${a.img})" data-push="activity-detail" data-params='{"id":"${a.id}"}'><div class="cap"><b>${a.title}</b><span>${a.when} · ${a.where}</span></div></div>`).join('')}</div>`)}</div>`;
+        <div class="hscroll">${data.activities.map((a) => `<div class="pcard" style="width:250px;height:170px;background-image:url(${a.img})" data-push="activity-detail" data-params='{"id":"${a.id}"}'><div class="cap"><b>${a.title}</b><span>${a.when} · ${a.where}</span></div></div>`).join('')}</div><div class="roam-endpad" aria-hidden="true"></div>`)}</div>`;
     },
   });
 
@@ -87,7 +91,7 @@
         : arr.map(card).join('');
       return `${ui.seg(['推荐', '我加入的', '附近'], 0, 'cl', 'wide')}
         <div class="between" style="margin:20px 16px 14px"><b style="font:700 17px var(--sysd)">创建你自己的俱乐部</b><button class="btn secondary small" data-push="club-create">创建俱乐部</button></div>
-        ${ui.pane('cl', 0, list(data.clubs, 0))}${ui.pane('cl', 1, list(data.clubs.slice(0, 1), 1))}${ui.pane('cl', 2, list(data.clubs.slice().reverse(), 2))}`;
+        ${ui.pane('cl', 0, list(data.clubs, 0))}${ui.pane('cl', 1, (state === 'empty' || state === 'loading' ? '' : `<div class="between" style="margin:0 16px 12px"><span class="small muted">已加入 1 个俱乐部</span><button class="btn small secondary" data-push="club-mine">管理我的俱乐部</button></div>`) + list(data.clubs.slice(0, 1), 1))}${ui.pane('cl', 2, list(data.clubs.slice().reverse(), 2))}`;
     },
   });
 
@@ -172,6 +176,27 @@
         const th = tg.querySelector('.thumb');
         tg.querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { if (!th || bt.classList.contains('sel') && !th.classList.contains('moving')) return; th.classList.add('moving'); clearTimeout(th._t); th._t = setTimeout(() => th.classList.remove('moving'), 300); }, true));
       }
+      // AUDIT-5 P1-9: the tag chips really filter both lists (sections with nothing left hide; an empty tag shows the empty state)
+      const chipRow = root.querySelector('.chips');
+      const TAGS = [null, ['t1', 't2', 't4', 't6'], ['t3'], ['t2', 't5', 't6'], ['t1', 't2', 't6']];
+      if (chipRow) chipRow.addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        const allow = TAGS[[...chipRow.querySelectorAll('button')].indexOf(b)] || null;
+        if (P.haptic) P.haptic('selection');
+        root.querySelectorAll('[data-pane-for="tm"]').forEach((pn) => {
+          let total = 0; let sec = null; let secN = 0;
+          const close = () => { if (sec) sec.hidden = secN === 0; };
+          [...pn.children].forEach((el) => {
+            if (el.classList.contains('sec')) { close(); sec = el; secN = 0; return; }
+            if (!el.classList.contains('lrow')) return;
+            let id = ''; try { id = JSON.parse(el.dataset.params || '{}').id; } catch (_) { /* no params */ }
+            const on = !allow || allow.includes(id); el.hidden = !on; if (on) { secN++; total++; }
+          });
+          close();
+          const old = pn.querySelector('.tpl-fempty'); if (old) old.remove();
+          if (!total) pn.insertAdjacentHTML('beforeend', `<div class="tpl-fempty">${ui.empty({ icon: 'sparkle', title: '这个分类还没有模板', detail: '换个分类看看，或者自己发布一个' })}</div>`);
+        });
+      });
       // the top carousel auto-advances every 3s and the page's blurred background follows the current cover
       const rail = root.querySelector('.hscroll'); const amb = root.querySelector('.amb > i');
       if (!rail || !amb) return;
@@ -265,6 +290,6 @@
     render: ({ state }) => `<div class="lt">登录城瘾</div><div class="subtitle">同步你的票夹、俱乐部和城市印记</div>
       <div class="field${state === 'error' ? ' err' : ''}"><label>手机号</label><input inputmode="tel" value="${state === 'normal' ? '' : '138 0000 0000'}" placeholder="请输入手机号"><div class="hint">${state === 'error' ? '验证码错误，请重新获取' : '我们会发送 6 位验证码'}</div></div>
       <div class="field"><label>验证码</label><div class="row"><input inputmode="numeric" placeholder="6 位验证码" style="flex:1"><button class="btn secondary small" data-busy data-busy-then='{"toast":"验证码已发送"}'>获取验证码</button></div></div>
-      <div class="pad gap12" style="margin-top:20px"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-busy data-busy-then='{"tab":"me"}'>${state === 'submitting' ? '' : '登录'}</button><button class="btn secondary" data-busy data-busy-then='{"tab":"me"}'> 通过 Apple 登录</button><div class="tiny faint" style="text-align:center">登录即表示同意 <button class="link tiny" data-push="legal">用户协议</button> 和 <button class="link tiny" data-push="legal">隐私政策</button></div></div>`,
+      <div class="pad gap12" style="margin-top:20px"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-busy data-busy-then='{"tab":"me"}'>${state === 'submitting' ? '' : '登录'}</button><button class="btn secondary" data-busy data-busy-then='{"tab":"me"}'> 通过 Apple 登录</button><div class="tiny faint" style="text-align:center">登录即表示同意 <button class="link tiny" data-push="legal">用户协议</button> ${P.lang() === 'en' ? 'and' : '和'} <button class="link tiny" data-push="legal">隐私政策</button></div></div>`,
   });
 })(window.Proto);

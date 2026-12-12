@@ -161,6 +161,7 @@
     .topic-template-fabu-chhd .t{flex:1;min-width:0;cursor:pointer;display:flex;align-items:center;gap:4px}
     .topic-template-fabu-chhd .t b{font:700 15px var(--sysd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .topic-template-fabu-chhd .t svg{opacity:.45;flex:0 0 auto}
+    .topic-template-fabu-ib{position:relative}.topic-template-fabu-ib::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
     .topic-template-fabu-ib{width:30px;height:30px;border-radius:16px;border:0;background:var(--raised);color:var(--ink2);display:grid;place-items:center;cursor:pointer;flex:0 0 auto;padding:0;transition:transform .2s var(--spring)}
     .topic-template-fabu-ib:active{transform:scale(.88)}
     .topic-template-fabu-ib[disabled]{opacity:.3;pointer-events:none}
@@ -745,7 +746,7 @@
         const titles = { start: '选择开始时间', end: '选择结束时间', recruit: '招商截止日期', saleStart: '售票开始', saleEnd: '售票结束' };
         return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close-own${act('date-cancel')} aria-label="关闭">${P.icon('xmark', 17)}</button><b>${titles[e.target] || '选择时间'}</b><button class="tt-gc"${act('date-ok')} aria-label="确定">${P.icon('check', 18)}</button></div>
           <div class="topic-template-fabu-sbox"><div class="between" style="margin-bottom:8px"><button class="topic-template-fabu-ib"${act('date-month', { d: -1 })} aria-label="上个月">${I('back', 14)}</button><b>${y}年${m}月</b><button class="topic-template-fabu-ib"${act('date-month', { d: 1 })} aria-label="下个月">${I('chev', 14)}</button></div>
-          <div class="topic-template-fabu-cal">${['日', '一', '二', '三', '四', '五', '六'].map((w) => `<span>${w}</span>`).join('')}${cells.join('')}</div></div>
+          <div class="topic-template-fabu-cal">${(P.lang() === 'en' ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] : ['日', '一', '二', '三', '四', '五', '六']).map((w) => `<span>${w}</span>`).join('')}${cells.join('')}</div></div>
           ${e.target === 'recruit' ? '' : `<div class="topic-template-fabu-sbox"><label>时间 <span class="tiny faint">${String(e.hh).padStart(2, '0')}:${String(e.mm).padStart(2, '0')}</span></label><div class="topic-template-fabu-wheel">${Array.from({ length: 16 }, (_, i) => i + 7).map((h) => `<button class="${e.hh === h ? 'on' : ''}"${act('date-hh', { v: h })}>${String(h).padStart(2, '0')}时</button>`).join('')}</div><div class="topic-template-fabu-wheel" style="margin-top:8px">${[0, 15, 30, 45].map((mm) => `<button class="${e.mm === mm ? 'on' : ''}"${act('date-mm', { v: mm })}>${String(mm).padStart(2, '0')}分</button>`).join('')}</div></div>`}`;
       },
       preview: (ctx) => ({ full: true, html: previewHtml(SS(ctx), mode) }),

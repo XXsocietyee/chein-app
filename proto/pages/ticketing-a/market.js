@@ -31,7 +31,7 @@
         if (pane === 0) {
           if (state === 'empty') return ui.empty({ icon: 'ticket', title: '暂无在售通行证' });
           return `<div class="ticketing-a-mk member"${on({ push: 'market-membership' })} aria-label="通行证"><b>通行证</b><span>${M.active ? '已开通 · 剩余 18 天' : '城瘾30天通行证 · 首发价'}</span>${I('chev', 14)}</div>
-            ${products.map((p, i) => `<div class="ticketing-a-mk" style="animation-delay:${i * 60}ms"${on({ push: 'market-pass', params: { id: p.id } })} aria-label="${esc(p.name)}"><div class="hd"><span>${esc(p.kind)}</span><span>${esc(p.city)}</span></div><b>${esc(p.name)}</b><div class="mt">${esc(p.validity)}</div><div class="ft"><span>含 ${p.cover} 个作品${p.seats ? ' · ' + esc(p.seats) : ''}</span><b>${esc(p.price)}</b></div></div>`).join('')}
+            ${products.map((p, i) => `<div class="ticketing-a-mk" style="animation-delay:${i * 60}ms"${on({ push: 'market-pass', params: { id: p.id } })} aria-label="${esc(p.name)}"><div class="hd"><span>${esc(p.kind)}</span><span>${esc(p.city)}</span></div><b>${esc(p.name)}</b><div class="mt">${esc(p.validity)}</div><div class="ft"><span>${P.lang() === 'en' ? `${p.cover} ${p.cover === 1 ? 'work' : 'works'} included` : `含 ${p.cover} 个作品`}${p.seats ? ' · ' + esc(p.seats) : ''}</span><b>${esc(p.price)}</b></div></div>`).join('')}
             <div class="group" style="margin-top:4px">${ui.cell({ title: '游戏主题库', on: { push: 'market-library' } })}${ui.cell({ title: '兑换码', on: { push: 'market-gift', params: { mode: 'code' } } })}</div>`;
         }
         if (pane === 1) {
@@ -49,7 +49,7 @@
   /* ====================== 通行证详情 ====================== */
   function passBar(state, p) {
     if (state === 'signed-out') return `<button class="btn primary"${on({ push: 'login' })}>购买</button>`;
-    if (state === 'unavailable') return `<div class="tiny faint" style="text-align:center">当前设备暂不支持开通</div><button class="btn primary" aria-disabled="true" style="background:#2A2A2C;color:var(--ink3)" data-toast="暂不可购买">暂不可购买</button>`;
+    if (state === 'unavailable') return `<button class="btn primary" disabled>暂不可购买</button><div class="tiny faint" style="text-align:center">当前设备暂不支持开通</div>`;
     if (state === 'requote') return `<div class="tiny" style="text-align:center;color:#FFB340">报价暂不可用</div><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试</button>`;
     const gift = M.forGift || state === 'gift';
     return `<button class="btn primary" data-ta="pass-buy" data-ta-mode="cash" data-ta-id="${p.id}">支付 ${esc(p.price)}</button>${p.points ? `<button class="btn secondary" data-ta="pass-buy" data-ta-mode="points" data-ta-id="${p.id}">${p.points} 积分兑换${A.points < p.points ? '（积分不足）' : ''}</button>` : ''}${gift ? '<div class="tiny faint" style="text-align:center">买好后发给好友，好友领取后才能游玩</div>' : ''}`;

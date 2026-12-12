@@ -42,7 +42,7 @@
         <div style="height:40px"></div></div>`;
     },
   });
-  P.pages['friend-profile'].sheets.badgesOther = () => `<h4>TA 的徽章</h4><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0 16px 10px">${['夜行者', '胶片人', '寻味家', '初次漫游'].map((b, i) => `<button style="border:0;background:none;color:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer" data-toast="${b} · 已获得"><span style="width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:${['#2F5E3A', '#3A4C7A', '#8D5A2B', '#5E5CE6'][i]}">${I('medal', 26)}</span><span class="tiny">${b}</span></button>`).join('')}</div>`;
+  P.pages['friend-profile'].sheets.badgesOther = () => `<h4>TA 的徽章</h4><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0 16px 10px">${['夜行者', '胶片人', '寻味家', '初次漫游'].map((b, i) => `<button style="border:0;background:none;color:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer" data-push="badge-3d" data-params='{"n":"${b}"}' aria-label="${b} · 已获得，查看徽章"><span style="width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:${['#2F5E3A', '#3A4C7A', '#8D5A2B', '#5E5CE6'][i]}">${I('medal', 26)}</span><span class="tiny">${b}</span></button>`).join('')}</div>`;
 
   CH.acts.pfFollow = (k, el) => {
     CH.follow = CH.follow || {};

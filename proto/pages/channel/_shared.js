@@ -134,6 +134,8 @@
 .channel-kb button{height:42px;min-width:32px;flex:0 1 34px;border-radius:8px;border:0;background:#6b6b6f;color:#fff;font:400 20px var(--sys);cursor:pointer}
 .channel-kb button.w{flex:0 1 52px;background:#47474a;font-size:13px}.channel-kb button.sp{flex:1 1 auto;max-width:190px;font-size:15px}
 .channel-kb button:active{background:#9a9a9e}
+.channel-kb button.kb-send{background:#47474a;color:rgba(255,255,255,.45);transition:background .15s,color .15s}
+.channel-kb button.kb-send.on{background:#F8F8F8;color:#0A0A0A}
 .channel-pinned{position:sticky;top:106px;z-index:19;display:flex;gap:10px;align-items:center;margin:0 12px 6px;padding:10px 12px;border-radius:12px;background:var(--glass-strong);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:.5px solid var(--glass-edge);cursor:pointer;font-size:13px}
 .channel-pinned .tx{flex:1;min-width:0}.channel-pinned .tx b{display:block;font-size:12px;color:var(--orange)}
 .channel-pinned .tx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2)}
@@ -646,13 +648,15 @@
     const sync = () => {
       if (!ta) return;
       sendBtn.classList.toggle('on', !!ta.value.trim());
+      const ks = root.querySelector('.channel-kb .kb-send'); if (ks) { ks.classList.toggle('on', !!ta.value.trim()); ks.setAttribute('aria-disabled', String(!ta.value.trim())); }
       ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 110) + 'px';
     };
     if (ta) {
       ta.addEventListener('input', sync);
       ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doSend(); } });
       sendBtn.addEventListener('click', () => doSend());
-      if (ctx.state === 'keyboard') setTimeout(() => ta.focus(), 450);
+      // keyboard state shows a half-typed reply, so the 发送 key (same action as the composer ↑) has something to send
+      if (ctx.state === 'keyboard') { if (!ta.value) { ta.value = '好的，19:30 老码头见'; } sync(); setTimeout(() => ta.focus(), 450); }
     }
     function doSend() {
       const v = ta.value.trim();
@@ -665,7 +669,7 @@
     root.querySelectorAll('.channel-kb button').forEach((k) => k.addEventListener('click', (e) => {
       e.stopPropagation();
       const v = k.dataset.k;
-      if (v === 'send') return doSend();
+      if (v === 'send') { if (!ta.value.trim()) { if (P.haptic) P.haptic('warning'); return; } return doSend(); }
       if (v === 'del') ta.value = ta.value.slice(0, -1); else ta.value += v;
       sync();
     }));
@@ -887,7 +891,7 @@
     if (state === 'banned') return `<div class="channel-composer"><div class="channel-tip">你已被管理员禁言至 今天 23:59 <button data-push="appeal">申诉</button></div></div>`;
     if (['loading', 'error', 'missing', 'ended', 'no-permission', 'not-member'].includes(state)) return `<div class="channel-composer"><div class="bar" style="opacity:.45;pointer-events:none"><span class="channel-cbtn">${I('plus', 20)}</span><div class="channel-field"><textarea disabled placeholder="会话不可用" aria-label="会话不可用"></textarea><span class="channel-sendbtn">${I('send', 16)}</span></div></div></div>`;
     const voice = state === 'voice';
-    const kb = state === 'keyboard' ? `<div class="channel-kb" aria-label="键盘">${['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].map((r, i) => `<div>${i === 2 ? '<button class="w" data-k="">⇧</button>' : ''}${[...r].map((k) => `<button data-k="${k}">${k}</button>`).join('')}${i === 2 ? '<button class="w" data-k="del" aria-label="删除">⌫</button>' : ''}</div>`).join('')}<div><button class="w" data-k="">123</button><button class="w" data-k="😀">😀</button><button class="sp" data-k=" ">空格</button><button class="w" data-k="send" style="background:#0A84FF">发送</button></div></div>` : '';
+    const kb = state === 'keyboard' ? `<div class="channel-kb" aria-label="键盘">${['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].map((r, i) => `<div>${i === 2 ? '<button class="w" data-k="">⇧</button>' : ''}${[...r].map((k) => `<button data-k="${k}">${k}</button>`).join('')}${i === 2 ? '<button class="w" data-k="del" aria-label="删除">⌫</button>' : ''}</div>`).join('')}<div><button class="w" data-k="">123</button><button class="w" data-k="😀">😀</button><button class="sp" data-k=" ">空格</button><button class="w kb-send" data-k="send">发送</button></div></div>` : '';
     return `<div class="channel-composer">${o.mentionBar || ''}<div class="bar"><button class="channel-cbtn" ${CH.act('plus')} aria-label="添加图片、位置或路线">${I('plus', 20)}</button><button class="channel-cbtn" ${CH.act('voiceMode', voice ? false : '')} aria-label="${voice ? '切换到键盘' : '切换到语音'}">${I(voice ? 'keyboard' : 'mic', 20)}</button><div class="channel-field"${voice ? ' hidden' : ''}><textarea rows="1" placeholder="${esc(o.placeholder || '发消息…')}" aria-label="消息内容"></textarea><button class="channel-cbtn" style="width:36px;height:36px;background:none" ${CH.act('emoji')} aria-label="表情">${I('smile', 20)}</button><button class="channel-sendbtn" aria-label="发送">${I('send', 16)}</button></div>${voice ? '<button class="channel-hold" aria-label="按住说话，松开发送">按住 说话</button>' : ''}</div>${kb}</div>`;
   };
 

@@ -50,7 +50,7 @@
     return { x: (r.left - pr.left + r.width / 2) / z, y: (r.top - pr.top + r.height / 2) / z, vis };
   }
 
-  P.seal = function (opts) {
+  P.seal = function (opts) { if (P.haptic) setTimeout(() => P.haptic('heavy'), 420); // seal contact
     const o = Object.assign({ glyph: '印', title: '盖了一枚城瘾', sub: '', label: '城瘾' }, opts || {});
     const ph = phone();
     return new Promise((resolve) => {

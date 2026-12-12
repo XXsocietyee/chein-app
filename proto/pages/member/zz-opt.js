@@ -81,7 +81,7 @@
     <div class="om-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${LV.next}" aria-valuenow="${LV.exp}"><i style="width:${Math.round(LV.exp / LV.next * 100)}%"></i></div>
     <small>${LV.exp.toLocaleString()} / ${LV.next.toLocaleString()} EXP</small>
     ${compact ? '' : `<div class="om-week" aria-label="本周已探索 ${LV.week.filter(Boolean).length} 天">${DAYS().map((d, i) => `<span class="${LV.week[i] ? 'on' : ''}"><i aria-hidden="true">${LV.week[i] ? '✓' : ''}</i><em translate="no" style="font-style:normal">${d}</em><span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${LV.week[i] ? '已探索' : '未探索'}</span></span>`).join('')}</div>
-    <small>🔥 连续探索 ${LV.streak} 天 · 今天再走 1 站就能保持</small>`}
+    <small>${isEn() ? `🔥 ${LV.streak}-day streak · walk 1 more stop today to keep it` : `🔥 连续探索 ${LV.streak} 天 · 今天再走 1 站就能保持`}</small>`}
   </section>`;
 
   /* ---------------- 我的 extras ---------------- */

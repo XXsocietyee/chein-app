@@ -39,10 +39,17 @@
   let rep = { what: '内容', who: '' };
   P.sheets = P.sheets || {};
   P.sheets['report-reasons'] = () => `<h4>举报${esc(rep.what)}</h4><div class="rr-sub">选择最贴近的原因，我们会在 24 小时内处理。</div>
-    <div class="group" style="margin-top:8px">${REASONS.map(([k, t, d], i) => `<label class="cell rr-row"><div class="tx"><b>${t}</b><span>${d}</span></div><input type="radio" name="rr" value="${k}"${i === 0 ? ' checked' : ''} aria-label="${t}"></label>`).join('')}</div>
+    <div class="group" style="margin-top:8px">${REASONS.map(([k, t, d], i) => `<label class="cell rr-row"><div class="tx"><b>${t}</b><span>${d}</span></div><input type="radio" name="rr" value="${k}" aria-label="${t}"></label>`).join('')}</div>
     <label class="field" style="margin-top:12px"><textarea data-rr-note rows="2" placeholder="补充说明（选填），例如：他在 #闲聊 连续发了 6 条广告" aria-label="补充说明"></textarea></label>
     ${rep.who ? `<div class="group">${ui.cell({ title: '同时拉黑 ' + rep.who, sub: '对方不能再私信你，也看不到你的帖文', toggle: false })}</div>` : ''}
-    <div class="pad" style="margin-top:14px"><button class="btn primary" data-rr-send>提交举报</button></div>`;
+    <div class="pad" style="margin-top:14px"><button class="btn primary" data-rr-send disabled>提交举报</button><div class="tiny muted" data-rr-hint style="text-align:center;margin-top:8px">先选择一个原因</div></div>`;
+  // AUDIT-5 P0-2: nothing is preselected; 提交举报 (and the header ✓ that mirrors it) stays disabled until a reason is picked
+  document.addEventListener('change', (e) => {
+    const r = e.target.closest && e.target.closest('input[name="rr"]'); if (!r) return;
+    const sh = r.closest('.sheet'); const btn = sh && sh.querySelector('[data-rr-send]'); if (btn) btn.disabled = false;
+    const h = sh && sh.querySelector('[data-rr-hint]'); if (h) h.hidden = true;
+    if (P.haptic) P.haptic('selection');
+  });
   P.report = (what, who) => { rep = { what: what || '内容', who: who || '' }; P.closeOverlays(); setTimeout(() => P.openSheet('report-reasons'), 60); };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('.asheet button,[data-push="report"]');
@@ -53,6 +60,7 @@
       return;
     }
     const s = e.target.closest('[data-rr-send]');
+    if (s && s.disabled) return;
     if (s) { s.classList.add('busy'); const blk = s.closest('.sheet').querySelector('.toggle.on'); setTimeout(() => { P.closeOverlays(); P.toast(blk ? '已举报并拉黑' : '已提交举报，处理结果会通知你'); }, 700); }
   }, true);
 

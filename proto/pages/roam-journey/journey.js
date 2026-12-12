@@ -101,7 +101,7 @@
       if (state === 'error') return head + RJ.err('收益暂未加载', '重新加载');
       if (state === 'missing-param') return head + RJ.empty('链接已失效', '', '返回', { back: '' }, 'route');
       if (state === 'empty') return head + RJ.empty('暂无可核实记录', '', '', null, 'tray');
-      return `${head}<div class="group">${row('已到账', '¥ 36.00', { s: '3 笔', strong: 1, on: { push: 'withdraw-history' } })}${row('待结算', '¥ 12.00', { s: '1 笔', strong: 1 })}${row('待核算', '¥ 8.00')}</div>
+      return `${head}<div class="group">${row('已到账', '¥ 36.00', { s: P.lang() === 'en' ? '3 payouts' : '3 笔', strong: 1, on: { push: 'withdraw-history' } })}${row('待结算', '¥ 12.00', { s: P.lang() === 'en' ? '1 payout' : '1 笔', strong: 1 })}${row('待核算', '¥ 8.00')}</div>
         <div class="group-title">成交</div><div class="group">${row('外滩夜行 · 圣诞颂歌', null, { s: '来源 5 · 已付 3 · 退款 1' })}${row('街头寻味猎人', null, { s: '来源 2 · 已付 1' })}</div>
         <div class="group-title">我的邀请链接</div><div class="group">${row('外滩夜行 · 圣诞颂歌', '有效', { s: '12月20日 过期', on: { sheet: 'share' } })}${row('街头寻味猎人', '已过期', { s: '12月1日 过期' })}</div><div class="spacer"></div>`;
     },
@@ -165,7 +165,7 @@
   /* ======================= journey-xmas-city ======================= */
   const cityOf = (params) => RJ.XMAS.find((c) => c.id === (params.city || 'sh')) || RJ.XMAS[0];
   const letter = (i) => String.fromCharCode(65 + i);
-  const meta = (r) => `走路 ${r.km} 公里 · 约 ${RJ.hm(r.mins)} · ${r.stops.length} 棵树${r.paid.length ? ' · 含 ' + r.paid.length + ' 处收费' : ''}`;
+  const meta = (r) => (P.lang() === 'en' ? `Walk ${r.km} km · about ${RJ.hm(r.mins)} · ${r.stops.length} ${r.stops.length === 1 ? 'tree' : 'trees'}${r.paid.length ? ` · ${r.paid.length} paid ${r.paid.length === 1 ? 'stop' : 'stops'}` : ''}` : `走路 ${r.km} 公里 · 约 ${RJ.hm(r.mins)} · ${r.stops.length} 棵树${r.paid.length ? ' · 含 ' + r.paid.length + ' 处收费' : ''}`);
   RJ.page({
     id: 'journey-xmas-city', title: '圣诞寻树', area: AREA, route: '/subpackageJourney/pages/xmas/city/index',
     states: ['normal', 'resume', 'picked', 'chosen', 'nomap', 'notfound'],
@@ -178,12 +178,12 @@
       const map = state === 'nomap' ? `<div class="§mapwrap" style="background:#141b2e;display:grid;place-items:center"><span class="small muted">地图加载失败，仍可直接选路线出发</span></div>` : `<div class="§mapwrap" style="background:#141b2e">${RJ.map({ routes, labels: false })}<div style="position:absolute;inset:0;background:rgba(20,40,110,.35);mix-blend-mode:multiply;pointer-events:none"></div></div>`;
       let pane;
       if (sel < 0) pane = `${state === 'resume' ? `<div class="row" style="padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.08);margin-bottom:12px"><div style="flex:1"><div class="tiny faint">上次走到</div><b class="small">${esc(c.routes[0].n)} · ${esc(c.trees[c.routes[0].stops[1]][0])}</b></div><button class="btn secondary small" data-dialog='{"title":"重新开始？","msg":"上次的进度会清空","ok":"重新开始","danger":true,"then":{"state":"normal"}}'>重新开始</button><button class="btn small" style="background:#F8F8F8;color:#000" data-push="xmas-hunt">继续</button></div>` : ''}
-          <b style="font:700 15px var(--sysd)">${esc(c.blurb)}</b><div class="tiny muted" style="margin:4px 0 12px">${esc(c.best)}</div>
+          <b style="font:700 15px var(--sysd)">${esc(c.blurb)}</b><div class="tiny muted" style="margin:4px 0 12px">${esc(P.xmasBest ? P.xmasBest(c.best) : c.best)}</div>
           ${c.routes.map((r, i) => `<div class="§xr" style="--rc:${r.col}" data-rjact="xpick" data-i="${i}" role="button" aria-label="路线 ${letter(i)}：${esc(r.n)}"><span class="l">${letter(i)}</span><div><b>${esc(r.n)}</b><span>${meta(r)}</span><em>${esc(r.fit)}</em></div></div>`).join('')}
           <div class="row" style="margin-top:6px"><button class="§pill" data-sheet="book" style="height:44px;flex-direction:column;gap:0;padding:4px 14px"><b>2 / ${c.trees.length}</b><span class="tiny">图鉴</span></button><span class="tiny muted">点地图上的路线，或下面的一条</span></div>`;
       else {
         const r = c.routes[sel];
-        const facts = [['故事约 ' + RJ.hm(r.story) + '，比走路长，可以坐下来听；中途可「今天先到这儿」，改天接着走'], r.rest ? [r.rest + ' 处可以歇脚、上洗手间、暖和一下'] : null, ['建议：' + c.best], r.paid.length ? ['收费：' + r.paid.join('；'), 1] : null].filter(Boolean);
+        const facts = [['故事约 ' + RJ.hm(r.story) + '，比走路长，可以坐下来听；中途可「今天先到这儿」，改天接着走'], r.rest ? [r.rest + ' 处可以歇脚、上洗手间、暖和一下'] : null, [(P.lang() === 'en' ? 'Tip: ' : '建议：') + (P.xmasBest ? P.xmasBest(c.best) : c.best)], r.paid.length ? ['收费：' + r.paid.join('；'), 1] : null].filter(Boolean);
         pane = `<div style="--rc:${r.col}"><div class="row" style="margin-bottom:8px"><span class="§xr" style="padding:0;margin:0;background:none;border:0"><span class="l">${letter(sel)}</span></span><div><b style="font:700 17px var(--sysd)">${esc(r.n)}</b><div class="tiny muted">走路 ${r.km} 公里 · 约 ${RJ.hm(r.mins)} · ${r.stops.length} 棵树</div></div></div>
           <div class="small" style="margin-bottom:8px">从 ${esc(r.from)} 出发</div>${facts.map(([t, paid]) => `<div class="§fact${paid ? ' paid' : ''}">${esc(t)}</div>`).join('')}
           <div style="margin-top:12px">${r.stops.map((ti, k) => { const t = c.trees[ti]; return `<div class="§xstop"><span class="n">${k + 1}</span><div><b class="small">${esc(t[0])}</b><div class="tiny muted">${esc(String(t[1]).slice(0, 20))}${t[2] ? ' · 需购票' : ''}</div></div></div>`; }).join('')}</div>

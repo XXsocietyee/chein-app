@@ -139,7 +139,8 @@
     if (walk && ctm) { const off = parseFloat(walk.style.strokeDashoffset) || 0; walked = 1 - off / 1000; for (let f = 0; f <= walked; f += 0.02) seed.push(ptAt(walk, f)); }
     const dot = host.querySelector('.roam-journey-dot');
     const lit = root.querySelector('[data-h="lit"]');
-    const m = P.mist(host, { base: 12.4, ringTop: 196, points: () => seed,
+    // AUDIT-5 P1-18: one number per fact — roam-map already shows 已点亮 N% (same value as the passport), so no second ring there
+    const m = P.mist(host, { base: 12.4, ringTop: 196, noRing: root.dataset.page === 'roam-map', points: () => seed,
       follow: () => { if (!dot) return null; return toLocal(dot.getBoundingClientRect()); } });
     // keep pins, labels and the player dot above the mist
     m.canvas.style.zIndex = '1'; svg.style.position = 'relative';

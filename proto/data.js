@@ -55,6 +55,6 @@
       <div class="ct-fonts" role="tablist">${[['经典', 'classic'], ['优雅', 'serif'], ['趣味', 'round'], ['打字机', 'mono'], ['窄体', 'cond']].map(([t, k], i) => `<button class="${i ? '' : 'sel'}" data-ct-font="${k}">${t}</button>`).join('')}</div>
       <div class="ct-sw" data-ct-sw>${['#8FE388', '#7FD4C6', '#9AA0A6', '#E9E6F5', '#B8A4F4', '#7C9CF5', '#F4D35E', '#F6A57C', '#F28B9B', '#2E2E33'].map((c) => `<button style="--c:${c}" data-c="${c}" aria-label="颜色 ${c}"></button>`).join('')}</div>
     </div>` }),
-    share: ({ icon }) => `<h4>分享</h4><div class="hscroll" style="padding-bottom:12px">${['微信好友', '朋友圈', '复制链接', '生成海报', '保存图片'].map((t, i) => `<button class="gap8" style="width:72px;align-items:center;background:none;border:0;cursor:pointer" data-toast="${t}"><span class="glass-btn" style="width:56px;height:56px;border-radius:16px">${icon(['bubble', 'sparkle', 'share', 'camera', 'down'][i], 24)}</span><span class="tiny muted">${t}</span></button>`).join('')}</div>`,
+    share: ({ icon }) => `<h4>分享</h4><div class="hscroll" style="padding-bottom:12px">${['微信好友', '朋友圈', '复制链接', '生成海报', '保存图片'].map((t, i) => `<button class="gap8" style="width:72px;align-items:center;background:none;border:0;cursor:pointer" data-toast="${{ 微信好友: '已发送给微信好友', 朋友圈: '已分享到朋友圈', 复制链接: '已复制链接', 生成海报: '海报已生成，长按可保存', 保存图片: '已保存到相册' }[t]}"><span class="glass-btn" style="width:56px;height:56px;border-radius:16px">${icon(['bubble', 'sparkle', 'share', 'camera', 'down'][i], 24)}</span><span class="tiny muted">${t}</span></button>`).join('')}</div>`,
   };
 })(window.Proto);

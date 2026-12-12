@@ -156,6 +156,7 @@
     .topic-template-xb-st small{margin-left:auto;font:500 13px var(--sys);color:var(--ink3)}
     .topic-template-xb-body{font-size:15px;line-height:1.65;color:var(--ink2);white-space:pre-wrap}
     .topic-template-xb-clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+    .topic-template-xb-more{position:relative}.topic-template-xb-more::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
     .topic-template-xb-more{margin-top:8px;color:var(--ink);font:600 13px var(--sys);background:none;border:0;padding:4px 0;cursor:pointer}
     .topic-template-xb-stats{display:flex;gap:8px;padding:0 16px 24px}
     .topic-template-xb-stats.wrap{flex-wrap:wrap}

@@ -160,7 +160,7 @@
       if (state === 'error') return seg + P.ui.error({ title: '通知加载失败' });
       if (state === 'empty') return seg + P.ui.empty({ icon: 'bell', title: '还没有通知', detail: '有人点赞、评论，或者你报名的活动快开始时，会在这里告诉你', action: { label: '去逛逛', on: { tab: 'home' } } });
       const unread = N.filter((n) => n.unread).length;
-      return `${state === 'offline' ? P.ui.offline() : ''}${seg}<div class="between" style="margin:12px 16px 4px"><span class="small muted" data-hs-unread>${unread ? `${unread} 条未读` : '全部已读'}</span><button class="link small" data-hs="notifAll">全部标为已读</button></div>${[0, 1, 2, 3].map((k) => P.ui.pane('ntf', k, nlist(k))).join('')}`;
+      return `${state === 'offline' ? P.ui.offline() : ''}${seg}<div class="between" style="margin:12px 16px 4px"><span class="small muted" data-hs-unread>${unread ? `${unread} 条未读` : '全部已读'}</span><button class="btn small secondary" data-hs="notifAll">全部标为已读</button></div>${[0, 1, 2, 3].map((k) => P.ui.pane('ntf', k, nlist(k))).join('')}`;
     },
   });
   const nroot = () => document.querySelector('.stack > .screen[data-page="notifications"]');

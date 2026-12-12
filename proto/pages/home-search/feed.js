@@ -117,7 +117,7 @@
       if (!chips || !list) return;
       chips.addEventListener('click', (e) => {
         const b = e.target.closest('button'); if (!b) return;
-        const cat = b.textContent; const items = allTopics().filter((t) => cat === '全部' || t.tag === cat);
+        const cat = ['全部', '自由探索', '城市剧情', '玩法'][[...chips.querySelectorAll('button')].indexOf(b)] || '全部'; const items = allTopics().filter((t) => cat === '全部' || t.tag === cat); // by index: labels are translated in English
         list.innerHTML = items.length ? items.map(tcard).join('') : P.ui.empty({ icon: 'route', title: '暂时没有主题', detail: `「${cat}」下还没有主题` });
       });
     },
@@ -134,7 +134,7 @@
   const oe = (e, i) => `<div class="${K}oe" style="animation-delay:${i * 50}ms"${a({ push: 'activity-detail', params: { id: e.id } })} aria-label="查看活动 ${esc(e.title)}"><div class="cv"${e.img ? ` style="background-image:url(${e.img})"` : ` role="img" aria-label="${esc(e.title)} 暂无封面"`}>${e.img ? '' : I('route', 40)}</div><div class="bd"><div class="tr"><b>${esc(e.title)}</b><span class="chip ${e.v}">${e.live ? I('play', 10) : ''}${e.status}</span></div><div class="sub">${esc(e.sub)}</div>${e.gap ? `<div class="small" style="margin-top:6px;color:#FFB340">${esc(e.gap)}</div>` : ''}<div class="mt">${esc(e.time)} · ${esc(e.city)} · ${e.n != null ? e.n.toLocaleString() + ' 人' : '—'}参与</div>${e.pct >= 0 ? `<div class="pg"><span class="b"><i style="width:${e.pct}%"></i></span><span>全城已点亮 ${e.pct}%</span></div>` : ''}</div></div>`;
   const evList = (tab, kw) => {
     const arr = EV.filter((e) => (tab === 3 ? e.mine : e.tab === tab) && (!kw || (e.title + e.sub + e.city).toLowerCase().includes(kw.toLowerCase())));
-    const sum = arr.length ? `共 ${arr.length} 场${['进行中', '即将上线', '已结束', '我参与的'][tab]}活动` : '';
+    const sum = arr.length ? (P.lang() === 'en' ? `${arr.length} ${['ongoing', 'upcoming', 'ended', 'joined'][tab]} ${arr.length === 1 ? 'event' : 'events'}` : `共 ${arr.length} 场${['进行中', '即将上线', '已结束', '我参与的'][tab]}活动`) : '';
     const body = arr.length ? arr.map(oe).join('') : P.ui.empty({ icon: tab === 1 ? 'clock' : 'calendar', title: kw ? '没有找到相关活动' : EMPTY[tab], detail: kw ? `换个关键词试试，当前：「${kw}」` : '' });
     return `<div class="${K}sum"><span>${sum}</span></div>${body}`;
   };

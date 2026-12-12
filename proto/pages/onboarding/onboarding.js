@@ -64,6 +64,13 @@
 .onb-page{position:relative;z-index:1;padding:116px 20px 34px;min-height:100%;box-sizing:border-box;background:radial-gradient(120% 60% at 50% 0%,#1A2233 0%,#0B0D12 62%)}
 .onb-h2{font:800 34px/1.18 var(--sysd);margin:0 0 10px}
 .onb-page .onb-sub{margin-bottom:18px;font-size:15px}
+/* AUDIT-5 P1-19: on onb-location the whole argument (incl. 始终 · 可选) fits above the sticky CTA at rest */
+.screen[data-page="onb-location"] .onb-prev{height:150px!important}
+.screen[data-page="onb-location"] .onb-why{gap:10px;margin:14px 0 18px}
+.screen[data-page="onb-location"] .onb-list{margin-bottom:18px}
+.screen[data-page="onb-location"] .onb-page{padding-bottom:64px}
+.onb-review{margin-top:28px;padding-top:16px;border-top:.5px solid rgba(255,255,255,.1)}
+.onb-review .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .onb-prev{position:relative;height:200px;border-radius:28px;overflow:hidden;isolation:isolate;background:#151820;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12)}
 .onb-prev .onb-me{width:12px;height:12px;margin:-6px 0 0 -6px;box-shadow:0 0 0 3px #0A84FF,0 2px 8px rgba(0,0,0,.5)}
 .onb-prev .onb-me.walk{transition:left .08s linear,top .08s linear}
@@ -354,7 +361,7 @@
             </div>
             <h1 class="onb-h2 onb-rise" style="--i:1">第一枚，盖好了。</h1>
             <p class="onb-sub onb-rise" style="--i:2;margin-bottom:22px">${en() ? `A little of ${P.t ? P.t(d.d) : d.d}'s fog has lifted. Walk a few blocks and whole streets will light up.` : `${esc(d.d)}的雾散开了一小块。出门走几步，整条街都会亮起来。`}</p>
-            <div class="onb-rise" style="--i:3"><button class="btn primary onb-cta" data-tab="roam" data-onb-finish>去漫游</button></div>
+            <div class="onb-rise" style="--i:3;display:flex;flex-direction:column;gap:10px"><button class="btn primary onb-cta" data-tab="roam" data-onb-finish>去漫游</button><button class="btn secondary" data-push="onb-account">保存到账号</button></div>
             <p class="onb-note onb-rise" style="--i:4">印章先存在这台手机上。稍后注册也可以，换手机不会丢。</p>
           </div></div>`;
       }
@@ -454,13 +461,16 @@
   P.page({
     id: 'onb-account', title: '延迟登录', area: '新手引导', route: null, dockHide: true,
     states: ['normal', 'acct-save', 'acct-post', 'acct-buy'],
-    nav: { title: '延迟登录' },
-    render: () => `<div class="onb-page" style="padding-top:12px;background:none"><p class="onb-sub">只有在保存、发帖或购买时，才请玩家登录；登录后接着完成刚才的操作。</p>
-      <div class="onb-acts">${Object.entries(DEMO).map(([k, t]) => `<button class="btn secondary" data-onb-demo="${k}">${t}</button>`).join('')}</div></div>`,
+    nav: { title: '' },
+    // AUDIT-5 P1-19: the normal state is the player moment itself (save your first stamp) and opens straight on the account sheet;
+    // the other two triggers stay reachable as a small secondary review row
+    render: () => `<div class="onb-page" style="padding-top:12px;background:none"><h1 class="onb-h2">保存你的印章</h1><p class="onb-sub">印章先存在这台手机上。登录后会存进账号，换手机也不会丢。</p>
+      <div class="onb-acts" style="position:static;margin:18px 0 0;padding:0;background:none"><button class="btn primary onb-cta" data-onb-demo="save">登录并保存</button><button class="btn secondary" data-back>以后再说</button></div>
+      <div class="onb-review"><div class="tiny muted">审阅：其他需要登录的时刻</div><div class="row">${Object.entries(DEMO).filter(([k]) => k !== 'save').map(([k, t]) => `<button class="btn small secondary" data-onb-demo="${k}">${t}</button>`).join('')}</div></div></div>`,
     bind: (root, ctx) => {
-      const open = (k) => { P.data.account = false; P.data.sealCount = 1; P.requireAccount(DEMO[k], () => P.toast(k === 'save' ? '印章已保存到账号' : k === 'post' ? '帖文已发布' : '已进入下单')); };
+      const open = (k) => { P.data.account = false; P.data.sealCount = Math.max(1, P.data.sealCount || 1); P.requireAccount(DEMO[k], () => P.toast(k === 'save' ? '印章已保存到账号' : k === 'post' ? '帖文已发布' : '已进入下单')); };
       root.addEventListener('click', (e) => { const b = e.target.closest('[data-onb-demo]'); if (b) open(b.dataset.onbDemo); });
-      const k0 = String(ctx.state).replace('acct-', ''); if (DEMO[k0]) setTimeout(() => { if (root.isConnected) open(k0); }, 450);
+      const k0 = ctx.state === 'normal' ? 'save' : String(ctx.state).replace('acct-', ''); if (DEMO[k0]) setTimeout(() => { if (root.isConnected) open(k0); }, 450);
     },
   });
 

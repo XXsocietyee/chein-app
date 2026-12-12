@@ -304,7 +304,7 @@
     for (let i = 0; i < 36; i++) { const c = document.createElement('i'); c.style.left = Math.random() * 100 + '%'; c.style.background = colors[i % colors.length]; c.style.animationDelay = Math.random() * 0.5 + 's'; box.appendChild(c); }
     (host || document.getElementById('phone')).appendChild(box); setTimeout(() => box.remove(), 2600);
   };
-  M.ring = (n, total) => { const r = 44, C = 2 * Math.PI * r; const off = C * (1 - (total ? n / total : 0)); return `<div class="member-ring"><svg viewBox="0 0 96 96" width="96" height="96"><circle cx="48" cy="48" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5"/><circle class="fg" cx="48" cy="48" r="${r}" fill="none" stroke="#E8C55A" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-off="${off}"/></svg><div><b>${n}</b><small>共 ${total}</small></div></div>`; };
+  M.ring = (n, total) => { const r = 44, C = 2 * Math.PI * r; const off = C * (1 - (total ? n / total : 0)); return `<div class="member-ring"><svg viewBox="0 0 96 96" width="96" height="96"><circle cx="48" cy="48" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5"/><circle class="fg" cx="48" cy="48" r="${r}" fill="none" stroke="#E8C55A" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-off="${off}"/></svg><div><b>${n}</b><small>${P.lang() === 'en' ? `of ${total}` : `共 ${total}`}</small></div></div>`; };
 
   /* ---------------- delegated behaviour ---------------- */
   M.act = M.act || {};

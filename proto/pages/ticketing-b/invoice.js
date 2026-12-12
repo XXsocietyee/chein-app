@@ -104,7 +104,7 @@
         : state === 'unknown' ? `<div class="banner">${I('warn', 16)}<span>这次申请结果未确认<br><small>确认前请勿重复提交</small></span><button class="link" style="margin-left:auto" data-busy data-busy-then='{"state":"success"}'>查询结果</button></div>` : '';
       const blocked = !!err || !t || !n;
       return `<div class="ticketing-b-sec" style="margin-top:6px">发票抬头</div>${titleBlock}${groups}
-        ${state === 'empty' ? '' : `<div class="ticketing-b-sec">开票金额</div><div class="ticketing-b-rows"><div class="ticketing-b-row"><span>已选订单</span><span data-apn>${n} 笔</span></div><div class="ticketing-b-row total"><span>总计</span><span data-apt>${B.money(total)}</span></div></div>`}
+        ${state === 'empty' ? '' : `<div class="ticketing-b-sec">开票金额</div><div class="ticketing-b-rows"><div class="ticketing-b-row"><span>已选订单</span><span data-apn>${P.lang() === 'en' ? `${n} ${n === 1 ? 'order' : 'orders'}` : `${n} 笔`}</span></div><div class="ticketing-b-row total"><span>总计</span><span data-apt>${B.money(total)}</span></div></div>`}
         <div style="height:12px"></div>${err}
         <div class="ticketing-b-foot"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-tb="ap-submit"${blocked && state !== 'submitting' ? ' disabled' : ''}>${state === 'submitting' ? '' : '提交申请'}</button></div>
         <div class="pad" style="display:flex;gap:8px;justify-content:center;margin-bottom:30px"><button class="ticketing-b-dev" style="margin:0" data-state="failed">模拟：提交失败</button><button class="ticketing-b-dev" style="margin:0" data-state="max">模拟：超 50 笔</button></div>`;
@@ -113,7 +113,7 @@
       if (ctx.state === 'submitting') { setTimeout(() => { if (B.alive(root)) P.nav.setState('success'); }, 1200); return; }
       const sync = () => {
         const { n, t } = apTotals();
-        const a = root.querySelector('[data-apn]'); if (a) a.textContent = n + ' 笔';
+        const a = root.querySelector('[data-apn]'); if (a) a.textContent = P.lang() === 'en' ? `${n} ${n === 1 ? 'order' : 'orders'}` : n + ' 笔';
         const b = root.querySelector('[data-apt]'); if (b) b.textContent = B.money(t);
         root.querySelectorAll('[data-tb="ap-row"]').forEach((r) => { const on = !!AP.sel[r.dataset.id]; r.classList.toggle('on', on); r.setAttribute('aria-checked', String(on)); r.querySelector('svg').outerHTML = I(on ? 'tb-radio-on' : 'tb-radio', 22); });
         const btn = root.querySelector('[data-tb="ap-submit"]');
@@ -257,7 +257,7 @@
         const c = root.querySelector('[data-tec]'); if (c) c.textContent = TE.name.length + '/100';
         const hint = root.querySelector('[data-taxh]');
         const f = root.querySelector('[data-taxf]');
-        if (hint && f) { const bad = TE.tax && !taxOk(); f.classList.toggle('err', !!bad); hint.innerHTML = `<span>${bad ? '税号格式不正确' : '15、18 或 20 位统一社会信用代码'}</span><span>${TE.tax.length}/20</span>`; }
+        if (hint && f) { const bad = TE.tax && !taxOk(); f.classList.toggle('err', !!bad); hint.innerHTML = `<span>${bad ? '税号格式不正确' : (P.lang() === 'en' ? '15-, 18- or 20-character unified social credit code' : '15、18 或 20 位统一社会信用代码')}</span><span>${TE.tax.length}/20</span>`; }
       };
       root.querySelectorAll('[data-te]').forEach((inp) => inp.addEventListener('input', () => { if (inp.dataset.te === 'tax') { inp.value = inp.value.toUpperCase().replace(/[^0-9A-Z]/g, ''); TE.tax = inp.value; } else TE.name = inp.value; sync(); }));
       root.querySelectorAll('[data-seg] button').forEach((b) => b.addEventListener('click', () => { TE.type = b.dataset.p === '0' ? 'COMPANY' : 'PERSONAL'; root.querySelector('[data-taxf]').hidden = TE.type !== 'COMPANY'; sync(); }));

@@ -119,11 +119,11 @@
       row.addEventListener('click', (e) => { if (row._swiped && Date.now() - row._swiped < 300) { e.stopPropagation(); e.preventDefault(); } else if (+(row.dataset.off || 0) !== 0) { e.stopPropagation(); e.preventDefault(); row.dataset.off = 0; row.style.transform = ''; } }, true);
       function act(k) {
         row.dataset.off = 0;
-        if (k === 'del') { row.style.transform = `translateX(-${W}px)`; wrap.classList.add('sw-gone'); setTimeout(() => { wrap.style.height = wrap.offsetHeight + 'px'; requestAnimationFrame(() => { wrap.style.height = '0px'; }); }, 180); setTimeout(() => wrap.remove(), 520); P.toast('已删除 · 可在设置里恢复'); return; }
+        if (k === 'del') { row.style.transform = `translateX(-${W}px)`; wrap.classList.add('sw-gone'); setTimeout(() => { wrap.style.height = wrap.offsetHeight + 'px'; requestAnimationFrame(() => { wrap.style.height = '0px'; }); }, 180); setTimeout(() => { wrap.style.display = 'none'; }, 520); P.haptic && P.haptic('medium'); P.undoToast && P.undoToast('已删除', () => { wrap.style.display = ''; wrap.style.height = ''; wrap.classList.remove('sw-gone'); row.style.transform = ''; P.haptic && P.haptic('light'); }, () => wrap.remove()); return; }
         row.style.transform = '';
-        if (k === 'read') { row.querySelectorAll('.badge,.dot,.unread').forEach((b) => b.remove()); P.toast('已标为已读'); }
-        if (k === 'pin') { wrap.parentNode.prepend(wrap); P.toast('已置顶'); }
-        if (k === 'mute') P.toast('已静音');
+        if (k === 'read') { row.querySelectorAll('.badge,.dot,.unread').forEach((b) => b.remove()); P.haptic && P.haptic('selection'); P.toast('已标为已读'); }
+        if (k === 'pin') { wrap.parentNode.prepend(wrap); P.haptic && P.haptic('light'); P.toast('已置顶'); }
+        if (k === 'mute') { P.haptic && P.haptic('selection'); P.toast('已静音，@提及仍会提醒'); }
       }
       wrap.addEventListener('click', (e) => { const b = e.target.closest('[data-sw-a]'); if (b) { e.stopPropagation(); act(b.dataset.swA); } });
     });
@@ -155,7 +155,7 @@
   phone.addEventListener('contextmenu', (e) => { if (e.target.closest(LP_SEL)) e.preventDefault(); });
   function open(el) {
     el.classList.remove('lp-press'); lp = null; suppress = Date.now();
-    const m = menuFor(el); const r = rel(el); const H = phone.offsetHeight;
+    const m = menuFor(el); const r = rel(el); const H = phone.offsetHeight; ctx._src = el; P.haptic && P.haptic('medium'); // lift
     const clone = el.cloneNode(true); clone.classList.add('ctx-clone'); clone.removeAttribute('data-push');
     const maxH = Math.min(r.h, H * 0.45);
     clone.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${maxH}px`;
@@ -183,8 +183,17 @@
   }
   ctx.addEventListener('click', (e) => {
     const it = e.target.closest('[data-ctx-item]'); const rc = e.target.closest('[data-react]');
-    if (it) { P.toast(it.dataset.ctxItem === '删除' ? '已删除' : it.dataset.ctxItem === '举报' ? '已提交举报' : it.dataset.ctxItem.replace(/^(分享|转发)$/, '已打开分享').replace(/^复制(链接)?$/, '已复制')); closeCtx(); return; }
-    if (rc) { P.toast('已回应 ' + rc.dataset.react); closeCtx(); return; }
+    if (it) { const k = it.dataset.ctxItem; const src = ctx._src; closeCtx();
+      const OUT = { 收藏: '已收藏，可在 我的 → 收藏 查看', 复制: '已复制', 复制链接: '已复制链接', 不感兴趣: '将减少类似内容', 标为已读: '已标为已读', 静音频道: '已静音，@提及仍会提醒', 标记: '已标记，可在频道顶部查看', 加入日历: '已加入日历 · 开始前 1 小时提醒', 转赠好友: '选择要转赠的好友' };
+      if (k === '分享' || k === '转发') { P.openSheet('share'); return; }
+      if (k === '回复') { const i = document.querySelector('#stack > .screen:last-child textarea, #stack > .screen:last-child input[type="text"]'); if (i) i.focus({ preventScroll: true }); P.toast('回复这条消息'); return; }
+      if (k === '预览' || k === '出示核销码') { if (src) { const t = src.closest('[data-push]') || src.querySelector('[data-push]'); if (t) { t.click(); return; } } P.nav.push(k === '出示核销码' ? 'ticket-detail' : 'search'); return; }
+      if (k === '频道设置') { P.nav.push('channel-info'); return; }
+      if (k === '举报') { P.nav.push('report'); return; }
+      if (k === '删除') { P.openDialog({ title: '删除这条内容？', msg: '删除后其他人将看不到它。', ok: '删除', danger: true, then: { toast: '已删除' } }); return; }
+      if (k === '申请退款') { P.openDialog({ title: '申请退款？', msg: '退款会原路返回，通常 1–3 个工作日到账。', ok: '申请退款', danger: true, then: { push: 'refund' } }); return; }
+      P.haptic && P.haptic(k === '收藏' || k === '标记' ? 'success' : 'selection'); P.toast(OUT[k] || k); return; }
+    if (rc) { P.haptic && P.haptic('light'); P.toast('已回应 ' + rc.dataset.react); closeCtx(); return; }
     if (e.target.closest('[data-ctx-close]') || e.target === ctx) closeCtx();
   });
 
@@ -216,7 +225,7 @@
   P.openActionSheet = function (cfg) {
     const src = P._lastTap && P._lastTap.closest && P._lastTap.closest('.nav .glass-btn,.nav button,.th-meta .more,.more,.th2-more,[aria-label="更多"],[aria-label="更多操作"],[data-pop]');
     if (!src || !src.isConnected) return _asheet(cfg);
-    const r = rel(src); const items = (cfg.items || []).map((it) => (typeof it === 'string' ? { t: it, toast: it } : it));
+    const r = rel(src); const items = (cfg.items || []).map((it) => (typeof it === 'string' ? Object.assign({ t: it }, P.outcomeFor(it)) : it));
     const W = 240; const left = Math.max(12, Math.min(phone.offsetWidth - W - 12, r.x + r.w - W)); const top = r.y + r.h + 8;
     ctx.innerHTML = `<div class="ctx-bg pop" data-ctx-close></div><div class="ctx-menu pop" style="left:${left}px;top:${top}px;width:${W}px;transform-origin:${r.x + r.w / 2 - left}px -10px">${cfg.title ? `<div class="pop-h">${esc(cfg.title)}</div>` : ''}${items.map((it, i) => `<button class="${it.destructive ? 'danger' : ''}" data-pop-i="${i}"><span>${esc(it.t)}</span></button>`).join('')}</div>`;
     ctx.classList.add('on');

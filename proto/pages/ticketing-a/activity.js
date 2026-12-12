@@ -27,7 +27,7 @@
   function cta(state, a) {
     const share = `<button class="btn secondary ticketing-a-share" data-sheet="share">${I('share', 18)}分享</button>`;
     let main;
-    if (state === 'cancelled') main = '<button class="btn primary" aria-disabled="true" data-toast="活动已取消">活动已取消</button>';
+    if (state === 'cancelled') main = '<div class="ta-offcol"><button class="btn primary" disabled>活动已取消</button><div class="ta-offwhy">主办方已取消本场，已报名的人会自动全额退款</div></div>';
     else if (state === 'owner') main = `<button class="btn danger" style="flex:1" data-ta="owner-cancel">取消活动并退款</button>`;
     else if (state === 'joined') main = `<button class="btn primary"${on({ push: 'ticket-detail', params: { id: 'k1' } })}>查看报名</button>`;
     else if (state === 'ended') main = `<button class="btn primary"${on({ push: 'participation-detail', params: { id: a.id } })}>查看足迹</button>`;
@@ -204,7 +204,7 @@
       if (state === 'error') return ui.error({ title: '活动详情加载失败' });
       const joined = state === 'joined';
       const ended = state === 'ended';
-      const ctaHtml = ended ? '<button class="btn primary" aria-disabled="true" data-toast="活动已结束">活动已结束</button>'
+      const ctaHtml = ended ? '<div class="ta-offcol"><button class="btn primary" disabled>活动已结束</button><div class="ta-offwhy">本期活动已于 12月8日 结束，下一期开放后会通知你</div></div>'
         : joined ? `<button class="btn primary"${on({ tab: 'roam' })}>去漫游 · 验证到达</button>`
           : `<button class="btn primary" data-busy data-busy-then='{"state":"joined"}'>立即报名</button>`;
       return `<div style="margin-top:-106px;height:250px;position:relative;background:url(assets/fe-night.jpg) center/cover">
@@ -217,7 +217,7 @@
           <div>活动范围<b>上海</b><span>${ended ? '活动已结束' : '还剩 20 天'}</span></div><div>活动任务<b>4</b></div></div>
         <div class="ticketing-a-sec" style="margin-top:14px"><h3 style="font-size:20px">外滩夜行档案</h3><p class="ticketing-a-copy">一个月内，沿着黄浦江完成四项城市任务，点亮属于你的外滩。</p>
           <div class="ticketing-a-row" style="padding:12px 0"${on({ push: 'roam-map' })}>${I('pin', 16)} 上海 · 外滩<b>查看地图${I('chev', 13)}</b></div></div>
-        <div class="ticketing-a-sec"><h3>活动介绍</h3><div class="hscroll" style="padding:0">${['沿江线索', '老码头', '终点热饮'].map((t, i) => `<div class="card" style="width:200px;padding:0;overflow:hidden;cursor:pointer"${on({ toast: t })}><div style="height:100px;background:url(assets/${['fe-night.jpg', 'shanghai-slice.jpg', 'flavor-tour.jpg'][i]}) center/cover"></div><div style="padding:10px 12px"><b style="font-size:15px">${t}</b><div class="tiny faint">第 ${i + 1} 段 · 约 30 分钟</div></div></div>`).join('')}</div></div>
+        <div class="ticketing-a-sec"><h3>活动介绍</h3><div class="hscroll" style="padding:0">${['沿江线索', '老码头', '终点热饮'].map((t, i) => `<div class="card" style="width:200px;padding:0;overflow:hidden;cursor:pointer"${on({ toast: t })}><div style="height:100px;background:url(assets/${['fe-night.jpg', 'shanghai-slice.jpg', 'flavor-tour.jpg'][i]}) center/cover"></div><div style="padding:10px 12px"><b style="font-size:15px">${t}</b><div class="tiny faint">${P.lang() === 'en' ? `Part ${i + 1} · about 30 min` : `第 ${i + 1} 段 · 约 30 分钟`}</div></div></div>`).join('')}</div></div>
         <div class="ticketing-a-sec"><div class="between"><h3 style="margin:0">我的活动任务</h3><span class="tiny faint">${joined ? '1 / 4 已完成' : '报名后计入'}</span></div>
           ${joined ? '' : '<div class="tiny faint" style="margin:6px 0">报名后的到达才计入活动</div>'}
           <div class="ticketing-a-rows" style="margin-top:10px">${missions.map((m, i) => {

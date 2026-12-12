@@ -7,6 +7,8 @@
   const esc = P.esc;
   const A = ui.attrs;
   const S = M.store;
+  // AUDIT-5 P1-21: mirrored bottom scroll-edge band (blur + fade) behind the sticky 保存, so rows never read through the pill
+  if (!document.getElementById('acct-edge-css')) { const st = document.createElement('style'); st.id = 'acct-edge-css'; st.textContent = '.screen[data-page="profile-edit"] .cta::before{content:"";position:absolute;left:0;right:0;top:-28px;bottom:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(10,10,11,0),rgba(10,10,11,.88) 55%);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%)}'; document.head.appendChild(st); }
 
   /* ============ profile-edit · /pages/gerenziliao/gerenziliao ============ */
   const TAKEN = ['城瘾玩家', '探索者', '城市漫游者', 'admin'];
@@ -159,7 +161,7 @@
       if (state === 'blocked') return `<div class="member-ptop"><img src="${u.a}" alt="" style="filter:grayscale(1)"><b style="font:700 20px var(--sysd)" data-hero-title>${esc(u.name)}</b></div>${ui.empty({ icon: 'lock', title: '你已拉黑对方', detail: '对方不能关注你或给你发消息', action: { label: '解除拉黑', on: { dialog: { title: '解除拉黑？', ok: '解除', then: { state: 'normal' } } } } })}`;
       const posts = state === 'empty' ? ui.empty({ icon: 'bubble', title: '还没有帖文' }) : P.data.posts.map((p) => `<div class="card" style="margin:0 16px 12px" data-push="post-detail" data-params='{"id":"${p.id}"}'><div class="tiny faint">${p.where} · ${p.when}</div><p style="margin:6px 0 10px">${p.text}</p><div class="pcard" style="height:150px;background-image:url(${p.img})"></div></div>`).join('');
       return `<div class="member-ptop"><img src="${u.a}" alt="头像"><b style="font:700 20px var(--sysd)" data-hero-title>${esc(u.name)}</b><span class="small muted">${esc(u.sub)}</span><span class="tiny faint">${I('pin', 12)} 上海</span></div>
-        <div class="stat" style="margin:0 16px 16px"><div data-push="follow-list"${A({ params: { who: u.name } })} style="cursor:pointer"><b>${self ? M.profileStats.following : 86}</b><span>关注</span></div><div data-push="follow-list"${A({ params: { who: u.name, tab: 1 } })} style="cursor:pointer"><b>${self ? M.profileStats.fans : 212 + (on ? 1 : 0)}</b><span>粉丝</span></div><div data-toast="获赞 1,024"><b>1,024</b><span>获赞</span></div></div>
+        <div class="stat" style="margin:0 16px 16px"><div data-push="follow-list"${A({ params: { who: u.name } })} style="cursor:pointer"><b>${self ? M.profileStats.following : 86}</b><span>关注</span></div><div data-push="follow-list"${A({ params: { who: u.name, tab: 1 } })} style="cursor:pointer"><b>${self ? M.profileStats.fans : 212 + (on ? 1 : 0)}</b><span>粉丝</span></div><div style="cursor:default"><b>1,024</b><span>获赞</span></div></div>
         <div class="pad row" style="margin-bottom:18px">${self ? `<button class="btn primary" data-push="profile-edit">编辑资料</button>` : `<button class="btn ${on ? 'secondary' : 'primary'}" data-mact="followBig" data-id="${fid}">${on ? I('check', 16) + '已关注' : '关注'}</button><button class="btn secondary" data-push="im-chat"${A({ params: { name: u.name } })}>${I('bubble', 16)}发消息</button>`}</div>
         ${ui.seg(['帖文', '成就', '关于'], 0, 'ups')}<div style="height:14px"></div>
         ${ui.pane('ups', 0, posts)}

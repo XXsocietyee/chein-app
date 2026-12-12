@@ -59,6 +59,9 @@
 .th2-hd .sp{flex:1}
 .th2-hd .mk,.th2-hd .mo{width:28px;height:28px;margin:-4px -6px -4px 0;border:0;background:none;color:var(--ink2);display:grid;place-items:center;cursor:pointer;border-radius:12px;flex:0 0 auto}
 .th2-hd .mk svg{width:17px;height:17px}
+/* AUDIT-5 P1-12: 44 pt hit boxes for the post ⋯ and the action row everywhere (visuals unchanged) */
+.th2-hd .mk,.th2-hd .mo,.th2-acts button{position:relative}.th2-hd .mk::after,.th2-hd .mo::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+.th2-acts button::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
 .th2-tx{margin:2px 0 0;font:15px/1.45 var(--sys);color:var(--ink);white-space:pre-wrap;word-break:break-word}
 .th2-tx.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .th2-tx .tg{color:#4F9DFF}
@@ -127,7 +130,7 @@
 .th2-detail>.th2-post .th2-media img{height:270px;width:202px}
 .th2-cap{font-size:12px;color:var(--ink3);margin-top:8px}
 .th2-topic{display:flex;align-items:center;gap:6px;margin:4px 16px 0;padding:12px 0;border-top:.5px solid rgba(255,255,255,.09);border-bottom:.5px solid rgba(255,255,255,.09);font-size:13px;color:var(--ink3);cursor:pointer}
-.th2-topic b{color:#4F9DFF;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.th2-topic b{color:var(--ink);font-weight:600;display:inline-flex;align-items:center;gap:4px}
 .th2-topic svg{width:14px;height:14px}
 .th2-sort{display:flex;justify-content:space-between;align-items:center;margin:12px 16px 2px}
 .th2-sort button{border:0;background:none;color:var(--ink);font:600 15px var(--sys);display:inline-flex;align-items:center;gap:2px;cursor:pointer;padding:4px 0}
@@ -137,6 +140,8 @@
 .th2-replies .th2-tx{font-size:15px}
 .th2-replybar{position:sticky;bottom:14px;z-index:25;margin:12px 12px 0;display:flex;align-items:center;gap:8px;height:48px;padding:0 6px 0 8px;border-radius:22px;background:rgba(38,38,42,.72);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border:.5px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .th2-replybar img{width:28px;height:28px;border-radius:50%;object-fit:cover}
+/* AUDIT-5 P1-21: bottom scroll-edge band behind the floating reply composer (blur + fade, mirrors the top bar) */
+.screen[data-page="post-detail"]::after{content:"";display:block;position:sticky;bottom:0;height:110px;margin-top:-110px;z-index:24;pointer-events:none;background:linear-gradient(to top,rgba(14,14,17,.92),rgba(14,14,17,.6) 50%,rgba(14,14,17,0));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-mask-image:linear-gradient(to top,#000 45%,transparent);mask-image:linear-gradient(to top,#000 45%,transparent)}
 .th2-replybar input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:15px var(--sys)}
 .th2-replybar input::placeholder{color:var(--ink3)}
 .th2-replybar button{width:34px;height:34px;border:0;background:none;color:var(--ink2);display:grid;place-items:center;cursor:pointer;border-radius:16px;padding:0}
@@ -349,7 +354,7 @@
     ];
     Object.assign(det, {
       large: false,
-      nav: (ctx) => (DELEGATE.includes(ctx.state) ? { title: '' } : { title: '帖文', right: [{ icon: 'bell', label: '通知', on: { toast: '已开启这条帖文的通知' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '复制链接', toast: '链接已复制' }, { t: '不感兴趣', toast: '将减少此类内容' }, { t: '举报', destructive: true, toast: '已提交举报' }] } } }] }),
+      nav: (ctx) => (DELEGATE.includes(ctx.state) ? { title: '' } : { title: P.lang() === 'en' ? 'Post' : '帖文', right: [{ icon: 'bell', label: '通知', on: { toast: '已开启这条帖文的通知' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '复制链接', toast: '链接已复制' }, { t: '不感兴趣', toast: '将减少此类内容' }, { t: '举报', destructive: true, toast: '已提交举报' }] } } }] }),
       render: (ctx) => {
         const { state, params } = ctx;
         if (DELEGATE.includes(state)) return origRender(ctx);

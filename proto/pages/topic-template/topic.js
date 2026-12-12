@@ -1015,7 +1015,7 @@
       days.push(`<button class="${cls}" data-ttact="ma-day" data-d="${d}" aria-label="12月${d}日">${d}</button>`);
     }
     return `<h4>选择可配合日期</h4><div class="topic-template-tpd-sh topic-template-ma-calsh"><div class="topic-template-ma-calhd"><span>2026年12月</span><span class="small muted" data-tp="calsel">${a ? '12月' + a + '日' + (b ? ' 至 12月' + b + '日' : ' 起') : '先选开始日期'}</span></div>
-      <div class="topic-template-ma-cal">${['日', '一', '二', '三', '四', '五', '六'].map((w) => `<span>${w}</span>`).join('')}${days.join('')}</div><div style="height:14px"></div><button class="btn primary" data-ttact="ma-range-ok"${a && b ? '' : ' disabled'}>确定</button></div>`;
+      <div class="topic-template-ma-cal">${(P.lang() === 'en' ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] : ['日', '一', '二', '三', '四', '五', '六']).map((w) => `<span>${w}</span>`).join('')}${days.join('')}</div><div style="height:14px"></div><button class="btn primary" data-ttact="ma-range-ok"${a && b ? '' : ' disabled'}>确定</button></div>`;
   }
   P.page({
     id: 'topic-merchant-apply', title: '商家报名', area: '主题', route: '/pages/topic/merchantapply/index',
@@ -1059,7 +1059,7 @@
   });
   function maPics() {
     const m = S.ma;
-    if (!m.photos.length) return `<div class="topic-template-ma-up" role="button" data-ttact="ma-add" aria-label="上传现场照片">${I('plus', 18)}<span>上传现场照片</span><small>5:3 横图，1–9 张</small></div>`;
+    if (!m.photos.length) return `<div class="topic-template-ma-up" role="button" data-ttact="ma-add" aria-label="上传现场照片">${I('plus', 18)}<span>上传现场照片</span><small>${P.lang() === 'en' ? '5:3 landscape, 1–9 photos' : '5:3 横图，1–9 张'}</small></div>`;
     return `<div class="topic-template-ma-grid">${m.photos.map((p, i) => `<div style="background-image:url(${p})" class="${m.justAdded === i ? 'topic-template-insert' : ''}"><button class="del" data-ttact="ma-del" data-i="${i}" aria-label="删除场地照片 ${i + 1}">${I('xmark', 10)}</button></div>`).join('')}${m.photos.length < 9 ? `<div role="button" data-ttact="ma-add" aria-label="添加场地照片">${I('plus', 22)}<span>添加照片</span></div>` : ''}</div>`;
   }
 

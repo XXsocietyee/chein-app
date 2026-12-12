@@ -153,7 +153,7 @@
     chip.className = X('§live-chip') + (L.paused ? ' paused' : ''); chip.innerHTML = '<i></i>' + (L.paused ? '已暂停' : '漫游中');
     P.toast(L.paused ? '已暂停记录' : '继续漫游');
   });
-  RJ.act('liveSpeed', (t) => { const L = RJ.live; L.speed = L.speed >= 4 ? 1 : L.speed * 2; t.textContent = L.speed + '×'; P.toast('演示速度 ' + L.speed + '×'); });
+  RJ.act('liveSpeed', (t) => { const L = RJ.live; L.speed = L.speed >= 4 ? 1 : L.speed * 2; t.textContent = L.speed + '×'; if (P.haptic) P.haptic('selection'); });
   RJ.act('liveLocate', (t) => { const s = t.closest('.screen'); const d = s && s.querySelector('.roam-journey-dot'); if (d) { d.style.transition = 'opacity .2s'; d.style.opacity = '.2'; setTimeout(() => { d.style.opacity = '1'; }, 220); } P.toast('已回到当前位置'); });
   RJ.act('layer', (t) => { t.classList.toggle('on'); const s = RJ.top(); const on = t.classList.contains('on'); s.querySelectorAll('.roam-journey-' + t.dataset.k).forEach((el) => { el.style.display = on ? '' : 'none'; }); P.toast((on ? '显示' : '隐藏') + t.closest('div').querySelector('b').textContent); });
 
@@ -171,13 +171,14 @@
         ${state === 'no-permission' ? `<div style="position:absolute;left:0;right:0;top:152px;z-index:21"><div class="banner">${I('pin', 16)}开启定位后才能点亮附近的街区<button class="link" style="margin-left:auto" data-dialog='{"title":"允许城瘾使用你的位置？","msg":"用于显示附近路线和点亮城市地图","ok":"允许","then":{"state":"normal"}}'>开启</button></div></div>` : ''}
         ${state === 'offline' ? `<div style="position:absolute;left:0;right:0;top:152px;z-index:21">${ui.offline()}</div>` : ''}
         <div class="§side" style="top:260px"><button class="glass-btn" data-sheet="layers" aria-label="图层">${I('map', 20)}</button><button class="glass-btn" data-rjact="liveLocate" aria-label="定位">${I('compass', 20)}</button></div>
-        <div class="§dock" style="bottom:110px">
+        <div class="§dock" style="bottom:calc(env(safe-area-inset-bottom, 0px) + 24px)">
           ${state === 'empty' ? '<div class="small muted">整座城还在迷雾里。走一次，就亮一片。</div>' : `${ui.seg(['推荐线路', '最近记录'], 0, 'mapseg').replace('class="seg"', 'class="seg" style="margin:0"')}
           ${ui.pane('mapseg', 0, `<div class="gap8">${RJ.officialRoutes.map((r) => `<div class="row" style="cursor:pointer" data-push="official-route" data-params='{"id":"${r.id}"}'><img src="${r.cover}" alt="" style="width:56px;height:42px;border-radius:8px;object-fit:cover"><div style="flex:1"><b class="small">${esc(r.name)}</b><div class="tiny muted">${r.city} · ${r.km} km · ${RJ.hm(r.mins)}</div></div>${I('chev', 14)}</div>`).join('')}</div>`)}
           ${ui.pane('mapseg', 1, `<div class="gap8">${RJ.sessions.slice(0, 2).map((s) => `<div class="row" style="cursor:pointer" data-push="roam-record" data-params='{"ts":"${s.ts}"}'><span class="§hex">${I('route', 16)}</span><div style="flex:1"><b class="small">${esc(s.title)}</b><div class="tiny muted">${s.dateCard} · ${s.km} km</div></div>${I('chev', 14)}</div>`).join('')}</div>`)}`}
           <button class="btn primary" data-push="roam-start">${I('play', 18)}开始漫游</button></div>`;
     },
-    tabbar: true,
+    // AUDIT-5 P2-6: map mode is its own full-screen page (rule 11): no dock over it, the bottom card sits on the safe area
+    tabbar: false, dockHide: true,
     sheets: { layers: (c) => P.pages['roam-session'].sheets.layers(c) },
   });
 
@@ -254,7 +255,7 @@
         <div class="§replay"><div class="§replayhd"><div><div class="tiny faint">本次路线</div><b>${s.dateFull}</b></div><button class="§pill" data-rjact="replay">回放路线 ${I('play', 14)}</button></div>
           <div style="height:240px;background:#2b2f36">${RJ.map({ route: s.route, walked: 1, lit: RJ.litBy([s.route]), pins: ['p1', 'p2', 'p3'], pinSheet: 'rjpoi', viewBox: '20 200 360 420', par: 'xMidYMid meet' })}</div>
           <div style="padding:12px 0 14px"><div class="§track"><div class="§fill" style="width:100%"></div></div><div class="tiny muted" style="margin:8px 16px 0" data-h="rp">路线回放完成</div></div></div>
-        <div class="§kv" style="margin-top:12px">${[['总距离', s.km + ' km'], ['时长', s.time], ['探店', s.shops + ' 家'], ['到达', s.foot + ' 处'], ['探索度', s.pct + '%']].map(([k, v]) => `<div class="§kvr"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}</div>
+        <div class="§kv" style="margin-top:12px">${[['总距离', s.km + ' km'], ['时长', s.time], ['探店', s.shops + ' 家'], ['到达', P.lang() === 'en' ? `${s.foot} ${s.foot === 1 ? 'place' : 'places'}` : s.foot + ' 处'], ['探索度', s.pct + '%']].map(([k, v]) => `<div class="§kvr"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}</div>
         <div class="§sech">解锁奖励</div>${s.medals.length ? s.medals.map((m) => `<div class="§rwr" data-push="p3-badge-wall" style="cursor:pointer"><div class="§hex gold §hexl">${I('star', 26)}</div><div><b>${esc(m)}</b><span>成就</span></div></div>`).join('') : '<div class="pad small muted">这次没有解锁新奖励</div>'}
         <div class="§sech">点亮地点</div>${['p1', 'p2', 'p3'].slice(0, Math.max(1, s.shops)).map((id) => { const p = RJ.poi(id); return `<div class="§rwr" data-push="poi-detail" data-params='{"id":"${id}"}' style="cursor:pointer"><div class="§hex §hexl">${I('pin', 24)}</div><div><b>${esc(p.name)}</b><span>${esc(p.kind)}</span></div></div>`; }).join('')}
         <div class="pad" style="margin:24px 0 40px"><button class="btn primary" data-sheet="sharecard">分享足迹卡</button></div>`;

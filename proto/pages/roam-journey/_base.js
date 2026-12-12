@@ -162,7 +162,11 @@
       { name: '苏州河书店', address: '静安区南苏州路 1295 号', stay: '20 分钟', img: '', lat: 1 },
     ] },
   ];
-  RJ.hm = (mins) => { const h = Math.floor(mins / 60), m = mins % 60; return (h ? h + ' 小时' : '') + (m ? (h ? ' ' : '') + m + ' 分' : ''); };
+  // AUDIT-5 en: the Christmas "best time" lines start with a time, so the dictionary can't key them — localised here
+  const XBEST = { '15:30 出发，17:00 灯塔边点灯': 'Leave at 15:30; the lighthouse lights up at 17:00', '16:00 出发，蓝调时刻亮灯': 'Leave at 16:00; lights come on at blue hour', '16:30 出发，17:30 老建筑亮灯': 'Leave at 16:30; the old buildings light up at 17:30', '16:30 出发，17:40 天黑亮灯后': 'Leave at 16:30; after dark, from 17:40', '16:30 出发，海河边看亮灯': 'Leave at 16:30; watch the lights come on by the Hai River', '17:00 出发，18:00 亮灯后看光影秀': 'Leave at 17:00; light show after 18:00', '17:00 出发，18:30 亮灯': 'Leave at 17:00; lights on at 18:30', '17:00 出发，18:30 灯光节开场': 'Leave at 17:00; the light festival opens at 18:30', '17:00 出发，前地亮灯后转路氹': 'Leave at 17:00; after the square lights up, head on to Cotai', '17:00 出发，天黑亮灯后逛': 'Leave at 17:00; wander once it is dark and lit' };
+  P.xmasBest = (s) => (P.lang && P.lang() === 'en' && XBEST[s]) || s;
+  // AUDIT-5 en: minutes are 'min' in English (never the score word 'pts')
+  RJ.hm = (mins) => { const h = Math.floor(mins / 60), m = mins % 60; if (P.lang && P.lang() === 'en') return (h ? h + ' h' : '') + (m ? (h ? ' ' : '') + m + ' min' : ''); return (h ? h + ' 小时' : '') + (m ? (h ? ' ' : '') + m + ' 分' : ''); };
   RJ.badges = [
     { g: '城市纪念章', name: '外滩源', meta: '12月10日', glyph: '外', tone: 0, desc: '城市节点点亮奖励', cond: '到达外滩源并完成地点挑战', rar: '城市纪念章', col: '#64A8FF' },
     { g: '城市纪念章', name: '老门柱', meta: '12月10日', glyph: '门', tone: 1, desc: '城市节点点亮奖励', cond: '在老门柱投一张城市签', rar: '城市纪念章', col: '#64A8FF' },

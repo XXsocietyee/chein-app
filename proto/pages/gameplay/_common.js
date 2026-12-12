@@ -59,7 +59,7 @@
     try { fn(el, e); } catch (err) { console.error(err); }
   });
   GP.reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  GP.haptic = () => { /* the real app plays a haptic here; the prototype shows a tiny pulse on the island */ const i = document.querySelector('.island'); if (!i || GP.reduced()) return; i.animate([{ transform: 'translateX(-50%) scale(1)' }, { transform: 'translateX(-50%) scale(1.06)' }, { transform: 'translateX(-50%) scale(1)' }], { duration: 220 }); };
+  GP.haptic = (kind) => { if (P.haptic) P.haptic(kind || 'light'); /* the real app plays a haptic here; the prototype shows a tiny pulse on the island */ const i = document.querySelector('.island'); if (!i || GP.reduced()) return; i.animate([{ transform: 'translateX(-50%) scale(1)' }, { transform: 'translateX(-50%) scale(1.06)' }, { transform: 'translateX(-50%) scale(1)' }], { duration: 220 }); };
   GP.top = () => { const s = document.querySelectorAll('#stack .screen'); return s[s.length - 1]; };
   GP.scope = (el, sel) => el.closest(sel || '.gameplay-kit');
 

@@ -230,6 +230,12 @@
 .ticketing-a-payrow .btn{flex:1}
 .ticketing-a-payrow .btn[aria-disabled="true"]{background:#2A2A2C;color:var(--ink3)}
 .ticketing-a-closed{text-align:center;color:#FFB340;font-size:13px}
+.ticketing-a-closed{margin-top:8px}
+/* AUDIT-5 P1-7: disabled CTAs are really disabled, with the reason as one grey line under the pill */
+.ta-offcol{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.ta-offcol .btn{width:100%}
+.ta-offwhy{font-size:12px;line-height:1.35;color:var(--ink3);text-align:center}
+.ticketing-a-radio{position:relative}.ticketing-a-radio::after{content:"";position:absolute;inset:-11px}
 /* sheets */
 .ticketing-a-sheet{padding:0 16px 24px}
 .ticketing-a-sheet .sub{text-align:center;color:var(--ink3);font-size:13px;margin:-8px 0 14px}

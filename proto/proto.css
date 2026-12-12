@@ -995,3 +995,22 @@ button:disabled,.btn[disabled]{opacity:.38;filter:grayscale(.3)}
 .tabbar.mini .miniplayer{padding-right:5px!important}
 /* toasts: text-only capsule → H/2 insets */
 .toast{min-height:40px;display:flex;align-items:center;padding:0 20px!important;border-radius:20px!important}
+
+/* ===================== Final audit — framework fixes ===================== */
+/* header ✓ mirrors the form: dim while incomplete */
+:is(.ios-ok,.tt-gc,.tto-ok).is-off{opacity:.35;filter:grayscale(1)}
+/* undo toast */
+.undo-toast{position:absolute;left:50%;bottom:168px;transform:translate(-50%,30px);opacity:0;z-index:96;display:flex;align-items:center;gap:14px;min-height:44px;padding:0 8px 0 20px;border-radius:22px;background:rgba(36,36,40,.94);border:.5px solid rgba(255,255,255,.14);font:500 15px var(--sys);color:#fff;transition:transform .45s var(--spring),opacity .2s;white-space:nowrap}
+.undo-toast.on{transform:translate(-50%,0);opacity:1}
+.undo-toast button{height:32px;padding:0 14px;border-radius:16px;border:0;background:#F8F8F8;color:#000;font:600 14px var(--sys);cursor:pointer}
+/* back button: 44pt target, chevron unchanged */
+.glass-btn.plain{min-width:44px!important;min-height:44px!important;padding:0 8px 0 4px!important}
+/* game back button: standard top-left glass circle, clear of game content */
+.gm-back{top:56px!important;bottom:auto!important;left:12px!important;width:44px;height:44px;border-radius:22px!important}
+/* small controls get a 44pt hit box without changing their look */
+:is(.more,.th2-more,.stepper button,.cal-nav button,.dcal .nv button,.tto-cal-h .nv button,.link,.radio,[role="radio"]){position:relative}
+:is(.more,.th2-more,.stepper button,.cal-nav button,.dcal .nv button,.tto-cal-h .nv button,.link,.radio,[role="radio"])::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+/* static rows (no action) don't pretend to be pressable */
+.cell:not([data-push]):not([data-sheet]):not([data-asheet]):not([data-dialog]):not([data-toast]):not([data-state]):not([role="button"]):not(:has(.toggle,button,[data-push])):active{background:none!important;transform:none!important;filter:none!important}
+/* pressed state for everything with an action, including plain links */
+:is(.link,[data-toast],[data-state],.more,.th2-more):active{opacity:.6}

@@ -490,8 +490,8 @@
   /* Haptics (P0 #6): one vocabulary, mapped 1:1 to UIKit generators in the native build. The browser can't vibrate on
      iOS, so the prototype shows each haptic as a small cue under the phone for review. */
   (function haptics() {
-    const MAP = { selection: 'UISelectionFeedbackGenerator', light: 'UIImpactFeedbackGenerator(.light)', medium: 'UIImpactFeedbackGenerator(.medium)', rigid: 'UIImpactFeedbackGenerator(.rigid)', success: 'UINotificationFeedbackGenerator(.success)', warning: 'UINotificationFeedbackGenerator(.warning)', error: 'UINotificationFeedbackGenerator(.error)' };
-    const PAT = { selection: 6, light: 10, medium: 16, rigid: 22, success: [10, 40, 14], warning: [18, 50, 18], error: [24, 40, 24, 40, 24] };
+    const MAP = { selection: 'UISelectionFeedbackGenerator', light: 'UIImpactFeedbackGenerator(.light)', medium: 'UIImpactFeedbackGenerator(.medium)', rigid: 'UIImpactFeedbackGenerator(.rigid)', heavy: 'UIImpactFeedbackGenerator(.heavy)', success: 'UINotificationFeedbackGenerator(.success)', warning: 'UINotificationFeedbackGenerator(.warning)', error: 'UINotificationFeedbackGenerator(.error)' };
+    const PAT = { selection: 6, light: 10, medium: 16, rigid: 22, heavy: 30, success: [10, 40, 14], warning: [18, 50, 18], error: [24, 40, 24, 40, 24] };
     const cue = document.createElement('div'); cue.className = 'hap-cue'; cue.setAttribute('aria-hidden', 'true'); phone.appendChild(cue);
     let t;
     P.haptic = (name) => {
@@ -502,7 +502,8 @@
     P.haptic.map = MAP;
     // the shared controls speak the vocabulary
     phone.addEventListener('click', (e) => {
-      if (e.target.closest('.ti, [data-seg] button, .tgtabs button')) P.haptic('selection');
+      if (e.target.closest('.ti, [data-seg] button, .tgtabs button, .stepper button, .chips .chip, [role="radio"], [role="tab"]')) P.haptic('selection');
+      else if (e.target.closest('[aria-label*="赞"], .like, .th2-like, [data-like], [aria-label*="收藏"], [aria-label*="感兴趣"]')) P.haptic('light');
       else if (e.target.closest('.rv-btn.danger, .btn.danger')) P.haptic('warning');
     }, true);
   })();
@@ -583,9 +584,9 @@
   const RV_IC = { ok: '<path d="M5 12.5l4.5 4.5L19 7.5" stroke="#5E9BFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>', error: '<path d="M6 6l12 12M18 6L6 18" stroke="#FF6B6B" stroke-width="2.6" stroke-linecap="round" fill="none"/>', warn: '<path d="M12 4l9 16H3z" stroke="#FFB340" stroke-width="2.2" stroke-linejoin="round" fill="none"/><path d="M12 10v4.5M12 17.2v.3" stroke="#FFB340" stroke-width="2.2" stroke-linecap="round"/>' };
   const rvIcon = (k) => (k && RV_IC[k] ? `<svg class="rv-ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true">${RV_IC[k]}</svg>` : '');
   function openActionSheet(cfg) {
-    const items = (cfg.items || []).map((it) => typeof it === 'string' ? { t: it, toast: it } : it);
+    const items = (cfg.items || []).map((it) => typeof it === 'string' ? Object.assign({ t: it }, P.outcomeFor(it)) : it);
     const solo = items.length === 1;
-    asheetEl.innerHTML = `<div class="rv-card"><span class="rv-grab"></span>${rvIcon(cfg.icon)}${cfg.title ? `<b class="rv-t">${esc(cfg.title)}</b>` : ''}${cfg.msg ? `<p class="rv-p">${esc(cfg.msg)}</p>` : ''}<div class="rv-acts">${items.map((it) => `<button class="rv-btn ${solo && !it.destructive ? 'pri' : ''} ${it.destructive ? 'danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('')}<button class="rv-btn ghost" data-close>取消</button></div></div>`;
+    asheetEl.innerHTML = `<div class="rv-card"><span class="rv-grab"></span>${rvIcon(cfg.icon)}${cfg.title ? `<b class="rv-t">${esc(cfg.title)}</b>` : ''}${cfg.msg ? `<p class="rv-p">${esc(cfg.msg)}</p>` : ''}<div class="rv-acts">${items.map((it) => `<button class="rv-btn ${solo && !it.destructive ? 'pri' : ''} ${it.destructive ? 'danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('')}<button class="rv-btn ghost" data-close>${solo && !items.some((x) => x.destructive) && cfg.icon ? '完成' : '取消'}</button></div></div>`;
     scrim.classList.add('on'); requestAnimationFrame(() => asheetEl.classList.add('on'));
   }
   function openDialog(cfg) {
@@ -597,6 +598,17 @@
   }
   let tt;
   function toast(text) { toastEl.textContent = text; toastEl.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('show'), 1600); }
+  // A tap's toast says what HAPPENED, never repeats the button's label (final audit P0-7/8)
+  const OUTCOME = { 复制链接: '已复制链接', 复制: '已复制', 保存图片: '已保存到相册', 微信好友: '已发送给微信好友', 朋友圈: '已分享到朋友圈', 生成海报: '海报已生成', 收藏: '已收藏', 不感兴趣: '将减少类似内容', 举报: null, 置顶: '已置顶', 静音: '已静音', 刷新票夹: '票夹已是最新', 拍照: '打开相机', 从相册选择: '打开相册', 扫一扫加入: '打开扫码' };
+  P.outcomeFor = (label) => { if (label === '分享到…' || label === '分享') return { sheet: 'share' }; if (label === '举报') return { push: 'report' }; return { toast: OUTCOME[label] || (/^已/.test(label) ? label : '已' + label.replace(/^(去|立即)/, '')) }; };
+  // Undo toast (final audit P0-10): destructive gestures always offer 4 s to take it back
+  P.undoToast = (label, undo, commit) => {
+    const el = document.createElement('div'); el.className = 'undo-toast'; el.setAttribute('role', 'status');
+    el.innerHTML = `<span>${esc(label)}</span><button type="button">撤销</button>`; phone.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('on'));
+    let done = false; const close = (u) => { if (done) return; done = true; el.classList.remove('on'); setTimeout(() => el.remove(), 300); if (u) undo && undo(); else commit && commit(); };
+    el.querySelector('button').addEventListener('click', () => close(true)); setTimeout(() => close(false), 4000);
+  };
   P.toast = toast; P.openSheet = openSheet; P.openDialog = openDialog; P.openActionSheet = openActionSheet; P.closeOverlays = closeOverlays;
 
   /* ---------------- declarative actions ---------------- */
@@ -617,7 +629,7 @@
     if ('busy' in d && el) {
       el.classList.add('busy');
       const then = parse(d.busyThen) || {};
-      setTimeout(() => { el.classList.remove('busy'); run(Object.assign({}, then, inOverlay ? {} : {}), null); if (then.toast == null && !Object.keys(then).length) toast('完成'); }, 900);
+      setTimeout(() => { el.classList.remove('busy'); run(Object.assign({}, then, inOverlay ? {} : {}), null); P.haptic && P.haptic('success'); if (then.toast == null && !Object.keys(then).length) toast(el.dataset.done || (el.textContent.trim() ? '已' + el.textContent.trim().replace(/^(重新|立即|去)/, '') : '已完成')); }, 900);
       return;
     }
     next();
@@ -628,7 +640,7 @@
     if (closer) { closeTop(); return; }
     if (e.target === scrim) { closeTop(); return; }
     const tog = e.target.closest('[data-toggle]');
-    if (tog) { tog.classList.toggle('on'); tog.setAttribute('aria-pressed', String(tog.classList.contains('on'))); if (tog.dataset.toggle) toast(tog.classList.contains('on') ? tog.dataset.toggle : '已取消'); e.stopPropagation(); return; }
+    if (tog) { tog.classList.toggle('on'); tog.setAttribute('aria-pressed', String(tog.classList.contains('on'))); P.haptic && P.haptic('selection'); if (tog.dataset.toggle) toast(tog.classList.contains('on') ? tog.dataset.toggle : (tog.dataset.toggleOff || ('已关闭' + tog.dataset.toggle.replace(/^已(开启|打开|设为|设置)?/, '')))); e.stopPropagation(); return; }
     const t = e.target.closest('[data-push],[data-tab],[data-back],[data-sheet],[data-asheet],[data-dialog],[data-toast],[data-state],[data-busy]');
     if (!t || t.classList.contains('ti')) return;
     e.preventDefault();

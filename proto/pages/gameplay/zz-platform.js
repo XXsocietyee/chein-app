@@ -259,7 +259,7 @@
       };
       return `<div class="pf-hub">${act}${GAMES.map(card).join('')}
         <div class="pf-roam" data-push="roam-start" role="button" aria-label="城市漫游 · 迷雾"><span class="ic">${I('compass', 22)}</span><div style="flex:1"><b>城市漫游 · 迷雾</b><span>不挑主题，随便走走，走过的街会被点亮</span></div>${I('chev', 14)}</div>
-        <div class="pf-quick"><button data-push="roam-history">${I('route', 24)}漫游记录</button><button data-push="roam-passport">${I('ticket', 24)}漫游护照</button><button data-push="leaderboard">${I('medal', 24)}排行榜</button></div>
+        <div class="pf-quick"><button data-push="roam-history">${I('route', 24)}漫游记录</button><button data-push="roam-passport">${I('ticket', 24)}漫游护照</button><button data-push="theme-picker">${I('map', 24)}全部主题</button></div>
         <div class="sec" style="margin:8px 0 0"><h3>最近</h3><button class="link" data-push="roam-history">全部 ${I('chev', 14)}</button></div>
         <div>${S.history.slice(0, 4).map((h) => `<div class="pf-hist" data-push="play-recap" data-params='${esc(JSON.stringify({ i: S.history.indexOf(h) }))}' role="button">${modeChip(h.mode)}<div style="flex:1;min-width:0"><b>${esc(h.title)}</b><span>${esc(MODES[h.mode].name)} · ${esc(h.when)} · ${h.km} km · ${h.mins} 分钟</span><span style="display:block">${esc(h.line)}</span></div>${I('chev', 14)}</div>`).join('')}</div></div>`;
     },

@@ -62,7 +62,7 @@
 .imp-num small{font:700 34px var(--sysd);letter-spacing:-1px;color:var(--ink2)}
 .imp-num .dec{font-size:56px;letter-spacing:-2px;color:var(--ink2)}
 .imp-hero .l2{font:400 24px/1.35 var(--imp-serif);color:var(--ink)}
-.imp-hero .l2 b{font:800 34px var(--sysd);letter-spacing:-1px;color:var(--imp-warm);padding:0 2px;font-variant-numeric:tabular-nums}
+.imp-hero .l2 b{font:800 34px var(--sysd);letter-spacing:-1px;color:#fff;padding:0 2px;font-variant-numeric:tabular-nums}
 .imp-spark{display:flex;align-items:flex-end;gap:3px;height:46px;margin:20px 16px 4px}
 .imp-spark i{flex:1;border-radius:3px;background:rgba(255,255,255,.88);min-height:3px;transform-origin:bottom;animation:impGrow .7s var(--ease) both}
 .imp-spark i.z{background:rgba(255,255,255,.16)}
@@ -93,7 +93,7 @@
 .imp-her{display:grid;grid-template-columns:1fr 118px;gap:0}
 .imp-her .tx{padding:18px 16px 16px}
 .imp-her .q{font:400 20px/1.4 var(--imp-serif)}
-.imp-her .q b{font:800 24px var(--sysd);color:var(--imp-mine);letter-spacing:-.5px}
+.imp-her .q b{font:800 24px var(--sysd);color:#fff;letter-spacing:-.5px}
 .imp-her .q em{font-style:normal;color:#fff;white-space:nowrap}
 .imp-her .mm{position:relative;background:#0d1320 url(assets/gameplay/map-9914601-dark.jpg) 58% 30%/300% no-repeat}
 .imp-her .mm i{position:absolute;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:var(--imp-mine);box-shadow:0 0 0 3px rgba(255,214,10,.22)}
@@ -138,7 +138,9 @@
 .imp-share-acts button span{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#fff}
 /* 老城记忆 map */
 .imp-map{position:relative;margin:6px 16px 0;border-radius:22px;overflow:hidden;aspect-ratio:1/1.02;background:#0d1320 url(assets/gameplay/map-9914601-dark.jpg) center/cover}
-.imp-map::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 60% 40%,transparent 40%,rgba(10,10,11,.55))}
+.imp-map::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 60% 40%,transparent 55%,rgba(10,10,11,.35))}
+/* AUDIT-5 P1-20: the dots sit on the real roam dark city tiles (same asset as the 漫游 root), lifted so the streets read */
+.imp-mapimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1.9) contrast(1.15) saturate(1.1);pointer-events:none}
 .imp-dot{position:absolute;width:44px;height:44px;margin:-22px;border:0;padding:0;background:none;cursor:pointer;z-index:1;display:grid;place-items:center;transition:opacity .3s,transform .3s var(--spring)}
 .imp-dot i{width:7px;height:7px;border-radius:50%;background:var(--imp-warm);opacity:.62;box-shadow:0 0 8px rgba(255,184,107,.55)}
 .imp-dot.me{z-index:2}
@@ -204,7 +206,7 @@
     <div><b>${d.club}</b><span>俱乐部同行</span></div>
     <div><b>${d.lit}</b><span>新点亮街区</span></div></div>`;
   const shopRow = (s) => `<div class="imp-shop" role="link"${A(s.on)} aria-label="${esc(s.n)}"><img src="${s.img}" alt="" loading="lazy"><div class="tx"><b>${esc(s.n)}</b><span class="w">${esc(s.where)}</span><span class="d">${esc(s.did)}</span></div><div class="vt">${md(s.when)}${s.visits > 1 ? `<br>${en() ? `${s.visits} visits` : `去了 ${s.visits} 次`}` : ''}${I('chev', 14)}</div></div>`;
-  const shopsHtml = (d) => `<div class="imp-h"><h3>你光顾的独立小店</h3><span>${en() ? `${d.list.length} this month` : `本月 ${d.list.length} 家`}</span></div>
+  const shopsHtml = (d) => `<div class="imp-h"><h3>你光顾的独立小店</h3></div>
     <div class="imp-lede">每一站都是店主自己开的小店。你走进去，城市就多了一点生意。</div>
     <div class="group" style="padding:6px 0">${d.list.map(shopRow).join('')}</div>
     <div class="imp-note">「独立小店」指非连锁、由店主自己经营的门店：入驻时由商家申报，城瘾到店核实后才会标注。</div>`;
@@ -212,7 +214,7 @@
     const y0 = 1860, y1 = 1950; const pos = (y) => ((y - y0) / (y1 - y0)) * 100;
     return `<div class="imp-tl" aria-hidden="true">${list.map((m) => `<i class="${m.ok ? '' : 'p'}" style="left:${pos(m.y).toFixed(1)}%"></i>`).join('')}${[1870, 1900, 1930].map((y) => `<span style="left:${pos(y)}%">${y}</span>`).join('')}</div>`;
   };
-  const heritageHtml = (d, list) => `<div class="imp-h"><h3>老城记忆</h3><span>${en() ? 'Community map' : '社区地图'}</span></div>
+  const heritageHtml = (d, list) => `<div class="imp-h"><h3>老城记忆</h3></div>
     <div class="imp-card"${A({ push: 'impact-memory' })} role="link" aria-label="${esc(en() ? 'Open the Old City Memory map' : '打开老城记忆地图')}">
       <div class="imp-her"><div class="tx"><div class="q">${en() ? `You uncovered <b>${d.years}</b> building years, now part of the <em>Old City Memory</em> map` : `你发现了 <b>${d.years}</b> 个建筑年份，已收入<em>「老城记忆」</em>地图`}</div></div>
         <div class="mm" aria-hidden="true">${list.map((m) => `<i style="left:${Math.min(92, Math.max(8, (m.x - 40) * 3)).toFixed(0)}%;top:${Math.min(92, Math.max(8, (m.yy - 10) * 1.6)).toFixed(0)}%"></i>`).join('')}</div></div>
@@ -287,7 +289,7 @@
       const list = mine.map((m) => `<div class="imp-yr"><span class="y">${m.y}</span><div class="tx"><b>${esc(m.b)}</b><span>${md(m.d)} · ${m.ok ? '已确认' : '等待第 2 位玩家确认'}</span></div>${m.ok ? `<span class="chip green">${I('check', 12)}已上图</span>` : '<span class="chip">待确认</span>'}</div>`).join('');
       return `<div class="imp">
         <div class="lede imp-lede" style="margin-top:-2px">玩家在门牌、奠基石和铭牌上读到的年份，一点点拼出这座城的年轮。</div>
-        <div class="imp-map" data-imp-map>${dots}<div class="imp-pop" data-imp-pop aria-live="polite"></div></div>
+        <div class="imp-map" data-imp-map><img class="imp-mapimg" src="assets/gameplay/map-9914601-dark.jpg" alt="" aria-hidden="true">${dots}<div class="imp-pop" data-imp-pop aria-live="polite"></div></div>
         <div class="imp-legend"><span><i style="background:#FFD60A"></i>${en() ? 'Your finds' : '你的发现'}</span><span><i style="background:#FFB86B;opacity:.7"></i>${en() ? 'Other players' : '其他玩家'}</span><span><i style="border:1.5px solid #FFD60A"></i>${en() ? 'Pending' : '待确认'}</span></div>
         <div style="margin:16px 16px 0">${ui.seg(en() ? ['All', 'Before 1900', '1900–1929', '1930 on'] : ['全部', '1900 前', '1900–1929', '1930 后'], 0, null, 'segmented').replace('data-seg', 'data-seg data-imp-era')}</div>
         <div class="imp-stat"><div><b>3,482</b><span>${en() ? 'years on the map' : '个年份已上图'}</span></div><div><b>1,206</b><span>${en() ? 'contributors' : '位玩家贡献'}</span></div><div><b>${mine.length}</b><span>${en() ? 'from you' : '来自你'}</span></div></div>

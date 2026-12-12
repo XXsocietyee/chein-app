@@ -188,7 +188,7 @@
       const cur = state === 'locating' ? `<span class="sk" style="width:18px;height:18px;border-radius:50%"></span><b>定位中…</b>`
         : state === 'no-permission' ? `${I('lock', 18)}<b style="color:var(--ink2)">定位权限未开启</b><button class="btn small secondary" data-dialog='{"title":"需要定位权限","msg":"无法获取位置。请确认已开启手机定位，并在设置中允许城瘾使用位置信息。","ok":"去设置","cancel":"暂不","then":{"state":"normal"}}'>去设置</button>`
           : state === 'error' ? `${I('warn', 18)}<b style="color:#FF6961">暂时无法获取当前位置</b><button class="btn small secondary" data-busy data-busy-then='{"state":"normal"}'>重试定位</button>`
-            : `${I('gps', 18)}<b>上海市</b><button class="btn small secondary" data-hscity="上海市">使用</button><button class="link small" data-state="locating" aria-label="重新定位">重新定位</button>`;
+            : `${I('gps', 18)}<b>上海市</b><button class="btn small secondary" data-hscity="上海市">使用</button><button class="btn small secondary" data-state="locating" aria-label="重新定位">重新定位</button>`;
       return `<div class="searchf" style="margin:4px 16px 16px">${I('search', 16)}<input data-hsc="q" placeholder="搜索城市" aria-label="搜索城市"></div>
         <div class="group-title">当前定位</div><div class="${K}ccur">${cur}</div>
         ${(hs.recent || ['杭州市', '苏州市']).filter((c) => !hs.hotCities.includes(c)).length ? `<div class="group-title" style="margin-top:18px">最近访问</div><div class="${K}hot">${(hs.recent || ['杭州市', '苏州市']).filter((c) => !hs.hotCities.includes(c)).map((c) => `<button data-hscity="${c}">${c.replace(/市$/, '')}</button>`).join('')}</div>` : ''}<div class="group-title" style="margin-top:18px">热门城市</div><div class="${K}hot">${hs.hotCities.map((c) => `<button class="${c === hs.city ? 'sel' : ''}" data-hscity="${c}">${c.replace(/市$/, '')}</button>`).join('')}</div>

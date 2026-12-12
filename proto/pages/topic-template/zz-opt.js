@@ -153,7 +153,7 @@ body .tto-st{display:inline-flex;align-items:center;gap:4px}
       cells.push(`<button class="${isSel ? 'on' : ''}${isToday ? ' today' : ''}${past ? ' past' : ''}" data-tto-a="day" data-v="${d}" aria-label="${DT.vm + 1}月${d}日${isToday ? '，今天' : ''}${past ? '，已过去' : ''}" aria-pressed="${isSel}">${d}</button>`);
     }
     return `<div data-tto-cal><div class="tto-cal-h"><b>${DT.vy} 年 ${DT.vm + 1} 月</b><span class="nv"><button data-tto-a="mon" data-v="-1" aria-label="上个月">${I('back', 16)}</button><button data-tto-a="mon" data-v="1" aria-label="下个月" style="transform:scaleX(-1)">${I('back', 16)}</button></span></div>
-      <div class="tto-cal">${['日', '一', '二', '三', '四', '五', '六'].map((w) => `<span class="w">${w}</span>`).join('')}${cells.join('')}</div></div>`;
+      <div class="tto-cal">${(P.lang() === 'en' ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] : ['日', '一', '二', '三', '四', '五', '六']).map((w) => `<span class="w">${w}</span>`).join('')}${cells.join('')}</div></div>`;
   }
   function dateSheet() {
     const label = /end|End/.test(DT.key) ? '结束时间' : '开始时间';
