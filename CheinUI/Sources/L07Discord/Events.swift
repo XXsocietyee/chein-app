@@ -302,26 +302,22 @@ struct DiscordEventPage: View {
 
 struct DiscordDecisionOverlay: View {
     @EnvironmentObject private var session: DiscordSession
-    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         if session.sheet == .eventMenu || session.sheet == .repeats {
-            ZStack(alignment: .bottom) {
-                Button {
-                    session.sheet = nil
-                } label: {
-                    CheinColor.settingsGround.opacity(0.72).ignoresSafeArea()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(CheinCopy(zh: "取消", en: "Cancel").text(lang)))
-
+            DiscordFingerSheet(
+                present: CheinMotion.pop,
+                settle: CheinMotion.pop,
+                identity: session.sheet?.rawValue ?? "",
+                onDismiss: { session.sheet = nil }
+            ) {
                 VStack(spacing: CheinRadius.s) {
-                    Capsule()
-                        .fill(CheinColor.textTertiary)
-                        .frame(width: CheinSpace.titleToContent + CheinSpace.side, height: CheinRadius.xs)
+                    DiscordGrabber()
                     if session.sheet == .repeats {
-                        DiscordText(copy: CheinCopy(zh: "重复", en: "Repeat"), style: .title3, weight: .bold, alignment: .center)
-                            .frame(maxWidth: .infinity)
+                        DiscordDragHeader {
+                            DiscordText(copy: CheinCopy(zh: "重复", en: "Repeat"), style: .title3, weight: .bold, alignment: .center)
+                                .frame(maxWidth: .infinity)
+                        }
                         ForEach(DiscordData.repeats.indices, id: \.self) { index in
                             DiscordDecisionButton(title: DiscordData.repeats[index]) {
                                 session.chooseRepeat(index)
@@ -330,14 +326,11 @@ struct DiscordDecisionOverlay: View {
                     } else {
                         DiscordDecisionButton(title: CheinCopy(zh: "编辑活动", en: "Edit event")) {
                             session.show(CheinCopy(zh: "打开编辑", en: "Open editor"))
-                            session.sheet = nil
                         }
                         DiscordDecisionButton(title: CheinCopy(zh: "复制活动链接", en: "Copy event link")) {
                             session.show(CheinCopy(zh: "已复制", en: "Copied"))
-                            session.sheet = nil
                         }
                         DiscordDecisionButton(title: CheinCopy(zh: "取消本次活动", en: "Cancel this event"), role: .destructive) {
-                            session.sheet = nil
                             session.dialog = DiscordDialog(
                                 title: CheinCopy(zh: "取消本次活动？", en: "Cancel this event?"),
                                 message: CheinCopy(zh: "已感兴趣的成员会收到通知。", en: "Members who marked interest will be notified."),
@@ -347,9 +340,7 @@ struct DiscordDecisionOverlay: View {
                             )
                         }
                     }
-                    DiscordDecisionButton(title: CheinCopy(zh: "取消", en: "Cancel"), role: .cancel) {
-                        session.sheet = nil
-                    }
+                    DiscordDecisionButton(title: CheinCopy(zh: "取消", en: "Cancel"), role: .cancel) {}
                 }
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity)
@@ -357,7 +348,6 @@ struct DiscordDecisionOverlay: View {
                 .padding(.horizontal, CheinRadius.s)
                 .padding(.bottom, CheinSpace.side)
             }
-            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 }
@@ -370,12 +360,19 @@ private struct DiscordDecisionButton: View {
     enum Role { case regular, destructive, cancel }
 
     @Environment(\.cheinLang) private var lang
+    @Environment(\.discordSheetDrag) private var drag
+    @EnvironmentObject private var session: DiscordSession
     @State private var taps = 0
 
     var body: some View {
         Button {
             taps += 1
             action()
+            if let drag {
+                drag.finish()
+            } else {
+                session.sheet = nil
+            }
         } label: {
             Text(title.text(lang))
                 .font(.chein(.body, weight: .semibold))
@@ -571,14 +568,7 @@ struct DiscordInviteCard: View {
     }
 
     private func pinView(_ pin: DiscordInvitePin) -> some View {
-        VStack(spacing: -CheinRadius.xs) {
-            DiscordAvatar(letter: pin.person.letter, tint: pin.person.tint)
-                .overlay(Circle().strokeBorder(CheinColor.textPrimary, lineWidth: 2))
-            DiscordText(copy: pin.eta, style: .caption, weight: .bold, color: CheinColor.textPrimary)
-                .padding(.horizontal, CheinRadius.xs)
-                .padding(.vertical, CheinRadius.xs / 2)
-                .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.xs))
-        }
+        DiscordPopPin(pin: pin)
     }
 
     private func tag(_ title: CheinCopy, symbol: String, color: Color) -> some View {
@@ -602,11 +592,32 @@ private struct DiscordInvitePin: Identifiable {
     let y: CGFloat
 }
 
+private struct DiscordPopPin: View {
+    let pin: DiscordInvitePin
+    @State private var shown = false
+
+    var body: some View {
+        VStack(spacing: -CheinRadius.xs) {
+            DiscordAvatar(letter: pin.person.letter, tint: pin.person.tint)
+                .overlay(Circle().strokeBorder(CheinColor.textPrimary, lineWidth: 2))
+            DiscordText(copy: pin.eta, style: .caption, weight: .bold, color: CheinColor.textPrimary)
+                .padding(.horizontal, CheinRadius.xs)
+                .padding(.vertical, CheinRadius.xs / 2)
+                .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.xs))
+        }
+        .scaleEffect(shown ? 1 : 0.4)
+        .opacity(shown ? 1 : 0)
+        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
+    }
+}
+
 struct DiscordEventCard: View {
     let event: DiscordEvent
+    var settleDelay: Double? = nil
 
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
+    @State private var risen = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -701,6 +712,13 @@ struct DiscordEventCard: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
+        .opacity(settleDelay == nil || risen ? 1 : 0)
+        .offset(y: settleDelay == nil || risen ? 0 : CheinSpace.side)
+        .scaleEffect(settleDelay == nil || risen ? 1 : 0.985)
+        .onAppear {
+            guard let settleDelay else { return }
+            withAnimation(CheinMotion.push.delay(settleDelay)) { risen = true }
+        }
     }
 
     private var seriesRow: some View {
@@ -772,8 +790,8 @@ struct DiscordCalendarPage: View {
                     }
                     .padding(.horizontal, CheinSpace.side)
                 } else {
-                    ForEach(listed) { event in
-                        DiscordEventCard(event: event)
+                    ForEach(Array(listed.enumerated()), id: \.element.id) { index, event in
+                        DiscordEventCard(event: event, settleDelay: Double(index) * 0.05)
                     }
                 }
             }
@@ -826,6 +844,7 @@ struct DiscordCalendarPage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.cardGap)
         .animation(CheinMotion.push, value: session.monthOffset)
+        .animation(CheinMotion.push, value: session.selectedDay)
         .cheinHaptic(.selection, trigger: session.selectedDay)
     }
 

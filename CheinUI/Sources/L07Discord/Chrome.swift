@@ -122,9 +122,25 @@ struct DiscordChrome: ViewModifier {
     let heroBack: Bool
 
     @Environment(\.dismiss) private var dismiss
+    @State private var backX: CGFloat = 0
+    @State private var trackingBack = false
+    @State private var pageWidth: CGFloat = 1000
+    @State private var backTick = 0
+    @State private var backFinished = false
 
     func body(content: Content) -> some View {
         content
+            .offset(x: showsBack ? backX : 0)
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: DiscordWidthKey.self, value: proxy.size.width)
+                }
+            }
+            .onPreferenceChange(DiscordWidthKey.self) { width in
+                if width > 1 { pageWidth = width }
+            }
+            .simultaneousGesture(backSwipe)
+            .cheinHaptic(backFinished ? .light : .selection, trigger: backTick)
             .navigationTitle(title)
             .discordLargeTitle(large)
             .discordHideSystemBack()
@@ -138,6 +154,7 @@ struct DiscordChrome: ViewModifier {
                     ToolbarItem(placement: DiscordBar.leading) {
                         CheinBackButton { dismiss() }
                             .background(.ultraThinMaterial, in: Circle())
+                            .modifier(DiscordGlassPlate(enabled: true))
                     }
                 }
             }
@@ -145,6 +162,46 @@ struct DiscordChrome: ViewModifier {
                 (settings ? CheinColor.settingsGround : CheinColor.ground).ignoresSafeArea()
             }
     }
+
+    private var backSwipe: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+            .onChanged { value in
+                guard showsBack else { return }
+                if !trackingBack {
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    guard value.startLocation.x < CheinSpace.titleToContent, dx > CheinRadius.xs, abs(dx) > abs(dy) else { return }
+                    trackingBack = true
+                }
+                let dx = value.translation.width
+                backX = dx < 0 ? dx / 3 : max(0, dx)
+            }
+            .onEnded { value in
+                guard trackingBack else { return }
+                trackingBack = false
+                let projected = value.predictedEndTranslation.width
+                if projected > pageWidth * 0.5 {
+                    backFinished = true
+                    backTick += 1
+                    withAnimation(CheinMotion.swipeBackFinish) { backX = pageWidth }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 320_000_000)
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) { dismiss() }
+                    }
+                } else {
+                    backFinished = false
+                    backTick += 1
+                    withAnimation(CheinMotion.swipeBackCancel) { backX = 0 }
+                }
+            }
+    }
+}
+
+private struct DiscordWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 extension View {
@@ -185,6 +242,182 @@ struct DiscordPress: ButtonStyle {
     }
 }
 
+struct DiscordGlassPlate: ViewModifier {
+    var enabled: Bool
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(!enabled || shown ? 1 : 0.9)
+            .opacity(!enabled || shown ? 1 : 0)
+            .onAppear {
+                guard enabled else { return }
+                withAnimation(CheinMotion.glass) { shown = true }
+            }
+    }
+}
+
+final class DiscordSheetDrag: ObservableObject {
+    @Published var offset: CGFloat = 720
+    @Published var dismissTick = 0
+    var height: CGFloat = 0
+    var settle: Animation = CheinMotion.sheet
+    var onDismiss: () -> Void = {}
+    private var closing = false
+
+    func follow(_ raw: CGFloat) {
+        if raw < 0 {
+            offset = -CGFloat(pow(Double(-raw), 0.7))
+        } else {
+            offset = raw
+        }
+    }
+
+    func release(predicted: CGFloat) {
+        if predicted > max(height, 1) * 0.5 {
+            dismissTick += 1
+            finish()
+        } else {
+            withAnimation(settle) { offset = 0 }
+        }
+    }
+
+    func finish() {
+        guard !closing else { return }
+        closing = true
+        withAnimation(settle) { offset = height + CheinSpace.side }
+        let action = onDismiss
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 330_000_000)
+            action()
+        }
+    }
+
+    func reopen(present: Animation) {
+        closing = false
+        offset = height > 1 ? height : 720
+        withAnimation(present) { offset = 0 }
+    }
+}
+
+private struct DiscordSheetDragKey: EnvironmentKey {
+    static let defaultValue: DiscordSheetDrag? = nil
+}
+
+extension EnvironmentValues {
+    var discordSheetDrag: DiscordSheetDrag? {
+        get { self[DiscordSheetDragKey.self] }
+        set { self[DiscordSheetDragKey.self] = newValue }
+    }
+}
+
+func discordSheetDragGesture(_ drag: DiscordSheetDrag?) -> some Gesture {
+    DragGesture(minimumDistance: 6)
+        .onChanged { value in drag?.follow(value.translation.height) }
+        .onEnded { value in drag?.release(predicted: value.predictedEndTranslation.height) }
+}
+
+struct DiscordGrabber: View {
+    @Environment(\.discordSheetDrag) private var drag
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Capsule()
+            .fill(CheinColor.textTertiary)
+            .frame(width: CheinSpace.titleToContent + CheinSpace.side, height: CheinRadius.xs)
+            .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+            .gesture(discordSheetDragGesture(drag))
+            .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Resize").text(lang)))
+            .accessibilityAddTraits(.isButton)
+    }
+}
+
+struct DiscordDragHeader<Content: View>: View {
+    @Environment(\.discordSheetDrag) private var drag
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content()
+            .contentShape(Rectangle())
+            .gesture(discordSheetDragGesture(drag))
+    }
+}
+
+private struct DiscordSheetHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+struct DiscordFingerSheet<Content: View>: View {
+    var present: Animation
+    var settle: Animation
+    var behind: DiscordSheet? = nil
+    var identity: String = ""
+    var onDismiss: () -> Void
+    @ViewBuilder var content: () -> Content
+
+    @StateObject private var drag = DiscordSheetDrag()
+    @State private var recessed = false
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        let travel = max(drag.height, 1)
+        let progress = max(0, 1 - max(0, drag.offset) / travel)
+        ZStack(alignment: .bottom) {
+            CheinColor.settingsGround
+                .opacity(0.72 * progress)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { drag.finish() }
+                .accessibilityLabel(Text(CheinCopy(zh: "取消", en: "Cancel").text(lang)))
+                .accessibilityAddTraits(.isButton)
+            if let behind {
+                DiscordSheetHost(kind: behind)
+                    .scaleEffect(recessed ? 0.92 : 1)
+                    .offset(y: recessed ? CheinRadius.xs : 0)
+                    .allowsHitTesting(false)
+            }
+            content()
+                .fixedSize(horizontal: false, vertical: true)
+                .overlay {
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: DiscordSheetHeightKey.self, value: proxy.size.height)
+                    }
+                }
+                .offset(y: drag.offset)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .environment(\.discordSheetDrag, drag)
+        .cheinHaptic(.light, trigger: drag.dismissTick)
+        .onPreferenceChange(DiscordSheetHeightKey.self) { height in
+            if height > 1 { drag.height = height }
+        }
+        .onAppear {
+            drag.settle = settle
+            drag.onDismiss = onDismiss
+            drag.offset = drag.height > 1 ? drag.height : 720
+            withAnimation(present) { drag.offset = 0 }
+            if behind != nil {
+                withAnimation(CheinMotion.sheet) { recessed = true }
+            }
+        }
+        .onChange(of: identity) { newValue in
+            guard !newValue.isEmpty else { return }
+            drag.settle = settle
+            drag.onDismiss = onDismiss
+            drag.reopen(present: present)
+        }
+        .onChange(of: behind?.id) { _ in
+            recessed = behind == nil
+            if behind != nil {
+                withAnimation(CheinMotion.sheet) { recessed = true }
+            }
+        }
+    }
+}
+
 struct DiscordIconButton: View {
     let systemName: String
     let label: CheinCopy
@@ -207,6 +440,7 @@ struct DiscordIconButton: View {
                 .background { plateMark }
         }
         .buttonStyle(DiscordPress())
+        .modifier(DiscordGlassPlate(enabled: plate == .glass))
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(label.text(lang))
         .cheinHaptic(haptic, trigger: taps)
@@ -843,52 +1077,54 @@ struct DiscordUndoBar: View {
 
 struct DiscordDialogCard: View {
     @EnvironmentObject private var session: DiscordSession
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        if let dialog = session.dialog {
-            ZStack {
-            Button {
-                session.dialog = nil
-            } label: {
-                CheinColor.settingsGround.opacity(0.72).ignoresSafeArea()
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(CheinCopy(zh: "取消", en: "Cancel").text(lang)))
-
-            VStack(alignment: .center, spacing: CheinSpace.side) {
-                DiscordText(copy: dialog.title, style: .title3, weight: .bold, alignment: .center)
-                    .frame(maxWidth: .infinity)
-                if let message = dialog.message {
-                    DiscordText(copy: message, style: .body, color: CheinColor.textSecondary, alignment: .center)
-                        .frame(maxWidth: .infinity)
-                }
-                if dialog.destructive {
-                    DiscordWideButton(
-                        title: dialog.confirm,
-                        ink: CheinColor.destructive,
-                        haptic: .warning
-                    ) { session.confirmDialog() }
-                } else {
-                    DiscordWideButton(title: dialog.confirm) { session.confirmDialog() }
-                }
-                DiscordWideButton(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary) {
+        ZStack {
+            if session.dialog != nil {
+                Button {
                     session.dialog = nil
+                } label: {
+                    CheinColor.settingsGround.opacity(0.72).ignoresSafeArea()
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(CheinCopy(zh: "取消", en: "Cancel").text(lang)))
+                .transition(.opacity)
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
+            if let dialog = session.dialog {
+                VStack(alignment: .center, spacing: CheinSpace.side) {
+                    DiscordText(copy: dialog.title, style: .title3, weight: .bold, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                    if let message = dialog.message {
+                        DiscordText(copy: message, style: .body, color: CheinColor.textSecondary, alignment: .center)
+                            .frame(maxWidth: .infinity)
+                    }
+                    if dialog.destructive {
+                        DiscordWideButton(
+                            title: dialog.confirm,
+                            ink: CheinColor.destructive,
+                            haptic: .warning
+                        ) { session.confirmDialog() }
+                    } else {
+                        DiscordWideButton(title: dialog.confirm) { session.confirmDialog() }
+                    }
+                    DiscordWideButton(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary) {
+                        session.dialog = nil
+                    }
+                }
+                .padding(CheinSpace.side)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+                .padding(CheinSpace.side)
+                .transition(.scale(scale: 1.08).combined(with: .opacity))
             }
-            .transition(.opacity)
         }
     }
-
-    @Environment(\.cheinLang) private var lang
 }
 
 struct DiscordShareSheet: View {
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.discordSheetDrag) private var drag
 
     private let items: [(String, CheinCopy, CheinCopy)] = [
         ("bubble.left", CheinCopy(zh: "微信好友", en: "WeChat friends"), CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend")),
@@ -907,7 +1143,7 @@ struct DiscordShareSheet: View {
                         VStack(spacing: CheinRadius.s) {
                             DiscordIconButton(systemName: item.0, label: item.1) {
                                 session.show(item.2)
-                                dismiss()
+                                closeShare()
                             }
                             .background(CheinColor.secondaryFill, in: Circle())
                             DiscordText(copy: item.1, style: .caption, color: CheinColor.textSecondary, alignment: .center)
@@ -919,6 +1155,14 @@ struct DiscordShareSheet: View {
             }
         }
     }
+
+    private func closeShare() {
+        if let drag {
+            drag.finish()
+        } else {
+            dismiss()
+        }
+    }
 }
 
 struct DiscordSheetFrame<Content: View>: View {
@@ -928,22 +1172,65 @@ struct DiscordSheetFrame<Content: View>: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.discordSheetDrag) private var drag
 
     var body: some View {
-        NavigationStack {
-            ScrollView { content() }
-                .navigationTitle(title.text(lang))
-                .discordLargeTitle(false)
-                .toolbar {
-                    ToolbarItem(placement: DiscordBar.leading) {
-                        CheinGlassClose { dismiss() }
+        if drag != nil {
+            fingerCard
+        } else {
+            NavigationStack {
+                ScrollView { content() }
+                    .navigationTitle(title.text(lang))
+                    .discordLargeTitle(false)
+                    .toolbar {
+                        ToolbarItem(placement: DiscordBar.leading) {
+                            CheinGlassClose { closeSheet() }
+                        }
                     }
-                }
-                .background(CheinColor.ground.ignoresSafeArea())
+                    .background(CheinColor.ground.ignoresSafeArea())
+            }
+            .discordSheetDetents(full: full)
+            .overlay(alignment: .bottom) { DiscordToastBar() }
+            .preferredColorScheme(.dark)
         }
-        .discordSheetDetents(full: full)
-        .overlay(alignment: .bottom) { DiscordToastBar() }
+    }
+
+    private var fingerCard: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: CheinRadius.s) {
+                DiscordGrabber()
+                DiscordDragHeader {
+                    DiscordText(copy: title, style: .title3, weight: .bold, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                }
+                .overlay(alignment: .leading) {
+                    CheinGlassClose { closeSheet() }
+                        .modifier(DiscordGlassPlate(enabled: true))
+                }
+                .padding(.horizontal, CheinSpace.side)
+            }
+            .padding(.top, CheinRadius.s)
+            if full {
+                ScrollView { content() }
+            } else {
+                content()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: full ? .infinity : nil, alignment: .top)
+        .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.sheet))
+        .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+        .padding(.top, full ? CheinSpace.sectionTop + CheinSpace.titleToContent : 0)
+        .padding(.horizontal, full ? 0 : CheinRadius.s)
+        .padding(.bottom, full ? 0 : CheinSpace.side)
         .preferredColorScheme(.dark)
+    }
+
+    private func closeSheet() {
+        if let drag {
+            drag.finish()
+        } else {
+            dismiss()
+        }
     }
 }
 

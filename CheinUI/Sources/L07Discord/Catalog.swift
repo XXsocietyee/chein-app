@@ -40,7 +40,7 @@ public struct L07DiscordRoot: View {
         Binding(
             get: {
                 switch session.sheet {
-                case .share, .invite, .setup:
+                case .invite, .setup:
                     return session.sheet
                 default:
                     return nil
@@ -49,7 +49,7 @@ public struct L07DiscordRoot: View {
             set: { newValue in
                 if newValue == nil {
                     switch session.sheet {
-                    case .share, .invite, .setup:
+                    case .invite, .setup:
                         session.sheet = nil
                     default:
                         break
@@ -59,6 +59,16 @@ public struct L07DiscordRoot: View {
                 }
             }
         )
+    }
+
+    private var shareOpen: Bool { session.sheet == .share }
+
+    private var menuToken: String {
+        switch session.sheet {
+        case .eventMenu: return "eventMenu"
+        case .repeats: return "repeats"
+        default: return ""
+        }
     }
 
     public var body: some View {
@@ -74,6 +84,19 @@ public struct L07DiscordRoot: View {
         .sheet(item: systemSheet) { kind in
             DiscordSheetHost(kind: kind)
         }
+        .overlay {
+            if shareOpen {
+                DiscordFingerSheet(
+                    present: CheinMotion.sheet,
+                    settle: CheinMotion.sheet,
+                    behind: session.sheetBehind,
+                    identity: session.sheet?.id ?? "",
+                    onDismiss: { session.sheet = nil }
+                ) {
+                    DiscordShareSheet()
+                }
+            }
+        }
         .overlay { DiscordDecisionOverlay() }
         .overlay { DiscordDialogCard() }
         .overlay(alignment: .bottom) {
@@ -86,8 +109,10 @@ public struct L07DiscordRoot: View {
         }
         .animation(CheinMotion.sheet, value: session.toastToken)
         .animation(CheinMotion.sheet, value: session.undoToken)
-        .animation(CheinMotion.sheet, value: session.dialog?.id)
-        .animation(CheinMotion.sheet, value: session.sheet?.id)
+        .animation(CheinMotion.pop, value: session.dialog?.id)
+        .animation(CheinMotion.sheet, value: systemSheet.wrappedValue?.id)
+        .animation(CheinMotion.pop, value: menuToken)
+        .animation(CheinMotion.push, value: session.path)
         .task(id: session.toastToken) {
             guard session.toast != nil else { return }
             try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
