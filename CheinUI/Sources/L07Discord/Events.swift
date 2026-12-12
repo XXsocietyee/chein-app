@@ -309,7 +309,13 @@ struct DiscordDecisionOverlay: View {
                 present: CheinMotion.pop,
                 settle: CheinMotion.pop,
                 identity: session.sheet?.rawValue ?? "",
-                onDismiss: { session.sheet = nil }
+                onDismiss: {
+                    session.sheet = nil
+                    if let next = session.queuedDialog {
+                        session.queuedDialog = nil
+                        session.dialog = next
+                    }
+                }
             ) {
                 VStack(spacing: CheinRadius.s) {
                     DiscordGrabber()
@@ -331,7 +337,7 @@ struct DiscordDecisionOverlay: View {
                             session.show(CheinCopy(zh: "已复制", en: "Copied"))
                         }
                         DiscordDecisionButton(title: CheinCopy(zh: "取消本次活动", en: "Cancel this event"), role: .destructive) {
-                            session.dialog = DiscordDialog(
+                            session.queuedDialog = DiscordDialog(
                                 title: CheinCopy(zh: "取消本次活动？", en: "Cancel this event?"),
                                 message: CheinCopy(zh: "已感兴趣的成员会收到通知。", en: "Members who marked interest will be notified."),
                                 confirm: CheinCopy(zh: "取消活动", en: "Cancel event"),

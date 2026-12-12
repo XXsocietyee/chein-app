@@ -63,14 +63,6 @@ public struct L07DiscordRoot: View {
 
     private var shareOpen: Bool { session.sheet == .share }
 
-    private var menuToken: String {
-        switch session.sheet {
-        case .eventMenu: return "eventMenu"
-        case .repeats: return "repeats"
-        default: return ""
-        }
-    }
-
     public var body: some View {
         NavigationStack(path: session.binding(\.path)) {
             DiscordRouter(pageID: pageID, state: state, showsBack: false)
@@ -111,7 +103,6 @@ public struct L07DiscordRoot: View {
         .animation(CheinMotion.sheet, value: session.undoToken)
         .animation(CheinMotion.pop, value: session.dialog?.id)
         .animation(CheinMotion.sheet, value: systemSheet.wrappedValue?.id)
-        .animation(CheinMotion.pop, value: menuToken)
         .animation(CheinMotion.push, value: session.path)
         .task(id: session.toastToken) {
             guard session.toast != nil else { return }

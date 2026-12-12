@@ -671,6 +671,8 @@ final class DiscordSession: ObservableObject {
         didSet { rememberCoveredSheet(oldValue) }
     }
     @Published var dialog: DiscordDialog?
+    /// Shown after the menu that asked for it has finished dismissing.
+    var queuedDialog: DiscordDialog?
     @Published var toast: CheinCopy?
     @Published var toastToken = 0
     @Published var undo: DiscordUndo?

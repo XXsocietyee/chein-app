@@ -1141,11 +1141,10 @@ struct DiscordShareSheet: View {
                     ForEach(items.indices, id: \.self) { index in
                         let item = items[index]
                         VStack(spacing: CheinRadius.s) {
-                            DiscordIconButton(systemName: item.0, label: item.1) {
+                            DiscordIconButton(systemName: item.0, label: item.1, plate: .glass) {
                                 session.show(item.2)
                                 closeShare()
                             }
-                            .background(CheinColor.secondaryFill, in: Circle())
                             DiscordText(copy: item.1, style: .caption, color: CheinColor.textSecondary, alignment: .center)
                                 .frame(width: CheinSpace.rowHeight)
                         }
@@ -1202,10 +1201,6 @@ struct DiscordSheetFrame<Content: View>: View {
                 DiscordDragHeader {
                     DiscordText(copy: title, style: .title3, weight: .bold, alignment: .center)
                         .frame(maxWidth: .infinity)
-                }
-                .overlay(alignment: .leading) {
-                    CheinGlassClose { closeSheet() }
-                        .modifier(DiscordGlassPlate(enabled: true))
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
