@@ -210,7 +210,9 @@ struct TeamCreateView: View {
             }
 
             VStack(spacing: CheinRadius.s) {
-                CheinButton(L10Word.invite.text(lang)) { sheet = .invite }
+                L10IconPrimaryButton(title: L10Word.invite.text(lang), systemImage: "square.and.arrow.up") {
+                    sheet = .invite
+                }
                 CheinButton(CheinCopy(zh: "进入队伍", en: "Join team").text(lang), kind: .secondary) {
                     router.to(CheinLink.to("team-detail"), state: "normal")
                 }
@@ -246,11 +248,23 @@ struct TeamCreateView: View {
     }
 
     private var successDetail: CheinCopy {
+        if size == 4 && !inviteOnly {
+            return CheinCopy(
+                zh: "4 人队伍 · 公开招募。把邀请码发给队友，他们就能加入。",
+                en: "4 -person team · Open recruitment. Send the invite code to teammates so they can join."
+            )
+        }
+        if size == 4 && inviteOnly {
+            return CheinCopy(
+                zh: "4 人队伍 · 仅邀请。把邀请码发给队友，他们就能加入。",
+                en: "4 -person team · Invite only. Send the invite code to teammates so they can join."
+            )
+        }
         let modeZH = inviteOnly ? "仅邀请" : "公开招募"
         let modeEN = inviteOnly ? "Invite only" : "Open recruitment"
         return CheinCopy(
             zh: "\(size) 人队伍 · \(modeZH)。把邀请码发给队友，他们就能加入。",
-            en: "\(size)-person team · \(modeEN). Send the invite code to teammates so they can join."
+            en: "\(size) -person team · \(modeEN). Send the invite code to teammates so they can join."
         )
     }
 

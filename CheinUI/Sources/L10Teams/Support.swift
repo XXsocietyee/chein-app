@@ -859,6 +859,35 @@ struct L10InviteSheet: View {
     }
 }
 
+struct L10IconPrimaryButton: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: CheinRadius.xs) {
+                Image(systemName: systemImage)
+                    .font(.chein(.body, weight: .semibold))
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(CheinColor.primaryText)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(CheinColor.primaryFill, in: Capsule())
+        }
+        .buttonStyle(L10Press())
+        .cheinHaptic(.medium, trigger: taps)
+    }
+}
+
 struct L10CopyChip: View {
     let title: CheinCopy
     let done: CheinCopy
@@ -1232,7 +1261,7 @@ struct L10PosterSheet: View {
                         color: CheinColor.textSecondary
                     )
                     L10Text(
-                        copy: CheinCopy(zh: "探索者 邀请你 · 新人首单立减 10 元", en: "Explorer invites you · ¥10 off a new user's first order"),
+                        copy: CheinCopy(zh: "探索者 邀请你 · 新人首单立减 10 元", en: "Explorer Invited by you · ¥10 off a new user's first order"),
                         style: .caption,
                         color: CheinColor.textTertiary
                     )

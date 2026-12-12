@@ -110,7 +110,7 @@ struct TeamJoinView: View {
             L10FormButton(
                 title: CheinCopy(zh: "下一步", en: "Next"),
                 isComplete: !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                missing: CheinCopy(zh: "还差加入码", en: "Need a join code")
+                missing: CheinCopy(zh: "还差加入码", en: "Need Join code")
             ) {
                 lookup()
             }

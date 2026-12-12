@@ -76,6 +76,8 @@ struct TeamDetailView: View {
                 busy: reloading,
                 onPrimary: reload
             )
+        case "member":
+            live
         default:
             live
         }
@@ -413,10 +415,9 @@ struct TeamDetailView: View {
             L10Card {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     L10Text(
-                        copy: CheinCopy(
-                            zh: "全队已完成 \(doneCount) / 5 个节点",
-                            en: "Whole team finished \(doneCount)/5 stops"
-                        ),
+                        copy: doneCount == 5
+                            ? CheinCopy(zh: "全队已完成 5 / 5 个节点", en: "Whole team finished 5/5 stops")
+                            : CheinCopy(zh: "全队已完成 2 / 5 个节点", en: "Whole team finished 2/5 stops"),
                         style: .subhead,
                         weight: .semibold
                     )
@@ -567,6 +568,47 @@ struct TeamDetailView: View {
         .background(CheinColor.secondaryFill, in: Capsule())
     }
 
+    private func kickTitle(_ member: Member) -> CheinCopy {
+        switch member.name.zh {
+        case "林夏":
+            return CheinCopy(zh: "把「林夏」移出队伍？", en: "把「 Lin Xia 」 Remove from team?")
+        case "":
+            return CheinCopy(zh: "把「这名队员」移出队伍？", en: "把「 This teammate 」 Remove from team?")
+        default:
+            return CheinCopy(
+                zh: "把「\(member.name.zh)」移出队伍？",
+                en: "把「 \(member.name.en) 」 Remove from team?"
+            )
+        }
+    }
+
+    private func rejectTitle(_ person: Applicant) -> CheinCopy {
+        switch person.name.zh {
+        case "阿柚":
+            return CheinCopy(zh: "拒绝「阿柚」的申请？", en: #"Decline " A-You 」 ’s request?"#)
+        case "周一一":
+            return CheinCopy(zh: "拒绝「周一一」的申请？", en: #"Decline " Mon Mon 」 ’s request?"#)
+        case "":
+            return CheinCopy(zh: "拒绝「这位玩家」的申请？", en: #"Decline " This player 」 ’s request?"#)
+        default:
+            return CheinCopy(
+                zh: "拒绝「\(person.name.zh)」的申请？",
+                en: "Decline \" \(person.name.en) 」 ’s request?"
+            )
+        }
+    }
+
+    private func agreedCopy(_ person: Applicant) -> CheinCopy {
+        switch person.name.zh {
+        case "阿柚":
+            return CheinCopy(zh: "已同意 阿柚 入队", en: "Agreed A-You Join team")
+        case "周一一":
+            return CheinCopy(zh: "已同意 周一一 入队", en: "Agreed Mon Mon Join team")
+        default:
+            return CheinCopy(zh: "已同意 \(person.name.zh) 入队", en: "Agreed \(person.name.en) Join team")
+        }
+    }
+
     private func reload() {
         guard !reloading else { return }
         reloading = true
@@ -590,10 +632,7 @@ struct TeamDetailView: View {
             disbandSheet
         case .kick(let member):
             L10DangerSheet(
-                title: CheinCopy(
-                    zh: "把「\(member.name.zh.isEmpty ? "这名队员" : member.name.zh)」移出队伍？",
-                    en: "Remove “\(member.name.zh.isEmpty ? "This teammate" : member.name.en)” from the team?"
-                ),
+                title: kickTitle(member),
                 rows: [
                     ("bell", CheinCopy(zh: "对方会收到站内通知，并失去队伍群聊入口", en: "They'll get an in-app notice and lose access to the team group chat")),
                     ("ticket", CheinCopy(zh: "移出不同步退票，对方的票仍然有效", en: "Removing doesn’t refund their ticket; their ticket remains valid")),
@@ -608,10 +647,7 @@ struct TeamDetailView: View {
             }
         case .reject(let person):
             L10DangerSheet(
-                title: CheinCopy(
-                    zh: "拒绝「\(person.name.zh.isEmpty ? "这位玩家" : person.name.zh)」的申请？",
-                    en: "Decline “\(person.name.zh.isEmpty ? "This player" : person.name.en)”'s request?"
-                ),
+                title: rejectTitle(person),
                 rows: [
                     ("bell", CheinCopy(zh: "对方会在「我的队伍」里看到「未通过」", en: "They'll see “Not approved” in My Teams")),
                     ("exclamationmark.triangle", CheinCopy(zh: "此操作不可撤销；对方不能再申请加入这支队伍", en: "This can't be undone. They can't request to join this team again"))
@@ -787,7 +823,7 @@ struct TeamDetailView: View {
             team.members.append(Member(id: person.id, name: person.name, leader: false))
             busyID = nil
             session.feel(.success)
-            session.say(CheinCopy(zh: "已同意 \(person.name.zh) 入队", en: "Agreed · \(person.name.en) joined the team"), lang)
+            session.say(agreedCopy(person), lang)
         }
     }
 
