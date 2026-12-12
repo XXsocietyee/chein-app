@@ -104,7 +104,7 @@ struct L17Earnings: View {
             }
             .frame(maxWidth: CheinSpace.rowHeight, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L17PressStyle())
     }
 
     private var month: some View {
@@ -119,7 +119,7 @@ struct L17Earnings: View {
                     }
                     .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
                 .accessibilityLabel(Text(L17Copy("查看全部收益明细", "View all earnings details").text(lang)))
             }
             VStack(spacing: 0) {
@@ -129,7 +129,7 @@ struct L17Earnings: View {
                 Button(action: { session.go("club-settlement") }) {
                     row(symbol: "person.2", title: L17Copy("核销 #20481", "Redeem #20481"), tag: L17Copy("俱乐部计酬 · 待结清", "Club pay · Pending settlement"), date: L17Copy("12月3日", "Dec 3"), value: "+18.00")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
             .padding(.horizontal, L17Metric.inset)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -141,7 +141,7 @@ struct L17Earnings: View {
         Button(action: { session.go("income-detail") }) {
             self.row(symbol: icon(row.event), title: row.title, tag: tag(row.event), date: row.date, value: "+\(row.amount)")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L17PressStyle())
     }
 
     private func row(symbol: String, title: CheinCopy, tag: CheinCopy, date: CheinCopy, value: String) -> some View {
@@ -172,7 +172,7 @@ struct L17Earnings: View {
                 Button(action: { session.show(.withdraw) }) {
                     asset(L17Copy("可提现", "Withdrawable"), L17Data.money(L17Data.withdrawable), "dollarsign.circle")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
                 Button(action: {
                     session.ask(L17Dialog(
                         title: L17Copy("待结算", "Awaiting settlement"),
@@ -184,7 +184,7 @@ struct L17Earnings: View {
                 }) {
                     asset(L17Copy("待结算", "Awaiting settlement"), "200.00", "clock")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
             .padding(.horizontal, L17Metric.inset)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -279,7 +279,7 @@ struct L17WithdrawSheet: View {
                         L17Text(L17Copy("全部提现", "Withdraw all"), style: .caption, weight: .semibold)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                 }
                 L17Banner(symbol: "info.circle", text: L17Copy("请在小程序客服会话里确认金额。平台不直接打款。", "Confirm the amount in the mini program's support chat. The platform doesn't send payouts directly."))
                 L17Commit(title: L17Copy("提交提现申请", "Submit withdrawal request"), isComplete: ready, missing: missing) {
@@ -299,7 +299,7 @@ struct L17WithdrawSheet: View {
             session.report(missing)
             return
         }
-        done = value
+        withAnimation(CheinMotion.push) { done = value }
         session.report(L17Copy("提现申请已提交", "Withdrawal request submitted"))
     }
 }
@@ -314,11 +314,11 @@ struct L17ReceiverSheet: View {
             Button(action: { session.report(L17Copy("收款人与实名一致", "Payee matches verified name")) }) {
                 labeled(L17Copy("收款人", "Payee"), L17Copy("探索者", "Explorer"), "person")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
             Button(action: { session.report(L17Copy("目前只支持微信零钱", "Only WeChat balance is supported for now")) }) {
                 labeled(L17Copy("收款方式", "Payout method"), L17Copy("微信零钱", "WeChat balance"), "bag")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
             Button(action: {
                 session.ask(L17Dialog(
                     title: L17Copy("解除个人收款？", "Unlink personal payouts?"),
@@ -333,7 +333,7 @@ struct L17ReceiverSheet: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
         }
         .padding(L17Metric.inset)
     }
@@ -442,11 +442,11 @@ struct L17IncomeDetail: View {
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                 }
                 if filter == 0 && !session.incomeLoadedMore && session.pageState != "empty" {
                     CheinButton(L17Copy("加载更多", "Load more").text(lang), kind: .secondary) {
-                        session.incomeLoadedMore = true
+                        withAnimation(CheinMotion.push) { session.incomeLoadedMore = true }
                     }
                 } else if filter == 0 && session.incomeLoadedMore {
                     L17Text(L17Copy("没有更多了", "No more"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
@@ -508,7 +508,7 @@ struct L17IncomeDetail: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L17PressStyle())
     }
 
     private var profit: some View {
@@ -522,7 +522,7 @@ struct L17IncomeDetail: View {
                 .padding(L17Metric.inset)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
             CheinButton(L17Copy("联系平台客服提现", "Contact platform support to withdraw").text(lang)) {
                 session.ask(L17Dialog(
                     title: L17Copy("联系平台客服提现", "Contact platform support to withdraw"),
@@ -536,11 +536,11 @@ struct L17IncomeDetail: View {
             Button(action: { session.go("club-settlement") }) {
                 labeled(L17Copy("城市线索路线", "City clue routes"), L17Copy("已入账 · 已打款", "Credited · Paid out"), "¥117.00")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
             Button(action: { session.go("club-settlement") }) {
                 labeled(L17Copy("外滩夜行 · 周五场", "Bund Night Walk · Friday session"), L17Copy("待结算 · 待打款", "Awaiting settlement · Awaiting payout"), "—")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
         }
     }
 
@@ -600,7 +600,7 @@ struct L17Analysis: View {
             L17Text(L17Copy("¥\(L17Data.money(values[selected]))", "¥\(L17Data.money(values[selected]))"), style: .title1, weight: .bold)
             HStack(alignment: .bottom, spacing: L17Metric.stack) {
                 ForEach(values.indices, id: \.self) { index in
-                    Button(action: { selected = index }) {
+                    Button(action: { withAnimation(CheinMotion.push) { selected = index } }) {
                         VStack(spacing: L17Metric.tight) {
                             ZStack(alignment: .bottom) {
                                 Color.clear.frame(width: L17Metric.bar, height: L17Metric.hero / 2)
@@ -612,7 +612,7 @@ struct L17Analysis: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                     .accessibilityLabel(Text(L17Copy("\(L17Data.months[index].zh) \(yuan(values[index])) 元", "\(L17Data.months[index].en) \(yuan(values[index])) CNY").text(lang)))
                 }
             }
@@ -659,7 +659,7 @@ struct L17Analysis: View {
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                 }
             }
         }

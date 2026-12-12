@@ -36,7 +36,7 @@ struct L17InfoGuide: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.primaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
         }
         .padding(L17Metric.stack)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -62,7 +62,7 @@ struct L17InfoGuide: View {
                         Button(action: { session.go("template-detail") }) {
                             L17Mark(symbol: game.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L17PressStyle())
                         VStack(alignment: .leading, spacing: L17Metric.tight) {
                             Button(action: { session.go("template-detail") }) {
                                 VStack(alignment: .leading, spacing: L17Metric.tight) {
@@ -71,7 +71,7 @@ struct L17InfoGuide: View {
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L17PressStyle())
                             HStack(alignment: .center, spacing: L17Metric.tight) {
                                 L17Text(
                                     game.uses > 0 ? L17Copy("已玩 \(game.uses) 次", "Played \(game.uses) times") : L17Copy("", ""),
@@ -84,7 +84,7 @@ struct L17InfoGuide: View {
                                         .frame(minWidth: CheinSpace.rowHeight, minHeight: CheinHit.minimum)
                                         .background(CheinColor.primaryFill, in: Capsule())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(L17PressStyle())
                             }
                         }
                     }
@@ -98,7 +98,7 @@ struct L17InfoGuide: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
         }
     }
@@ -130,7 +130,7 @@ struct L17InfoGuide: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(minHeight: CheinSpace.rowHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                 }
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -186,7 +186,7 @@ struct L17InfoDetail: View {
                     L17Text(L17Copy("分享", "Share"), style: .footnote, weight: .semibold)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
             ForEach(Array(doc.blocks.enumerated()), id: \.offset) { index, block in
                 blockView(block, index: index)
@@ -212,7 +212,7 @@ struct L17InfoDetail: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(minHeight: CheinSpace.rowHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                 }
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -234,7 +234,7 @@ struct L17InfoDetail: View {
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
         } else {
             switch block {
             case .heading(let copy):
@@ -255,7 +255,7 @@ struct L17InfoDetail: View {
                     L17Text(copy, style: .body, weight: .semibold, color: CheinColor.accent)
                         .frame(minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
         }
     }

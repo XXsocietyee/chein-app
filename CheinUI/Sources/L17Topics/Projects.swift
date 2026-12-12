@@ -84,7 +84,7 @@ struct L17MyProjects: View {
                         Button(action: { session.go("topic-template-detail") }) {
                             templateHeader(title: item.title, symbol: item.symbol, meta: L17Copy("主题模板", "Theme templates"))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L17PressStyle())
                     }
                     ForEach(templates) { L17TemplateCard(project: $0, session: $session) }
                 }
@@ -289,7 +289,7 @@ struct L17ProjectCard: View {
                 Button(action: open) {
                     L17Mark(symbol: project.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
                 VStack(alignment: .leading, spacing: L17Metric.tight) {
                     HStack(alignment: .center, spacing: L17Metric.tight) {
                         if rankDot {
@@ -317,13 +317,13 @@ struct L17ProjectCard: View {
                         L17Text(project.title, style: .title3, weight: .bold)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                     if let address = project.address {
                         Button(action: { session.go("roam-map") }) {
                             L17Text(address, style: .caption, color: CheinColor.textTertiary)
                                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L17PressStyle())
                         .accessibilityLabel(Text(L17Copy("在地图中打开 \(address.zh)", "Open in Maps \(address.en)").text(lang)))
                     }
                     if project.status == "未通过", let reason = project.reason {
@@ -336,7 +336,7 @@ struct L17ProjectCard: View {
                 L17Text(footer, style: .footnote, color: CheinColor.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
             .overlay(alignment: .top) { Divider() }
         }
         .padding(.horizontal, L17Metric.inset)
@@ -425,7 +425,7 @@ struct L17TemplateCard: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
             ops
         }
         .padding(L17Metric.inset)
@@ -506,7 +506,7 @@ struct L17TemplateCard: View {
                 .frame(minHeight: CheinHit.minimum)
                 .overlay(Capsule().stroke(destructive ? CheinColor.destructive : CheinColor.textTertiary))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L17PressStyle())
         .accessibilityLabel(Text((label ?? title).text(lang)))
     }
 }
@@ -658,7 +658,7 @@ struct L17ProjectDetail: View {
                 .frame(minHeight: CheinHit.minimum)
                 .background(.ultraThinMaterial, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
             .accessibilityLabel(Text(L17Copy("状态：\(statusText.zh)，查看审核记录", "Status: \(statusText.en), review history").text(lang)))
             .padding(L17Metric.inset)
         }
@@ -709,16 +709,16 @@ struct L17ProjectDetail: View {
             Button(action: { session.go("project-edit") }) {
                 chip(hours, symbol: "calendar")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
             Button(action: { session.report(L17Copy("你是这条主题的主办方", "You're the host of this theme")) }) {
                 chip(L17Copy("主办", "Host"), symbol: nil)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
             if !regs.isEmpty {
                 Button(action: { session.go("order-list") }) {
                     chip(L17Copy("已售 \(regs.count) 份", "Sold \(regs.count)"), symbol: nil)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
         }
     }
@@ -768,7 +768,7 @@ struct L17ProjectDetail: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L17PressStyle())
     }
 
     private var metrics: some View {
@@ -807,7 +807,7 @@ struct L17ProjectDetail: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -851,7 +851,7 @@ struct L17ProjectDetail: View {
                             .frame(minHeight: CheinSpace.rowHeight)
                             .padding(.horizontal, L17Metric.inset)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L17PressStyle())
                     }
                 }
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -879,7 +879,7 @@ struct L17ProjectDetail: View {
                 .padding(L17Metric.inset)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
             .padding(.horizontal, L17Metric.inset)
         }
     }
@@ -972,7 +972,7 @@ struct L17ProjectDetail: View {
                                 }
                                 .frame(minHeight: CheinHit.minimum)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L17PressStyle())
                         }
                     }
                     step(L17Copy("开售", "On sale"), done: live, now: false, link: nil, tappable: false) {}
@@ -996,7 +996,7 @@ struct L17ProjectDetail: View {
                         L17Text(link, style: .footnote, weight: .semibold)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                 } else {
                     L17Text(link, style: .footnote, color: CheinColor.textTertiary)
                 }
@@ -1013,11 +1013,13 @@ struct L17ProjectDetail: View {
                         : L17Copy("哪些内容还能改", "What can still be changed"),
                         style: .footnote, color: CheinColor.textSecondary)
                 Spacer(minLength: L17Metric.tight)
-                L17Icon(name: rulesOpen ? "chevron.down" : "chevron.right", style: .caption, color: CheinColor.textTertiary)
+                L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textTertiary)
+                    .rotationEffect(.degrees(rulesOpen ? 90 : 0))
+                    .animation(CheinMotion.press, value: rulesOpen)
             }
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L17PressStyle())
     }
 
     private var primary: some View {
@@ -1238,13 +1240,13 @@ struct L17AppealBody: View {
                     Button(action: { photos = max(0, photos - 1) }) {
                         L17Mark(symbol: "photo").frame(width: L17Metric.cover, height: L17Metric.cover)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                     .accessibilityLabel(Text(L17Copy("移除附件", "Remove attachment").text(lang)))
                 }
                 Button(action: addPhoto) {
                     L17Icon(name: "plus").frame(width: L17Metric.cover, height: L17Metric.cover)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
                 .accessibilityLabel(Text(L17Copy("添加申诉图片", "Add appeal images").text(lang)))
             }
             L17Commit(title: L17Copy("提交申诉", "Submit appeal"), isComplete: ready, missing: missing, action: submit)
@@ -1314,7 +1316,7 @@ struct L17ClubsBody: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L17PressStyle())
     }
 
     private func invite(_ id: String, _ title: CheinCopy, _ sub: CheinCopy) -> some View {
@@ -1331,12 +1333,12 @@ struct L17ClubsBody: View {
                 L17Text(invited.contains(id) ? L17Copy("已发出邀约", "Invite sent") : L17Copy("邀约", "Invite"), style: .footnote, weight: .semibold)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
             Button(action: { session.presented = nil; session.go("club-detail") }) {
                 L17Text(L17Copy("主页", "Profile"), style: .footnote, weight: .semibold)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
         }
     }
 }
@@ -1378,7 +1380,7 @@ struct L17MerchantsBody: View {
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                 }
                 CheinButton(L17Copy("收到的申请（1）", "Received requests (1)").text(lang)) {
                     session.presented = nil
@@ -1419,7 +1421,7 @@ struct L17CustomersBody: View {
                     }
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
             CheinButton(L17Copy("定向广播", "Targeted broadcast").text(lang)) { session.show(.broadcast) }
         }
