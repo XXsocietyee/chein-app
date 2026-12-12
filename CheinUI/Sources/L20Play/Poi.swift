@@ -11,15 +11,19 @@ struct PoiChallengePage: View {
             case "loading":
                 SkeletonBlock()
             case "missing-param":
-                StateBox(system: "exclamationmark.triangle", title: "挑战暂时打不开", detail: "没有找到这个地点", action: "返回地图") {
-                    session.back()
+                VStack(spacing: CheinSpace.cardGap) {
+                    Txt("挑战暂时打不开", weight: .bold, align: .center).frame(maxWidth: .infinity)
+                    Txt("没有找到这个地点", role: .secondary, align: .center).frame(maxWidth: .infinity)
+                    mapBack
                 }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.rowHeight * 3)
             case "error":
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     StateBox(system: "exclamationmark.triangle", title: "挑战暂时打不开", detail: "这个地点的挑战暂未开放", action: "重试") {
                         session.setState("photo")
                     }
-                    PButton("返回地图", kind: .secondary) { session.back() }
+                    mapBack
                 }
                 .padding(.horizontal, CheinSpace.side)
             case "offline":
@@ -27,7 +31,7 @@ struct PoiChallengePage: View {
                     StateBox(system: "wifi.slash", title: "挑战暂时打不开", detail: "网络异常，请重试", action: "重试") {
                         session.setState("photo")
                     }
-                    PButton("返回地图", kind: .secondary) { session.back() }
+                    mapBack
                 }
                 .padding(.horizontal, CheinSpace.side)
             case "done", "repeat":
@@ -64,6 +68,13 @@ struct PoiChallengePage: View {
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .background(CheinColor.surface, in: Capsule())
             }
+        }
+    }
+
+    private var mapBack: some View {
+        Tap(action: { session.back() }, haptic: .light) {
+            Txt("返回地图", role: .secondary, align: .center)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
     }
 

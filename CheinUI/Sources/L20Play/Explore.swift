@@ -373,6 +373,13 @@ struct FEHero: View {
     @State private var floatUp = false
     @State private var scrollY: CGFloat = 0
     @State private var busy = false
+    @State private var landed = false
+    @State private var showSeal = false
+    @State private var sealGlyph = ""
+    @State private var sealTitle = ""
+    @State private var sealTitleEn = ""
+    @State private var sealSub = ""
+    @State private var sealSubEn = ""
 
     private var node: ExploreNode { ExplorePack.node(session.heroID ?? "n1") }
     private var done: Bool { session.doneNodes.contains(node.id) }
@@ -389,6 +396,7 @@ struct FEHero: View {
             let cardH = cardW * 1.18
             let lift = max(0, -scrollY)
             let fade = 1 - min(1, lift / (cardH * 0.8))
+            let collapse = min(1, lift / max(cardH, 1))
             ZStack(alignment: .top) {
                 backdrop.ignoresSafeArea()
                 ScrollView {
@@ -430,11 +438,8 @@ struct FEHero: View {
                             task
                             Txt("到店后出示核销码给商家扫 · 也可以直接完成上面的小任务", style: .footnote, role: .tertiary, align: .center)
                                 .frame(maxWidth: .infinity)
+                            PButton("出示核销码") { session.open("citynode-code") }
                         }
-                        hours
-                        queue
-                        stationPerks
-                        codeRow
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinSpace.sectionTop)
@@ -443,13 +448,19 @@ struct FEHero: View {
                 .onPreferenceChange(HeroScrollKey.self) { scrollY = $0 }
                 card(width: cardW, height: cardH)
                     .padding(.top, CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side)
-                    .offset(y: (-lift * 0.35) + (floatUp ? -6 : 0))
-                    .opacity(fade)
-                    .allowsHitTesting(fade > 0.4)
+                    .scaleEffect(landed ? max(0.75, 1 - collapse * 0.25) : 0.42)
+                    .offset(y: (landed ? 0 : CheinSpace.rowHeight) + (-lift * 0.35) + (floatUp ? -6 : 0))
+                    .opacity(landed ? fade : 0)
+                    .allowsHitTesting(fade > 0.4 && !showSeal)
                 if lift > cardH * 0.6 {
-                    Txt(node.name, weight: .semibold, align: .center)
-                        .padding(.horizontal, CheinHit.minimum + CheinSpace.side)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    HStack(spacing: CheinSpace.cardGap) {
+                        CheinRadius.continuous(CheinRadius.xs)
+                            .fill(wash)
+                            .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                        Txt(node.name, weight: .semibold)
+                    }
+                    .padding(.horizontal, CheinHit.minimum + CheinSpace.side)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
                 HStack {
                     CheinBackButton { session.heroID = nil }
@@ -457,12 +468,20 @@ struct FEHero: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, CheinSpace.side)
+                if showSeal {
+                    SealMark(glyph: sealGlyph, title: sealTitle, titleEn: sealTitleEn, sub: sealSub, subEn: sealSubEn, label: "自由探索")
+                        .cheinHaptic(.heavy, trigger: showSeal)
+                }
             }
         }
         .background(CheinColor.ground.ignoresSafeArea())
         .accessibilityAddTraits(.isModal)
         .onAppear {
-            guard !reduce else { return }
+            if reduce {
+                landed = true
+                return
+            }
+            withAnimation(CheinMotion.pop) { landed = true }
             withAnimation(.easeInOut(duration: 0.9)) { yaw = 360 }
             Task {
                 try? await Task.sleep(nanoseconds: 900_000_000)
@@ -549,7 +568,7 @@ struct FEHero: View {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                     Txt(node.name, weight: .semibold)
                     HStack(spacing: 6) {
-                        Circle().fill(done ? CheinColor.textTertiary : dot).frame(width: 7, height: 7)
+                        Circle().fill(dot).frame(width: 7, height: 7)
                         Txt(open, en: openEn, style: .footnote, role: .secondary)
                     }
                 }
@@ -625,113 +644,6 @@ struct FEHero: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
     }
 
-    private var hours: some View {
-        let days = [("一", "Mon"), ("二", "Tue"), ("三", "Wed"), ("四", "Thu"), ("五", "Fri"), ("六", "Sat"), ("日", "Sun")]
-        let today = (Calendar.current.component(.weekday, from: Date()) + 5) % 7
-        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            HStack(spacing: 6) {
-                Image(systemName: "clock").foregroundStyle(CheinColor.textSecondary)
-                Txt("营业时间 · 今天 10:00–21:00", style: .footnote, weight: .semibold, role: .secondary)
-            }
-            HStack(spacing: CheinRadius.xs / 2) {
-                ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                    let closed = index == 0
-                    VStack(spacing: 2) {
-                        Text(L20Copy.both(day.0, day.1).text(lang))
-                            .font(.chein(.caption, weight: index == today ? .bold : .regular))
-                            .foregroundStyle(index == today ? CheinColor.success : CheinColor.textSecondary)
-                            .strikethrough(closed)
-                        Text(L20Copy.both(closed ? "休" : "10–21", closed ? "Off" : "10–21").text(lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .strikethrough(closed)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .background(index == today ? CheinColor.success.opacity(0.16) : CheinColor.ground, in: CheinRadius.continuous(CheinRadius.xs))
-                    .accessibilityLabel(Text(L20Copy.both(
-                        "周\(day.0)\(closed ? "休息" : " 10:00 到 21:00")\(index == today ? "，今天" : "")",
-                        "\(day.1)\(closed ? " closed" : " 10:00 to 21:00")\(index == today ? ", today" : "")"
-                    ).text(lang)))
-                }
-            }
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-    }
-
-    private var queue: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            HStack(spacing: 6) {
-                Image(systemName: "person.2").foregroundStyle(CheinColor.textSecondary)
-                Txt("现在排队", style: .footnote, weight: .semibold, role: .secondary)
-            }
-            HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-                Txt("6", en: "6", style: .title2, weight: .bold)
-                VStack(alignment: .leading, spacing: 6) {
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(CheinColor.secondaryFill)
-                            Capsule().fill(CheinColor.warning).frame(width: geo.size.width * 0.4)
-                        }
-                    }
-                    .frame(height: CheinRadius.xs)
-                    Txt("约等 12 分钟 · 较忙（不是很挤）", style: .caption, role: .secondary)
-                }
-            }
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(L20Copy.both("排队人数 6，较忙", "6 people waiting, fairly busy").text(lang)))
-    }
-
-    private var stationPerks: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            HStack(spacing: 6) {
-                Image(systemName: "gift").foregroundStyle(CheinColor.textSecondary)
-                Txt("本站权益", style: .footnote, weight: .semibold, role: .secondary)
-            }
-            perk("杯", "手冲一杯", "主题卡包持有人限 1 杯 · 不与店内其他优惠同享")
-            perk("猫", "店猫陪坐", "坐满 20 分钟，店猫芋圆会过来")
-            perk("印", "集章 +1", "体验后卡面盖一枚章")
-            Txt("有效期至 1 月 10 日 · 每家店限用一次", style: .caption, role: .secondary)
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-    }
-
-    private func perk(_ mark: String, _ title: String, _ detail: String) -> some View {
-        HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-            Text(mark)
-                .font(.chein(.footnote, weight: .bold))
-                .foregroundStyle(CheinColor.destructive)
-                .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                .background(CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.xs))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Txt(title, weight: .semibold)
-                Txt(detail, style: .caption, role: .secondary)
-            }
-        }
-    }
-
-    private var codeRow: some View {
-        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            PButton("出示核销码") { session.sheet = .feCode }
-            Tap(action: { session.sheet = .poster }, haptic: .light) {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                    .background(CheinColor.secondaryFill, in: Capsule())
-            }
-            .accessibilityLabel(Text(L20Copy.s("生成分享海报").text(lang)))
-        }
-    }
-
     private func finish(_ how: String) {
         guard !busy, !done else { return }
         busy = true
@@ -741,16 +653,29 @@ struct FEHero: View {
         else { outcome = "答案已提交" }
         session.report(outcome)
         let id = node.id
+        let name = node.name
         Task {
             try? await Task.sleep(nanoseconds: 900_000_000)
             guard session.heroID == id else { return }
+            let count = session.doneNodes.count + 1
+            let total = ExplorePack.nodes.count
+            sealGlyph = String(name.prefix(2))
+            sealTitle = "\(name) · 已体验"
+            sealTitleEn = "\(L20Copy.s(name).en) · Tried"
+            sealSub = "\(count)/\(total) 枚印章"
+            sealSubEn = "\(count)/\(total) seals"
+            showSeal = true
             session.doneNodes.insert(id)
-            session.heroID = nil
-            if session.doneNodes.count == ExplorePack.nodes.count {
-                try? await Task.sleep(nanoseconds: 1_200_000_000)
-                guard session.pageID == "fe-play" else { return }
-                session.setState("all-done")
+            if count == total {
+                Task {
+                    try? await Task.sleep(nanoseconds: 1_200_000_000)
+                    guard session.pageID == "fe-play" else { return }
+                    session.setState("all-done")
+                }
             }
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            guard session.heroID == id else { return }
+            session.heroID = nil
         }
     }
 
@@ -760,6 +685,39 @@ struct FEHero: View {
         if action.contains("扫") { return "qrcode" }
         if action.contains("写") || action.contains("编号") { return "pencil" }
         return "checkmark"
+    }
+}
+
+private struct SealMark: View {
+    @Environment(\.cheinLang) private var lang
+    let glyph: String
+    let title: String
+    let titleEn: String
+    let sub: String
+    let subEn: String
+    let label: String
+
+    @ViewBuilder var body: some View {
+        ZStack {
+            CheinColor.ground.opacity(0.62).ignoresSafeArea()
+            VStack(spacing: CheinSpace.cardGap) {
+                VStack(spacing: CheinSpace.cardGap / 4) {
+                    Text(glyph)
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryFill)
+                    Text(L20Copy.s(label).text(lang))
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryFill)
+                }
+                .frame(width: CheinSpace.rowHeight * 2 + CheinSpace.side, height: CheinSpace.rowHeight * 2 + CheinSpace.side)
+                .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.card))
+                .accessibilityHidden(true)
+                Txt(title, en: titleEn, weight: .bold, align: .center)
+                Txt(sub, en: subEn, style: .footnote, role: .secondary, align: .center)
+            }
+            .padding(CheinSpace.side)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

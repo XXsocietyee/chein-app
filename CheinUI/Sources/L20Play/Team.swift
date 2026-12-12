@@ -360,11 +360,52 @@ struct ReleaseSheet: View {
     }
 }
 
+private struct SensorSealKey: EnvironmentKey {
+    static let defaultValue: ((String) -> Void)? = nil
+}
+
+private extension EnvironmentValues {
+    var sensorSeal: ((String) -> Void)? {
+        get { self[SensorSealKey.self] }
+        set { self[SensorSealKey.self] = newValue }
+    }
+}
+
+private func finishKit(_ session: L20Session, seal: ((String) -> Void)?, title: String, id: String) {
+    session.sensorDone.insert(id)
+    if let seal {
+        seal(title)
+    } else {
+        session.setState("done")
+    }
+}
+
 struct PlaySensorPage: View {
     @EnvironmentObject private var session: L20Session
     @State private var cleared = 0
+    @State private var sealTitle: String?
 
     @ViewBuilder var body: some View {
+        ZStack {
+            sensor
+            if let sealTitle {
+                SensorSeal(title: sealTitle)
+                    .cheinHaptic(.heavy, trigger: sealTitle)
+            }
+        }
+        .environment(\.sensorSeal) { title in
+            sealTitle = title
+        }
+        .task(id: sealTitle) {
+            guard let title = sealTitle else { return }
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            guard sealTitle == title, session.pageID == "play-sensor" else { return }
+            session.setState("done")
+            sealTitle = nil
+        }
+    }
+
+    private var sensor: some View {
         PlayScreen(navTitle: nav) {
             switch session.state {
             case "list": list
@@ -435,8 +476,37 @@ struct PlaySensorPage: View {
     }
 }
 
+private struct SensorSeal: View {
+    @Environment(\.cheinLang) private var lang
+    let title: String
+
+    @ViewBuilder var body: some View {
+        ZStack {
+            CheinColor.ground.opacity(0.62).ignoresSafeArea()
+            VStack(spacing: CheinSpace.cardGap) {
+                VStack(spacing: CheinSpace.cardGap / 4) {
+                    Text("感")
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryFill)
+                    Text(L20Copy.s("城瘾").text(lang))
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryFill)
+                }
+                .frame(width: CheinSpace.rowHeight * 2 + CheinSpace.side, height: CheinSpace.rowHeight * 2 + CheinSpace.side)
+                .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.card))
+                .accessibilityHidden(true)
+                Txt(title, weight: .bold, align: .center)
+                Txt("体感小游戏 · 完成", en: "Motion game · done", style: .footnote, role: .secondary, align: .center)
+            }
+            .padding(CheinSpace.side)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct CompassTask: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.sensorSeal) private var sensorSeal
     @EnvironmentObject private var session: L20Session
     @State private var heading = 130
 
@@ -474,9 +544,7 @@ struct CompassTask: View {
             guard off <= 10 else { return }
             try? await Task.sleep(nanoseconds: 500_000_000)
             if Task.isCancelled { return }
-            session.sensorDone.insert("compass")
-            session.report("找到钟楼的方向")
-            session.setState("done")
+            finishKit(session, seal: sensorSeal, title: "找到钟楼的方向", id: "compass")
         }
     }
 
@@ -504,6 +572,7 @@ struct CompassTask: View {
 
 struct ShakeTask: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.sensorSeal) private var sensorSeal
     @EnvironmentObject private var session: L20Session
     @State private var power = 0
     @State private var shaking = false
@@ -514,22 +583,29 @@ struct ShakeTask: View {
             Circle()
                 .fill(RadialGradient(colors: [CheinColor.primaryFill, CheinColor.sealInk], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: CheinSpace.rowHeight))
                 .frame(width: CheinSpace.rowHeight + CheinSpace.sectionTop, height: CheinSpace.rowHeight + CheinSpace.sectionTop)
-                .offset(x: shaking ? 14 : 0)
-                .rotationEffect(.degrees(shaking ? 8 : 0))
+                .offset(x: shaking ? 14 : -8)
+                .rotationEffect(.degrees(shaking ? 8 : -6))
                 .frame(maxWidth: .infinity, minHeight: PlayMeasure.tile)
-                .animation(CheinMotion.press, value: shaking)
-            ProgressView(value: Double(power), total: 100)
-                .tint(CheinColor.success)
-                .frame(minHeight: CheinHit.minimum)
-                .accessibilityLabel(Text(L20Copy.s("摇晃进度").text(lang)))
-                .accessibilityValue(Text("\(power)"))
+                .animation(.easeInOut(duration: 0.12).repeatCount(3, autoreverses: true), value: shaking)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(CheinColor.secondaryFill)
+                    Capsule()
+                        .fill(LinearGradient(colors: [CheinColor.success, CheinColor.warning, CheinColor.sealInk], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: geo.size.width * CGFloat(power) / 100)
+                }
+            }
+            .frame(height: 10)
+            .frame(maxWidth: CheinSpace.rowHeight * 3 + CheinSpace.side)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(L20Copy.s("摇晃进度").text(lang)))
+            .accessibilityValue(Text("\(power)"))
             PButton("摇（连点）", haptic: .light) {
                 power = min(100, power + 14)
                 shaking.toggle()
                 if power >= 100 {
-                    session.sensorDone.insert("shake")
-                    session.report("信摇出来了")
-                    session.setState("done")
+                    finishKit(session, seal: sensorSeal, title: "信摇出来了", id: "shake")
                 }
             }
         }
@@ -539,6 +615,7 @@ struct ShakeTask: View {
 
 struct QuietTask: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.sensorSeal) private var sensorSeal
     @EnvironmentObject private var session: L20Session
     @State private var left = 10
     @State private var holding = false
@@ -553,7 +630,7 @@ struct QuietTask: View {
                     ForEach(0..<16, id: \.self) { index in
                         Capsule()
                             .fill(CheinColor.accent)
-                            .frame(width: 6, height: wave(tick, index))
+                            .frame(width: 10, height: wave(tick, index))
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2 + CheinSpace.side, alignment: .bottom)
@@ -599,9 +676,7 @@ struct QuietTask: View {
                 n -= 1
                 left = n
             }
-            session.sensorDone.insert("quiet")
-            session.report("听见了钟声")
-            session.setState("done")
+            finishKit(session, seal: sensorSeal, title: "听见了钟声", id: "quiet")
         }
     }
 
@@ -618,19 +693,24 @@ struct QuietTask: View {
 }
 
 struct StepsTask: View {
+    @Environment(\.sensorSeal) private var sensorSeal
     @EnvironmentObject private var session: L20Session
     @State private var count = 0
+    @State private var shown: Double = 0
 
     @ViewBuilder var body: some View {
+        let reading = Int(shown.rounded())
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             brief("数步数", "沿河走 120 步")
             VStack(spacing: CheinSpace.cardGap / 2) {
-                Txt("\(count)", en: "\(count)", style: .largeTitle, weight: .bold, align: .center)
+                Txt("\(reading)", en: "\(reading)", style: .largeTitle, weight: .bold, align: .center)
                 Txt("/ 120 步", role: .secondary, align: .center)
             }
             .frame(maxWidth: .infinity, minHeight: PlayMeasure.tile)
             PButton("走几步（模拟）", haptic: .light) {
-                count = min(120, count + 24)
+                let next = min(120, count + 24)
+                count = next
+                withAnimation(.easeOut(duration: 0.5)) { shown = Double(next) }
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -638,15 +718,14 @@ struct StepsTask: View {
             guard count >= 120 else { return }
             try? await Task.sleep(nanoseconds: 600_000_000)
             if Task.isCancelled { return }
-            session.sensorDone.insert("steps")
-            session.report("沿河走完 120 步")
-            session.setState("done")
+            finishKit(session, seal: sensorSeal, title: "沿河走完 120 步", id: "steps")
         }
     }
 }
 
 struct FacedownTask: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.sensorSeal) private var sensorSeal
     @EnvironmentObject private var session: L20Session
     @State private var down = false
     @State private var left = 15
@@ -655,9 +734,15 @@ struct FacedownTask: View {
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             brief("扣下手机", "把手机扣在桌上 15 秒，像在等一封信")
-            Image(systemName: "iphone")
-                .font(.chein(.largeTitle))
-                .foregroundStyle(CheinColor.textPrimary)
+            RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
+                .stroke(CheinColor.textPrimary, lineWidth: 3)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop)
+                .overlay {
+                    Image(systemName: "iphone")
+                        .font(.chein(.largeTitle))
+                        .foregroundStyle(CheinColor.textPrimary)
+                }
                 .frame(maxWidth: .infinity, minHeight: PlayMeasure.tile)
                 .rotation3DEffect(.degrees(down ? 180 : 0), axis: (x: 1, y: 0, z: 0))
                 .animation(CheinMotion.pop, value: down)
@@ -679,9 +764,7 @@ struct FacedownTask: View {
                 left = n
                 if n <= 10 {
                     arrived = true
-                    session.sensorDone.insert("facedown")
-                    session.report("等到一封信")
-                    session.setState("done")
+                    finishKit(session, seal: sensorSeal, title: "等到一封信", id: "facedown")
                     return
                 }
             }
@@ -690,6 +773,7 @@ struct FacedownTask: View {
 }
 
 struct TiltTask: View {
+    @Environment(\.sensorSeal) private var sensorSeal
     @EnvironmentObject private var session: L20Session
     @State private var flipped = false
 
@@ -720,9 +804,7 @@ struct TiltTask: View {
             guard flipped else { return }
             try? await Task.sleep(nanoseconds: 900_000_000)
             if Task.isCancelled { return }
-            session.sensorDone.insert("tilt")
-            session.report("看见卡的背面")
-            session.setState("done")
+            finishKit(session, seal: sensorSeal, title: "看见卡的背面", id: "tilt")
         }
     }
 }

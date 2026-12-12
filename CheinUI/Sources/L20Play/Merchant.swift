@@ -40,14 +40,28 @@ struct PlayMerchantPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     hero
-                    HStack(alignment: .top, spacing: CheinSpace.sectionTop) {
-                        fact("营业", "10:00–21:00", en: "10:00–21:00")
-                        fact("现场", session.shop.crowd, en: L20Copy.s(session.shop.crowd).en)
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        Text(L20Copy.s(tag).text(lang))
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(session.state == "done" ? CheinColor.success : CheinColor.textPrimary)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinSpace.side + CheinRadius.xs)
+                            .background(session.state == "done" ? CheinColor.success.opacity(0.18) : CheinColor.secondaryFill, in: Capsule())
+                        Text(L20Copy.s(session.shop.name).text(lang))
+                            .font(.chein(.title1, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                        if session.state != "done" {
+                            HStack(alignment: .firstTextBaseline, spacing: CheinSpace.cardGap) {
+                                Txt("今日 10:00–21:00", style: .footnote, role: .secondary)
+                                Txt(visitCrowd, en: visitCrowdEn, style: .footnote, role: .secondary)
+                            }
+                        }
                     }
                     .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, -CheinSpace.sectionTop)
                     banner
-                    Txt("现场记录", style: .footnote, weight: .semibold, role: .secondary)
-                        .padding(.horizontal, CheinSpace.side)
                     ForEach(Array(steps.enumerated()), id: \.offset) { index, item in
                         stepRow(index: index, title: item.0, detail: item.1)
                     }
@@ -65,46 +79,33 @@ struct PlayMerchantPage: View {
     }
 
     private var hero: some View {
-        ZStack(alignment: .bottomLeading) {
+        ZStack(alignment: .bottom) {
             LinearGradient(colors: [CheinColor.surface, CheinColor.accent.opacity(0.45), CheinColor.ground], startPoint: .top, endPoint: .bottom)
-            LinearGradient(colors: [CheinColor.ground.opacity(0.35), .clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                Text(L20Copy.s(tag).text(lang))
-                    .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(session.state == "done" ? CheinColor.success : CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.side + CheinRadius.xs)
-                    .background(session.state == "done" ? CheinColor.success.opacity(0.18) : CheinColor.secondaryFill, in: Capsule())
-                Text(L20Copy.s(session.shop.name).text(lang))
-                    .font(.chein(.title1, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .padding(CheinSpace.side)
+            LinearGradient(colors: [CheinColor.ground.opacity(0.2), .clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
         }
-        .frame(height: PlayMeasure.hero + CheinSpace.side)
+        .frame(height: PlayMeasure.hero)
+        .accessibilityHidden(true)
     }
 
-    private func fact(_ kicker: String, _ value: String, en: String) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
-            Txt(kicker, style: .caption, weight: .semibold, role: .secondary)
-            Txt(value, en: en, weight: .bold)
-        }
+    private var visitCrowd: String {
+        session.shop.id == 1 ? "排队中，建议先去别家" : "现在人少，可前往"
     }
+
+    private var visitCrowdEn: String {
+        session.shop.id == 1 ? L20Copy.s("排队中，建议先去别家").en : "Quiet now, you can head over"
+    }
+
+    private var stay: String { "\(session.shop.minutes) 分钟" }
+    private var stayEn: String { "\(session.shop.minutes) min" }
 
     private var shopFacts: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Txt("现场参考", style: .footnote, weight: .semibold, role: .secondary)
-                .padding(.horizontal, CheinSpace.side)
             HStack(alignment: .top) {
-                stat(session.shop.waiting, "已到店待核销")
-                stat("18", "每小时接待")
-                stat(session.shop.minutes, "预计等待（分）")
+                stat(session.shop.waiting, session.shop.waiting, "等待", "Wait")
+                stat(stay, stayEn, "预计停留", "Expected stay")
+                stat(visitCrowd, visitCrowdEn, "人流", "Crowd", long: true)
             }
             .padding(.horizontal, CheinSpace.side)
-            Txt("本店权益", style: .footnote, weight: .semibold, role: .secondary)
-                .padding(.horizontal, CheinSpace.side)
             VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
                 Txt("到店有礼 · 小鱼干签一张", weight: .bold)
                 Txt("凭核销码领取，每人限一次", role: .secondary)
@@ -210,9 +211,12 @@ struct PlayMerchantPage: View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
             Text(finished ? "✓" : "\(index + 1)")
                 .font(.chein(.footnote, weight: .bold))
-                .foregroundStyle(finished ? CheinColor.primaryText : CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                .background(finished ? CheinColor.success : CheinColor.secondaryFill, in: Circle())
+                .background(finished ? Color.clear : CheinColor.secondaryFill, in: Circle())
+                .overlay {
+                    if finished { Circle().stroke(CheinColor.textPrimary.opacity(0.3), lineWidth: 1.5) }
+                }
             VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                 Txt(title, weight: .semibold)
                 Txt(detail, style: .footnote, role: .secondary)
@@ -225,10 +229,6 @@ struct PlayMerchantPage: View {
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .overlay {
-            CheinRadius.continuous(CheinRadius.card)
-                .stroke(finished ? CheinColor.textSecondary.opacity(0.45) : .clear, lineWidth: 1)
-        }
     }
 
     private func act(_ index: Int) {
@@ -237,10 +237,10 @@ struct PlayMerchantPage: View {
         else { session.dialog = .merchantConsent }
     }
 
-    private func stat(_ value: String, _ label: String) -> some View {
+    private func stat(_ value: String, _ valueEn: String, _ label: String, _ labelEn: String, long: Bool = false) -> some View {
         VStack(spacing: CheinSpace.cardGap / 2) {
-            Txt(value, en: value, style: .title3, weight: .bold, align: .center)
-            Txt(label, style: .caption, role: .secondary, align: .center)
+            Txt(label, en: labelEn, style: .caption, role: .secondary, align: .center)
+            Txt(value, en: valueEn, style: long ? .footnote : .title3, weight: .bold, align: .center)
         }
         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
     }
@@ -464,7 +464,7 @@ struct PlayCirclePage: View {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             if Task.isCancelled { return }
             guard session.pageID == "play-circle", session.state == "normal" else { return }
-            session.open("play-session", state: "free", outcome: "已打开自由探索")
+            session.open("play-session", state: "free")
         }
     }
 }
