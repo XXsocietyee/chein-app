@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @MainActor struct MerchantContentEditView: View {
     enum Kind {
@@ -146,7 +147,9 @@ import SwiftUI
             .listRowBackground(CYDS.Tone.card)
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        // vf 12-11: MP merchantapply sits on the merchant page floor (`--cy-bg-page` hex F3F4F4) with cards 12 rpx apart.
+        .background(isRegistrationForm ? CYColor.bgPage : CYDS.Tone.bg)
+        .listSectionSpacing(isRegistrationForm ? ListSectionSpacing.compact : .default)
         .cyTransparentEdgeNav()
         .accessibilityIdentifier("merchant.content.editor")
         .task(id: service.scope) { await loadApplyShop() }
@@ -357,31 +360,48 @@ import SwiftUI
         }
         .accessibilityIdentifier("merchantApply.success")
     }
+    /// MP `.ma-shop-note` + `.ma-shop`: a title-size bold 你的门店 over one white card (10/12 pt inset, 14 pt radius) —
+    /// cover 100 x 72 on the left, then 营业时间 caption, store name title-size bold, address body (opens the map).
     @ViewBuilder private func applyShopSection(_ shop: MerchantApplyShop) -> some View {
-        Section("merchantApply.shop.title") {
-            if let cover = shop.cover {
-                CYAsyncImage(url: cover) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: { EmptyView() }
-                .frame(maxWidth: .infinity, maxHeight: 160)
-                .clipped()
-                .listRowInsets(EdgeInsets())
-                .accessibilityHidden(true)
-            }
-            if !shop.name.isEmpty { Text(verbatim: shop.name).font(.headline) }
-            if !shop.businessTime.isEmpty {
-                Label { Text(verbatim: shop.businessTime) } icon: { Image(systemName: "clock") }
-            }
-            if !shop.address.isEmpty {
-                // MP 第九轮 m1-9: the store address opens the map.
-                if let mapURL = shop.mapURL {
-                    Link(destination: mapURL) {
-                        Label { Text(verbatim: shop.address) } icon: { Image(systemName: "mappin.and.ellipse") }
-                    }
-                } else {
-                    Label { Text(verbatim: shop.address) } icon: { Image(systemName: "mappin.and.ellipse") }
+        Section {
+            HStack(alignment: .center, spacing: MAMP.rpx(24)) {
+                if let cover = shop.cover {
+                    CYAsyncImage(url: cover) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: { CYColor.bgSurfaceSubtle }
+                    .frame(width: MAMP.rpx(200), height: MAMP.rpx(144))
+                    .clipShape(RoundedRectangle(cornerRadius: MAMP.fieldRadius, style: .continuous))
+                    .accessibilityHidden(true)
                 }
+                VStack(alignment: .leading, spacing: MAMP.rpx(8)) {
+                    if !shop.businessTime.isEmpty {
+                        Text(verbatim: shop.businessTime).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    }
+                    if !shop.name.isEmpty {
+                        Text(verbatim: shop.name).cyText(.sectionTitle, weight: .bold).foregroundStyle(CYColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !shop.address.isEmpty {
+                        // MP 第九轮 m1-9: the store address opens the map.
+                        if let mapURL = shop.mapURL {
+                            Link(destination: mapURL) {
+                                Text(verbatim: shop.address).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        } else {
+                            Text(verbatim: shop.address).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(.horizontal, MAMP.rpx(24)).padding(.vertical, MAMP.rpx(20))
+            .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: MAMP.cardRadius, style: .continuous))
+            .modifier(MAMPRow())
+        } header: {
+            MAMPGroupHead(title: "merchantApply.shop.title")
         }
         .accessibilityIdentifier("merchantApply.shop")
     }
@@ -421,27 +441,55 @@ import SwiftUI
     private var applyRuleBinding: Binding<String> {
         Binding(get: { text["activityDesc"] ?? "" }, set: { binding("activityDesc").wrappedValue = String($0.prefix(500)) })
     }
-    /// MP index.wxml:110-129: empty state is 上传现场照片 + 5:3 hint; with photos, 添加照片 opens the same picker.
+    /// MP index.wxml:110-129: empty state is the grey 上传现场照片 box (plus glyph, 5:3 hint); with photos, a grid of
+    /// 100 pt tiles (radius-sm) and a 添加照片 tile, both opening the same picker.
     @ViewBuilder private var applyPhotoRow: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text("merchantApply.pic.title")
+        let photos = applyPicBinding.wrappedValue
+        VStack(alignment: .leading, spacing: MAMP.rpx(12)) {
+            MAMPFieldLabel(title: "merchantApply.pic.title", required: true)
             Button { showApplyPicker = true } label: {
-                if applyPicBinding.wrappedValue.isEmpty {
-                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                        Text("pp7.merchantApply.pic.upload")
-                        Text("merchantApplyXcx.photosHint").foregroundStyle(.secondary)
+                if photos.isEmpty {
+                    VStack(spacing: MAMP.rpx(12)) {
+                        HStack(spacing: MAMP.rpx(8)) {
+                            Image(systemName: "plus").accessibilityHidden(true)
+                            Text("pp7.merchantApply.pic.upload")
+                        }
+                        .cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                        Text("merchantApplyXcx.photosHint").cyText(.caption).foregroundStyle(CYColor.textPlaceholder)
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, MAMP.rpx(52)).padding(.horizontal, MAMP.rpx(28))
+                    .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: MAMP.fieldRadius, style: .continuous))
+                    .contentShape(Rectangle())
                 } else {
-                    HStack {
-                        Text("pp7.merchantApply.pic.add")
-                        Spacer()
-                        Text(verbatim: "\(applyPicBinding.wrappedValue.count)/\(MerchantApplyXcx.maximumPhotos)")
-                            .foregroundStyle(.secondary)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: MAMP.rpx(200), maximum: MAMP.rpx(200)), spacing: MAMP.rpx(16), alignment: .leading)],
+                              alignment: .leading, spacing: MAMP.rpx(16)) {
+                        ForEach(Array(photos.enumerated()), id: \.offset) { _, raw in
+                            Group {
+                                if let url = URL(string: raw) {
+                                    CYAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { CYColor.bgSurfaceSubtle }
+                                } else {
+                                    CYColor.bgSurfaceSubtle
+                                }
+                            }
+                            .frame(width: MAMP.rpx(200), height: MAMP.rpx(200))
+                            .clipShape(RoundedRectangle(cornerRadius: MAMP.tileRadius, style: .continuous))
+                            .accessibilityHidden(true)
+                        }
+                        VStack(spacing: MAMP.rpx(6)) {
+                            Image(systemName: "plus").cyText(.sectionTitle).accessibilityHidden(true)
+                            Text("pp7.merchantApply.pic.add").cyText(.caption)
+                        }
+                        .foregroundStyle(CYColor.textSecondary)
+                        .frame(width: MAMP.rpx(200), height: MAMP.rpx(200))
+                        .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: MAMP.tileRadius, style: .continuous))
                     }
+                    .contentShape(Rectangle())
                 }
             }
+            .buttonStyle(.cyPressable)
             .accessibilityIdentifier("merchantApply.pic.open")
-            .accessibilityValue(Text("a11y.value.ofTotal \(applyPicBinding.wrappedValue.count) \(MerchantApplyXcx.maximumPhotos)"))
+            .accessibilityValue(Text("a11y.value.ofTotal \(photos.count) \(MerchantApplyXcx.maximumPhotos)"))
         }
     }
     private func addressContext(_ source: MerchantContentSnapshot) -> AddressConfirmation {
@@ -459,33 +507,69 @@ import SwiftUI
             Section { field("message"); Text("merchant.content.applyTwoSteps").font(.footnote) }
         case .registrationCreate, .registrationEdit:
             // R7-PC-B3-3: MP merchantapply target summary (route · chapter · stop) from the link.
+            // MP `.ma-target`: white card, 10/12 pt inset, 14 pt radius — 承接标的 caption, stop name 16 bold, route caption.
             if let target = applyTarget, !target.isEmpty {
-                Section("merchantApply.target.title") {
-                    ForEach(Array(target.enumerated()), id: \.offset) { _, line in Text(line) }
+                Section {
+                    VStack(alignment: .leading, spacing: MAMP.rpx(4)) {
+                        Text("merchantApply.target.title").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                        ForEach(Array(target.enumerated()), id: \.offset) { index, line in
+                            if index == 0 {
+                                Text(verbatim: line).cyText(.cardTitle, weight: .bold).foregroundStyle(CYColor.textPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.top, MAMP.rpx(4))
+                            } else {
+                                Text(verbatim: line).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, MAMP.rpx(24)).padding(.vertical, MAMP.rpx(20))
+                    .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: MAMP.cardRadius, style: .continuous))
+                    .modifier(MAMPRow())
                 }
                 .accessibilityIdentifier("merchantApply.target")
             }
             if let shop = applyShop, !shop.isEmpty { applyShopSection(shop) }
             // pp7: MP merchantapply draws 承接地点 / 承接说明 / 承接图片 as three cards in that order (index.wxml:80-131).
+            // vf 12-11: each is a top label (label size, body ink, red *) over a 48 pt radius-md box — grey while empty,
+            // white once filled, danger-soft with a danger edge on a field error.
             Section {
                 // MP form has no 场地名称 field. addressName still rides the POI payload; it is not a row.
-                Button { showApplyPicker = true } label: {
-                    LabeledContent("merchantApply.location.field", value: applyLocationBinding.wrappedValue?.address ?? appLocalized("merchantApply.location.placeholder", locale: locale))
+                let address = applyLocationBinding.wrappedValue?.address
+                VStack(alignment: .leading, spacing: MAMP.rpx(12)) {
+                    MAMPFieldLabel(title: "merchantApply.location.field", required: true)
+                    Button { showApplyPicker = true } label: {
+                        Group {
+                            if let address { Text(verbatim: address).foregroundStyle(CYColor.textPrimary) }
+                            else { Text("merchantApply.location.placeholder").foregroundStyle(CYColor.textPlaceholder) }
+                        }
+                        .cyText(.bodyCompact)
+                        .modifier(MAMPFieldBox(filled: address != nil, error: applyShowsErrors && applyMissingSlots.contains(.address)))
+                    }
+                    .buttonStyle(.cyPressable)
+                    .accessibilityIdentifier("merchantApply.location.open")
+                    applyFieldError(.address)
                 }
-                .accessibilityIdentifier("merchantApply.location.open")
-                applyFieldError(.address)
+                .modifier(MAMPRow())
             }
             Section {
                 // MP index.wxml:99-108: 承接说明 sits on the form, maxlength 500 with a 0/500 counter.
-                CYField(label: appLocalized("merchantApply.rule.title", locale: locale),
-                        placeholder: appLocalized("merchantApply.rule.placeholder", locale: locale),
-                        text: applyRuleBinding, isRequired: true, maxLength: 500, multiline: true)
-                    .accessibilityIdentifier("merchant.content.field.activityDesc")
-                applyFieldError(.description)
+                VStack(alignment: .leading, spacing: MAMP.rpx(8)) {
+                    CYField(label: appLocalized("merchantApply.rule.title", locale: locale),
+                            placeholder: appLocalized("merchantApply.rule.placeholder", locale: locale),
+                            text: applyRuleBinding, isRequired: true, maxLength: 500, multiline: true)
+                        .accessibilityIdentifier("merchant.content.field.activityDesc")
+                    applyFieldError(.description)
+                }
+                .modifier(MAMPRow())
             }
             Section {
-                applyPhotoRow
-                applyFieldError(.photos)
+                VStack(alignment: .leading, spacing: MAMP.rpx(8)) {
+                    applyPhotoRow
+                    applyFieldError(.photos)
+                }
+                .modifier(MAMPRow())
             }
             if case .registrationCreate = kind { applyDateSection }
             if case .registrationEdit = kind, let block = MerchantApplyXcx.editBlock(status: s.value["status"].integer, auditStatus: s.value["auditStatus"].integer,
@@ -505,7 +589,7 @@ import SwiftUI
                     availabilityReplacement = replacement; dirty = true; model.cancel(); return true
                 }
                 // pp7: MP keeps 限定人数 last in the 可配合的时间 group (index.wxml:160-165), after dates and hours.
-                Section { applyGuestLimitField }
+                Section { applyGuestLimitField.modifier(MAMPRow()) }
             }
         case .chapterNode:
             Section { templates(s); ForEach(["name", "description", "address", "longitude", "latitude", "imgUrl", "businessTime"], id: \.self) { field($0) }; Text("merchant.content.nodeReviewWarning").font(.footnote).foregroundStyle(.secondary) }
@@ -708,26 +792,43 @@ import SwiftUI
     /// The success sentence 主理人确认后生效 stays on the success screen, not under this group.
     @ViewBuilder private var applyDateSection: some View {
         Section {
-            Button { showsApplyDates = true } label: {
-                LabeledContent("pp7.merchantApply.dates.title", value: applyDaysText ?? appLocalized("merchantApplyXcx.pickDates", locale: locale))
-            }
-            .accessibilityIdentifier("merchantApply.pickDates")
-            applyFieldError(.dates)
-            Button { showsApplyHours = true } label: {
-                LabeledContent {
-                    Text(verbatim: (text["cooperateDate"] ?? "").isEmpty
-                         ? appLocalized("pp7.merchantApply.hours.placeholder", locale: locale) : (text["cooperateDate"] ?? ""))
-                } label: {
-                    HStack(spacing: CYSpacing.xs) {
-                        Text("pp7.merchantApply.hours.title")
-                        Text("liquid.field.optional").foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: MAMP.rpx(24)) {
+                VStack(alignment: .leading, spacing: MAMP.rpx(12)) {
+                    MAMPFieldLabel(title: "pp7.merchantApply.dates.title", required: true)
+                    Button { showsApplyDates = true } label: {
+                        HStack(spacing: MAMP.rpx(16)) {
+                            if let days = applyDaysText { Text(verbatim: days).foregroundStyle(CYColor.textPrimary) }
+                            else { Text("merchantApplyXcx.pickDates").foregroundStyle(CYColor.textPlaceholder) }
+                            Spacer(minLength: 0)
+                            Image(systemName: "calendar").foregroundStyle(CYColor.textPrimary).accessibilityHidden(true)
+                        }
+                        .cyText(.bodyCompact)
+                        .modifier(MAMPFieldBox(filled: applyDays != nil, error: applyShowsErrors && applyMissingSlots.contains(.dates)))
                     }
+                    .buttonStyle(.cyPressable)
+                    .accessibilityIdentifier("merchantApply.pickDates")
+                    applyFieldError(.dates)
                 }
+                VStack(alignment: .leading, spacing: MAMP.rpx(12)) {
+                    // MP 稿 133:310 (2026-09-06): 每日可接待时段 is optional (选填), prefilled from the store hours.
+                    MAMPFieldLabel(title: "pp7.merchantApply.hours.title", optional: true)
+                    Button { showsApplyHours = true } label: {
+                        let hours = text["cooperateDate"] ?? ""
+                        Group {
+                            if hours.isEmpty { Text("pp7.merchantApply.hours.placeholder").foregroundStyle(CYColor.textPlaceholder) }
+                            else { Text(verbatim: hours).foregroundStyle(CYColor.textPrimary) }
+                        }
+                        .cyText(.bodyCompact)
+                        .modifier(MAMPFieldBox(filled: !hours.isEmpty, error: applyShowsErrors && applyMissingSlots.contains(.hours)))
+                    }
+                    .buttonStyle(.cyPressable)
+                    .accessibilityIdentifier("merchant.content.field.cooperateDate")
+                    applyFieldError(.hours)
+                }
+                applyGuestLimitField
             }
-            .accessibilityIdentifier("merchant.content.field.cooperateDate")
-            applyFieldError(.hours)
-            applyGuestLimitField
-        } header: { Text("merchantApplyXcx.timeGroup") }
+            .modifier(MAMPRow())
+        } header: { MAMPGroupHead(title: "merchantApplyXcx.timeGroup") }
         .onChange(of: applyStart) { _, start in if applyEnd < start { applyEnd = start }; if applyDays != nil { applyDays = start...max(start, applyEnd); dirty = true } }
         .onChange(of: applyEnd) { _, end in if applyDays != nil { applyDays = applyStart...max(applyStart, end); dirty = true } }
     }
@@ -905,5 +1006,75 @@ private struct PP7ApplyHoursSheet: View {
             return
         }
         onDone(Self.pad(startHour) + ":" + Self.pad(startMinute) + "-" + Self.pad(endHour) + ":" + Self.pad(endMinute))
+    }
+}
+
+/// Mini-program pages/topic/merchantapply/index.wxss values with no shared token (rpx → pt = screen width / 750).
+fileprivate enum MAMP {
+    /// Mini-program rpx → pt (screen width / 750; 375 pt board fallback).
+    static func rpx(_ v: CGFloat) -> CGFloat { v * scale }
+    static var scale: CGFloat { MainActor.assumeIsolated { () -> CGFloat in
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let w = scenes.first.map { min($0.screen.bounds.width, $0.screen.bounds.height) } ?? 375
+        return (w > 0 ? w : 375) / 750 } }
+    /// `--cy-radius-md` 24 rpx: field boxes, upload box, shop cover.
+    static var fieldRadius: CGFloat { rpx(24) }
+    /// `.ma-target` / `.ma-shop` 28 rpx (稿 14 px).
+    static var cardRadius: CGFloat { rpx(28) }
+    /// `--cy-radius-sm` 16 rpx: photo grid tiles.
+    static var tileRadius: CGFloat { rpx(16) }
+}
+
+/// One MP form block as a bare Form row: no row card of its own, no separator, the page floor behind it.
+fileprivate struct MAMPRow: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: MAMP.rpx(12), leading: 0, bottom: MAMP.rpx(12), trailing: 0))
+    }
+}
+
+/// MP `.ma-row-tit`: label-size body-ink title, a red `*` when required, a tertiary 选填 when optional.
+fileprivate struct MAMPFieldLabel: View {
+    let title: LocalizedStringKey
+    var required = false
+    var optional = false
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: MAMP.rpx(8)) {
+            HStack(alignment: .firstTextBaseline, spacing: MAMP.rpx(4)) {
+                Text(title).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                if required { Text(verbatim: "*").cyText(.caption).foregroundStyle(CYColor.dangerText).accessibilityHidden(true) }
+            }
+            if optional { Text("liquid.field.optional").cyText(.caption).foregroundStyle(CYColor.textTertiary) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// MP `.ma-group-head` / `.ma-shop-note`: title-size bold group title on the page floor.
+fileprivate struct MAMPGroupHead: View {
+    let title: LocalizedStringKey
+    var body: some View {
+        Text(title).cyText(.sectionTitle, weight: .bold).foregroundStyle(CYColor.textPrimary)
+            .textCase(nil)
+            .padding(.top, MAMP.rpx(16))
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// MP `.ma-row-cont`: 96 rpx box, radius-md, 28 rpx inset; surface-subtle while empty, surface once filled,
+/// danger-soft with a 2 rpx danger edge on a field error.
+fileprivate struct MAMPFieldBox: ViewModifier {
+    let filled: Bool
+    let error: Bool
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: MAMP.fieldRadius, style: .continuous)
+        content
+            .frame(maxWidth: .infinity, minHeight: MAMP.rpx(96), alignment: .leading)
+            .padding(.horizontal, MAMP.rpx(28))
+            .background(error ? CYColor.dangerSoft : (filled ? CYColor.bgSurface : CYColor.bgSurfaceSubtle), in: shape)
+            .overlay(shape.strokeBorder(error ? CYColor.dangerText : Color.clear, lineWidth: MAMP.rpx(2)))
+            .contentShape(shape)
     }
 }

@@ -33211,6 +33211,174 @@
         }
       }
     },
+    "playx.coupon.mark": {
+      "comment": "Play page coupon toast: the bold mark before 已放入卡券包 (MP index.wxml:159 .ct-mark)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coupon"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "券"
+          }
+        }
+      }
+    },
+    "playx.poi.gap %lld": {
+      "comment": "POI challenge: floating capsule on the photo/quiz screen when the player is still outside the check-in radius (MP .pc-page__gap gapText), followed by 导航",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld m to go"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还差 %lld 米"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.circle.confirmReviewed": {
+      "comment": "Merchant topic workspace, 30天供给复核 section, secondary button that opens the circle-supply review",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm this run's supply is reviewed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认本实例供给已复核"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.sales.nodesFilled": {
+      "comment": "Merchant topic workspace (MP merchantinfo project-host), 售卖 metric card label under the filled-stop count",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stops filled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已招节点"
+          }
+        }
+      }
+    },
+    "vf1211.topic.story.chapterLabel %@": {
+      "comment": "Topic detail 剧情 tab, small label over a chapter card title; argument is the spelled-out chapter number (一/二… in Chinese, 1/2… in English). MP chapterLabel",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapter %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第%@章"
+          }
+        }
+      }
+    },
+    "vf1211.topic.story.finalChapter": {
+      "comment": "Topic detail 剧情 tab, label over the last chapter card when the topic has 3+ chapters (MP chapterLabel 终章)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finale"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终章"
+          }
+        }
+      }
+    },
+    "vf1211.topic.story.pageLabel %lld": {
+      "comment": "Topic detail 剧情 tab, free exploration passport card label (MP 第N页)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第%lld页"
+          }
+        }
+      }
+    },
+    "vf1211.topic.story.shops %lld": {
+      "comment": "Topic detail 剧情 tab, story-head meta line for free exploration (MP storyMeta 「N 家商家」)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld shop"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld shops"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 家商家"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld 家商家"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "club.gov.changed": {
       "extractionState": "manual",
       "localizations": {

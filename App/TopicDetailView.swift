@@ -110,6 +110,8 @@ struct TopicDetailView: View {
     /// pp7: the 举报 line under the reviews presents the shared report sheet (same target as the toolbar menu).
     @State private var topicReportTarget: UGCReportPresentationTarget?
     @State private var tab: TopicXcxTab = .details
+    /// vf 12-11 (MP `openChapter`): the story chapter card expanded in place on the 剧情 tab.
+    @State private var openStoryChapterID: Int?
     private struct Key: Hashable { let id: Int; let scope: UUID; let configured: Bool }
     private var key: Key { Key(id: id, scope: reader.scope, configured: reader.isConfigured) }
     /// R7-PC-B1-5: the prep 开始游玩 opens the play runtime (MP); the ticket wallet stays the fallback when no runtime is mounted.
@@ -544,7 +546,8 @@ struct TopicDetailView: View {
     }
     private func content(_ value: TopicDetail) -> some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4, pinnedViews: [.sectionHeaders]) {
+            // vf 12-11 (MP `.slide2`): hero, stat bar and the sticky tabs sit flush; each section spaces itself.
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 let covers = value.images.isEmpty ? (value.imageURL.map { [$0] } ?? []) : Array(value.images.prefix(9))
                 TopicXcxCinematicHero(topic: value, covers: covers)
                 // cloud-1205 page-motion: under the hero the facts strip, then the tab's cards, rise in once per session
@@ -553,7 +556,8 @@ struct TopicDetailView: View {
                     .cyPageArrival("topic.detail.\(id)", index: 0)
 
                 Section {
-                    Group {
+                    // MP `.topic .tabcont`: 35rpx above the first block; side gutters are set per block (31rpx).
+                    VStack(alignment: .leading, spacing: 0) {
                         switch tab {
                         case .details:
                             detailsTabBody(value, covers: covers)
@@ -563,6 +567,8 @@ struct TopicDetailView: View {
                             storyTabBody(value)
                         }
                     }
+                    .padding(.top, TopicDetailMP.rpx(35))
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .id(tab)
                     .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     .cyPageArrival("topic.detail.\(id)", index: 2)
@@ -635,68 +641,74 @@ struct TopicDetailView: View {
     }
 
     private func topicTabBar(_ value: TopicDetail) -> some View {
-        VStack(spacing: 0) {
-            CYTextTabBar(
-                [
-                    // pp7 (MP index.js topicTabs): 详情 / 剧情 / 路线 (free exploration: 地点), in that order.
-                    CYTabBarItem(TopicXcxTab.details, "topicXcx.tab.details"),
-                    CYTabBarItem(TopicXcxTab.nodes, "pp7.topicDetail.tab.story"),
-                    CYTabBarItem(
-                        TopicXcxTab.route,
-                        value.productType == 2 ? "topicXcx.tab.places" : "topicXcx.tab.route"
-                    )
-                ],
-                selection: $tab
-            )
-            .padding(.horizontal, CYDS.Space.pageX)
-            .accessibilityIdentifier("topic.tabs")
-            Divider().overlay(CYDS.Tone.hairline)
-        }
-        .background(CYDS.Tone.bg)
+        // pp7 (MP index.js topicTabs): 详情 / 剧情 / 路线 (free exploration: 地点), in that order.
+        // vf 12-11 (MP `.ttabs`): three equal tabs, 46 pt, black, white .1 bottom line, 34.5 x 2 pt white underline.
+        TopicMPTabBar(
+            items: [
+                (TopicXcxTab.details, "topicXcx.tab.details"),
+                (TopicXcxTab.nodes, "pp7.topicDetail.tab.story"),
+                (TopicXcxTab.route, value.productType == 2 ? "topicXcx.tab.places" : "topicXcx.tab.route")
+            ],
+            selection: $tab
+        )
+        .accessibilityIdentifier("topic.tabs")
     }
 
     @ViewBuilder
     private func heroMetaStrip(_ value: TopicDetail, covers: [String]) -> some View {
         let ownerGraduates = value.isOwner && value.betaFlag == 1 && popupCloseActions.graduateBetaTopic != nil
         let ownerTransfers = value.isOwner && popupCloseActions.loadTransferClubs != nil && popupCloseActions.transferTopicToClub != nil
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+        VStack(alignment: .leading, spacing: 0) {
             // pp7 (MP index.wxml:107-122): the owner's 移交给俱乐部承接 sits above the Beta card.
             if ownerTransfers {
+                // MP `.topic-transfer-entry`: padding 23rpx 31rpx 0 on black.
                 Button {
                     loadClubsForTransfer()
                 } label: {
                     Text(verbatim: PlayCloseCopy.text("移交给俱乐部承接", "Transfer to club", locale))
                 }
-                .buttonStyle(.cy(.secondary))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("topic.transferClub.open")
+                .padding(.top, TopicDetailMP.rpx(23))
+                .padding(.horizontal, TopicDetailMP.rpx(31))
             }
             if value.betaFlag == 1 {
-                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                // MP `.topic-beta` (black row, 8 pt inset): an info-blue 「Beta 试玩」 pill, the owner's 转为正式主题 beside it.
+                HStack(alignment: .center, spacing: CYDS.Space.x2) {
                     Text("topic.source.betaBadge")
-                        .cyText(.meta, weight: .semibold)
+                        .cyText(.caption, weight: .bold)
                         .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .frame(minHeight: TopicDetailMP.rpx(40))
+                        .background(CYDS.Tone.info, in: Capsule())
                         .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                     if ownerGraduates {
                         Button {
                             showingGraduateBetaConfirm = true
                         } label: {
                             Text(verbatim: PlayCloseCopy.text("转为正式主题", "Graduate from Beta", locale))
                         }
-                        .buttonStyle(.cy(.secondary))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("topic.graduateBeta.open")
                     }
                 }
-                .padding(CYDS.Space.x3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .padding(CYDS.Space.x2)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x2)
             }
-            if AIGCDisclosure.isAIGenerated(publishMode: value.publishMode) { AIGCLabel() }
+            if AIGCDisclosure.isAIGenerated(publishMode: value.publishMode) {
+                AIGCLabel()
+                    .padding(.horizontal, TopicDetailMP.rpx(31))
+                    .padding(.vertical, CYDS.Space.x2)
+            }
             if RetainedPublicImageReader().enabled, covers.count > 1 {
                 NativeMediaGalleryEntry(sources: covers, scope: key.scope, titleKey: "media.destination.squareImages", compact: true)
+                    .padding(.horizontal, TopicDetailMP.rpx(31))
+                    .padding(.vertical, CYDS.Space.x2)
             }
             topicStatBar(value)
         }
-        .padding(.horizontal, CYDS.Space.pageX)
     }
 
     private struct TopicStatCellItem: Identifiable {
@@ -822,6 +834,8 @@ struct TopicDetailView: View {
         return items
     }
 
+    /// vf 12-11 (MP `.topic .statbar`): a full-bleed near-black strip, 10 pt top/bottom, 8 pt side inset; the badge then
+    /// 113 pt cells split by 31 pt white .12 hairlines; label 21rpx grey, value 37rpx/600 white, unit or stars 21rpx grey.
     @ViewBuilder
     private func topicStatBar(_ value: TopicDetail) -> some View {
         let items = topicStatItems(value)
@@ -841,30 +855,39 @@ struct TopicDetailView: View {
                             }
                         }
                     }
+                    .padding(.horizontal, TopicDetailMP.rpx(31))
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .center, spacing: 0) {
                             TopicXcxThemeBadgeCell(topic: value)
-                                .padding(.trailing, CYDS.Space.x3)
+                                .frame(minWidth: TopicDetailMP.rpx(226), minHeight: TopicDetailMP.rpx(112))
                             ForEach(items) { item in
-                                Rectangle()
-                                    .fill(CYDS.Tone.hairline)
-                                    .frame(width: 1, height: 36)
-                                    .accessibilityHidden(true)
+                                statSeparator
                                 topicStatCellView(item)
                             }
                         }
+                        .padding(.horizontal, TopicDetailMP.rpx(16))
                     }
                 }
             }
-            .padding(.vertical, CYDS.Space.x2)
+            .padding(.vertical, TopicDetailMP.rpx(20))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYColor.bgSurface)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("topic.statBar")
         }
     }
 
+    /// MP `.statbar__sep`: 1rpx x 62rpx, white .12.
+    private var statSeparator: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.12))
+            .frame(width: CYDS.Size.hairline, height: TopicDetailMP.rpx(62))
+            .accessibilityHidden(true)
+    }
+
     private func topicStatCellView(_ item: TopicStatCellItem) -> some View {
-        VStack(alignment: .center, spacing: CYDS.Space.x1) {
+        VStack(alignment: .center, spacing: TopicDetailMP.rpx(6)) {
             Text(verbatim: item.label)
                 .cyText(.caption)
                 .foregroundStyle(CYDS.Tone.text2)
@@ -872,24 +895,23 @@ struct TopicDetailView: View {
             Group {
                 if let numeric = item.numericValue {
                     Text(verbatim: item.value)
-                        .cyText(.numericTitle)
-                        .monospacedDigit()
+                        .cyText(.cardTitle, weight: .semibold, monospacedDigit: true)
                         .cyNumericRoll(numeric)
                         .foregroundStyle(CYDS.Tone.text)
                 } else {
                     Text(verbatim: item.value)
-                        .cyText(.numericTitle)
-                        .monospacedDigit()
+                        .cyText(.cardTitle, weight: .semibold, monospacedDigit: true)
                         .foregroundStyle(CYDS.Tone.text)
                 }
             }
             .lineLimit(1)
             if item.stars > 0 {
-                HStack(spacing: 2) {
+                // MP `.topic .statbar__stars`: grey stars, 4rpx apart.
+                HStack(spacing: TopicDetailMP.rpx(4)) {
                     ForEach(0..<item.stars, id: \.self) { _ in
                         Image(systemName: "star.fill")
-                            .cyText(.micro)
-                            .foregroundStyle(CYDS.Tone.text)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
                     }
                 }
                 .accessibilityHidden(true)
@@ -900,7 +922,9 @@ struct TopicDetailView: View {
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, CYDS.Space.x3)
+        .padding(.horizontal, TopicDetailMP.rpx(8))
+        .padding(.vertical, TopicDetailMP.rpx(4))
+        .frame(minWidth: TopicDetailMP.rpx(226), minHeight: TopicDetailMP.rpx(112), alignment: .top)
         .accessibilityElement(children: .combine)
     }
 
@@ -911,23 +935,29 @@ struct TopicDetailView: View {
     @ViewBuilder
     private func detailsTabBody(_ value: TopicDetail, covers: [String]) -> some View {
         // MP pages/topic/index/index.wxml:160: the details tab has no venue card and no points promo.
+        // vf 12-11: flat MP sections on black (`det-type` headings, 31rpx gutters), no grouped cards.
         detailsSectionCard(value)
         let merchants = exploreCards(value)
         if !merchants.isEmpty {
+            // MP `.topic-shops` under a 42rpx section gap.
             TopicMerchantCardsBlock(cards: merchants, owned: value.isSignUp, onSelect: openMerchant)
+                .padding(.top, TopicDetailMP.rpx(42))
         }
         if value.isSignUp {
             PlayTopicPrepSection(topicID: id, onStart: prepStartAction)
-                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.horizontal, TopicDetailMP.rpx(31))
+                .padding(.top, TopicDetailMP.rpx(27))
         }
         TopicChapterCardsSection(cards: TopicChapterCards.cards(chapters: value.chapters, routeCover: value.imageURL))
+            .padding(.top, TopicDetailMP.rpx(42))
         let story = TopicDepartNotes.split(value.introduction).story
         if !story.isEmpty {
-            // MP 「活动内容」 heads the story lead (index.wxml:211-216).
-            CYGroupedSectionCard("topicXcx.section.contents") {
+            // MP 「活动内容」 heads the story lead (index.wxml:211-216): 27rpx, line-height 1.75, light grey.
+            TopicMPSection(Text("topicXcx.section.contents")) {
                 Text(verbatim: story)
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.81))
+                    .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("topic.story")
             }
@@ -938,7 +968,8 @@ struct TopicDetailView: View {
         }
         let lineup = TopicXcxFacts.lineup(value)
         if !lineup.isEmpty {
-            CYGroupedSectionCard("topicXcx.section.lineup") {
+            // MP `.topic .lineup .det-type { margin: 42rpx 0 8rpx }`.
+            TopicMPSection(Text("topicXcx.section.lineup"), titleGap: TopicDetailMP.rpx(8)) {
                 TopicXcxLineup(
                     members: lineup,
                     publicMerchant: publicMerchant,
@@ -948,10 +979,11 @@ struct TopicDetailView: View {
             }
         }
         TopicTeamsCard(topic: value)
-            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.horizontal, TopicDetailMP.rpx(31))
+            .padding(.top, TopicDetailMP.rpx(42))
         reviewsSectionCard(value)
         if value.reportableTopic {
-            // MP index.wxml:345 (2026-11-26): a plain 举报 line under the reviews (canReportTopic).
+            // MP index.wxml:345 (2026-11-26) `.ugc-report--block`: a plain right-aligned 举报 caption under the reviews.
             Button {
                 asSignedIn {
                     topicReportTarget = UGCReportPresentationTarget(
@@ -963,40 +995,35 @@ struct TopicDetailView: View {
                 }
             } label: {
                 Text("ugc.safety.action.report", tableName: "UGCSafety")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .trailing)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CYPressScaleStyle())
+            .padding(.horizontal, TopicDetailMP.rpx(31))
+            .padding(.top, TopicDetailMP.rpx(12))
             .accessibilityIdentifier("topic.report.line")
         }
         // MP 查看场次 (index.wxml:348) closes the tab: the topic's sessions, each opening its session detail.
         activitiesSectionCard(value)
         if let records = reader as? any TopicThemeRecordsReading {
-            CYGroupedSectionCard {
-                NavigationLink {
-                    TopicThemeRecordsView(topicID: value.id, topicName: value.name, reader: records)
-                } label: {
-                    HStack {
-                        Label("topicXcx.records.title", systemImage: "clock")
-                            .cyText(.bodyCompact)
-                            .foregroundStyle(CYDS.Tone.text)
-                        Spacer(minLength: CYDS.Space.x2)
-                        Image(systemName: "chevron.right")
-                            .cyText(.meta, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.text3)
-                            .accessibilityHidden(true)
-                    }
-                    .contentShape(Rectangle())
+            NavigationLink {
+                TopicThemeRecordsView(topicID: value.id, topicName: value.name, reader: records)
+            } label: {
+                TopicMPRowLabel(systemImage: "clock") {
+                    Text("topicXcx.records.title")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("topic.records.entry")
             }
+            .buttonStyle(CYPressScaleStyle())
+            .padding(.horizontal, TopicDetailMP.rpx(31))
+            .padding(.top, TopicDetailMP.rpx(27))
+            .accessibilityIdentifier("topic.records.entry")
         }
         if let publisherDestination {
             publisherDestination(value)
-                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.horizontal, TopicDetailMP.rpx(31))
+                .padding(.top, TopicDetailMP.rpx(42))
         }
     }
 
@@ -1099,42 +1126,108 @@ struct TopicDetailView: View {
     }
 
     /// pp7 (MP index.wxml:351-401): 剧情 runs story fan → 人物 → 章节 / 护照 cards → 主要角色 → empty (路线配置中) → paywall.
+    /// vf 12-11: the fan is the MP `cy-story-fan` port, followed by the centred title + meta (`story-head`) and the
+    /// subtitle lead (`story-lead`); sections are flat on black.
     @ViewBuilder
     private func storyTabBody(_ value: TopicDetail) -> some View {
-        TopicXcxStoryDeckView(topic: value)
+        let fanCards = TopicChapterCards.cards(chapters: value.chapters, routeCover: value.imageURL)
+        if !fanCards.isEmpty {
+            TopicStoryFan(cards: fanCards)
+                .padding(.top, -TopicDetailMP.rpx(35))
+            storyHead(value)
+        }
         if let cast = value.castConfig, !cast.cast.isEmpty {
-            CYGroupedSectionCard("topic.cast") {
+            TopicMPSection(Text("topic.cast")) {
                 TopicCastRow(config: cast)
             }
         }
         storyChaptersPreviewSection(value)
         G6TopicCharactersSection(chapters: value.chapters)
-            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.horizontal, TopicDetailMP.rpx(31))
         if value.showStoryPaywall {
             paywallSectionCard(value)
         }
         TopicStoryParticipationLink(topicID: id, chapters: value.chapters)
-            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.horizontal, TopicDetailMP.rpx(31))
+    }
+
+    /// MP `.story-head` (42rpx bold title, 23rpx grey meta, centred) and `.story-lead` (29rpx, line-height 1.8, light grey).
+    private func storyHead(_ value: TopicDetail) -> some View {
+        let subtitle = value.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return VStack(alignment: .leading, spacing: TopicDetailMP.rpx(23)) {
+            VStack(alignment: .center, spacing: TopicDetailMP.rpx(4)) {
+                Text(verbatim: value.name)
+                    .cyText(.sheetTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                storyMeta(value)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("topic.story.head")
+            if !subtitle.isEmpty, subtitle != "null" {
+                Text(verbatim: subtitle)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.84))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("topic.story.lead")
+            }
+        }
+        .padding(.top, TopicDetailMP.rpx(15))
+        .padding(.horizontal, TopicDetailMP.rpx(31))
+    }
+
+    /// MP `storyMeta`: chapters (or N 家商家 · 任意顺序) · duration · distance; a missing part is left out.
+    @ViewBuilder
+    private func storyMeta(_ value: TopicDetail) -> some View {
+        let free = value.productType == 2
+        let chapters = TopicXcxFacts.buyerChapterCounts(value).story
+        let shops = value.merchantCount ?? 0
+        let seconds = (value.totalTimeSeconds ?? 0) > 0 ? value.totalTimeSeconds : nil
+        let distance = (value.totalMileage ?? 0) > 0 ? value.totalMileage.flatMap { LocaleDisplay.distance(kilometers: $0, locale: locale) } : nil
+        let hasLead = free || chapters > 0
+        HStack(spacing: TopicDetailMP.rpx(8)) {
+            if free {
+                if shops > 0 {
+                    Text("vf1211.topic.story.shops \(shops)")
+                    Text(verbatim: "\u{B7}")
+                }
+                G8JT.text("g8jt.stat.routeAnyOrder")
+            } else if chapters > 0 {
+                Text("topicXcx.include.chapters \(chapters)")
+            }
+            if let seconds {
+                if hasLead { Text(verbatim: "\u{B7}") }
+                TopicXcxDurationText(seconds: seconds)
+            }
+            if let distance {
+                if hasLead || seconds != nil { Text(verbatim: "\u{B7}") }
+                Text(verbatim: distance)
+            }
+        }
+        .monospacedDigit()
     }
 
     @ViewBuilder
     private func storyChaptersPreviewSection(_ value: TopicDetail) -> some View {
+        // MP `buildStoryCards`: one card per chapter, ending chapters hidden (no spoilers).
+        let chapters = value.chapters.filter { !TopicXcxFacts.isEndingChapterName($0.title) && !$0.title.isEmpty }
         Group {
             if value.chapters.isEmpty {
-                CYGroupedSectionCard(value.productType == 2 ? "tabBar.passport" : "topic.chapters") {
-                    TopicXcxStoryEmpty()
-                }
-            } else {
-                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                    // MP `story-sec` heading: 章节, or 护照 for free exploration.
-                    Text(value.productType == 2 ? "tabBar.passport" : "topic.chapters")
-                        .cyText(.meta, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .accessibilityAddTraits(.isHeader)
-                        .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
-                        .padding(.bottom, -CYDS.Space.x2)
-                    ForEach(Array(value.chapters.enumerated()), id: \.offset) { idx, chapter in
-                        storyPreviewChapterCard(chapter, index: idx + 1, topic: value)
+                // MP `cy-empty` 路线配置中 + 浏览其他主题.
+                TopicXcxStoryEmpty()
+                    .padding(.horizontal, TopicDetailMP.rpx(31))
+                    .padding(.top, TopicDetailMP.rpx(42))
+            } else if !chapters.isEmpty {
+                // MP `.det-type.story-sec`: 章节, or 护照 for free exploration; cards 23rpx apart.
+                TopicMPSection(Text(value.productType == 2 ? "tabBar.passport" : "topic.chapters"), top: TopicDetailMP.rpx(38)) {
+                    VStack(alignment: .leading, spacing: TopicDetailMP.rpx(23)) {
+                        ForEach(Array(chapters.enumerated()), id: \.offset) { idx, chapter in
+                            storyPreviewChapterCard(chapter, index: idx, count: chapters.count, topic: value)
+                        }
                     }
                 }
             }
@@ -1143,23 +1236,32 @@ struct TopicDetailView: View {
         .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
     }
 
-    private func storyPreviewChapterCard(_ chapter: TopicChapter, index: Int, topic: TopicDetail) -> some View {
-        let isEnding = TopicXcxFacts.isEndingChapterName(chapter.title)
-        let atmosphereLabel: String = {
-            if chapter.locked {
-                return PlayCloseCopy.text("待解锁", "Locked", locale)
-            }
-            if isEnding {
-                return PlayCloseCopy.text("结局篇", "Ending", locale)
-            }
-            if index == 1 {
-                return PlayCloseCopy.text("序章 · 启程", "Prologue", locale)
-            }
-            if let plays = chapter.templateCount, plays > 0 {
-                return PlayCloseCopy.text("含 \(plays) 个互动", "\(plays) games", locale)
-            }
-            return PlayCloseCopy.text("剧情章节", "Story", locale)
-        }()
+    /// MP `chapterLabel`: 第一章 … (终章 for the last of three or more); nothing when the name already carries it.
+    private func storyChapterLabel(_ chapter: TopicChapter, index: Int, count: Int, freeExplore: Bool) -> Text? {
+        if freeExplore { return Text("vf1211.topic.story.pageLabel \(index + 1)") }
+        let title = chapter.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 第…章 / 终章 / 序章 written into the name.
+        if title.hasPrefix("\u{7B2C}"), title.prefix(8).contains(Character("\u{7AE0}")) { return nil }
+        if title.hasPrefix("\u{7EC8}\u{7AE0}") || title.hasPrefix("\u{5E8F}\u{7AE0}") { return nil }
+        if index == count - 1, count > 2 { return Text("vf1211.topic.story.finalChapter") }
+        let number: String
+        if LocaleDisplay.isChinese(locale) {
+            let speller = NumberFormatter()
+            speller.locale = Locale(identifier: "zh-Hans")
+            speller.numberStyle = .spellOut
+            number = speller.string(from: NSNumber(value: index + 1)) ?? String(index + 1)
+        } else {
+            number = String(index + 1)
+        }
+        return Text("vf1211.topic.story.chapterLabel \(number)")
+    }
+
+    /// vf 12-11 (MP `.topic .story-cc`): an 81 pt photo card (19 pt radius) with the label + title top-left and a
+    /// round chevron top-right; a tap opens it in place to 288 pt with the chapter guide and meta chip at the bottom.
+    /// A locked card shows a lock and opens the self-play sheet instead.
+    private func storyPreviewChapterCard(_ chapter: TopicChapter, index: Int, count: Int, topic: TopicDetail) -> some View {
+        let isOpen = openStoryChapterID == chapter.id && !chapter.locked
+        let label = storyChapterLabel(chapter, index: index, count: count, freeExplore: topic.productType == 2)
         let excerpt: String = {
             let trimmed = chapter.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if !trimmed.isEmpty, trimmed != "null" {
@@ -1167,70 +1269,130 @@ struct TopicDetailView: View {
             }
             return PlayCloseCopy.text("解锁章节查看完整剧情与探索线索。", "Unlock to reveal the full story and clues.", locale)
         }()
-
-        return CYGroupedSectionCard {
-            HStack(alignment: .center, spacing: CYDS.Space.x2) {
-                Text(verbatim: String(format: "%02d", index))
-                    .cyText(.caption, weight: .bold)
-                    .monospacedDigit()
-                    .foregroundStyle(CYDS.Tone.bg)
-                    .padding(.horizontal, CYDS.Space.x2)
-                    .padding(.vertical, CYDS.Space.x1)
-                    .background(CYDS.Tone.text, in: Capsule())
-
-                HStack(spacing: CYDS.Space.x1) {
-                    Image(systemName: chapter.locked ? "lock.fill" : (isEnding ? "sparkles" : "book.closed.fill"))
-                        .cyText(.micro)
+        let canUnlock = chapter.locked && sellsSelfPlay(topic)
+        let shape = RoundedRectangle(cornerRadius: TopicDetailMP.rpx(38), style: .continuous)
+        return Button {
+            if chapter.locked {
+                if canUnlock { asSignedIn { showingSelfPlay = true } }
+                return
+            }
+            if reduceMotion {
+                openStoryChapterID = isOpen ? nil : chapter.id
+            } else {
+                withAnimation(CYMotion.smooth) { openStoryChapterID = isOpen ? nil : chapter.id }
+            }
+        } label: {
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: isOpen ? TopicDetailMP.rpx(577) : TopicDetailMP.rpx(162))
+                .overlay { storyNodeCover(chapterCover: chapter, topic: topic).brightness(chapter.locked ? -0.28 : 0) }
+                .overlay {
+                    if isOpen {
+                        CYProgressiveCardBlur(start: 0.4, darkScrim: true) { storyNodeCover(chapterCover: chapter, topic: topic) }
+                    }
+                }
+                .overlay {
+                    LinearGradient(
+                        stops: isOpen
+                            ? [.init(color: Color.black.opacity(0.6), location: 0), .init(color: .clear, location: 0.28),
+                               .init(color: Color.black.opacity(0.55), location: 0.56), .init(color: Color.black.opacity(0.94), location: 1)]
+                            : [.init(color: Color.black.opacity(0.78), location: 0), .init(color: Color.black.opacity(0.25), location: 0.7)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .accessibilityHidden(true)
+                }
+                .overlay(alignment: .topLeading) {
+                    VStack(alignment: .leading, spacing: TopicDetailMP.rpx(4)) {
+                        if let label {
+                            label
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.onMedia.opacity(0.7))
+                        }
+                        Text(verbatim: chapter.title)
+                            .cyText(.bodyCompact, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.onMedia)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+                    }
+                    .padding(.top, TopicDetailMP.rpx(27))
+                    .padding(.leading, TopicDetailMP.rpx(31))
+                    .padding(.trailing, TopicDetailMP.rpx(100))
+                }
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: chapter.locked ? "lock.fill" : "chevron.right")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.onMedia)
+                        .rotationEffect(.degrees(chapter.locked ? 0 : (isOpen ? -90 : 90)))
+                        .frame(width: TopicDetailMP.rpx(54), height: TopicDetailMP.rpx(54))
+                        .background(Color.white.opacity(0.16), in: Circle())
+                        .padding(TopicDetailMP.rpx(27))
                         .accessibilityHidden(true)
-                    Text(verbatim: atmosphereLabel)
-                        .cyText(.caption, weight: .medium)
                 }
-                .foregroundStyle(CYDS.Tone.text2)
-                .padding(.horizontal, CYDS.Space.x2)
-                .padding(.vertical, CYDS.Space.x1)
-                .background(CYDS.Tone.raised, in: Capsule())
-
-                Spacer(minLength: 0)
-            }
-
-            Text(verbatim: chapter.title)
-                .cyText(.sectionTitle)
-                .foregroundStyle(CYDS.Tone.text)
-                .fixedSize(horizontal: false, vertical: true)
-
-            TopicChapterMetaStrip(chapter: chapter)
-
-            Text(verbatim: excerpt)
-                .cyText(.bodyCompact)
-                .foregroundStyle(CYDS.Tone.text2)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if chapter.locked, sellsSelfPlay(topic) {
-                Button {
-                    asSignedIn { showingSelfPlay = true }
-                } label: {
-                    Label("topicXcx.paywall.unlock", systemImage: "lock.open.fill")
-                        .frame(maxWidth: .infinity)
+                .overlay(alignment: .bottomLeading) {
+                    if isOpen {
+                        VStack(alignment: .leading, spacing: TopicDetailMP.rpx(19)) {
+                            Text(verbatim: excerpt)
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.onMedia.opacity(0.85))
+                                .lineLimit(3)
+                                .multilineTextAlignment(.leading)
+                            TopicChapterMetaStrip(chapter: chapter)
+                                .foregroundStyle(CYDS.Tone.onMedia.opacity(0.9))
+                                .padding(.horizontal, TopicDetailMP.rpx(17))
+                                .padding(.vertical, TopicDetailMP.rpx(6))
+                                .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: TopicDetailMP.rpx(17), style: .continuous))
+                        }
+                        .padding(TopicDetailMP.rpx(31))
+                        .transition(.opacity)
+                    }
                 }
-                // §5: the bottom action bar holds the page's single white primary; in-content unlocks are secondary.
-                .buttonStyle(.cy(.secondary))
-            }
+                .clipShape(shape)
+                .contentShape(shape)
         }
+        .buttonStyle(CYPressScaleStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text(LocalizedStringKey(chapter.locked ? "topicXcx.paywall.unlock" : (isOpen ? "topic.chapterCard.expanded" : "topic.chapterCard.collapsed"))))
         .accessibilityIdentifier(chapter.locked ? "topic.story.chapter.\(chapter.id).locked" : "topic.story.chapter.\(chapter.id)")
     }
 
+    /// The chapter's own image, else the route cover (MP `pickChapterImages`), else the bundled route art.
+    @ViewBuilder
+    private func storyNodeCover(chapterCover chapter: TopicChapter, topic: TopicDetail) -> some View {
+        let fallback = (topic.productType == 2 ? MPAsset.BannerCover.feNight : MPAsset.BannerCover.routeCityCover)
+            .resizable()
+            .scaledToFill()
+        let candidates: [String?] = chapter.imageSources.map { Optional($0) } + [topic.imageURL]
+        if let raw = candidates.compactMap({ $0 }).first(where: { !$0.isEmpty && TopicChapterCards.isDisplayable($0) }),
+           let url = QuestifyCardArtwork.safeURL(raw) {
+            PlayerFeedRemoteImage(
+                url: url,
+                maxPixel: 720,
+                placeholder: { fallback },
+                failure: { fallback }
+            )
+            .accessibilityHidden(true)
+        } else {
+            fallback
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// vf 12-11 (MP `.route-top` + `.davidxfxi`): progress and map, the `route-note` card (coloured key chip + grey line on
+    /// card grey, 27rpx radius), the merchants, then each non-ending chapter's title and its stop rows — all flat on black.
     @ViewBuilder
     private func routeTabBody(_ value: TopicDetail) -> some View {
         let pins = TopicXcxRouteSection.mapPins(value)
         let merchants = exploreCards(value)
-        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-            CYGroupedSectionCard(value.productType == 2 ? "topicXcx.tab.places" : "topicXcx.tab.route") {
+        let free = value.productType == 2
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: TopicDetailMP.rpx(23)) {
                 if routeTotal > 0 || !pins.isEmpty {
                     TopicRouteMapAndTeamsSection(
                         pins: pins,
                         completedCount: routeDone,
                         totalCount: routeTotal,
-                        isFreeExplore: value.productType == 2,
+                        isFreeExplore: free,
                         onSelectPin: { pin in
                             let node = value.chapters.flatMap(\.nodes).first {
                                 $0.name == pin.name && $0.latitude == pin.latitude && $0.longitude == pin.longitude
@@ -1240,20 +1402,33 @@ struct TopicDetailView: View {
                             }
                         }
                     )
+                    .clipShape(RoundedRectangle(cornerRadius: TopicDetailMP.rpx(27), style: .continuous))
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("topic.route.map")
                 }
 
-                Text(value.productType == 2 ? "u9cde.topic.routeNote.free" : "u9cde.topic.routeNote.fixed")
-                    .cyText(.bodyCompact, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .accessibilityIdentifier("topic.route.note")
-
-                Text(verbatim: routeSummaryText(value))
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("topic.route.noteText")
+                // MP `.topic .route-note`: key chip (固定路线 warm orange / 没有固定路线 green, dark text, 21rpx/700) beside
+                // the 25rpx light grey sentence, on a 27rpx-radius card grey card.
+                HStack(alignment: .firstTextBaseline, spacing: TopicDetailMP.rpx(19)) {
+                    Text(free ? "u9cde.topic.routeNote.free" : "u9cde.topic.routeNote.fixed")
+                        .cyText(.caption, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.onAccent)
+                        .padding(.horizontal, TopicDetailMP.rpx(15))
+                        .padding(.vertical, TopicDetailMP.rpx(6))
+                        .background(free ? CYDS.Tone.success : CYDS.Tone.warning,
+                                    in: RoundedRectangle(cornerRadius: TopicDetailMP.rpx(15), style: .continuous))
+                        .fixedSize()
+                        .accessibilityIdentifier("topic.route.note")
+                    Text(verbatim: routeSummaryText(value))
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text.opacity(0.81))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("topic.route.noteText")
+                }
+                .padding(.vertical, TopicDetailMP.rpx(23))
+                .padding(.horizontal, TopicDetailMP.rpx(27))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: TopicDetailMP.rpx(27), style: .continuous))
 
                 if value.chapters.allSatisfy({ $0.nodes.isEmpty }) {
                     // MP cy-empty 路线配置中 + 浏览其他主题 (index.wxml:428-429).
@@ -1267,15 +1442,18 @@ struct TopicDetailView: View {
                     )
                 }
             }
+            .padding(.horizontal, TopicDetailMP.rpx(31))
 
             if !merchants.isEmpty {
                 TopicMerchantCardsBlock(cards: merchants, owned: value.isSignUp, counted: false, onSelect: openMerchant)
+                    .padding(.top, TopicDetailMP.rpx(42))
             }
 
             // pp7 (MP index.wxml:430-454): city orienteering lists each non-ending chapter that has stops; free
             // exploration has no fixed route, so no chapter list. The paywall lives on the 剧情 tab only.
-            if value.productType != 2, !routeChapters(value).isEmpty {
+            if !free, !routeChapters(value).isEmpty {
                 chaptersSectionCard(value)
+                    .padding(.horizontal, TopicDetailMP.rpx(31))
             }
         }
         .id(TopicXcxTab.route.anchor)
@@ -1355,21 +1533,21 @@ struct TopicDetailView: View {
         let hasTitle = !value.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let hasContent = hasTitle || hasSubtitle || (value.locationCount ?? 0) > 0
         if hasContent {
-            CYGroupedSectionCard {
-                if hasTitle {
-                    Text(verbatim: value.name)
-                        .cyText(.sectionTitle)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            // MP `det3 > det-type` (the topic name, first block so no top margin) over `cont1 .txt1`
+            // (the subtitle, 25rpx grey, 12rpx inset).
+            TopicMPSection(hasTitle ? Text(verbatim: value.name) : nil, top: 0) {
                 if hasSubtitle, let subtitle {
                     Text(verbatim: subtitle)
-                        .cyText(.bodyCompact)
+                        .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, TopicDetailMP.rpx(12))
                 }
                 if (value.locationCount ?? 0) > 0 {
                     TopicTotalStops(count: value.locationCount, identifier: "topic.totalStops")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .padding(.leading, TopicDetailMP.rpx(12))
                 }
             }
             .id(TopicXcxTab.details.anchor)
@@ -1379,98 +1557,115 @@ struct TopicDetailView: View {
         }
     }
 
+    /// vf 12-11 (MP `.det5` 场次 + `.sess`): one card per session — name 28rpx/600, time / 集合点 / 退改 24rpx grey on the
+    /// left, price 28rpx/700 and 余 N 席 on the right; 32rpx radius, 28/32rpx padding, 16rpx apart.
     private func sessionsSectionCard(_ value: TopicDetail) -> some View {
-        CYGroupedSectionCard("topic.source.sessions") {
+        TopicMPSection(Text("topic.source.sessions"), titleGap: TopicDetailMP.rpx(16)) {
             if let capacity = Self.perkCapacity(value.perkSellableCapacity) {
-                Text("topic.source.perkCapacity \(capacity)").font(.subheadline).cyNumericRoll(Double(capacity)).foregroundStyle(.secondary)
+                Text("topic.source.perkCapacity \(capacity)")
+                    .cyText(.caption)
+                    .cyNumericRoll(Double(capacity))
+                    .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("topic.session.capacity")
             }
             let paymentsOpen = ReleaseMoneyWriteSwitch.paymentEnabled
-            ForEach(Array(value.tickets.enumerated()), id: \.offset) { idx, ticket in
-                let isPaidLocked = !paymentsOpen && (ticket.price == nil || (ticket.price ?? 0) > 0)
-                if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
-                Button {
-                    guard !showingSessionSelection, !isPaidLocked else { return }
-                    sessionPreferName = ticket.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                    showingSessionSelection = true
-                } label: {
-                    let sessionLayout = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
-                        : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.md))
-                    sessionLayout {
-                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                            Text(verbatim: ticket.name).font(.headline).foregroundStyle(.primary)
-                            if let session = TopicXcxFacts.sessionTime(start: ticket.startTime, end: ticket.endTime) {
-                                Text(verbatim: session).font(.subheadline).foregroundStyle(.secondary)
-                            } else {
-                                if let start = ticket.startTime { LabeledContent("topic.start", value: start) }
-                                if let end = ticket.endTime { LabeledContent("topic.end", value: end) }
+            VStack(alignment: .leading, spacing: TopicDetailMP.rpx(16)) {
+                ForEach(Array(value.tickets.enumerated()), id: \.offset) { _, ticket in
+                    let isPaidLocked = !paymentsOpen && (ticket.price == nil || (ticket.price ?? 0) > 0)
+                    Button {
+                        guard !showingSessionSelection, !isPaidLocked else { return }
+                        sessionPreferName = ticket.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        showingSessionSelection = true
+                    } label: {
+                        let sessionLayout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                            : AnyLayout(HStackLayout(alignment: .center, spacing: TopicDetailMP.rpx(28)))
+                        sessionLayout {
+                            VStack(alignment: .leading, spacing: TopicDetailMP.rpx(6)) {
+                                Text(verbatim: ticket.name)
+                                    .cyText(.bodyCompact, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                if let session = TopicXcxFacts.sessionTime(start: ticket.startTime, end: ticket.endTime) {
+                                    Text(verbatim: session).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                                } else {
+                                    if let start = ticket.startTime { LabeledContent("topic.start", value: start).cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
+                                    if let end = ticket.endTime { LabeledContent("topic.end", value: end).cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
+                                }
+                                if let meeting = ticket.meetingPoint { Text("topic.source.meetingPoint \(meeting)").cyText(.caption).foregroundStyle(CYDS.Tone.text3) }
+                                if let refund = ticket.refundRule { Text("topic.source.refundRule \(refund)").cyText(.caption).foregroundStyle(CYDS.Tone.text3) }
                             }
-                            if let meeting = ticket.meetingPoint { Text("topic.source.meetingPoint \(meeting)").font(.footnote).foregroundStyle(.secondary) }
-                            if let refund = ticket.refundRule { Text("topic.source.refundRule \(refund)").font(.footnote).foregroundStyle(.secondary) }
+                            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: TopicDetailMP.rpx(6)) {
+                                if paymentsOpen {
+                                    TopicPrice(value: ticket.price, label: "topic.price")
+                                        .cyText(.bodyCompact, weight: .bold, monospacedDigit: true)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                } else if ticket.price == Decimal.zero {
+                                    Text("topicXcx.bar.free").cyText(.bodyCompact, weight: .bold).foregroundStyle(CYDS.Tone.text)
+                                }
+                                if let remaining = ticket.remaining {
+                                    Text("topic.source.seatsLeft \(remaining)").cyText(.caption).cyNumericRoll(Double(remaining)).foregroundStyle(CYDS.Tone.text3)
+                                } else {
+                                    Text("topic.source.seatsUnknown").cyText(.caption).foregroundStyle(CYDS.Tone.text3)
+                                }
+                            }
                         }
-                        if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
-                        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: CYSpacing.xs) {
-                            if paymentsOpen {
-                                TopicPrice(value: ticket.price, label: "topic.price").font(.body).monospacedDigit()
-                            } else if ticket.price == Decimal.zero {
-                                Text("topicXcx.bar.free").font(.body)
-                            }
-                            if let remaining = ticket.remaining {
-                                Text("topic.source.seatsLeft \(remaining)").font(.footnote).cyNumericRoll(Double(remaining)).foregroundStyle(.secondary)
-                            } else {
-                                Text("topic.source.seatsUnknown").font(.footnote).foregroundStyle(.secondary)
-                            }
-                        }
+                        .padding(.vertical, TopicDetailMP.rpx(28))
+                        .padding(.horizontal, TopicDetailMP.rpx(32))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: TopicDetailMP.rpx(32), style: .continuous))
+                        .accessibilityElement(children: .combine)
+                        .contentShape(Rectangle())
                     }
-                    .accessibilityElement(children: .combine)
-                    .contentShape(Rectangle())
+                    .buttonStyle(CYPressScaleStyle())
+                    .disabled(isPaidLocked)
+                    .accessibilityIdentifier("topic.session.row")
                 }
-                .buttonStyle(.plain)
-                .disabled(isPaidLocked)
-                .accessibilityIdentifier("topic.session.row")
             }
-            Text("topic.source.sessionNote.mp").font(.footnote).foregroundStyle(.secondary)
+            Text("topic.source.sessionNote.mp").cyText(.caption).foregroundStyle(CYDS.Tone.text3)
         }
         .id("topicXcx.anchor.sessions")
     }
 
+    /// vf 12-11 (MP `.topic .topic-audio` 查看场次 row): each session is a card grey row — calendar icon, text, chevron —
+    /// 27rpx radius, 24/28rpx padding, 27rpx above. No section heading (the MP row has none).
     @ViewBuilder private func activitiesSectionCard(_ value: TopicDetail) -> some View {
         if let activities = value.activities {
-            CYGroupedSectionCard("topic.activities") {
+            VStack(alignment: .leading, spacing: TopicDetailMP.rpx(16)) {
                 if activities.isEmpty {
-                    Text("topic.noActivities")
-                        .accessibilityIdentifier("topic.activities.empty")
-                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                    TopicMPRowLabel(systemImage: "calendar", showsChevron: false) {
+                        Text("topic.noActivities")
+                    }
+                    .accessibilityIdentifier("topic.activities.empty")
+                    .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                 }
-                ForEach(Array(activities.enumerated()), id: \.offset) { idx, activity in
-                    if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                ForEach(Array(activities.enumerated()), id: \.offset) { _, activity in
                     if let activityDestination {
                         NavigationLink { activityDestination(activity.id) } label: {
-                            HStack(alignment: .center, spacing: CYDS.Space.x2) {
-                                VStack(alignment: .leading, spacing: 6) {
+                            TopicMPRowLabel(systemImage: "calendar") {
+                                VStack(alignment: .leading, spacing: TopicDetailMP.rpx(6)) {
                                     TopicXcxSessionChip(startDate: activity.startDate)
-                                    Text(verbatim: activity.name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
-                                    if let address = activity.addressName { Text(verbatim: address).foregroundStyle(CYDS.Tone.text2) }
-                                    if let start = activity.startDate { LabeledContent("topic.start", value: start) }
-                                    if let end = activity.endDate { LabeledContent("topic.end", value: end) }
+                                    Text(verbatim: activity.name)
+                                    if let address = activity.addressName {
+                                        Text(verbatim: address).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                                    }
+                                    if let start = activity.startDate { LabeledContent("topic.start", value: start).cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
+                                    if let end = activity.endDate { LabeledContent("topic.end", value: end).cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
                                 }
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(CYDS.Tone.text3)
-                                    .accessibilityHidden(true)
                             }
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(CYPressScaleStyle())
                         .accessibilityIdentifier("topic.activity.\(activity.id)")
                         .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                     } else {
-                        Text(verbatim: activity.name)
+                        TopicMPRowLabel(systemImage: "calendar", showsChevron: false) {
+                            Text(verbatim: activity.name)
+                        }
                     }
                 }
             }
+            .padding(.horizontal, TopicDetailMP.rpx(31))
+            .padding(.top, TopicDetailMP.rpx(27))
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: activities.isEmpty)
         }
     }
@@ -1496,19 +1691,37 @@ struct TopicDetailView: View {
 
     private func reviewsSectionCard(_ value: TopicDetail) -> some View {
         let reviews = value.reviews
-        return CYGroupedSectionCard("topic.comments") {
+        // vf 12-11 (MP `.det6`): flat 评价 section; the empty state is one card grey card that opens 写评价.
+        return TopicMPSection(Text("topic.comments")) {
             // pp7 (MP index.wxml:284-288): with no reviews the whole card is the 写评价 entry (还没有评价); the score row,
             // distribution and list appear only once someone has reviewed.
             if !reviews.hasConfirmedNoReviews {
                 topicReviewSummaryHeader(reviews)
             }
             if !reviews.ratingBars.isEmpty {
-                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                // MP `.rev-dist`: 5 pt white .07 track with a gold fill, star label and count in caption grey.
+                VStack(alignment: .leading, spacing: TopicDetailMP.rpx(8)) {
                     ForEach(reviews.ratingBars, id: \.star) { bar in
-                        HStack(spacing: CYDS.Space.x2) {
-                            Text(verbatim: "\(bar.star)★").monospacedDigit().cyText(.meta)
-                            ProgressView(value: Double(bar.percent), total: 100)
-                            Text(verbatim: String(bar.count)).monospacedDigit().cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        HStack(spacing: TopicDetailMP.rpx(14)) {
+                            Text(verbatim: "\(bar.star)★")
+                                .cyText(.caption, monospacedDigit: true)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .frame(minWidth: TopicDetailMP.rpx(48), alignment: .leading)
+                            Capsule()
+                                .fill(Color.white.opacity(0.07))
+                                .frame(height: TopicDetailMP.rpx(10))
+                                .overlay(alignment: .leading) {
+                                    GeometryReader { proxy in
+                                        Capsule()
+                                            .fill(CYCinemaTicket.gold)
+                                            .frame(width: proxy.size.width * CGFloat(min(max(bar.percent, 0), 100)) / 100)
+                                    }
+                                }
+                                .clipShape(Capsule())
+                            Text(verbatim: String(bar.count))
+                                .cyText(.caption, monospacedDigit: true)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .frame(minWidth: TopicDetailMP.rpx(44), alignment: .trailing)
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text("topic.reviews.ratingBar \(bar.star) \(bar.count)"))
@@ -1519,14 +1732,16 @@ struct TopicDetailView: View {
             if reviews.preview.isEmpty {
                 if reviews.hasConfirmedNoReviews {
                     Button { asSignedIn { showsReview = true } } label: {
+                        // MP `.det6-empty`: 42rpx padding, 27rpx radius, 29rpx/600 white 还没有评价.
                         Text("topicXcx.reviews.emptyTitle")
-                            .cyText(.bodyCompact)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
-                            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                            .cyText(.bodyCompact, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .frame(maxWidth: .infinity)
+                            .padding(TopicDetailMP.rpx(42))
+                            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: TopicDetailMP.rpx(27), style: .continuous))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(CYPressScaleStyle())
                     .accessibilityIdentifier("topic.reviews.empty")
                     .accessibilityHint(Text("context.review.title"))
                 } else {
@@ -1553,25 +1768,27 @@ struct TopicDetailView: View {
             }
             if let total = reviews.commentCount, total > 5, allReviews != nil {
                 Button { toggleAllReviews(topicID: value.id) } label: {
-                    if allReviewsLoading {
-                        Text("topic.reviews.loadingAll")
-                            .cyText(.meta, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.link)
-                            .cyShimmer(active: true)
-                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                    } else if allReviewsExpanded {
-                        Text("topic.reviews.collapse")
-                            .cyText(.meta, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.link)
-                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                    } else {
-                        Text("topic.reviews.showAll \(total)")
-                            .cyText(.meta, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.link)
-                            .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                    // MP `.rev-more`: a full-width white .07 bar, 24rpx radius, 22rpx padding, 24rpx/600 white label.
+                    Group {
+                        if allReviewsLoading {
+                            Text("topic.reviews.loadingAll")
+                                .cyShimmer(active: true)
+                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                        } else if allReviewsExpanded {
+                            Text("topic.reviews.collapse")
+                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                        } else {
+                            Text("topic.reviews.showAll \(total)")
+                                .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                        }
                     }
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch)
+                    .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: TopicDetailMP.rpx(24), style: .continuous))
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CYPressScaleStyle())
                 .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: allReviewsLoading)
                 .disabled(allReviewsLoading)
                 .accessibilityLabel(Text(allReviewsExpanded ? "topic.reviews.collapse.a11y" : "topic.reviews.showAll.a11y"))
@@ -1585,6 +1802,7 @@ struct TopicDetailView: View {
         let filledStars = reviews.averageRating.map { max(0, min(5, Int($0.rounded()))) } ?? 0
         return HStack(alignment: .center, spacing: CYDS.Space.x3) {
             if let average = reviews.averageRating {
+                // MP `.det6 .row1 .col1`: 72rpx bold.
                 Text(average, format: .number.precision(.fractionLength(0...1)))
                     .cyText(.dataXL)
                     .monospacedDigit()
@@ -1630,14 +1848,17 @@ struct TopicDetailView: View {
             Spacer(minLength: CYDS.Space.x2)
             Button { asSignedIn { showsReview = true } } label: {
                 // MP index.wxml:296 写评价.
+                // MP `.topic .det6 .col3`: 25rpx white on raised grey, 12/27rpx padding, 30rpx radius.
                 Text("context.review.title")
-                    .cyText(.meta, weight: .semibold)
+                    .cyText(.caption, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
-                    .padding(.horizontal, CYDS.Space.x4)
-                    .padding(.vertical, CYDS.Space.x2)
-                    .background(CYDS.Tone.raised, in: Capsule())
+                    .padding(.horizontal, TopicDetailMP.rpx(27))
+                    .padding(.vertical, TopicDetailMP.rpx(12))
+                    .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: TopicDetailMP.rpx(30), style: .continuous))
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CYPressScaleStyle())
             .accessibilityLabel(Text("context.review.title"))
             .accessibilityIdentifier("topic.openReview")
         }
@@ -1652,7 +1873,7 @@ struct TopicDetailView: View {
         let chapters = routeChapters(value)
         // MP `processChaptersList`: stop numbers run on across chapters (1, 2, 3 … over the whole route).
         let starts: [Int] = chapters.indices.map { idx in chapters[..<idx].reduce(0) { $0 + $1.nodes.count } }
-        return VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+        return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(chapters.enumerated()), id: \.offset) { idx, chapter in
                 storyChapterCard(chapter, topic: value, firstStop: starts[idx] + 1)
             }
@@ -1660,14 +1881,16 @@ struct TopicDetailView: View {
         .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
     }
 
-    /// pp7: the route card is the chapter title + its stops (MP `chart-tit` + node list); the chapter's story stays on 剧情.
+    /// pp7: the route block is the chapter title + its stops (MP `chart-tit` + node list); the chapter's story stays on 剧情.
+    /// vf 12-11 (MP `.davidxfxi .chart-tit`): 31rpx/600 white, 42rpx above, 8rpx below.
     private func storyChapterCard(_ chapter: TopicChapter, topic: TopicDetail, firstStop: Int = 1) -> some View {
-        CYGroupedSectionCard {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: CYDS.Space.x2) {
                 Text(verbatim: chapter.title)
-                    .cyText(.sectionTitle)
+                    .cyText(.bodyCompact, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 if chapter.locked {
                     Image(systemName: "lock.fill")
@@ -1676,160 +1899,124 @@ struct TopicDetailView: View {
                         .accessibilityLabel(Text("topic.lockedNotice"))
                 }
             }
-            TopicChapterMetaStrip(chapter: chapter)
-            if !chapter.nodes.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(chapter.nodes.enumerated()), id: \.offset) { nodeIndex, node in
-                        storyTimelineNodeRow(
-                            node,
-                            index: firstStop + nodeIndex,
-                            isLast: nodeIndex == chapter.nodes.count - 1,
-                            topic: topic
-                        )
-                    }
-                }
-                .padding(.top, CYDS.Space.x1)
+            .padding(.top, TopicDetailMP.rpx(42))
+            .padding(.bottom, TopicDetailMP.rpx(8))
+            ForEach(TopicChapterItinerary(chapter: chapter).stops) { stop in
+                storyTimelineNodeRow(stop, index: firstStop + stop.id, topic: topic)
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(chapter.locked ? "topic.chapter.\(chapter.id).locked" : "topic.chapter.\(chapter.id)")
     }
 
-    private func storyTimelineNodeRow(_ node: TopicNode, index: Int, isLast: Bool, topic: TopicDetail) -> some View {
-        HStack(alignment: .top, spacing: CYDS.Space.x3) {
-            VStack(spacing: 0) {
-                Text(verbatim: "\(index)")
-                    .cyText(.caption, weight: .bold)
+    /// MP `.item-walk` (straight-line distance from the previous stop, 23rpx grey, on a dashed orange rail) and the stop
+    /// row: the whole row opens the stop's navigation (MP `goLocation`).
+    @ViewBuilder
+    private func storyTimelineNodeRow(_ stop: TopicChapterItinerary.Stop, index: Int, topic: TopicDetail) -> some View {
+        let node = stop.node
+        if stop.id > 0, let meters = stop.straightLineMeters {
+            let distance = LocaleDisplay.isChinese(locale)
+                ? TopicChapterItinerary.distanceText(meters: meters, chinese: true)
+                : (LocaleDisplay.distance(meters: meters, locale: locale) ?? "")
+            if !distance.isEmpty {
+                Text("topicXcx.route.straightLine \(distance)")
+                    .cyText(.caption)
                     .monospacedDigit()
-                    .foregroundStyle(CYDS.Tone.bg)
-                    .frame(width: 24, height: 24)
-                    .background(CYDS.Tone.text, in: Circle())
-                if !isLast {
-                    Capsule()
-                        .fill(CYDS.Tone.hairline)
-                        .frame(width: 1)
-                        .frame(maxHeight: .infinity)
-                        .padding(.vertical, CYDS.Space.x1)
-                }
-            }
-            .frame(width: 24)
-
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                if let desc = node.description?.trimmingCharacters(in: .whitespacesAndNewlines), !desc.isEmpty, desc != "null" {
-                    Text(verbatim: desc)
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                storyWideNodeCard(node, topic: topic)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, isLast ? 0 : CYDS.Space.x4)
-        }
-    }
-
-    private func storyWideNodeCard(_ node: TopicNode, topic: TopicDetail) -> some View {
-        let foot = TopicXcxFacts.nodeFoot(node)
-        let templateTitle = node.template?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .bottomLeading) {
-                Color.clear
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .overlay { storyNodeCover(node, topic: topic) }
-                    // §8: a photo card with a title over it melts under the 6-layer progressive blur (was a flat scrim).
-                    .overlay {
-                        if !templateTitle.isEmpty {
-                            CYProgressiveCardBlur(start: 0.56) { storyNodeCover(node, topic: topic) }
-                        }
-                    }
-                    .clipped()
-
-                if !templateTitle.isEmpty {
-                    HStack(spacing: CYDS.Space.x1) {
-                        Image(systemName: "play.fill")
-                            .cyText(.micro)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.top, TopicDetailMP.rpx(15))
+                    .padding(.leading, TopicDetailMP.rpx(96))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(alignment: .leading) {
+                        TopicMPVerticalLine()
+                            .stroke(CYDS.Tone.warning.opacity(0.5), style: StrokeStyle(lineWidth: TopicDetailMP.rpx(4), dash: [TopicDetailMP.rpx(8), TopicDetailMP.rpx(6)]))
+                            .frame(width: TopicDetailMP.rpx(4))
+                            .padding(.leading, TopicDetailMP.rpx(42))
+                            .padding(.bottom, -TopicDetailMP.rpx(19))
                             .accessibilityHidden(true)
-                        Text(verbatim: templateTitle)
-                            .cyText(.caption, weight: .semibold)
-                            .lineLimit(1)
                     }
-                    .foregroundStyle(CYDS.Tone.onMedia)
-                    .padding(.horizontal, CYDS.Space.x2)
-                    .padding(.vertical, CYDS.Space.x1)
-                    .cyGlass(in: Capsule())
-                    .padding(CYDS.Space.x2)
-                }
             }
-            .accessibilityHidden(templateTitle.isEmpty)
-
-            let mapURL = TopicStopMapsLink.url(for: node)
-            HStack(alignment: .center, spacing: CYDS.Space.x2) {
-                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    if let merchant = foot.merchant {
-                        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x1) {
-                            Text("topicXcx.nodeFoot \(merchant) \(foot.node)")
-                                .cyText(.cardTitle)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .lineLimit(2)
-                            if foot.merchantCount > 1 {
-                                Text("topicXcx.moreMerchants \(foot.merchantCount)")
-                                    .cyText(.caption)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                            }
-                        }
-                    } else if !node.name.isEmpty {
-                        Text(verbatim: node.name)
-                            .cyText(.cardTitle)
-                            .foregroundStyle(CYDS.Tone.text)
-                            .lineLimit(2)
-                    }
-                    if let address = node.address?.trimmingCharacters(in: .whitespacesAndNewlines), !address.isEmpty, address != "null" {
-                        HStack(alignment: .top, spacing: CYDS.Space.x1) {
-                            Image(systemName: "mappin")
-                                .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.text3)
-                                .accessibilityHidden(true)
-                            Text(verbatim: address)
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .lineLimit(2)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if mapURL != nil || (node.latitude != nil && node.longitude != nil) {
-                    Button {
-                        inAppNavTarget = TopicInAppNavTarget(
-                            name: node.name,
-                            address: node.address,
-                            latitude: node.latitude,
-                            longitude: node.longitude,
-                            externalMapURL: mapURL
-                        )
-                    } label: {
-                        Image(systemName: "location.north.fill")
-                            .cyText(.bodyCompact)
-                            .foregroundStyle(CYDS.Tone.link)
-                            .frame(width: 36, height: 36)
-                            .background(CYDS.Tone.card, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
-                }
-            }
-            .padding(CYDS.Space.x3)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        let mapURL = TopicStopMapsLink.url(for: node)
+        if mapURL != nil || (node.latitude != nil && node.longitude != nil) {
+            Button {
+                inAppNavTarget = TopicInAppNavTarget(
+                    name: node.name,
+                    address: node.address,
+                    latitude: node.latitude,
+                    longitude: node.longitude,
+                    externalMapURL: mapURL
+                )
+            } label: {
+                storyWideNodeCard(node, index: index, topic: topic)
+            }
+            .buttonStyle(CYPressScaleStyle())
+            .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
+        } else {
+            storyWideNodeCard(node, index: index, topic: topic)
+        }
     }
 
+    /// vf 12-11 (MP `.davidxfxi .li.item`): card grey row, 27rpx radius, 24/22rpx padding, 19rpx above — a 50rpx orange
+    /// number disc, a 115rpx photo (19rpx radius), then the stop name 29rpx/600, address and hours 23rpx grey, 到店礼 line.
+    private func storyWideNodeCard(_ node: TopicNode, index: Int, topic: TopicDetail) -> some View {
+        HStack(alignment: .center, spacing: TopicDetailMP.rpx(23)) {
+            Text(verbatim: "\(index)")
+                .cyText(.caption, weight: .heavy, monospacedDigit: true)
+                .foregroundStyle(CYDS.Tone.onAccent)
+                .frame(width: TopicDetailMP.rpx(50), height: TopicDetailMP.rpx(50))
+                .background(CYDS.Tone.warning, in: Circle())
+                .accessibilityHidden(true)
+            Color.clear
+                .frame(width: TopicDetailMP.rpx(115), height: TopicDetailMP.rpx(115))
+                .overlay { storyNodeCover(node, topic: topic) }
+                .clipShape(RoundedRectangle(cornerRadius: TopicDetailMP.rpx(19), style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: TopicXcxRouteSection.stopTitle(node))
+                    .cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                if let address = node.address?.trimmingCharacters(in: .whitespacesAndNewlines), !address.isEmpty, address != "null" {
+                    Text(verbatim: address)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                        .multilineTextAlignment(.leading)
+                        .padding(.top, TopicDetailMP.rpx(14))
+                }
+                if let hours = node.businessTime?.trimmingCharacters(in: .whitespacesAndNewlines), !hours.isEmpty, hours != "null" {
+                    Text(verbatim: hours)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(2)
+                        .padding(.top, TopicDetailMP.rpx(10))
+                }
+                if let gift = node.shopGift?.trimmingCharacters(in: .whitespacesAndNewlines), !gift.isEmpty, gift != "null" {
+                    Text("topic.merchant.gift \(gift)")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.warning)
+                        .padding(.top, TopicDetailMP.rpx(4))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, TopicDetailMP.rpx(24))
+        .padding(.horizontal, TopicDetailMP.rpx(22))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: TopicDetailMP.rpx(27), style: .continuous))
+        .padding(.top, TopicDetailMP.rpx(19))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// MP `stationImage`: the stop's merchant / own / template image, else the route cover, else the bundled route art.
     @ViewBuilder
     private func storyNodeCover(_ node: TopicNode, topic: TopicDetail) -> some View {
         let candidates: [String?] = [
-            node.template?.imageURL,
-            node.images.first,
-            node.merchants.first?.coverImage,
             node.merchants.first?.imageURL,
+            node.merchants.first?.coverImage,
+            node.images.first,
+            node.template?.imageURL,
             topic.imageURL
         ]
         let fallback = (topic.productType == 2 ? MPAsset.BannerCover.feNight : MPAsset.BannerCover.routeCityCover)
@@ -1839,7 +2026,7 @@ struct TopicDetailView: View {
            let url = QuestifyCardArtwork.safeURL(raw) {
             PlayerFeedRemoteImage(
                 url: url,
-                maxPixel: 720,
+                maxPixel: 240,
                 placeholder: { fallback },
                 failure: { fallback }
             )
@@ -1850,44 +2037,46 @@ struct TopicDetailView: View {
         }
     }
 
+    /// vf 12-11 (MP `.topic-story-paywall`): a 72 pt fade into black, then a 20 pt-radius card fading from clear to
+    /// black — accent 19 pt title, 12 pt grey line, 30 pt price, full-width 立即解锁 pill and 已购？去票夹.
     private func paywallSectionCard(_ value: TopicDetail) -> some View {
         VStack(spacing: 0) {
             LinearGradient(
-                colors: [CYDS.Tone.bg.opacity(0), CYDS.Tone.bg.opacity(0.85), CYDS.Tone.bg],
+                colors: [CYDS.Tone.bg.opacity(0), CYDS.Tone.bg],
                 startPoint: .top,
                 endPoint: .bottom
             )
-            .frame(height: 56)
-            .padding(.top, -40)
+            .frame(height: TopicDetailMP.rpx(144))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
 
-            VStack(alignment: .center, spacing: CYDS.Space.x3) {
+            VStack(alignment: .center, spacing: CYDS.Space.x2) {
                 G8JT.text("g8jt.paywall.title")
-                    .cyText(.sheetTitle)
-                    .foregroundStyle(CYDS.Tone.text)
+                    .cyText(.sectionTitle, weight: .bold)
+                    .foregroundStyle(CYRGB(hex: Theme.MiniProgramChrome.tabSelectedHex).swiftUIColor)
                     .multilineTextAlignment(.center)
                 HStack(spacing: CYDS.Space.x1) {
                     Text("topic.lockedChapters")
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
                     Text(verbatim: String(value.lockedChapterCount))
-                        .cyText(.meta, weight: .semibold)
+                        .cyText(.caption, weight: .semibold)
                         .cyNumericRoll(Double(value.lockedChapterCount))
-                        .foregroundStyle(CYDS.Tone.text)
+                        .foregroundStyle(CYDS.Tone.text2)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("topic.lockedChapters")
                 if sellsSelfPlay(value) {
                     Text(TopicXcxFacts.showsInStorePerks(value) ? "topicXcx.paywall.detail" : "topicXcx.paywall.detailNoPerks")
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
                         .multilineTextAlignment(.center)
                 }
                 if value.selfPlay == 1, selfPlayOnSale(value), let price = value.selfPlayPrice {
                     Text(verbatim: LocaleDisplay.money(price, locale: locale))
-                        .cyText(.numericTitle)
+                        .cyText(.pageTitle, monospacedDigit: true)
                         .foregroundStyle(CYDS.Tone.text)
+                        .padding(.top, CYDS.Space.x2)
                         .accessibilityIdentifier("topic.paywall.price")
                 }
                 if sellsSelfPlay(value) {
@@ -1901,18 +2090,28 @@ struct TopicDetailView: View {
                 if ticketWalletDestination != nil {
                     Button { showingTickets = true } label: {
                         Text("topicXcx.paywall.purchased")
-                            .cyText(.meta, weight: .medium)
-                            .foregroundStyle(CYDS.Tone.link)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .frame(minHeight: CYDS.Size.touch)
                     }
                     .buttonStyle(.cy(.text, fullWidth: false))
                     .accessibilityIdentifier("topic.paywall.tickets")
                 }
             }
-            .padding(CYDS.Space.x5)
+            .padding(.vertical, TopicDetailMP.rpx(40))
+            .padding(.horizontal, TopicDetailMP.rpx(36))
             .frame(maxWidth: .infinity)
-            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-            .padding(.horizontal, CYDS.Space.pageX)
+            .background(
+                LinearGradient(
+                    stops: [.init(color: CYDS.Tone.bg.opacity(0), location: 0), .init(color: CYDS.Tone.bg, location: 0.665)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                in: RoundedRectangle(cornerRadius: TopicDetailMP.rpx(40), style: .continuous)
+            )
+            .padding(.horizontal, TopicDetailMP.rpx(32))
         }
+        .padding(.top, -TopicDetailMP.rpx(72))
     }
     private var detail: TopicDetail? { phase.value }
     /// REV-B B-08: MP `metaTime` from seconds, else the games' minutes, else hidden. Then 节点 and 玩法 counts.
@@ -2471,5 +2670,147 @@ private struct TopicInAppMapNavigationSheet: View {
     private func formatETA(_ seconds: TimeInterval) -> String {
         let mins = max(1, Int((seconds / 60).rounded()))
         return isChinese ? "步行约 \(mins) 分钟" : "~\(mins) min walk"
+    }
+}
+
+// MARK: - vf 12-11 mini-program fidelity helpers (pages/topic/index/index.wxss)
+
+/// Mini-program rpx → pt (screen width / 750; 375 pt board fallback). View code on the main actor only.
+fileprivate enum TopicDetailMP {
+    static func rpx(_ v: CGFloat) -> CGFloat { v * scale }
+    static var scale: CGFloat { MainActor.assumeIsolated { () -> CGFloat in
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let w = scenes.first.map { min($0.screen.bounds.width, $0.screen.bounds.height) } ?? 375
+        return (w > 0 ? w : 375) / 750 } }
+}
+
+/// MP `.topic .det-type` section: 33rpx/600 light grey heading (42rpx above, 23rpx below by default), content on black,
+/// 31rpx side gutters (`.topic .tabcont`).
+fileprivate struct TopicMPSection<Content: View>: View {
+    private let title: Text?
+    private let top: CGFloat?
+    private let titleGap: CGFloat?
+    private let content: Content
+
+    init(_ title: Text?, top: CGFloat? = nil, titleGap: CGFloat? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.top = top
+        self.titleGap = titleGap
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: titleGap ?? TopicDetailMP.rpx(23)) {
+            if let title {
+                title
+                    .cyText(.cardTitle, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.87))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, top ?? TopicDetailMP.rpx(42))
+        .padding(.horizontal, TopicDetailMP.rpx(31))
+    }
+}
+
+/// MP `.topic .topic-audio` row: icon, text, chevron on card grey, 27rpx radius, 24/28rpx padding, 44 pt minimum.
+fileprivate struct TopicMPRowLabel<Content: View>: View {
+    let systemImage: String
+    var showsChevron = true
+    private let content: Content
+
+    init(systemImage: String, showsChevron: Bool = true, @ViewBuilder content: () -> Content) {
+        self.systemImage = systemImage
+        self.showsChevron = showsChevron
+        self.content = content()
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: TopicDetailMP.rpx(20)) {
+            Image(systemName: systemImage)
+                .cyText(.bodyCompact, weight: .medium)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityHidden(true)
+            content
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if showsChevron {
+                Image(systemName: "chevron.right")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, TopicDetailMP.rpx(24))
+        .padding(.horizontal, TopicDetailMP.rpx(28))
+        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: TopicDetailMP.rpx(27), style: .continuous))
+        .contentShape(Rectangle())
+    }
+}
+
+/// MP `.ttabs`: three equal tabs, 92rpx tall on black with a white .1 bottom line; 29rpx labels (grey, the current
+/// one white 600) and a 69 x 4rpx white underline under the current tab.
+fileprivate struct TopicMPTabBar: View {
+    let items: [(TopicXcxTab, LocalizedStringKey)]
+    @Binding var selection: TopicXcxTab
+    @Namespace private var underline
+    @QuestifyReduceMotion private var reduceMotion
+
+    init(items: [(TopicXcxTab, LocalizedStringKey)], selection: Binding<TopicXcxTab>) {
+        self.items = items
+        self._selection = selection
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                let isSelected = item.0 == selection
+                Button {
+                    selection = item.0
+                } label: {
+                    Text(item.1)
+                        .cyText(.bodyCompact, weight: isSelected ? .semibold : .regular)
+                        .foregroundStyle(isSelected ? CYDS.Tone.text : CYDS.Tone.text2)
+                        .frame(maxWidth: .infinity, minHeight: TopicDetailMP.rpx(92))
+                        .overlay(alignment: .bottom) {
+                            if isSelected {
+                                Capsule()
+                                    .fill(CYDS.Tone.text)
+                                    .frame(width: TopicDetailMP.rpx(69), height: TopicDetailMP.rpx(4))
+                                    .matchedGeometryEffect(id: "topic.tabs.underline", in: underline)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(CYPressScaleStyle())
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .background(CYDS.Tone.bg)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Color.white.opacity(0.1))
+                .frame(height: CYDS.Size.hairline)
+                .accessibilityHidden(true)
+        }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: selection)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
+/// A vertical line through the middle of its frame (MP `.item-walk::before` dashed rail).
+fileprivate struct TopicMPVerticalLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        return path
     }
 }
