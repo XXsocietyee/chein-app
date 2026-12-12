@@ -83,12 +83,12 @@ struct DiscordServerCreatePage: View {
                     session.pickTemplate(template.id)
                     session.serverName = DiscordData.serverName(template: template.id).text(lang)
                 } label: {
+                    let mark = templateMark(template.id)
                     HStack(spacing: CheinRadius.s) {
-                        Image(systemName: template.symbol)
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(discordInk(on: template.tint))
+                        Text(mark.glyph)
+                            .font(.system(size: 20))
                             .frame(width: DiscordMeasure.tile, height: DiscordMeasure.tile)
-                            .background(discordTint(template.tint), in: CheinRadius.continuous(CheinRadius.s))
+                            .background(mark.fill, in: CheinRadius.continuous(CheinRadius.s))
                         DiscordText(copy: template.name, style: .body, weight: .semibold)
                         Spacer(minLength: CheinRadius.s)
                         Image(systemName: "chevron.right")
@@ -104,7 +104,16 @@ struct DiscordServerCreatePage: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.s)
             }
-            DiscordSectionTitle(copy: CheinCopy(zh: "已经有邀请了？", en: "Already have an invite?"))
+            DiscordText(
+                copy: CheinCopy(zh: "已经有邀请了？", en: "Already have an invite?"),
+                style: .footnote,
+                weight: .semibold,
+                color: CheinColor.textSecondary,
+                alignment: .center
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.sectionTop)
             DiscordWideButton(title: CheinCopy(zh: "通过邀请链接加入服务器", en: "Join a server with an invite link"), kind: .secondary) {
                 session.open("dc-join")
             }
@@ -130,7 +139,12 @@ struct DiscordServerCreatePage: View {
                         .font(.chein(.title2, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                         .frame(width: DiscordMeasure.upload, height: DiscordMeasure.upload)
-                        .overlay(Circle().strokeBorder(CheinColor.textTertiary))
+                        .overlay(
+                            Circle().strokeBorder(
+                                CheinColor.textTertiary,
+                                style: StrokeStyle(lineWidth: 2, dash: [6, 4])
+                            )
+                        )
                     Image(systemName: "plus")
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(CheinColor.primaryText)
@@ -167,7 +181,9 @@ struct DiscordServerCreatePage: View {
                 .foregroundColor(CheinColor.textSecondary)
             + Text(CheinCopy(zh: "社区准则", en: "Community guidelines").text(lang))
                 .foregroundColor(CheinColor.textPrimary)
-                .fontWeight(.semibold))
+                .fontWeight(.semibold)
+            + Text(lang == .en ? "." : "。")
+                .foregroundColor(CheinColor.textSecondary))
             .font(.chein(.footnote))
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -176,6 +192,17 @@ struct DiscordServerCreatePage: View {
         .buttonStyle(DiscordPress())
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
+    }
+
+    private func templateMark(_ id: Int) -> (glyph: String, fill: Color) {
+        switch id {
+        case 0: ("🎒", Color(red: 88 / 255, green: 101 / 255, blue: 242 / 255))
+        case 1: ("🌃", Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255))
+        case 2: ("📷", Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255))
+        case 3: ("🚲", Color(red: 122 / 255, green: 90 / 255, blue: 47 / 255))
+        case 4: ("🎲", Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255))
+        default: ("🏠", Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255))
+        }
     }
 
     private func submitServer() {
@@ -386,6 +413,9 @@ struct DiscordSetupSheet: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 850_000_000)
             session.startSetup(id)
+            if session.setupDone.count == DiscordData.setupSteps.count {
+                session.show(CheinCopy(zh: "服务器设置完成 🎉", en: "Server setup complete 🎉"))
+            }
             busyID = nil
         }
     }

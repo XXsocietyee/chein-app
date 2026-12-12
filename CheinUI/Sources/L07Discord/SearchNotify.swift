@@ -32,10 +32,10 @@ struct DiscordSearchPage: View {
         let mo = CheinCopy(zh: "墨墨", en: "Mo Mo")
         let rules = CheinCopy(
             zh: "📌 俱乐部守则：集合不迟到、拍照先征得同意、离队前在频道里说一声。",
-            en: "📌 Club rules: Be on time, ask before taking photos, and say so in the channel before you leave the group."
+            en: "📌 Club rules: arrive on time, ask before taking photos, and say so in the channel before leaving the group."
         )
         return [
-            DiscordSearchHit(id: "m1", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "公告", en: "Announcements"), time: CheinCopy(zh: "12月9日 10:00", en: "Dec 9, 10:00"), body: rules),
+            DiscordSearchHit(id: "m1", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "公告", en: "Announcements"), time: CheinCopy(zh: "12月9日 10:00", en: "Dec 9 10:00"), body: rules),
             DiscordSearchHit(id: "m2", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "公告", en: "Announcements"), time: nil, body: CheinCopy(zh: "本周活动：周五外滩夜行，周日苏州河骑行。报名请看 #活动通知", en: "This week's events: Bund Night Walk on Friday, Suzhou Creek ride on Sunday. Sign up in #event-notices")),
             DiscordSearchHit(id: "m3", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "闲聊", en: "Chat"), time: CheinCopy(zh: "今天 18:02", en: "Today 18:02"), body: CheinCopy(zh: "各位今晚的外滩夜行照常，天气不错 🌙", en: "Tonight's Bund Night Walk is on as usual. Nice weather 🌙")),
             DiscordSearchHit(id: "m4", name: lin, letter: "野", tint: 1, channel: CheinCopy(zh: "闲聊", en: "Chat"), time: nil, body: CheinCopy(zh: "收到，我带两位朋友", en: "Got it, I'm bringing two friends")),
@@ -114,8 +114,14 @@ struct DiscordSearchPage: View {
                             HStack(alignment: .top, spacing: CheinRadius.s) {
                                 DiscordAvatar(letter: hit.letter, tint: hit.tint, size: DiscordMeasure.avatar)
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                                    DiscordText(copy: hit.name, style: .body, weight: .semibold)
-                                    DiscordText(copy: channelLine(hit), style: .footnote, color: CheinColor.textTertiary)
+                                    (Text(hit.name.text(lang))
+                                        .font(.chein(.body, weight: .semibold))
+                                        .foregroundColor(CheinColor.textPrimary)
+                                    + Text("  ")
+                                    + Text(channelLine(hit).text(lang))
+                                        .font(.chein(.footnote))
+                                        .foregroundColor(CheinColor.textTertiary))
+                                    .fixedSize(horizontal: false, vertical: true)
                                     DiscordText(copy: hit.body, style: .subhead, color: CheinColor.textSecondary)
                                 }
                                 Spacer(minLength: 0)
@@ -213,8 +219,8 @@ struct DiscordSearchPage: View {
 
     private func memberColor(_ person: DiscordPerson) -> Color {
         switch person.role.zh {
-        case "群主": CheinColor.warning
-        case "管理员": CheinColor.accent
+        case "群主": roleSwatch(0)
+        case "管理员": roleSwatch(1)
         default: CheinColor.textPrimary
         }
     }
@@ -370,7 +376,7 @@ struct DiscordNotifyPage: View {
                                         muteTaps += 1
                                         session.show(CheinCopy(zh: "已静音，@提及仍会提醒", en: "Muted. @mentions still notify you"))
                                     },
-                                    delete: { session.deleteNotice(notice.id) }
+                                    delete: { deleteLocal(notice) }
                                 )
                         }
                     }
@@ -400,13 +406,13 @@ struct DiscordNotifyPage: View {
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 Text(notice.letter)
                     .font(.chein(.footnote, weight: .bold))
-                    .foregroundStyle(notice.tint == 1 ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
-                    .background(serverFill(notice.tint), in: CheinRadius.continuous(CheinRadius.s))
+                    .background(serverFill(notice.id), in: CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     DiscordText(copy: titleCopy(notice), style: .body, weight: .semibold)
                     DiscordText(copy: bodyCopy(notice), style: .subhead, color: CheinColor.textSecondary)
-                    DiscordText(copy: notice.when, style: .footnote, color: CheinColor.textTertiary)
+                    DiscordText(copy: whenCopy(notice), style: .footnote, color: CheinColor.textTertiary)
                 }
                 Spacer(minLength: CheinRadius.s)
                 if notice.unread && !readIDs.contains(notice.id) {
@@ -432,18 +438,52 @@ struct DiscordNotifyPage: View {
     }
 
     private func bodyCopy(_ notice: DiscordNotice) -> CheinCopy {
-        if notice.id == "n4" {
+        switch notice.id {
+        case "n2":
+            return CheinCopy(
+                zh: "今晚 19:30 老码头集合 @探索者 记得带上次的通关卡",
+                en: "Meet at Old Dock at 19:30 tonight @Explorer remember to bring last time's clear card"
+            )
+        case "n3":
+            return CheinCopy(
+                zh: "圣诞夜 · 城市寻树 · 12月24日 18:00",
+                en: "Christmas Eve · City Tree Hunt · Dec 24 18:00"
+            )
+        case "n4":
             return CheinCopy(zh: "阿柚：别买过期卷就行 😂", en: "A-You: Just don't buy expired coupons 😂")
+        default:
+            return notice.body
         }
-        return notice.body
     }
 
-    private func serverFill(_ tint: Int) -> Color {
-        switch tint {
-        case 1: CheinColor.success
-        case 3: CheinColor.sealInk
-        default: CheinColor.accent
+    private func whenCopy(_ notice: DiscordNotice) -> CheinCopy {
+        if notice.id == "n3" {
+            return CheinCopy(zh: "1 小时前", en: "1h ago")
         }
+        return notice.when
+    }
+
+    private func serverFill(_ id: String) -> Color {
+        switch id {
+        case "n1", "n2", "n3":
+            Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255)
+        case "n4":
+            Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255)
+        default:
+            Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255)
+        }
+    }
+
+    private func deleteLocal(_ notice: DiscordNotice) {
+        guard let index = session.notices.firstIndex(where: { $0.id == notice.id }) else { return }
+        let removed = session.notices.remove(at: index)
+        session.undoToken += 1
+        session.deleteHaptic += 1
+        session.undo = DiscordUndo(
+            token: session.undoToken,
+            message: CheinCopy(zh: "已删除", en: "Deleted"),
+            notice: removed
+        )
     }
 }
 

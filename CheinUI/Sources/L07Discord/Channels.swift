@@ -352,7 +352,7 @@ struct DiscordInviteSheet: View {
     }
 
     var body: some View {
-        DiscordSheetFrame(title: CheinCopy(zh: "邀请好友加入 \(DiscordData.server.zh)", en: "Invite friends to \(DiscordData.server.en)"), full: true) {
+        DiscordSheetFrame(title: CheinCopy(zh: "邀请好友加入 \(DiscordData.server.zh)", en: "Invite friends to join \(DiscordData.server.en)"), full: true) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 DiscordSearchField(prompt: CheinCopy(zh: "搜索好友", en: "Search friends"), text: session.binding(\.inviteQuery))
                 ForEach(friends) { friend in

@@ -6,15 +6,15 @@ private func shownRole(_ name: String) -> CheinCopy {
     return DiscordData.roleName(name)
 }
 
-private func roleSwatch(_ index: Int) -> Color {
+func roleSwatch(_ index: Int) -> Color {
     switch index {
-    case 0: CheinColor.warning
-    case 1: CheinColor.accent
+    case 0: Color(red: 1, green: 179 / 255, blue: 64 / 255)
+    case 1: Color(red: 100 / 255, green: 168 / 255, blue: 1)
     case 2: CheinColor.success
-    case 3: CheinColor.textSecondary
-    case 4: CheinColor.sealInk
-    case 5: CheinColor.destructive
-    default: CheinColor.accent
+    case 3: Color(red: 199 / 255, green: 199 / 255, blue: 199 / 255)
+    case 4: Color(red: 191 / 255, green: 90 / 255, blue: 242 / 255)
+    case 5: Color(red: 1, green: 105 / 255, blue: 97 / 255)
+    default: Color(red: 90 / 255, green: 200 / 255, blue: 250 / 255)
     }
 }
 
@@ -153,31 +153,33 @@ struct DiscordRoleEditPage: View {
                             .padding(.horizontal, CheinSpace.side)
                             .padding(.top, CheinRadius.xs)
                     }
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: CheinRadius.s) {
-                            ForEach(0..<7, id: \.self) { index in
-                                Button {
-                                    guard !locked else { return }
-                                    session.roleColor = index
-                                } label: {
-                                    Circle()
-                                        .fill(roleSwatch(index))
-                                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                        .overlay {
-                                            if session.roleColor == index {
-                                                Circle().strokeBorder(CheinColor.textPrimary, lineWidth: CheinRadius.xs)
-                                            }
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: CheinHit.minimum, maximum: CheinHit.minimum), spacing: CheinRadius.s)],
+                        alignment: .leading,
+                        spacing: CheinRadius.s
+                    ) {
+                        ForEach(0..<7, id: \.self) { index in
+                            Button {
+                                guard !locked else { return }
+                                session.roleColor = index
+                            } label: {
+                                Circle()
+                                    .fill(roleSwatch(index))
+                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                    .overlay {
+                                        if session.roleColor == index {
+                                            Circle().strokeBorder(CheinColor.textPrimary, lineWidth: 3)
                                         }
-                                }
-                                .buttonStyle(DiscordPress())
-                                .disabled(locked)
-                                .accessibilityLabel(Text(lang == .en ? "Color \(index + 1)" : "颜色 \(index + 1)"))
-                                .accessibilityAddTraits(session.roleColor == index ? .isSelected : [])
+                                    }
                             }
+                            .buttonStyle(DiscordPress())
+                            .disabled(locked)
+                            .accessibilityLabel(Text(lang == .en ? "Color \(index + 1)" : "颜色 \(index + 1)"))
+                            .accessibilityAddTraits(session.roleColor == index ? .isSelected : [])
                         }
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.vertical, CheinRadius.s)
                     }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, CheinRadius.s)
                     .cheinHaptic(.selection, trigger: session.roleColor)
                 }
                 DiscordSectionTitle(copy: CheinCopy(zh: "权限", en: "Permissions"))
@@ -223,9 +225,8 @@ struct DiscordRoleEditPage: View {
                 }
                 if !roleKey.isEmpty, !locked, category == nil {
                     DiscordDangerButton(title: CheinCopy(zh: "删除身份组", en: "Delete role")) {
-                        let name = session.roleNameText.isEmpty ? DiscordData.roleName(roleKey).text(lang) : session.roleNameText
                         session.dialog = DiscordDialog(
-                            title: CheinCopy(zh: "删除身份组「\(name)」？", en: "Delete role \"\(name)\"?"),
+                            title: deleteTitle,
                             message: CheinCopy(zh: "成员会回到「成员」身份组。", en: "Members will go back to the \"Members\" role."),
                             confirm: CheinCopy(zh: "删除", en: "Delete"),
                             destructive: true,
@@ -307,6 +308,15 @@ struct DiscordRoleEditPage: View {
         if session.rolePerms.count != DiscordData.perms.count {
             session.rolePerms = DiscordData.permDefaults(session.editingRole)
         }
+    }
+
+    private var deleteTitle: CheinCopy {
+        let typed = session.roleNameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let seeded = shownRole(roleKey)
+        if typed.isEmpty || typed == seeded.zh || typed == seeded.en {
+            return CheinCopy(zh: "删除身份组「\(seeded.zh)」？", en: "Delete role \"\(seeded.en)\"?")
+        }
+        return CheinCopy(zh: "删除身份组「\(typed)」？", en: "Delete role \"\(typed)\"?")
     }
 
     private func permBinding(_ index: Int) -> Binding<Bool> {
