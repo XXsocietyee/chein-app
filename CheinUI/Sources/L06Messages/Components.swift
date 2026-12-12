@@ -241,6 +241,7 @@ struct L06SwipeButton: Identifiable {
     let title: CheinCopy
     let tint: Color
     var systemImage: String = "trash"
+    var label: CheinCopy?
     let run: () -> Void
 }
 
@@ -249,6 +250,7 @@ struct L06SwipeRow<Content: View>: View {
     let buttons: [L06SwipeButton]
     let onFullSwipe: () -> Void
     @ViewBuilder var content: () -> Content
+    @Environment(\.cheinLang) private var lang
     @State private var offset: CGFloat = 0
 
     private var reveal: CGFloat { CGFloat(buttons.count) * CheinSpace.rowHeight }
@@ -275,6 +277,7 @@ struct L06SwipeRow<Content: View>: View {
                         .background(button.tint)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text((button.label ?? button.title).text(lang)))
                 }
             }
             content()

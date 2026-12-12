@@ -37,6 +37,9 @@ struct L06ChatView: View {
     @State private var loaded = false
     @State private var contextID: String?
     @State private var holdStarted: Date?
+    @State private var reportTitle = CheinCopy(zh: "举报内容", en: "Report content")
+    @State private var reportNote = ""
+    @State private var reportPick: String?
 
     init(kind: Kind, state: String) {
         self.kind = kind
@@ -49,25 +52,35 @@ struct L06ChatView: View {
             HStack(spacing: 0) {
                 if kind == .direct, model.peer != "sys", state != "system" {
                     L06IconButton(systemName: "person", label: CheinCopy(zh: "查看主页", en: "View profile")) {
-                        session.go("friend-profile", context: ["person": model.peer])
+                        session.go(CheinLink.to("friend-profile"), context: ["person": model.peer])
                     }
                 }
                 if kind == .room {
                     L06IconButton(systemName: "info.circle", label: CheinCopy(zh: "频道信息", en: "Channel info")) {
-                        session.go("channel-info", context: ["channel": model.roomID])
+                        session.go(CheinLink.to("channel-info"), context: ["channel": model.roomID])
                     }
                 }
-                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { more() }
+                if kind == .direct {
+                    L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { more() }
+                }
             }
         }) {
             VStack(spacing: 0) {
+                if showsHero { hero }
                 if let status = statusPage {
                     status
                 } else {
                     banners
+                    if model.phase == "loading" {
+                        L06Skeleton(rows: 4)
+                    } else {
                     ScrollViewReader { proxy in
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: CheinRadius.s) {
+                                if showsWelcome {
+                                    L06Label(welcomeLine, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+                                        .frame(maxWidth: .infinity)
+                                }
                                 if showsHistory {
                                     Button {
                                         loadEarlier()
@@ -87,18 +100,23 @@ struct L06ChatView: View {
                                 if kind == .room, model.messages.isEmpty, model.phase == "empty" {
                                     L06Label(CheinCopy(zh: "你创建了频道「\(model.roomName.zh)」", en: "You created the channel “\(model.roomName.en)”"), style: .footnote, color: CheinColor.textSecondary)
                                         .frame(maxWidth: .infinity)
-                                    L06Status(title: CheinCopy(zh: "频道刚刚建好", en: "Channel just created"), detail: CheinCopy(zh: "发第一条消息，和大家打个招呼吧", en: "Send the first message and say hi to everyone"), actionTitle: CheinCopy(zh: "打个招呼", en: "Say hi")) {
+                                    L06Status(title: CheinCopy(zh: "频道刚刚建好", en: "Channel just created"), detail: CheinCopy(zh: "发第一条消息，和大家打个招呼吧", en: "Send the first message and say hi to everyone"), actionTitle: CheinCopy(zh: "👋 打个招呼", en: "👋 Say hi")) {
                                         model.send(text: CheinCopy(zh: "大家好 👋", en: "Hi everyone 👋"), session: session)
                                     }
                                 } else if model.messages.isEmpty {
                                     L06Status(title: CheinCopy(zh: "还没有消息", en: "No messages yet"), detail: CheinCopy(zh: "打个招呼吧", en: "Say hi!"))
                                 }
                                 if kind == .direct, model.peer == "sys" || state == "system" {
-                                    Button { session.go("report-list") } label: {
+                                    Button { session.go(CheinLink.to("report-list")) } label: {
                                         HStack {
                                             L06Label(CheinCopy(zh: "我的举报", en: "My reports"), weight: .semibold)
                                             Spacer()
-                                            Circle().fill(CheinColor.accent).frame(width: CheinRadius.s, height: CheinRadius.s)
+                                            Text("1")
+                                                .font(.chein(.caption, weight: .bold))
+                                                .foregroundStyle(CheinColor.textPrimary)
+                                                .frame(minWidth: CheinRadius.m, minHeight: CheinRadius.m)
+                                                .background(CheinColor.accent, in: Capsule())
+                                                .accessibilityLabel(Text(CheinCopy(zh: "1 条新进度", en: "1 new update").text(lang)))
                                             Image(systemName: "chevron.right").font(.chein(.footnote, weight: .semibold)).foregroundStyle(CheinColor.textTertiary)
                                         }
                                         .padding(.horizontal, CheinSpace.side)
@@ -106,6 +124,8 @@ struct L06ChatView: View {
                                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityLabel(Text(CheinCopy(zh: "我的举报，1 条新进度", en: "My reports, 1 new update").text(lang)))
                                 }
                                 ForEach(model.messages) { bubble in
                                     bubbleView(bubble).id(bubble.id)
@@ -125,12 +145,17 @@ struct L06ChatView: View {
                             if let id { proxy.scrollTo(id, anchor: .center) }
                         }
                     }
+                    }
                 }
                 if showsComposer { composer }
             }
         }
         .overlay { contextOverlay }
-        .onChange(of: sheet) { _, _ in sheetQuery = "" }
+        .onChange(of: sheet) { _, _ in
+            sheetQuery = ""
+            reportNote = ""
+            reportPick = nil
+        }
         .onAppear {
             guard !loaded else { return }
             loaded = true
@@ -144,12 +169,48 @@ struct L06ChatView: View {
     private var title: CheinCopy {
         if kind == .direct, model.peer == "sys" || state == "system" { return CheinCopy(zh: "城瘾小助手", en: "Chein Assistant") }
         if kind == .room { return model.roomName }
-        if model.peer == "hub" { return CheinCopy(zh: "城瘾官方", en: "Chein Official") }
-        return L06People.name(model.peer)
+        return CheinCopy(zh: " ", en: " ")
+    }
+
+    private var peerName: CheinCopy {
+        model.peer == "hub" ? CheinCopy(zh: "城瘾官方", en: "Chein Official") : L06People.name(model.peer)
+    }
+
+    private var showsHero: Bool {
+        kind == .direct && model.peer != "sys" && state != "system"
+    }
+
+    private var hero: some View {
+        Button {
+            session.go(CheinLink.to("friend-profile"), context: ["person": model.peer])
+        } label: {
+            VStack(spacing: CheinRadius.xs) {
+                HStack(spacing: CheinRadius.xs) {
+                    L06Label(peerName, style: .title3, weight: .bold)
+                    if model.official {
+                        L06Label(CheinCopy(zh: "官方", en: "Official"), style: .caption, weight: .semibold, color: CheinColor.accent)
+                    }
+                }
+                L06Label(statusLine, style: .footnote, color: CheinColor.textSecondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, CheinSpace.side)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(peerName.text(lang)))
+    }
+
+    private var showsWelcome: Bool {
+        kind == .room && !["loading", "error", "not-member", "empty", "signed-out"].contains(model.phase)
+    }
+
+    private var welcomeLine: CheinCopy {
+        let count = model.members.count
+        return CheinCopy(zh: "\(count) 位成员 · 欢迎来到「\(model.roomName.zh)」", en: "\(count) members · Welcome to “\(model.roomName.en)”")
     }
 
     private var showsHistory: Bool {
-        !model.noMore && !model.messages.isEmpty && model.peer != "sys" && state != "system"
+        kind == .direct && !model.noMore && !model.messages.isEmpty && model.peer != "sys" && state != "system"
     }
 
     private var showsComposer: Bool {
@@ -164,7 +225,7 @@ struct L06ChatView: View {
     private var statusPage: L06Status? {
         switch model.phase {
         case "signed-out":
-            return L06Status(title: CheinCopy(zh: "登录后查看", en: "Log in to view"), detail: kind == .room ? CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Log in to view club channels and messages") : CheinCopy(zh: "登录后查看消息", en: "Log in to view messages"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) { session.go("login") }
+            return L06Status(title: CheinCopy(zh: "登录后查看", en: "Log in to view"), detail: kind == .room ? CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Log in to view club channels and messages") : CheinCopy(zh: "登录后查看消息", en: "Log in to view messages"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) { session.go(CheinLink.to("login")) }
         case "error":
             return L06Status(title: CheinCopy(zh: kind == .room ? "频道消息加载失败" : "消息加载失败", en: kind == .room ? "Couldn't load channel messages" : "Couldn’t load messages"), detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { model.phase = "normal"; model.bootstrap(session: session, catalogState: "normal") }
         case "missing":
@@ -174,7 +235,7 @@ struct L06ChatView: View {
         case "no-permission":
             return L06Status(title: CheinCopy(zh: "这个会话无法打开", en: "This chat can't be opened"), detail: CheinCopy(zh: "对方已注销或会话已失效", en: "The other party has deleted their account or the chat has expired"), actionTitle: CheinCopy(zh: "返回消息列表", en: "Back to messages")) { session.back() }
         case "not-member":
-            return L06Status(title: CheinCopy(zh: "加入俱乐部后可查看频道", en: "Join the club to view channels"), detail: CheinCopy(zh: "这个频道只对俱乐部成员开放", en: "This channel is for club members only"), actionTitle: CheinCopy(zh: "去加入俱乐部", en: "Join a club")) { session.go("club-detail") }
+            return L06Status(title: CheinCopy(zh: "加入俱乐部后可查看频道", en: "Join the club to view channels"), detail: CheinCopy(zh: "这个频道只对俱乐部成员开放", en: "This channel is for club members only"), actionTitle: CheinCopy(zh: "去加入俱乐部", en: "Join a club")) { session.go(CheinLink.to("club-detail"), context: ["id": model.roomID == "c2" ? "c2" : "c1"]) }
         default:
             return nil
         }
@@ -182,21 +243,8 @@ struct L06ChatView: View {
 
     @ViewBuilder
     private var banners: some View {
-        if model.phase == "loading" {
-            L06Skeleton(rows: 4)
-        }
         if model.phase == "offline" {
             L06Banner(text: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
-        }
-        if kind == .direct, model.peer != "sys", state != "system" {
-            VStack(spacing: CheinRadius.xs) {
-                if model.official {
-                    L06Label(CheinCopy(zh: "官方", en: "Official"), style: .caption, weight: .semibold, color: CheinColor.accent)
-                }
-                L06Label(statusLine, style: .footnote, color: CheinColor.textSecondary)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.bottom, CheinRadius.xs)
         }
         if kind == .room, let notice = model.notice, !["loading", "error", "not-member", "empty"].contains(model.phase) {
             Button { sheet = .notice } label: {
@@ -268,12 +316,7 @@ struct L06ChatView: View {
         } else if model.phase == "blocked" {
             VStack(spacing: CheinRadius.xs) {
                 L06Label(CheinCopy(zh: "你已拉黑对方，无法发送消息", en: "You've blocked them and can't send messages"), style: .footnote, color: CheinColor.textSecondary)
-                Button {
-                    session.ask(CheinCopy(zh: "解除拉黑？", en: "Unblock?"), message: CheinCopy(zh: "解除后可以继续和对方聊天。", en: "You can keep chatting with them after this."), confirm: CheinCopy(zh: "解除拉黑", en: "Unblock")) {
-                        model.phase = "normal"
-                        session.toast("已解除拉黑", "Unblocked")
-                    }
-                } label: {
+                Button(action: confirmUnblock) {
                     L06Label(CheinCopy(zh: "解除拉黑", en: "Unblock"), style: .body, weight: .semibold, color: CheinColor.primaryText)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .background(CheinColor.primaryFill, in: Capsule())
@@ -284,14 +327,14 @@ struct L06ChatView: View {
         } else if model.phase == "banned" {
             VStack(spacing: CheinRadius.xs) {
                 L06Label(CheinCopy(zh: "你已被管理员禁言至 今天 23:59", en: "You've been muted by an admin until 23:59 today"), style: .footnote, color: CheinColor.textSecondary)
-                CheinButton(CheinCopy(zh: "申诉", en: "Appeal").text(lang), kind: .secondary) { session.go("appeal") }
+                CheinButton(CheinCopy(zh: "申诉", en: "Appeal").text(lang), kind: .secondary) { session.go(CheinLink.to("appeal")) }
             }
             .padding(CheinSpace.side)
         } else if composerEnabled {
             VStack(spacing: CheinRadius.xs) {
                 if let reply = model.messages.first(where: { $0.id == model.replyID }) {
                     HStack {
-                        L06Label(CheinCopy(zh: "回复 \(name(reply.author).zh)：\(reply.text.zh)", en: "Reply \(name(reply.author).en): \(reply.text.en)"), style: .footnote, color: CheinColor.textSecondary)
+                        L06Label(CheinCopy(zh: "回复 \(previewLine(reply).zh)", en: "Reply \(previewLine(reply).en)"), style: .footnote, color: CheinColor.textSecondary)
                         Spacer()
                         L06IconButton(systemName: "xmark", label: CheinCopy(zh: "取消回复", en: "Cancel reply")) { model.replyID = nil }
                     }
@@ -316,9 +359,7 @@ struct L06ChatView: View {
                                 }
                                 let cleaned = value.replacingOccurrences(of: "\n", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
                                 model.draft = ""
-                                if cleaned.isEmpty {
-                                    session.bump(.warning)
-                                } else {
+                                if !cleaned.isEmpty {
                                     model.send(text: CheinCopy(zh: cleaned, en: cleaned), session: session)
                                 }
                             }
@@ -369,7 +410,7 @@ struct L06ChatView: View {
                     .onChanged { value in
                         if holdStarted == nil { holdStarted = Date() }
                         model.holding = true
-                        model.cancelVoice = value.translation.height < -CheinHit.minimum
+                        model.cancelVoice = value.translation.height < -CheinSpace.fieldHeight
                     }
                     .onEnded { _ in
                         let cancel = model.cancelVoice
@@ -420,7 +461,7 @@ struct L06ChatView: View {
                     session.bump(.selection)
                 }
                 Button {
-                    model.sendDraft(session)
+                    model.sendDraft(session, warnIfEmpty: true)
                 } label: {
                     Text(CheinCopy(zh: "发送", en: "Send").text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -467,7 +508,7 @@ struct L06ChatView: View {
             HStack {
                 Spacer(minLength: 0)
                 L06Label(bubble.kind == .recalled ? CheinCopy(zh: bubble.author == "me" ? "你撤回了一条消息" : "\(name(bubble.author).zh)撤回了一条消息", en: bubble.author == "me" ? "You withdrew a message" : "\(name(bubble.author).en) withdrew a message") : bubble.text, style: .footnote, color: CheinColor.textSecondary)
-                if bubble.kind == .recalled, bubble.author == "me" {
+                if bubble.kind == .recalled, bubble.author == "me", !bubble.text.zh.isEmpty {
                     Button {
                         model.draft = bubble.text.text(lang)
                     } label: {
@@ -510,27 +551,45 @@ struct L06ChatView: View {
             .buttonStyle(.plain)
         } else if bubble.kind == .card {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                if let time = bubble.time { L06Label(time, style: .caption, color: CheinColor.textTertiary) }
+                if let time = bubble.time {
+                    L06Label(time, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                }
+                let parts = (bubble.detail?.zh ?? "").split(separator: "\n", maxSplits: 1).map(String.init)
+                let englishParts = (bubble.detail?.en ?? "").split(separator: "\n", maxSplits: 1).map(String.init)
+                let sub = parts.first.map { CheinCopy(zh: $0, en: englishParts.first ?? $0) }
+                let meta = parts.count > 1 ? CheinCopy(zh: parts[1], en: englishParts.count > 1 ? englishParts[1] : parts[1]) : nil
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    L06Label(bubble.text, weight: .semibold)
-                    if let detail = bubble.detail { L06Label(detail, style: .footnote, color: CheinColor.textSecondary) }
-                    Button {
-                        session.go(bubble.topicID ?? "ticket-wallet")
-                    } label: {
-                        L06Label(CheinCopy(zh: "查看详情", en: "View details"), style: .footnote, weight: .semibold, color: CheinColor.primaryText)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .background(CheinColor.primaryFill, in: Capsule())
+                    HStack(alignment: .center, spacing: CheinRadius.s) {
+                        Image(systemName: "info.circle")
+                            .font(.chein(.body, weight: .semibold))
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .foregroundStyle(CheinColor.textPrimary)
+                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                            L06Label(bubble.text, weight: .semibold)
+                            if let sub { L06Label(sub, style: .footnote, color: CheinColor.textSecondary) }
+                        }
                     }
-                    .buttonStyle(.plain)
+                    if let meta {
+                        L06Label(meta, style: .footnote, color: CheinColor.textTertiary)
+                    }
+                    CheinButton(CheinCopy(zh: "查看详情", en: "View details").text(lang), kind: .secondary) {
+                        session.go(CheinLink.to(bubble.topicID == "xmas-intro" ? "xmas-intro" : "ticket-wallet"))
+                    }
                 }
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
         } else {
+            VStack(spacing: CheinRadius.xs) {
+            if let time = bubble.time {
+                L06Label(time, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                    .frame(maxWidth: .infinity)
+            }
             HStack(alignment: .bottom, spacing: CheinRadius.xs) {
                 if bubble.author != "me" {
                     Button {
-                        session.go("friend-profile", context: ["person": bubble.author])
+                        session.go(CheinLink.to("friend-profile"), context: ["person": bubble.author])
                     } label: {
                         L06Avatar(id: bubble.author)
                     }
@@ -543,12 +602,21 @@ struct L06ChatView: View {
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .accessibilityLabel(Text(CheinCopy(zh: "发送中", en: "Sending").text(lang)))
                 }
+                if bubble.failed, bubble.author == "me" {
+                    Button { resend(bubble) } label: {
+                        Image(systemName: "exclamationmark.circle.fill")
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.destructive)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(CheinCopy(zh: "发送失败，点此重试", en: "Couldn't send. Tap to retry.").text(lang)))
+                }
                 VStack(alignment: bubble.author == "me" ? .trailing : .leading, spacing: CheinRadius.xs) {
-                    if let time = bubble.time { L06Label(time, style: .caption, color: CheinColor.textTertiary) }
-                    if kind == .room, bubble.author != "me" {
+                    if bubble.author != "me" {
                         HStack(spacing: CheinRadius.xs) {
                             L06Label(name(bubble.author), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
-                            if bubble.author == "host" {
+                            if kind == .room, bubble.author == "host" {
                                 L06Label(CheinCopy(zh: "群主", en: "Owner"), style: .caption, weight: .semibold, color: CheinColor.warning)
                             }
                         }
@@ -597,16 +665,6 @@ struct L06ChatView: View {
                             }
                         }
                     }
-                    if bubble.failed {
-                        Button { resend(bubble) } label: {
-                            Image(systemName: "exclamationmark.circle.fill")
-                                .font(.chein(.body))
-                                .foregroundStyle(CheinColor.destructive)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(CheinCopy(zh: "发送失败，点此重试", en: "Couldn't send. Tap to retry.").text(lang)))
-                    }
                     if bubble.author == "me", bubble.id == model.messages.last(where: { $0.author == "me" && !$0.sending && !$0.failed })?.id, kind == .direct, model.peer != "sys" {
                         L06Label(bubble.read ? CheinCopy(zh: "已读", en: "Read") : CheinCopy(zh: "已送达", en: "Delivered"), style: .caption, color: CheinColor.textTertiary)
                     }
@@ -618,7 +676,21 @@ struct L06ChatView: View {
                 }
                 if bubble.author != "me" { Spacer(minLength: CheinSpace.side) }
             }
+            }
         }
+    }
+
+    private func previewLine(_ bubble: L06Bubble) -> CheinCopy {
+        let who = bubble.author == "me" ? CheinCopy(zh: "我", en: "Me") : name(bubble.author)
+        let body: CheinCopy
+        switch bubble.kind {
+        case .image: body = CheinCopy(zh: "[图片]", en: "[Image]")
+        case .voice: body = CheinCopy(zh: "[语音]", en: "[Voice]")
+        case .location: body = CheinCopy(zh: "[位置]", en: "[Location]")
+        case .route: body = CheinCopy(zh: "[路线]", en: "[Route]")
+        default: body = bubble.text
+        }
+        return CheinCopy(zh: "\(who.zh)：\(body.zh)", en: "\(who.en): \(body.en)")
     }
 
     private func quoteLabel(_ id: String) -> CheinCopy {
@@ -667,20 +739,41 @@ struct L06ChatView: View {
         case .voice:
             HStack(spacing: CheinRadius.xs) {
                 Image(systemName: "mic").foregroundStyle(ink)
-                L06Label(CheinCopy(zh: "\(bubble.duration)″", en: "\(bubble.duration)s"), color: ink)
-                if bubble.unplayed { Circle().fill(CheinColor.destructive).frame(width: CheinRadius.xs, height: CheinRadius.xs) }
+                HStack(alignment: .center, spacing: 2) {
+                    ForEach([6, 12, 9, 15, 7, 11, 5], id: \.self) { height in
+                        Capsule().fill(ink.opacity(0.8)).frame(width: 3, height: CGFloat(height))
+                    }
+                }
+                .frame(height: 16)
+                L06Label(CheinCopy(zh: "\(bubble.duration)″", en: "\(bubble.duration)″"), color: ink)
             }
             .padding(CheinSpace.side)
-            .frame(minHeight: CheinHit.minimum)
+            .frame(minWidth: min(60 + CGFloat(bubble.duration) * 6, 200), minHeight: CheinHit.minimum)
             .background(fill, in: Capsule())
-        case .location, .route:
+        case .location:
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                L06Label(bubble.text, weight: .semibold)
-                if let detail = bubble.detail { L06Label(detail, style: .footnote, color: CheinColor.textSecondary) }
-                L06Label(bubble.kind == .location ? CheinCopy(zh: "导航过去", en: "Get directions") : CheinCopy(zh: "查看路线", en: "View route"), style: .footnote, weight: .semibold)
+                HStack(spacing: CheinRadius.s) {
+                    Image(systemName: "mappin.circle.fill")
+                        .font(.chein(.title3))
+                        .foregroundStyle(CheinColor.accent)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        L06Label(bubble.text, weight: .semibold)
+                        if let detail = bubble.detail { L06Label(detail, style: .footnote, color: CheinColor.textSecondary) }
+                    }
+                }
+                L06Label(CheinCopy(zh: "导航过去", en: "Get directions"), style: .footnote, weight: .semibold)
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        case .route:
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                L06Label(bubble.text, weight: .semibold)
+                if let detail = bubble.detail { L06Label(detail, style: .footnote, color: CheinColor.textSecondary) }
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         default:
             L06Label(bubble.text)
@@ -697,8 +790,9 @@ struct L06ChatView: View {
             }
             session.bump(.selection)
         case .location:
-            session.showMenu(CheinCopy(zh: "\(bubble.text.zh)", en: "\(bubble.text.en)"), items: [
-                L06MenuItem("在地图中查看", "View on map") { session.go("roam-map") },
+            let place = bubble.detail.map { CheinCopy(zh: "\(bubble.text.zh) · \($0.zh)", en: "\(bubble.text.en) · \($0.en)") } ?? bubble.text
+            session.showMenu(place, items: [
+                L06MenuItem("在地图中查看", "View on map") { session.go(CheinLink.to("roam-map")) },
                 L06MenuItem("Apple 地图", "Apple Maps") { session.toast("正在打开 Apple 地图", "Opening Apple Maps") },
                 L06MenuItem("高德地图", "Amap") { session.toast("正在打开高德地图", "Opening Amap") },
                 L06MenuItem("腾讯地图", "Tencent Maps") { session.toast("正在打开腾讯地图", "Opening Tencent Maps") },
@@ -708,7 +802,7 @@ struct L06ChatView: View {
                 }
             ])
         case .route:
-            session.go("topic-detail", context: ["topic": bubble.topicID ?? "t2"])
+            session.go(CheinLink.to("topic-detail"), context: ["topic": bubble.topicID ?? "t2"])
         default:
             break
         }
@@ -753,6 +847,9 @@ struct L06ChatView: View {
                     if bubble.author == "me" {
                         contextAction(CheinCopy(zh: "撤回", en: "Withdraw")) {
                             if let index = model.messages.firstIndex(where: { $0.id == bubble.id }) {
+                                if model.messages[index].kind != .text {
+                                    model.messages[index].text = CheinCopy(zh: "", en: "")
+                                }
                                 model.messages[index].kind = .recalled
                             }
                             session.toast("已撤回", "Withdrawn")
@@ -792,20 +889,7 @@ struct L06ChatView: View {
     private func resend(_ bubble: L06Bubble) {
         session.showMenu(CheinCopy(zh: "这条消息没有发送成功", en: "This message wasn't sent"), items: [
             L06MenuItem("重新发送", "Resend") {
-                model.phase = "normal"
-                if let index = model.messages.firstIndex(where: { $0.id == bubble.id }) {
-                    model.messages[index].failed = false
-                    model.messages[index].sending = true
-                    model.messages[index].read = false
-                }
-                let sent = bubble.id
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(700))
-                    if let index = model.messages.firstIndex(where: { $0.id == sent }) {
-                        model.messages[index].sending = false
-                    }
-                    session.toast("已重新发送", "Resent")
-                }
+                model.resend(bubble.id, session: session)
             },
             L06MenuItem("删除", "Delete", destructive: true) {
                 session.ask(CheinCopy(zh: "删除这条消息？", en: "Delete this message?"), message: CheinCopy(zh: "只会从你的设备上删除，对方仍能看到。", en: "This only deletes it from your device. The other person can still see it."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
@@ -817,38 +901,26 @@ struct L06ChatView: View {
     }
 
     private func more() {
+        guard kind == .direct else { return }
         if model.peer == "sys" || state == "system" {
             session.showMenu(CheinCopy(zh: "更多", en: "More"), items: [
                 L06MenuItem("隐藏会话", "Hide chat", destructive: true) { hideChat() }
             ])
             return
         }
-        if kind == .room {
-            session.showMenu(CheinCopy(zh: "更多", en: "More"), items: [
-                L06MenuItem("频道设置", "Channel settings") { session.go("channel-info", context: ["channel": model.roomID]) },
-                L06MenuItem("举报", "Report", destructive: true) { session.go("report") },
-                L06MenuItem(model.muted ? "恢复提醒" : "消息免打扰", model.muted ? "Restore reminders" : "Do not disturb") {
-                    model.muted.toggle()
-                    session.toast(model.muted ? "已开启免打扰" : "已关闭免打扰", model.muted ? "Do Not Disturb on" : "Do Not Disturb turned off", haptic: .selection)
-                },
-                L06MenuItem("查找聊天记录", "Search chat history") { sheet = .search }
-            ])
-            return
-        }
-        let person = L06People.name(model.peer)
+        let person = peerName
         session.showMenu(CheinCopy(zh: "更多", en: "More"), items: [
-            L06MenuItem("查看对方主页", "View their profile") { session.go("friend-profile", context: ["person": model.peer]) },
+            L06MenuItem("查看对方主页", "View their profile") { session.go(CheinLink.to("friend-profile"), context: ["person": model.peer]) },
             L06MenuItem("查找聊天记录", "Search chat history") { sheet = .search },
             L06MenuItem(model.muted ? "恢复提醒" : "消息免打扰", model.muted ? "Restore reminders" : "Do not disturb") {
                 model.muted.toggle()
                 session.toast(model.muted ? "已开启免打扰" : "已关闭免打扰", model.muted ? "Do Not Disturb on" : "Do Not Disturb turned off", haptic: .selection)
             },
-            L06MenuItem("举报这条消息", "Report this message", destructive: true) { sheet = .report },
-            L06MenuItem("举报对方", "Report them", destructive: true) { sheet = .report },
+            L06MenuItem("举报这条消息", "Report this message") { openReport(CheinCopy(zh: "举报这条消息", en: "Report this message")) },
+            L06MenuItem("举报对方", "Report them") { openReport(CheinCopy(zh: "举报对方", en: "Report them")) },
             L06MenuItem(model.phase == "blocked" ? "解除拉黑" : "拉黑", model.phase == "blocked" ? "Unblock" : "Block", destructive: model.phase != "blocked") {
                 if model.phase == "blocked" {
-                    model.phase = "normal"
-                    session.toast("已解除拉黑", "Unblocked")
+                    confirmUnblock()
                 } else {
                     session.ask(CheinCopy(zh: "拉黑\(person.zh)？", en: "Block \(person.en)?"), message: CheinCopy(zh: "拉黑后，对方将无法给你发消息，也看不到你的动态。", en: "Once blocked, they can't message you or see your updates."), confirm: CheinCopy(zh: "拉黑", en: "Block")) {
                         model.phase = "blocked"
@@ -858,6 +930,20 @@ struct L06ChatView: View {
             },
             L06MenuItem("隐藏会话", "Hide chat", destructive: true) { hideChat() }
         ])
+    }
+
+    private func confirmUnblock() {
+        session.ask(CheinCopy(zh: "解除拉黑？", en: "Unblock?"), message: CheinCopy(zh: "解除后可以继续和对方聊天。", en: "You can keep chatting with them after this."), confirm: CheinCopy(zh: "解除拉黑", en: "Unblock")) {
+            model.phase = "normal"
+            session.toast("已解除拉黑", "Unblocked")
+        }
+    }
+
+    private func openReport(_ title: CheinCopy) {
+        reportTitle = title
+        reportPick = nil
+        reportNote = ""
+        sheet = .reportForm
     }
 
     private func hideChat() {
@@ -870,10 +956,7 @@ struct L06ChatView: View {
     private func plus() {
         session.showMenu(CheinCopy(zh: "发送", en: "Send"), items: [
             L06MenuItem("图片", "Image") { sheet = .photos },
-            L06MenuItem("拍摄", "Shoot") {
-                session.toast("拍摄完成", "Shooting complete")
-                model.append(kind: .image, text: CheinCopy(zh: "图片", en: "Image"), session: session)
-            },
+            L06MenuItem("拍摄", "Shoot") { sheet = .photos },
             L06MenuItem("位置", "Location") { sheet = .location },
             L06MenuItem("路线", "Route") { sheet = .routes },
             L06MenuItem("语音", "Voice") { model.voice = true }
@@ -906,13 +989,14 @@ struct L06ChatView: View {
             HStack {
                 CheinGlassClose { sheet = nil }
                 Spacer()
-                L06Label(item.title, style: .title3, weight: .bold)
+                L06Label(item == .reportForm ? reportTitle : item.title, style: .title3, weight: .bold)
                 Spacer()
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
             switch item {
             case .search:
                 L06Search(prompt: CheinCopy(zh: "搜索", en: "Search"), text: $sheetQuery)
+                    .accessibilityLabel(Text(CheinCopy(zh: "搜索聊天记录", en: "Search chat history").text(lang)))
                 searchList
             case .photos:
                 photoGrid
@@ -943,7 +1027,15 @@ struct L06ChatView: View {
             case .notice:
                 L06Label(CheinCopy(zh: "群主·老陈 · 今天 17:40 发布", en: "Group owner · Lao Chen · posted today 17:40"), style: .footnote, color: CheinColor.textTertiary)
                 L06Label(model.notice ?? CheinCopy(zh: "暂无公告", en: "No announcements yet"))
-                CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), kind: .secondary) { sheet = nil }
+                HStack(spacing: CheinRadius.s) {
+                    CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), kind: .secondary) { sheet = nil }
+                    if model.roomOwner {
+                        CheinButton(CheinCopy(zh: "编辑", en: "Edit").text(lang)) {
+                            sheet = nil
+                            session.go(CheinLink.to("channel-info"), context: ["channel": model.roomID])
+                        }
+                    }
+                }
             case .viewer:
                 L06Label(CheinCopy(zh: "查看大图", en: "View full-size image"), style: .title3, weight: .bold)
                 HStack {
@@ -954,9 +1046,11 @@ struct L06ChatView: View {
                     session.showMenu(CheinCopy(zh: "查看大图", en: "View full-size image"), items: [
                         L06MenuItem("保存图片", "Save image") { session.toast("已保存到相册", "Saved to Photos") },
                         L06MenuItem("识别图中二维码", "Scan QR code in image") { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) },
-                        L06MenuItem("举报", "Report", destructive: true) { sheet = .report }
+                        L06MenuItem("举报", "Report", destructive: true) { openReport(CheinCopy(zh: "举报内容", en: "Report content")) }
                     ])
                 }
+            case .reportForm:
+                reportForm
             case .report:
                 L06Label(CheinCopy(zh: "选择举报原因", en: "Choose a report reason"), style: .footnote, color: CheinColor.textSecondary)
                 ForEach(reportReasons, id: \.zh) { reason in
@@ -978,6 +1072,58 @@ struct L06ChatView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground)
         .presentationDetents([.large])
+    }
+
+    private var formReasons: [(CheinCopy, CheinCopy)] {
+        [
+            (CheinCopy(zh: "垃圾广告或引流", en: "Spam ads or lead generation"), CheinCopy(zh: "推广、刷屏、诱导加群", en: "Promotion, spam, luring people into groups")),
+            (CheinCopy(zh: "辱骂或人身攻击", en: "Abuse or personal attacks"), CheinCopy(zh: "侮辱、威胁、骚扰", en: "Insults, threats, harassment")),
+            (CheinCopy(zh: "色情或低俗", en: "Sexual or vulgar content"), CheinCopy(zh: "不适合公开展示的内容", en: "Content not suitable for public display")),
+            (CheinCopy(zh: "诈骗或虚假信息", en: "Scam or misinformation"), CheinCopy(zh: "假活动、假票、索要钱款", en: "Fake events, fake tickets, asking for money")),
+            (CheinCopy(zh: "危险行为", en: "Dangerous behavior"), CheinCopy(zh: "鼓励危险路线或违规进入场所", en: "Encouraging dangerous routes or trespassing")),
+            (CheinCopy(zh: "侵犯版权或隐私", en: "Copyright or privacy violation"), CheinCopy(zh: "盗用照片、泄露他人信息", en: "Stolen photos, leaking others' info")),
+            (CheinCopy(zh: "其他", en: "Other"), CheinCopy(zh: "写下具体原因", en: "Describe the reason"))
+        ]
+    }
+
+    private var reportForm: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            L06Label(CheinCopy(zh: "选择最贴近的原因，我们会在 24 小时内处理。", en: "Pick the closest reason and we'll handle it within 24 hours."), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+                .frame(maxWidth: .infinity)
+            ForEach(formReasons, id: \.0.zh) { reason in
+                Button {
+                    reportPick = reason.0.zh
+                    session.bump(.selection)
+                } label: {
+                    HStack(spacing: CheinRadius.s) {
+                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                            L06Label(reason.0, weight: .semibold)
+                            L06Label(reason.1, style: .footnote, color: CheinColor.textSecondary)
+                        }
+                        Spacer(minLength: CheinRadius.xs)
+                        Image(systemName: reportPick == reason.0.zh ? "largecircle.fill.circle" : "circle")
+                            .font(.chein(.body))
+                            .foregroundStyle(reportPick == reason.0.zh ? CheinColor.accent : CheinColor.textTertiary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                }
+                .buttonStyle(.plain)
+            }
+            L06Label(CheinCopy(zh: "补充说明（选填），例如：他在 #闲聊 连续发了 6 条广告", en: "Additional details (optional), e.g. He posted 6 ads in a row in #chat"), style: .footnote, color: CheinColor.textTertiary)
+            L06Editor(prompt: CheinCopy(zh: "补充说明", en: "Additional notes"), text: $reportNote, axis: .vertical)
+            CheinButton(
+                CheinCopy(zh: "提交举报", en: "Submit report").text(lang),
+                enabled: reportPick != nil,
+                disabledReason: CheinCopy(zh: "先选择一个原因", en: "Pick a reason first").text(lang),
+                haptic: .success
+            ) {
+                sheet = nil
+                session.toast("已提交举报，处理结果会通知你", "Report submitted. We'll notify you of the result.")
+            }
+        }
     }
 
     private var reportReasons: [CheinCopy] {
@@ -1006,7 +1152,7 @@ struct L06ChatView: View {
             return bubble.text.text(lang).localizedCaseInsensitiveContains(q) || name(bubble.author).text(lang).localizedCaseInsensitiveContains(q)
         }
         return Group {
-            if found.isEmpty {
+            if !q.isEmpty, found.isEmpty {
                 L06Status(title: CheinCopy(zh: "没有找到相关记录", en: "No matching records found"))
             } else {
                 ScrollView {
@@ -1052,7 +1198,10 @@ struct L06ChatView: View {
             CheinButton(CheinCopy(zh: "拍摄", en: "Shoot").text(lang), kind: .secondary) {
                 session.toast("拍摄完成", "Shooting complete")
                 sheet = nil
-                model.append(kind: .image, text: CheinCopy(zh: "图片", en: "Image"), session: session)
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(400))
+                    model.append(kind: .image, text: CheinCopy(zh: "图片", en: "Image"), session: session)
+                }
             }
         }
     }
@@ -1077,7 +1226,7 @@ struct L06ChatView: View {
 
     private var emojiGrid: some View {
         let emojis = Array("😀😂🥹😍😎🤔😮😢👍👏🙏🔥🎉❤️🌙📷🏃🗺️📍🍜☕️🎄✨💪")
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: CheinRadius.xs) {
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: CheinRadius.xs) {
             ForEach(emojis, id: \.self) { emoji in
                 Button {
                     model.draft.append(emoji)
@@ -1096,7 +1245,7 @@ struct L06ChatView: View {
         let rooms = ["c1", "c2", "c3"]
         return ScrollView {
             VStack(spacing: 0) {
-                ForEach(["hub"] + L06People.friends, id: \.self) { id in
+                ForEach(["you", "lin", "hub", "bei"], id: \.self) { id in
                     Button {
                         sheet = nil
                         let who = id == "hub" ? CheinCopy(zh: "城瘾官方", en: "Chein Official") : L06People.name(id)
@@ -1107,6 +1256,9 @@ struct L06ChatView: View {
                             L06Label(id == "hub" ? CheinCopy(zh: "城瘾官方", en: "Chein Official") : L06People.name(id))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             L06Label(CheinCopy(zh: "私信", en: "Direct messages"), style: .footnote, color: CheinColor.textSecondary)
+                            Image(systemName: "chevron.right")
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textTertiary)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
@@ -1123,7 +1275,10 @@ struct L06ChatView: View {
                             L06Avatar(id: id)
                             L06Label(room.name)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            L06Label(CheinCopy(zh: "频道 · \(room.members.count) 人", en: "Channels · \(room.members.count)"), style: .footnote, color: CheinColor.textSecondary)
+                            L06Label(CheinCopy(zh: "频道 · \(room.members.count) 人", en: "Channel · \(room.members.count) people"), style: .footnote, color: CheinColor.textSecondary)
+                            Image(systemName: "chevron.right")
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textTertiary)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
@@ -1147,7 +1302,15 @@ struct L06ChatView: View {
                         session.bump(.selection)
                     } label: {
                         HStack {
-                            L06Avatar(id: id == "all" ? "hub" : id)
+                            if id == "all" {
+                                Text("@")
+                                    .font(.chein(.body, weight: .bold))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                    .background(CheinColor.accent, in: Circle())
+                            } else {
+                                L06Avatar(id: id)
+                            }
                             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                 L06Label(id == "all" ? CheinCopy(zh: "所有人", en: "Everyone") : L06People.name(id), weight: .semibold)
                                 if id == "all" {
@@ -1167,7 +1330,7 @@ struct L06ChatView: View {
 }
 
 private enum L06ChatSheet: String, Identifiable {
-    case search, photos, location, routes, emoji, forward, mention, notice, viewer, report
+    case search, photos, location, routes, emoji, forward, mention, notice, viewer, report, reportForm
     var id: String { rawValue }
     var title: CheinCopy {
         switch self {
@@ -1181,6 +1344,7 @@ private enum L06ChatSheet: String, Identifiable {
         case .notice: CheinCopy(zh: "频道公告", en: "Channel announcement")
         case .viewer: CheinCopy(zh: "查看大图", en: "View full-size image")
         case .report: CheinCopy(zh: "选择举报原因", en: "Choose a report reason")
+        case .reportForm: CheinCopy(zh: "举报内容", en: "Report content")
         }
     }
 }
@@ -1205,7 +1369,7 @@ final class L06ChatBox: ObservableObject {
     @Published var official = false
     let kind: L06ChatView.Kind
     private var serial = 0
-    private var replies: [CheinCopy] = []
+    private var replies: [(String, CheinCopy)] = []
     private var replyCursor = 0
 
     init(kind: L06ChatView.Kind, state: String) {
@@ -1250,10 +1414,10 @@ final class L06ChatBox: ObservableObject {
         if phase == "blocked" { peer = session.context["peer"] ?? peer }
     }
 
-    func sendDraft(_ session: L06Session) {
+    func sendDraft(_ session: L06Session, warnIfEmpty: Bool = false) {
         let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else {
-            session.bump(.warning)
+            if warnIfEmpty { session.bump(.warning) }
             return
         }
         let copy = CheinCopy(zh: value, en: value)
@@ -1263,6 +1427,34 @@ final class L06ChatBox: ObservableObject {
 
     func send(text: CheinCopy, session: L06Session) {
         append(kind: .text, text: text, session: session)
+    }
+
+    func resend(_ id: String, session: L06Session) {
+        if phase == "failed" || phase == "offline" { phase = "normal" }
+        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        messages[index].failed = false
+        messages[index].sending = true
+        messages[index].read = false
+        let shouldReply = !replies.isEmpty && peer != "sys" && phase != "blocked" && !roomReadonly
+        let replyCopy = shouldReply ? replies[replyCursor % replies.count] : nil
+        if shouldReply { replyCursor += 1 }
+        let who = replyCopy?.0 ?? kindAuthor()
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            if let index = messages.firstIndex(where: { $0.id == id }) {
+                messages[index].sending = false
+            }
+            session.toast("已重新发送", "Resent")
+            guard let replyCopy else { return }
+            try? await Task.sleep(for: .milliseconds(650))
+            for index in messages.indices where messages[index].author == "me" { messages[index].read = true }
+            typingAuthor = who
+            typing = true
+            try? await Task.sleep(for: .milliseconds(1100))
+            typing = false
+            serial += 1
+            messages.append(L06Bubble(id: "reply-\(serial)", author: who, kind: .text, text: replyCopy.1))
+        }
     }
 
     func sendVoice(_ session: L06Session, duration: Int = 3) {
@@ -1289,15 +1481,16 @@ final class L06ChatBox: ObservableObject {
         serial += 1
         let fail = phase == "failed" || phase == "offline"
         let reply = replyID
-        let bubble = L06Bubble(id: "local-\(serial)", author: "me", kind: kind, text: text, detail: detail, time: CheinCopy(zh: "刚刚", en: "Just now"), topicID: topicID, read: false, failed: false, duration: duration, replyTo: reply, sending: true, progress: kind == .image ? 0 : nil)
+        let stamp = !messages.contains { $0.time?.zh == "刚刚" }
+        let bubble = L06Bubble(id: "local-\(serial)", author: "me", kind: kind, text: text, detail: detail, time: stamp ? CheinCopy(zh: "刚刚", en: "Just now") : nil, topicID: topicID, read: false, failed: false, duration: duration, replyTo: reply, sending: true, progress: nil)
         replyID = nil
         messages.append(bubble)
         let sentID = bubble.id
         session.bump(fail ? .error : .success)
-        let shouldReply = !replies.isEmpty && peer != "sys" && phase != "blocked" && !fail
+        let shouldReply = !replies.isEmpty && peer != "sys" && phase != "blocked" && !fail && !roomReadonly
         let replyCopy = shouldReply ? replies[replyCursor % replies.count] : nil
         if shouldReply { replyCursor += 1 }
-        let who = kindAuthor()
+        let who = replyCopy?.0 ?? kindAuthor()
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(420))
             guard let index = messages.firstIndex(where: { $0.id == sentID }) else { return }
@@ -1308,11 +1501,13 @@ final class L06ChatBox: ObservableObject {
                 return
             }
             if kind == .image {
-                for step in [25, 50, 75, 100] {
-                    try? await Task.sleep(for: .milliseconds(180))
+                var step = 0
+                while step < 100 {
+                    step = min(100, step + 25)
                     if let index = messages.firstIndex(where: { $0.id == sentID }) {
                         messages[index].progress = step
                     }
+                    if step < 100 { try? await Task.sleep(for: .milliseconds(180)) }
                 }
             }
             guard let replyCopy else { return }
@@ -1323,7 +1518,7 @@ final class L06ChatBox: ObservableObject {
             try? await Task.sleep(for: .milliseconds(1100))
             typing = false
             serial += 1
-            messages.append(L06Bubble(id: "reply-\(serial)", author: who, kind: .text, text: replyCopy, time: CheinCopy(zh: "刚刚", en: "Just now")))
+            messages.append(L06Bubble(id: "reply-\(serial)", author: who, kind: .text, text: replyCopy.1))
         }
     }
 
@@ -1401,67 +1596,73 @@ final class L06ChatBox: ObservableObject {
         }
     }
 
-    static func replies(for id: String) -> [CheinCopy] {
+    static func replies(for id: String) -> [(String, CheinCopy)] {
+        func line(_ author: String, _ zh: String, _ en: String) -> (String, CheinCopy) {
+            (author, CheinCopy(zh: zh, en: en))
+        }
         switch id {
         case "you":
             return [
-                CheinCopy(zh: "好呀，那我们 14:00 在四行仓库门口见", en: "Sure, see you at the Sihang Warehouse gate at 14:00"),
-                CheinCopy(zh: "记得带一卷 400 度的胶卷 📷", en: "Bring a roll of 400 ISO film 📷"),
-                CheinCopy(zh: "我把第三站的参考照片也发你", en: "I'll send you the reference photo for stop 3 too"),
-                CheinCopy(zh: "收到～", en: "Got it~")
+                line("you", "好呀，那我们 14:00 在四行仓库门口见", "Sure, see you at the Sihang Warehouse gate at 14:00"),
+                line("you", "记得带一卷 400 度的胶卷 📷", "Bring a roll of 400 ISO film 📷"),
+                line("you", "我把第三站的参考照片也发你", "I'll send you the reference photo for stop 3 too"),
+                line("you", "收到～", "Got it~")
             ]
         case "lin":
             return [
-                CheinCopy(zh: "下次一起去走走？", en: "Walk together next time?"),
-                CheinCopy(zh: "哈哈好的", en: "Haha, okay"),
-                CheinCopy(zh: "👍", en: "👍")
+                line("lin", "下次一起去走走？", "Walk together next time?"),
+                line("lin", "哈哈好的", "Haha, okay"),
+                line("lin", "👍", "👍")
             ]
-        case "hub":
-            return [CheinCopy(zh: "感谢反馈，我们会尽快处理。", en: "Thanks for the feedback; we'll look into it soon.")]
+        case "hub", "hubdm":
+            return [line("hub", "感谢反馈，我们会尽快处理。", "Thanks for the feedback; we'll look into it soon.")]
         case "bei":
             return [
-                CheinCopy(zh: "那我先自己探探路", en: "I'll scout the way myself first"),
-                CheinCopy(zh: "好的谢谢！", en: "OK, thanks!")
+                line("bei", "那我先自己探探路", "I'll scout the way myself first"),
+                line("bei", "好的谢谢！", "OK, thanks!")
             ]
         case "c1":
             return [
-                CheinCopy(zh: "好的，到了在群里报个到", en: "OK, check in at the group when you arrive"),
-                CheinCopy(zh: "我已经在路上了 🏃", en: "I'm on my way 🏃"),
-                CheinCopy(zh: "+1", en: "+1"),
-                CheinCopy(zh: "第一次参加，请多关照！", en: "First time joining, please take care of me!")
+                line("host", "好的，到了在群里报个到", "OK, check in at the group when you arrive"),
+                line("you", "我已经在路上了 🏃", "I'm on my way 🏃"),
+                line("lin", "+1", "+1"),
+                line("mo", "第一次参加，请多关照！", "First time joining, please take care of me!")
             ]
         case "c2":
             return [
-                CheinCopy(zh: "社长周末见！", en: "See you this weekend, club president!"),
-                CheinCopy(zh: "学到了", en: "Got it")
+                line("you", "社长周末见！", "See you this weekend, club president!"),
+                line("mo", "学到了", "Got it")
             ]
         case "c3":
             return [
-                CheinCopy(zh: "找到了！在九曲桥边上", en: "Found it! By Nine-Turn Bridge"),
-                CheinCopy(zh: "大家注意安全", en: "Stay safe, everyone")
+                line("you", "找到了！在九曲桥边上", "Found it! By Nine-Turn Bridge"),
+                line("host", "大家注意安全", "Stay safe, everyone")
             ]
         default:
-            return [CheinCopy(zh: "你好呀", en: "Hello"), CheinCopy(zh: "好的", en: "OK")]
+            return [line(id, "你好呀", "Hello"), line(id, "好的", "OK")]
         }
     }
+
+    var roomOwner: Bool { Self.room(roomID).owner }
 
     struct Room {
         let name: CheinCopy
         let notice: CheinCopy?
         let members: [String]
         let readonly: Bool
+        let owner: Bool
     }
 
     static func room(_ id: String) -> Room {
         switch id {
         case "c2":
-            return Room(name: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), notice: nil, members: ["me", "you", "lin", "mo"], readonly: false)
+            return Room(name: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), notice: nil, members: ["me", "you", "lin", "mo"], readonly: false, owner: true)
         case "c3":
-            return Room(name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City Night"), notice: CheinCopy(zh: "活动线索每晚 20:00 更新。", en: "Clues update every night at 20:00."), members: ["host", "you", "mo", "me"], readonly: false)
+            return Room(name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City night walk"), notice: CheinCopy(zh: "活动线索每晚 20:00 更新。", en: "Clues update every night at 20:00."), members: ["host", "you", "mo", "me"], readonly: false, owner: false)
         case "c4":
-            return Room(name: CheinCopy(zh: "城瘾官方", en: "Chein Official"), notice: nil, members: ["hub", "me"], readonly: true)
+            return Room(name: CheinCopy(zh: "城瘾官方", en: "Chein Official"), notice: nil, members: ["hub", "me"], readonly: true, owner: false)
         default:
-            return Room(name: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), notice: CheinCopy(zh: "今晚 19:30 老码头集合，迟到 10 分钟以上视为自动放弃。请带好身份证与充电宝。", en: "Meet at Old Dock at 19:30 tonight. Arriving more than 10 minutes late counts as forfeiting. Bring your ID and a power bank."), members: ["host", "you", "lin", "bei", "mo", "me"], readonly: false)
+            return Room(name: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), notice: CheinCopy(zh: "今晚 19:30 老码头集合，迟到 10 分钟以上视为自动放弃。请带好身份证与充电宝。", en: "Meet at Old Dock at 19:30 tonight. Arriving more than 10 minutes late counts as forfeiting. Bring your ID and a power bank."), members: ["host", "you", "lin", "bei", "mo", "me"], readonly: false, owner: false)
         }
     }
 }

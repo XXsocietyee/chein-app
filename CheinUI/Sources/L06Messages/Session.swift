@@ -150,7 +150,7 @@ final class L06Session: ObservableObject {
         let item = undo
         undo = nil
         item?.restore()
-        toast("已撤销", "Undone", haptic: .light)
+        toast("已撤销", "Revoked", haptic: .light)
     }
 
     func openShare() {

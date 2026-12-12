@@ -116,11 +116,11 @@ enum L06Lists {
     ]
 
     static let topics: [L06Named] = [
-        L06Named(id: "t1", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), detail: CheinCopy(zh: "4.9 km · 7 个点", en: "4.9 km · 7 points")),
+        L06Named(id: "t1", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), detail: CheinCopy(zh: "5.0 km · 7 个点", en: "5.0 km · 7 points")),
         L06Named(id: "t2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), detail: CheinCopy(zh: "5.5 km · 5 个点", en: "5.5 km · 5 points")),
         L06Named(id: "t3", title: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), detail: CheinCopy(zh: "6.0 km · 7 个点", en: "6.0 km · 7 points")),
         L06Named(id: "t4", title: CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"), detail: CheinCopy(zh: "4.5 km · 5 个点", en: "4.5 km · 5 points")),
-        L06Named(id: "t5", title: CheinCopy(zh: "中年的一天", en: "A day in midlife"), detail: CheinCopy(zh: "4.9 km · 7 个点", en: "4.9 km · 7 points")),
+        L06Named(id: "t5", title: CheinCopy(zh: "中年的一天", en: "A day in midlife"), detail: CheinCopy(zh: "5.0 km · 7 个点", en: "5.0 km · 7 points")),
         L06Named(id: "t6", title: CheinCopy(zh: "城市相机", en: "City Camera"), detail: CheinCopy(zh: "3.0 km · 4 个点", en: "3.0 km · 4 points"))
     ]
 
