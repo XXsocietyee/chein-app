@@ -102,17 +102,7 @@ struct RoamNearbyPage: View {
     }
 
     private func chip(_ title: String, index: Int) -> some View {
-        Button { filter = index } label: {
-            Text(title)
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(filter == index ? CheinColor.primaryText : CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .l03Fit()
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                .background(filter == index ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-        }
-        .buttonStyle(.plain)
+        CheinChip(title, isOn: filter == index) { filter = index }
     }
 
     private var sideButtons: some View {
@@ -185,10 +175,13 @@ struct RoamNearbyPage: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            ForEach(L03Data.teams) { team in
-                Button { sheet = .team(team.id) } label: { teamRow(team) }
-                    .buttonStyle(.plain)
+            if filter != 2 {
+                ForEach(L03Data.teams) { team in
+                    Button { sheet = .team(team.id) } label: { teamRow(team) }
+                        .buttonStyle(.plain)
+                }
             }
+            if filter != 1 {
                 Button { chrome.go(CheinLink.to("poi-detail")) } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                         L03HexBadge(symbol: "mappin")
@@ -209,7 +202,9 @@ struct RoamNearbyPage: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
                 .buttonStyle(.plain)
-            Button { chrome.go(CheinLink.to("activity-detail")) } label: {
+            }
+            if filter == 0 {
+                Button { chrome.go(CheinLink.to("activity-detail")) } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                         L03HexBadge(symbol: "ticket", gold: true)
                         VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
@@ -229,13 +224,14 @@ struct RoamNearbyPage: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
                 .buttonStyle(.plain)
+            }
         }
     }
 
     private func teamRow(_ team: L03Team) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
             CheinRadius.continuous(CheinRadius.s)
-                .fill(team.id == "tm1" ? CheinColor.accent.opacity(0.45) : CheinColor.warning.opacity(0.45))
+                .fill(team.id == "tm1" ? CheinColor.accent : CheinColor.warning)
                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(team.name.text(lang))
@@ -356,9 +352,10 @@ struct RoamNearbyPage: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .l03Fit()
                             Spacer(minLength: L03Measure.tight)
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(CheinColor.accent)
-                                .opacity(selected == index ? 1 : 0)
+                            if selected == index {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(CheinColor.textPrimary)
+                            }
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)

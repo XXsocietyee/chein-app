@@ -27,7 +27,6 @@ struct RoamMapPage: View {
     @State private var routeOn = true
     @State private var dimDot = false
     @State private var segmentTaps = 0
-    @State private var startTaps = 0
 
     private var shown: String { mode ?? state }
     private var lit: Set<String> { shown == "empty" ? [] : L03Data.litCity }
@@ -101,7 +100,6 @@ struct RoamMapPage: View {
             sheetBody(item).l03DetentLarge(item == .list)
         }
         .cheinHaptic(.selection, trigger: segmentTaps)
-        .cheinHaptic(.medium, trigger: startTaps)
     }
 
     private var navBar: some View {
@@ -138,7 +136,7 @@ struct RoamMapPage: View {
             pill(shown == "zoomed-out" ? "＋ " + L03Text.zoomIn.text(lang) : "－ " + L03Text.zoomOut.text(lang))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(shown == "zoomed-out" ? CheinCopy(zh: "放大地图", en: "Zoom in on the map").text(lang) : CheinCopy(zh: "缩小地图", en: "Zoom out on the map").text(lang))
+        .accessibilityLabel(shown == "zoomed-out" ? CheinCopy(zh: "放大地图", en: "Zoom map").text(lang) : CheinCopy(zh: "缩小地图", en: "Zoom out").text(lang))
     }
 
     private var listButton: some View {
@@ -146,7 +144,7 @@ struct RoamMapPage: View {
             pill(L03Text.list.text(lang), symbol: "line.3.horizontal.decrease")
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(CheinCopy(zh: "用列表查看地图内容", en: "View the map as a list").text(lang))
+        .accessibilityLabel(CheinCopy(zh: "用列表查看地图内容", en: "View map content as a list").text(lang))
     }
 
     private var topPills: some View {
@@ -212,7 +210,7 @@ struct RoamMapPage: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.destructive.opacity(0.18), in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -243,21 +241,7 @@ struct RoamMapPage: View {
                     }
                 }
             }
-            Button {
-                startTaps += 1
-                chrome.go(CheinLink.to("roam-start"))
-            } label: {
-                HStack(spacing: L03Measure.tight) {
-                    Image(systemName: "play.fill")
-                    Text(L03Text.start.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .l03Fit()
-                }
-                .foregroundStyle(CheinColor.primaryText)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.primaryFill, in: Capsule())
-            }
-            .buttonStyle(.plain)
+            CheinButton(L03Text.start.text(lang)) { chrome.go(CheinLink.to("roam-start")) }
         }
         .padding(CheinSpace.side)
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
@@ -294,7 +278,7 @@ struct RoamMapPage: View {
     private func routeRow(_ route: L03Official) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
             CheinRadius.continuous(CheinRadius.xs)
-                .fill(route.id == "r1" ? CheinColor.warning.opacity(0.45) : CheinColor.accent.opacity(0.45))
+                .fill(route.id == "r1" ? CheinColor.warning : CheinColor.accent)
                 .frame(width: CheinSpace.fieldHeight, height: CheinSpace.side + CheinSpace.titleToContent)
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(route.name.text(lang))
@@ -374,7 +358,7 @@ struct RoamMapPage: View {
                     .l03Fit()
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
-                    .background(L03Paint.color(poi.tone).opacity(0.2), in: Capsule())
+                    .background(CheinColor.secondaryFill, in: Capsule())
                 Text(L03Text.about.text(lang) + (lang == .en ? "" : " ") + "\(meters)" + L03Text.metersUnit.text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)

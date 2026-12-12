@@ -36,22 +36,12 @@ struct OfficialRoutesPage: View {
             VStack(spacing: CheinSpace.cardGap) {
                 Button { chrome.go(CheinLink.to("journey-xmas")) } label: {
                     VStack(alignment: .leading, spacing: L03Measure.tight) {
-                        LinearGradient(colors: [CheinColor.accent.opacity(0.85), CheinColor.ground], startPoint: .topLeading, endPoint: .bottomTrailing)
-                            .aspectRatio(686.0 / 320.0, contentMode: .fit)
-                            .overlay {
-                                GeometryReader { geo in
-                                    ForEach(0..<14, id: \.self) { index in
-                                        Circle()
-                                            .fill(CheinColor.textPrimary.opacity(0.8))
-                                            .frame(width: L03Measure.tight / 2, height: L03Measure.tight / 2)
-                                            .position(
-                                                x: geo.size.width * CGFloat((index * 37) % 100) / 100,
-                                                y: geo.size.height * CGFloat((index * 17) % 80 + 10) / 100
-                                            )
-                                    }
-                                }
-                            }
-                            .clipShape(CheinRadius.continuous(CheinRadius.m))
+                        ZStack {
+                            LinearGradient(colors: [CheinColor.accent, CheinColor.ground], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            snow
+                        }
+                        .frame(height: CheinSpace.rowHeight * 3)
+                        .clipShape(CheinRadius.continuous(CheinRadius.m))
                         Text(L03Text.xmas.text(lang))
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -75,8 +65,7 @@ struct OfficialRoutesPage: View {
                         VStack(alignment: .leading, spacing: L03Measure.tight) {
                             if index > 0 {
                                 (index == 1 ? CheinColor.warning : CheinColor.accent)
-                                    .opacity(0.4)
-                                    .aspectRatio(686.0 / 320.0, contentMode: .fit)
+                                    .frame(height: CheinSpace.rowHeight * 3)
                                     .clipShape(CheinRadius.continuous(CheinRadius.m))
                             }
                             Text(route.name.text(lang))
@@ -98,6 +87,21 @@ struct OfficialRoutesPage: View {
             }
             .padding(CheinSpace.side)
         }
+    }
+
+    private var snow: some View {
+        let across = [CheinSpace.side, CheinSpace.titleToContent, CheinSpace.sectionTop, CheinSpace.rowHeight, CheinSpace.fieldHeight, CheinSpace.cta, CheinSpace.cardGap]
+        let down = [CheinSpace.cardGap, CheinSpace.side, CheinSpace.titleToContent, CheinSpace.sectionTop, CheinSpace.rowHeight, CheinSpace.fieldHeight, CheinSpace.cta]
+        return ZStack {
+            ForEach(0..<14, id: \.self) { index in
+                Circle()
+                    .fill(CheinColor.textPrimary)
+                    .frame(width: L03Measure.tight / 2, height: L03Measure.tight / 2)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .offset(x: across[index % across.count], y: down[index % down.count])
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     private func viewLabel(_ route: L03Official) -> String {
@@ -214,7 +218,7 @@ struct OfficialRoutePage: View {
                     .l03Fit()
                     .padding(.horizontal, CheinSpace.side)
                 if nodes.isEmpty {
-                    Text(L03Text.noStops.text(lang))
+                    Text(CheinCopy(zh: "这条线路还没有节点", en: "This route has no nodes yet").text(lang))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textSecondary)
                         .l03Fit()
@@ -234,8 +238,8 @@ struct OfficialRoutePage: View {
     }
 
     private var stopsTitle: String {
-        if lang == .en { return "\(L03Text.stops.text(lang)) (\(nodes.count))" }
-        return "\(L03Text.stops.text(lang))（\(nodes.count)）"
+        if lang == .en { return "Stop (\(nodes.count))" }
+        return "节点（\(nodes.count)）"
     }
 
     private func nodeRow(_ stop: L03Node) -> some View {
@@ -293,13 +297,13 @@ struct OfficialRoutePage: View {
 
     private func plate(_ index: Int) -> some View {
         let colors = [CheinColor.warning, CheinColor.accent, CheinColor.success, CheinColor.sealInk]
-        return colors[index % colors.count].opacity(0.55)
+        return colors[index % colors.count]
     }
 
     private func stopLabel(_ stop: L03Node) -> String {
         if lang == .en {
             let base = "Stop \(stop.id + 1), \(stop.name.text(lang))"
-            return stop.located ? base + ". Tap to view the location" : base
+            return stop.located ? base + ". Tap to view location" : base
         }
         let base = "第\(stop.id + 1)站 \(stop.name.text(lang))"
         return stop.located ? base + "，点击查看位置" : base

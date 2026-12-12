@@ -161,7 +161,7 @@ struct L03Map: View {
 
     private func clusterLabel(_ cluster: L03Cluster) -> String {
         if lang == .en {
-            return "\(cluster.name.text(lang)), \(cluster.count) stops, tap to zoom in"
+            return "\(cluster.name.text(lang)), \(cluster.count) stops, tap to enlarge"
         }
         return "\(cluster.name.text(lang))，\(cluster.count) 个据点，点开放大"
     }
@@ -303,7 +303,6 @@ struct L03RoamPinSheet: View {
     var onClose: () -> Void
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
-    @State private var castTaps = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -315,7 +314,7 @@ struct L03RoamPinSheet: View {
                     .l03Fit()
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
-                    .background(L03Paint.color(poi.tone).opacity(0.2), in: Capsule())
+                    .background(CheinColor.secondaryFill, in: Capsule())
                 Text(poi.sub.text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -331,23 +330,10 @@ struct L03RoamPinSheet: View {
                     chrome.maps(for: poi.name.text(lang), lang: lang)
                 }
             }
-            Button {
-                castTaps += 1
+            CheinButton(L03Text.cast.text(lang), kind: .secondary) {
                 onClose()
                 chrome.go(CheinLink.to("city-stamp"))
-            } label: {
-                HStack(spacing: L03Measure.tight) {
-                    Image(systemName: "camera")
-                    Text(L03Text.cast.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .l03Fit()
-                }
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
-            .cheinHaptic(.medium, trigger: castTaps)
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)

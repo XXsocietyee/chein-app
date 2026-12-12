@@ -27,13 +27,15 @@ struct POIDetailPage: View {
     @State private var sheet: POISheet?
     @State private var starTaps = 0
     @State private var photoTaps = 0
-    @State private var camTaps = 0
 
     private var shown: String { mode ?? state }
     private var poi: L03POI { L03Data.poi("p1") }
     private let plates: [Color] = [CheinColor.warning, CheinColor.accent, CheinColor.success, CheinColor.sealInk]
     private var interactive: Bool {
         shown != "loading" && shown != "error" && shown != "unavailable" && shown != "missing-param" && shown != "catalog"
+    }
+    private var reviewReady: Bool {
+        stars > 0 && !reviewText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
@@ -77,7 +79,6 @@ struct POIDetailPage: View {
         .overlay(alignment: .bottom) { L03UndoBar().padding(.bottom, CheinSpace.cta) }
         .cheinHaptic(.selection, trigger: starTaps)
         .cheinHaptic(.selection, trigger: photoTaps)
-        .cheinHaptic(.medium, trigger: camTaps)
     }
 
     private var catalog: some View {
@@ -192,7 +193,12 @@ struct POIDetailPage: View {
                             plate(index)
                                 .frame(width: CheinSpace.rowHeight + L03Measure.tight, height: CheinSpace.rowHeight + L03Measure.tight)
                                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
-                                .opacity(photo == index ? 1 : 0.5)
+                                .overlay {
+                                    if photo == index {
+                                        CheinRadius.continuous(CheinRadius.xs)
+                                            .stroke(CheinColor.textPrimary, lineWidth: L03Measure.tight / 4)
+                                    }
+                                }
                         }
                         .buttonStyle(.plain)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -384,38 +390,40 @@ struct POIDetailPage: View {
                 .foregroundStyle(CheinColor.destructive)
                 .l03Fit()
             Spacer(minLength: L03Measure.tight)
-            Button(L03Text.retry.text(lang)) { mode = "normal" }
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.destructive.opacity(0.22), in: Capsule())
-                .buttonStyle(.plain)
+            Button { mode = "normal" } label: {
+                Text(L03Text.retry.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.destructive, in: Capsule())
+            }
+            .buttonStyle(.plain)
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
     }
 
     private var cta: some View {
-        GeometryReader { geo in
-            let gap = CheinSpace.cardGap
-            let unit = (geo.size.width - gap) / 2.4
-            HStack(alignment: .top, spacing: gap) {
-                CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
-                    maps(L03Text.navigate, tencent: false)
-                }
-                .frame(width: unit)
-                CheinButton(primaryTitle, enabled: shown != "completed" && shown != "pending") {
-                    sheet = .challenge
-                }
-                .frame(width: unit * 1.4)
+        HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+            CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
+                maps(L03Text.navigate, tencent: false)
+            }
+            CheinButton(primaryTitle, enabled: shown != "completed" && shown != "pending", disabledReason: primaryReason) {
+                sheet = .challenge
             }
         }
-        .frame(height: CheinSpace.cta)
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, L03Measure.tight)
         .background(CheinColor.ground)
+    }
+
+    private var primaryReason: String? {
+        if shown == "completed" { return L03Text.badgeIn.text(lang) }
+        if shown == "pending" { return L03Text.pendingLine.text(lang) }
+        return nil
     }
 
     private var primaryTitle: String {
@@ -466,22 +474,10 @@ struct POIDetailPage: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l03Fit()
-                    Button {
-                        camTaps += 1
+                    CheinButton(L03Text.takePhoto.text(lang), kind: .secondary) {
                         sheet = nil
                         chrome.go(CheinLink.to("p3-stamp-camera"))
-                    } label: {
-                        HStack(spacing: L03Measure.tight) {
-                            Image(systemName: "camera")
-                            Text(L03Text.takePhoto.text(lang))
-                                .font(.chein(.body, weight: .semibold))
-                                .l03Fit()
-                        }
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
                 }
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -539,7 +535,7 @@ struct POIDetailPage: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(index)" + L03Text.starLabel.text(lang))
+                    .accessibilityLabel(lang == .en ? "\(index) Star" : "\(index)星")
                 }
             }
             TextField(L03Text.reviewHint.text(lang), text: $reviewText, axis: .vertical)
@@ -553,8 +549,13 @@ struct POIDetailPage: View {
                     if next.count > 500 { reviewText = String(next.prefix(500)) }
                 }
             CheinButton(L03Text.submitReview.text(lang), enabled: !sending) {
+                guard reviewReady else {
+                    chrome.say(stars == 0 ? L03Text.needStars : L03Text.needWords, lang)
+                    return
+                }
                 submitReview()
             }
+            .opacity(reviewReady ? 1 : 0.35)
         }
         .padding(CheinSpace.side)
         .background(CheinColor.ground.ignoresSafeArea())
@@ -608,11 +609,14 @@ struct POIDetailPage: View {
 
     private func creditButton(_ source: String) -> some View {
         VStack(alignment: .leading, spacing: L03Measure.tight) {
-            Button(credit ? L03Text.sourceLess.text(lang) : L03Text.sourceMore.text(lang)) { credit.toggle() }
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(minHeight: CheinHit.minimum, alignment: .leading)
-                .buttonStyle(.plain)
+            Button { credit.toggle() } label: {
+                Text(credit ? L03Text.sourceLess.text(lang) : L03Text.sourceMore.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            }
+            .buttonStyle(.plain)
             if credit {
                 Text(source)
                     .font(.chein(.footnote))
