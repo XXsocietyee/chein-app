@@ -23,7 +23,11 @@ enum AccountMetrics {
     static let cropMin: CGFloat = 1
     static let cropMax: CGFloat = 3
     static let cropStep: CGFloat = 0.25
+    static let cropSide = CheinSpace.sectionTop * 10
     static let cropPan: CGFloat = 110
+    static let cropScrim = 0.6
+    static let cropEdge = 0.8
+    static let cropGrid = 0.3
     static let rule: CGFloat = 1
     static let tabMark = CheinSpace.titleToContent + CheinRadius.s
     /// Prototype save, crop, and avatar waits. The 4s undo window is only for swipe-delete.
@@ -152,7 +156,17 @@ struct AccountAction: Identifiable {
 
 struct AccountSheetBox: Identifiable {
     let id = UUID()
+    var full: Bool = true
     let content: AnyView
+}
+
+struct AccountPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .brightness(configuration.isPressed ? 0.12 : 0)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
 }
 
 final class AccountHub: ObservableObject {
@@ -165,6 +179,8 @@ final class AccountHub: ObservableObject {
     @Published var actionMessage: CheinCopy?
     @Published var actions: [AccountAction] = []
     @Published var sheet: AccountSheetBox?
+    @Published var buried: [AccountSheetBox] = []
+    @Published var cardZoom: String?
     @Published var hapticTick = 0
     var haptic: CheinHaptic = .selection
     @Published var profile = AccountProfile.sample
@@ -224,6 +240,7 @@ final class AccountHub: ObservableObject {
         actions = []
         actionTitle = nil
         actionMessage = nil
+        buried.removeAll()
         sheet = nil
     }
 
@@ -236,6 +253,7 @@ final class AccountHub: ObservableObject {
         onConfirm: @escaping () -> Void
     ) {
         actions = []
+        buried.removeAll()
         sheet = nil
         dialog = AccountDialog(
             title: title,
@@ -250,6 +268,7 @@ final class AccountHub: ObservableObject {
 
     func choose(_ title: CheinCopy? = nil, message: CheinCopy? = nil, _ items: [AccountAction]) {
         dialog = nil
+        buried.removeAll()
         sheet = nil
         actionTitle = title
         actionMessage = message
@@ -257,15 +276,28 @@ final class AccountHub: ObservableObject {
         pulse(.light)
     }
 
-    func present<V: View>(_ view: V) {
+    func present<V: View>(_ view: V, full: Bool = true) {
         dialog = nil
         actions = []
-        sheet = AccountSheetBox(content: AnyView(AccountSheetWrap { view }))
+        actionTitle = nil
+        actionMessage = nil
+        if let current = sheet {
+            buried.append(current)
+        }
+        sheet = AccountSheetBox(full: full, content: AnyView(AccountSheetWrap { view }))
         pulse(.light)
     }
 
+    func closeSheet() {
+        if buried.isEmpty {
+            sheet = nil
+        } else {
+            sheet = buried.removeLast()
+        }
+    }
+
     func share() {
-        present(AccountShareSheet())
+        present(AccountShareSheet(), full: false)
     }
 }
 
@@ -275,33 +307,119 @@ struct AccountSheetWrap<Content: View>: View {
     var body: some View {
         content()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .cheinGround(.settings)
-            #if os(iOS)
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
-            #endif
     }
 }
 
 struct AccountChromeModifier: ViewModifier {
     @EnvironmentObject private var hub: AccountHub
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
 
     func body(content: Content) -> some View {
         content
+            .overlay { sheetLayer }
             .overlay { dialogLayer }
             .overlay { actionLayer }
-            .overlay(alignment: .bottom) { toastLayer }
-            .sheet(item: sheetBinding) { box in box.content }
+            .overlay(alignment: .top) { toastLayer }
             .cheinHaptic(hub.haptic, trigger: hub.hapticTick)
+            .animation(CheinMotion.sheet, value: hub.sheet?.id)
+            .animation(CheinMotion.sheet, value: hub.buried.count)
+            .animation(CheinMotion.pop, value: hub.dialog?.id)
+            .animation(CheinMotion.pop, value: hub.actions.map(\.id))
+            .animation(CheinMotion.sheet, value: hub.toast)
+            .onChange(of: hub.sheet?.id) { _, id in
+                if id == nil {
+                    drag = 0
+                    dragging = false
+                }
+            }
             .task(id: hub.toast) {
                 guard hub.toast != nil else { return }
-                try? await Task.sleep(for: .seconds(CheinUndo.window))
+                try? await Task.sleep(for: .seconds(1.6))
                 hub.toast = nil
             }
     }
 
-    private var sheetBinding: Binding<AccountSheetBox?> {
-        Binding(get: { hub.sheet }, set: { hub.sheet = $0 })
+    private var stack: [AccountSheetBox] {
+        hub.buried + (hub.sheet.map { [$0] } ?? [])
+    }
+
+    @ViewBuilder private var sheetLayer: some View {
+        GeometryReader { geo in
+            let height = geo.size.height
+            ZStack(alignment: .bottom) {
+                if !stack.isEmpty {
+                    CheinColor.settingsGround
+                        .opacity(AccountMetrics.scrim * max(0, 1 - drag / max(height, 1)))
+                        .ignoresSafeArea()
+                        .onTapGesture { dismissTop(height: height) }
+                }
+                ForEach(Array(stack.enumerated()), id: \.element.id) { index, box in
+                    let top = index == stack.count - 1
+                    sheetCard(box, height: height)
+                        .scaleEffect(top ? 1 : 0.92)
+                        .offset(y: top ? drag : CheinRadius.xs)
+                        .brightness(top ? 0 : -0.2)
+                        .allowsHitTesting(top)
+                        .zIndex(Double(index))
+                }
+            }
+            .animation(dragging ? nil : CheinMotion.sheet, value: drag)
+        }
+        .ignoresSafeArea()
+    }
+
+    private func sheetCard(_ box: AccountSheetBox, height: CGFloat) -> some View {
+        let limit = box.full ? height - CheinSpace.sectionTop : height * 0.62
+        return VStack(spacing: 0) {
+            Capsule()
+                .fill(CheinColor.textTertiary)
+                .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: AccountMetrics.hair)
+                .frame(maxWidth: .infinity)
+                .frame(height: CheinHit.minimum)
+                .contentShape(Rectangle())
+            box.content
+        }
+        .frame(maxWidth: .infinity)
+        .frame(maxHeight: limit)
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
+        .padding(.horizontal, box.full ? 0 : CheinRadius.xs)
+        .padding(.bottom, box.full ? 0 : CheinRadius.xs)
+        .simultaneousGesture(headerDrag(height: limit))
+        .transition(.move(edge: .bottom))
+    }
+
+    private func headerDrag(height: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: .local)
+            .onChanged { value in
+                guard value.startLocation.y < CheinHit.minimum + CheinSpace.rowHeight else { return }
+                dragging = true
+                let raw = value.translation.height
+                drag = raw < 0 ? -pow(-raw, 0.7) : raw
+            }
+            .onEnded { value in
+                guard value.startLocation.y < CheinHit.minimum + CheinSpace.rowHeight else { return }
+                finishDrag(value.predictedEndTranslation.height, height: height)
+            }
+    }
+
+    private func finishDrag(_ projected: CGFloat, height: CGFloat) {
+        dragging = false
+        if projected > height * 0.5 {
+            dismissTop(height: height)
+        } else {
+            withAnimation(CheinMotion.sheet) { drag = 0 }
+        }
+    }
+
+    private func dismissTop(height: CGFloat) {
+        hub.pulse(.light)
+        withAnimation(CheinMotion.sheet, completionCriteria: .logicallyComplete) {
+            drag = height
+        } completion: {
+            hub.closeSheet()
+            drag = 0
+        }
     }
 
     @ViewBuilder private var toastLayer: some View {
@@ -315,7 +433,8 @@ struct AccountChromeModifier: ViewModifier {
                 .padding(.vertical, AccountMetrics.tight)
                 .background(.ultraThinMaterial, in: Capsule())
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.top, CheinSpace.sectionTop)
+                .transition(.move(edge: .top).combined(with: .opacity))
                 .accessibilityAddTraits(.isStaticText)
         }
     }
@@ -354,6 +473,7 @@ struct AccountChromeModifier: ViewModifier {
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
                 .padding(CheinSpace.side)
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }
     }
@@ -396,6 +516,7 @@ struct AccountChromeModifier: ViewModifier {
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
                 .padding(CheinSpace.side)
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }
     }
@@ -410,7 +531,7 @@ struct AccountChromeModifier: ViewModifier {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(primary && !destructive ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AccountPressStyle())
     }
 }
 
@@ -432,7 +553,7 @@ struct AccountIconButton: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text(hub.text(label)))
         .cheinHaptic(.light, trigger: taps)
     }
@@ -476,16 +597,53 @@ struct AccountNav: View {
 struct AccountScreen<Content: View>: View {
     var ground: CheinGround = .settings
     @ViewBuilder var content: () -> Content
+    @EnvironmentObject private var hub: AccountHub
+    @State private var dragX: CGFloat = 0
+    @State private var width: CGFloat = 1
 
     var body: some View {
         VStack(spacing: 0) {
             content()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .offset(x: dragX)
         .cheinGround(ground)
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
         .tint(CheinColor.textPrimary)
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { width = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, next in width = next }
+            }
+        }
+        .simultaneousGesture(edgeSwipe)
+    }
+
+    private var edgeSwipe: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+            .onChanged { value in
+                guard !hub.stack.isEmpty, value.startLocation.x < CheinSpace.titleToContent else { return }
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { dragX = max(0, value.translation.width) }
+            }
+            .onEnded { value in
+                guard dragX > 0 else { return }
+                let go = value.predictedEndTranslation.width > width * 0.5
+                if go {
+                    withAnimation(CheinMotion.swipeBackFinish, completionCriteria: .logicallyComplete) {
+                        dragX = width
+                    } completion: {
+                        dragX = 0
+                        hub.back()
+                    }
+                } else {
+                    withAnimation(CheinMotion.swipeBackCancel) { dragX = 0 }
+                }
+            }
     }
 }
 
@@ -608,7 +766,7 @@ struct AccountRow: View {
             .padding(.horizontal, CheinSpace.side)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AccountPressStyle())
     }
 }
 
@@ -637,7 +795,7 @@ struct AccountBanner: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AccountPressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -737,7 +895,7 @@ struct AccountPrimaryBar: View {
                     .background(destructive ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())
                     .opacity(enabled ? 1 : AccountMetrics.dim)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(AccountPressStyle())
             .cheinHaptic(enabled ? (destructive ? .warning : .medium) : .warning, trigger: taps)
             if let note {
                 Text(note)
@@ -777,7 +935,7 @@ struct AccountTabs: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AccountPressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -836,13 +994,14 @@ struct AccountToggleRow: View {
             .padding(.horizontal, CheinSpace.side)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AccountPressStyle())
         .animation(CheinMotion.glass, value: isOn)
     }
 }
 
 struct AccountShareSheet: View {
     @EnvironmentObject private var hub: AccountHub
+    @State private var glass = false
 
     private var items: [(CheinCopy, String, CheinCopy)] {
         [
@@ -862,7 +1021,7 @@ struct AccountShareSheet: View {
                     ForEach(items.indices, id: \.self) { index in
                         let item = items[index]
                         Button {
-                            hub.sheet = nil
+                            hub.closeSheet()
                             hub.say(item.2)
                         } label: {
                             VStack(spacing: AccountMetrics.tight) {
@@ -871,6 +1030,7 @@ struct AccountShareSheet: View {
                                     .foregroundStyle(CheinColor.textPrimary)
                                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                                     .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                                    .opacity(glass ? 1 : 0)
                                 Text(hub.text(item.0))
                                     .font(.chein(.caption))
                                     .foregroundStyle(CheinColor.textSecondary)
@@ -879,7 +1039,7 @@ struct AccountShareSheet: View {
                             }
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(AccountPressStyle())
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -887,6 +1047,7 @@ struct AccountShareSheet: View {
             Spacer(minLength: 0)
         }
         .padding(.top, CheinSpace.side)
+        .onAppear { withAnimation(CheinMotion.glass) { glass = true } }
     }
 }
 
@@ -899,7 +1060,7 @@ struct AccountSheetHeader: View {
 
     var body: some View {
         HStack(spacing: AccountMetrics.tight) {
-            CheinGlassClose { hub.sheet = nil }
+            CheinGlassClose { hub.closeSheet() }
             Text(hub.text(title))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -908,6 +1069,7 @@ struct AccountSheetHeader: View {
                 .frame(maxWidth: .infinity)
             if let onConfirm {
                 CheinFormConfirm(isComplete: isComplete, missing: missing, action: onConfirm)
+                    .accessibilityLabel(Text(hub.text(C("完成", "Done"))))
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
@@ -959,28 +1121,28 @@ struct AccountField: View {
 
 enum AccountLinks {
     static let titles: [String: CheinCopy] = [
-        "login": C("登录", "Log in"),
-        "post-detail": C("帖文", "Post"),
+        "login": C("登录", "Sign in"),
+        "post-detail": C("帖文", "Posts"),
         "badges": C("收集册", "Collection"),
-        "leaderboard": C("完整排行榜", "Full leaderboard"),
-        "topic-list": C("推荐主题", "Recommended themes"),
+        "leaderboard": C("完整排行榜", "Leaderboard"),
+        "topic-list": C("推荐主题", "Featured themes"),
         "club-detail": C("俱乐部", "Club"),
         "im-chat": C("聊天", "Chat"),
         "report": C("举报", "Report"),
-        "club-apply": C("成为主理人", "Become a host"),
-        "merchant-intro": C("成为商家", "Become a merchant"),
+        "club-apply": C("成为主理人", "Become a club host"),
+        "merchant-intro": C("成为商家", "Partner with Chein"),
         "my-likes": C("我的收藏", "Saved"),
-        "invite": C("邀请记录", "Invites"),
+        "invite": C("邀请记录", "Invite history"),
         "widgets-gallery": C("小组件", "Widgets"),
         "onb-hero": C("欢迎", "Welcome"),
-        "complaint": C("投诉与建议", "Feedback"),
+        "complaint": C("投诉与建议", "Complaints & suggestions"),
         "appeal": C("我的申诉", "My appeals"),
         "report-list": C("我的举报", "My reports"),
-        "invoice-list": C("我的发票", "Invoices"),
-        "privacy-nearby": C("附近可见", "Nearby visibility"),
-        "withdraw-history": C("提现记录", "Withdrawals"),
+        "invoice-list": C("我的发票", "My invoices"),
+        "privacy-nearby": C("附近可见", "Nearby Visibility"),
+        "withdraw-history": C("提现记录", "Withdrawal history"),
         "ticket-wallet": C("票夹", "Tickets"),
-        "order-list": C("我的订单", "Orders"),
+        "order-list": C("我的订单", "My orders"),
         "my-teams": C("我的队伍", "My teams"),
         "roam": C("漫游", "Roam"),
         "clubs": C("俱乐部", "Clubs")
@@ -989,6 +1151,8 @@ enum AccountLinks {
 
 struct ExternalPage: View {
     let pageID: String
+    var params: [String: String] = [:]
+    @Environment(\.accountZoom) private var zoom
 
     var body: some View {
         AccountScreen(ground: .content) {
@@ -996,6 +1160,20 @@ struct ExternalPage: View {
             ScrollView {
                 AccountLargeTitle(title: AccountLinks.titles[pageID] ?? C(pageID, pageID))
             }
+        }
+        .modifier(AccountCardZoom(id: pageID == "post-detail" ? params["id"].map { "post-\($0)" } : nil, namespace: zoom))
+    }
+}
+
+struct AccountCardZoom: ViewModifier {
+    let id: String?
+    let namespace: Namespace.ID?
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let id, let namespace {
+            content.matchedGeometryEffect(id: id, in: namespace)
+        } else {
+            content
         }
     }
 }

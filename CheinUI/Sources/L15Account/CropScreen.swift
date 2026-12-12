@@ -30,6 +30,7 @@ struct CropScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
                 .padding(.top, CheinSpace.rowHeight)
+                .padding(.bottom, CheinRadius.xs)
             stage
             bar
         }
@@ -44,6 +45,8 @@ struct CropScreen: View {
     @ViewBuilder private var stage: some View {
         ZStack {
             switch phase {
+            case "normal", "submitting", "failed":
+                cropper
             case "missing-param":
                 AccountStatus(systemImage: "photo", title: C("没有可裁剪的图片", "No image to crop"))
             case "error":
@@ -70,7 +73,7 @@ struct CropScreen: View {
 
     private var cropper: some View {
         GeometryReader { geo in
-            let side = min(geo.size.width, geo.size.height) - CheinSpace.side * 2
+            let side = min(AccountMetrics.cropSide, min(geo.size.width, geo.size.height) - CheinSpace.side * 2)
             let frame = CGRect(
                 x: (geo.size.width - side) / 2,
                 y: (geo.size.height - side) / 2,
@@ -96,12 +99,9 @@ struct CropScreen: View {
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, CheinSpace.cta + CheinSpace.side)
                 }
-                HStack(spacing: CheinSpace.side) {
-                    zoomButton("minus", C("缩小", "Zoom out"), -1)
-                    zoomButton("plus", C("放大", "Zoom in"), 1)
-                }
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, CheinSpace.side)
+                zoomStepper
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, CheinSpace.side)
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .contentShape(Rectangle())
@@ -119,16 +119,16 @@ struct CropScreen: View {
                 path.addRect(hole)
             }
         }
-        .fill(CheinColor.settingsGround.opacity(AccountMetrics.scrim), style: FillStyle(eoFill: true))
+        .fill(CheinColor.settingsGround.opacity(AccountMetrics.cropScrim), style: FillStyle(eoFill: true))
         .allowsHitTesting(false)
     }
 
     private func cropWindow(side: CGFloat) -> some View {
         ZStack {
             if round {
-                Circle().stroke(CheinColor.textPrimary, lineWidth: AccountMetrics.rule)
+                Circle().stroke(CheinColor.textPrimary.opacity(AccountMetrics.cropEdge), lineWidth: AccountMetrics.rule)
             } else {
-                Rectangle().stroke(CheinColor.textPrimary, lineWidth: AccountMetrics.rule)
+                Rectangle().stroke(CheinColor.textPrimary.opacity(AccountMetrics.cropEdge), lineWidth: AccountMetrics.rule)
                 thirds(side: side)
             }
         }
@@ -148,7 +148,7 @@ struct CropScreen: View {
             path.move(to: CGPoint(x: 0, y: step * 2))
             path.addLine(to: CGPoint(x: side, y: step * 2))
         }
-        .stroke(CheinColor.textPrimary.opacity(AccountMetrics.dim), lineWidth: AccountMetrics.rule)
+        .stroke(CheinColor.textPrimary.opacity(AccountMetrics.cropGrid), lineWidth: AccountMetrics.rule)
     }
 
     private var drag: some Gesture {
@@ -164,7 +164,7 @@ struct CropScreen: View {
                     height: min(lim, max(-lim, next.height))
                 )
                 base = clamped
-                withAnimation(CheinMotion.glass) { offset = clamped }
+                withAnimation(CheinMotion.push) { offset = clamped }
             }
     }
 
@@ -179,6 +179,17 @@ struct CropScreen: View {
             }
     }
 
+    private var zoomStepper: some View {
+        HStack(spacing: 0) {
+            zoomButton("−", C("缩小", "Zoom out"), -1)
+            Rectangle()
+                .fill(CheinColor.textTertiary.opacity(AccountMetrics.dim))
+                .frame(width: AccountMetrics.rule, height: CheinHit.minimum)
+            zoomButton("+", C("放大", "Zoom in"), 1)
+        }
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+    }
+
     private func zoomButton(_ symbol: String, _ label: CheinCopy, _ direction: CGFloat) -> some View {
         Button {
             let next = scale + AccountMetrics.cropStep * direction
@@ -186,13 +197,12 @@ struct CropScreen: View {
             pinchBase = scale
             hub.pulse(.selection)
         } label: {
-            Image(systemName: symbol)
-                .font(.chein(.title3, weight: .bold))
+            Text(symbol)
+                .font(.chein(.title2, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text(hub.text(label)))
     }
 
@@ -207,11 +217,11 @@ struct CropScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(AccountPressStyle())
             Spacer(minLength: 0)
             if ["normal", "failed", "submitting"].contains(phase) {
                 Button {
-                    withAnimation(CheinMotion.glass) {
+                    withAnimation(CheinMotion.push) {
                         offset = .zero
                         base = .zero
                         scale = AccountMetrics.cropMin
@@ -224,7 +234,7 @@ struct CropScreen: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AccountPressStyle())
             }
             if phase == "error" {
                 confirm(C("使用原图", "Use original")) { finish() }
@@ -234,8 +244,8 @@ struct CropScreen: View {
                 }
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
+        .padding(.horizontal, CheinRadius.card)
+        .padding(.bottom, CheinSpace.titleToContent + CheinSpace.side)
     }
 
     private var rightTitle: CheinCopy {
@@ -255,7 +265,7 @@ struct CropScreen: View {
                 .background(CheinColor.primaryFill, in: Capsule())
                 .opacity(phase == "submitting" ? AccountMetrics.dim : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AccountPressStyle())
         .disabled(phase == "submitting")
     }
 
