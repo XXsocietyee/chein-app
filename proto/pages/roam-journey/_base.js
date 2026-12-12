@@ -228,7 +228,7 @@
 .§rbtn:active{transform:scale(.92)}.§rbtn.main{background:#F8F8F8;color:#0A0A0A;width:72px;height:72px;border-radius:36px}.§rbtn.stop{background:rgba(255,69,58,.18);color:#FF6961}
 .§side{position:absolute;right:16px;top:200px;z-index:21;display:flex;flex-direction:column;gap:10px}
 .§arrive{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px;border-radius:22px;background:rgba(255,255,255,.08);animation:rjup .45s var(--spring)}
-.§arracts{flex:1 0 100%;display:flex;gap:10px}.§arracts .rv-btn{flex:1;height:52px}
+.§arracts{flex:1 0 100%;display:flex;gap:10px}.§arracts .rv-btn{flex:1;height:52px;white-space:nowrap}.§arracts .rv-btn.pri{flex:2}
 @keyframes rjup{from{transform:translateY(30px);opacity:0}}
 .§stampfx{position:absolute;inset:0;z-index:70;display:grid;place-items:center;pointer-events:none;background:rgba(0,0,0,0);transition:background .3s}
 .§stampfx.on{background:rgba(0,0,0,.5)}

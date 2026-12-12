@@ -108,7 +108,7 @@
     if (!el || el.dataset.gpHold) return; el.dataset.gpHold = '1';
     el.classList.add('gp-hold');
     const ring = document.createElement('span'); ring.className = 'gp-ring'; el.prepend(ring);
-    if (!/按住/.test(el.textContent)) el.insertAdjacentHTML('beforeend', '<span class="gp-hold-hint">按住盖印</span>');
+    if (!/按住/.test(el.textContent)) { if (P.lang && P.lang() === 'en') { [...el.childNodes].forEach((n) => { if (n.nodeType === 3) n.remove(); }); el.insertAdjacentHTML('beforeend', '<span class="gp-hold-hint" translate="no">Hold to stamp</span>'); } else el.insertAdjacentHTML('beforeend', '<span class="gp-hold-hint">按住盖印</span>'); }
     el.setAttribute('aria-label', `${(el.getAttribute('aria-label') || el.textContent).replace('按住盖印', '').trim()}，按住盖印`);
     let t0 = 0; let raf = 0; let fired = false;
     const set = (p) => el.style.setProperty('--p', String(p));

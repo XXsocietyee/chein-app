@@ -458,7 +458,7 @@
     render: () => `<div class="onb-page" style="padding-top:12px;background:none"><p class="onb-sub">只有在保存、发帖或购买时，才请玩家登录；登录后接着完成刚才的操作。</p>
       <div class="onb-acts">${Object.entries(DEMO).map(([k, t]) => `<button class="btn secondary" data-onb-demo="${k}">${t}</button>`).join('')}</div></div>`,
     bind: (root, ctx) => {
-      const open = (k) => { P.data.account = false; P.requireAccount(DEMO[k], () => P.toast(k === 'save' ? '印章已保存到账号' : k === 'post' ? '帖文已发布' : '已进入下单')); };
+      const open = (k) => { P.data.account = false; P.data.sealCount = 1; P.requireAccount(DEMO[k], () => P.toast(k === 'save' ? '印章已保存到账号' : k === 'post' ? '帖文已发布' : '已进入下单')); };
       root.addEventListener('click', (e) => { const b = e.target.closest('[data-onb-demo]'); if (b) open(b.dataset.onbDemo); });
       const k0 = String(ctx.state).replace('acct-', ''); if (DEMO[k0]) setTimeout(() => { if (root.isConnected) open(k0); }, 450);
     },

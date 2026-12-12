@@ -298,7 +298,7 @@
      Without an origin card it slides in from the right with a soft wobble. */
   let lastOrigin = null;
   P.setOrigin = (el) => { lastOrigin = el && el.getBoundingClientRect ? el : null; };
-  const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = () => phone.classList.contains('reduce-motion') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); // also honours the review panel toggle
   function originRect(el) {
     const pr = phone.getBoundingClientRect(); const r = el.getBoundingClientRect(); const z = pr.width / phone.offsetWidth || 1;
     return { t: (r.top - pr.top) / z, l: (r.left - pr.left) / z, b: (pr.bottom - r.bottom) / z, r: (pr.right - r.right) / z, w: r.width / z, h: r.height / z };
