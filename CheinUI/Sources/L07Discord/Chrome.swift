@@ -18,6 +18,7 @@ enum DiscordIconPlate {
     case plain
     case glass
     case fill
+    case faint
 }
 
 enum DiscordBar {
@@ -67,12 +68,12 @@ extension View {
         #endif
     }
 
-    func discordInput() -> some View {
+    func discordInput(error: Bool = false) -> some View {
         font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
     }
 }
 
@@ -222,6 +223,8 @@ struct DiscordIconButton: View {
                 .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.16)))
         case .fill:
             Circle().fill(CheinColor.secondaryFill)
+        case .faint:
+            Circle().fill(CheinColor.textPrimary.opacity(0.1))
         }
     }
 }
@@ -367,7 +370,9 @@ struct DiscordHairline: View {
 struct DiscordWideButton: View {
     let title: CheinCopy
     var symbol: String?
+    var symbolTrailing = false
     var kind: CheinButton.Kind = .primary
+    var hairline = false
     var ink: Color? = nil
     var haptic: CheinHaptic = .medium
     let action: () -> Void
@@ -381,7 +386,7 @@ struct DiscordWideButton: View {
             action()
         } label: {
             HStack(spacing: CheinRadius.s) {
-                if let symbol {
+                if let symbol, !symbolTrailing {
                     Image(systemName: symbol)
                         .font(.chein(.body, weight: .semibold))
                 }
@@ -389,14 +394,29 @@ struct DiscordWideButton: View {
                     .font(.chein(.body, weight: .semibold))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                if let symbol, symbolTrailing {
+                    Image(systemName: symbol)
+                        .font(.chein(.body, weight: .semibold))
+                }
             }
             .foregroundStyle(ink ?? (kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary))
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             .padding(.horizontal, CheinSpace.side)
-            .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .background(wideFill, in: Capsule())
+            .overlay {
+                if hairline && kind != .primary {
+                    Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14))
+                }
+            }
         }
         .buttonStyle(DiscordPress())
         .cheinHaptic(haptic, trigger: taps)
+    }
+
+    private var wideFill: Color {
+        if kind == .primary { return CheinColor.primaryFill }
+        if hairline { return CheinColor.textPrimary.opacity(0.08) }
+        return CheinColor.secondaryFill
     }
 }
 
@@ -486,6 +506,7 @@ struct DiscordPill: View {
     var symbol: String?
     var kind: CheinButton.Kind = .secondary
     var emphasis: Bool = false
+    var subdued: Bool = false
     var haptic: CheinHaptic = .medium
     let action: () -> Void
 
@@ -499,6 +520,7 @@ struct DiscordPill: View {
 
     private var fill: Color {
         if emphasis { return CheinColor.accent }
+        if subdued { return CheinColor.textPrimary.opacity(0.1) }
         return kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill
     }
 
@@ -581,12 +603,23 @@ struct DiscordField<Content: View>: View {
     var hint: CheinCopy?
     var error: CheinCopy?
     var counter: String?
+    var insetLabel = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
-            DiscordText(copy: label, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+            if !insetLabel {
+                DiscordText(copy: label, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+            }
             content()
+                .overlay(alignment: .topLeading) {
+                    if insetLabel {
+                        DiscordText(copy: label, style: .caption, weight: .medium, color: CheinColor.textTertiary)
+                            .padding(.top, CheinRadius.s)
+                            .padding(.leading, CheinSpace.side)
+                            .allowsHitTesting(false)
+                    }
+                }
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
                 if let error {
                     DiscordText(copy: error, style: .footnote, color: CheinColor.destructive)
@@ -673,14 +706,14 @@ struct DiscordChoice: View {
                     .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     DiscordText(copy: title, style: .body, weight: .semibold)
-                    DiscordText(copy: detail, style: .footnote, color: CheinColor.textSecondary)
+                    DiscordText(copy: detail, style: .footnote, color: CheinColor.textTertiary)
                 }
                 Spacer(minLength: CheinRadius.s)
                 DiscordRadioMark(on: selected)
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .background(selected ? CheinColor.accent.opacity(0.12) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .overlay {
                 CheinRadius.continuous(CheinRadius.m)
                     .strokeBorder(selected ? CheinColor.accent : Color.clear)
