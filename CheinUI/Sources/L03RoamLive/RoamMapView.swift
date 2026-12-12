@@ -28,6 +28,8 @@ struct RoamMapPage: View {
     @State private var dimDot = false
     @State private var segmentTaps = 0
     @State private var startTaps = 0
+    @State private var cover: MapSheet?
+    @State private var confirm: L03Confirm?
 
     private var shown: String { mode ?? state }
     private var lit: Set<String> { shown == "empty" ? [] : L03Data.litCity }
@@ -69,7 +71,7 @@ struct RoamMapPage: View {
                     dot: shown == "no-permission" ? nil : L03Data.cityDot,
                     dimDot: dimDot,
                     clusters: shown == "zoomed-out" ? L03Data.clusters : [],
-                    onPin: { sheet = .pin($0.id) },
+                    onPin: { present(.pin($0.id)) },
                     onCluster: { _ in mode = "normal" }
                 )
                 .ignoresSafeArea()
@@ -77,10 +79,10 @@ struct RoamMapPage: View {
                     topPills
                     if shown == "no-permission" {
                         L03Banner(text: L03Text.turnOnBlocks.text(lang), actionTitle: L03Text.turnOn.text(lang)) {
-                            chrome.ask(L03Dialog(title: L03Text.allowTitle, message: L03Text.allowCity, confirm: L03Text.allow, destructive: false) {
+                            confirm = L03Confirm(title: L03Text.allowTitle, message: L03Text.allowCity, confirm: L03Text.allow, destructive: false) {
                                 mode = "normal"
                                 chrome.say(L03Text.locationOn, lang)
-                            })
+                            }
                         }
                     }
                     if shown == "offline" {
@@ -97,9 +99,17 @@ struct RoamMapPage: View {
         .background(CheinColor.surface.ignoresSafeArea())
         .l03HideBar()
         .l03HideSystemBack()
-        .sheet(item: $sheet) { item in
-            sheetBody(item).l03DetentLarge(item == .list)
+        .overlay {
+            L03SheetStack(items: stack, tall: { if case .list = $0 { return true }; return false }, onPop: popTop) { item in
+                sheetBody(item)
+            }
         }
+        .overlay {
+            if let confirm {
+                L03ConfirmBox(confirm: confirm) { self.confirm = nil }
+            }
+        }
+        .l03EdgeBack(enabled: !isRoot)
         .cheinHaptic(.selection, trigger: segmentTaps)
         .cheinHaptic(.medium, trigger: startTaps)
     }
@@ -110,10 +120,10 @@ struct RoamMapPage: View {
                 CheinBackButton { chrome.pop() }
             }
             Spacer()
-            L03GlassButton(symbol: "magnifyingglass", label: L03Text.search.text(lang)) {
+            L03LiveGlass(symbol: "magnifyingglass", label: L03Text.search.text(lang)) {
                 chrome.go(CheinLink.to("search-map"))
             }
-            L03GlassButton(symbol: "person.2", label: L03Text.nearbyGames.text(lang)) {
+            L03LiveGlass(symbol: "person.2", label: L03Text.nearbyGames.text(lang)) {
                 chrome.go(CheinLink.to("roam-nearby"))
             }
         }
@@ -137,15 +147,15 @@ struct RoamMapPage: View {
         } label: {
             pill((shown == "zoomed-out" ? CheinCopy(zh: "＋ 放大", en: "＋ Zoom in") : CheinCopy(zh: "－ 缩小", en: "－ Zoom out")).text(lang))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L03PressStyle())
         .accessibilityLabel(shown == "zoomed-out" ? CheinCopy(zh: "放大地图", en: "Zoom map").text(lang) : CheinCopy(zh: "缩小地图", en: "Zoom out").text(lang))
     }
 
     private var listButton: some View {
-        Button { sheet = .list } label: {
+        Button { present(.list) } label: {
             pill(L03Text.list.text(lang), symbol: "line.3.horizontal.decrease")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L03PressStyle())
         .accessibilityLabel(CheinCopy(zh: "用列表查看地图内容", en: "View map content as a list").text(lang))
     }
 
@@ -161,7 +171,7 @@ struct RoamMapPage: View {
             zoomButton
             listButton
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L03PressStyle())
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -190,8 +200,8 @@ struct RoamMapPage: View {
             HStack {
                 Spacer()
                 VStack(spacing: CheinSpace.cardGap) {
-                    L03GlassButton(symbol: "map", label: CheinCopy(zh: "图层", en: "Layers").text(lang)) { sheet = .layers }
-                    L03GlassButton(symbol: "location.north.line", label: L03Text.locate.text(lang)) { locate() }
+                    L03LiveGlass(symbol: "map", label: CheinCopy(zh: "图层", en: "Layers").text(lang)) { present(.layers) }
+                    L03LiveGlass(symbol: "location.north.line", label: L03Text.locate.text(lang)) { locate() }
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -231,7 +241,7 @@ struct RoamMapPage: View {
                             chrome.routeID = route.id
                             chrome.go(CheinLink.to("official-route"))
                         } label: { routeRow(route) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L03PressStyle())
                     }
                 } else {
                     ForEach(L03Data.recent) { past in
@@ -239,7 +249,7 @@ struct RoamMapPage: View {
                             chrome.routeID = past.id
                             chrome.go(CheinLink.to("roam-record"))
                         } label: { pastRow(past) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L03PressStyle())
                     }
                 }
             }
@@ -257,7 +267,7 @@ struct RoamMapPage: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(CheinColor.primaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L03PressStyle())
         }
         .padding(CheinSpace.side)
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
@@ -288,7 +298,7 @@ struct RoamMapPage: View {
                 .padding(.horizontal, L03Measure.tight)
                 .background(segment == index ? CheinColor.primaryFill : Color.clear, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L03PressStyle())
     }
 
     private func routeRow(_ route: L03Official) -> some View {
@@ -345,13 +355,14 @@ struct RoamMapPage: View {
     @ViewBuilder private func sheetBody(_ item: MapSheet) -> some View {
         switch item {
         case .pin(let id):
-            L03RoamPinSheet(poi: L03Data.poi(id)) { sheet = nil }
+            L03RoamPinSheet(poi: L03Data.poi(id)) { popTop() }
         case .place(let id):
             placeSheet(L03Data.poi(id))
         case .list:
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    L03SheetHeader(title: L03Text.mapContent.text(lang)) { sheet = nil }
+                    L03SheetHeader(title: L03Text.mapContent.text(lang)) { popTop() }
+                        .l03HeaderDrag()
                     L03MapList(
                         pois: L03Data.livePOIs.map(L03Data.poi),
                         status: { _ in L03Text.notArrived.text(lang) },
@@ -359,7 +370,7 @@ struct RoamMapPage: View {
                         runners: L03Data.runners,
                         lit: []
                     ) { poi in
-                        sheet = .place(poi.id)
+                        cover = .place(poi.id)
                     }
                 }
                 .padding(CheinSpace.side)
@@ -373,7 +384,8 @@ struct RoamMapPage: View {
     private func placeSheet(_ poi: L03POI) -> some View {
         let meters = L03Data.meters(progress: 0, along: poi.along)
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: poi.name.text(lang)) { sheet = nil }
+            L03SheetHeader(title: poi.name.text(lang)) { popTop() }
+                .l03HeaderDrag()
             HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                 Text(poi.kind.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
@@ -393,10 +405,12 @@ struct RoamMapPage: View {
             HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                 CheinButton(L03Text.spot.text(lang), kind: .secondary) {
                     sheet = nil
+                    cover = nil
                     chrome.go(CheinLink.to("poi-detail"))
                 }
                 CheinButton(L03Text.code.text(lang), kind: .secondary) {
                     sheet = nil
+                    cover = nil
                     chrome.go(CheinLink.to("citynode-code"))
                 }
             }
@@ -408,7 +422,8 @@ struct RoamMapPage: View {
 
     private var layersSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: L03Text.layers.text(lang)) { sheet = nil }
+            L03SheetHeader(title: L03Text.layers.text(lang)) { popTop() }
+                .l03HeaderDrag()
             layer(L03Text.fog.text(lang), on: fog) { fog.toggle(); toast(L03Text.fog.text(lang), fog) }
             layer(L03Text.pins.text(lang), on: pinsOn) { pinsOn.toggle(); toast(L03Text.pins.text(lang), pinsOn) }
             layer(L03Text.names.text(lang), on: labels) { labels.toggle(); toast(L03Text.names.text(lang), labels) }
@@ -432,6 +447,23 @@ struct RoamMapPage: View {
         }
         .tint(CheinColor.accent)
         .frame(minHeight: CheinSpace.rowHeight)
+    }
+
+    private var stack: [MapSheet] {
+        var items: [MapSheet] = []
+        if let sheet { items.append(sheet) }
+        if let cover { items.append(cover) }
+        return items
+    }
+
+    private func present(_ item: MapSheet) {
+        cover = nil
+        sheet = item
+    }
+
+    private func popTop() {
+        if cover != nil { cover = nil }
+        else { sheet = nil }
     }
 
     private func toast(_ name: String, _ on: Bool) {

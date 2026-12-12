@@ -7,6 +7,7 @@ struct OfficialRoutesPage: View {
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @State private var mode: String?
+    @State private var snowing = false
 
     private var shown: String { mode ?? state }
 
@@ -29,6 +30,7 @@ struct OfficialRoutesPage: View {
         .navigationTitle(L03Text.routes.text(lang))
         .l03LargeNav()
         .l03Back(isRoot: isRoot)
+        .l03EdgeBack(enabled: !isRoot)
     }
 
     private var list: some View {
@@ -53,7 +55,8 @@ struct OfficialRoutesPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L03PressStyle())
+                .l03Settle()
                 .accessibilityLabel(L03Text.xmas.text(lang))
                 ForEach(Array(L03Data.officials.enumerated()), id: \.element.id) { index, route in
                     Button {
@@ -79,7 +82,8 @@ struct OfficialRoutesPage: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
+                    .l03Settle(stagger: Double(index + 1) * 0.06)
                     .accessibilityLabel(viewLabel(route))
                 }
             }
@@ -97,9 +101,12 @@ struct OfficialRoutesPage: View {
                         x: geo.size.width * CGFloat((index * 37) % 100) / 100,
                         y: geo.size.height * CGFloat((index * 17) % 80 + 10) / 100
                     )
+                    .offset(y: snowing ? geo.size.height : -L03Measure.tight)
+                    .animation(CheinMotion.sheet.repeatForever(autoreverses: true).delay(Double(index) * 0.08), value: snowing)
             }
         }
         .allowsHitTesting(false)
+        .onAppear { snowing = true }
     }
 
     private func viewLabel(_ route: L03Official) -> String {
@@ -126,6 +133,8 @@ struct OfficialRoutePage: View {
     @Environment(\.cheinLang) private var lang
     @State private var mode: String?
     @State private var sheet: RouteSheet?
+    @State private var cover: RouteSheet?
+    @State private var menu: L03Menu?
     @State private var route = L03Data.officials[0]
 
     private var shown: String { mode ?? state }
@@ -164,9 +173,17 @@ struct OfficialRoutePage: View {
                 .accessibilityLabel(L03Text.more.text(lang))
             }
         }
-        .sheet(item: $sheet) { item in
-            sheetBody(item).l03DetentLarge(false)
+        .overlay {
+            L03SheetStack(items: routeStack, tall: { _ in false }, onPop: popTop) { item in
+                sheetBody(item)
+            }
         }
+        .overlay {
+            if let menu {
+                L03PopMenuBox(menu: menu) { self.menu = nil }
+            }
+        }
+        .l03EdgeBack(enabled: !isRoot)
         .safeAreaInset(edge: .bottom) {
             if shown == "normal" || shown == "no-nodes" {
                 CheinButton(L03Text.along.text(lang)) {
@@ -205,7 +222,7 @@ struct OfficialRoutePage: View {
                         w: L03Data.routeViewport.w,
                         h: L03Data.routeViewport.h
                     ),
-                    onPin: { sheet = .pin($0.id) }
+                    onPin: { present(.pin($0.id)) }
                 )
                 .frame(height: CheinSpace.rowHeight * 3)
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
@@ -279,7 +296,7 @@ struct OfficialRoutePage: View {
                 Button {
                     sheet = .node(stop.id)
                 } label: { row }
-                .buttonStyle(.plain)
+                .buttonStyle(L03PressStyle())
                 .accessibilityLabel(stopLabel(stop))
             } else {
                 row.accessibilityElement(children: .combine)
@@ -331,19 +348,36 @@ struct OfficialRoutePage: View {
         return stop.located ? base + "，点击查看位置" : base
     }
 
+    private var routeStack: [RouteSheet] {
+        var items: [RouteSheet] = []
+        if let sheet { items.append(sheet) }
+        if let cover { items.append(cover) }
+        return items
+    }
+
+    private func popTop() {
+        if cover != nil { cover = nil }
+        else { sheet = nil }
+    }
+
+    private func present(_ item: RouteSheet) {
+        if sheet == nil { sheet = item }
+        else { cover = item }
+    }
+
     private func more() {
-        chrome.showMenu(L03Menu(title: nil, items: [
-            .init(title: L03Text.share, destructive: false) { sheet = .share },
+        menu = L03Menu(title: nil, items: [
+            .init(title: L03Text.share, destructive: false) { present(.share) },
             .init(title: L03Text.copyName, destructive: false) { chrome.say(L03Text.copied, lang) }
-        ]))
+        ])
     }
 
     @ViewBuilder private func sheetBody(_ item: RouteSheet) -> some View {
         switch item {
         case .share:
-            L03ShareSheet { sheet = nil }
+            L03ShareSheet { popTop() }
         case .pin(let id):
-            L03RoamPinSheet(poi: L03Data.poi(id)) { sheet = nil }
+            L03RoamPinSheet(poi: L03Data.poi(id)) { popTop() }
         case .node(let index):
             nodeSheet(index)
         }
@@ -353,13 +387,14 @@ struct OfficialRoutePage: View {
         let stop = route.nodes.first { $0.id == index } ?? route.nodes[0]
         let title = (lang == .en ? "Stop \(index + 1) · " : "第\(index + 1)站 · ") + stop.name.text(lang)
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: title) { sheet = nil }
+            L03SheetHeader(title: title) { popTop() }
+                .l03HeaderDrag()
             L03Map(
                 pins: [L03Data.poi("p2")],
                 pinLabels: true,
                 viewport: L03Viewport(x: 0.5, y: 0.475, w: 0.5, h: 0.275),
                 onPin: { picked in
-                    sheet = .pin(picked.id)
+                    cover = .pin(picked.id)
                 }
             )
             .frame(height: CheinSpace.rowHeight * 3)
@@ -378,9 +413,9 @@ struct OfficialRoutePage: View {
     }
 
     private func maps(_ title: CheinCopy) {
-        chrome.showMenu(L03Menu(title: title, items: [
+        menu = L03Menu(title: title, items: [
             .init(title: L03Text.apple, destructive: false) { chrome.say(L03Text.openApple, lang) },
             .init(title: L03Text.amap, destructive: false) { chrome.say(L03Text.openAmap, lang) }
-        ]))
+        ])
     }
 }

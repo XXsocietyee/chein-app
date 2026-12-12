@@ -86,7 +86,7 @@ struct L03Map: View {
                             pinFace(poi)
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L03PressStyle())
                         .position(point(poi.x, poi.y, size))
                         .accessibilityLabel(poi.name.text(lang))
                     }
@@ -101,7 +101,7 @@ struct L03Map: View {
                             .background(CheinColor.accent, in: Capsule())
                             .overlay(Capsule().stroke(CheinColor.textPrimary, lineWidth: L03Measure.tight / 2))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
                     .position(point(cluster.x, cluster.y, size))
                     .accessibilityLabel(clusterLabel(cluster))
                 }
@@ -114,7 +114,7 @@ struct L03Map: View {
                             .background(runner.sameTeam ? CheinColor.success : CheinColor.accent, in: Circle())
                             .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: L03Measure.tight / 4))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .position(point(runner.x, runner.y, size))
                     .accessibilityLabel(runner.name.text(lang))
@@ -134,7 +134,7 @@ struct L03Map: View {
                         }
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
                     .position(point(team.x, team.y, size))
                     .accessibilityLabel(team.name.text(lang))
                 }
@@ -304,10 +304,12 @@ struct L03RoamPinSheet: View {
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @State private var castTaps = 0
+    @State private var menu: L03Menu?
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: poi.name.text(lang), close: onClose)
+                .l03HeaderDrag()
             HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                 Text(poi.kind.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
@@ -327,8 +329,14 @@ struct L03RoamPinSheet: View {
                     chrome.go(CheinLink.to("poi-detail"))
                 }
                 CheinButton(L03Text.navigate.text(lang)) {
-                    onClose()
-                    chrome.maps(for: poi.name.text(lang), lang: lang)
+                    menu = L03Menu(
+                        title: CheinCopy(zh: "导航到\(poi.name.zh)", en: "Navigate to \(poi.name.en)"),
+                        items: [
+                            .init(title: L03Text.apple, destructive: false) { onClose(); chrome.say(L03Text.openApple, lang) },
+                            .init(title: L03Text.amap, destructive: false) { onClose(); chrome.say(L03Text.openAmap, lang) },
+                            .init(title: L03Text.tencent, destructive: false) { onClose(); chrome.say(L03Text.openTencent, lang) }
+                        ]
+                    )
                 }
             }
             Button {
@@ -346,10 +354,15 @@ struct L03RoamPinSheet: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L03PressStyle())
             .cheinHaptic(.medium, trigger: castTaps)
         }
         .padding(CheinSpace.side)
+        .overlay {
+            if let menu {
+                L03PopMenuBox(menu: menu) { self.menu = nil }
+            }
+        }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.ground.ignoresSafeArea())
     }
@@ -374,6 +387,7 @@ struct L03ShareSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: L03Text.share.text(lang), close: onClose)
+                .l03HeaderDrag()
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                     ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
@@ -395,7 +409,7 @@ struct L03ShareSheet: View {
                             }
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L03PressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                     }
                 }
@@ -446,7 +460,7 @@ struct L03MapList: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L03PressStyle())
                 .accessibilityLabel(poi.name.text(lang))
             }
             Text(L03Text.people.text(lang))
@@ -498,5 +512,431 @@ struct L03MapList: View {
         let names = L03Data.names(in: lit, lang: lang)
         if names.isEmpty { return L03Text.noneYet.text(lang) }
         return names.joined(separator: lang == .en ? ", " : "、")
+    }
+}
+
+/// Touch-down. The scale follows CheinPressStyle; the timing is CheinMotion.press.
+struct L03PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L03DragActions {
+    var changed: (CGFloat) -> Void = { _ in }
+    var ended: (CGFloat) -> Void = { _ in }
+}
+
+private struct L03DragKey: EnvironmentKey {
+    static let defaultValue = L03DragActions()
+}
+
+extension EnvironmentValues {
+    var l03Drag: L03DragActions {
+        get { self[L03DragKey.self] }
+        set { self[L03DragKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// The sheet header follows the finger, same as the grabber.
+    func l03HeaderDrag() -> some View {
+        modifier(L03HeaderDrag())
+    }
+
+    /// Glass materialises with CheinMotion.glass.
+    func l03GlassIn() -> some View {
+        modifier(L03GlassIn())
+    }
+
+    /// A card settles with CheinMotion.push. `stagger` is the prototype delay in seconds.
+    func l03Settle(stagger: Double = 0) -> some View {
+        modifier(L03SettleModifier(stagger: stagger))
+    }
+
+    /// Edge swipe pops with swipeBackFinish, or returns with swipeBackCancel.
+    func l03EdgeBack(enabled: Bool) -> some View {
+        modifier(L03EdgeBack(enabled: enabled))
+    }
+}
+
+private struct L03HeaderDrag: ViewModifier {
+    @Environment(\.l03Drag) private var drag
+
+    func body(content: Content) -> some View {
+        content.gesture(
+            DragGesture(minimumDistance: 6)
+                .onChanged { drag.changed($0.translation.height) }
+                .onEnded { drag.ended($0.predictedEndTranslation.height) }
+        )
+    }
+}
+
+private struct L03SettleModifier: ViewModifier {
+    var stagger: Double
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(shown ? 1 : 0.86)
+            .opacity(shown ? 1 : 0)
+            .onAppear { shown = true }
+            .animation(CheinMotion.push.delay(stagger), value: shown)
+    }
+}
+
+private struct L03GlassIn: ViewModifier {
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0.6)
+            .scaleEffect(shown ? 1 : 0.92)
+            .onAppear { shown = true }
+            .animation(CheinMotion.glass, value: shown)
+    }
+}
+
+private struct L03EdgeBack: ViewModifier {
+    var enabled: Bool
+    @EnvironmentObject private var chrome: L03Chrome
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: enabled ? max(0, drag) : 0)
+            .animation(edgeAnimation, value: drag)
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { width = geo.size.width }
+                        .onChange(of: geo.size.width) { _, next in width = next }
+                        .allowsHitTesting(false)
+                }
+            )
+            .overlay(alignment: .leading) {
+                if enabled {
+                    Color.clear
+                        .frame(width: CheinSpace.titleToContent)
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 8)
+                                .onChanged { value in
+                                    dragging = true
+                                    drag = max(0, value.translation.width)
+                                }
+                                .onEnded { value in
+                                    dragging = false
+                                    let limit = width * 0.5
+                                    if value.predictedEndTranslation.width > limit, width > 0 {
+                                        drag = width
+                                        chrome.pop()
+                                    } else {
+                                        drag = 0
+                                    }
+                                }
+                        )
+                }
+            }
+    }
+
+    private var edgeAnimation: Animation? {
+        guard enabled, !dragging else { return nil }
+        return drag > width * 0.5 ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel
+    }
+}
+
+/// A prototype sheet: CheinMotion.sheet, finger-following grabber and header, scrim fades with the drag.
+struct L03DragSheet<Content: View>: View {
+    var tall: Bool
+    var covered: Bool
+    var onDismiss: () -> Void
+    @ViewBuilder var content: () -> Content
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+    @State private var presented = false
+    @State private var height: CGFloat = 1
+
+    var body: some View {
+        GeometryReader { geo in
+            let sheetHeight = geo.size.height * (tall ? 0.92 : 0.62)
+            ZStack(alignment: .bottom) {
+                CheinColor.ground
+                    .opacity(scrim(sheetHeight))
+                    .ignoresSafeArea()
+                    .onTapGesture { finish(sheetHeight, sheetHeight) }
+                VStack(spacing: 0) {
+                    Capsule()
+                        .fill(CheinColor.textTertiary)
+                        .frame(width: CheinSpace.sectionTop, height: L03Measure.tight / 2)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                        .accessibilityLabel(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang))
+                        .gesture(finger)
+                    content()
+                }
+                .frame(maxWidth: .infinity, maxHeight: sheetHeight, alignment: .top)
+                .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
+                .offset(y: presented ? drag : sheetHeight)
+                .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
+                .offset(y: covered ? L03Measure.tight : 0)
+            }
+            .onAppear {
+                height = sheetHeight
+                presented = true
+            }
+            .animation(dragging ? nil : CheinMotion.sheet, value: drag)
+            .animation(dragging ? nil : CheinMotion.sheet, value: presented)
+            .animation(CheinMotion.sheet, value: covered)
+            .environment(\.l03Drag, L03DragActions(
+                changed: { next in
+                    guard !covered else { return }
+                    dragging = true
+                    drag = next
+                },
+                ended: { predicted in
+                    guard !covered else { return }
+                    finish(predicted, sheetHeight)
+                }
+            ))
+            .allowsHitTesting(!covered)
+        }
+    }
+
+    @Environment(\.cheinLang) private var lang
+
+    private var finger: DragGesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                guard !covered else { return }
+                dragging = true
+                drag = value.translation.height
+            }
+            .onEnded { value in
+                guard !covered else { return }
+                finish(value.predictedEndTranslation.height, height)
+            }
+    }
+
+    private func scrim(_ sheetHeight: CGFloat) -> Double {
+        guard presented else { return 0 }
+        let travel = max(sheetHeight, 1)
+        let progress = max(CGFloat(0), CGFloat(1) - max(0, drag) / travel)
+        return Double(progress) * 0.5
+    }
+
+    private func finish(_ predicted: CGFloat, _ sheetHeight: CGFloat) {
+        dragging = false
+        if predicted > sheetHeight * 0.5 {
+            drag = sheetHeight
+            Task {
+                try? await Task.sleep(for: .milliseconds(330))
+                onDismiss()
+            }
+        } else {
+            drag = 0
+        }
+    }
+}
+
+struct L03SheetStack<Item: Identifiable, Content: View>: View {
+    var items: [Item]
+    var tall: (Item) -> Bool
+    var onPop: () -> Void
+    @ViewBuilder var content: (Item) -> Content
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                L03DragSheet(tall: tall(item), covered: index < items.count - 1, onDismiss: onPop) {
+                    content(item)
+                }
+                .zIndex(Double(index))
+            }
+        }
+    }
+}
+
+/// A small menu grows with CheinMotion.pop.
+struct L03PopMenuBox: View {
+    let menu: L03Menu
+    var onClose: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var open = false
+
+    var body: some View {
+        ZStack {
+            CheinColor.ground.opacity(open ? 0.08 : 0)
+                .ignoresSafeArea()
+                .onTapGesture { shut() }
+            VStack(alignment: .leading, spacing: 0) {
+                if let title = menu.title {
+                    Text(title.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l03Fit()
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                ForEach(menu.items) { item in
+                    Button {
+                        shut()
+                        item.action()
+                    } label: {
+                        Text(item.title.text(lang))
+                            .font(.chein(.body))
+                            .foregroundStyle(item.destructive ? CheinColor.destructive : CheinColor.textPrimary)
+                            .l03Fit()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L03PressStyle())
+                }
+                Button {
+                    shut()
+                } label: {
+                    Text(L03Text.cancel.text(lang))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l03Fit()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(L03PressStyle())
+            }
+            .frame(maxWidth: CheinSpace.fieldHeight * 4)
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
+            .scaleEffect(open ? 1 : 0.3, anchor: .top)
+            .opacity(open ? 1 : 0)
+        }
+        .onAppear { open = true }
+        .animation(CheinMotion.pop, value: open)
+    }
+
+    private func shut() {
+        open = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(360))
+            onClose()
+        }
+    }
+}
+
+struct L03Confirm: Identifiable {
+    let id = UUID()
+    let title: CheinCopy
+    let message: CheinCopy?
+    let confirm: CheinCopy
+    let destructive: Bool
+    let action: () -> Void
+}
+
+/// A dialog settles with CheinMotion.pop. Confirm and cancel are real buttons.
+struct L03ConfirmBox: View {
+    let confirm: L03Confirm
+    var onClose: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var open = false
+    @State private var taps = 0
+
+    var body: some View {
+        ZStack {
+            CheinColor.ground.opacity(open ? 0.5 : 0)
+                .ignoresSafeArea()
+                .onTapGesture { shut(run: false) }
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                Text(confirm.title.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                if let message = confirm.message {
+                    Text(message.text(lang))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l03Fit()
+                }
+                Button {
+                    taps += 1
+                    shut(run: true)
+                } label: {
+                    Text(confirm.confirm.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(confirm.destructive ? CheinColor.destructive : CheinColor.primaryFill, in: Capsule())
+                        .foregroundStyle(confirm.destructive ? CheinColor.textPrimary : CheinColor.primaryText)
+                }
+                .buttonStyle(L03PressStyle())
+                .cheinHaptic(confirm.destructive ? .warning : .success, trigger: taps)
+                Button {
+                    shut(run: false)
+                } label: {
+                    Text(L03Text.cancel.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.secondaryFill, in: Capsule())
+                }
+                .buttonStyle(L03PressStyle())
+            }
+            .padding(CheinSpace.side)
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+            .padding(CheinSpace.side)
+            .scaleEffect(open ? 1 : 1.08)
+            .opacity(open ? 1 : 0)
+        }
+        .onAppear { open = true }
+        .animation(CheinMotion.pop, value: open)
+    }
+
+    private func shut(run: Bool) {
+        open = false
+        let action = confirm.action
+        Task {
+            try? await Task.sleep(for: .milliseconds(360))
+            onClose()
+            if run { action() }
+        }
+    }
+}
+
+struct L03LiveGlass: View {
+    let symbol: String
+    let label: String
+    var badge: String?
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: symbol)
+                .font(.chein(.body, weight: .semibold))
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .overlay(alignment: .topTrailing) {
+                    if let badge {
+                        Text(badge)
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .padding(.horizontal, L03Measure.tight)
+                            .background(CheinColor.accent, in: Capsule())
+                    }
+                }
+        }
+        .buttonStyle(L03PressStyle())
+        .foregroundStyle(CheinColor.textPrimary)
+        .background(.ultraThinMaterial, in: Circle())
+        .l03GlassIn()
+        .accessibilityLabel(label)
+        .cheinHaptic(.light, trigger: taps)
     }
 }
