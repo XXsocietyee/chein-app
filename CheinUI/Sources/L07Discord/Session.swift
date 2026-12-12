@@ -173,7 +173,7 @@ enum DiscordData {
             title: CheinCopy(zh: "新人见面会", en: "Newcomer meetup"),
             day: 17,
             time: "20:00 – 21:00",
-            place: CheinCopy(zh: "#夜行语音", en: "#Night Walk voice"),
+            place: CheinCopy(zh: "#夜行语音", en: "# Night Walk voice"),
             about: CheinCopy(
                 zh: "语音频道里的新人见面会，聊聊你想走的路线。",
                 en: "Newcomer meetup in the voice channel. Tell us the routes you want to walk."
@@ -418,7 +418,7 @@ enum DiscordCalendar {
             trailing += 1
             index += 1
         }
-        let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         let title = CheinCopy(zh: "\(year)年\(month)月", en: "\(months[month - 1]) \(year)")
         return Page(title: title, cells: cells, isDecember: isDecember)
     }
@@ -450,12 +450,12 @@ enum DiscordCalendar {
         return CheinCopy(zh: "12月\(day)日 周\(zh)", en: "\(en), Dec \(day)")
     }
 
-    /// Invite tag: `12/12 周六 19:30` / `Sat 12/12 19:30`.
+    /// Invite tag: `12/12 周六 19:30` / `12/12 Sat 19:30`.
     static func inviteWhen(day: Int, time: String) -> CheinCopy {
         let label = decemberLabel(day: day)
         let weekdayZh = label.zh.split(separator: " ").last.map(String.init) ?? ""
         let weekdayEn = label.en.split(separator: ",").first.map(String.init) ?? ""
-        return CheinCopy(zh: "12/\(day) \(weekdayZh) \(time)", en: "\(weekdayEn) 12/\(day) \(time)")
+        return CheinCopy(zh: "12/\(day) \(weekdayZh) \(time)", en: "12/\(day) \(weekdayEn) \(time)")
     }
 }
 
@@ -804,7 +804,6 @@ final class DiscordSession: ObservableObject {
         self.dialog = nil
         switch action {
         case .cancelEvent:
-            show(CheinCopy(zh: "已取消本次活动", en: "This event was canceled"))
             pop()
         case .deleteChannel:
             let name = settingsName.isEmpty ? DiscordData.channelTitle.zh : settingsName

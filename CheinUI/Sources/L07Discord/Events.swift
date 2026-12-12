@@ -12,7 +12,7 @@ struct DiscordEventsPage: View {
         ScrollView {
             if state == "loading" || state == "calendar" {
                 DiscordSkeleton(rows: 3, height: CheinSpace.rowHeight * 2 + CheinSpace.fieldHeight)
-            } else if state == "empty" || session.events.isEmpty {
+            } else if state == "empty" || (state == "normal" && session.events.isEmpty) {
                 DiscordEmpty(
                     symbol: "calendar",
                     title: CheinCopy(zh: "还没有活动", en: "No events yet"),
@@ -21,6 +21,8 @@ struct DiscordEventsPage: View {
                 ) {
                     session.openEventCreate(day: nil)
                 }
+            } else if state == "normal" {
+                populated
             } else {
                 populated
             }
@@ -99,7 +101,7 @@ struct DiscordEventPage: View {
 
     var body: some View {
         ScrollView {
-            if let event {
+            if let event, state == "normal" || state == "interested" || state == "past" {
                 detail(event)
             } else {
                 DiscordEmpty(symbol: "calendar", title: CheinCopy(zh: "活动不存在", en: "Event doesn't exist"))
@@ -211,7 +213,7 @@ struct DiscordEventPage: View {
             DiscordGroup {
                 DiscordRow(
                     title: DiscordCalendar.decemberLabel(day: event.day),
-                    subtitle: CheinCopy(zh: event.time, en: event.time),
+                    subtitle: CheinCopy(zh: event.time, en: event.time.replacingOccurrences(of: " – ", with: "–")),
                     symbol: "calendar"
                 )
                 DiscordRow(
@@ -747,7 +749,7 @@ struct DiscordEventCard: View {
     }
 
     private func seriesDay(_ day: Int) -> String {
-        lang == .en ? "Dec \(day)" : "\(day)日"
+        lang == .en ? "\(day)" : "\(day)日"
     }
 }
 
@@ -759,7 +761,7 @@ struct DiscordCalendarPage: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        let source = state == "empty" ? [] : session.events
+        let source = state == "normal" ? session.events : (state == "empty" ? [] : session.events)
         let month = DiscordCalendar.page(offset: session.monthOffset, events: source, showEvents: state != "empty")
         let listed = DiscordCalendar.events(on: session.selectedDay, from: source)
         ScrollView {
@@ -784,19 +786,9 @@ struct DiscordCalendarPage: View {
                             alignment: .center
                         )
                         .frame(maxWidth: .infinity)
-                        Button {
+                        CheinButton(CheinCopy(zh: "在这天创建活动", en: "Create an event on this day").text(lang)) {
                             session.openEventCreate(day: session.selectedDay)
-                        } label: {
-                            Text(CheinCopy(zh: "在这天创建活动", en: "Create an event on this day").text(lang))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.primaryText)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.horizontal, CheinRadius.card)
-                                .frame(minHeight: CheinHit.minimum)
-                                .background(CheinColor.primaryFill, in: Capsule())
                         }
-                        .buttonStyle(DiscordPress())
                     }
                     .padding(.vertical, CheinSpace.sectionTop)
                     .padding(.horizontal, CheinRadius.card)
@@ -877,7 +869,7 @@ struct DiscordCalendarPage: View {
         } label: {
             Text("\(cell.day)")
                 .font(.chein(.subhead, weight: selected || cell.isToday ? .bold : .medium))
-                .foregroundStyle(dayColor(cell, selected: selected))
+                .foregroundStyle(dayInk(cell, selected: selected))
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .overlay(alignment: .bottom) {
                     if cell.hasEvent {
@@ -896,7 +888,7 @@ struct DiscordCalendarPage: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func dayColor(_ cell: DiscordCalendar.Day, selected: Bool) -> Color {
+    private func dayInk(_ cell: DiscordCalendar.Day, selected: Bool) -> Color {
         if !cell.inMonth { return CheinColor.textTertiary }
         if selected { return CheinColor.textPrimary }
         if cell.isToday { return CheinColor.accent }
@@ -1056,8 +1048,11 @@ struct DiscordEventCreatePage: View {
         }
         .discordChrome(title: CheinCopy(zh: "创建活动", en: "Create event").text(lang), showsBack: showsBack)
         .onAppear {
-            dateDraft = CheinCopy(zh: "12月\(session.draftDay)日", en: "Dec \(session.draftDay)").text(lang)
-            timeDraft = "19:30"
+            if state == "normal" || state == "saving" || state == "error" {
+                if state == "error" { session.eventNameError = true }
+                dateDraft = CheinCopy(zh: "12月\(session.draftDay)日", en: "Dec \(session.draftDay)").text(lang)
+                timeDraft = "19:30"
+            }
         }
     }
 }
