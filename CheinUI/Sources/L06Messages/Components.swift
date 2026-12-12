@@ -7,21 +7,26 @@ struct L06Label: View {
     var style: CheinTextStyle = .body
     var weight: Font.Weight?
     var color: Color = CheinColor.textPrimary
+    var lines: Int?
+    var alignment: TextAlignment = .leading
     @Environment(\.cheinLang) private var lang
 
-    init(_ copy: CheinCopy, style: CheinTextStyle = .body, weight: Font.Weight? = nil, color: Color = CheinColor.textPrimary) {
+    init(_ copy: CheinCopy, style: CheinTextStyle = .body, weight: Font.Weight? = nil, color: Color = CheinColor.textPrimary, lines: Int? = nil, alignment: TextAlignment = .leading) {
         self.copy = copy
         self.style = style
         self.weight = weight
         self.color = color
+        self.lines = lines
+        self.alignment = alignment
     }
 
     var body: some View {
         Text(copy.text(lang))
             .font(.chein(style, weight: weight))
             .foregroundStyle(color)
-            .fixedSize(horizontal: false, vertical: true)
-            .multilineTextAlignment(.leading)
+            .lineLimit(lines)
+            .fixedSize(horizontal: false, vertical: lines == nil)
+            .multilineTextAlignment(alignment)
     }
 }
 
@@ -232,9 +237,10 @@ struct L06Search: View {
 }
 
 struct L06SwipeButton: Identifiable {
-    let id = UUID()
+    var id: String { title.zh }
     let title: CheinCopy
     let tint: Color
+    var systemImage: String = "trash"
     let run: () -> Void
 }
 
@@ -256,9 +262,17 @@ struct L06SwipeRow<Content: View>: View {
                         offset = 0
                         button.run()
                     }) {
-                        L06Label(button.title, style: .caption, weight: .semibold, color: CheinColor.textPrimary)
-                            .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                            .background(button.tint)
+                        VStack(spacing: CheinRadius.xs) {
+                            Image(systemName: button.systemImage)
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                            L06Label(button.title, style: .caption, weight: .semibold, color: CheinColor.textPrimary, alignment: .center)
+                        }
+                        .padding(.horizontal, CheinRadius.xs)
+                        .padding(.vertical, CheinRadius.xs)
+                        .frame(minWidth: CheinSpace.rowHeight, maxWidth: CheinSpace.rowHeight, minHeight: CheinHit.minimum)
+                        .frame(maxHeight: .infinity)
+                        .background(button.tint)
                     }
                     .buttonStyle(.plain)
                 }

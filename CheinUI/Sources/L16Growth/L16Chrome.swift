@@ -1,6 +1,10 @@
 import SwiftUI
 import CheinDesign
 
+enum L16Network {
+    static let detail = CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment.")
+}
+
 enum L16Tone {
     case warning, success, accent, seal, destructive, secondary
 
@@ -135,6 +139,7 @@ struct L16Page<Content: View>: View {
     var large: Bool
     var collapses: Bool
     private let trail: () -> AnyView
+    private let footer: () -> AnyView
     private let content: () -> Content
     @State private var scroll: CGFloat = 0
 
@@ -143,6 +148,7 @@ struct L16Page<Content: View>: View {
         self.large = large
         self.collapses = collapses
         self.trail = { AnyView(EmptyView()) }
+        self.footer = { AnyView(EmptyView()) }
         self.content = content
     }
 
@@ -151,6 +157,16 @@ struct L16Page<Content: View>: View {
         self.large = large
         self.collapses = collapses
         self.trail = { AnyView(trail()) }
+        self.footer = { AnyView(EmptyView()) }
+        self.content = content
+    }
+
+    init<Footer: View>(title: CheinCopy, large: Bool = true, collapses: Bool = true, @ViewBuilder footer: @escaping () -> Footer, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.large = large
+        self.collapses = collapses
+        self.trail = { AnyView(EmptyView()) }
+        self.footer = { AnyView(footer()) }
         self.content = content
     }
 
@@ -184,6 +200,7 @@ struct L16Page<Content: View>: View {
                 let y = max(0, -value)
                 scroll = min(1, y / CheinSpace.fieldHeight)
             }
+            footer()
         }
         .background(CheinColor.ground.ignoresSafeArea())
     }
@@ -236,6 +253,204 @@ struct L16IconButton: View {
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L16ActionButton: View {
+    let title: String
+    var systemName: String?
+    var kind: CheinButton.Kind = .secondary
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button(action: {
+            taps += 1
+            action()
+        }) {
+            HStack(spacing: CheinRadius.xs) {
+                if let systemName {
+                    Image(systemName: systemName)
+                        .font(.chein(.body, weight: .semibold))
+                }
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .padding(.horizontal, CheinSpace.side)
+            .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(L16Press())
+        .cheinHaptic(.medium, trigger: taps)
+    }
+}
+
+struct L16CompactButton: View {
+    let title: String
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button(action: {
+            taps += 1
+            action()
+        }) {
+            Text(title)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(L16Press())
+        .cheinHaptic(.medium, trigger: taps)
+    }
+}
+
+struct L16Link: View {
+    let title: String
+    var centered = false
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button(action: {
+            taps += 1
+            action()
+        }) {
+            Text(title)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(centered ? .center : .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: centered ? .infinity : nil, minHeight: CheinHit.minimum, alignment: centered ? .center : .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L16Press())
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L16FillTabs: View {
+    @Environment(\.cheinLang) private var lang
+    let titles: [CheinCopy]
+    @Binding var index: Int
+    @State private var taps = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(titles.indices, id: \.self) { i in
+                    Button {
+                        index = i
+                        taps += 1
+                    } label: {
+                        Text(titles[i].text(lang))
+                            .font(.chein(.subhead, weight: index == i ? .bold : .semibold))
+                            .foregroundStyle(index == i ? CheinColor.textPrimary : CheinColor.textTertiary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .padding(.horizontal, CheinRadius.xs)
+                            .overlay(alignment: .bottom) {
+                                Capsule()
+                                    .fill(index == i ? CheinColor.textPrimary : Color.clear)
+                                    .frame(height: CheinRadius.xs / 2)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(index == i ? .isSelected : AccessibilityTraits())
+                }
+            }
+            Rectangle()
+                .fill(CheinColor.secondaryFill)
+                .frame(height: CheinRadius.xs / CheinRadius.xs)
+        }
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L16Wrap: Layout {
+    var spacing: CGFloat = CheinSpace.side
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? 0
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > maxWidth {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            rowHeight = max(rowHeight, size.height)
+            x += size.width + spacing
+        }
+        return CGSize(width: maxWidth, height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: size.width, height: size.height))
+            rowHeight = max(rowHeight, size.height)
+            x += size.width + spacing
+        }
+    }
+}
+
+struct L16Confetti: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let token: Int
+    @State private var falling = false
+
+    private let tones: [Color] = [
+        CheinColor.warning, CheinColor.success, CheinColor.accent,
+        CheinColor.destructive, CheinColor.sealInk, CheinColor.textPrimary
+    ]
+
+    var body: some View {
+        Group {
+            if token > 0, !reduceMotion {
+                GeometryReader { geo in
+                    ZStack {
+                        ForEach(0..<24, id: \.self) { index in
+                            Capsule()
+                                .fill(tones[index % tones.count])
+                                .frame(width: CheinRadius.xs, height: CheinRadius.s)
+                                .rotationEffect(.degrees(Double(index * 15)))
+                                .position(
+                                    x: geo.size.width * xFraction(index),
+                                    y: falling ? geo.size.height + CheinSpace.rowHeight : -CheinSpace.side
+                                )
+                                .animation(CheinMotion.pop.delay(Double(index % 8) * 0.04), value: falling)
+                        }
+                    }
+                }
+                .allowsHitTesting(false)
+                .onAppear { falling = true }
+            }
+        }
+        .id(token)
+    }
+
+    private func xFraction(_ index: Int) -> CGFloat {
+        CGFloat((index * 37 % 90) + 5) / 100
     }
 }
 
@@ -354,10 +569,12 @@ struct L16Meter: View {
 
     var body: some View {
         GeometryReader { geo in
-            Capsule().fill(CheinColor.secondaryFill)
-            Capsule()
-                .fill(fill)
-                .frame(width: max(0, geo.size.width * fraction))
+            ZStack(alignment: .leading) {
+                Capsule().fill(CheinColor.secondaryFill)
+                Capsule()
+                    .fill(fill)
+                    .frame(width: max(0, geo.size.width * fraction))
+            }
         }
         .frame(height: CheinRadius.xs)
         .accessibilityValue(Text("\(Int((fraction * 100).rounded()))"))

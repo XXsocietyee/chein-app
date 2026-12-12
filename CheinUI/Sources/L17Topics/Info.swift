@@ -14,7 +14,7 @@ struct L17InfoGuide: View {
                 L17Text(L17Copy("现成玩法", "Ready-made gameplay"), style: .title3, weight: .bold)
                     .padding(.top, L17Metric.section)
                 templates
-                L17Text(L17Copy("玩法文档", "Gameplay docs"), style: .title3, weight: .bold)
+                L17Text(L17Copy("玩法文档", "Gameplay doc"), style: .title3, weight: .bold)
                     .padding(.top, L17Metric.section)
                 docs
             }
@@ -48,7 +48,7 @@ struct L17InfoGuide: View {
         case "loading":
             L17Skeleton(rows: 2)
         case "error":
-            L17ErrorState(title: L17Copy("现成玩法加载失败", "Couldn’t load ready-made gameplay"), detail: L17Copy("网络异常，请重试", "Network error. Please try again"), retry: L17Copy("重新加载", "Try again")) {
+            L17ErrorState(title: L17Copy("现成玩法加载失败", "Couldn’t load ready-made gameplay"), detail: L17Copy("网络异常，请重试", "Network error. Please try again"), retry: L17Copy("重新加载", "Reload")) {
                 session.pageState = "normal"
             }
         case "empty":
@@ -101,7 +101,7 @@ struct L17InfoGuide: View {
         case "loading":
             L17Skeleton(rows: 2)
         case "error":
-            L17ErrorState(title: L17Copy("玩法文档加载失败", "Couldn’t load gameplay doc"), detail: L17Copy("网络异常，请重试", "Network error. Please try again"), retry: L17Copy("重试", "Try again")) {
+            L17ErrorState(title: L17Copy("玩法文档加载失败", "Couldn’t load gameplay doc"), detail: L17Copy("网络异常，请重试", "Network error. Please try again"), retry: L17Copy("重试", "Retry")) {
                 session.pageState = "normal"
             }
         case "empty":
@@ -134,7 +134,9 @@ struct L17InfoDetail: View {
 
     var body: some View {
         L17Screen(title: L17Copy("玩法详情", "Gameplay details"), trailing: {
-            L17ShareButton(title: doc.title)
+            L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
+                session.show(.share(shareText))
+            }
         }) {
             switch session.pageState {
             case "loading":

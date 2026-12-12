@@ -12,8 +12,10 @@ struct MarketPassScreen: View {
     @State private var unlock: [CheinCopy]?
     @State private var dialog: PassDialog?
     @State private var sheet: L12Sheet?
+    @State private var shareFromGift = false
     @State private var giftOn: Bool
     @State private var successTick = 0
+    @State private var sendTaps = 0
 
     init(state: String, showsBack: Bool, productID: String?) {
         self.state = state
@@ -51,7 +53,7 @@ struct MarketPassScreen: View {
                                 topics
                             }
                             if product.canGift {
-                                L12Tabs(titles: [L12Copy.forSelf.text(lang), L12Copy.forFriend.text(lang)], selection: giftBinding)
+                                L12Segment(titles: [L12Copy.forSelf.text(lang), L12Copy.forFriend.text(lang)], selection: giftBinding)
                             }
                             if live != "signed-out" && live != "unavailable" {
                                 checkout
@@ -59,7 +61,7 @@ struct MarketPassScreen: View {
                         }
                         .padding(.bottom, CheinSpace.sectionTop)
                     }
-                    .safeAreaInset(edge: .bottom) { payBar }
+                    .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { payBar }
                 }
                 if unlock != nil {
                     unlockCover
@@ -71,6 +73,9 @@ struct MarketPassScreen: View {
         .sheet(item: $sheet) { item in
             if item == .giftDone {
                 giftDone
+                    .sheet(isPresented: $shareFromGift) {
+                        L12ShareSheet { shareFromGift = false }
+                    }
             } else if item == .share {
                 L12ShareSheet { sheet = nil }
             }
@@ -123,7 +128,8 @@ struct MarketPassScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: CheinSpace.side)
             Text(value.text(lang))
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.body))
+                .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
@@ -135,8 +141,9 @@ struct MarketPassScreen: View {
     private var topics: some View {
         VStack(alignment: .leading, spacing: L12Metric.tight) {
             Text(L12Copy.works.text(lang))
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
             L12Group {
                 ForEach(Array(product.topics.enumerated()), id: \.offset) { index, topic in
@@ -153,16 +160,17 @@ struct MarketPassScreen: View {
     private var checkout: some View {
         VStack(alignment: .leading, spacing: L12Metric.tight) {
             Text(L12Copy.checkout.text(lang))
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
             L12Group {
-                L12Cell(title: L12Copy.price.text(lang), value: product.price)
+                fact(L12Copy.price, CheinCopy(zh: product.price, en: product.price))
                 Divider().padding(.leading, CheinSpace.side)
-                L12Cell(title: L12Copy.cash.text(lang), value: product.price)
+                fact(L12Copy.cash, CheinCopy(zh: product.price, en: product.price))
                 if let points = product.points {
                     Divider().padding(.leading, CheinSpace.side)
-                    L12Cell(title: L12Copy.redeemPoints.text(lang), value: L12Copy.pointsLine(points).text(lang))
+                    fact(L12Copy.redeemPoints, L12Copy.pointsLine(points))
                 }
             }
         }
@@ -170,7 +178,7 @@ struct MarketPassScreen: View {
 
     @ViewBuilder
     private var payBar: some View {
-        VStack(spacing: L12Metric.tight) {
+        L12PayDock {
             if live == "signed-out" {
                 CheinButton(L12Copy.buy.text(lang)) { session.open("login") }
             } else if live == "unavailable" {
@@ -209,11 +217,6 @@ struct MarketPassScreen: View {
                 }
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, L12Metric.tight)
-        .background {
-            Rectangle().fill(CheinColor.ground).ignoresSafeArea()
-        }
     }
 
     private var unlockCover: some View {
@@ -235,26 +238,42 @@ struct MarketPassScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            Rectangle().fill(CheinColor.ground).ignoresSafeArea()
+            Rectangle().fill(CheinColor.ground.opacity(0.95)).ignoresSafeArea()
         }
     }
 
     private var giftDone: some View {
         VStack(spacing: CheinSpace.side) {
-            HStack {
-                Text(L12Copy.giftBought.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Spacer()
-                CheinGlassClose { sheet = nil }
-            }
+            Text(L12Copy.giftBought.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
             Text(L12Copy.neitherPlays.text(lang))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textTertiary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             L12PassCard(eyebrow: L12Copy.giftMark.text(lang), title: L12Copy.nightPass.text(lang), detail: L12Copy.awaitingFriend.text(lang))
-            CheinButton(L12Copy.sendFriend.text(lang)) { sheet = .share }
+            Button {
+                sendTaps += 1
+                shareFromGift = true
+            } label: {
+                HStack(spacing: L12Metric.tight) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.chein(.body, weight: .semibold))
+                    Text(L12Copy.sendFriend.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(CheinColor.primaryText)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .cheinHaptic(.medium, trigger: sendTaps)
             CheinButton(L12Copy.sendLater.text(lang), kind: .secondary) {
                 sheet = nil
                 session.open("market")

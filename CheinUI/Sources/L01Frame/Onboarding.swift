@@ -8,7 +8,8 @@ struct OnbHeroPage: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            mapWash
+            L01FogField(showDot: true, hole: true)
+                .ignoresSafeArea()
             VStack {
                 HStack {
                     Spacer()
@@ -21,6 +22,7 @@ struct OnbHeroPage: View {
                             .background(.ultraThinMaterial, in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(CheinCopy(zh: "已有账号", en: "Sign in").text(lang)))
                 }
                 .padding(CheinSpace.side)
                 Spacer()
@@ -32,13 +34,18 @@ struct OnbHeroPage: View {
                     Text("CHEIN").font(.chein(.caption, weight: .bold)).foregroundStyle(CheinColor.textSecondary)
                 }
                 .foregroundStyle(CheinColor.textPrimary)
-                L01Text(CheinCopy(zh: "上海 · 316 格迷雾，一格都还没拨开", en: "Shanghai · 316 squares of fog, none cleared yet"))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(.ultraThinMaterial, in: Capsule())
-                L01Text(CheinCopy(zh: "你的城市，还在雾里。", en: "Your city is still in the fog."))
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text("城瘾 CHEIN"))
+                HStack(spacing: CheinSpace.cardGap) {
+                    Image(systemName: "mappin")
+                    L01Text(CheinCopy(zh: "上海 · 316 格迷雾，一格都还没拨开", en: "Shanghai · 316 squares of fog, none cleared yet"))
+                        .font(.chein(.footnote, weight: .semibold))
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Capsule())
+                L01Text(CheinCopy(zh: "你的城市，\n还在雾里。", en: "Your city is\nstill in the fog."))
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                 L01Text(CheinCopy(zh: "出门走走，雾就散了。走到哪里，就在哪里盖下一枚印。", en: "Go for a walk and the fog lifts. Wherever you go, you leave a stamp."))
@@ -53,24 +60,13 @@ struct OnbHeroPage: View {
             .padding(CheinSpace.side)
         }
     }
-
-    private var mapWash: some View {
-        ZStack {
-            CheinColor.ground
-            CheinColor.accent.opacity(0.25)
-            Circle()
-                .fill(CheinColor.primaryFill)
-                .frame(width: CheinRadius.m, height: CheinRadius.m)
-                .overlay(Circle().stroke(CheinColor.accent, lineWidth: CheinRadius.xs / 2))
-        }
-        .ignoresSafeArea()
-    }
 }
 
 struct OnbLocationPage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinLang) private var lang
 
     private var bodyState: String { state == "loc-precise" ? "loc-reduced" : state }
 
@@ -96,19 +92,8 @@ struct OnbLocationPage: View {
                 CheinCopy(zh: "雾，开始散了", en: "The fog is lifting"),
                 CheinCopy(zh: "定位已开启。现在，在你站的地方盖下第一枚印。", en: "Location is on. Now stamp your first seal right where you're standing.")
             )
-            preview(CheinCopy(zh: "定位已开启", en: "Location on"), ok: true)
-            L01Card {
-                L01Text(session.locationOnce
-                    ? CheinCopy(zh: "已允许 · 仅这一次", en: "Allowed · just this once")
-                    : CheinCopy(zh: "已允许 · 使用 App 期间", en: "Allowed · while using the app"))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.success)
-                L01Text(session.locationOnce
-                    ? CheinCopy(zh: "下次打开城瘾时，系统会再问你一次。", en: "iOS will ask again the next time you open Chein.")
-                    : CheinCopy(zh: "精确位置已开启，街道会沿着你的脚步亮起来。", en: "Precise location is on, so streets light up right along your footsteps."))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-            }
+            preview(CheinCopy(zh: "定位已开启", en: "Location on"), mode: "walk", ok: true)
+            allowedStatus
             L01Button(title: CheinCopy(zh: "盖第一枚印", en: "Stamp your first seal")) { session.open("onb-stamp") }
                 .padding(.horizontal, CheinSpace.side)
         case "loc-reduced":
@@ -116,7 +101,7 @@ struct OnbLocationPage: View {
                 CheinCopy(zh: "你开启的是大致位置", en: "You chose approximate location"),
                 CheinCopy(zh: "没关系，照样能玩。只是有几件事，需要知道你在哪条街上。", en: "That's fine, you can still play. A few things just need to know which street you're on.")
             )
-            preview(CheinCopy(zh: "大致位置 · 约 1.6 公里范围", en: "Approximate · within about 1.6 km"), ok: false)
+            preview(CheinCopy(zh: "大致位置 · 约 1.6 公里范围", en: "Approximate · within about 1.6 km"), mode: "reduced", ok: false)
             capabilityList(yes: [
                 CheinCopy(zh: "盖下你所在街区的印章", en: "Stamp the neighbourhood you're in"),
                 CheinCopy(zh: "按街区粗略点亮迷雾", en: "Clear the fog roughly, block by block"),
@@ -139,7 +124,7 @@ struct OnbLocationPage: View {
                 CheinCopy(zh: "不开定位，也能玩", en: "You can play without location"),
                 CheinCopy(zh: "想好了随时可以在「设置 › 城瘾 › 位置」里打开。在那之前：", en: "Whenever you're ready, turn it on in Settings › Chein › Location. Until then:")
             )
-            preview(CheinCopy(zh: "未开启定位", en: "Location off"), ok: false)
+            preview(CheinCopy(zh: "未开启定位", en: "Location off"), mode: "denied", ok: false)
             capabilityList(yes: [
                 CheinCopy(zh: "选一座城市，在地图上自由漫游", en: "Pick a city and roam the map freely"),
                 CheinCopy(zh: "浏览主题、活动和俱乐部", en: "Browse themes, events and clubs"),
@@ -161,7 +146,7 @@ struct OnbLocationPage: View {
                 CheinCopy(zh: "让雾跟着你散开", en: "Let the fog follow you"),
                 CheinCopy(zh: "城瘾用你的位置点亮走过的街道。只在你打开 App 时需要。", en: "Chein uses your location to light up the streets you walk, and only while the app is open.")
             )
-            preview(CheinCopy(zh: "预览：边走边散的雾", en: "Preview: the fog lifts as you walk"), ok: false)
+            preview(CheinCopy(zh: "预览：边走边散的雾", en: "Preview: the fog lifts as you walk"), mode: "walk", ok: false)
             why
             L01Button(title: CheinCopy(zh: "继续", en: "Continue")) { session.setState("onb-location", "loc-alert") }
                 .padding(.horizontal, CheinSpace.side)
@@ -172,6 +157,32 @@ struct OnbLocationPage: View {
         }
     }
 
+    private var allowedStatus: some View {
+        HStack(alignment: .top, spacing: CheinSpace.side) {
+            Image(systemName: "checkmark")
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.success)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            VStack(alignment: .leading, spacing: 0) {
+                L01Text(session.locationOnce
+                    ? CheinCopy(zh: "已允许 · 仅这一次", en: "Allowed · just this once")
+                    : CheinCopy(zh: "已允许 · 使用 App 期间", en: "Allowed · while using the app"))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.success)
+                L01Text(session.locationOnce
+                    ? CheinCopy(zh: "下次打开城瘾时，系统会再问你一次。", en: "iOS will ask again the next time you open Chein.")
+                    : CheinCopy(zh: "精确位置已开启，街道会沿着你的脚步亮起来。", en: "Precise location is on, so streets light up right along your footsteps."))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.success.opacity(0.16), in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
+    }
+
     private func heading(_ title: CheinCopy, _ sub: CheinCopy) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L01Text(title).font(.chein(.largeTitle, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
@@ -180,47 +191,65 @@ struct OnbLocationPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private func preview(_ tag: CheinCopy, ok: Bool) -> some View {
+    private func preview(_ tag: CheinCopy, mode: String, ok: Bool) -> some View {
         ZStack(alignment: .topLeading) {
-            CheinColor.accent.opacity(0.2)
-            Circle().fill(CheinColor.primaryFill).frame(width: CheinRadius.m, height: CheinRadius.m)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            L01Text(tag)
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(ok ? CheinColor.success : CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Capsule())
-                .padding(CheinSpace.side)
+            L01FogField(showDot: mode != "denied", hole: mode != "denied")
+            if mode == "reduced" {
+                Circle()
+                    .stroke(CheinColor.warning, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                    .frame(width: CheinSpace.rowHeight + CheinSpace.cta, height: CheinSpace.rowHeight + CheinSpace.cta)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            HStack(spacing: CheinSpace.cardGap) {
+                Image(systemName: ok ? "checkmark" : (mode == "denied" ? "lock" : "mappin"))
+                L01Text(tag).font(.chein(.caption, weight: .semibold))
+            }
+            .foregroundStyle(ok ? CheinColor.success : CheinColor.textPrimary)
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinHit.minimum)
+            .background(.ultraThinMaterial, in: Capsule())
+            .padding(CheinSpace.side)
         }
         .frame(height: CheinSpace.rowHeight * 3)
         .clipShape(CheinRadius.continuous(CheinRadius.l))
         .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text((mode == "denied"
+            ? CheinCopy(zh: "地图仍在雾中", en: "The map is still in the fog")
+            : CheinCopy(zh: "预览：你走过的街道上，雾慢慢散开", en: "Preview: the fog lifts along the streets you walk")
+        ).text(lang)))
     }
 
     private var why: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            whyRow(CheinCopy(zh: "使用 App 期间", en: "While Using the App"), CheinCopy(zh: "推荐", en: "Recommended"), CheinCopy(zh: "打开城瘾时点亮街道、到站盖印。关掉 App，定位就停。", en: "Lights up streets and stamps stops while Chein is open. Close the app and location stops."))
-            whyRow(CheinCopy(zh: "始终", en: "Always"), CheinCopy(zh: "可选", en: "Optional"), CheinCopy(zh: "只有你打开「后台漫游记录」时才会再问。不开，一样能玩。", en: "We only ask if you turn on Background Roam Log. Without it, everything still works."))
-            whyRow(CheinCopy(zh: "只用来玩", en: "Only for play"), nil, CheinCopy(zh: "位置不出售、不做广告。你的足迹默认只有你自己看得到。", en: "Your location is never sold or used for ads. By default, only you can see your trail."))
+            whyRow("location.fill", CheinCopy(zh: "使用 App 期间", en: "While Using the App"), CheinCopy(zh: "推荐", en: "Recommended"), CheinCopy(zh: "打开城瘾时点亮街道、到站盖印。关掉 App，定位就停。", en: "Lights up streets and stamps stops while Chein is open. Close the app and location stops."), tint: true)
+            whyRow("arrow.triangle.turn.up.right.circle", CheinCopy(zh: "始终", en: "Always"), CheinCopy(zh: "可选", en: "Optional"), CheinCopy(zh: "只有你打开「后台漫游记录」时才会再问。不开，一样能玩。", en: "We only ask if you turn on Background Roam Log. Without it, everything still works."), tint: false)
+            whyRow("lock.fill", CheinCopy(zh: "只用来玩", en: "Only for play"), nil, CheinCopy(zh: "位置不出售、不做广告。你的足迹默认只有你自己看得到。", en: "Your location is never sold or used for ads. By default, only you can see your trail."), tint: false)
         }
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private func whyRow(_ title: CheinCopy, _ badge: CheinCopy?, _ detail: CheinCopy) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                L01Text(title).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
-                if let badge {
-                    L01Text(badge)
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: Capsule())
+    private func whyRow(_ symbol: String, _ title: CheinCopy, _ badge: CheinCopy?, _ detail: CheinCopy, tint: Bool) -> some View {
+        HStack(alignment: .top, spacing: CheinSpace.side) {
+            Image(systemName: symbol)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(tint ? CheinColor.accent : CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(tint ? CheinColor.accent.opacity(0.2) : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: CheinSpace.cardGap) {
+                    L01Text(title).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
+                    if let badge {
+                        L01Text(badge)
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(tint ? CheinColor.primaryText : CheinColor.textPrimary)
+                            .padding(.horizontal, CheinSpace.cardGap)
+                            .padding(.vertical, CheinRadius.xs / 2)
+                            .background(tint ? CheinColor.accent : CheinColor.secondaryFill, in: Capsule())
+                    }
                 }
+                L01Text(detail).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
             }
-            L01Text(detail).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
         }
     }
 
@@ -242,8 +271,14 @@ struct OnbLocationPage: View {
         HStack(alignment: .top, spacing: CheinSpace.side) {
             Image(systemName: ok ? "checkmark" : "xmark")
                 .foregroundStyle(ok ? CheinColor.success : CheinColor.textSecondary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            L01Text(text).font(.chein(.body)).foregroundStyle(ok ? CheinColor.textPrimary : CheinColor.textSecondary)
+                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                .accessibilityHidden(true)
+            L01Text(CheinCopy(
+                zh: (ok ? "可以：" : "暂时不行：") + text.zh,
+                en: (ok ? "Yes: " : "Not yet: ") + text.en
+            ))
+            .font(.chein(.body))
+            .foregroundStyle(ok ? CheinColor.textPrimary : CheinColor.textSecondary)
         }
     }
 
@@ -271,17 +306,38 @@ struct OnbLocationPage: View {
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .multilineTextAlignment(.center)
-                    Button {
-                        session.preciseOn.toggle()
-                    } label: {
-                        Text((session.preciseOn ? CheinCopy(zh: "精确：开", en: "Precise: On") : CheinCopy(zh: "精确：关", en: "Precise: Off")).text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(minHeight: CheinHit.minimum)
-                            .padding(.horizontal, CheinSpace.side)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                    ZStack(alignment: .topTrailing) {
+                        ZStack {
+                            L01FogField(showDot: false, hole: session.preciseOn)
+                            if session.preciseOn {
+                                Circle()
+                                    .fill(CheinColor.accent)
+                                    .frame(width: CheinRadius.s, height: CheinRadius.s)
+                                    .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: 3))
+                                    .shadow(color: CheinColor.accent.opacity(0.45), radius: CheinRadius.s)
+                            } else {
+                                Circle()
+                                    .stroke(CheinColor.warning, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                                    .background(Circle().fill(CheinColor.warning.opacity(0.2)))
+                                    .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
+                            }
+                        }
+                        Button {
+                            session.preciseOn.toggle()
+                        } label: {
+                            Text((session.preciseOn ? CheinCopy(zh: "精确：开", en: "Precise: On") : CheinCopy(zh: "精确：关", en: "Precise: Off")).text(lang))
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .padding(.horizontal, CheinSpace.side)
+                                .frame(minHeight: CheinHit.minimum)
+                                .background(.ultraThinMaterial, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(CheinSpace.cardGap)
+                        .accessibilityAddTraits(session.preciseOn ? .isSelected : [])
                     }
-                    .buttonStyle(.plain)
+                    .frame(height: CheinSpace.rowHeight * 2)
+                    .clipShape(CheinRadius.continuous(CheinRadius.m))
                     L01Button(title: CheinCopy(zh: "允许一次", en: "Allow Once"), kind: .secondary) { grant("once") }
                     L01Button(title: CheinCopy(zh: "使用 App 时允许", en: "Allow While Using App")) { grant("app") }
                     L01Button(title: CheinCopy(zh: "不允许", en: "Don't Allow"), kind: .secondary) { grant("deny") }
@@ -291,6 +347,7 @@ struct OnbLocationPage: View {
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
             .padding(CheinSpace.side)
         }
+        .accessibilityAddTraits(.isModal)
     }
 
     private func grant(_ key: String) {
@@ -342,31 +399,42 @@ struct OnbLocationPage: View {
         }
         .padding(.horizontal, CheinSpace.side)
     }
-
-    @Environment(\.cheinLang) private var lang
 }
 
 struct OnbStampPage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var ceremony = false
+    @State private var sealTick = 0
+    @State private var landed = 0
 
     var body: some View {
         Group {
             if state == "stamp-done" { done } else { hold }
         }
+        .cheinHaptic(.heavy, trigger: sealTick)
+        .cheinHaptic(.success, trigger: landed)
+        .onChange(of: state) { _, new in
+            if new == "stamp-done" {
+                ceremony = false
+                landed += 1
+            }
+        }
     }
 
     private var hold: some View {
-        ZStack {
-            CheinColor.ground.ignoresSafeArea()
-            CheinColor.accent.opacity(0.2).ignoresSafeArea()
+        let d = session.district
+        return ZStack {
+            L01FogField(showDot: state != "stamp-manual", hole: state != "stamp-manual")
+                .ignoresSafeArea()
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 top
                 location
                 L01Text(state == "stamp-manual"
-                    ? CheinCopy(zh: "从这里开始，盖下第一枚印", en: "Start here, and stamp the first one")
-                    : CheinCopy(zh: "在你站的地方，盖下第一枚印", en: "Stamp the first one where you stand"))
+                    ? CheinCopy(zh: "从这里开始，\n盖下第一枚印", en: "Start here:\nstamp your first seal.")
+                    : CheinCopy(zh: "在你站的地方，\n盖下第一枚印", en: "Where you stand,\nstamp your first seal."))
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .padding(.horizontal, CheinSpace.side)
@@ -376,12 +444,13 @@ struct OnbStampPage: View {
                     .padding(.horizontal, CheinSpace.side)
                 Spacer()
                 VStack(spacing: CheinSpace.side) {
-                    L01HoldSeal(glyph: session.district.glyph) {
-                        session.setState("onb-stamp", "stamp-done")
-                        session.toast(CheinCopy(zh: "第一枚，盖好了。", en: "Your first stamp is down."))
+                    L01HoldSeal(
+                        glyph: d.glyph,
+                        label: CheinCopy(zh: "按住盖印：\(d.name.zh)", en: "Hold to stamp: \(d.name.en)")
+                    ) {
+                        beginCeremony()
                     } onShort: {
                         session.holdHint = CheinCopy(zh: "再按久一点", en: "Hold a little longer")
-                        session.toast(CheinCopy(zh: "再按久一点", en: "Hold a little longer"))
                     }
                     L01Text(session.holdHint ?? CheinCopy(zh: "按住 1 秒，盖下这一枚", en: "Hold for 1 second to stamp"))
                         .font(.chein(.body, weight: .semibold))
@@ -389,6 +458,66 @@ struct OnbStampPage: View {
                 }
                 .frame(maxWidth: .infinity)
             }
+            if ceremony { sealOverlay }
+        }
+    }
+
+    private var sealOverlay: some View {
+        let d = session.district
+        let sub = state == "stamp-manual"
+            ? CheinCopy(zh: "\(d.name.zh) · 起点印", en: "\(d.name.en) · starter stamp")
+            : CheinCopy(zh: "\(d.name.zh) · \(d.area.zh)", en: "\(d.name.en) · \(d.area.en)")
+        return ZStack {
+            CheinColor.ground.opacity(0.62).ignoresSafeArea()
+            VStack(spacing: CheinSpace.side) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
+                        .fill(CheinColor.primaryFill)
+                        .padding(-CheinSpace.titleToContent)
+                    RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
+                        .fill(CheinColor.sealInk)
+                    VStack(spacing: CheinSpace.cardGap) {
+                        Text(d.glyph)
+                            .font(.chein(.largeTitle, weight: .black))
+                            .foregroundStyle(CheinColor.primaryFill)
+                        Text("城瘾")
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryFill.opacity(0.9))
+                    }
+                }
+                .frame(width: CheinSpace.rowHeight * 2 + CheinSpace.cta, height: CheinSpace.rowHeight * 2 + CheinSpace.cta)
+                .rotationEffect(.degrees(-2))
+                L01Text(CheinCopy(zh: "第一枚印", en: "First stamp"))
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                L01Text(sub)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                HStack(spacing: CheinSpace.cardGap) {
+                    RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                        .fill(CheinColor.sealInk)
+                        .frame(width: CheinSpace.side, height: CheinSpace.side)
+                    L01Text(CheinCopy(zh: "漫游护照 1 枚", en: "Roam Passport 1"))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinSpace.sectionTop)
+                .background(CheinColor.surface, in: Capsule())
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(Text(CheinCopy(zh: "第一枚印，\(sub.zh)", en: "First stamp, \(sub.en)").text(lang)))
+    }
+
+    private func beginCeremony() {
+        guard !ceremony else { return }
+        ceremony = true
+        sealTick += 1
+        let wait = reduceMotion ? 0.35 : 1.5
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak session] in
+            session?.setState("onb-stamp", "stamp-done")
         }
     }
 
@@ -408,34 +537,44 @@ struct OnbStampPage: View {
         let d = session.district
         if state == "stamp-manual" {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L01Text(CheinCopy(zh: "\(d.name.zh) · \(d.area.zh)", en: "\(d.name.en) · \(d.area.en)"))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                L01Text(CheinCopy(zh: "手动选择", en: "Chosen manually"))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
+                locChip(
+                    CheinCopy(zh: "\(d.name.zh) · \(d.area.zh)", en: "\(d.name.en) · \(d.area.en)"),
+                    CheinCopy(zh: "手动选择", en: "Chosen manually"),
+                    CheinColor.textTertiary
+                )
                 L01Segments(titles: L01Fixtures.districts.map(\.name), index: $session.districtIndex)
+                    .padding(.horizontal, -CheinSpace.side)
+                    .accessibilityLabel(Text(CheinCopy(zh: "选择你现在所在的区", en: "Choose the district you're in").text(lang)))
             }
             .padding(.horizontal, CheinSpace.side)
         } else if state == "stamp-approx" {
-            L01Text(CheinCopy(zh: "\(d.name.zh)区附近", en: "Near \(d.name.en)"))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
-            L01Text(CheinCopy(zh: "大致位置 · 约 1.6 公里", en: "Approximate · about 1.6 km"))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.warning)
-                .padding(.horizontal, CheinSpace.side)
+            locChip(
+                CheinCopy(zh: "\(d.name.zh)区附近", en: "Near \(d.name.en)"),
+                CheinCopy(zh: "大致位置 · 约 1.6 公里", en: "Approximate · about 1.6 km"),
+                CheinColor.warning
+            )
+            .padding(.horizontal, CheinSpace.side)
         } else {
-            L01Text(CheinCopy(zh: "\(d.name.zh) · \(d.area.zh)", en: "\(d.name.en) · \(d.area.en)"))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
-            L01Text(CheinCopy(zh: "精确定位 · ±12 米", en: "Precise · ±12 m"))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.success)
-                .padding(.horizontal, CheinSpace.side)
+            locChip(
+                CheinCopy(zh: "\(d.name.zh) · \(d.area.zh)", en: "\(d.name.en) · \(d.area.en)"),
+                CheinCopy(zh: "精确定位 · ±12 米", en: "Precise · ±12 m"),
+                CheinColor.success
+            )
+            .padding(.horizontal, CheinSpace.side)
         }
+    }
+
+    private func locChip(_ title: CheinCopy, _ detail: CheinCopy, _ color: Color) -> some View {
+        HStack(spacing: CheinSpace.cardGap) {
+            Circle().fill(color).frame(width: CheinRadius.s, height: CheinRadius.s)
+            VStack(alignment: .leading, spacing: 0) {
+                L01Text(title).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
+                L01Text(detail).font(.chein(.caption)).foregroundStyle(color)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .frame(minHeight: CheinHit.minimum)
+        .background(.ultraThinMaterial, in: Capsule())
     }
 
     private var top: some View {
@@ -457,74 +596,85 @@ struct OnbStampPage: View {
     private var done: some View {
         let d = session.district
         let rest = ["黄浦", "静安", "长宁", "虹口", "普陀", "杨浦", "浦东"].filter { $0 != d.name.zh }
-        return VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Spacer()
+        return ZStack {
+            L01FogField(showDot: false, hole: true).ignoresSafeArea()
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                HStack {
-                    L01Text(CheinCopy(zh: "漫游护照", en: "Roam Passport"))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                    Spacer()
-                    Text("SHANGHAI · No.0001")
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textSecondary)
-                }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: CheinSpace.cardGap) {
-                    Text(d.glyph)
-                        .font(.chein(.title2, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryFill)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.s))
-                    ForEach(rest, id: \.self) { name in
-                        Text(name)
-                            .font(.chein(.caption))
+                Spacer()
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    HStack {
+                        L01Text(CheinCopy(zh: "漫游护照", en: "Roam Passport"))
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryText)
+                        Spacer()
+                        Text("SHANGHAI · No.0001")
+                            .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textSecondary)
-                            .frame(minHeight: CheinHit.minimum)
                     }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: CheinSpace.cardGap) {
+                        Text(d.glyph)
+                            .font(.chein(.title2, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryFill)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.s))
+                            .rotationEffect(.degrees(-6))
+                        ForEach(rest, id: \.self) { name in
+                            Text(name)
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .frame(minHeight: CheinHit.minimum)
+                        }
+                    }
+                    HStack {
+                        L01Text(CheinCopy(zh: "1 枚印章", en: "1 stamp"))
+                        Spacer()
+                        L01Text(CheinCopy(zh: "上海 1 / 16 区", en: "Shanghai 1 / 16 districts"))
+                    }
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
                 }
-                HStack {
-                    L01Text(CheinCopy(zh: "1 枚印章", en: "1 stamp"))
-                    Spacer()
-                    L01Text(CheinCopy(zh: "上海 1 / 16 区", en: "Shanghai 1 / 16 districts"))
+                .padding(CheinSpace.side)
+                .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text(CheinCopy(
+                    zh: "漫游护照：1 枚印章，\(d.name.zh)",
+                    en: "Roam passport: 1 stamp, \(d.name.en)"
+                ).text(lang)))
+                L01Text(CheinCopy(zh: "第一枚，盖好了。", en: "Your first stamp is down."))
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinSpace.side)
+                L01Text(CheinCopy(
+                    zh: "\(d.name.zh)的雾散开了一小块。出门走几步，整条街都会亮起来。",
+                    en: "A little of \(d.name.en)'s fog has lifted. Walk a few blocks and whole streets will light up."
+                ))
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textSecondary)
+                .padding(.horizontal, CheinSpace.side)
+                L01Button(title: CheinCopy(zh: "去漫游", en: "Go Roam")) {
+                    session.roamTab = 1
+                    session.open("roam")
                 }
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(.horizontal, CheinSpace.side)
-            L01Text(CheinCopy(zh: "第一枚，盖好了。", en: "Your first stamp is down."))
-                .font(.chein(.largeTitle, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
                 .padding(.horizontal, CheinSpace.side)
-            L01Text(CheinCopy(
-                zh: "\(d.name.zh)的雾散开了一小块。出门走几步，整条街都会亮起来。",
-                en: "A little of \(d.name.en)'s fog has lifted. Walk a few blocks and whole streets will light up."
-            ))
-            .font(.chein(.body))
-            .foregroundStyle(CheinColor.textSecondary)
-            .padding(.horizontal, CheinSpace.side)
-            L01Button(title: CheinCopy(zh: "去漫游", en: "Go Roam")) {
-                session.roamTab = 1
-                session.open("roam")
-            }
-            .padding(.horizontal, CheinSpace.side)
-            L01Button(title: CheinCopy(zh: "保存到账号", en: "Save to account"), kind: .secondary) {
-                session.open("onb-account")
-            }
-            .padding(.horizontal, CheinSpace.side)
-            L01Text(CheinCopy(zh: "印章先存在这台手机上。稍后注册也可以，换手机不会丢。", en: "Your stamps are saved on this phone for now. Sign up later and they'll follow you to a new phone."))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                L01Button(title: CheinCopy(zh: "保存到账号", en: "Save to account"), kind: .secondary) {
+                    session.open("onb-account")
+                }
                 .padding(.horizontal, CheinSpace.side)
+                L01Text(CheinCopy(zh: "印章先存在这台手机上。稍后注册也可以，换手机不会丢。", en: "Your stamps are saved on this phone for now. Sign up later and they'll follow you to a new phone."))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .padding(.horizontal, CheinSpace.side)
+            }
         }
     }
 }
 
 struct L01HoldSeal: View {
     let glyph: String
+    let label: CheinCopy
     let onDone: () -> Void
     let onShort: () -> Void
+    @Environment(\.cheinLang) private var lang
     @State private var progress: CGFloat = 0
     @State private var pressing = false
     @State private var done = false
@@ -535,16 +685,17 @@ struct L01HoldSeal: View {
             Circle().stroke(CheinColor.textTertiary, lineWidth: CheinRadius.xs / 2)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(CheinColor.sealInk, style: StrokeStyle(lineWidth: CheinRadius.xs / 2, lineCap: .round))
+                .stroke(CheinColor.sealInk, style: StrokeStyle(lineWidth: CheinRadius.xs, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Circle()
-                .fill(CheinColor.sealInk.opacity(0.2 + (0.65 * progress)))
+                .stroke(CheinColor.sealInk.opacity(0.45), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
                 .padding(CheinSpace.side)
+                .opacity(0.35 + (0.65 * progress))
             Text(glyph)
                 .font(.chein(.largeTitle, weight: .bold))
-                .foregroundStyle(CheinColor.primaryFill)
+                .foregroundStyle(CheinColor.sealInk.opacity(0.35 + (0.65 * progress)))
         }
-        .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
+        .frame(width: CheinSpace.rowHeight * 2 + CheinSpace.cta, height: CheinSpace.rowHeight * 2 + CheinSpace.cta)
         .contentShape(Circle())
         .gesture(
             DragGesture(minimumDistance: 0)
@@ -552,6 +703,7 @@ struct L01HoldSeal: View {
                 .onEnded { _ in end() }
         )
         .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(Text(label.text(lang)))
         .accessibilityAction { finish() }
         .onReceive(Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()) { _ in
             guard pressing, let started, !done else { return }
@@ -570,9 +722,10 @@ struct L01HoldSeal: View {
 
     private func end() {
         guard !done else { return }
+        let held = progress
         pressing = false
-        if progress < 1 {
-            onShort()
+        if held < 1 {
+            if held > 0.04 { onShort() }
             withAnimation(CheinMotion.swipeBackCancel) { progress = 0 }
         }
     }
@@ -589,6 +742,7 @@ struct L01HoldSeal: View {
 struct OnbAccountPage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         L01Scroll {
@@ -608,12 +762,9 @@ struct OnbAccountPage: View {
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
                     .padding(.horizontal, CheinSpace.side)
-                L01Button(title: CheinCopy(zh: "发布帖文", en: "Publish a post"), kind: .secondary) {
-                    session.sheet = .account("post")
-                }
-                .padding(.horizontal, CheinSpace.side)
-                L01Button(title: CheinCopy(zh: "购买门票", en: "Buy tickets"), kind: .secondary) {
-                    session.sheet = .account("buy")
+                HStack(spacing: CheinSpace.cardGap) {
+                    review(CheinCopy(zh: "发布帖文", en: "publish your post"), "post")
+                    review(CheinCopy(zh: "购买门票", en: "buy your tickets"), "buy")
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
@@ -622,6 +773,21 @@ struct OnbAccountPage: View {
             let key = state == "normal" ? "save" : String(state.replacingOccurrences(of: "acct-", with: ""))
             if ["save", "post", "buy"].contains(key) { session.sheet = .account(key) }
         }
+    }
+
+    private func review(_ title: CheinCopy, _ key: String) -> some View {
+        Button {
+            session.sheet = .account(key)
+        } label: {
+            Text(title.text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .padding(.horizontal, CheinSpace.cardGap)
+                .background(CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -660,14 +826,10 @@ struct AccountSheet: View {
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textSecondary)
             L01Button(title: CheinCopy(zh: "通过 Apple 继续", en: "Continue with Apple"), haptic: .success) {
-                session.sheet = nil
-                session.toast(CheinCopy(zh: "已通过 Apple 登录 · 印章已保存", en: "Signed in with Apple · stamps saved"))
-                finish()
+                signed(CheinCopy(zh: "已通过 Apple 登录 · 印章已保存", en: "Signed in with Apple · stamps saved"))
             }
             L01Button(title: CheinCopy(zh: "微信登录", en: "Sign in with WeChat"), kind: .secondary, haptic: .success) {
-                session.sheet = nil
-                session.toast(CheinCopy(zh: "已通过微信登录 · 印章已保存", en: "Signed in with WeChat · stamps saved"))
-                finish()
+                signed(CheinCopy(zh: "已通过微信登录 · 印章已保存", en: "Signed in with WeChat · stamps saved"))
             }
             L01Button(title: CheinCopy(zh: "手机号登录", en: "Sign in with phone number"), kind: .secondary) {
                 session.sheet = nil
@@ -682,11 +844,57 @@ struct AccountSheet: View {
         }
     }
 
-    private func finish() {
-        switch trigger {
-        case "post": session.toast(CheinCopy(zh: "帖文已发布", en: "Post published"))
-        case "buy": session.toast(CheinCopy(zh: "已进入下单", en: "On to checkout"))
-        default: session.toast(CheinCopy(zh: "印章已保存到账号", en: "Stamps saved to your account"))
+    private func signed(_ login: CheinCopy) {
+        let pending = followUp
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak session] in
+            session?.sheet = nil
+            session?.toast(login)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak session] in
+                session?.toast(pending)
+            }
         }
+    }
+
+    private var followUp: CheinCopy {
+        switch trigger {
+        case "post": CheinCopy(zh: "帖文已发布", en: "Post published")
+        case "buy": CheinCopy(zh: "已进入下单", en: "On to checkout")
+        default: CheinCopy(zh: "印章已保存到账号", en: "Stamps saved to your account")
+        }
+    }
+}
+
+struct L01FogField: View {
+    var showDot: Bool = true
+    var hole: Bool = true
+
+    var body: some View {
+        GeometryReader { geo in
+            let cols = 12
+            let rows = 16
+            let w = geo.size.width / CGFloat(cols)
+            let h = geo.size.height / CGFloat(rows)
+            ZStack {
+                CheinColor.ground
+                ForEach(0..<rows, id: \.self) { r in
+                    ForEach(0..<cols, id: \.self) { c in
+                        let near = hole && abs(c - 6) <= 1 && abs(r - 6) <= 1
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(near ? CheinColor.accent.opacity(0.05) : CheinColor.accent.opacity(0.22))
+                            .frame(width: max(1, w - 3), height: max(1, h - 3))
+                            .position(x: w * (CGFloat(c) + 0.5), y: h * (CGFloat(r) + 0.5))
+                    }
+                }
+                if showDot {
+                    Circle()
+                        .fill(CheinColor.accent)
+                        .frame(width: CheinRadius.s, height: CheinRadius.s)
+                        .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: 3))
+                        .shadow(color: CheinColor.accent.opacity(0.45), radius: CheinRadius.s)
+                        .position(x: geo.size.width * 0.52, y: geo.size.height * 0.4)
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

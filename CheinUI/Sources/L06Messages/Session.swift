@@ -66,6 +66,7 @@ enum L06Nav {
         case "activity-list": CheinCopy(zh: "已打开活动", en: "Events opened")
         case "merchant-intro": CheinCopy(zh: "已打开商家入驻", en: "Merchant application opened")
         case "roam-map": CheinCopy(zh: "已打开地图", en: "Map opened")
+        case "xmas-intro": CheinCopy(zh: "已打开圣诞颂歌", en: "Christmas Carol opened")
         case "appeal": CheinCopy(zh: "已打开申诉", en: "Appeal opened")
         case "me": CheinCopy(zh: "已打开主页", en: "Profile opened")
         case "square": CheinCopy(zh: "已打开帖文", en: "Post opened")

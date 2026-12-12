@@ -76,8 +76,12 @@ struct L08Post: Identifiable {
     var edited: Bool
     var pinned: Bool
     var symbol: String
+    let showsImage: Bool
 
     func body(_ lang: CheinLang) -> String { bodyOverride ?? text.text(lang) }
+
+    var reposts: Int { max(0, likes / 5) }
+    var shares: Int { max(0, likes / 8) }
 }
 
 struct L08Event: Identifiable {
@@ -90,6 +94,14 @@ struct L08Event: Identifiable {
     let stations: String
     let km: String
     let live: Bool
+    let completion: String
+
+    var signupCount: String { signup.split(separator: "/").first.map(String.init) ?? signup }
+    var whenLabel: CheinCopy {
+        let head = tag.zh.split(separator: "·").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? tag.zh
+        let headEn = tag.en.split(separator: "·").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? tag.en
+        return CheinCopy(zh: head, en: headEn)
+    }
 }
 
 struct L08BoardRow: Identifiable {
@@ -111,7 +123,7 @@ enum L08Data {
         city: CheinCopy(zh: "上海", en: "Shanghai"),
         members: 26,
         joinPolicy: 0,
-        leader: CheinCopy(zh: "阿柚", en: "A-You"),
+        leader: CheinCopy(zh: "阿柚", en: "Ayou"),
         intro: CheinCopy(
             zh: "每周五晚在外滩、北外滩和老码头之间走一条夜行路线：解谜、拍照、在江边吃一碗面。新人跟着走一次就熟了。",
             en: "Every Friday night, walk a night route between the Bund, the North Bund, and Old Dock: solve puzzles, take photos, and eat a bowl of noodles by the river. Newcomers get the hang of it after one walk."
@@ -185,7 +197,7 @@ enum L08Data {
     }
 
     static let people: [L08Person] = [
-        L08Person(id: "m1", name: CheinCopy(zh: "阿柚", en: "A-You"), role: "owner", level: 6, joined: CheinCopy(zh: "创建俱乐部", en: "Created the club")),
+        L08Person(id: "m1", name: CheinCopy(zh: "阿柚", en: "Ayou"), role: "owner", level: 6, joined: CheinCopy(zh: "创建俱乐部", en: "Create club")),
         L08Person(id: "m2", name: CheinCopy(zh: "老周", en: "Lao Zhou"), role: "admin", level: 4, joined: CheinCopy(zh: "加入 2026-03-02", en: "Joined 2026-03-02")),
         L08Person(id: "m3", name: CheinCopy(zh: "小满", en: "Xiao Man"), role: "member", level: 3, joined: CheinCopy(zh: "加入 2026-05-18", en: "Joined 2026-05-18")),
         L08Person(id: "m4", name: CheinCopy(zh: "Kiki", en: "Kiki"), role: "member", level: 2, joined: CheinCopy(zh: "加入 2026-08-09", en: "Joined 2026-08-09")),
@@ -197,8 +209,8 @@ enum L08Data {
         [
             L08Post(
                 id: "p1",
-                author: CheinCopy(zh: "阿柚", en: "A-You"),
-                when: CheinCopy(zh: "2 小时前", en: "2 hours ago"),
+                author: CheinCopy(zh: "阿柚", en: "Ayou"),
+                when: CheinCopy(zh: "2 小时前", en: "2 hr ago"),
                 mine: false,
                 text: CheinCopy(
                     zh: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。下周五换北外滩线，想来的在活动里报名。",
@@ -208,13 +220,14 @@ enum L08Data {
                 likes: 23,
                 liked: false,
                 comments: [
-                    L08Comment(id: "c1", author: CheinCopy(zh: "小满", en: "Xiao Man"), text: CheinCopy(zh: "第三个线索我找了二十分钟", en: "I spent twenty minutes on the third clue"), mine: false),
-                    L08Comment(id: "c2", author: CheinCopy(zh: "Kiki", en: "Kiki"), text: CheinCopy(zh: "下周一定来", en: "I'll be there next week"), mine: false)
+                    L08Comment(id: "c1", author: CheinCopy(zh: "小满", en: "Xiao Man"), text: CheinCopy(zh: "第三个线索我找了二十分钟", en: "I spent twenty minutes finding the third clue"), mine: false),
+                    L08Comment(id: "c2", author: CheinCopy(zh: "Kiki", en: "Kiki"), text: CheinCopy(zh: "下周一定来", en: "Definitely coming next week"), mine: false)
                 ],
                 notice: false,
                 edited: true,
                 pinned: false,
-                symbol: "moon.stars"
+                symbol: "moon.stars",
+                showsImage: true
             ),
             L08Post(
                 id: "p2",
@@ -232,12 +245,13 @@ enum L08Data {
                 notice: false,
                 edited: false,
                 pinned: false,
-                symbol: "fork.knife"
+                symbol: "fork.knife",
+                showsImage: true
             ),
             L08Post(
                 id: "p3",
                 author: CheinCopy(zh: "老周", en: "Lao Zhou"),
-                when: CheinCopy(zh: "3 天前", en: "3 days ago"),
+                when: CheinCopy(zh: "3 天前", en: "3 d ago"),
                 mine: false,
                 text: CheinCopy(
                     zh: "【公告】12月起集合点改到老码头东门，迟到超过 15 分钟请在群里说一声。",
@@ -246,11 +260,12 @@ enum L08Data {
                 bodyOverride: nil,
                 likes: 15,
                 liked: false,
-                comments: [L08Comment(id: "c3", author: CheinCopy(zh: "阿柚", en: "A-You"), text: CheinCopy(zh: "收到", en: "Got it"), mine: false)],
+                comments: [L08Comment(id: "c3", author: CheinCopy(zh: "阿柚", en: "Ayou"), text: CheinCopy(zh: "收到", en: "Received"), mine: false)],
                 notice: true,
                 edited: false,
                 pinned: true,
-                symbol: "megaphone"
+                symbol: "megaphone",
+                showsImage: false
             )
         ]
     }
@@ -265,7 +280,8 @@ enum L08Data {
             signup: "6/20",
             stations: "5",
             km: "3.2km",
-            live: false
+            live: false,
+            completion: "6 / 8 · 75%"
         ),
         L08Event(
             id: "a3",
@@ -276,16 +292,17 @@ enum L08Data {
             signup: "12/16",
             stations: "7",
             km: "",
-            live: true
+            live: true,
+            completion: "12 / 16 · 75%"
         )
     ]
 
     static let board: [L08BoardRow] = [
-        L08BoardRow(id: "b1", rank: 1, name: CheinCopy(zh: "阿柚", en: "A-You"), detail: CheinCopy(zh: "6 场 · 18.4km · 用时 5h12m", en: "6 events · 18.4km · 5h12m"), points: "920", me: false, gap: false, hidden: 0),
-        L08BoardRow(id: "b2", rank: 2, name: CheinCopy(zh: "Kiki", en: "Kiki"), detail: CheinCopy(zh: "5 场 · 15.0km · 用时 4h40m", en: "5 events · 15.0km · 4h40m"), points: "810", me: false, gap: false, hidden: 0),
-        L08BoardRow(id: "b3", rank: 3, name: CheinCopy(zh: "老周", en: "Lao Zhou"), detail: CheinCopy(zh: "4 场 · 12.2km · 用时 3h55m", en: "4 events · 12.2km · 3h55m"), points: "760", me: false, gap: false, hidden: 0),
+        L08BoardRow(id: "b1", rank: 1, name: CheinCopy(zh: "阿柚", en: "Ayou"), detail: CheinCopy(zh: "6 场 · 18.4km · 用时 5h12m", en: "6 events · 18.4km · Time taken 5h12m"), points: "920", me: false, gap: false, hidden: 0),
+        L08BoardRow(id: "b2", rank: 2, name: CheinCopy(zh: "Kiki", en: "Kiki"), detail: CheinCopy(zh: "5 场 · 15.0km · 用时 4h40m", en: "5 events · 15.0km · Time taken 4h40m"), points: "810", me: false, gap: false, hidden: 0),
+        L08BoardRow(id: "b3", rank: 3, name: CheinCopy(zh: "老周", en: "Lao Zhou"), detail: CheinCopy(zh: "4 场 · 12.2km · 用时 3h55m", en: "4 events · 12.2km · Time taken 3h55m"), points: "760", me: false, gap: false, hidden: 0),
         L08BoardRow(id: "gap", rank: 0, name: CheinCopy(zh: "", en: ""), detail: CheinCopy(zh: "中间 9 人", en: "9 people in between"), points: "", me: false, gap: true, hidden: 9),
-        L08BoardRow(id: "me", rank: 13, name: CheinCopy(zh: "你", en: "You"), detail: CheinCopy(zh: "1 场 · 3.2km · 用时 1h05m", en: "1 event · 3.2km · 1h05m"), points: "120", me: true, gap: false, hidden: 0)
+        L08BoardRow(id: "me", rank: 13, name: CheinCopy(zh: "你", en: "You"), detail: CheinCopy(zh: "1 场 · 3.2km · 用时 1h05m", en: "1 event · 3.2km · Time taken 1h05m"), points: "120", me: true, gap: false, hidden: 0)
     ]
 
     static let sortKeys: [CheinCopy] = [
@@ -329,7 +346,7 @@ enum L08Data {
 
 enum L08Strings {
     static let offline = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time")
-    static let signInDetail = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your Tickets, clubs, and city stamps")
+    static let signInDetail = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps")
     static let back = CheinCopy(zh: "返回", en: "Back")
     static let retry = CheinCopy(zh: "重试", en: "Retry")
     static let reload = CheinCopy(zh: "重新加载", en: "Reload")

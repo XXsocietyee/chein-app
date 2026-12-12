@@ -24,15 +24,11 @@ struct TopicStoryView: View {
     var body: some View {
         L10Scaffold(title: CheinCopy(zh: "剧情与玩法", en: "Story and gameplay")) {
             VStack(alignment: .leading, spacing: 0) {
+                L10Text(copy: CheinCopy(zh: "剧情与玩法", en: "Story and gameplay"), style: .largeTitle, weight: .bold)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s)
                 if phase != "missing-param" {
-                    L10Segment(
-                        titles: [
-                            CheinCopy(zh: "路线", en: "Route"),
-                            CheinCopy(zh: "玩法", en: "Gameplay")
-                        ],
-                        index: $tab
-                    )
-                    .padding(.top, CheinRadius.xs)
+                    storyTabs
                 }
                 pane
             }
@@ -58,7 +54,7 @@ struct TopicStoryView: View {
         case "missing-param":
             L10Status(
                 title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
-                detail: CheinCopy(zh: "缺少主题信息，请从俱乐部页面重新进入", en: "This link is missing the theme. Open it again from the club page."),
+                detail: CheinCopy(zh: "缺少主题信息，请从俱乐部页面重新进入", en: "Theme info is missing. Re-enter from the club page"),
                 systemImage: "exclamationmark.triangle",
                 primary: L10Word.back,
                 primaryKind: .secondary
@@ -80,9 +76,9 @@ struct TopicStoryView: View {
             )
         default:
             if !Chapter.sample.isEmpty {
-                L10Text(copy: CheinCopy(zh: "AI 生成", en: "AI generated"), style: .caption, weight: .semibold)
+                L10Text(copy: CheinCopy(zh: "AI 生成", en: "AI generated"), style: .caption, weight: .medium)
                     .padding(.horizontal, CheinRadius.s)
-                    .frame(minHeight: CheinHit.minimum)
+                    .padding(.vertical, CheinRadius.xs)
                     .background(CheinColor.secondaryFill, in: Capsule())
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.s)
@@ -108,11 +104,12 @@ struct TopicStoryView: View {
                     }
                     .padding(.top, CheinRadius.s)
                 } else {
-                    VStack(alignment: .leading, spacing: CheinRadius.s) {
-                        ForEach(chapter.stops) { stop in
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(chapter.stops.enumerated()), id: \.element.id) { index, stop in
                             if let walk = stop.walk {
                                 L10Text(copy: walk, style: .caption, color: CheinColor.textTertiary)
-                                    .padding(.leading, CheinSpace.sectionTop)
+                                    .padding(.leading, CheinSpace.sectionTop + CheinRadius.s)
+                                    .padding(.vertical, CheinRadius.s)
                             }
                             HStack(alignment: .top, spacing: CheinRadius.s) {
                                 Text("\(stop.seq)")
@@ -121,6 +118,15 @@ struct TopicStoryView: View {
                                     .frame(width: CheinRadius.l, height: CheinRadius.l)
                                     .background(CheinColor.surface, in: Circle())
                                 stopCard(stop)
+                            }
+                            .background(alignment: .topLeading) {
+                                if index < chapter.stops.count - 1 {
+                                    Rectangle()
+                                        .fill(CheinColor.textTertiary.opacity(0.45))
+                                        .frame(width: CheinRadius.xs / 4)
+                                        .padding(.top, CheinRadius.l)
+                                        .padding(.leading, (CheinRadius.l - CheinRadius.xs / 4) / 2)
+                                }
                             }
                         }
                     }
@@ -146,7 +152,7 @@ struct TopicStoryView: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
             }
             .buttonStyle(L10Press())
-            .accessibilityLabel(Text(CheinCopy(zh: "\(stop.name.zh) 暂无图片", en: "\(stop.name.en), no photo").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "\(stop.name.zh) 暂无图片", en: "\(stop.name.en) No images").text(lang)))
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Button {
                     session.say(stop.name, lang)
@@ -260,48 +266,57 @@ struct TopicStoryView: View {
     }
 
     private func playCard(_ play: Play, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                LinearGradient(
-                    colors: [CheinColor.secondaryFill, CheinColor.ground],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: L10Layout.playArt)
-                .overlay {
-                    Image(systemName: play.answered ? "text.alignleft" : "camera")
-                        .font(.chein(.largeTitle))
-                        .foregroundStyle(CheinColor.textTertiary)
-                }
-                L10Text(copy: play.badge, style: .caption, weight: .semibold)
-                    .padding(.horizontal, CheinRadius.s)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .padding(CheinRadius.s)
-                Text("\(index + 1)")
-                    .font(.chein(.title1, weight: .bold).italic())
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(CheinSpace.side)
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(
+                colors: [CheinColor.secondaryFill, CheinColor.ground],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(minHeight: L10Layout.playArt + CheinSpace.rowHeight)
+            .overlay {
+                Image(systemName: play.answered ? "text.alignleft" : "camera")
+                    .font(.chein(.largeTitle))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [Color.clear, CheinColor.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: L10Layout.playArt)
             }
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L10Text(copy: play.title, style: .body, weight: .bold)
                 L10Text(copy: play.meta, style: .footnote, color: CheinColor.textSecondary)
-                HStack(spacing: CheinRadius.s) {
-                    CheinButton(
-                        CheinCopy(zh: "看看模板", en: "Browse templates").text(lang),
-                        kind: play.answered ? .secondary : .primary
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    playButton(
+                        CheinCopy(zh: "看看模板", en: "Browse templates"),
+                        primary: !play.answered
                     ) { router.to("template-detail") }
+                    .accessibilityLabel(Text(CheinCopy(zh: "查看\(play.title.zh)的模板介绍", en: "View the template intro for \(play.title.en)").text(lang)))
                     if play.answered {
-                        CheinButton(CheinCopy(zh: "查看答案", en: "View answer").text(lang)) {
+                        playButton(CheinCopy(zh: "查看答案", en: "View answer"), primary: true) {
                             openAnswer(play)
                         }
+                        .accessibilityLabel(Text(CheinCopy(zh: "查看\(play.title.zh)的答案", en: "View the answer for \(play.title.en)").text(lang)))
                     }
                 }
             }
             .padding(CheinSpace.side)
         }
+        .overlay(alignment: .topLeading) {
+            L10Text(copy: play.badge, style: .caption, weight: .semibold)
+                .padding(.horizontal, CheinRadius.s)
+                .padding(.vertical, CheinRadius.xs)
+                .background(.ultraThinMaterial, in: Capsule())
+                .padding(CheinRadius.s)
+        }
+        .overlay(alignment: .topTrailing) {
+            Text("\(index + 1)")
+                .font(.chein(.title1, weight: .bold).italic())
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(CheinSpace.side)
+        }
+        .frame(minHeight: L10Layout.playArt + CheinSpace.rowHeight + CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .clipShape(CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .onLongPressGesture(minimumDuration: 0.48) {
             menu = true
@@ -321,7 +336,7 @@ struct TopicStoryView: View {
                 menuRow(CheinCopy(zh: "收藏", en: "Save")) {
                     menu = false
                     session.feel(.success)
-                    session.say(CheinCopy(zh: "已收藏，可在主页的收藏里查看", en: "Saved. Find it under Profile → Saved."), lang)
+                    session.say(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it under Me → Saved."), lang)
                 }
                 menuRow(CheinCopy(zh: "复制链接", en: "Copy link")) {
                     menu = false
@@ -330,11 +345,11 @@ struct TopicStoryView: View {
                 }
                 menuRow(CheinCopy(zh: "预览", en: "Preview")) {
                     menu = false
-                    router.to("search")
+                    router.to("template-detail")
                 }
                 menuRow(CheinCopy(zh: "不感兴趣", en: "Not interested")) {
                     menu = false
-                    session.say(CheinCopy(zh: "将减少类似内容", en: "We'll show less like this"), lang)
+                    session.say(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this"), lang)
                 }
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -357,10 +372,12 @@ struct TopicStoryView: View {
     private func openAnswer(_ play: Play) {
         tries += 1
         let attempt = tries
-        answer = AnswerBox(title: play.title, phase: .loading)
+        answer = AnswerBox(playID: play.id, title: play.title, phase: .loading)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 700_000_000)
-            answer?.phase = attempt == 2 ? .failed : .ready
+            guard var current = answer, current.playID == play.id else { return }
+            current.phase = attempt == 2 ? .failed : .ready
+            answer = current
         }
     }
 
@@ -380,7 +397,7 @@ struct TopicStoryView: View {
                         detail: CheinCopy(zh: "答案暂时取不到，请稍后再试", en: "Can’t get the answer right now. Please try again later"),
                         action: L10Word.retry
                     ) {
-                        openAnswer(Play.faded)
+                        openAnswer(Play.sample(box.playID))
                     }
                 case .ready:
                     L10Foot(copy: CheinCopy(zh: "题面", en: "Question text"))
@@ -437,29 +454,83 @@ struct TopicStoryView: View {
     private func placeSheet(_ item: PlaceSheet) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
             L10SheetTitle(title: CheinCopy(zh: "\(item.name.zh) · \(item.address.zh)", en: "\(item.name.en) · \(item.address.en)"))
-            Button {
+            CheinButton(CheinCopy(zh: "在地图中查看", en: "View on map").text(lang), kind: .secondary) {
                 place = nil
                 router.to("roam-map")
-            } label: {
-                L10Text(copy: CheinCopy(zh: "在地图中查看", en: "View on map"), style: .body)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
             }
-            .buttonStyle(L10Press())
-            Button {
+            .padding(.horizontal, CheinSpace.side)
+            CheinButton(CheinCopy(zh: "复制地址", en: "Copy address").text(lang), kind: .secondary) {
                 place = nil
                 session.feel(.success)
                 session.say(CheinCopy(zh: "地址已复制", en: "Address copied"), lang)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            Button {
+                place = nil
             } label: {
-                L10Text(copy: CheinCopy(zh: "复制地址", en: "Copy address"), style: .body)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
+                L10Text(copy: L10Word.cancel, style: .body, color: CheinColor.textSecondary, alignment: .center)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
             .buttonStyle(L10Press())
+            .padding(.horizontal, CheinSpace.side)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground)
+    }
+
+    private var storyTabs: some View {
+        let titles = [
+            CheinCopy(zh: "路线", en: "Route"),
+            CheinCopy(zh: "玩法", en: "Games")
+        ]
+        return HStack(alignment: .bottom, spacing: 0) {
+            ForEach(titles.indices, id: \.self) { index in
+                Button {
+                    tab = index
+                } label: {
+                    VStack(spacing: 0) {
+                        L10Text(
+                            copy: titles[index],
+                            style: .subhead,
+                            weight: tab == index ? .bold : .semibold,
+                            color: tab == index ? CheinColor.textPrimary : CheinColor.textTertiary,
+                            alignment: .center
+                        )
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        Capsule()
+                            .fill(tab == index ? CheinColor.textPrimary : Color.clear)
+                            .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 4)
+                    }
+                }
+                .buttonStyle(L10Press())
+                .accessibilityAddTraits(tab == index ? .isSelected : [])
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(CheinColor.textTertiary.opacity(0.35))
+                .frame(height: CheinRadius.xs / 8)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.glass, value: tab)
+        .cheinHaptic(.selection, trigger: tab)
+    }
+
+    private func playButton(_ title: CheinCopy, primary: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            L10Text(
+                copy: title,
+                style: .footnote,
+                weight: .semibold,
+                color: primary ? CheinColor.primaryText : CheinColor.textPrimary,
+                alignment: .center
+            )
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .padding(.horizontal, CheinRadius.s)
+            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(L10Press())
     }
 }
 
@@ -486,6 +557,10 @@ private struct Play: Identifiable {
         meta: CheinCopy(zh: "第 1 站 和平饭店门廊 · 10 分钟 · 难度2", en: "Stop 1 Peace Hotel portico · 10 min · difficulty 2"),
         answered: true
     )
+
+    static func sample(_ id: String) -> Play {
+        Chapter.sample.flatMap(\.plays).first { $0.id == id } ?? faded
+    }
 }
 
 private struct Chapter: Identifiable {
@@ -507,7 +582,7 @@ private struct Chapter: Identifiable {
             ),
             stops: [
                 Stop(id: 1, seq: 1, time: CheinCopy(zh: "5 分钟", en: "5 min"), name: CheinCopy(zh: "和平饭店门廊", en: "Peace Hotel porch"), address: CheinCopy(zh: "中山东一路 20 号", en: "20 Zhongshan East 1st Road"), walk: nil),
-                Stop(id: 2, seq: 2, time: CheinCopy(zh: "12 分钟", en: "12 min"), name: CheinCopy(zh: "外滩观景平台", en: "Bund viewing deck"), address: CheinCopy(zh: "中山东一路 · 近南京东路", en: "Zhongshan East 1st Road · near East Nanjing Road"), walk: CheinCopy(zh: "步行 3 分钟到达", en: "3 min walk"))
+                Stop(id: 2, seq: 2, time: CheinCopy(zh: "12 分钟", en: "12 min"), name: CheinCopy(zh: "外滩观景平台", en: "Bund viewing deck"), address: CheinCopy(zh: "中山东一路 · 近南京东路", en: "Zhongshan East 1st Road · Near East Nanjing Road"), walk: CheinCopy(zh: "步行 3 分钟到达", en: "3 min walk"))
             ],
             plays: [
                 .faded,
@@ -521,7 +596,7 @@ private struct Chapter: Identifiable {
             story: nil,
             stops: [
                 Stop(id: 3, seq: 1, time: CheinCopy(zh: "15 分钟", en: "15 min"), name: CheinCopy(zh: "外白渡桥", en: "Garden Bridge"), address: nil, walk: nil),
-                Stop(id: 4, seq: 2, time: CheinCopy(zh: "10 分钟", en: "10 min"), name: CheinCopy(zh: "上海大厦", en: "Shanghai Mansions"), address: CheinCopy(zh: "北苏州路 20 号", en: "20 North Suzhou Road"), walk: CheinCopy(zh: "步行 6 分钟到达", en: "6 min walk"))
+                Stop(id: 4, seq: 2, time: CheinCopy(zh: "10 分钟", en: "10 min"), name: CheinCopy(zh: "上海大厦", en: "Broadway Mansions"), address: CheinCopy(zh: "北苏州路 20 号", en: "20 North Suzhou Road"), walk: CheinCopy(zh: "步行 6 分钟到达", en: "6 min walk"))
             ],
             plays: []
         ),
@@ -538,6 +613,7 @@ private struct Chapter: Identifiable {
 
 private struct AnswerBox: Identifiable, Equatable {
     let id = UUID()
+    let playID: String
     let title: CheinCopy
     var phase: AnswerPhase
 }

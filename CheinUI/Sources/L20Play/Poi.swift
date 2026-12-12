@@ -2,6 +2,7 @@ import CheinDesign
 import SwiftUI
 
 struct PoiChallengePage: View {
+    @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
@@ -14,17 +15,21 @@ struct PoiChallengePage: View {
                     session.back()
                 }
             case "error":
-                StateBox(system: "exclamationmark.triangle", title: "挑战暂时打不开", detail: "这个地点的挑战暂未开放", action: "重试") {
-                    session.setState("photo")
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    StateBox(system: "exclamationmark.triangle", title: "挑战暂时打不开", detail: "这个地点的挑战暂未开放", action: "重试") {
+                        session.setState("photo")
+                    }
+                    PButton("返回地图", kind: .secondary) { session.back() }
                 }
-                PButton("返回地图", kind: .secondary) { session.back() }
-                    .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side)
             case "offline":
-                StateBox(system: "wifi.slash", title: "挑战暂时打不开", detail: "网络异常，请重试", action: "重试") {
-                    session.setState("photo")
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    StateBox(system: "wifi.slash", title: "挑战暂时打不开", detail: "网络异常，请重试", action: "重试") {
+                        session.setState("photo")
+                    }
+                    PButton("返回地图", kind: .secondary) { session.back() }
                 }
-                PButton("返回地图", kind: .secondary) { session.back() }
-                    .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side)
             case "done", "repeat":
                 medal
             case "quiz":
@@ -44,6 +49,21 @@ struct PoiChallengePage: View {
             default:
                 photo
             }
+        } bottom: {
+            if session.state == "too-far" {
+                HStack(spacing: CheinSpace.cardGap) {
+                    Txt("还差 230 米", weight: .semibold)
+                    Tap(action: { session.report("已在地图打开步行导航") }, haptic: .light) {
+                        Text(L20Copy.s("导航").text(lang))
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(minHeight: CheinHit.minimum)
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .background(CheinColor.surface, in: Capsule())
+            }
         }
     }
 
@@ -56,19 +76,6 @@ struct PoiChallengePage: View {
                 requirement: "画面包含牌楼或「步高里」三个字",
                 onContinue: { session.setState("quiz") }
             )
-            if session.state == "too-far" {
-                HStack(spacing: CheinSpace.cardGap) {
-                    Txt("还差 230 米", weight: .semibold)
-                    Tap(action: { session.report("已在地图打开步行导航") }, haptic: .light) {
-                        Txt("导航", weight: .bold)
-                            .frame(minHeight: CheinHit.minimum)
-                    }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.surface, in: Capsule())
-                .frame(maxWidth: .infinity)
-            }
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -77,7 +84,9 @@ struct PoiChallengePage: View {
         let again = session.state == "repeat"
         return VStack(spacing: CheinSpace.cardGap) {
             ZStack {
-                Circle().fill(CheinColor.warning)
+                Circle()
+                    .fill(RadialGradient(colors: [CheinColor.primaryFill, CheinColor.warning], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: PlayMeasure.medal))
+                    .shadow(color: CheinColor.warning.opacity(0.45), radius: CheinSpace.side, y: CheinSpace.cardGap)
                 Image(systemName: "medal.fill")
                     .font(.chein(.largeTitle))
                     .foregroundStyle(CheinColor.primaryText)

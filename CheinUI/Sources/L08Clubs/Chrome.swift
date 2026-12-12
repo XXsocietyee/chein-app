@@ -566,7 +566,8 @@ enum L08ExternalTitle {
         case "club-topic-detail": CheinCopy(zh: "项目", en: "Project")
         case "club-governance": CheinCopy(zh: "成员治理", en: "Member governance")
         case "club-checkin": CheinCopy(zh: "核销", en: "Redemption")
-        case "publish-template": CheinCopy(zh: "发布玩法模板", en: "Publish a game template")
+        case "publish-template": CheinCopy(zh: "发布玩法模板", en: "Publish game")
+        case "publish-topic": CheinCopy(zh: "发布主题", en: "Publish theme")
         default: CheinCopy(zh: "已打开", en: "Opened")
         }
     }

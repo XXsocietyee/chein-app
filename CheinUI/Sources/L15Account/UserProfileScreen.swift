@@ -25,8 +25,8 @@ struct UserProfileScreen: View {
 
     var body: some View {
         AccountScreen(ground: .content) {
-            ZStack(alignment: .top) {
-                ScrollView {
+            AccountNav(showsBack: true, trailing: phase == "missing-param" || isSelf ? nil : AnyView(navButtons))
+            ScrollView {
                     if phase == "missing-param" {
                         AccountLargeTitle(title: C("个人主页", "Profile"))
                         AccountStatus(
@@ -36,9 +36,14 @@ struct UserProfileScreen: View {
                             actionTitle: C("返回", "Back")
                         ) { hub.back() }
                     } else if phase == "loading" {
-                        AccountSkeleton(rows: 6)
+                        profileSkeleton
                     } else if phase == "error" {
-                        AccountStatus(systemImage: "exclamationmark.triangle", title: C("资料加载失败", "Couldn't load info"))
+                        AccountStatus(
+                            systemImage: "exclamationmark.triangle",
+                            title: C("资料加载失败", "Couldn't load info"),
+                            detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                            actionTitle: C("重试", "Retry")
+                        ) { phase = "normal" }
                     } else if phase == "blocked" {
                         header(dimmed: true)
                         AccountStatus(
@@ -55,8 +60,6 @@ struct UserProfileScreen: View {
                         pane
                     }
                 }
-                AccountNav(showsBack: true, trailing: phase == "missing-param" || isSelf ? nil : AnyView(navButtons))
-            }
         }
     }
 
@@ -106,7 +109,17 @@ struct UserProfileScreen: View {
         HStack(spacing: 0) {
             stat(isSelf ? "12" : "86", C("关注", "Following")) { hub.go("follow-list", params: ["who": hub.text(isSelf ? selfName : person.name)]) }
             stat(fans, C("粉丝", "Followers")) { hub.go("follow-list", params: ["who": hub.text(isSelf ? selfName : person.name), "tab": "1"]) }
-            stat("1,024", C("获赞", "Likes received")) {}
+            VStack(spacing: AccountMetrics.hair) {
+                Text("1,024")
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                Text(hub.text(C("获赞", "Likes received")))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -126,6 +139,7 @@ struct UserProfileScreen: View {
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
@@ -137,11 +151,15 @@ struct UserProfileScreen: View {
             if isSelf {
                 CheinButton(hub.text(C("编辑资料", "Edit profile"))) { hub.go("profile-edit") }
             } else {
-                CheinButton(hub.text(followed ? C("已关注", "Following") : C("关注", "Follow")), kind: followed ? .secondary : .primary) {
+                profilePill(
+                    followed ? C("已关注", "Following") : C("关注", "Follow"),
+                    systemImage: followed ? "checkmark" : nil,
+                    primary: !followed
+                ) {
                     hub.following[person.id] = !followed
                     hub.say(hub.following[person.id] == true ? C("已关注", "Following") : C("已取消关注", "Unfollowed"))
                 }
-                CheinButton(hub.text(C("发消息", "Send message")), kind: .secondary) {
+                profilePill(C("发消息", "Send message"), systemImage: "bubble.left", primary: false) {
                     hub.go("im-chat", params: ["name": hub.text(person.name)])
                 }
             }
@@ -160,7 +178,28 @@ struct UserProfileScreen: View {
                         Button {
                             hub.go("post-detail", params: ["id": post.id])
                         } label: {
-                            CheinThreadPost(name: hub.text(post.whereWhen), body: hub.text(post.text), meta: "")
+                            VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                                Text(hub.text(post.whereWhen))
+                                    .font(.chein(.caption))
+                                    .foregroundStyle(CheinColor.textTertiary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(hub.text(post.text))
+                                    .font(.chein(.body))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .multilineTextAlignment(.leading)
+                                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                                    .fill(CheinColor.secondaryFill)
+                                    .frame(height: CheinSpace.sectionTop * 5)
+                                    .overlay {
+                                        Image(systemName: "photo")
+                                            .font(.chein(.title2))
+                                            .foregroundStyle(CheinColor.textSecondary)
+                                    }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(CheinSpace.side)
+                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                         }
                         .buttonStyle(.plain)
                     }
@@ -171,7 +210,7 @@ struct UserProfileScreen: View {
         } else if tab == 1 {
             AccountGroup {
                 AccountRow(title: C("徽章 6 枚", "6 badges"), subtitle: C("夜行者 · 初探 · 开始在场", "Night walker · First look · Start on site"), systemImage: "medal", action: { hub.go("badges") })
-                AccountRow(title: C("总积分榜 · 第 4 名", "#4 on the points leaderboard"), subtitle: C("本周 +320 EXP", "This week +320 EXP"), systemImage: "trophy", action: { hub.go("leaderboard") })
+                AccountRow(title: C("总积分榜 · 第 4 名", "#4 on the points leaderboard"), subtitle: C("本周 +320 EXP", "This week +320 XP"), systemImage: "trophy", action: { hub.go("leaderboard") })
             }
             .padding(.top, CheinSpace.side)
         } else {
@@ -200,7 +239,7 @@ struct UserProfileScreen: View {
             hub.go("profile-edit")
         } else {
             hub.choose(nil, [
-                AccountAction(title: C("复制简介", "Copy bio")) { hub.say(C("已复制简介", "Bio copied")) }
+                AccountAction(title: C("复制简介", "Copy description")) { hub.say(C("已复制简介", "Bio copied")) }
             ])
         }
     }
@@ -210,7 +249,7 @@ struct UserProfileScreen: View {
             AccountAction(title: C("举报", "Report")) { hub.go("report", params: ["target": "用户"]) },
             AccountAction(title: C("拉黑", "Block"), destructive: true) {
                 hub.ask(
-                    C("拉黑\(hub.text(person.name))？", "Block \(hub.text(person.name))?"),
+                    blockTitle,
                     message: C("拉黑后对方不能关注你、给你发消息，也看不到你的帖文", "Once blocked, they can't follow you, message you, or see your posts"),
                     confirm: C("拉黑", "Block"),
                     destructive: true
@@ -219,7 +258,58 @@ struct UserProfileScreen: View {
         ])
     }
 
+    private var blockTitle: CheinCopy {
+        if person.name.zh == "阿柚" { return C("拉黑阿柚？", "Block A-You?") }
+        return C("拉黑\(person.name.zh)？", "Block \(person.name.en)?")
+    }
+
     private func unblock() {
-        hub.ask(C("解除拉黑？", "Unblock?"), confirm: C("解除", "Unblock")) { phase = "normal" }
+        hub.ask(C("解除拉黑？", "Unblock?"), confirm: C("解除", "Remove")) { phase = "normal" }
+    }
+
+    private var profileSkeleton: some View {
+        VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+            HStack(spacing: AccountMetrics.tight) {
+                Circle()
+                    .fill(CheinColor.surface)
+                    .frame(width: AccountMetrics.personPhoto, height: AccountMetrics.personPhoto)
+                VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                    RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                        .fill(CheinColor.surface)
+                        .frame(width: AccountMetrics.hero / 2, height: CheinSpace.titleToContent)
+                    RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                        .fill(CheinColor.surface)
+                        .frame(width: AccountMetrics.hero / 3, height: CheinSpace.side)
+                }
+            }
+            RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                .fill(CheinColor.surface)
+                .frame(height: CheinSpace.cta)
+            RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
+                .fill(CheinColor.surface)
+                .frame(height: AccountMetrics.hero)
+        }
+        .padding(CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
+    }
+
+    private func profilePill(_ title: CheinCopy, systemImage: String?, primary: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: AccountMetrics.tight) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.chein(.body, weight: .semibold))
+                }
+                Text(hub.text(title))
+                    .font(.chein(.body, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+            }
+            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .padding(.horizontal, AccountMetrics.tight)
+            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }

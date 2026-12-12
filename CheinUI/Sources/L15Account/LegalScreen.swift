@@ -21,7 +21,13 @@ struct LegalScreen: View {
                 AccountSkeleton(rows: 4)
             } else {
                 ScrollView {
-                    AccountLargeTitle(title: document.title)
+                    Text(hub.text(document.title))
+                        .font(.chein(.title1, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinSpace.titleToContent)
                     Text(hub.text(document.intro))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textSecondary)

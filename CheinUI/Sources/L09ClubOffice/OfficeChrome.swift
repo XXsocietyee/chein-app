@@ -95,43 +95,55 @@ struct OfficeHost<Content: View>: View {
 struct OfficeLinkedPage: View {
     let pageID: String
     @Environment(\.office) private var office
-    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
-            CheinBackButton { office.back() }
-            OfficeText(copy: OfficeRoutes.title(pageID), style: .largeTitle, weight: .bold)
-            OfficeText(
-                copy: CheinCopy(zh: "已通过 CheinLink 打开", en: "Opened with CheinLink"),
-                style: .footnote,
-                color: CheinColor.textSecondary
-            )
+        let route = OfficeRoutes.parse(pageID)
+        if route.id == "club-customer-detail" {
+            CustomerDetailScreen(state: "normal", memberId: route.memberId ?? 41)
+        } else {
+            VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
+                CheinBackButton { office.back() }
+                OfficeText(copy: OfficeRoutes.title(route.id), style: .largeTitle, weight: .bold)
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(CheinColor.ground.ignoresSafeArea())
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(CheinColor.ground.ignoresSafeArea())
     }
 }
 
 enum OfficeRoutes {
+    static func parse(_ raw: String) -> (id: String, memberId: Int?) {
+        let parts = raw.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+        let id = String(parts.first ?? "")
+        var memberId: Int?
+        if parts.count > 1 {
+            for pair in parts[1].split(separator: "&") {
+                let item = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                if item.count == 2, item[0] == "memberId" {
+                    memberId = Int(item[1])
+                }
+            }
+        }
+        return (id, memberId)
+    }
+
     static func title(_ pageID: String) -> CheinCopy {
-        switch pageID {
+        switch parse(pageID).id {
         case "club-detail":
             CheinCopy(zh: "俱乐部详情", en: "Club details")
-        case "club-customer-detail":
-            CheinCopy(zh: "客户", en: "Customer")
+        case "club-customer-detail", "club-customers":
+            CheinCopy(zh: "客户", en: "Customers")
         case "club-topic-detail", "topic-detail":
             CheinCopy(zh: "活动", en: "Event")
         case "club-payout":
             CheinCopy(zh: "个人收款", en: "Personal payments")
-        case "club-customers":
-            CheinCopy(zh: "客户", en: "Customers")
         case "club-create":
             CheinCopy(zh: "创建俱乐部", en: "Create club")
         case "publish-topic":
             CheinCopy(zh: "发布主题", en: "Publish theme")
         default:
-            CheinCopy(zh: pageID, en: pageID)
+            CheinCopy(zh: parse(pageID).id, en: parse(pageID).id)
         }
     }
 }
@@ -156,8 +168,10 @@ struct OfficeText: View {
 struct OfficePage<Content: View>: View {
     let title: CheinCopy
     var navTitle: CheinCopy?
+    var showsLargeTitle: Bool = true
     var onBack: (() -> Void)?
     var trailing: AnyView?
+    var titleAccessory: AnyView?
     @ViewBuilder var content: () -> Content
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
@@ -179,10 +193,18 @@ struct OfficePage<Content: View>: View {
             .padding(.horizontal, CheinSpace.side)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    OfficeText(copy: title, style: .largeTitle, weight: .bold)
+                    if showsLargeTitle {
+                        HStack(alignment: .center, spacing: CheinSpace.side) {
+                            OfficeText(copy: title, style: .largeTitle, weight: .bold)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if let titleAccessory {
+                                titleAccessory
+                            }
+                        }
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, CheinSpace.side)
                         .padding(.bottom, CheinSpace.titleToContent)
+                    }
                     content()
                     Color.clear.frame(height: CheinSpace.sectionTop)
                 }
@@ -248,6 +270,8 @@ struct OfficeDangerButton: View {
             Text(title)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.primaryFill)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
         }
         .buttonStyle(.plain)
@@ -273,6 +297,8 @@ struct OfficeMiniButton: View {
             Text(title)
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(prominent ? CheinColor.primaryText : CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinHit.minimum)
                 .background(prominent ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
@@ -406,45 +432,84 @@ struct OfficeStat: View {
     @State private var taps = 0
 
     var body: some View {
-        Button(action: {
-            taps += 1
-            action?()
-        }) {
-            VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
-                Text(value)
-                    .font(.chein(.title2, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(label)
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        if let action {
+            Button(action: {
+                taps += 1
+                action()
+            }) {
+                stack
             }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+            .buttonStyle(.plain)
+            .cheinHaptic(.selection, trigger: taps)
+        } else {
+            stack
         }
-        .buttonStyle(.plain)
-        .disabled(action == nil)
-        .cheinHaptic(.selection, trigger: taps)
     }
+
+    private var stack: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
+            Text(value)
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(label)
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+    }
+}
+
+enum OfficeSkeleton {
+    case list
+    case cards
+    case profile
 }
 
 struct OfficeLoading: View {
     let label: CheinCopy
+    var kind: OfficeSkeleton = .list
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            ForEach(0..<4, id: \.self) { _ in
-                CheinRadius.continuous(CheinRadius.s)
-                    .fill(CheinColor.surface)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+            switch kind {
+            case .list:
+                ForEach(0..<4, id: \.self) { _ in
+                    bar(minHeight: CheinSpace.rowHeight)
+                }
+            case .cards:
+                ForEach(0..<3, id: \.self) { _ in
+                    bar(minHeight: CheinSpace.rowHeight + CheinSpace.fieldHeight)
+                }
+            case .profile:
+                HStack(alignment: .center, spacing: CheinSpace.side) {
+                    Circle()
+                        .fill(CheinColor.surface)
+                        .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        bar(minHeight: CheinSpace.side)
+                        bar(minHeight: CheinSpace.side)
+                    }
+                }
+                bar(minHeight: CheinSpace.fieldHeight)
+                bar(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop)
             }
             OfficeText(copy: label, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
                 .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel(Text(label.zh))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label.text(lang)))
+    }
+
+    private func bar(minHeight: CGFloat) -> some View {
+        CheinRadius.continuous(CheinRadius.s)
+            .fill(CheinColor.surface)
+            .frame(maxWidth: .infinity, minHeight: minHeight)
     }
 }
 
@@ -454,20 +519,27 @@ struct OfficeStatus: View {
     var detail: CheinCopy?
     var actionTitle: CheinCopy?
     var primary: Bool = true
+    var busy: Bool = false
     var action: (() -> Void)?
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         VStack(spacing: CheinSpace.side) {
             Image(systemName: symbol)
-                .font(.chein(.largeTitle))
+                .font(.chein(.title2))
                 .foregroundStyle(CheinColor.textSecondary)
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                .background(CheinColor.secondaryFill, in: Circle())
             OfficeText(copy: title, style: .title3, weight: .bold, alignment: .center)
             if let detail {
                 OfficeText(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             }
-            if let actionTitle, let action {
+            if busy {
+                ProgressView()
+                    .tint(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            } else if let actionTitle, let action {
                 if primary {
                     CheinButton(actionTitle.text(lang), action: action)
                 } else {
@@ -477,6 +549,8 @@ struct OfficeStatus: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -505,31 +579,37 @@ struct OfficeInlineError: View {
     var detail: CheinCopy?
     var actionTitle: CheinCopy?
     var warning: Bool = false
+    var busy: Bool = false
+    /// Page-level errors sit in the side margin. Errors already inside a padded card turn this off.
+    var inset: Bool = true
     var action: (() -> Void)?
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(alignment: .top, spacing: CheinSpace.side) {
-                Image(systemName: warning ? "wifi.slash" : "exclamationmark.triangle")
-                    .font(.chein(.body))
-                    .foregroundStyle(warning ? CheinColor.warning : CheinColor.destructive)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
-                    OfficeText(copy: title, style: .body, weight: .semibold, color: warning ? CheinColor.warning : CheinColor.destructive)
-                    if let detail {
-                        OfficeText(copy: detail, style: .footnote, color: CheinColor.textSecondary)
-                    }
+        HStack(alignment: .top, spacing: CheinSpace.side) {
+            Image(systemName: warning ? "wifi.slash" : "exclamationmark.triangle")
+                .font(.chein(.body))
+                .foregroundStyle(warning ? CheinColor.warning : CheinColor.destructive)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
+                OfficeText(copy: title, style: .body, weight: .semibold, color: warning ? CheinColor.warning : CheinColor.destructive)
+                if let detail {
+                    OfficeText(copy: detail, style: .footnote, color: CheinColor.textSecondary)
                 }
             }
-            if let actionTitle, let action {
-                CheinButton(actionTitle.text(lang), kind: .secondary, action: action)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if busy {
+                ProgressView()
+                    .tint(warning ? CheinColor.warning : CheinColor.destructive)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            } else if let actionTitle, let action {
+                OfficeMiniButton(title: actionTitle.text(lang), prominent: false, action: action)
             }
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, inset ? CheinSpace.side : 0)
     }
 }
 
@@ -708,6 +788,121 @@ enum OfficeWait {
     static let search: UInt64 = 300_000_000
     static let submit: UInt64 = 1_000_000_000
     static let cancel: UInt64 = 700_000_000
+}
+
+struct OfficeWrap: Layout {
+    var spacing: CGFloat = CheinSpace.side
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > maxWidth {
+                x = 0
+                y += row + spacing
+                row = 0
+            }
+            row = max(row, size.height)
+            x += size.width + spacing
+        }
+        return CGSize(width: proposal.width ?? x, height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += row + spacing
+                row = 0
+            }
+            view.place(
+                at: CGPoint(x: x, y: y),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: size.width, height: size.height)
+            )
+            row = max(row, size.height)
+            x += size.width + spacing
+        }
+    }
+}
+
+struct OfficeCallButton: View {
+    let label: CheinCopy
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button(action: {
+            taps += 1
+            action()
+        }) {
+            Image(systemName: "phone.fill")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.success)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(CheinColor.secondaryFill, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label.text(lang)))
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct OfficeActionCard: View {
+    var title: CheinCopy?
+    let actions: [(CheinCopy, () -> Void)]
+    let onCancel: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var cancelTaps = 0
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onCancel)
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: CheinHit.minimum, height: CheinRadius.xs)
+                    .frame(maxWidth: .infinity)
+                if let title {
+                    OfficeText(copy: title, style: .title3, weight: .bold, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                }
+                ForEach(Array(actions.enumerated()), id: \.offset) { _, item in
+                    CheinButton(item.0.text(lang), kind: .secondary, action: item.1)
+                }
+                Button(action: {
+                    cancelTaps += 1
+                    onCancel()
+                }) {
+                    Text(CheinCopy(zh: "取消", en: "Cancel").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.secondaryFill, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .cheinHaptic(.light, trigger: cancelTaps)
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .padding(CheinSpace.side)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CheinColor.ground.opacity(0.72).ignoresSafeArea())
+    }
 }
 
 struct OfficeStateGallery<Screen: View>: View {

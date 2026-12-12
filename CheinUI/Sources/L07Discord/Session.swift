@@ -122,6 +122,15 @@ enum DiscordData {
     static let host = CheinCopy(zh: "群主·老陈", en: "Lao Chen")
     static let channelTitle = CheinCopy(zh: "集合点", en: "Meeting point")
 
+    /// First four characters of the server name, the invite tag in the prototype.
+    static var clubMark: CheinCopy {
+        let zh = String(server.zh.prefix(4))
+        if zh == "外滩夜行" {
+            return CheinCopy(zh: zh, en: "Bund Night Walk")
+        }
+        return CheinCopy(zh: zh, en: server.en)
+    }
+
     static let events: [DiscordEvent] = [
         DiscordEvent(
             id: "e1",
@@ -149,7 +158,7 @@ enum DiscordData {
             place: CheinCopy(zh: "昌化路桥北岸", en: "North bank of Changhua Road Bridge"),
             about: CheinCopy(
                 zh: "12 公里慢骑，中途在四行仓库停留拍照，自备头盔。",
-                en: "A 12 km slow ride, with a photo stop at Four Banks Warehouse. Bring your own helmet."
+                en: "12 km easy ride with a photo stop at the Sihang Warehouse. Bring your own helmet."
             ),
             interested: 9,
             series: [],
@@ -440,6 +449,14 @@ enum DiscordCalendar {
         let en = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][index]
         return CheinCopy(zh: "12月\(day)日 周\(zh)", en: "\(en), Dec \(day)")
     }
+
+    /// Invite tag: `12/12 周六 19:30` / `Sat 12/12 19:30`.
+    static func inviteWhen(day: Int, time: String) -> CheinCopy {
+        let label = decemberLabel(day: day)
+        let weekdayZh = label.zh.split(separator: " ").last.map(String.init) ?? ""
+        let weekdayEn = label.en.split(separator: ",").first.map(String.init) ?? ""
+        return CheinCopy(zh: "12/\(day) \(weekdayZh) \(time)", en: "\(weekdayEn) 12/\(day) \(time)")
+    }
 }
 
 final class DiscordSession: ObservableObject {
@@ -460,7 +477,6 @@ final class DiscordSession: ObservableObject {
     @Published var seededInterest: Set<String> = []
     @Published var accepted: Set<String> = []
     @Published var acceptExtra: Set<String> = []
-    @Published var inviteExpanded: Set<String> = []
     @Published var monthOffset = 0
     @Published var selectedDay = 12
     @Published var selectedEvent = "e1"
@@ -586,12 +602,18 @@ final class DiscordSession: ObservableObject {
 
     func openEvent(_ id: String) {
         selectedEvent = id
-        inviteExpanded.insert(id)
         open("dc-event")
     }
 
     func openEventCreate(day: Int?) {
-        if let day { draftDay = day }
+        draftDay = day ?? 20
+        eventVoice = true
+        eventName = ""
+        eventAbout = ""
+        eventRemind = true
+        eventSync = true
+        eventRepeat = 0
+        eventNameError = false
         open("dc-event-create")
     }
 
@@ -654,7 +676,7 @@ final class DiscordSession: ObservableObject {
             title: CheinCopy(zh: name, en: name),
             day: draftDay,
             time: "19:30",
-            place: voice ? CheinCopy(zh: "#语音", en: "#Voice") : CheinCopy(zh: "待定集合点", en: "Meeting point TBD"),
+            place: voice ? CheinCopy(zh: "#语音", en: "#voice") : CheinCopy(zh: "待定集合点", en: "Meeting point TBD"),
             about: about.isEmpty ? CheinCopy(zh: "新活动", en: "New event") : CheinCopy(zh: about, en: about),
             interested: 1,
             series: [],

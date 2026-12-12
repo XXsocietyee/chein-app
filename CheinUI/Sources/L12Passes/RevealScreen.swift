@@ -7,94 +7,232 @@ struct PassRevealScreen: View {
     @EnvironmentObject private var session: L12Session
     let state: String
     let showsBack: Bool
-    @State private var settled = false
+    @State private var stopped = false
     @State private var showSkip = false
+    @State private var showGradient: Bool
+    @State private var showEyebrow: Bool
+    @State private var showHeadline: Bool
+    @State private var showParagraph: Bool
+    @State private var showButton: Bool
+    @State private var bob = false
+    @State private var skipTaps = 0
 
     private var active: Bool { state == "active" }
+
+    init(state: String, showsBack: Bool) {
+        self.state = state
+        self.showsBack = showsBack
+        let open = state == "active"
+        _showGradient = State(initialValue: open)
+        _showEyebrow = State(initialValue: open)
+        _showHeadline = State(initialValue: open)
+        _showParagraph = State(initialValue: open)
+        _showButton = State(initialValue: open)
+    }
 
     var body: some View {
         L12Nav(title: "", showsBack: showsBack, clear: state != "merchant") {
             if state == "merchant" {
-                L12Status(symbol: "lock", title: L12Copy.merchantNone.text(lang))
+                ZStack {
+                    L12Wash()
+                    L12Status(symbol: "lock", title: L12Copy.merchantNone.text(lang))
+                }
             } else {
                 stage
             }
         }
-        .task(id: state) { await play() }
+        .task { await play() }
     }
 
     private var stage: some View {
         ZStack(alignment: .bottom) {
-            VStack(spacing: CheinSpace.side) {
-                Spacer(minLength: L12Metric.none)
-                Image(systemName: "key.fill")
-                    .font(.chein(.largeTitle))
-                    .foregroundStyle(CheinColor.warning)
-                    .frame(width: L12Metric.hero, height: L12Metric.hero)
-                    .accessibilityHidden(true)
-                Spacer(minLength: L12Metric.none)
+            backdrop
+            key
+            gold
+            copyBlock
+            if showSkip && !showButton {
+                skip
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            VStack(spacing: CheinSpace.side) {
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var backdrop: some View {
+        GeometryReader { geo in
+            ZStack {
+                CheinColor.ground
+                RadialGradient(
+                    colors: [CheinColor.warning.opacity(0.22), CheinColor.ground],
+                    center: UnitPoint(x: 0.5, y: 0.3),
+                    startRadius: L12Metric.none,
+                    endRadius: geo.size.width
+                )
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+
+    private var key: some View {
+        VStack {
+            Image(systemName: "key.fill")
+                .font(.system(size: CheinSpace.rowHeight + CheinSpace.cta))
+                .foregroundStyle(CheinColor.warning)
+                .rotationEffect(.degrees(-24))
+                .offset(y: bob ? -L12Metric.tight : L12Metric.tight)
+                .frame(width: CheinSpace.rowHeight * 5, height: CheinSpace.rowHeight * 7)
+                .mask {
+                    LinearGradient(
+                        colors: [.clear, CheinColor.textPrimary, CheinColor.textPrimary, .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .padding(.top, CheinSpace.sectionTop)
+                .onAppear {
+                    guard !reduceMotion, !active else { return }
+                    withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                        bob = true
+                    }
+                }
+            Spacer(minLength: L12Metric.none)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var gold: some View {
+        GeometryReader { geo in
+            LinearGradient(
+                colors: [
+                    CheinColor.ground.opacity(0),
+                    CheinColor.warning.opacity(0.35),
+                    CheinColor.warning.opacity(0.72),
+                    CheinColor.warning
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: geo.size.height * 0.62)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .offset(y: showGradient ? geo.size.height * 0.14 : geo.size.height)
+            .animation(.timingCurve(0.2, 0.7, 0.2, 1, duration: reduceMotion ? 0 : 1.1), value: showGradient)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var copyBlock: some View {
+        VStack(spacing: CheinSpace.titleToContent) {
+            VStack(spacing: L12Metric.tight + L12Metric.hair) {
                 Text(active ? L12Copy.passActive.text(lang) : L12Copy.passSpaced.text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.warning)
+                    .font(.chein(.caption, weight: .semibold))
+                    .tracking(4)
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
+                    .rise(showEyebrow, distance: L12Metric.tight, reduce: reduceMotion)
                 Text(active ? L12Copy.allPlayable.text(lang) : L12Copy.winKey.text(lang))
                     .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .rise(showHeadline, distance: L12Metric.tight, reduce: reduceMotion)
                 Text(active ? L12Copy.untilDec29.text(lang) : L12Copy.holdPass.text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                CheinButton(active ? L12Copy.openLibrary.text(lang) : L12Copy.start.text(lang)) {
-                    session.open(active ? "market-library" : "market-membership")
-                }
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
+                    .rise(showParagraph, distance: L12Metric.tight, reduce: reduceMotion)
             }
-            .padding(CheinSpace.side)
-            .opacity(Double(settled ? CGFloat(1) : L12Metric.none))
-            .animation(CheinMotion.pop, value: settled)
-            if showSkip && !settled {
-                VStack {
-                    HStack {
-                        Spacer(minLength: L12Metric.none)
-                        Button {
-                            settle()
-                        } label: {
-                            Text(L12Copy.skip.text(lang))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    Spacer(minLength: L12Metric.none)
-                }
-                .padding(CheinSpace.side)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .shadow(color: CheinColor.ground.opacity(0.45), radius: L12Metric.tight, y: 1)
+            CheinButton(active ? L12Copy.openLibrary.text(lang) : L12Copy.start.text(lang)) {
+                session.open(active ? "market-library" : "market-membership")
             }
+            .opacity(showButton ? 1 : 0)
+            .offset(y: showButton ? 0 : L12Metric.tight)
+            .allowsHitTesting(showButton)
+            .accessibilityHidden(!showButton)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.55), value: showButton)
         }
+        .padding(.horizontal, CheinSpace.sectionTop)
+        .padding(.bottom, CheinSpace.sectionTop + CheinSpace.side)
+    }
+
+    private var skip: some View {
+        VStack {
+            HStack {
+                Spacer(minLength: L12Metric.none)
+                Button {
+                    skipTaps += 1
+                    settle()
+                } label: {
+                    Text(L12Copy.skip.text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.75))
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L12Copy.skip.text(lang))
+                .cheinHaptic(.selection, trigger: skipTaps)
+            }
+            Spacer(minLength: L12Metric.none)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
     }
 
     private func play() async {
         if state == "merchant" { return }
         if active || reduceMotion {
-            settled = true
+            revealAll()
             return
         }
         try? await Task.sleep(nanoseconds: 600_000_000)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !stopped else { return }
         showSkip = true
-        try? await Task.sleep(nanoseconds: 3_400_000_000)
-        guard !Task.isCancelled else { return }
-        settle()
+        try? await Task.sleep(nanoseconds: 2_400_000_000)
+        guard !Task.isCancelled, !stopped else { return }
+        showGradient = true
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        guard !Task.isCancelled, !stopped else { return }
+        showEyebrow = true
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        guard !Task.isCancelled, !stopped else { return }
+        showHeadline = true
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        guard !Task.isCancelled, !stopped else { return }
+        showParagraph = true
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        guard !Task.isCancelled, !stopped else { return }
+        finish()
     }
 
     private func settle() {
-        showSkip = false
-        withAnimation(CheinMotion.pop) {
-            settled = true
+        stopped = true
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) {
+            revealAll()
         }
+    }
+
+    private func revealAll() {
+        showSkip = false
+        showGradient = true
+        showEyebrow = true
+        showHeadline = true
+        showParagraph = true
+        showButton = true
+    }
+
+    private func finish() {
+        showSkip = false
+        showButton = true
+    }
+}
+
+private extension View {
+    func rise(_ on: Bool, distance: CGFloat, reduce: Bool) -> some View {
+        opacity(on ? 1 : 0)
+            .offset(y: on ? 0 : distance)
+            .accessibilityHidden(!on)
+            .animation(reduce ? nil : .easeOut(duration: 0.55), value: on)
     }
 }

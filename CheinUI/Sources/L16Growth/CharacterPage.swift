@@ -47,6 +47,8 @@ struct CharacterPage: View {
     @State private var phase: String
     @State private var sheet: CharacterSheet?
     @State private var refreshing = false
+    @State private var refreshed = 0
+    @State private var reloaded = 0
 
     init(state: String) {
         self.state = state
@@ -57,7 +59,7 @@ struct CharacterPage: View {
 
     var body: some View {
         L16Page(title: title, trail: {
-            L16IconButton(systemName: "info.circle", label: CheinCopy(zh: "说明", en: "About")) {
+            L16IconButton(systemName: "info.circle", label: CheinCopy(zh: "说明", en: "Description")) {
                 sheet = .help
             }
         }) {
@@ -81,11 +83,12 @@ struct CharacterPage: View {
                         .tint(CheinColor.textPrimary)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 } else {
-                    CheinButton(CheinCopy(zh: "刷新角色卡", en: "Refresh role card").text(lang), kind: .secondary) {
+                    L16ActionButton(title: CheinCopy(zh: "刷新角色卡", en: "Refresh role card").text(lang), systemName: "arrow.clockwise") {
                         refreshing = true
                         Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 900_000_000)
                             refreshing = false
+                            refreshed += 1
                             bus.say(CheinCopy(zh: "角色卡已刷新", en: "Role card refreshed"), lang: lang)
                         }
                     }
@@ -93,6 +96,8 @@ struct CharacterPage: View {
                 }
             }
         }
+        .cheinHaptic(.success, trigger: reloaded)
+        .cheinHaptic(.success, trigger: refreshed)
         .sheet(item: $sheet) { item in
             switch item {
             case .help:
@@ -130,13 +135,13 @@ struct CharacterPage: View {
         case "missing-param":
             return L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
         case "signed-out":
-            return L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看本人角色卡", en: "Log in to view your character card"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) { bus.push("login", lang: lang) }
+            return L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看本人角色卡", en: "Sign in to view your character card"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push("login", lang: lang) }
         case "no-permission":
-            return L16Status(symbol: "lock", title: CheinCopy(zh: "无权查看角色卡", en: "No permission to view character card"), detail: CheinCopy(zh: "只能查看自己参与的主题", en: "You can only view themes you've joined"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload")) { phase = "normal" }
+            return L16Status(symbol: "lock", title: CheinCopy(zh: "无权查看角色卡", en: "No permission to view character card"), detail: CheinCopy(zh: "只能查看自己参与的主题", en: "You can only view themes you've joined"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload")) { reload() }
         case "unavailable":
             return L16Status(symbol: "lock", title: CheinCopy(zh: "暂时无法查看该主题", en: "Can't view this theme right now"), detail: CheinCopy(zh: "主题已下架或暂停", en: "Theme unpublished or paused"))
         case "error":
-            return L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "角色卡暂时无法读取", en: "Can't load the role card right now"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload")) { phase = "normal" }
+            return L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "角色卡暂时无法读取", en: "Can't load the role card right now"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新加载", en: "Reload")) { reload() }
         default:
             return nil
         }
@@ -269,6 +274,14 @@ struct CharacterPage: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func reload() {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            phase = "normal"
+            reloaded += 1
         }
     }
 

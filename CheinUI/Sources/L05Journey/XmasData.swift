@@ -256,7 +256,7 @@ enum L05Xmas {
             id: "gz",
             name: CheinCopy(zh: "广州", en: "Guangzhou"),
             blurb: CheinCopy(zh: "太古汇声音树，经柏悦、天汇，走到天德广场水晶树", en: "From the Taikoo Hui Sound Tree, past Park Hyatt and Tianhui, to the Crystal Tree at Tiande Plaza"),
-            best: CheinCopy(zh: "16:00 出发，天德广场 16:00 已亮灯", en: "Leave at 16:00; Teemall is already lit at 16:00"),
+            best: CheinCopy(zh: "16:00 出发，天德广场 16:00 已亮灯", en: "Leave at 16:00; Tiande Plaza is already lit at 16:00"),
             trees: [
                 L05Tree(name: CheinCopy(zh: "太古汇", en: "Taikoo Hui"), address: CheinCopy(zh: "天河区天河路383号", en: "383 Tianhe Road, Tianhe District"), paid: false),
                 L05Tree(name: CheinCopy(zh: "天德广场", en: "Tiande Plaza"), address: CheinCopy(zh: "天河区临江大道391号 合利天德广场中庭", en: "Atrium, Heli Tiande Plaza, 391 Linjiang Avenue, Tianhe District"), paid: false),
