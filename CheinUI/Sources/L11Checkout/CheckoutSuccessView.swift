@@ -12,7 +12,7 @@ struct CheckoutSuccessView: View {
         activity.tickets.first { $0.id == store.successTid } ?? activity.tickets[0]
     }
     private var free: Bool { store.successState == "free" || store.successTotal <= 0 }
-    private var ring: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent }
+    private var ring: CGFloat { CheinSpace.rowHeight + CheinRadius.card + CheinRadius.xs / 2 }
 
     var body: some View {
         L11Scroll {
@@ -98,17 +98,21 @@ struct CheckoutSuccessView: View {
                         .foregroundStyle(CheinColor.primaryText)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("\(ticket.name.text(lang)) × \(store.successQty)")
-                        .font(.chein(.footnote))
+                        .font(.chein(.caption))
                         .foregroundStyle(CheinColor.primaryText.opacity(0.55))
                         .fixedSize(horizontal: false, vertical: true)
                     Text("\(activity.dateShort.text(lang)) · \(activity.meeting.text(lang))")
-                        .font(.chein(.footnote))
+                        .font(.chein(.caption))
                         .foregroundStyle(CheinColor.primaryText.opacity(0.55))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                tear
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .overlay(alignment: .trailing) {
+                    StubDash()
+                        .stroke(CheinColor.primaryText.opacity(0.18), style: StrokeStyle(lineWidth: 2, dash: [CheinRadius.xs / 2, CheinRadius.xs / 2]))
+                        .frame(width: 2)
+                }
                 Image(systemName: "qrcode")
                     .font(.chein(.title2))
                     .foregroundStyle(CheinColor.primaryText)
@@ -125,20 +129,9 @@ struct CheckoutSuccessView: View {
         .accessibilityLabel(t("查看入场码", "View entry code"))
     }
 
-    private var tear: some View {
-        VStack(spacing: CheinRadius.xs) {
-            ForEach(0..<6, id: \.self) { _ in
-                Capsule()
-                    .fill(CheinColor.primaryText.opacity(0.18))
-                    .frame(width: CheinRadius.xs / 4, height: CheinRadius.xs)
-            }
-        }
-        .padding(.vertical, CheinRadius.s)
-    }
-
     private var names: String {
         let ids = store.picked.isEmpty ? ["p1"] : store.picked
-        return ids.compactMap { id in store.participants.first { $0.id == id }?.name }.joined(separator: t("、", ", "))
+        return ids.compactMap { id in store.participants.first { $0.id == id }?.name }.joined(separator: "、")
     }
 
     private var order: some View {
@@ -191,7 +184,7 @@ struct CheckoutSuccessView: View {
                 .layoutPriority(1)
             Spacer(minLength: CheinRadius.s)
             Text(value)
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textTertiary)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
@@ -213,13 +206,12 @@ struct CheckoutSuccessView: View {
             L11Pill(title: t("和队友一起出发", "Set out with your teammates"), systemImage: "person.2", kind: .secondary) {
                 store.go("team-create")
             }
-            if lang == .en {
-                VStack(spacing: CheinRadius.s) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CheinRadius.s) {
                     calendar
                     orderButton
                 }
-            } else {
-                HStack(spacing: CheinRadius.s) {
+                VStack(spacing: CheinRadius.s) {
                     calendar
                     orderButton
                 }
@@ -255,7 +247,7 @@ private struct SuccessConfetti: View {
 
     private let tones: [Color] = [
         CheinColor.warning, CheinColor.success, CheinColor.accent,
-        CheinColor.destructive, CheinColor.sealInk, CheinColor.textPrimary
+        CheinColor.sealInk, CheinColor.textPrimary, CheinColor.warning
     ]
 
     var body: some View {
@@ -270,7 +262,9 @@ private struct SuccessConfetti: View {
                     .opacity(burst && reduceMotion == false ? 0 : 0.95)
                     .position(
                         x: geo.size.width * left + (burst && reduceMotion == false ? drift : 0),
-                        y: burst && reduceMotion == false ? geo.size.height : CheinSpace.rowHeight
+                        y: burst && reduceMotion == false
+                            ? CheinSpace.rowHeight * 2 + CheinSpace.sectionTop * 11
+                            : CheinSpace.rowHeight * 2
                     )
                     .animation(
                         reduceMotion ? nil : CheinMotion.push.delay(Double(index % 7) * 0.06),
@@ -279,5 +273,14 @@ private struct SuccessConfetti: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+struct StubDash: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        return path
     }
 }

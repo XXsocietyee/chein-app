@@ -212,25 +212,29 @@ struct L11SheetHost: View {
                     }
                 )
             } else {
-                L11Card {
+                VStack(spacing: CheinRadius.xs) {
                     ForEach(store.participants, id: \.id) { person in
+                        let selected = store.picked.contains(person.id)
                         Button {
                             store.toggleParticipant(person.id, lang: lang)
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                     Text(person.name)
-                                        .font(.chein(.body, weight: .semibold))
+                                        .font(.chein(.subhead, weight: .semibold))
                                         .foregroundStyle(CheinColor.textPrimary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                     Text(person.phone)
-                                        .font(.chein(.footnote))
-                                        .foregroundStyle(CheinColor.textSecondary)
+                                        .font(.chein(.caption))
+                                        .foregroundStyle(CheinColor.textTertiary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: CheinRadius.s)
-                                CheckoutMark(isOn: store.picked.contains(person.id))
+                                CheckoutMark(isOn: selected)
                             }
-                            .padding(.horizontal, CheinSpace.side)
+                            .padding(CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
+                            .background(CheinColor.textPrimary.opacity(selected ? 0.12 : 0.06), in: CheinRadius.continuous(CheinRadius.m))
                         }
                         .buttonStyle(.plain)
                     }
@@ -247,36 +251,37 @@ struct L11SheetHost: View {
     }
 
     private var tickets: some View {
-        L11Card {
+        VStack(spacing: CheinRadius.xs) {
             ForEach(store.activity.tickets, id: \.id) { ticket in
                 let off = ticket.left <= 0 || ticket.passed
+                let selected = store.tid == ticket.id
                 Button {
                     store.selectCheckoutTicket(ticket.id, lang: lang)
                 } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
                             Text(ticket.name.text(lang))
-                                .font(.chein(.body, weight: .semibold))
+                                .font(.chein(.subhead, weight: .semibold))
                                 .foregroundStyle(off ? CheinColor.textTertiary : CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                             Text(ticketLine(ticket))
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinColor.textSecondary)
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textTertiary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Spacer()
+                        Spacer(minLength: CheinRadius.s)
                         Text(ticket.priceText(lang: lang))
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(off ? CheinColor.textTertiary : CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
-                    .background(store.tid == ticket.id ? CheinColor.secondaryFill : Color.clear)
+                    .background(CheinColor.textPrimary.opacity(selected ? 0.12 : 0.06), in: CheinRadius.continuous(CheinRadius.m))
                     .opacity(off ? 0.45 : 1)
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(store.tid == ticket.id ? .isSelected : .isButton)
+                .accessibilityAddTraits(selected ? .isSelected : .isButton)
             }
         }
     }
@@ -342,6 +347,11 @@ struct L11SheetHost: View {
                 .frame(width: CheinSpace.rowHeight + CheinSpace.sectionTop)
                 .frame(maxHeight: .infinity)
                 .background(usable ? CheinColor.warning.opacity(0.18) : CheinColor.secondaryFill)
+                .overlay(alignment: .trailing) {
+                    StubDash()
+                        .stroke(CheinColor.textPrimary.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [CheinRadius.xs / 2, CheinRadius.xs / 2]))
+                        .frame(width: 2)
+                }
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(coupon.name.text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -391,7 +401,7 @@ struct L11SheetHost: View {
                 .frame(maxWidth: .infinity)
             Text("\(store.activity.name.text(lang)) · \(store.quote.ticket.name.text(lang)) × \(store.qty)")
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textTertiary)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -402,11 +412,19 @@ struct L11SheetHost: View {
             L11Pill(title: t("确认支付 \(L11Money.fixed(store.quote.total))", "Confirm payment \(L11Money.fixed(store.quote.total))")) {
                 store.confirmPayment()
             }
-            VStack(spacing: CheinRadius.xs) {
-                sim(t("模拟：支付失败", "Simulated: Payment failed")) { store.failPayment() }
-                sim(t("模拟：结果待确认", "Simulated: Result pending confirmation")) { store.unknownPayment() }
-                sim(t("取消支付", "Cancel payment")) { store.cancelPayment(lang: lang) }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CheinSpace.side) {
+                    sim(t("模拟：支付失败", "Simulated: Payment failed")) { store.failPayment() }
+                    sim(t("模拟：结果待确认", "Simulated: Result pending confirmation")) { store.unknownPayment() }
+                    sim(t("取消支付", "Cancel payment")) { store.cancelPayment(lang: lang) }
+                }
+                VStack(spacing: CheinRadius.xs) {
+                    sim(t("模拟：支付失败", "Simulated: Payment failed")) { store.failPayment() }
+                    sim(t("模拟：结果待确认", "Simulated: Result pending confirmation")) { store.unknownPayment() }
+                    sim(t("取消支付", "Cancel payment")) { store.cancelPayment(lang: lang) }
+                }
             }
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -440,7 +458,7 @@ struct L11SheetHost: View {
                 .underline()
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .frame(minHeight: CheinHit.minimum)
         }
         .buttonStyle(.plain)
     }
@@ -484,7 +502,7 @@ struct L11SheetHost: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(store.orderNumber(qty: store.qty, detailed: true))
+                Text(t("订单号 \(store.orderNumber(qty: store.qty, detailed: true))", "Order number \(store.orderNumber(qty: store.qty, detailed: true))"))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -511,7 +529,6 @@ struct L11SheetHost: View {
                     .fixedSize(horizontal: false, vertical: true)
                 L11Pill(title: t("知道了", "Got it"), kind: .secondary, fills: false) {
                     store.sheet = nil
-                    store.checkoutState = "submit-failed"
                 }
             }
         }

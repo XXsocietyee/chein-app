@@ -35,7 +35,7 @@ struct CheckoutView: View {
     var body: some View {
         L11Scroll {
             if state == "loading" {
-                L11Skeleton()
+                loadingSkeleton
             } else if state == "error" {
                 errorState
             } else if state == "missing-param" {
@@ -106,12 +106,14 @@ struct CheckoutView: View {
     private var oneTicketNote: some View {
         note(
             systemImage: "info.circle",
-            tint: CheinColor.textPrimary,
+            icon: CheinColor.textPrimary,
             title: t("每单 1 张票。", "1 ticket per order."),
             detail: t(
                 "和朋友一起去：买「双人票」或付款后在票夹里「邀请同行」，把空座位发给好友。",
                 "Going with a friend? Buy a \"Couple ticket\", or after paying, tap \"Invite companion\" in Tickets and send the open seat to your friend."
-            )
+            ),
+            detailColor: CheinColor.textSecondary,
+            fill: CheinColor.textPrimary.opacity(0.06)
         )
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
@@ -120,9 +122,11 @@ struct CheckoutView: View {
     private var memberBanner: some View {
         note(
             systemImage: "person.2",
-            tint: CheinColor.success,
+            icon: CheinColor.success,
             title: t("外滩夜行俱乐部成员价 · 已减 ¥10", "Bund Night Walk Club member price · ¥10 off"),
-            detail: t("俱乐部活动按成员身份自动计价，无需优惠券。", "Club event prices are based on your membership automatically. No coupon needed.")
+            detail: t("。俱乐部活动按成员身份自动计价，无需优惠券。", ". Club event prices are based on your membership automatically. No coupon needed."),
+            detailColor: CheinColor.success,
+            fill: CheinColor.success.opacity(0.13)
         )
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
@@ -131,9 +135,11 @@ struct CheckoutView: View {
     private var payDownBanner: some View {
         note(
             systemImage: "exclamationmark.triangle",
-            tint: CheinColor.warning,
+            icon: CheinColor.warning,
             title: t("支付通道维护中", "Payment channel under maintenance"),
-            detail: t("预计 10 分钟恢复。你的报名信息已保存，恢复后会发通知提醒你回来付款。", "About 10 minutes to recover. Your sign-up info is saved, and we'll notify you to come back and pay once it's restored.")
+            detail: t("，预计 10 分钟恢复。你的报名信息已保存，恢复后会发通知提醒你回来付款。", " About 10 minutes to recover. Your sign-up info is saved, and we'll notify you to come back and pay once it's restored."),
+            detailColor: CheinColor.warning,
+            fill: CheinColor.warning.opacity(0.14)
         )
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
@@ -352,11 +358,11 @@ struct CheckoutView: View {
                         } label: {
                             HStack(spacing: CheinRadius.m) {
                                 Text(person.name)
-                                    .font(.chein(.body))
+                                    .font(.chein(.subhead))
                                     .foregroundStyle(CheinColor.textPrimary)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text(person.phone)
-                                    .font(.chein(.body))
+                                    .font(.chein(.subhead))
                                     .foregroundStyle(CheinColor.textSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
@@ -401,11 +407,11 @@ struct CheckoutView: View {
                     .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         Text(activity.name.text(lang))
-                            .font(.chein(.body, weight: .bold))
+                            .font(.chein(.subhead, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(activity.dateShort.text(lang))
-                            .font(.chein(.footnote))
+                            .font(.chein(.caption))
                             .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: CheinRadius.xs) {
@@ -413,7 +419,7 @@ struct CheckoutView: View {
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textSecondary)
                             Text(t("集合点 · \(activity.meeting.text(lang))", "Meeting point · \(activity.meeting.text(lang))"))
-                                .font(.chein(.footnote))
+                                .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -473,42 +479,60 @@ struct CheckoutView: View {
     }
 
     private var pointsLine: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                Text(t("积分抵扣", "Points discount"))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(store.usePoints
-                     ? t("（抵扣积分\(quote.pointsUsed)）", "(Points redeemed \(quote.pointsUsed))")
-                     : t("可用 \(L11Fixtures.points) 积分", "Available \(L11Fixtures.points) pts"))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: CheinRadius.s) {
+                pointsTitle
+                Spacer(minLength: CheinRadius.s)
+                pointsValue
             }
-            .layoutPriority(1)
-            Spacer(minLength: CheinRadius.s)
-            Text("-\(L11Money.fixed(quote.pointsMoney))")
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.success)
-                .monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
-            CheckoutMark(isOn: store.usePoints)
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                pointsTitle
+                pointsValue
+            }
         }
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
+    private var pointsTitle: some View {
+        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+            Text(store.usePoints
+                 ? t("积分抵扣（抵扣积分\(quote.pointsUsed)）", "Points discount (Points redeemed \(quote.pointsUsed))")
+                 : t("积分抵扣", "Points discount"))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if store.usePoints == false {
+                Text(t("可用 \(L11Fixtures.points) 积分", "Available \(L11Fixtures.points) pts"))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .layoutPriority(1)
+    }
+
+    private var pointsValue: some View {
+        HStack(spacing: CheinRadius.s) {
+            Text("-\(L11Money.fixed(quote.pointsMoney))")
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.success)
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+            CheckoutMark(isOn: store.usePoints)
+        }
+    }
+
     private func feeLine(_ title: String, value: String, valueColor: Color = CheinColor.textPrimary, chevron: Bool = false, emphasize: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
             Text(title)
-                .font(.chein(.body, weight: emphasize ? .semibold : .regular))
+                .font(.chein(.subhead, weight: emphasize ? .semibold : .regular))
                 .foregroundStyle(emphasize ? CheinColor.textPrimary : CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .layoutPriority(1)
             Spacer(minLength: CheinRadius.s)
             Text(value)
-                .font(emphasize ? .chein(.title3, weight: .bold) : .chein(.body))
+                .font(emphasize ? .chein(.title3, weight: .bold) : .chein(.subhead))
                 .foregroundStyle(valueColor)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
@@ -665,25 +689,27 @@ struct CheckoutView: View {
         .disabled(store.promoBusy)
     }
 
-    @ViewBuilder
     private var waitlist: some View {
-        L11Section(title: t("候补状态", "Waitlist status")) {
-            L11Card {
-                VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    Text(waitTitle)
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(store.waitlist == .offered ? CheinColor.success : CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(waitDetail)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    waitActions
-                }
-                .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            Text(t("候补状态", "Waitlist status"))
+                .font(.chein(.subhead, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(waitTitle)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(store.waitlist == .offered ? CheinColor.success : CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(waitDetail)
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            waitActions
         }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.titleToContent)
     }
 
     private var waitTitle: String {
@@ -721,8 +747,8 @@ struct CheckoutView: View {
                 store.pulse(.warning)
             } label: {
                 Text(t("放弃名额", "Give up spot"))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .font(.chein(.footnote, weight: .medium))
+                    .foregroundStyle(CheinColor.accent)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: CheinHit.minimum)
             }
@@ -766,8 +792,8 @@ struct CheckoutView: View {
             }
         } label: {
             Text(refreshingWaitlist ? t("刷新中…", "Refreshing…") : t("刷新状态", "Refresh status"))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .font(.chein(.footnote, weight: .medium))
+                .foregroundStyle(CheinColor.accent)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: CheinHit.minimum, alignment: .leading)
         }
@@ -781,8 +807,8 @@ struct CheckoutView: View {
             store.pulse(.warning)
         } label: {
             Text(t("退出候补", "Leave waitlist"))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .font(.chein(.footnote, weight: .medium))
+                .foregroundStyle(CheinColor.accent)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: CheinHit.minimum, alignment: .leading)
         }
@@ -850,7 +876,7 @@ struct CheckoutView: View {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 CheckoutMark(isOn: store.consent, alert: consentAlert && store.consent == false)
                 Text(t("同意将姓名、手机号提供给主办方，用于报名核验", "I agree to share my name and phone number with the host for sign-up verification"))
-                    .font(.chein(.footnote))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1038,28 +1064,49 @@ struct CheckoutView: View {
         }
     }
 
-    private func note(systemImage: String, tint: Color, title: String, detail: String) -> some View {
+    private func note(systemImage: String, icon: Color, title: String, detail: String, detailColor: Color, fill: Color) -> some View {
         HStack(alignment: .top, spacing: CheinRadius.s) {
             Image(systemName: systemImage)
                 .font(.chein(.body))
-                .foregroundStyle(tint)
+                .foregroundStyle(icon)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                Text(title)
-                    .font(.chein(.footnote, weight: .bold))
-                    .foregroundStyle(tint == CheinColor.textPrimary ? CheinColor.textPrimary : tint)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(detail)
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .layoutPriority(1)
+            (Text(title)
+                .font(.chein(.footnote, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+             + Text(detail)
+                .font(.chein(.footnote))
+                .foregroundStyle(detailColor))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(tint == CheinColor.textPrimary ? 0.06 : 0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .background(fill, in: CheinRadius.continuous(CheinRadius.s))
+    }
+
+    private var loadingSkeleton: some View {
+        GeometryReader { geo in
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                CheinRadius.continuous(CheinRadius.card)
+                    .fill(CheinColor.surface)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: CheinSpace.rowHeight * 2)
+                CheinRadius.continuous(CheinRadius.xs)
+                    .fill(CheinColor.surface)
+                    .frame(width: geo.size.width * 0.6, height: CheinSpace.side)
+                CheinRadius.continuous(CheinRadius.card)
+                    .fill(CheinColor.surface)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.side + CheinRadius.xs)
+                CheinRadius.continuous(CheinRadius.xs)
+                    .fill(CheinColor.surface)
+                    .frame(width: geo.size.width * 0.4, height: CheinSpace.side)
+            }
+        }
+        .frame(height: CheinSpace.rowHeight * 4 + CheinSpace.sectionTop + CheinSpace.side)
+        .padding(CheinSpace.side)
+        .accessibilityLabel(t("正在加载", "Loading"))
     }
 
     private func banner(
@@ -1084,7 +1131,7 @@ struct CheckoutView: View {
                 if let detail {
                     Text(detail)
                         .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
