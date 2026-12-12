@@ -4,36 +4,69 @@ import SwiftUI
 struct L14SheetRouter: View {
     let sheet: L14Sheet
     @ObservedObject var session: L14Session
+    var drag: Binding<CGFloat> = .constant(0)
+    var panelHeight: CGFloat = 1
+    var tracksDrag = false
+    var onDragChange: (CGFloat) -> Void = { _ in }
+    var onDragEnd: (CGFloat, CGFloat) -> Void = { _, _ in }
 
     var body: some View {
-        ZStack {
+        VStack(spacing: 0) {
+            Capsule()
+                .fill(CheinColor.textTertiary)
+                .frame(width: CheinHit.minimum, height: CheinRadius.xs)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+                .gesture(headerDrag)
+            Group {
+                if plainHead {
+                    Text(title)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                        .gesture(headerDrag)
+                } else {
+                    HStack(alignment: .center, spacing: CheinRadius.s) {
+                        Text(title)
+                            .font(.chein(.title3, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .gesture(headerDrag)
+                        CheinGlassClose { session.closeSheet() }
+                    }
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    if plainHead {
-                        Text(title)
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity)
-                    } else {
-                        HStack(alignment: .center, spacing: CheinRadius.s) {
-                            Text(title)
-                                .font(.chein(.title3, weight: .bold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: CheinRadius.xs)
-                            CheinGlassClose { session.closeSheet() }
-                        }
-                    }
                     content
                 }
                 .padding(CheinSpace.side)
                 .padding(.bottom, CheinSpace.sectionTop)
             }
-            .cheinGround(.content)
-            L14DialogLayer(session: session)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .cheinGround(.content)
+    }
+
+    private var headerDrag: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+            .onChanged { value in
+                guard tracksDrag else { return }
+                let raw = value.translation.height
+                let next: CGFloat = raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
+                drag.wrappedValue = next
+                onDragChange(max(0, next))
+            }
+            .onEnded { value in
+                guard tracksDrag else { return }
+                onDragEnd(value.predictedEndTranslation.height, panelHeight)
+            }
     }
 
     /// Sheets that open with an h4 draw a centred title and no close button.
@@ -75,7 +108,10 @@ struct L14SheetRouter: View {
             CheinButton(session.t(L14Copy.cancel), kind: .secondary) { session.closeSheet() }
         case .support:
             supportRow(system: "bubble.left", title: session.t(L14Copy.liveSupport), detail: session.t(L14Copy.liveSupportDetail), chevron: !invoicePage) { session.go(CheinLink.to("channel-chat")) }
-            supportRow(system: "phone", title: session.t(L14Copy.phoneSupport), detail: session.t(L14Copy.phoneNumber), chevron: !invoicePage) { session.dialog = .callSupport }
+            supportRow(system: "phone", title: session.t(L14Copy.phoneSupport), detail: session.t(L14Copy.phoneNumber), chevron: !invoicePage) {
+                session.dismissSheets()
+                session.ask(.callSupport)
+            }
             supportRow(system: "pencil", title: session.t(L14Copy.feedback), detail: session.t(L14Copy.feedbackDetail), chevron: !invoicePage) { session.go(CheinLink.to("complaint")) }
         case .pickTitle:
             if session.titles.isEmpty {
@@ -284,40 +320,170 @@ struct L14MoreMenu: View {
     @ObservedObject var session: L14Session
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            CheinColor.ground.opacity(0.72)
+        ZStack(alignment: .topTrailing) {
+            CheinColor.ground.opacity(0.08)
                 .ignoresSafeArea()
+                .contentShape(Rectangle())
                 .onTapGesture { session.closeSheet() }
-            VStack(spacing: CheinRadius.s) {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: CheinHit.minimum, height: CheinRadius.xs)
-                CheinButton(session.t(L14Copy.manageTitles), kind: .secondary) { session.go(CheinLink.to("invoice-titles")) }
-                CheinButton(session.t(L14Copy.contactInvoiceSupport), kind: .secondary) { session.present(.support) }
-                CheinButton(session.t(L14Copy.cancel), kind: .secondary) { session.closeSheet() }
+            VStack(spacing: 0) {
+                menuRow(session.t(L14Copy.manageTitles), tone: CheinColor.textPrimary) { session.go(CheinLink.to("invoice-titles")) }
+                menuRow(session.t(L14Copy.contactInvoiceSupport), tone: CheinColor.textPrimary) { session.present(.support) }
+                menuRow(session.t(L14Copy.cancel), tone: CheinColor.textSecondary) { session.closeSheet() }
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(.horizontal, CheinRadius.s)
-            .padding(.bottom, CheinRadius.s)
+            .frame(width: CheinSpace.sectionTop * 8)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.top, CheinSpace.rowHeight + CheinRadius.xs)
+            .padding(.trailing, CheinRadius.xs)
         }
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .transition(.scale(scale: 0.3, anchor: .topTrailing).combined(with: .opacity))
+    }
+
+    private func menuRow(_ title: String, tone: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.body))
+                .foregroundStyle(tone)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L14Press())
+    }
+}
+
+/// Shared drag distance so the scrim can fade while a sheet follows the finger.
+final class L14Lift: ObservableObject {
+    @Published var offset: CGFloat = 0
+    @Published var span: CGFloat = 1
+}
+
+struct L14SheetStack: View {
+    @ObservedObject var session: L14Session
+    @StateObject private var lift = L14Lift()
+
+    private var layers: [L14Sheet] {
+        var items = session.sheetBehind
+        if let sheet = session.sheet, sheet != .more {
+            items.append(sheet)
+        }
+        return items
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let fade = max(0, 1 - max(0, lift.offset) / max(lift.span, 1))
+            ZStack(alignment: .bottom) {
+                if !layers.isEmpty {
+                    CheinColor.ground.opacity(0.5 * fade)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { dismissFromScrim(in: geo.size.height) }
+                        .transition(.opacity)
+                        .zIndex(0)
+                }
+                ForEach(layers) { sheet in
+                    L14SheetFace(sheet: sheet, front: sheet == session.sheet, session: session, lift: lift, screenHeight: geo.size.height)
+                        .zIndex(sheet == session.sheet ? 2 : 1)
+                }
+            }
+        }
+        .allowsHitTesting(!layers.isEmpty)
+        .onChange(of: session.sheet?.id) { _, new in
+            guard new != nil else { return }
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { lift.offset = 0 }
+        }
+    }
+
+    private func dismissFromScrim(in screenHeight: CGFloat) {
+        session.chime(.light)
+        let span = session.sheet == .send ? screenHeight - CheinSpace.rowHeight : screenHeight * 0.62
+        withAnimation(CheinMotion.sheet) {
+            if session.sheetBehind.isEmpty { lift.offset = span }
+            session.closeSheet(animated: false)
+        }
+    }
+}
+
+struct L14SheetFace: View {
+    let sheet: L14Sheet
+    let front: Bool
+    @ObservedObject var session: L14Session
+    @ObservedObject var lift: L14Lift
+    let screenHeight: CGFloat
+    @State private var drag: CGFloat = 0
+
+    private var full: Bool { sheet == .send }
+
+    private var height: CGFloat {
+        full ? screenHeight - CheinSpace.rowHeight : screenHeight * 0.62
+    }
+
+    var body: some View {
+        L14SheetRouter(
+            sheet: sheet,
+            session: session,
+            drag: $drag,
+            panelHeight: height,
+            tracksDrag: front,
+            onDragChange: { offset in
+                guard front else { return }
+                lift.offset = offset
+                lift.span = height
+            },
+            onDragEnd: { projected, span in
+                guard front else { return }
+                if projected > span * 0.5 {
+                    session.chime(.light)
+                    withAnimation(CheinMotion.sheet) {
+                        drag = span
+                        if session.sheetBehind.isEmpty { lift.offset = span }
+                        session.closeSheet(animated: false)
+                    }
+                } else {
+                    withAnimation(CheinMotion.sheet) {
+                        drag = 0
+                        lift.offset = 0
+                    }
+                }
+            }
+        )
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+        .padding(.horizontal, full ? 0 : CheinRadius.xs)
+        .padding(.bottom, full ? 0 : CheinRadius.xs)
+        .offset(y: front ? drag : CheinRadius.xs)
+        .scaleEffect(front ? 1 : 0.92, anchor: .bottom)
+        .allowsHitTesting(front)
+        .transition(.move(edge: .bottom))
+        .onChange(of: front) { _, isFront in
+            guard isFront else { return }
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { drag = 0 }
+        }
     }
 }
 
 struct L14Host: View {
     @ObservedObject var session: L14Session
     @State private var collapsed = false
+    @State private var backDrag: CGFloat = 0
+    @State private var screenWidth: CGFloat = 1
 
     var body: some View {
         ZStack {
             CheinColor.ground.ignoresSafeArea()
-            VStack(spacing: 0) {
-                nav
-                page
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            screen
+            L14SheetStack(session: session)
+            if session.sheet == .more {
+                L14MoreMenu(session: session)
             }
+            L14DialogLayer(session: session)
             if let toast = session.toastText {
                 VStack {
                     Text(toast)
@@ -333,22 +499,13 @@ struct L14Host: View {
                     Spacer()
                 }
                 .allowsHitTesting(false)
-            }
-            if session.sheet == nil {
-                L14DialogLayer(session: session)
-            }
-            if session.sheet == .more {
-                L14MoreMenu(session: session)
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .coordinateSpace(name: "l14")
         .onPreferenceChange(L14TitleYKey.self) { y in
             let next = y < CheinSpace.hit && y != 0
             if next != collapsed { collapsed = next }
-        }
-        .sheet(item: presentedSheet) { sheet in
-            L14SheetRouter(sheet: sheet, session: session)
-                .l14Detents(full: sheet == .send)
         }
         .task(id: session.toastID) {
             let token = session.toastID
@@ -360,19 +517,73 @@ struct L14Host: View {
         .cheinHaptic(.warning, trigger: session.warningTick)
         .cheinHaptic(.error, trigger: session.errorTick)
         .cheinHaptic(.selection, trigger: session.selectionTick)
+        .cheinHaptic(.light, trigger: session.lightTick)
         .animation(CheinMotion.pop, value: session.toastID)
-        .animation(CheinMotion.sheet, value: session.dialog?.id)
-        .animation(CheinMotion.sheet, value: session.sheet == .more)
+    }
+
+    private var screen: some View {
+        VStack(spacing: 0) {
+            nav
+            page
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .id(session.route.token)
+        .transition(.asymmetric(
+            insertion: .move(edge: session.pushing ? .trailing : .leading),
+            removal: .move(edge: session.pushing ? .leading : .trailing)
+        ))
+        .offset(x: backDrag)
+        .animation(CheinMotion.push, value: session.route.token)
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { screenWidth = geo.size.width }
+                    .onChange(of: geo.size.width) { _, width in screenWidth = width }
+            }
+        }
+        .simultaneousGesture(edgeSwipe)
+    }
+
+    private var edgeSwipe: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+            .onChanged { value in
+                guard canSwipe, value.startLocation.x <= CheinSpace.side + CheinRadius.xs else { return }
+                let dx = value.translation.width
+                let dy = value.translation.height
+                guard dx > abs(dy), dx > 0 else { return }
+                backDrag = dx
+            }
+            .onEnded { value in
+                guard canSwipe, value.startLocation.x <= CheinSpace.side + CheinRadius.xs else {
+                    if backDrag != 0 {
+                        withAnimation(CheinMotion.swipeBackCancel) { backDrag = 0 }
+                    }
+                    return
+                }
+                let projected = value.predictedEndTranslation.width
+                if projected > screenWidth * 0.5 {
+                    session.chime(.light)
+                    withAnimation(CheinMotion.swipeBackFinish) {
+                        backDrag = screenWidth
+                    } completion: {
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
+                            session.back(animation: nil)
+                            backDrag = 0
+                        }
+                    }
+                } else {
+                    withAnimation(CheinMotion.swipeBackCancel) { backDrag = 0 }
+                }
+            }
+    }
+
+    private var canSwipe: Bool {
+        session.routes.count > 1 && session.sheet == nil && session.dialog == nil && session.sheetBehind.isEmpty
     }
 
     private var pinsTitle: Bool { session.route.pageID == "invoice-apply" }
-
-    private var presentedSheet: Binding<L14Sheet?> {
-        Binding(
-            get: { session.sheet == .more ? nil : session.sheet },
-            set: { session.sheet = $0 }
-        )
-    }
 
     private var nav: some View {
         ZStack {
@@ -403,7 +614,7 @@ struct L14Host: View {
         case "invoice-title-edit":
             if session.route.state == "edit" {
                 L14IconButton(system: "trash", label: session.t(L14Copy.deleteTitle)) {
-                    session.dialog = .deleteTitle(session.route.titleID ?? "h1")
+                    session.ask(.deleteTitle(session.route.titleID ?? "h1"))
                 }
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)

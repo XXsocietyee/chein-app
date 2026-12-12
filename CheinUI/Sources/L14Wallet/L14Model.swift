@@ -223,7 +223,11 @@ final class L14Session: ObservableObject {
     @Published var pickedWithdrawID = "x1"
     @Published var email = "tanxz@example.com"
     @Published var sheet: L14Sheet?
+    /// Sheets a newer one has covered. The covered sheet scales back to 0.92.
+    @Published var sheetBehind: [L14Sheet] = []
     @Published var dialog: L14Dialog?
+    /// True while the top page arrived by a push. Back flips it so the slide reverses.
+    @Published var pushing = true
     @Published var toastText: String?
     @Published var toastID = 0
     @Published var lastLink = ""
@@ -232,6 +236,7 @@ final class L14Session: ObservableObject {
     @Published var warningTick = 0
     @Published var errorTick = 0
     @Published var selectionTick = 0
+    @Published var lightTick = 0
     @Published var didOpenCS = false
     /// Prototype `data-busy` waits 900ms, then applies the outcome.
     @Published var busyKey: String?
@@ -266,23 +271,40 @@ final class L14Session: ObservableObject {
         switch haptic {
         case .warning: warningTick += 1
         case .error: errorTick += 1
-        case .selection, .light: selectionTick += 1
+        case .selection: selectionTick += 1
+        case .light: lightTick += 1
         default: successTick += 1
         }
     }
 
     func go(_ pageID: String, state: String = "normal", invoiceID: String? = nil, titleID: String? = nil) {
         lastLink = CheinLink.to(pageID)
-        sheet = nil
-        dialog = nil
-        guard L14Wallet.pages.contains(where: { $0.id == pageID }) else { return }
-        routeSeq += 1
-        routes.append(L14Route(token: routeSeq, pageID: pageID, state: state, invoiceID: invoiceID ?? "i1", titleID: titleID))
+        pushing = true
+        let known = L14Wallet.pages.contains(where: { $0.id == pageID })
+        withAnimation(known ? CheinMotion.push : CheinMotion.sheet) {
+            sheet = nil
+            sheetBehind.removeAll()
+            dialog = nil
+            guard known else { return }
+            routeSeq += 1
+            routes.append(L14Route(token: routeSeq, pageID: pageID, state: state, invoiceID: invoiceID ?? "i1", titleID: titleID))
+        }
     }
 
-    func back() {
+    func back(animation: Animation? = CheinMotion.push) {
         guard routes.count > 1 else { return }
-        routes.removeLast()
+        pushing = false
+        let apply = {
+            self.sheet = nil
+            self.sheetBehind.removeAll()
+            self.dialog = nil
+            self.routes.removeLast()
+        }
+        if let animation {
+            withAnimation(animation) { apply() }
+        } else {
+            apply()
+        }
     }
 
     func setState(_ state: String) {
@@ -292,9 +314,48 @@ final class L14Session: ObservableObject {
         routes = copy
     }
 
-    func present(_ next: L14Sheet) { sheet = next }
+    func present(_ next: L14Sheet) {
+        let menu = next == .more
+        withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) {
+            sheetBehind.removeAll { $0 == next }
+            if let current = sheet, current != .more, next != .more, current != next {
+                sheetBehind.append(current)
+            }
+            sheet = next
+        }
+    }
 
-    func closeSheet() { sheet = nil }
+    func closeSheet(animated: Bool = true) {
+        let menu = sheet == .more
+        let apply = {
+            if self.sheet != .more, let previous = self.sheetBehind.popLast() {
+                self.sheet = previous
+            } else {
+                self.sheet = nil
+                self.sheetBehind.removeAll()
+            }
+        }
+        if animated {
+            withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) { apply() }
+        } else {
+            apply()
+        }
+    }
+
+    func dismissSheets() {
+        withAnimation(CheinMotion.sheet) {
+            sheet = nil
+            sheetBehind.removeAll()
+        }
+    }
+
+    func ask(_ next: L14Dialog) {
+        withAnimation(CheinMotion.pop) { dialog = next }
+    }
+
+    func closeDialog() {
+        withAnimation(CheinMotion.pop) { dialog = nil }
+    }
 
     func largeTitle() -> String {
         switch route.pageID {
@@ -359,7 +420,7 @@ final class L14Session: ObservableObject {
         copy[index].status = "CANCELLED"
         copy[index].key = "cancelled"
         invoices = copy
-        dialog = nil
+        closeDialog()
         if route.state == "cancel-pending" { setState("normal") }
         say(L14Copy.withdrawnDone, .warning)
     }
@@ -499,14 +560,15 @@ final class L14Session: ObservableObject {
     }
 
     func deleteTitle(_ id: String) {
-        titles.removeAll { $0.id == id }
-        dialog = nil
+        withAnimation(CheinMotion.push) {
+            titles.removeAll { $0.id == id }
+        }
         say(L14Copy.deleted, .warning)
-        if route.pageID == "invoice-title-edit" {
-            if routes.count > 1 {
-                back()
-                if route.pageID == "invoice-titles" { setState("normal") }
-            }
+        if route.pageID == "invoice-title-edit", routes.count > 1 {
+            back()
+            if route.pageID == "invoice-titles" { setState("normal") }
+        } else {
+            closeDialog()
         }
     }
 
@@ -631,7 +693,7 @@ final class L14Session: ObservableObject {
     }
 
     func placeCall() {
-        dialog = nil
+        closeDialog()
         say(L14Copy.calling, .success)
     }
 

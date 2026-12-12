@@ -735,7 +735,13 @@ struct L14Choice: View {
                         .fixedSize(horizontal: !sharesWidth, vertical: true)
                         .frame(maxWidth: sharesWidth ? .infinity : nil, minHeight: CheinHit.minimum)
                         .padding(.horizontal, CheinRadius.s)
-                        .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                        .background {
+                            if on {
+                                Capsule()
+                                    .fill(CheinColor.primaryFill)
+                                    .matchedGeometryEffect(id: "l14-choice", in: segment)
+                            }
+                        }
                 }
                 .buttonStyle(L14Press())
                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -743,8 +749,11 @@ struct L14Choice: View {
         }
         .padding(CheinRadius.xs)
         .background(CheinColor.surface, in: Capsule())
+        .animation(CheinMotion.push, value: selected)
         .cheinHaptic(.selection, trigger: taps)
     }
+
+    @Namespace private var segment
 }
 
 extension View {
@@ -757,18 +766,6 @@ extension View {
         #endif
     }
 
-    @ViewBuilder
-    func l14Detents(full: Bool) -> some View {
-        #if os(iOS)
-        self
-            .presentationDetents(full ? [.large] : [.medium, .large])
-            .presentationDragIndicator(.visible)
-            .presentationCornerRadius(CheinRadius.sheet)
-            .presentationBackground(CheinColor.ground)
-        #else
-        self
-        #endif
-    }
 }
 
 struct L14DialogLayer: View {
@@ -779,7 +776,7 @@ struct L14DialogLayer: View {
             ZStack {
                 CheinColor.ground.opacity(0.72)
                     .ignoresSafeArea()
-                    .onTapGesture { session.dialog = nil }
+                    .onTapGesture { session.closeDialog() }
                 VStack(spacing: CheinSpace.side) {
                     if isDanger(dialog) {
                         Image(systemName: "exclamationmark.triangle")
@@ -801,13 +798,13 @@ struct L14DialogLayer: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     dialogConfirm(dialog)
-                    CheinButton(cancelTitle(dialog), kind: .secondary) { session.dialog = nil }
+                    CheinButton(cancelTitle(dialog), kind: .secondary) { session.closeDialog() }
                 }
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
                 .padding(.horizontal, CheinSpace.side)
             }
-            .transition(.opacity)
+            .transition(.scale(scale: 1.08).combined(with: .opacity))
         }
     }
 

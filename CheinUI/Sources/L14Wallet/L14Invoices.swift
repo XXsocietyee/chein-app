@@ -154,7 +154,7 @@ struct L14InvoiceList: View {
         HStack(spacing: CheinRadius.xs) {
             if invoice.status == "SUBMITTED" {
                 L14MiniButton(title: session.t(L14Copy.withdrawRequest)) {
-                    session.dialog = .withdrawInvoice(invoice.id)
+                    session.ask(.withdrawInvoice(invoice.id))
                 }
             }
             L14MiniButton(title: session.t(L14Copy.viewDetails), action: open)
@@ -452,7 +452,7 @@ struct L14InvoiceDetail: View {
                 }
                 if key == "ing", !pending {
                     L14DangerButton(title: session.t(L14Copy.withdrawRequest)) {
-                        session.dialog = .withdrawInvoice(invoice.id)
+                        session.ask(.withdrawInvoice(invoice.id))
                     }
                 }
                 if key == "rejected", !pending {
@@ -610,7 +610,7 @@ struct L14InvoiceTitles: View {
                 session.go(CheinLink.to("invoice-title-edit"), state: "edit", titleID: title.id)
             }
             L14IconButton(system: "xmark", label: L14Copy.deleteNamed(title.name(session.lang), lang: session.lang), tint: CheinColor.textTertiary) {
-                session.dialog = .deleteTitle(title.id)
+                session.ask(.deleteTitle(title.id))
             }
         }
         .padding(.horizontal, CheinSpace.side)
