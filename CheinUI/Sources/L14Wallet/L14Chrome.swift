@@ -41,6 +41,7 @@ struct L14LargeTitle: View {
 
 struct L14Page<Content: View, Footer: View>: View {
     @ObservedObject var session: L14Session
+    var showsLargeTitle = true
     @ViewBuilder var content: () -> Content
     @ViewBuilder var footer: () -> Footer
 
@@ -48,7 +49,9 @@ struct L14Page<Content: View, Footer: View>: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    L14LargeTitle(text: session.largeTitle())
+                    if showsLargeTitle {
+                        L14LargeTitle(text: session.largeTitle())
+                    }
                     content()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -186,20 +189,21 @@ struct L14Banner: View {
     var action: (() -> Void)?
 
     var body: some View {
+        let ink = tone == .err ? CheinColor.destructive : CheinColor.warning
         HStack(alignment: .center, spacing: CheinRadius.s) {
-            Image(systemName: "exclamationmark.triangle.fill")
+            Image(systemName: "exclamationmark.triangle")
                 .font(.chein(.body))
                 .symbolRenderingMode(.monochrome)
-                .foregroundStyle(tone == .err ? CheinColor.destructive : CheinColor.warning)
+                .foregroundStyle(ink)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Text(title)
                     .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail {
                     Text(detail)
                         .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -217,7 +221,7 @@ struct L14Banner: View {
             }
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(ink.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
     }
 }
@@ -363,11 +367,11 @@ struct L14DangerButton: View {
         } label: {
             Text(title)
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.destructive)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.destructive, in: Capsule())
+                .background(CheinColor.destructive.opacity(0.16), in: Capsule())
         }
         .buttonStyle(L14Press())
         .cheinHaptic(.warning, trigger: taps)
@@ -385,7 +389,7 @@ struct L14MiniButton: View {
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(danger ? CheinColor.destructive : CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+                .fixedSize(horizontal: true, vertical: true)
                 .padding(.horizontal, CheinRadius.s)
                 .frame(minHeight: CheinHit.minimum)
                 .background(CheinColor.secondaryFill, in: Capsule())
@@ -463,7 +467,7 @@ struct L14KV: View {
                 .font(.chein(.body, weight: strong ? .bold : .regular))
                 .foregroundStyle(strong ? CheinColor.textPrimary : CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: CheinRadius.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                 Text(value)
                     .font(.chein(.body, weight: strong ? .bold : .regular))
@@ -477,6 +481,7 @@ struct L14KV: View {
                         .foregroundStyle(CheinColor.textSecondary)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
@@ -511,20 +516,31 @@ struct L14FieldBlock: View {
     var capital = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            (Text(title).foregroundStyle(CheinColor.textSecondary) + Text(required ? " *" : "").foregroundStyle(CheinColor.destructive))
-                .font(.chein(.subhead))
-                .fixedSize(horizontal: false, vertical: true)
-            field
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                Text(hint)
-                    .font(.chein(.footnote))
-                    .foregroundStyle(bad ? CheinColor.destructive : CheinColor.textSecondary)
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                (Text(title).foregroundStyle(CheinColor.textTertiary) + Text(required ? " *" : "").foregroundStyle(CheinColor.destructive))
+                    .font(.chein(.caption))
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinRadius.xs)
-                Text(counter)
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textTertiary)
+                field
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .background(bad ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            if !hint.isEmpty || !counter.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                    Text(hint)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(bad ? CheinColor.destructive : CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if !counter.isEmpty {
+                        Text(counter)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: true, vertical: true)
+                    }
+                }
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -539,9 +555,42 @@ struct L14FieldBlock: View {
             .l14Capital(capital)
             .autocorrectionDisabled()
             .disabled(locked)
-            .frame(minHeight: CheinSpace.fieldHeight)
-            .padding(.horizontal, CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+    }
+}
+
+struct L14Choice: View {
+    let titles: [String]
+    let selected: Int
+    var locked = false
+    let onSelect: (Int) -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        HStack(spacing: CheinRadius.xs) {
+            ForEach(titles.indices, id: \.self) { index in
+                let on = selected == index
+                Button {
+                    guard !locked else { return }
+                    taps += 1
+                    onSelect(index)
+                } label: {
+                    Text(titles[index])
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .padding(.horizontal, CheinRadius.s)
+                        .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                }
+                .buttonStyle(L14Press())
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(CheinRadius.xs)
+        .background(CheinColor.surface, in: Capsule())
+        .cheinHaptic(.selection, trigger: taps)
     }
 }
 
@@ -579,6 +628,13 @@ struct L14DialogLayer: View {
                     .ignoresSafeArea()
                     .onTapGesture { session.dialog = nil }
                 VStack(spacing: CheinSpace.side) {
+                    if isDanger(dialog) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.chein(.title2))
+                            .symbolRenderingMode(.monochrome)
+                            .foregroundStyle(CheinColor.warning)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    }
                     Text(title(dialog))
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -591,11 +647,7 @@ struct L14DialogLayer: View {
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    if isDanger(dialog) {
-                        L14DangerButton(title: confirmTitle(dialog)) { confirm(dialog) }
-                    } else {
-                        CheinButton(confirmTitle(dialog)) { confirm(dialog) }
-                    }
+                    dialogConfirm(dialog)
                     CheinButton(cancelTitle(dialog), kind: .secondary) { session.dialog = nil }
                 }
                 .padding(CheinSpace.side)
@@ -618,7 +670,8 @@ struct L14DialogLayer: View {
         switch dialog {
         case .withdrawInvoice: session.t(L14Copy.withdrawMessage)
         case .deleteTitle(let id):
-            session.titles.first { $0.id == id }?.name(session.lang)
+            guard session.route.pageID != "invoice-title-edit" else { return nil }
+            return session.titles.first { $0.id == id }?.name(session.lang)
         case .callSupport: session.t(L14Copy.callDetail)
         }
     }
@@ -643,6 +696,19 @@ struct L14DialogLayer: View {
         case .callSupport: false
         default: true
         }
+    }
+
+    private func dialogConfirm(_ dialog: L14Dialog) -> some View {
+        Button { confirm(dialog) } label: {
+            Text(confirmTitle(dialog))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(isDanger(dialog) ? CheinColor.destructive : CheinColor.primaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
+        }
+        .buttonStyle(L14Press())
     }
 
     private func confirm(_ dialog: L14Dialog) {

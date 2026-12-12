@@ -144,11 +144,11 @@ enum L14Fixture {
     ]
 
     static let invoices: [L14Invoice] = [
-        L14Invoice(id: "i1", status: "SUBMITTED", key: "ing", titleID: "h1", created: CheinCopy(zh: "12月10日 20:14", en: "Dec 10, 20:14"), issuer: L14Copy.bundClub, orders: [L14InvoiceOrder(name: L14Copy.adultBund, amount: 136)], total: 136, invoiceNo: nil, issued: nil, reason: nil),
-        L14Invoice(id: "i2", status: "ISSUED", key: "issued", titleID: "h1", created: CheinCopy(zh: "12月2日 18:30", en: "Dec 2, 18:30"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.adultMidlife, amount: 39), L14InvoiceOrder(name: L14Copy.foodPass, amount: 39)], total: 78, invoiceNo: fallbackNumber, issued: CheinCopy(zh: "12月3日 10:22", en: "Dec 3, 10:22"), reason: nil),
-        L14Invoice(id: "i3", status: "REJECTED", key: "rejected", titleID: "h2", created: CheinCopy(zh: "11月26日 09:12", en: "Nov 26, 09:12"), issuer: L14Copy.creekPhoto, orders: [L14InvoiceOrder(name: L14Copy.familyFilm, amount: 98)], total: 98, invoiceNo: nil, issued: nil, reason: L14Copy.fallbackReason),
-        L14Invoice(id: "i4", status: "CANCELLED", key: "cancelled", titleID: "h2", created: CheinCopy(zh: "11月20日 15:47", en: "Nov 20, 15:47"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.prefabPass, amount: 29)], total: 29, invoiceNo: nil, issued: nil, reason: nil),
-        L14Invoice(id: "i5", status: "PAUSED", key: "paused", titleID: "h1", created: CheinCopy(zh: "11月22日 11:05", en: "Nov 22, 11:05"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.heatTicket, amount: 59)], total: 59, invoiceNo: nil, issued: nil, reason: nil)
+        L14Invoice(id: "i1", status: "SUBMITTED", key: "ing", titleID: "h1", created: CheinCopy(zh: "12月10日 20:14", en: "Dec 10 20:14"), issuer: L14Copy.bundClub, orders: [L14InvoiceOrder(name: L14Copy.adultBund, amount: 136)], total: 136, invoiceNo: nil, issued: nil, reason: nil),
+        L14Invoice(id: "i2", status: "ISSUED", key: "issued", titleID: "h1", created: CheinCopy(zh: "12月2日 18:30", en: "Dec 2 18:30"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.adultMidlife, amount: 39), L14InvoiceOrder(name: L14Copy.foodPass, amount: 39)], total: 78, invoiceNo: fallbackNumber, issued: CheinCopy(zh: "12月3日 10:22", en: "Dec 3 10:22"), reason: nil),
+        L14Invoice(id: "i3", status: "REJECTED", key: "rejected", titleID: "h2", created: CheinCopy(zh: "11月26日 09:12", en: "Nov 26 09:12"), issuer: L14Copy.creekPhoto, orders: [L14InvoiceOrder(name: L14Copy.familyFilm, amount: 98)], total: 98, invoiceNo: nil, issued: nil, reason: L14Copy.fallbackReason),
+        L14Invoice(id: "i4", status: "CANCELLED", key: "cancelled", titleID: "h2", created: CheinCopy(zh: "11月20日 15:47", en: "Nov 20 15:47"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.prefabPass, amount: 29)], total: 29, invoiceNo: nil, issued: nil, reason: nil),
+        L14Invoice(id: "i5", status: "PAUSED", key: "paused", titleID: "h1", created: CheinCopy(zh: "11月22日 11:05", en: "Nov 22 11:05"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.heatTicket, amount: 59)], total: 59, invoiceNo: nil, issued: nil, reason: nil)
     ]
 
     static let applyGroups: [L14ApplyGroup] = [
@@ -326,7 +326,7 @@ final class L14Session: ObservableObject {
     }
 
     func ordersLong(_ count: Int) -> String {
-        if lang == .en { return count == 1 ? "1 order" : "\(count) orders" }
+        if lang == .en { return "\(count) orders" }
         return "\(count) 笔订单"
     }
 
@@ -382,7 +382,7 @@ final class L14Session: ObservableObject {
 
     func successMessage() -> String {
         let countLine = lang == .en
-            ? "\(ordersPhrase(successCount)) · invoice amount \(L14Money.full(successTotal))"
+            ? "\(successCount) orders · invoice amount \(L14Money.full(successTotal))"
             : "\(successCount) 笔订单 · 开票金额 \(L14Money.full(successTotal))"
         return countLine + "\n" + t(L14Copy.successDetail)
     }

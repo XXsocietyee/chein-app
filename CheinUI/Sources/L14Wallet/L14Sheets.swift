@@ -65,17 +65,20 @@ struct L14SheetRouter: View {
                                         .font(.chein(.body, weight: .semibold))
                                         .foregroundStyle(CheinColor.textPrimary)
                                         .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                     Text(session.titleLine(title))
                                         .font(.chein(.footnote))
                                         .foregroundStyle(CheinColor.textSecondary)
                                         .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 Spacer(minLength: CheinRadius.xs)
                                 if session.selectedTitleID == title.id {
                                     Image(systemName: "checkmark")
                                         .font(.chein(.body, weight: .bold))
                                         .symbolRenderingMode(.monochrome)
-                                        .foregroundStyle(CheinColor.textPrimary)
+                                        .foregroundStyle(CheinColor.success)
                                 }
                             }
                             .frame(minHeight: CheinSpace.rowHeight)
@@ -243,6 +246,41 @@ struct L14SheetRouter: View {
     }
 }
 
+struct L14MoreMenu: View {
+    @ObservedObject var session: L14Session
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            CheinColor.ground.opacity(0.72)
+                .ignoresSafeArea()
+                .onTapGesture { session.closeSheet() }
+            VStack(spacing: CheinRadius.s) {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: CheinHit.minimum, height: CheinRadius.xs)
+                CheinButton(session.t(L14Copy.manageTitles), kind: .secondary) { session.go("invoice-titles") }
+                CheinButton(session.t(L14Copy.contactInvoiceSupport), kind: .secondary) { session.present(.support) }
+                Button { session.closeSheet() } label: {
+                    Text(session.t(L14Copy.cancel))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.secondaryFill, in: Capsule())
+                }
+                .buttonStyle(L14Press())
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .padding(.horizontal, CheinRadius.s)
+            .padding(.bottom, CheinRadius.s)
+        }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
 struct L14Host: View {
     @ObservedObject var session: L14Session
     @State private var collapsed = false
@@ -274,13 +312,16 @@ struct L14Host: View {
             if session.sheet == nil {
                 L14DialogLayer(session: session)
             }
+            if session.sheet == .more {
+                L14MoreMenu(session: session)
+            }
         }
         .coordinateSpace(name: "l14")
         .onPreferenceChange(L14TitleYKey.self) { y in
             let next = y < CheinSpace.hit && y != 0
             if next != collapsed { collapsed = next }
         }
-        .sheet(item: $session.sheet) { sheet in
+        .sheet(item: presentedSheet) { sheet in
             L14SheetRouter(sheet: sheet, session: session)
                 .l14Detents(full: sheet == .send)
         }
@@ -296,6 +337,16 @@ struct L14Host: View {
         .cheinHaptic(.selection, trigger: session.selectionTick)
         .animation(CheinMotion.pop, value: session.toastID)
         .animation(CheinMotion.sheet, value: session.dialog?.id)
+        .animation(CheinMotion.sheet, value: session.sheet == .more)
+    }
+
+    private var pinsTitle: Bool { session.route.pageID == "invoice-apply" }
+
+    private var presentedSheet: Binding<L14Sheet?> {
+        Binding(
+            get: { session.sheet == .more ? nil : session.sheet },
+            set: { session.sheet = $0 }
+        )
     }
 
     private var nav: some View {
@@ -306,8 +357,8 @@ struct L14Host: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.rowHeight)
-                .opacity(collapsed ? 1 : 0)
-                .accessibilityHidden(!collapsed)
+                .opacity(collapsed || pinsTitle ? 1 : 0)
+                .accessibilityHidden(!(collapsed || pinsTitle))
             HStack(spacing: 0) {
                 CheinBackButton { session.back() }
                 Spacer(minLength: 0)

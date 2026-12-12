@@ -89,6 +89,12 @@ public struct L14Screen: View {
 #Preview("发票详情") { L14Screen(pageID: "invoice-detail") }
 #Preview("发票抬头") { L14Screen(pageID: "invoice-titles") }
 #Preview("发票抬头编辑") { L14Screen(pageID: "invoice-title-edit", state: "edit") }
+#Preview("新增发票抬头") { L14Screen(pageID: "invoice-title-edit") }
+#Preview("申请已提交") { L14Screen(pageID: "invoice-apply", state: "success") }
+#Preview("发票已开具") { L14Screen(pageID: "invoice-detail", state: "issued") }
+#Preview("申请被驳回") { L14Screen(pageID: "invoice-detail", state: "rejected") }
+#Preview("没有发票") { L14Screen(pageID: "invoice-list", state: "empty") }
+#Preview("Invoice titles") { L14Screen(pageID: "invoice-titles", lang: .en) }
 #Preview("积分明细") { L14Screen(pageID: "points-history") }
 #Preview("提现记录") { L14Screen(pageID: "withdraw-history") }
 #Preview("提现") { L14Screen(pageID: "withdraw-apply") }

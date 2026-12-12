@@ -125,7 +125,7 @@ enum L14Copy {
     static let emailSent = CheinCopy(zh: "已发送到邮箱", en: "Sent to your email")
     static let reapply = CheinCopy(zh: "重新申请", en: "Reapply")
     static let withdrawConfirmed = CheinCopy(zh: "已确认撤回", en: "Withdrawal confirmed")
-    static let fallbackIssued = CheinCopy(zh: "12月11日 10:22", en: "Dec 11, 10:22")
+    static let fallbackIssued = CheinCopy(zh: "12月11日 10:22", en: "Dec 11 10:22")
 
     static let titlesLoadFailed = CheinCopy(zh: "发票抬头加载失败", en: "Couldn't load invoice titles")
     static let noTitlesDetail = CheinCopy(zh: "添加后申请开票时可直接选择", en: "Once added, you can pick it directly when requesting an invoice")
@@ -250,7 +250,7 @@ enum L14Copy {
     static let phoneSupport = CheinCopy(zh: "电话客服", en: "Phone support")
     static let phoneNumber = CheinCopy(zh: "400-820-1234", en: "400-820-1234")
     static let feedback = CheinCopy(zh: "投诉与建议", en: "Complaints & suggestions")
-    static let feedbackDetail = CheinCopy(zh: "提交后可在「我的投诉」查看进度", en: "Track progress in “My complaints” after submitting")
+    static let feedbackDetail = CheinCopy(zh: "提交后可在「我的投诉」查看进度", en: "Track progress in \"My complaints\" after submitting")
 
     static let bundClub = CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club")
     static let cheinOfficial = CheinCopy(zh: "城瘾官方", en: "Chein Official")
