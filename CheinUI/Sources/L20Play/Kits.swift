@@ -196,9 +196,7 @@ struct QuizKit: View {
                     Spacer(minLength: 0)
                 }
             }
-            if verdict?.0 != true {
-                GateButton(title: "确认", ready: picked != nil, missing: "先选一个选项", haptic: .medium) { confirm() }
-            }
+            GateButton(title: "确认", ready: picked != nil, missing: "先选一个选项", haptic: .medium) { confirm() }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, points: verdict.0 ? (revealed ? "+15 解谜分" : (tries <= 1 ? "+90 解谜分" : "+60 解谜分")) : nil, item: verdict.3, retry: verdict.0 ? nil : reset, onContinue: onContinue)
             }
@@ -211,6 +209,7 @@ struct QuizKit: View {
     }
 
     private func confirm() {
+        guard verdict?.0 != true else { return }
         guard let picked else { session.report("先选一个选项"); return }
         tries += 1
         let option = options[picked]
@@ -263,14 +262,13 @@ struct TypeKit: View {
                     Spacer(minLength: 0)
                 }
             }
-            if verdict?.0 != true {
-                PButton(cool > 0 ? "\(cool) 秒后重试" : "提交", en: cool > 0 ? "Retry in \(cool) s" : nil, enabled: cool == 0, reason: cool > 0 ? "线索核对冷却中，5 秒后可再次提交" : nil) {
-                    let trimmed = text.trimmingCharacters(in: .whitespaces)
-                    guard !trimmed.isEmpty else { session.report("先写下答案"); return }
-                    let ok = trimmed.contains("石")
-                    verdict = (ok, ok ? "对了" : "线索核对冷却中", ok ? "“石箍门”——大门外圈的那副石框。" : "线索核对冷却中，5 秒后可再次提交")
-                    if !ok { cool = 5 }
-                }
+            PButton(cool > 0 ? "\(cool) 秒后重试" : "提交", en: cool > 0 ? "Retry in \(cool) s" : nil, enabled: cool == 0, reason: cool > 0 ? "线索核对冷却中，5 秒后可再次提交" : nil) {
+                guard verdict?.0 != true else { return }
+                let trimmed = text.trimmingCharacters(in: .whitespaces)
+                guard !trimmed.isEmpty else { session.report("先写下答案"); return }
+                let ok = trimmed.contains("石")
+                verdict = (ok, ok ? "对了" : "线索核对冷却中", ok ? "“石箍门”——大门外圈的那副石框。" : "线索核对冷却中，5 秒后可再次提交")
+                if !ok { cool = 5 }
             }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, points: verdict.0 ? (verdict.1 == "看了答案" ? "+15 解谜分" : "+90 解谜分") : nil, retry: verdict.0 ? nil : { self.verdict = nil }, onContinue: onContinue)
@@ -391,10 +389,9 @@ struct SortKit: View {
                 }
                 .foregroundStyle(CheinColor.textPrimary)
             }
+            PButton("确认顺序") { grade() }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, retry: { self.verdict = nil }, onContinue: onContinue)
-            } else {
-                PButton("确认顺序") { grade() }
             }
         }
     }
@@ -445,10 +442,9 @@ struct MatchKit: View {
                     }
                 }
             }
+            GateButton(title: "提交", ready: pairs.count == left.count, missing: "还有没连上的") { grade() }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, retry: { pairs = [:]; numbers = [:]; self.verdict = nil }, onContinue: onContinue)
-            } else {
-                GateButton(title: "提交", ready: pairs.count == left.count, missing: "还有没连上的") { grade() }
             }
         }
     }
@@ -504,10 +500,9 @@ struct ClassifyKit: View {
                     }
                 }
             }
+            GateButton(title: "提交", ready: picks.allSatisfy { $0 >= 0 }, missing: "先选一个选项") { grade() }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, retry: { self.verdict = nil }, onContinue: onContinue)
-            } else {
-                GateButton(title: "提交", ready: picks.allSatisfy { $0 >= 0 }, missing: "先选一个选项") { grade() }
             }
         }
     }
@@ -559,6 +554,7 @@ struct AccusationKit: View {
 }
 
 struct EstimateKit: View {
+    @Environment(\.cheinLang) private var lang
     var onContinue: () -> Void
     @State private var value = 80.0
     @State private var locked: Int?
@@ -571,11 +567,11 @@ struct EstimateKit: View {
             Slider(value: $value, in: 10...200, step: 1)
                 .tint(CheinColor.textPrimary)
                 .disabled(locked != nil)
+                .accessibilityLabel(Text(L20Copy.s("估计数量").text(lang)))
             Txt("答案与容差都不下发 · 明天 10:00 揭晓", role: .secondary)
+            PButton("押这个数", enabled: locked == nil) { locked = Int(value) }
             if let locked {
                 KitVerdict(ok: true, title: "已押 \(locked) 户", titleEn: "Staked \(locked) households", bodyText: "竞猜不当场出结果，揭晓后通知你。", nextTitle: "好", onContinue: onContinue)
-            } else {
-                PButton("押这个数") { locked = Int(value) }
             }
         }
     }
@@ -604,12 +600,11 @@ struct RandomKit: View {
                 }
             }
             Txt("已翻开 \(min(count, 2)) / 2", en: "Revealed \(min(count, 2)) / 2", role: .secondary)
+            PButton(count >= 2 ? "完成" : "翻开一张", haptic: .rigid) {
+                if count >= 2 { done = true } else if !done { count += 1 }
+            }
             if done {
                 KitVerdict(ok: true, title: "两张都翻过了", bodyText: "得分 40", points: "+40 解谜分", onContinue: onContinue)
-            } else {
-                PButton(count >= 2 ? "完成" : "翻开一张", haptic: .rigid) {
-                    if count >= 2 { done = true } else { count += 1 }
-                }
             }
         }
     }
@@ -795,15 +790,15 @@ struct PhotoKit: View {
                 }
             }
             .overlay { CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textTertiary, lineWidth: CheinRadius.xs) }
+            HStack(spacing: CheinSpace.cardGap) {
+                PButton(shot ? "重新拍摄" : "拍照上传", kind: .secondary, haptic: .medium) { shot = true }
+                GateButton(title: "提交", ready: shot, missing: "先拍一张") {
+                    guard verdict == nil else { return }
+                    verdict = (true, "照片已通过", "红砖配梧桐，开场仪式感有了。")
+                }
+            }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, item: verdict.0 ? "获得 街角明信片" : nil, retry: { shot = false; self.verdict = nil }, onContinue: onContinue)
-            } else {
-                HStack(spacing: CheinSpace.cardGap) {
-                    PButton(shot ? "重新拍摄" : "拍照上传", kind: .secondary, haptic: .medium) { shot = true }
-                    GateButton(title: "提交", ready: shot, missing: "先拍一张") {
-                        verdict = (true, "照片已通过", "红砖配梧桐，开场仪式感有了。")
-                    }
-                }
             }
         }
     }
@@ -826,17 +821,16 @@ struct ScanKit: View {
             }
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             Txt("扫完即完成，没有限时、没有次数。", role: .secondary)
+            PButton(scanning ? "扫描中…" : "扫码", enabled: !scanning, haptic: .rigid) {
+                scanning = true
+                Task {
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    scanning = false
+                    done = true
+                }
+            }
             if done {
                 KitVerdict(ok: true, title: "已到达", bodyText: "扫到了这一站的二维码", points: "+20 解谜分", onContinue: onContinue)
-            } else {
-                PButton(scanning ? "扫描中…" : "扫码", enabled: !scanning, haptic: .rigid) {
-                    scanning = true
-                    Task {
-                        try? await Task.sleep(nanoseconds: 1_000_000_000)
-                        scanning = false
-                        done = true
-                    }
-                }
             }
         }
     }
@@ -968,6 +962,14 @@ struct CountdownKit: View {
             Txt("\(left)", en: "\(left)", style: .largeTitle, weight: .bold, role: .inverse, align: .center)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
+            HStack(spacing: CheinSpace.cardGap) {
+                PButton("找到一个 (\(found)/3)", en: "Found one (\(found)/3)", kind: .secondary) {
+                    guard verdict == nil else { return }
+                    found += 1
+                    if found >= 3 { verdict = (true, "三个都找到了", "剩余 \(left) 秒") }
+                }
+                PButton("开始", enabled: !running) { running = true }
+            }
             if let verdict {
                 KitVerdict(
                     ok: verdict.0,
@@ -976,14 +978,6 @@ struct CountdownKit: View {
                     bodyEn: verdict.0 ? "\(left) s left" : "Found \(found) / 3",
                     onContinue: onContinue
                 )
-            } else {
-                HStack(spacing: CheinSpace.cardGap) {
-                    PButton("找到一个 (\(found)/3)", en: "Found one (\(found)/3)", kind: .secondary) {
-                        found += 1
-                        if found >= 3 { verdict = (true, "三个都找到了", "剩余 \(left) 秒") }
-                    }
-                    PButton("开始", enabled: !running) { running = true }
-                }
             }
         }
         .task(id: running) {
@@ -1071,16 +1065,15 @@ struct D20Kit: View {
             }
             Txt(roll.map(String.init) ?? "20", en: roll.map(String.init) ?? "20", style: .largeTitle, weight: .bold, align: .center)
                 .frame(maxWidth: .infinity)
+            PButton("掷骰", haptic: .rigid) {
+                let value = Int.random(in: 1...20)
+                roll = value
+                let dc = levels[picked].1
+                let ok = value >= dc
+                verdict = (ok, ok ? "成了" : "没过", "掷出 \(value)，需要 ≥ \(dc)")
+            }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: roll.map { "Rolled \($0), needs at least \(levels[picked].1)" }, retry: { self.verdict = nil }, onContinue: onContinue)
-            } else {
-                PButton("掷骰", haptic: .rigid) {
-                    let value = Int.random(in: 1...20)
-                    roll = value
-                    let dc = levels[picked].1
-                    let ok = value >= dc
-                    verdict = (ok, ok ? "成了" : "没过", "掷出 \(value)，需要 ≥ \(dc)")
-                }
             }
         }
     }

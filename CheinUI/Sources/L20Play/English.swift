@@ -231,6 +231,13 @@ enum L20EN {
         "外滩夜行计划": "Bund Night Walk",
         "已暂停 · 城市定向": "Paused · City orienteering",
         "刚刚": "Just now",
+        "‹ 上一种": "‹ Previous",
+        "下一种 ›": "Next ›",
+        "第 3 站 · 已到达": "Stop 3 · Arrived",
+        "照片证明 · 参考分 86": "Photo proof · Reference score 86",
+        "重新回放": "Replay again",
+        "估计数量": "Estimated count",
+        "发送广播": "Send broadcast",
         " · 刚刚": " · Just now",
         "上移": "Move up",
         "下移": "Move down"

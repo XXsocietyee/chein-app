@@ -69,7 +69,7 @@ struct PlayArrivePage: View {
         VStack(spacing: CheinSpace.cardGap) {
             switch session.state {
             case "approaching":
-                PButton("我已到达 · 走近后点亮", enabled: false, reason: "走到站点 50 米内才会点亮") {}
+                PButton("我已到达 · 走近后点亮", enabled: false) {}
                 PButton("为什么还不能到达", kind: .secondary) { session.sheet = .whyArrive }
             case "in-range":
                 SealHold(title: "按住盖印 · 我已到达", done: "第 3 站 · 已到达") {
@@ -82,7 +82,6 @@ struct PlayArrivePage: View {
             case "weak-gps":
                 PButton("扫码到达") { session.open("play-scan") }
                 PButton("重新定位", kind: .secondary, haptic: .success) {
-                    session.report("已重新定位")
                     session.setState("in-range")
                 }
             case "guard":
@@ -198,11 +197,7 @@ struct AppealSheet: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "申诉这次到达", complete: !session.appealText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, missing: "先写清当时发生了什么", onConfirm: {
-            session.sheet = nil
-            session.setState("appeal-sent")
-            session.report("申诉已提交")
-        }) {
+        SheetScaffold(title: "申诉这次到达") {
             Txt("说明你当时就在现场。附一张能看出站点的照片会快很多。人工复核一般在 24 小时内完成，结果会通知你。")
             Txt("发生了什么", style: .footnote, weight: .semibold, role: .secondary)
             NoteField(prompt: "例如：我站在老码头 3 号门口，定位一直漂到江对岸", text: $session.appealText, minHeight: CheinSpace.fieldHeight * 2)
@@ -213,6 +208,11 @@ struct AppealSheet: View {
             }
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .accessibilityLabel(Text(L20Copy.s("已附现场照片").text(lang)))
+            PButton("提交申诉", haptic: .success) {
+                session.sheet = nil
+                session.setState("appeal-sent")
+                session.report("申诉已提交")
+            }
         }
     }
 }
@@ -292,7 +292,7 @@ struct PlayScanPage: View {
             .accessibilityLabel(Text(L20Copy.s("扫码框").text(lang)))
             if ok {
                 SealHold(title: "按住盖印", done: "扫码到达") {
-                    session.open("play-arrive", state: "passed", outcome: "已到达老码头")
+                    session.open("play-arrive", state: "passed")
                 }
                 .padding(.horizontal, CheinSpace.side)
             } else if bad {
@@ -351,7 +351,7 @@ struct SpinMark: View {
             .stroke(CheinColor.warning, style: StrokeStyle(lineWidth: CheinRadius.xs, lineCap: .round))
             .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
             .rotationEffect(.degrees(spinning && !reduce ? 360 : 0))
-            .animation(reduce ? nil : .linear(duration: 1).repeatForever(autoreverses: false), value: spinning)
+            .animation(reduce ? nil : CheinMotion.push.repeatForever(autoreverses: false), value: spinning)
             .onAppear { spinning = true }
             .accessibilityHidden(true)
     }
@@ -597,13 +597,14 @@ struct AppealPhotoSheet: View {
     @State private var note = ""
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "申诉这次判定", complete: true, missing: "", onConfirm: {
-            session.sheet = nil
-            session.report("已提交申诉 · 结果会通知你")
-        }) {
+        SheetScaffold(title: "申诉这次判定") {
             Txt("我们会请人工再看一次照片，24 小时内给结果。")
             Txt("补充说明（选填）", style: .footnote, weight: .semibold, role: .secondary)
             NoteField(prompt: "例如：年份在门牌最下面一行", text: $note)
+            PButton("提交") {
+                session.sheet = nil
+                session.report("已提交申诉 · 结果会通知你")
+            }
         }
     }
 }

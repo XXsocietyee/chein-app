@@ -301,6 +301,7 @@ struct ReplayStage: View {
                     onReplay()
                     play()
                 }
+                .accessibilityLabel(Text(L20Copy.s("重新回放").text(lang)))
             }
             .padding(CheinSpace.side)
         }

@@ -902,6 +902,30 @@ struct DialogCard: View {
     }
 }
 
+struct LeadBroadcastSheet: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L20Session
+    private let presets = ["集合了，快到老码头", "下一章开了", "注意安全，靠右走", "十分钟后结束"]
+
+    @ViewBuilder var body: some View {
+        SheetScaffold(title: "广播给全队") {
+            Flow {
+                ForEach(presets, id: \.self) { line in
+                    CheinChip(L20Copy.s(line).text(lang), isOn: session.broadcastText == line) {
+                        session.broadcastText = line
+                    }
+                }
+            }
+            Txt("内容", style: .footnote, weight: .semibold, role: .secondary)
+            NoteField(prompt: "例如：19:50 在老码头 3 号门集合", text: $session.broadcastText, minHeight: CheinSpace.fieldHeight * 2)
+            PButton("发送广播", haptic: .success) {
+                session.sheet = nil
+                session.report("已广播 · 4 人收到")
+            }
+        }
+    }
+}
+
 struct L20SheetHost: View {
     @EnvironmentObject private var session: L20Session
     let sheet: L20Sheet
@@ -913,7 +937,7 @@ struct L20SheetHost: View {
             case .appeal: AppealSheet()
             case .whyArrive: WhyArriveSheet()
             case .appealPhoto: AppealPhotoSheet()
-            case .broadcast: BroadcastSheet()
+            case .broadcast: LeadBroadcastSheet()
             case .releaseStops: ReleaseSheet()
             case .kitIndex: KitIndexSheet()
             case .merchantGame: MerchantGameSheet()
@@ -991,7 +1015,6 @@ struct NoteField: View {
         TextField(L20Copy.s(prompt).text(lang), text: $text, axis: .vertical)
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
-            .lineLimit(3...6)
             .padding(CheinSpace.side)
             .frame(minHeight: minHeight, alignment: .topLeading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
