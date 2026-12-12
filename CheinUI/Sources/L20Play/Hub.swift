@@ -409,6 +409,8 @@ struct ReplayStage: View {
 struct PlayRecapPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
+    @State private var cardOn = false
+    @State private var replays = 0
 
     private var recap: RecapFix { Recaps.forState(session.state) }
 
@@ -421,7 +423,10 @@ struct PlayRecapPage: View {
                     km: recap.km,
                     stamps: "5",
                     hideEnds: session.hideEnds,
-                    onReplay: { session.report("路线已重放") }
+                    onReplay: {
+                        replays += 1
+                        session.report("路线已重放")
+                    }
                 )
                 HStack {
                     stat(recap.km, "公里")
@@ -522,6 +527,12 @@ struct PlayRecapPage: View {
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(L20Copy.s("分享卡片").text(lang)))
+        .scaleEffect(cardOn ? 1 : 0.97)
+        .onAppear { withAnimation(CheinMotion.pop) { cardOn = true } }
+        .onChange(of: replays) { _, _ in
+            cardOn = false
+            withAnimation(CheinMotion.pop) { cardOn = true }
+        }
     }
 
     private func stat(_ value: String, _ label: String) -> some View {

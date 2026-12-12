@@ -72,7 +72,7 @@ struct PlayArrivePage: View {
                 PButton("我已到达 · 走近后点亮", enabled: false) {}
                 PButton("为什么还不能到达", kind: .secondary) { session.sheet = .whyArrive }
             case "in-range":
-                SealHold(title: "按住盖印 · 我已到达", done: "第 3 站 · 已到达") {
+                SealHold(title: "按住盖印 · 我已到达", glyph: "码", seal: "老码头", detail: "第 3 站 · 已到达") {
                     session.setState(Double.random(in: 0...1) < 0.35 ? "pending" : "passed")
                 }
                 PButton("扫现场的码", kind: .secondary) { session.open("play-scan") }
@@ -197,7 +197,11 @@ struct AppealSheet: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "申诉这次到达") {
+        SheetScaffold(title: "申诉这次到达", complete: !session.appealText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, missing: "先写清当时发生了什么", onConfirm: {
+            session.sheet = nil
+            session.setState("appeal-sent")
+            session.report("申诉已提交")
+        }) {
             Txt("说明你当时就在现场。附一张能看出站点的照片会快很多。人工复核一般在 24 小时内完成，结果会通知你。")
             Txt("发生了什么", style: .footnote, weight: .semibold, role: .secondary)
             NoteField(prompt: "例如：我站在老码头 3 号门口，定位一直漂到江对岸", text: $session.appealText, minHeight: CheinSpace.fieldHeight * 2)
@@ -208,11 +212,6 @@ struct AppealSheet: View {
             }
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .accessibilityLabel(Text(L20Copy.s("已附现场照片").text(lang)))
-            PButton("提交申诉", haptic: .success) {
-                session.sheet = nil
-                session.setState("appeal-sent")
-                session.report("申诉已提交")
-            }
         }
     }
 }
@@ -291,7 +290,7 @@ struct PlayScanPage: View {
             }
             .accessibilityLabel(Text(L20Copy.s("扫码框").text(lang)))
             if ok {
-                SealHold(title: "按住盖印", done: "扫码到达") {
+                SealHold(title: "按住盖印", glyph: "码", seal: "老码头", detail: "扫码到达") {
                     session.open("play-arrive", state: "passed")
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -517,8 +516,8 @@ struct PlayProofPage: View {
                 PButton("改用扫码", kind: .secondary) { session.open("play-scan") }
             }
         case "pass":
-            SealHold(title: "按住盖印", done: "照片证明 · 参考分 86") {
-                session.open("play-session", state: "story", outcome: "已打开故事")
+            SealHold(title: "按住盖印", glyph: "证", seal: "门牌上的年份", detail: "照片证明 · 参考分 86") {
+                session.open("play-session", state: "story")
             }
         case "fail":
             VStack(spacing: CheinSpace.cardGap) {
@@ -597,14 +596,13 @@ struct AppealPhotoSheet: View {
     @State private var note = ""
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "申诉这次判定") {
+        SheetScaffold(title: "申诉这次判定", complete: true, missing: "", onConfirm: {
+            session.sheet = nil
+            session.report("已提交申诉 · 结果会通知你")
+        }) {
             Txt("我们会请人工再看一次照片，24 小时内给结果。")
             Txt("补充说明（选填）", style: .footnote, weight: .semibold, role: .secondary)
             NoteField(prompt: "例如：年份在门牌最下面一行", text: $note)
-            PButton("提交") {
-                session.sheet = nil
-                session.report("已提交申诉 · 结果会通知你")
-            }
         }
     }
 }

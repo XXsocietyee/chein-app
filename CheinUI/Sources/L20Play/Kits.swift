@@ -669,7 +669,9 @@ struct NoteKit: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(CheinSpace.side)
                 .background(posted && index == 0 ? CheinColor.secondaryFill : CheinColor.ground, in: CheinRadius.continuous(CheinRadius.m))
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
+            .animation(CheinMotion.push, value: notes.count)
             Flow {
                 ForEach(chips, id: \.self) { item in
                     CheinChip(L20Copy.s(item).text(lang), isOn: chip == item) { chip = item }
@@ -682,9 +684,11 @@ struct NoteKit: View {
                 GateButton(title: "留下", ready: !(draft.trimmingCharacters(in: .whitespaces).isEmpty && chip == nil), missing: "先写一句") {
                     let line = draft.trimmingCharacters(in: .whitespaces).isEmpty ? (chip ?? "") : draft
                     guard !line.isEmpty else { session.report("先写一句"); return }
-                    notes.insert(line, at: 0)
-                    draft = ""
-                    posted = true
+                    withAnimation(CheinMotion.push) {
+                        notes.insert(line, at: 0)
+                        draft = ""
+                        posted = true
+                    }
                 }
             }
         }

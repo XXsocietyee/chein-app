@@ -49,6 +49,7 @@ enum L20EN {
         "体验说明至少 2 个字": "The note needs at least 2 characters",
         "先选一个评分": "Pick a rating first",
         "按住盖印才会落下": "Hold to stamp — a tap is not enough",
+        "按住按钮盖印": "Hold the button to stamp",
         "已重新定位": "Location updated",
         "已确认到店": "Arrival at the shop is confirmed",
         "已核销 林野": "Lin Ye is redeemed",
