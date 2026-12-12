@@ -116,16 +116,19 @@ struct L19ThemeEditor: View {
         ).text(lang)
     }
 
-    /// Prototype preview: `text.slice(0, 70)` of the Chinese chapter, then `…`. English is that same fragment after the prototype rewrite, not a fresh translation of the chapter.
+    /// Prototype preview: the Chinese chapter sliced at 70 characters, then `…`. English is that same fragment after the prototype rewrite.
     private var sampleText: String {
+        if let sample = L19EditorSample.copy[theme.id] {
+            var text = sample.text(lang)
+            if text.hasSuffix("\n") { text.removeLast() }
+            return text
+        }
         let blocks = theme.chapters.first?.blocks ?? []
         let raw = blocks.compactMap { block -> String? in
             if case .text(let copy) = block { return copy.zh }
             return nil
         }.first ?? ""
-        let slice = String(raw.prefix(70)) + "…"
-        guard lang == .en else { return slice }
-        return L19EditorSample.english[theme.id] ?? slice
+        return String(raw.prefix(70)) + "…"
     }
 
     private var familyControl: some View {
@@ -405,11 +408,60 @@ enum L19Proto {
 
 /// English the theme-editor preview shows for each theme: the prototype rewrite of the Chinese 70-character slice.
 enum L19EditorSample {
-    static let english: [String: String] = [
-        "9914601": "两点差三分，你在 Yongjia Road 和 Shaanxi South Road 的路口，被一面墙拦住了。\n红砖院墙上并排贴着三张手绘寻猫启事，浆糊还没干透，边角被风掀起来又落下去。身后陕西…",
-        "9913301": "Tianjin 解放北路的晨光斜照在厚重的花岗岩柱廊上。从80号一路向东南望去，一栋栋百年老银行像沉默的石匣一字排开。\n\n我站在解放北路80号街对面的开…",
-        "9913601": "「嗒」的一声，螺丝刀撬开第三道锈扣，那只退役绿漆信筒的内胆终于松动了。\n我伸手进去，指尖先碰见一层微凉泛黄的棉纸——七张没贴 Stamps 、没盖邮戳的…",
-        "9914001": "爷爷走后的第一个秋天，我陪母亲回老屋收拾旧物。抽屉最底下压着一幅没有署名的长卷：街巷、古井、一座山，右下角却空着一整块。\n母亲利落地把画卷起…",
-        "9914301": "Evening 六点半， Phone 在 Pocket 里震了一下。\n是「罗准旧物维修室」的 Customers 群：“您送修的怀表已修好，请今晚到武夷路155号外侧取件。”\n外公的怀表，我送…",
+    static let copy: [String: CheinCopy] = [
+        "9914601": CheinCopy(
+            zh: """
+两点差三分，你在永嘉路和陕西南路的路口，被一面墙拦住了。
+红砖院墙上并排贴着三张手绘寻猫启事，浆糊还没干透，边角被风掀起来又落下去。身后陕西…
+""",
+            en: """
+两点差三分，你在 Yongjia Road 和 Shaanxi South Road 的路口，被一面墙拦住了。
+红砖院墙上并排贴着三张手绘寻猫启事，浆糊还没干透，边角被风掀起来又落下去。身后陕西…
+"""
+        ),
+        "9913301": CheinCopy(
+            zh: """
+天津解放北路的晨光斜照在厚重的花岗岩柱廊上。从80号一路向东南望去，一栋栋百年老银行像沉默的石匣一字排开。
+
+我站在解放北路80号街对面的开…
+""",
+            en: """
+Tianjin 解放北路的晨光斜照在厚重的花岗岩柱廊上。从80号一路向东南望去，一栋栋百年老银行像沉默的石匣一字排开。
+
+我站在解放北路80号街对面的开…
+"""
+        ),
+        "9913601": CheinCopy(
+            zh: """
+「嗒」的一声，螺丝刀撬开第三道锈扣，那只退役绿漆信筒的内胆终于松动了。
+我伸手进去，指尖先碰见一层微凉泛黄的棉纸——七张没贴邮票、没盖邮戳的…
+""",
+            en: """
+「嗒」的一声，螺丝刀撬开第三道锈扣，那只退役绿漆信筒的内胆终于松动了。
+我伸手进去，指尖先碰见一层微凉泛黄的棉纸——七张没贴 Stamps 、没盖邮戳的…
+"""
+        ),
+        "9914001": CheinCopy(
+            zh: """
+爷爷走后的第一个秋天，我陪母亲回老屋收拾旧物。抽屉最底下压着一幅没有署名的长卷：街巷、古井、一座山，右下角却空着一整块。
+母亲利落地把画卷起…
+""",
+            en: """
+爷爷走后的第一个秋天，我陪母亲回老屋收拾旧物。抽屉最底下压着一幅没有署名的长卷：街巷、古井、一座山，右下角却空着一整块。
+母亲利落地把画卷起…
+"""
+        ),
+        "9914301": CheinCopy(
+            zh: """
+傍晚六点半，手机在口袋里震了一下。
+是「罗准旧物维修室」的客户群：“您送修的怀表已修好，请今晚到武夷路155号外侧取件。”
+外公的怀表，我送…
+""",
+            en: """
+Evening 六点半， Phone 在 Pocket 里震了一下。
+是「罗准旧物维修室」的 Customers 群：“您送修的怀表已修好，请今晚到武夷路155号外侧取件。”
+外公的怀表，我送…
+"""
+        ),
     ]
 }
