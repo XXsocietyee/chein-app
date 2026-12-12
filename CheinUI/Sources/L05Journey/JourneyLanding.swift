@@ -32,6 +32,7 @@ enum L05Modes {
 
 struct PlayModePicker: View {
     @Binding var mode: Int
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: CheinSpace.cardGap), GridItem(.flexible(), spacing: CheinSpace.cardGap)], spacing: CheinSpace.cardGap) {
@@ -60,36 +61,42 @@ struct PlayModePicker: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .overlay {
                 CheinRadius.continuous(CheinRadius.m)
-                    .stroke(selected ? CheinColor.primaryFill : Color.clear, lineWidth: 1)
+                    .stroke(selected ? CheinColor.primaryFill : Color.clear, lineWidth: 1.5)
             }
+            .opacity(item.enabled ? 1 : 0.45)
         }
-        .disabled(!item.enabled)
-        .accessibilityHint(Text(item.detail.zh))
+        .allowsHitTesting(item.enabled)
+        .accessibilityHint(Text(item.detail.text(lang)))
     }
 }
 
 struct InviteCard: View {
     let state: String
     @Environment(\.l05) private var l05
+    @Environment(\.cheinLang) private var lang
 
     private var gift: Bool { state == "gift" }
     private var claimed: Bool { state == "claimed" }
 
     var body: some View {
+        if claimed {
+            L05HitButton(action: openLobby) { face }
+                .accessibilityLabel(Text(CheinCopy(zh: "去开局大厅", en: "Go to the game lobby").text(lang)))
+        } else {
+            face
+        }
+    }
+
+    private var face: some View {
         VStack(spacing: CheinSpace.cardGap) {
             hero
             if !gift {
-                L05Text(copy: CheinCopy(zh: "阿柚", en: "Ayou"), style: .body, weight: .semibold, align: .center)
+                L05Text(copy: CheinCopy(zh: "阿柚", en: "A-You"), style: .body, weight: .semibold, align: .center)
             }
-            L05Pill(copy: CheinCopy(zh: "外滩夜行 · 圣诞颂歌", en: "Bund Night Walk · Christmas Carol"))
+            L05Pill(copy: L05ReportData.theme)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
-        .onTapGesture {
-            if claimed { openLobby() }
-        }
-        .accessibilityAddTraits(claimed ? .isButton : [])
-        .accessibilityAction { if claimed { openLobby() } }
     }
 
     private var hero: some View {
@@ -178,13 +185,13 @@ struct JourneyLandingPage: View {
         case "loading":
             L05Skeleton(rows: 3)
         case "missing-param":
-            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { l05.back() }
+            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case "error":
-            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接暂未读取", en: "Link not read yet"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { state = "normal" }
+            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接暂未读取", en: "Link not read yet"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), boxed: true, busy: true) { state = "normal" }
         case "gift-claimed":
-            L05Status(symbol: "gift", title: CheinCopy(zh: "礼物已被领取", en: "Gift has been claimed"), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first")) { l05.open(CheinLink.to("home")) }
+            L05Status(symbol: "gift", title: CheinCopy(zh: "礼物已被领取", en: "Gift has been claimed"), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { l05.swap(CheinLink.to("home")) }
         default:
-            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "邀请已过期", en: "Invite expired"))
+            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "邀请已过期", en: "Invite expired"), boxed: true)
         }
     }
 
@@ -192,7 +199,7 @@ struct JourneyLandingPage: View {
         VStack(alignment: .leading, spacing: 0) {
             L05CenteredTitle(copy: headline)
             InviteCard(state: state)
-            L05Section(title: CheinCopy(zh: "怎么玩", en: "How to play"))
+            L05BlockTitle(title: CheinCopy(zh: "怎么玩", en: "How to play"), top: CheinSpace.cardGap)
             PlayModePicker(mode: $mode)
             VStack(spacing: 0) {
                 ForEach(Array(activeRules.enumerated()), id: \.offset) { _, rule in
@@ -214,7 +221,7 @@ struct JourneyLandingPage: View {
             }
             .padding(.top, CheinRadius.xs)
             L05Group {
-                L05Cell(title: CheinCopy(zh: "时间", en: "Time"), value: CheinCopy(zh: "12月12日 19:30", en: "Dec 12, 19:30"), strong: true)
+                L05Cell(title: CheinCopy(zh: "时间", en: "Time"), value: L05ReportData.meetTime, strong: true)
                 L05Cell(title: CheinCopy(zh: "集合", en: "Meet"), value: CheinCopy(zh: "外滩源 · 圆明园路口", en: "Rockbund · Yuanmingyuan Road corner"), strong: true, chevron: true) { maps = true }
                 L05Cell(
                     title: CheinCopy(zh: "席位", en: "Seats"),
@@ -251,13 +258,14 @@ struct JourneyLandingPage: View {
                     l05.open(CheinLink.to("journey-seats"))
                 }
             } else {
-                CheinButton((gift ? CheinCopy(zh: "领取礼物", en: "Claim gift") : CheinCopy(zh: "领取同行席位", en: "Claim companion seat")).text(lang)) {
+                L05BusyButton(title: gift ? CheinCopy(zh: "领取礼物", en: "Claim gift") : CheinCopy(zh: "领取同行席位", en: "Claim companion seat")) {
                     claim()
                 }
             }
             L05LinkButton(title: CheinCopy(zh: "先逛逛", en: "Browse first")) {
-                l05.open(CheinLink.to("home"))
+                l05.swap(CheinLink.to("home"))
             }
+            .frame(maxWidth: .infinity)
         }
     }
 

@@ -30,6 +30,7 @@ struct SettlementScreen: View {
 
     @State private var mode: String
     @State private var sheet: ActiveSheet?
+    @State private var topicIndex = 0
     @State private var askWithdraw = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
@@ -164,13 +165,13 @@ struct SettlementScreen: View {
                 OfficeCard {
                     OfficeLine(
                         title: CheinCopy(zh: "核销 #20831", en: "Redeem #20831").text(lang),
-                        subtitle: CheinCopy(zh: "记录编号 CL-0831-07 · 凭证 CY083101", en: "Record number CL-0831-07 · Voucher CY083101").text(lang),
+                        subtitle: CheinCopy(zh: "记录编号 CL-0831-07 · 凭证 CY083101", en: "Record no. CL-0831-07 · Voucher CY083101").text(lang),
                         value: "¥45.00",
                         showsChevron: true
                     ) { sheet = .ledger }
                     OfficeLine(
                         title: CheinCopy(zh: "核销 #20817", en: "Redeem #20817").text(lang),
-                        subtitle: CheinCopy(zh: "记录编号 CL-0830-02 · 凭证 CY083044", en: "Record number CL-0830-02 · Voucher CY083044").text(lang),
+                        subtitle: CheinCopy(zh: "记录编号 CL-0830-02 · 凭证 CY083044", en: "Record no. CL-0830-02 · Voucher CY083044").text(lang),
                         value: "¥45.00",
                         showsChevron: true
                     ) { sheet = .ledger }
@@ -255,6 +256,7 @@ struct SettlementScreen: View {
                     CheinButton(CheinCopy(zh: "联系平台客服提现", en: "Contact platform support to withdraw").text(lang), kind: .secondary) {
                         office.report(reason, .warning)
                     }
+                    .opacity(0.45)
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -293,8 +295,11 @@ struct SettlementScreen: View {
 
             OfficeSection(CheinCopy(zh: "各主题结算", en: "Settlement by theme"))
             VStack(spacing: CheinSpace.cardGap) {
-                ForEach(Array(topics.enumerated()), id: \.offset) { _, topic in
-                    Button { sheet = .topic } label: {
+                ForEach(Array(topics.enumerated()), id: \.offset) { index, topic in
+                    Button {
+                        topicIndex = index
+                        sheet = .topic
+                    } label: {
                         VStack(alignment: .leading, spacing: CheinSpace.side) {
                             HStack(alignment: .firstTextBaseline) {
                                 OfficeText(copy: topic.name, style: .title3, weight: .bold)
@@ -350,9 +355,9 @@ struct SettlementScreen: View {
     private var withdrawLabel: String {
         switch withdraw {
         case "zero":
-            return CheinCopy(zh: "联系平台客服提现，当前可提现为 0", en: "Contact platform support to withdraw. Withdrawable is 0").text(lang)
+            return CheinCopy(zh: "联系平台客服提现，当前可提现为 0", en: "Contact platform support to withdraw, Withdrawable is currently 0").text(lang)
         case "unknown":
-            return CheinCopy(zh: "联系平台客服提现，可提现余额待确认", en: "Contact platform support to withdraw. Withdrawable balance is unconfirmed").text(lang)
+            return CheinCopy(zh: "联系平台客服提现，可提现余额待确认", en: "Contact platform support to withdraw, Withdrawable balance pending confirmation").text(lang)
         default:
             return CheinCopy(zh: "联系平台客服提现", en: "Contact platform support to withdraw").text(lang)
         }
@@ -362,14 +367,14 @@ struct SettlementScreen: View {
     private func sheetBody(_ item: ActiveSheet) -> some View {
         switch item {
         case .topic:
-            OfficeSheet(title: CheinCopy(zh: "\(topics[0].name.zh) · 主题结算", en: "\(topics[0].name.en) · Theme settlement"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "\(topics[topicIndex].name.zh) · 主题结算", en: "\(topics[topicIndex].name.en) · Theme settlement"), onClose: { sheet = nil }) {
                 VStack(spacing: 0) {
                     ForEach(Array(topicSheetLines.enumerated()), id: \.offset) { _, line in
                         OfficeKV(key: line.0.text(lang), value: line.1.text(lang))
                     }
                 }
                 CheinButton(CheinCopy(zh: "复制对账单", en: "Copy statement").text(lang), kind: .secondary) {
-                    OfficePasteboard.copy(topicSheetLines.map { $0.0.zh + " " + $0.1.zh }.joined(separator: "\n"))
+                    OfficePasteboard.copy(topicSheetLines.map { $0.0.text(lang) + " " + $0.1.text(lang) }.joined(separator: "\n"))
                     office.report(CheinCopy(zh: "对账单已复制", en: "Statement copied"), .success)
                 }
             }
@@ -407,23 +412,35 @@ struct SettlementScreen: View {
     }
 
     private var topicSheetLines: [(CheinCopy, CheinCopy)] {
-        let topic = topics[0]
-        var rows: [(CheinCopy, CheinCopy)] = topic.lines.map(splitLine) + [splitLine(topic.paid)]
+        let topic = topics[topicIndex]
+        let dash = CheinCopy(zh: "—", en: "—")
+        func pair(_ line: CheinCopy) -> (CheinCopy, CheinCopy) {
+            switch line.zh {
+            case "原始应结 ¥6,500.00":
+                return (CheinCopy(zh: "原始应结", en: "Original amount due"), CheinCopy(zh: "¥6,500.00", en: "¥6,500.00"))
+            case "原始应结 ¥6,240.00":
+                return (CheinCopy(zh: "原始应结", en: "Original amount due"), CheinCopy(zh: "¥6,240.00", en: "¥6,240.00"))
+            case "已执行调整 -¥260.00":
+                return (CheinCopy(zh: "已执行调整", en: "Adjustment applied"), CheinCopy(zh: "-¥260.00", en: "-¥260.00"))
+            case "已执行调整 ¥0.00":
+                return (CheinCopy(zh: "已执行调整", en: "Adjustment applied"), CheinCopy(zh: "¥0.00", en: "¥0.00"))
+            case "核算净额 ¥6,240.00":
+                return (CheinCopy(zh: "核算净额", en: "Net amount"), CheinCopy(zh: "¥6,240.00", en: "¥6,240.00"))
+            case "已到账 8月28日":
+                return (CheinCopy(zh: "已到账", en: "Received"), CheinCopy(zh: "8月28日", en: "Aug 28"))
+            case "结算中":
+                return (CheinCopy(zh: "结算中", en: "Settling"), dash)
+            case "实付 ¥7,800.00":
+                return (CheinCopy(zh: "实付", en: "Paid"), CheinCopy(zh: "¥7,800.00", en: "¥7,800.00"))
+            default:
+                return (line, dash)
+            }
+        }
+        var rows = topic.lines.map(pair)
+        rows.append(pair(topic.paid))
         rows.append((CheinCopy(zh: "平台服务费", en: "Platform service fee"), CheinCopy(zh: "6%", en: "6%")))
         rows.append((CheinCopy(zh: "入账单号", en: "Credit no."), CheinCopy(zh: "ST-20260828-0142", en: "ST-20260828-0142")))
         return rows
-    }
-
-    private func splitLine(_ line: CheinCopy) -> (CheinCopy, CheinCopy) {
-        func split(_ text: String) -> (String, String) {
-            guard let space = text.firstIndex(of: " ") else { return (text, "—") }
-            let head = String(text[..<space])
-            let tail = String(text[text.index(after: space)...])
-            return (head, tail.isEmpty ? "—" : tail)
-        }
-        let zh = split(line.zh)
-        let en = split(line.en)
-        return (CheinCopy(zh: zh.0, en: en.0), CheinCopy(zh: zh.1, en: en.1))
     }
 }
 

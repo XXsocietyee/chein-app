@@ -10,14 +10,19 @@ struct L19SheetHost: View {
         ZStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    HStack(alignment: .center, spacing: CheinSpace.side) {
-                        L19Text(text: title, style: .title3, weight: .bold)
-                        Spacer(minLength: CheinSpace.side)
-                        CheinGlassClose {
-                            model.sheet = nil
-                            model.report(CheinCopy(zh: "先收起", en: "Put that away"))
+                    ZStack {
+                        L19Text(text: title, style: .title3, weight: .bold, align: .center)
+                            .padding(.horizontal, CheinHit.minimum)
+                            .allowsHitTesting(false)
+                        HStack(spacing: CheinSpace.side) {
+                            CheinGlassClose {
+                                model.sheet = nil
+                                model.report(CheinCopy(zh: "先收起", en: "Put that away"))
+                            }
+                            Spacer(minLength: CheinSpace.side)
                         }
                     }
+                    .frame(minHeight: CheinHit.minimum)
                     content
                 }
                 .padding(CheinSpace.side)
@@ -79,13 +84,35 @@ struct L19SheetHost: View {
     }
 
     private var share: some View {
-        VStack(spacing: CheinSpace.side) {
-            CheinButton(L19Copy.wechat.text(lang), kind: .secondary) { model.shareWeChat() }
-            CheinButton(L19Copy.moments.text(lang), kind: .secondary) { model.shareMoments() }
-            CheinButton(L19Copy.copyLink.text(lang), kind: .secondary) { model.copyShareLink() }
-            CheinButton(L19Copy.makePoster.text(lang), kind: .secondary) { model.makePoster() }
-            CheinButton(L19Copy.savePicture.text(lang)) { model.saveImage() }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                shareTarget(L19Copy.wechat.text(lang), system: "message") { model.shareWeChat() }
+                shareTarget(L19Copy.moments.text(lang), system: "sparkles") { model.shareMoments() }
+                shareTarget(L19Copy.copyLink.text(lang), system: "square.and.arrow.up") { model.copyShareLink() }
+                shareTarget(L19Copy.makePoster.text(lang), system: "camera") { model.makePoster() }
+                shareTarget(L19Copy.savePicture.text(lang), system: "arrow.down") { model.saveImage() }
+            }
         }
+    }
+
+    private func shareTarget(_ title: String, system: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: CheinSpace.side) {
+                Image(systemName: system)
+                    .font(.chein(.title3, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                Text(title)
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: CheinSpace.rowHeight + CheinSpace.side)
+            }
+            .frame(minHeight: CheinHit.minimum)
+        }
+        .buttonStyle(.plain)
     }
 
     private var playShare: some View {
@@ -275,13 +302,16 @@ struct L19SheetHost: View {
             HStack(spacing: CheinSpace.side) {
                 CheinButton(L19Copy.playVoice.text(lang), kind: .secondary) { model.playVoice() }
                 Button { model.sendChat() } label: {
-                    Text(ready ? L19Copy.send.text(lang) : L19Copy.needALine.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(ready ? CheinColor.primaryText : CheinColor.textSecondary)
+                    Text(L19Copy.send.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(ready ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                        .background(CheinColor.primaryFill, in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .opacity(ready ? 1 : 0.35)
             }
             CheinButton(L19Copy.go.text(lang), haptic: .success) {
                 model.sheet = nil
@@ -428,10 +458,8 @@ struct L19SheetHost: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L19Card(fill: CheinColor.primaryFill) {
-                L19Text(text: L19Copy.merry.text(lang), style: .title2, weight: .bold, color: CheinColor.destructive, align: .center)
-            }
-            .frame(minHeight: CheinSpace.rowHeight * 3)
+            L19Knit(title: L19Copy.merry.text(lang))
+                .frame(height: CheinSpace.rowHeight * 4)
             HStack(spacing: CheinSpace.side) {
                 CheinButton(L19Copy.saveAlbum.text(lang), kind: .secondary) { model.saveImage() }
                 CheinButton(L19Copy.sendFriend.text(lang), haptic: .success) {

@@ -91,11 +91,14 @@ struct MonthlyPage: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             Text("\(counts[0])")
-                .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                .font(.system(size: 88, weight: .black).italic())
                 .foregroundStyle(CheinColor.textPrimary)
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
             Text(L04Copy.routesDone.text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
+                .l04Wrap()
             HStack(alignment: .top, spacing: CheinSpace.sectionTop) {
                 sideStat(counts[1], L04Copy.firstPlace)
                 sideStat(counts[2], L04Copy.fortune)
@@ -107,7 +110,7 @@ struct MonthlyPage: View {
     private func sideStat(_ value: Int, _ label: CheinCopy) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             Text("\(value)")
-                .font(L04Font(.title1, weight: .heavy, italic: true))
+                .font(.system(size: 26, weight: .heavy).italic())
                 .foregroundStyle(CheinColor.textPrimary)
             Text(label.text(lang))
                 .font(.chein(.caption))
@@ -141,7 +144,7 @@ struct MonthlyPage: View {
             HStack(alignment: .bottom, spacing: CheinSpace.side) {
                 ForEach(weeks.indices, id: \.self) { index in
                     let count = weeks[index]
-                    let on = selectedWeek == index || (selectedWeek == nil && count == peak && peak > 0 && index == weeks.firstIndex(of: peak))
+                    let on = selectedWeek == index || (peak > 0 && count == peak)
                     L04Hit(haptic: .selection) {
                         selectedWeek = index
                         session.say(L04Copy.weekToast(index + 1, count))
@@ -194,17 +197,13 @@ struct MonthlyPage: View {
         VStack(spacing: CheinSpace.side) {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                CheinRow(item.0, subtitle: "\(item.1) · \(kinds[kind].text(lang))") {
-                    session.open("roam-record")
-                }
+                recordRow(item.0, "\(item.1) · \(kinds[kind].text(lang))")
             }
             if extra {
-                CheinRow(L04Copy.wukang.text(lang), subtitle: "2026-\(month)-01 · \(kinds[kind].text(lang))") {
-                    session.open("roam-record")
-                }
+                recordRow(L04Copy.wukang.text(lang), "2026-\(month)-01 · \(kinds[kind].text(lang))")
             }
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
             if extra == false {
                 L04Hit(haptic: .selection) { loadMore() } label: {
@@ -214,6 +213,24 @@ struct MonthlyPage: View {
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
             }
+        }
+    }
+
+    private func recordRow(_ title: String, _ subtitle: String) -> some View {
+        L04Hit(haptic: .selection) { session.open("roam-record") } label: {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                Text(title)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l04Wrap()
+                Text(subtitle)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .l04Wrap()
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .contentShape(Rectangle())
         }
     }
 
@@ -238,9 +255,7 @@ struct GoalsPage: View {
     @State private var period = 1
     @State private var startDate = "2026-12-11"
     @State private var endDate = "2026-12-31"
-    @State private var pickingStart = false
-    @State private var showEnd = false
-    @State private var draft = Date()
+    @State private var dateField: L04DateField?
     @State private var askCancel = false
     @State private var creating = false
 
@@ -302,7 +317,14 @@ struct GoalsPage: View {
             if mode != "creating" { fab }
         }
         .overlay { if askCancel { cancelDialog } }
-        .sheet(isPresented: $pickingStart) { dateSheet }
+        .sheet(item: $dateField) { field in
+            L04DateSheet(
+                title: field == .start ? L04Copy.start : L04Copy.endExclusive,
+                initial: field == .start ? startDate : endDate
+            ) { value in
+                if field == .start { startDate = value } else { endDate = value }
+            }
+        }
     }
 
     private func detail(_ goal: L04Goal) -> some View {
@@ -313,16 +335,17 @@ struct GoalsPage: View {
                 .l04Wrap()
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                 Text("\(goal.progress)")
-                    .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                    .font(.system(size: 56, weight: .black).italic())
                 Text("/ \(goal.target)")
                     .font(.chein(.title3))
                     .foregroundStyle(CheinColor.textSecondary)
             }
             .foregroundStyle(CheinColor.textPrimary)
             L04Bar(fraction: CGFloat(goal.progress) / CGFloat(goal.target))
-            Text("\(goal.start) – \(goal.end)")
+            Text(span(goal.start, goal.end).text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
+                .l04Wrap()
             HStack(spacing: CheinSpace.side) {
                 L04Hit(haptic: .selection) { mode = "normal" } label: {
                     Text(L04Copy.collapse.text(lang))
@@ -333,7 +356,7 @@ struct GoalsPage: View {
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
                 L04Hit(haptic: .warning) { askCancel = true } label: {
-                    Text(L04Copy.cancelGoal.text(lang))
+                    Text(L04Copy.c("取消此目标", "Cancel this goal").text(lang))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.destructive)
                         .padding(.horizontal, CheinSpace.side)
@@ -349,26 +372,32 @@ struct GoalsPage: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(spacing: CheinSpace.side) {
-                L04Chip(title: L04Copy.distinctRoutes.text(lang), isOn: routesMetric) { routesMetric = true }
-                L04Chip(title: L04Copy.daysExplored.text(lang), isOn: routesMetric == false) { routesMetric = false }
+            HStack(spacing: 0) {
+                metricTab(L04Copy.distinctRoutes, on: routesMetric) { routesMetric = true }
+                metricTab(L04Copy.daysExplored, on: routesMetric == false) { routesMetric = false }
             }
+            .padding(CheinRadius.xs / 2)
+            .background(CheinColor.secondaryFill, in: Capsule())
             HStack(spacing: CheinSpace.sectionTop) {
                 step(L04Copy.decrease, -1)
                 Text("\(target)")
-                    .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                    .font(.system(size: 64, weight: .black).italic())
                     .foregroundStyle(CheinColor.textPrimary)
-                    .frame(minWidth: CheinSpace.rowHeight)
+                    .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 step(L04Copy.increase, 1)
             }
             .frame(maxWidth: .infinity)
             Text((routesMetric ? L04Copy.differentRoutes : L04Copy.exploreDays).text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
+                .l04Wrap(.center)
                 .frame(maxWidth: .infinity)
             Text(L04Copy.timeRange.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l04Wrap()
             HStack(spacing: CheinSpace.side) {
                 ForEach(L04Data.goalPeriods.indices, id: \.self) { index in
                     let item = L04Data.goalPeriods[index]
@@ -380,22 +409,30 @@ struct GoalsPage: View {
                 }
             }
             VStack(spacing: 0) {
-                CheinRow(L04Copy.start.text(lang), value: startDate) {
-                    draft = Self.parse(startDate)
-                    pickingStart = true
-                }
-                CheinRow(L04Copy.endExclusive.text(lang), value: endDate) {
-                    draft = Self.parse(endDate)
-                    pickingStart = false
-                    showEnd = true
-                }
+                CheinRow(L04Copy.start.text(lang), value: startDate) { dateField = .start }
+                CheinRow(L04Copy.endExclusive.text(lang), value: endDate) { dateField = .end }
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             createControl
             CheinButton(L04Copy.decideLater.text(lang), kind: .secondary) { mode = "normal" }
         }
         .padding(.horizontal, CheinSpace.side)
-        .sheet(isPresented: $showEnd) { endSheet }
+    }
+
+    private func metricTab(_ title: CheinCopy, on: Bool, action: @escaping () -> Void) -> some View {
+        L04Hit(haptic: .selection, action: action) {
+            Text(title.text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
+                .l04Wrap(.center)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .padding(.horizontal, CheinRadius.xs)
+                .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
+        }
+    }
+
+    private func span(_ start: String, _ end: String) -> CheinCopy {
+        L04Copy.c("\(start) 至 \(end)（不含）", "\(start) to \(end) (exclusive)")
     }
 
     private var createControl: some View {
@@ -415,10 +452,10 @@ struct GoalsPage: View {
     private func step(_ label: CheinCopy, _ delta: Int) -> some View {
         L04Hit(haptic: .selection) { target = min(99, max(1, target + delta)) } label: {
             Text(delta < 0 ? "−" : "+")
-                .font(.chein(.title2, weight: .bold))
+                .font(.system(size: 28, weight: .regular))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                .background(CheinColor.surface, in: Circle())
+                .background(CheinColor.secondaryFill, in: Circle())
         }
         .accessibilityLabel(Text(label.text(lang)))
     }
@@ -450,9 +487,10 @@ struct GoalsPage: View {
                     Text(goal.status.text(lang))
                         .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(goal.tone.color)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: Capsule())
+                        .l04Wrap(.center)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .padding(.vertical, CheinRadius.xs / 2)
+                        .background(goal.tone.color.opacity(0.16), in: Capsule())
                 }
                 L04Bar(fraction: CGFloat(goal.progress) / CGFloat(max(goal.target, 1)))
                 Text("\(goal.start) – \(goal.end) · \(goal.metric.text(lang))")
@@ -493,34 +531,6 @@ struct GoalsPage: View {
         )
     }
 
-    private var dateSheet: some View {
-        datePicker(L04Copy.start, date: startDate) { startDate = $0 }
-    }
-
-    private var endSheet: some View {
-        datePicker(L04Copy.endExclusive, date: endDate) { endDate = $0 }
-    }
-
-    private func datePicker(_ title: CheinCopy, date: String, save: @escaping (String) -> Void) -> some View {
-        VStack(spacing: CheinSpace.side) {
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-            DatePicker("", selection: $draft, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-                .tint(CheinColor.textPrimary)
-            CheinFormConfirm(isComplete: true, missing: "") {
-                save(Self.format(draft))
-                pickingStart = false
-                showEnd = false
-            }
-        }
-        .padding(CheinSpace.side)
-        .l04Fill(CheinColor.ground)
-        .onAppear { draft = Self.parse(date) }
-    }
-
     private func beginCreate() {
         if endDate <= startDate {
             session.warn()
@@ -529,7 +539,7 @@ struct GoalsPage: View {
         }
         creating = true
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(900))
+            try? await Task.sleep(for: .milliseconds(800))
             session.succeed()
             let unit = routesMetric ? L04Copy.routeUnit : L04Copy.exploreDays
             let metric = routesMetric ? L04Copy.distinctRoutes : L04Copy.daysExplored
@@ -538,22 +548,6 @@ struct GoalsPage: View {
             mode = "normal"
             session.say(L04Copy.goalCreated)
         }
-    }
-
-    private static func parse(_ text: String) -> Date {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: text) ?? Date()
-    }
-
-    private static func format(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
     }
 }
 
@@ -564,7 +558,6 @@ struct AnniversaryPage: View {
     @State private var mode: String
     @State private var day = "2026-12-11"
     @State private var picking = false
-    @State private var draft = Date()
 
     init(state: String) {
         self.state = state
@@ -584,14 +577,16 @@ struct AnniversaryPage: View {
                 L04Header(title: L04Copy.anniversary)
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     Text(heading)
-                        .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                        .font(.system(size: 64, weight: .black).italic())
                         .foregroundStyle(CheinColor.textPrimary)
-                        .l04Wrap()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                     Spacer(minLength: CheinSpace.side)
                     L04Hit(haptic: .selection) { picking = true } label: {
                         Text(L04Copy.pickDay.text(lang))
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .l04Wrap(.center)
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Capsule())
@@ -605,9 +600,9 @@ struct AnniversaryPage: View {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open("login") }
                 }
                 if mode == "loading" {
-                    CheinRadius.continuous(CheinRadius.card)
+                    CheinRadius.continuous(CheinRadius.m)
                         .fill(CheinColor.surface)
-                        .frame(height: L04Metric.cardMap)
+                        .frame(height: CheinSpace.rowHeight + CheinSpace.cta)
                         .padding(.horizontal, CheinSpace.side)
                 }
                 if mode == "normal" {
@@ -624,14 +619,27 @@ struct AnniversaryPage: View {
                     Text(L04Copy.noMemory.text(lang))
                         .font(.chein(.subhead, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .l04Wrap(.center)
                         .frame(maxWidth: .infinity)
                         .padding(.top, CheinSpace.sectionTop)
+                        .padding(.horizontal, CheinSpace.side)
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .l04Fill(CheinColor.ground)
-        .sheet(isPresented: $picking) { picker }
+        .sheet(isPresented: $picking) {
+            L04DateSheet(title: L04Copy.pickDay, initial: day) { next in
+                day = next
+                let christmas = next.hasSuffix("12-25")
+                if christmas {
+                    mode = "empty"
+                } else if mode == "empty" {
+                    mode = "normal"
+                }
+                session.say(L04Copy.switched(next))
+            }
+        }
     }
 
     private var heading: String {
@@ -641,16 +649,22 @@ struct AnniversaryPage: View {
 
     private func memory(_ years: Int, _ title: CheinCopy, _ time: String) -> some View {
         let pair = monthDay
-        let stamp = "\(2026 - years)-\(pair.0)-\(pair.1) \(time)"
-        return VStack(alignment: .leading, spacing: CheinSpace.side) {
+        let stamp = String(format: "%d-%02d-%02d", 2026 - years, pair.0, pair.1) + " " + time
+        return VStack(alignment: .leading, spacing: CheinRadius.s) {
             ZStack(alignment: .bottomLeading) {
-                CheinColor.surface
+                LinearGradient(
+                    colors: [CheinColor.warning.opacity(0.85), CheinColor.ground],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
                 Text(L04Copy.yearsAgo(years).text(lang))
-                    .font(L04Font(.title2, weight: .heavy, italic: true))
+                    .font(.system(size: 30, weight: .black).italic())
                     .foregroundStyle(CheinColor.textPrimary)
+                    .l04Wrap()
                     .padding(CheinSpace.side)
             }
-            .frame(height: L04Metric.cardMap)
+            .frame(maxWidth: .infinity, alignment: .bottomLeading)
+            .frame(height: CheinSpace.rowHeight + CheinSpace.cta)
             Text(title.text(lang))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -676,36 +690,6 @@ struct AnniversaryPage: View {
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
     }
-
-    private var picker: some View {
-        VStack(spacing: CheinSpace.side) {
-            Text(L04Copy.pickDay.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-            DatePicker("", selection: $draft, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-                .tint(CheinColor.textPrimary)
-            CheinFormConfirm(isComplete: true, missing: "") {
-                let formatter = DateFormatter()
-                formatter.calendar = Calendar(identifier: .gregorian)
-                formatter.locale = Locale(identifier: "en_US_POSIX")
-                formatter.dateFormat = "yyyy-MM-dd"
-                let next = formatter.string(from: draft)
-                day = next
-                let christmas = next.hasSuffix("12-25")
-                if christmas {
-                    mode = "empty"
-                } else if mode == "empty" {
-                    mode = "normal"
-                }
-                session.say(L04Copy.switched(next))
-                picking = false
-            }
-        }
-        .padding(CheinSpace.side)
-        .l04Fill(CheinColor.ground)
-    }
 }
 
 struct ExportPage: View {
@@ -717,9 +701,7 @@ struct ExportPage: View {
     @State private var startDate = L04Data.exportRanges[0].1
     @State private var endDate = L04Data.exportRanges[0].2
     @State private var read = 0
-    @State private var pickingStart = false
-    @State private var showEnd = false
-    @State private var draft = Date()
+    @State private var dateField: L04DateField?
 
     init(state: String) {
         self.state = state
@@ -749,16 +731,10 @@ struct ExportPage: View {
                 if choosing {
                     chips
                     VStack(spacing: 0) {
-                        CheinRow(L04Copy.start.text(lang), value: startDate) {
-                            draft = GoalsPage.parseDate(startDate)
-                            pickingStart = true
-                        }
-                        CheinRow(L04Copy.endExclusive.text(lang), value: endDate) {
-                            draft = GoalsPage.parseDate(endDate)
-                            showEnd = true
-                        }
+                        CheinRow(L04Copy.start.text(lang), value: startDate) { dateField = .start }
+                        CheinRow(L04Copy.endExclusive.text(lang), value: endDate) { dateField = .end }
                     }
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                     .padding(.horizontal, CheinSpace.side)
                     L04BusyButton(title: L04Copy.prepareExport, enabled: mode != "signed-out", disabledReason: L04Copy.loginFirst) {
                         read = 0
@@ -781,8 +757,14 @@ struct ExportPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .l04Fill(CheinColor.ground)
-        .sheet(isPresented: $pickingStart) { dateSheet(L04Copy.start) { startDate = $0 } }
-        .sheet(isPresented: $showEnd) { dateSheet(L04Copy.endExclusive) { endDate = $0 } }
+        .sheet(item: $dateField) { field in
+            L04DateSheet(
+                title: field == .start ? L04Copy.start : L04Copy.endExclusive,
+                initial: field == .start ? startDate : endDate
+            ) { value in
+                if field == .start { startDate = value } else { endDate = value }
+            }
+        }
         .task(id: mode) { await readForward() }
     }
 
@@ -805,8 +787,10 @@ struct ExportPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(percent)%")
-                    .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                    .font(.system(size: 44, weight: .black).italic())
                     .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 Spacer()
                 Text(L04Copy.readCount(read, total).text(lang))
                     .font(.chein(.subhead))
@@ -826,10 +810,11 @@ struct ExportPage: View {
                 .font(.chein(.caption, weight: .bold))
                 .foregroundStyle(CheinColor.primaryText)
                 .l04Wrap(.center)
-                .frame(width: CheinSpace.cta, height: CheinSpace.rowHeight)
+                .padding(CheinRadius.xs / 2)
+                .frame(minWidth: CheinSpace.cta, minHeight: CheinSpace.fieldHeight)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                Text(L04Copy.logFile(L04Data.exportRanges[range].0, lang: lang))
+                Text(L04Copy.logFile(L04Data.exportRanges[range].0, lang))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap()
@@ -855,7 +840,8 @@ struct ExportPage: View {
                 Text(L04Copy.nextChunk.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity)
+                    .l04Wrap(.center)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             } else if mode == "prepared" {
                 CheinButton(L04Copy.startReading.text(lang)) {
                     read = 64
@@ -865,25 +851,6 @@ struct ExportPage: View {
             CheinButton(L04Copy.chooseRange.text(lang), kind: .secondary) { mode = "normal" }
         }
         .padding(.horizontal, CheinSpace.side)
-    }
-
-    private func dateSheet(_ title: CheinCopy, save: @escaping (String) -> Void) -> some View {
-        VStack(spacing: CheinSpace.side) {
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-            DatePicker("", selection: $draft, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-                .tint(CheinColor.textPrimary)
-            CheinFormConfirm(isComplete: true, missing: "") {
-                save(GoalsPage.formatDate(draft))
-                pickingStart = false
-                showEnd = false
-            }
-        }
-        .padding(CheinSpace.side)
-        .l04Fill(CheinColor.ground)
     }
 
     private func readForward() async {
@@ -900,20 +867,130 @@ struct ExportPage: View {
     }
 }
 
-extension GoalsPage {
-    static func parseDate(_ text: String) -> Date {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: text) ?? Date()
+private enum L04DateField: String, Identifiable {
+    case start
+    case end
+    var id: String { rawValue }
+}
+
+struct L04DateSheet: View {
+    let title: CheinCopy
+    let initial: String
+    let onSave: (String) -> Void
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+    @State private var year: Int
+    @State private var month: Int
+    @State private var day: Int
+
+    init(title: CheinCopy, initial: String, onSave: @escaping (String) -> Void) {
+        self.title = title
+        self.initial = initial
+        self.onSave = onSave
+        let parts = initial.split(separator: "-").compactMap { Int($0) }
+        _year = State(initialValue: parts.count > 0 ? min(2028, max(2023, parts[0])) : 2026)
+        _month = State(initialValue: parts.count > 1 ? min(12, max(1, parts[1])) : 12)
+        _day = State(initialValue: parts.count > 2 ? min(31, max(1, parts[2])) : 11)
     }
 
-    static func formatDate(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+    var body: some View {
+        VStack(spacing: CheinSpace.side) {
+            HStack(spacing: CheinSpace.side) {
+                L04Hit(haptic: .light) { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background(.ultraThinMaterial, in: Circle())
+                }
+                .accessibilityLabel(Text(L04Copy.close.text(lang)))
+                Text(title.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l04Wrap(.center)
+                    .frame(maxWidth: .infinity)
+                CheinFormConfirm(isComplete: true, missing: "") {
+                    onSave(formatted)
+                    dismiss()
+                }
+                .accessibilityLabel(Text(L04Copy.c("完成", "Done").text(lang)))
+            }
+            HStack(alignment: .top, spacing: CheinRadius.s) {
+                wheel(Array(2023...2028), selection: $year) { value in
+                    lang == .en ? "\(value)" : "\(value) 年"
+                }
+                wheel(Array(1...12), selection: $month) { value in
+                    lang == .en ? monthName(value) : "\(value) 月"
+                }
+                wheel(Array(1...maxDay), selection: $day) { value in
+                    lang == .en ? "\(value)" : "\(value) 日"
+                }
+            }
+            .frame(height: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop)
+            .background(
+                CheinRadius.continuous(CheinRadius.xs)
+                    .fill(CheinColor.secondaryFill)
+                    .frame(height: CheinHit.minimum)
+                    .allowsHitTesting(false)
+            )
+        }
+        .padding(CheinSpace.side)
+        .l04Fill(CheinColor.ground)
+        .onChange(of: month) { _, _ in clampDay() }
+        .onChange(of: year) { _, _ in clampDay() }
+        #if os(iOS)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        #endif
+    }
+
+    private var formatted: String {
+        String(format: "%04d-%02d-%02d", year, month, min(day, maxDay))
+    }
+
+    private var maxDay: Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "en_US_POSIX")
+        let date = calendar.date(from: DateComponents(year: year, month: month, day: 1)) ?? Date()
+        return calendar.range(of: .day, in: .month, for: date)?.count ?? 30
+    }
+
+    private func clampDay() {
+        if day > maxDay { day = maxDay }
+    }
+
+    private func monthName(_ month: Int) -> String {
+        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        guard month >= 1, month <= names.count else { return "\(month)" }
+        return names[month - 1]
+    }
+
+    private func wheel(_ values: [Int], selection: Binding<Int>, label: @escaping (Int) -> String) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(values, id: \.self) { value in
+                        let on = selection.wrappedValue == value
+                        Button {
+                            selection.wrappedValue = value
+                        } label: {
+                            Text(label(value))
+                                .font(.chein(on ? .title3 : .body, weight: on ? .bold : .regular))
+                                .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
+                                .l04Wrap(.center)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        }
+                        .buttonStyle(.plain)
+                        .id(value)
+                    }
+                }
+                .padding(.vertical, CheinSpace.rowHeight)
+            }
+            .scrollIndicators(.hidden)
+            .onAppear { proxy.scrollTo(selection.wrappedValue, anchor: .center) }
+            .onChange(of: selection.wrappedValue) { _, next in
+                withAnimation(CheinMotion.glass) { proxy.scrollTo(next, anchor: .center) }
+            }
+        }
     }
 }

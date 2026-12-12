@@ -31,7 +31,9 @@ struct OrientScorePage: View {
     let state: String
     @State private var phase: String
     @State private var showBoard = false
-    @State private var appealed: Set<Int> = []
+    @State private var loadingBoard = false
+    @State private var refreshing = false
+    @State private var appealed: [Int] = []
     @State private var dispute: String?
     @State private var sheet: ScoreSheet?
     @State private var reason = ""
@@ -39,6 +41,9 @@ struct OrientScorePage: View {
     @State private var hint = ""
     @State private var draftKind = "APPEAL"
     @State private var draftIndex: Int?
+    @State private var burst = 0
+    @State private var done = 0
+    @State private var confirming = false
 
     private let events: [ScoreEvent] = [
         ScoreEvent(id: 0, title: CheinCopy(zh: "到点打卡", en: "Check in on time"), delta: 20, total: 20, detail: CheinCopy(zh: "第 1 个节点 · 老码头 · 19:41", en: "Stop 1 · Old Dock · 19:41")),
@@ -68,17 +73,19 @@ struct OrientScorePage: View {
             case "missing-param":
                 L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
             case "no-permission":
-                L16Status(symbol: "lock", title: CheinCopy(zh: "请登录本人账号查看对局", en: "Log in to your own account to view the game"), actionTitle: CheinCopy(zh: "重新读取", en: "Reload")) { phase = "normal" }
+                L16Status(symbol: "lock", title: CheinCopy(zh: "请登录本人账号查看对局", en: "Sign in to your own account to view the game"), actionTitle: CheinCopy(zh: "重新读取", en: "Reload")) { reload() }
             case "empty":
                 L16Status(symbol: "flag", title: CheinCopy(zh: "没有可查看的本人对局", en: "No games of yours to view"), detail: CheinCopy(zh: "完成一局定向后再来看看", en: "Come back after finishing a round of orienteering"))
             case "error":
-                L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "计分没有加载出来", en: "Couldn't load scores"), actionTitle: CheinCopy(zh: "重新读取", en: "Reload")) { phase = "normal" }
+                L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "计分没有加载出来", en: "Couldn't load scores"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新读取", en: "Reload")) { reload() }
             case "choosing":
                 choosing
             default:
                 scoreBody
             }
         }
+        .overlay { L16Confetti(token: burst) }
+        .cheinHaptic(.success, trigger: done)
         .sheet(item: $sheet) { item in
             switch item {
             case .review(let kind, let entry, let index):
@@ -94,18 +101,18 @@ struct OrientScorePage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(sessions) { session in
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    Text(session.title.text(lang))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(session.when.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    CheinButton(CheinCopy(zh: "查看此局计分", en: "View this round's scoring").text(lang), kind: .secondary) {
-                        phase = "normal"
-                        bus.say(CheinCopy(zh: "已切换对局", en: "Switched round"), lang: lang)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: CheinSpace.side) {
+                        sessionText(session)
+                        L16CompactButton(title: CheinCopy(zh: "查看此局计分", en: "View this round's scoring").text(lang)) {
+                            pickSession()
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        sessionText(session)
+                        L16CompactButton(title: CheinCopy(zh: "查看此局计分", en: "View this round's scoring").text(lang)) {
+                            pickSession()
+                        }
                     }
                 }
             }
@@ -121,10 +128,22 @@ struct OrientScorePage: View {
             timelineCard
             appealCard
             disputeCard
-            L16TextButton(title: CheinCopy(zh: "刷新计分", en: "Refresh scoring").text(lang)) {
-                bus.say(CheinCopy(zh: "计分已刷新", en: "Scoring refreshed"), lang: lang)
+            if refreshing {
+                ProgressView()
+                    .tint(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            } else {
+                L16Link(title: CheinCopy(zh: "刷新计分", en: "Refresh scoring").text(lang), centered: true) {
+                    refreshing = true
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 900_000_000)
+                        refreshing = false
+                        done += 1
+                        bus.say(CheinCopy(zh: "计分已刷新", en: "Scores refreshed"), lang: lang)
+                    }
+                }
             }
-            L16TextButton(title: CheinCopy(zh: "选择其他对局", en: "Choose another game").text(lang)) {
+            L16Link(title: CheinCopy(zh: "选择其他对局", en: "Choose another game").text(lang), centered: true) {
                 phase = "choosing"
             }
         }
@@ -156,22 +175,30 @@ struct OrientScorePage: View {
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(CheinCopy(zh: "同步任务", en: "Sync task").text(lang))
+            Text(CheinCopy(zh: "同步任务", en: "Sync tasks").text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
-            CheinButton(CheinCopy(zh: "查看结果", en: "View result").text(lang), kind: .secondary) {
-                phase = "normal"
-                bus.say(CheinCopy(zh: "已确认：同步完成", en: "Confirmed: Sync complete"), lang: lang)
-            }
-            CheinButton(CheinCopy(zh: "请人工核对", en: "Please verify manually").text(lang), kind: .secondary) {
+            L16Wrap {
+                L16CompactButton(title: CheinCopy(zh: "查看结果", en: "View result").text(lang)) {
+                    guard !confirming else { return }
+                    confirming = true
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 900_000_000)
+                        confirming = false
+                        phase = "normal"
+                        done += 1
+                        bus.say(CheinCopy(zh: "已确认：同步完成", en: "Confirmed: Sync complete"), lang: lang)
+                    }
+                }
+                L16CompactButton(title: CheinCopy(zh: "请人工核对", en: "Please verify manually").text(lang)) {
                 bus.ask(L16DialogSpec(
                     title: CheinCopy(zh: "提交历史操作人工核对", en: "Submit past actions for manual review"),
                     message: CheinCopy(zh: "将本局历史待办交给计分审核人员核对。登记不会重放原操作，也不会解除原待办。", en: "Hands this round's historical to-dos to scoring reviewers for checking. Logging doesn't replay the original action or clear the original to-do."),
                     confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
                     onConfirm: { bus.say(CheinCopy(zh: "已登记人工核对", en: "Manual check logged"), lang: lang) }
                 ))
-            }
-            CheinButton(CheinCopy(zh: "继续同步", en: "Continue syncing").text(lang), kind: .secondary) {
+                }
+                L16CompactButton(title: CheinCopy(zh: "继续同步", en: "Continue syncing").text(lang)) {
                 bus.ask(L16DialogSpec(
                     title: CheinCopy(zh: "接着同步刚才的任务", en: "Next, sync the task you just did"),
                     message: CheinCopy(zh: "已经算过的分不会重复计。确认结果前，先不能做新的操作。", en: "Points already counted won't be counted again. Until the result is confirmed, no new actions are available."),
@@ -181,6 +208,7 @@ struct OrientScorePage: View {
                         bus.say(CheinCopy(zh: "同步完成", en: "Sync complete"), lang: lang)
                     }
                 ))
+                }
             }
         }
     }
@@ -225,6 +253,8 @@ struct OrientScorePage: View {
                         confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
                         onConfirm: {
                             phase = "settled"
+                            burst += 1
+                            done += 1
                             bus.say(CheinCopy(zh: "本局已结算 · 积分 +60", en: "This round settled · Points +60"), lang: lang)
                         }
                     ))
@@ -247,13 +277,23 @@ struct OrientScorePage: View {
                 ForEach(rows.indices, id: \.self) { i in
                     labeled("\(i + 1) · \(rows[i].0)", "\(rows[i].1) · \(rows[i].2)", mine: rows[i].3)
                 }
-                Text(CheinCopy(zh: "本人名次 2 · 60 · 1:31:40", en: "Your place 2 · 60 · 1:31:40").text(lang))
+                Text(CheinCopy(zh: "本人名次 2 · 60 · 1:31:40", en: "Your rank 2 · 60 · 1:31:40").text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
+            } else if loadingBoard {
+                ProgressView()
+                    .tint(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             } else {
                 CheinButton(CheinCopy(zh: "看本场榜单", en: "View this round’s leaderboard").text(lang), kind: .secondary) {
-                    showBoard = true
+                    loadingBoard = true
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 900_000_000)
+                        loadingBoard = false
+                        showBoard = true
+                        done += 1
+                    }
                 }
             }
         }
@@ -285,8 +325,9 @@ struct OrientScorePage: View {
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.warning)
                     } else {
-                        L16TextButton(title: CheinCopy(zh: "申诉这一条", en: "Appeal this one").text(lang)) {
-                            openReview(kind: "APPEAL", entry: "\(event.title.text(lang)) \(event.delta > 0 ? "+" : "")\(event.delta)", index: event.id)
+                        L16Link(title: CheinCopy(zh: "申诉这一条", en: "Appeal this one").text(lang)) {
+                            let sign = event.delta > 0 ? "+" : ""
+                            openReview(kind: "APPEAL", entry: "\(event.title.text(lang)) \(sign)\(event.delta)", index: event.id)
                         }
                     }
                 }
@@ -308,7 +349,7 @@ struct OrientScorePage: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
             } else {
-                ForEach(Array(appealed).sorted(), id: \.self) { _ in
+                ForEach(appealed.indices, id: \.self) { _ in
                     labeled(CheinCopy(zh: "处理中", en: "Processing").text(lang), CheinCopy(zh: "已提交，等待复核", en: "Submitted, awaiting re-review").text(lang))
                 }
             }
@@ -404,9 +445,9 @@ struct OrientScorePage: View {
                 if kind == "DISPUTE" {
                     dispute = saved
                 } else if let index {
-                    appealed.insert(index)
+                    appealed.append(index)
                 } else {
-                    appealed.insert(99)
+                    appealed.append(99)
                 }
                 bus.say(CheinCopy(zh: "已提交，等待复核", en: "Submitted, awaiting re-review"), lang: lang)
             }
@@ -422,18 +463,23 @@ struct OrientScorePage: View {
             onConfirm: commitReview
         ) {
             if let entry, !entry.isEmpty {
-                Text(CheinCopy(zh: "申诉这一条计分：\(entry)", en: "Appeal this score line: \(entry)").text(lang))
+                Text(CheinCopy(zh: "申诉这一条计分：\(entry)", en: "Appeal this score: \(entry)").text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if kind == "APPEAL" && (entry == nil || entry?.isEmpty == true) {
-                Text(CheinCopy(zh: "漏记任务的节点编号", en: "Node number of the missed task").text(lang))
+                Text(CheinCopy(zh: "漏记任务的节点编号 *", en: "Missed task stop number *").text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 CheinField(CheinCopy(zh: "例如 3", en: "e.g. 3").text(lang), text: $node)
+                    .onChange(of: node) { _, newValue in
+                        let digits = String(newValue.filter(\.isNumber).prefix(19))
+                        if digits != newValue { node = digits }
+                    }
             }
-            Text(CheinCopy(zh: "理由", en: "Reason").text(lang))
+            Text(CheinCopy(zh: "理由 *", en: "Reason *").text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
             L16TextArea(placeholder: CheinCopy(zh: "说明你的理由", en: "Explain your reason").text(lang), text: $reason, limit: 500)
@@ -454,6 +500,33 @@ struct OrientScorePage: View {
         .onAppear {
             draftKind = kind
             draftIndex = index
+        }
+    }
+
+    private func sessionText(_ session: ScoreSession) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            Text(session.title.text(lang))
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(session.when.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func pickSession() {
+        phase = "normal"
+        bus.say(CheinCopy(zh: "已切换对局", en: "Switched round"), lang: lang)
+    }
+
+    private func reload() {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            phase = "normal"
+            done += 1
         }
     }
 

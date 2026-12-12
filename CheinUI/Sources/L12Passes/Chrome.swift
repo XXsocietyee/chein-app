@@ -6,14 +6,17 @@ struct L12Nav<Content: View>: View {
     let title: String
     let showsBack: Bool
     var clear: Bool = false
+    var hidesBar: Bool = false
+    var trailingSymbol: String? = nil
+    var trailingLabel: String = ""
+    var trailingAction: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
+    @State private var trailingTaps = 0
 
     var body: some View {
         decorated
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background {
-                Rectangle().fill(CheinColor.ground).ignoresSafeArea()
-            }
+            .background { L12Wash() }
     }
 
     @ViewBuilder
@@ -22,18 +25,57 @@ struct L12Nav<Content: View>: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(true)
+            .toolbar(hidesBar ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
                 if showsBack {
                     ToolbarItem(placement: .topBarLeading) {
                         CheinBackButton { session.back() }
                     }
                 }
+                if let trailingSymbol, let trailingAction {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            trailingTaps += 1
+                            trailingAction()
+                        } label: {
+                            Image(systemName: trailingSymbol)
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .background(.ultraThinMaterial, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(trailingLabel)
+                        .cheinHaptic(.selection, trigger: trailingTaps)
+                    }
+                }
             }
-        if clear {
+        if clear || hidesBar {
             base.toolbarBackground(.hidden, for: .navigationBar)
         } else {
             base
         }
+    }
+}
+
+struct L12Wash: View {
+    var body: some View {
+        ZStack {
+            CheinColor.ground
+            RadialGradient(
+                colors: [CheinColor.accent.opacity(0.30), CheinColor.ground.opacity(0)],
+                center: .topLeading,
+                startRadius: L12Metric.none,
+                endRadius: L12Metric.wash
+            )
+            RadialGradient(
+                colors: [CheinColor.warning.opacity(0.24), CheinColor.ground.opacity(0)],
+                center: .topTrailing,
+                startRadius: L12Metric.none,
+                endRadius: L12Metric.washFar
+            )
+        }
+        .ignoresSafeArea()
     }
 }
 
@@ -124,17 +166,94 @@ struct L12Tabs: View {
     @State private var taps = 0
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: L12Metric.tight) {
+        VStack(spacing: L12Metric.none) {
+            HStack(spacing: L12Metric.none) {
                 ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
-                    CheinChip(title, isOn: selection == index) {
+                    Button {
                         selection = index
                         taps += 1
+                    } label: {
+                        Text(title)
+                            .font(.chein(.subhead, weight: selection == index ? .bold : .semibold))
+                            .foregroundStyle(selection == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selection == index ? .isSelected : [])
+                }
+            }
+            L12TabMark(count: titles.count, selection: selection)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.push, value: selection)
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L12TabMark: View {
+    let count: Int
+    let selection: Int
+
+    var body: some View {
+        GeometryReader { geo in
+            let count = CGFloat(max(self.count, 1))
+            let slot = geo.size.width / count
+            let mark = max(slot * 0.36, CheinSpace.titleToContent)
+            Capsule()
+                .fill(CheinColor.textPrimary)
+                .frame(width: mark, height: L12Metric.hair)
+                .offset(x: slot * CGFloat(selection) + (slot - mark) / 2)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        }
+        .frame(height: L12Metric.hair)
+        .background(alignment: .bottom) {
+            Divider()
+        }
+    }
+}
+
+struct L12Segment: View {
+    let titles: [String]
+    @Binding var selection: Int
+    @State private var taps = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let count = CGFloat(max(titles.count, 1))
+            let slot = geo.size.width / count
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(CheinColor.primaryFill)
+                    .padding(L12Metric.hair)
+                    .frame(width: slot)
+                    .offset(x: slot * CGFloat(selection))
+                HStack(spacing: L12Metric.none) {
+                    ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+                        Button {
+                            selection = index
+                            taps += 1
+                        } label: {
+                            Text(title)
+                                .font(.chein(.subhead, weight: .semibold))
+                                .foregroundStyle(selection == index ? CheinColor.primaryText : CheinColor.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selection == index ? .isSelected : [])
                     }
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
         }
+        .frame(height: CheinHit.minimum + L12Metric.hair * 2)
+        .background(CheinColor.surface, in: Capsule())
+        .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.push, value: selection)
         .cheinHaptic(.selection, trigger: taps)
     }
 }
@@ -144,7 +263,7 @@ struct L12Cell: View {
     var subtitle: String?
     var value: String?
     var symbol: String?
-    var symbolColor: Color = CheinColor.textSecondary
+    var symbolColor: Color = CheinColor.secondaryFill
     var chevron = false
     var action: (() -> Void)?
 
@@ -165,8 +284,9 @@ struct L12Cell: View {
             if let symbol {
                 Image(systemName: symbol)
                     .font(.chein(.body))
-                    .foregroundStyle(symbolColor)
+                    .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(symbolColor, in: Circle())
             }
             VStack(alignment: .leading, spacing: L12Metric.hair) {
                 Text(title)
@@ -208,7 +328,7 @@ struct L12Group<Content: View>: View {
         VStack(alignment: .leading, spacing: L12Metric.tight) {
             if let title {
                 Text(title)
-                    .font(.chein(.footnote))
+                    .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
@@ -283,7 +403,8 @@ struct L12PassCard: View {
         VStack(alignment: .leading, spacing: L12Metric.tight) {
             Text(eyebrow)
                 .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryText)
+                .tracking(L12Metric.hair)
+                .foregroundStyle(CheinColor.primaryText.opacity(0.7))
             Spacer(minLength: L12Metric.none)
             Text(title)
                 .font(.chein(.title3, weight: .bold))
@@ -292,14 +413,22 @@ struct L12PassCard: View {
             if let detail {
                 Text(detail)
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.primaryText)
+                    .foregroundStyle(CheinColor.primaryText.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(CheinSpace.side)
         .frame(width: L12Metric.passWidth, height: L12Metric.passHeight, alignment: .leading)
-        .background(CheinColor.warning, in: CheinRadius.continuous(CheinRadius.card))
-        .opacity(Double(locked ? L12Metric.dimOpacity : CGFloat(1)))
+        .background {
+            LinearGradient(
+                colors: [CheinColor.primaryFill, CheinColor.warning],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+        .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .saturation(locked ? 0.2 : 1)
+        .brightness(locked ? -0.25 : 0)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
@@ -397,7 +526,7 @@ struct L12DialogCover: View {
     var body: some View {
         ZStack {
             Button(action: onCancel) {
-                Rectangle().fill(CheinColor.ground)
+                Rectangle().fill(CheinColor.ground.opacity(0.72))
             }
             .buttonStyle(.plain)
             .ignoresSafeArea()
@@ -504,6 +633,68 @@ struct L12ShareSheet: View {
         .padding(CheinSpace.side)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+}
+
+struct L12Banner: View {
+    let text: String
+    var symbol: String = "clock"
+
+    var body: some View {
+        HStack(alignment: .center, spacing: L12Metric.tight) {
+            Image(systemName: symbol)
+                .font(.chein(.footnote))
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            Text(text)
+                .font(.chein(.footnote))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(CheinColor.warning)
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+        .padding(.trailing, CheinSpace.side)
+        .background(CheinColor.warning.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+    }
+}
+
+struct L12PayDock<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: L12Metric.tight) {
+            content()
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, L12Metric.tight)
+        .padding(.bottom, CheinSpace.side)
+        .frame(maxWidth: .infinity)
+        .background {
+            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea(edges: .bottom)
+            Rectangle().fill(CheinColor.ground.opacity(0.86)).ignoresSafeArea(edges: .bottom)
+        }
+    }
+}
+
+struct L12Shake: ViewModifier {
+    var token: Int
+    @State private var phase: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: phase)
+            .onChange(of: token) { _, value in
+                guard value > 0 else {
+                    phase = 0
+                    return
+                }
+                phase = L12Metric.tight
+                withAnimation(CheinMotion.pop) { phase = -L12Metric.tight }
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 120_000_000)
+                    withAnimation(CheinMotion.pop) { phase = L12Metric.tight }
+                    try? await Task.sleep(nanoseconds: 120_000_000)
+                    withAnimation(CheinMotion.glass) { phase = 0 }
+                }
+            }
     }
 }
 

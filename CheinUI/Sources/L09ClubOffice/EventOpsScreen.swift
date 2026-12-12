@@ -84,13 +84,18 @@ struct EventOpsScreen: View {
     @State private var waitlist = true
     @State private var offer = "30"
     @State private var pickIndex = -1
+    @State private var draftDate = "2026-12-13"
+    @State private var draftHour = "19"
+    @State private var draftMinute = "30"
     @State private var series: [Series]
     @State private var expanded: String?
     @State private var editingID: String?
     @State private var sheet: ActiveSheet?
     @State private var cancelReason = ""
+    @State private var cancelling = false
     @State private var discard = false
     @State private var phone: Person?
+    @State private var markingID: Int?
     @State private var submitting = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
@@ -109,7 +114,7 @@ struct EventOpsScreen: View {
                 Person(id: 5, name: CheinCopy(zh: "老陈", en: "Lao Chen"), phone: CheinCopy(zh: "", en: ""), wait: CheinCopy(zh: "已发放名额 · 30 分钟内认领", en: "Spots issued · Claim within 30 minutes"))
             ],
             "arrived": [
-                Person(id: 6, name: CheinCopy(zh: "小鹿", en: "Xiaolu"), phone: CheinCopy(zh: "186****3321", en: "186****3321"))
+                Person(id: 6, name: CheinCopy(zh: "小鹿", en: "Xiao Lu"), phone: CheinCopy(zh: "186****3321", en: "186****3321"))
             ],
             "noShow": []
         ])
@@ -180,19 +185,10 @@ struct EventOpsScreen: View {
         .sheet(item: $sheet) { item in
             sheetBody(item).officeFullSheet()
         }
-        .sheet(item: $phone) { person in
-            OfficeSheet(title: CheinCopy(zh: "联系 \(person.name.zh)", en: "Contact \(person.name.en)"), onClose: { phone = nil }) {
-                CheinButton(CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)").text(lang)) {
-                    phone = nil
-                    office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
-                }
-                CheinButton(CheinCopy(zh: "复制号码", en: "Copy number").text(lang), kind: .secondary) {
-                    OfficePasteboard.copy(person.phone.zh)
-                    phone = nil
-                    office.report(CheinCopy(zh: "号码已复制", en: "Number copied"), .success)
-                }
+        .overlay {
+            if let person = phone {
+                phoneCard(person)
             }
-            .officeFullSheet()
         }
         .overlay {
             if discard {
@@ -229,12 +225,54 @@ struct EventOpsScreen: View {
                     title: CheinCopy(zh: "\(topic.name.zh) · \(recur.copy.zh)", en: "\(topic.name.en) · \(recur.copy.en)"),
                     from: CheinCopy(zh: startDate, en: startDate),
                     waitlist: waitlist,
-                    occurrences: [Occurrence(id: UUID().uuidString, when: CheinCopy(zh: "\(startDate) \(time)", en: "\(startDate) \(time)"), meta: CheinCopy(zh: "0 人已报名", en: "0 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success)]
+                    occurrences: [Occurrence(id: UUID().uuidString, when: sessionWhen(startDate, time), meta: CheinCopy(zh: "0 人已报名", en: "0 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success)]
                 ), at: 0)
                 office.report(CheinCopy(zh: "系列场次已创建", en: "Series session created"), .success)
             }
             submitting = false
             _ = created
+        }
+        .task(id: cancelling) {
+            guard cancelling else { return }
+            try? await Task.sleep(nanoseconds: OfficeWait.cancel)
+            guard !Task.isCancelled, cancelling else { return }
+            cancelling = false
+            mode = "cancelled"
+        }
+        .task(id: markingID) {
+            guard let id = markingID else { return }
+            try? await Task.sleep(nanoseconds: OfficeWait.settle)
+            guard !Task.isCancelled, markingID == id else { return }
+            applyMark(id)
+            markingID = nil
+        }
+    }
+
+    private func phoneCard(_ person: Person) -> some View {
+        ZStack {
+            CheinColor.ground.opacity(0.72).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                OfficeText(copy: CheinCopy(zh: "联系 \(person.name.zh)", en: "Contact \(person.name.en)"), style: .title3, weight: .bold)
+                CheinButton(CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)").text(lang), kind: .secondary) {
+                    phone = nil
+                    office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
+                }
+                CheinButton(CheinCopy(zh: "复制号码", en: "Copy number").text(lang), kind: .secondary) {
+                    OfficePasteboard.copy(person.phone.zh)
+                    phone = nil
+                    office.report(CheinCopy(zh: "号码已复制", en: "Number copied"), .success)
+                }
+                Button {
+                    phone = nil
+                } label: {
+                    OfficeText(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, weight: .semibold, color: CheinColor.textSecondary, alignment: .center)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .padding(CheinSpace.side)
         }
     }
 
@@ -298,7 +336,11 @@ struct EventOpsScreen: View {
                                             Text(occ.badge.text(lang))
                                                 .font(.chein(.caption, weight: .semibold))
                                                 .foregroundStyle(occ.tone)
+                                                .multilineTextAlignment(.trailing)
                                                 .fixedSize(horizontal: false, vertical: true)
+                                                .padding(.horizontal, CheinSpace.side)
+                                                .padding(.vertical, CheinSpace.xsSpace)
+                                                .background(occ.tone.opacity(0.16), in: Capsule())
                                         }
                                         .frame(minHeight: CheinHit.minimum)
                                     }
@@ -310,36 +352,57 @@ struct EventOpsScreen: View {
                         }
                     }
                 }
-                OfficeLine(title: CheinCopy(zh: "添加日期", en: "Add date").text(lang), showsChevron: false) {
+                Button {
                     recur = .custom
                     if dates.count > 1 { customDates = [dates[1]] }
                     if mode == "editing" { mode = "hub"; editingID = nil }
                     office.report(CheinCopy(zh: "已开始新的排期", en: "New schedule started"), .success)
+                } label: {
+                    HStack(spacing: CheinSpace.side) {
+                        OfficeText(copy: CheinCopy(zh: "添加日期", en: "Add date"), style: .body)
+                        Spacer(minLength: CheinSpace.side)
+                        Image(systemName: "plus")
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    }
+                    .padding(.leading, CheinSpace.side)
+                    .frame(minHeight: CheinSpace.rowHeight)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
 
             OfficeSection(editingNow ? CheinCopy(zh: "编辑未来场次", en: "Edit future sessions") : CheinCopy(zh: "重复方式", en: "Repeat pattern"))
             if mode == "topics-error" {
                 OfficeInlineError(
-                    title: CheinCopy(zh: "可开场主题加载失败", en: "Couldn't load themes ready to open"),
+                    title: CheinCopy(zh: "可开场主题加载失败", en: "Couldn't load themes available to open"),
                     detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"),
                     actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                     action: { mode = "hub" }
                 )
             }
             if editingNow {
-                OfficeBanner(copy: CheinCopy(zh: "编辑中", en: "Editing"), symbol: "pencil", tint: CheinColor.textSecondary)
-                    .overlay(alignment: .trailing) {
-                        Button {
-                            mode = "hub"
-                            editingID = nil
-                        } label: {
-                            OfficeText(copy: CheinCopy(zh: "退出编辑", en: "Exit editing"), style: .footnote, weight: .semibold)
-                                .padding(.trailing, CheinSpace.side)
-                                .frame(minHeight: CheinHit.minimum)
-                        }
-                        .buttonStyle(.plain)
+                HStack(spacing: CheinSpace.side) {
+                    Image(systemName: "pencil")
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    OfficeText(copy: CheinCopy(zh: "编辑中", en: "Editing"), style: .footnote)
+                    Spacer(minLength: CheinSpace.side)
+                    Button {
+                        mode = "hub"
+                        editingID = nil
+                    } label: {
+                        OfficeText(copy: CheinCopy(zh: "退出编辑", en: "Exit editing"), style: .footnote, weight: .semibold)
+                            .frame(minHeight: CheinHit.minimum)
                     }
+                    .buttonStyle(.plain)
+                }
+                .padding(.leading, CheinSpace.side)
+                .padding(.trailing, CheinSpace.side)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .padding(.horizontal, CheinSpace.side)
             }
             formFields(topic: topic, editingNow: editingNow)
         }
@@ -439,11 +502,17 @@ struct EventOpsScreen: View {
                                 }
                             }
                             if tab != "waitlist" {
-                                OfficeMiniButton(
-                                    title: tab == "arrived" ? CheinCopy(zh: "更正未到", en: "Correction not arrived").text(lang) : CheinCopy(zh: "标记到场", en: "Mark as arrived").text(lang),
-                                    prominent: tab != "arrived",
-                                    enabled: mode != "cancelled"
-                                ) { mark(person) }
+                                if markingID == person.id {
+                                    ProgressView()
+                                        .tint(CheinColor.textPrimary)
+                                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                                } else {
+                                    OfficeMiniButton(
+                                        title: tab == "arrived" ? CheinCopy(zh: "更正未到", en: "Correction not arrived").text(lang) : CheinCopy(zh: "标记到场", en: "Mark as arrived").text(lang),
+                                        prominent: tab != "arrived",
+                                        enabled: mode != "cancelled" && markingID == nil
+                                    ) { beginMark(person) }
+                                }
                             }
                         }
                         .padding(.horizontal, CheinSpace.side)
@@ -495,19 +564,13 @@ struct EventOpsScreen: View {
             Group {
             OfficeFieldLabel(title: CheinCopy(zh: "重复方式", en: "Repeat pattern"), required: true)
                 .padding(.horizontal, CheinSpace.side)
-            ScrollView(.horizontal) {
-                HStack(spacing: CheinSpace.side) {
-                    ForEach(Recur.allCases, id: \.rawValue) { item in
-                        CheinChip(item.copy.text(lang), isOn: recur == item) { recur = item }
-                    }
-                }
-                .padding(.horizontal, CheinSpace.side)
-            }
+            recurSegment
             if recur != .custom {
                 OfficeFieldLabel(title: CheinCopy(zh: "首次日期", en: "First date"), required: true)
                     .padding(.horizontal, CheinSpace.side)
                 Button {
                     pickIndex = -1
+                    draftDate = startDate
                     sheet = .date
                 } label: {
                     pickerLabel(startDate)
@@ -539,18 +602,29 @@ struct EventOpsScreen: View {
                     HStack(spacing: CheinSpace.side) {
                         Button {
                             pickIndex = index
+                            draftDate = day
                             sheet = .date
                         } label: { pickerLabel(day) }
                         .buttonStyle(.plain)
-                        OfficeMiniButton(title: CheinCopy(zh: "移除", en: "Remove").text(lang), prominent: false, enabled: customDates.count > 1) {
+                        Button {
                             guard customDates.count > 1 else { return }
                             customDates.remove(at: index)
+                        } label: {
+                            Text(CheinCopy(zh: "移除", en: "Remove").text(lang))
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.destructive)
+                                .padding(.horizontal, CheinSpace.side)
+                                .frame(minHeight: CheinHit.minimum)
+                                .background(CheinColor.secondaryFill, in: Capsule())
+                                .opacity(customDates.count > 1 ? 1 : 0.4)
                         }
+                        .buttonStyle(.plain)
+                        .disabled(customDates.count <= 1)
                         .accessibilityLabel(Text(CheinCopy(zh: "移除 \(day)", en: "Remove \(day)").text(lang)))
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                CheinButton(CheinCopy(zh: "添加日期", en: "Add date").text(lang), kind: .secondary) {
+                Button {
                     if customDates.count >= 64 {
                         office.report(CheinCopy(zh: "最多 64 个日期", en: "Up to 64 dates"), .warning)
                         return
@@ -558,7 +632,20 @@ struct EventOpsScreen: View {
                     let pool = dates
                     let next = pool[min(pool.count - 1, customDates.count * 7)]
                     customDates.append(next)
+                } label: {
+                    HStack(spacing: CheinSpace.xsSpace) {
+                        Image(systemName: "plus")
+                            .font(.chein(.footnote, weight: .semibold))
+                        Text(CheinCopy(zh: "添加日期", en: "Add date").text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.secondaryFill, in: Capsule())
                 }
+                .buttonStyle(.plain)
                 .padding(.horizontal, CheinSpace.side)
             }
             }
@@ -569,7 +656,12 @@ struct EventOpsScreen: View {
                 hint: CheinCopy(zh: "集合前 24 小时停止退款", en: "Refunds stop 24 hours before meetup")
             )
             .padding(.horizontal, CheinSpace.side)
-            Button { sheet = .time } label: { pickerLabel(time) }
+            Button {
+                let parts = time.split(separator: ":")
+                draftHour = parts.first.map(String.init) ?? "19"
+                draftMinute = parts.last.map(String.init) ?? "30"
+                sheet = .time
+            } label: { pickerLabel(time) }
                 .buttonStyle(.plain)
             if !editingNow {
                 OfficeFieldLabel(title: CheinCopy(zh: "默认负责人", en: "Default owner"))
@@ -692,20 +784,64 @@ struct EventOpsScreen: View {
         office.report(CheinCopy(zh: "已载入系列，修改只影响明天及之后的场次", en: "Series loaded; edits only affect tomorrow's and later sessions"), .success)
     }
 
-    private func mark(_ person: Person) {
+    private func beginMark(_ person: Person) {
+        guard markingID == nil, mode != "cancelled" else { return }
+        markingID = person.id
+    }
+
+    private func applyMark(_ id: Int) {
         let from = tab
         let to = from == "arrived" ? "noShow" : "arrived"
-        guard var source = roster[from], let index = source.firstIndex(where: { $0.id == person.id }) else { return }
+        guard var source = roster[from], let index = source.firstIndex(where: { $0.id == id }) else { return }
         let moved = source.remove(at: index)
         roster[from] = source
         var dest = roster[to] ?? []
         dest.insert(moved, at: 0)
         roster[to] = dest
         if to == "arrived" {
-            office.report(CheinCopy(zh: "已标记 \(person.name.zh) 到场", en: "Marked \(person.name.en) arrived"), .success)
+            office.report(CheinCopy(zh: "已标记 \(moved.name.zh) 到场", en: "Marked \(moved.name.en) arrived"), .success)
         } else {
-            office.report(CheinCopy(zh: "已更正 \(person.name.zh) 为未到", en: "Corrected \(person.name.en) to no-show"), .success)
+            office.report(CheinCopy(zh: "已更正 \(moved.name.zh) 为未到", en: "Corrected \(moved.name.en) to no-show"), .success)
         }
+    }
+
+    private var recurSegment: some View {
+        HStack(spacing: 0) {
+            ForEach(Recur.allCases, id: \.rawValue) { item in
+                Button {
+                    recur = item
+                } label: {
+                    Text(item.copy.text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(recur == item ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CheinSpace.xsSpace)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .background {
+                            if recur == item {
+                                Capsule().fill(CheinColor.primaryFill)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(recur == item ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(CheinColor.surface, in: Capsule())
+        .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.glass, value: recur)
+        .cheinHaptic(.selection, trigger: recur)
+    }
+
+    private func sessionWhen(_ iso: String, _ clock: String) -> CheinCopy {
+        let parts = iso.split(separator: "-")
+        guard parts.count == 3, let month = Int(parts[1]), let day = Int(parts[2]), (1...12).contains(month) else {
+            return CheinCopy(zh: "\(iso) \(clock)", en: "\(iso) \(clock)")
+        }
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return CheinCopy(zh: "\(month)月\(day)日 \(clock)", en: "\(months[month - 1]) \(day) \(clock)")
     }
 
     private func submit(create: Bool) {
@@ -748,54 +884,28 @@ struct EventOpsScreen: View {
                 }
             }
         case .date:
-            OfficeSheet(
-                title: CheinCopy(zh: "选择日期", en: "Choose a date"),
-                isComplete: true,
-                missing: CheinCopy(zh: "", en: ""),
-                showsConfirm: true,
-                onConfirm: { sheet = nil },
-                onClose: { sheet = nil }
-            ) {
-                ForEach(dates, id: \.self) { day in
-                    let selected = (pickIndex < 0 ? startDate : customDates[safe: pickIndex]) == day
-                    OfficeLine(title: day, value: selected ? CheinCopy(zh: "已选", en: "Selected").text(lang) : CheinCopy(zh: "选择", en: "Select").text(lang)) {
-                        if pickIndex < 0 { startDate = day }
-                        else if customDates.indices.contains(pickIndex) { customDates[pickIndex] = day }
-                        sheet = nil
+            OfficeSheet(title: CheinCopy(zh: "选择日期", en: "Choose a date"), onClose: { sheet = nil }) {
+                OpsWheel(items: dates, selection: $draftDate)
+                CheinButton(CheinCopy(zh: "确定", en: "OK").text(lang)) {
+                    if pickIndex < 0 {
+                        startDate = draftDate
+                    } else if customDates.indices.contains(pickIndex) {
+                        customDates[pickIndex] = draftDate
                     }
+                    sheet = nil
                 }
             }
         case .time:
-            OfficeSheet(
-                title: CheinCopy(zh: "集合时刻", en: "Meetup time"),
-                isComplete: true,
-                showsConfirm: true,
-                onConfirm: { sheet = nil },
-                onClose: { sheet = nil }
-            ) {
+            OfficeSheet(title: CheinCopy(zh: "集合时刻", en: "Meetup time"), onClose: { sheet = nil }) {
                 let hours = (0..<24).map { String(format: "%02d", $0) }
                 let minutes = stride(from: 0, through: 55, by: 5).map { String(format: "%02d", $0) }
-                OfficeText(copy: CheinCopy(zh: "小时", en: "Hour"), style: .footnote, color: CheinColor.textSecondary)
-                ScrollView(.horizontal) {
-                    HStack(spacing: CheinSpace.side) {
-                        ForEach(hours, id: \.self) { hour in
-                            CheinChip(hour, isOn: time.hasPrefix(hour)) {
-                                let minute = time.split(separator: ":").last.map(String.init) ?? "00"
-                                time = "\(hour):\(minute)"
-                            }
-                        }
-                    }
+                HStack(alignment: .top, spacing: CheinSpace.side) {
+                    OpsWheel(items: hours, selection: $draftHour)
+                    OpsWheel(items: minutes, selection: $draftMinute)
                 }
-                OfficeText(copy: CheinCopy(zh: "分钟", en: "Minute"), style: .footnote, color: CheinColor.textSecondary)
-                ScrollView(.horizontal) {
-                    HStack(spacing: CheinSpace.side) {
-                        ForEach(minutes, id: \.self) { minute in
-                            CheinChip(minute, isOn: time.hasSuffix(minute)) {
-                                let hour = time.split(separator: ":").first.map(String.init) ?? "19"
-                                time = "\(hour):\(minute)"
-                            }
-                        }
-                    }
+                CheinButton(CheinCopy(zh: "确定", en: "OK").text(lang)) {
+                    time = "\(draftHour):\(draftMinute)"
+                    sheet = nil
                 }
             }
         case .cancel:
@@ -815,8 +925,10 @@ struct EventOpsScreen: View {
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                     .accessibilityLabel(Text(CheinCopy(zh: "取消原因", en: "Cancellation reason").text(lang)))
-                OfficeDangerButton(title: CheinCopy(zh: "取消本场", en: "Cancel this session").text(lang), action: confirmCancel)
-                CheinButton(CheinCopy(zh: "再想想", en: "Not now").text(lang), kind: .secondary) { sheet = nil }
+                HStack(alignment: .top, spacing: CheinSpace.side) {
+                    CheinButton(CheinCopy(zh: "再想想", en: "Not now").text(lang), kind: .secondary) { sheet = nil }
+                    OfficeDangerButton(title: CheinCopy(zh: "取消本场", en: "Cancel this session").text(lang), action: confirmCancel)
+                }
             }
         }
     }
@@ -833,13 +945,44 @@ struct EventOpsScreen: View {
         }
         sheet = nil
         office.report(CheinCopy(zh: "正在提交取消…", en: "Submitting cancellation…"), .success)
-        mode = "cancelled"
+        cancelling = true
     }
 }
 
-private extension Array {
-    subscript(safe index: Int) -> Element? {
-        indices.contains(index) ? self[index] : nil
+private struct OpsWheel: View {
+    let items: [String]
+    @Binding var selection: String
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(items, id: \.self) { item in
+                        Button {
+                            selection = item
+                        } label: {
+                            Text(item)
+                                .font(.chein(.title3, weight: selection == item ? .semibold : .regular))
+                                .foregroundStyle(selection == item ? CheinColor.textPrimary : CheinColor.textSecondary)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                                .background(selection == item ? CheinColor.secondaryFill : Color.clear, in: CheinRadius.continuous(CheinRadius.xs))
+                        }
+                        .buttonStyle(.plain)
+                        .id(item)
+                    }
+                }
+            }
+            .frame(maxHeight: 220)
+            .onAppear {
+                proxy.scrollTo(selection, anchor: .center)
+            }
+            .onChange(of: selection) { _, new in
+                withAnimation(CheinMotion.glass) {
+                    proxy.scrollTo(new, anchor: .center)
+                }
+            }
+        }
+        .cheinHaptic(.selection, trigger: selection)
     }
 }
 

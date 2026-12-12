@@ -72,7 +72,6 @@ struct PublishMapScreen: View {
                 ForEach(Array(nodes.enumerated()), id: \.element.id) { index, stop in
                     Button {
                         selected = index
-                        report(CheinCopy(zh: "已选中第 \(index + 1) 个节点", en: "Selected stop \(index + 1)"))
                     } label: {
                         Text("\(index + 1)")
                             .font(.chein(.body, weight: .bold))
@@ -145,7 +144,7 @@ struct PublishMapScreen: View {
                     Spacer(minLength: CheinSpace.side)
                     CheinButton(CheinCopy(zh: "编辑", en: "Edit").text(lang), kind: .secondary) {
                         opened = CheinLink.to("publish-topic")
-                        report(CheinCopy(zh: "已打开节点编辑", en: "Opened the stop editor"))
+                        report(CheinCopy(zh: "已回到创作", en: "Back to the draft"))
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -157,11 +156,6 @@ struct PublishMapScreen: View {
 
     private var addButton: some View {
         Button {
-            guard live != "empty" || nodes.isEmpty else { return }
-            if nodes.isEmpty && live == "empty" {
-                report(CheinCopy(zh: "先创建一个章节", en: "Create a chapter first"))
-                return
-            }
             let next = nodes.count + 1
             nodes.append(MapStop(
                 id: "new-\(next)",
@@ -209,7 +203,7 @@ struct PublishMapScreen: View {
     static let sample: [MapStop] = [
         MapStop(id: "n1", name: CheinCopy(zh: "思南公馆", en: "Sinan Mansions"), chapter: CheinCopy(zh: "第一章 · 门牌上的年份", en: "Chapter 1 · The year on the doorplate"), place: CheinCopy(zh: "复兴中路 505 号", en: "505 Fuxing Middle Road"), game: CheinCopy(zh: "细节观察", en: "Detail Watch"), x: 0.30, y: 0.22),
         MapStop(id: "n2", name: CheinCopy(zh: "周公馆", en: "Zhou Residence"), chapter: CheinCopy(zh: "第一章 · 门牌上的年份", en: "Chapter 1 · The year on the doorplate"), place: CheinCopy(zh: "思南路 73 号", en: "73 Sinan Road"), game: CheinCopy(zh: "秘密问答", en: "Secret Question"), x: 0.68, y: 0.34),
-        MapStop(id: "n3", name: CheinCopy(zh: "上海音乐厅", en: "Shanghai Concert Hall"), chapter: CheinCopy(zh: "第二章 · 消失的钟楼", en: "Chapter 2 · The vanished bell tower"), place: CheinCopy(zh: "延安东路 523 号", en: "523 Yan'an East Road"), game: CheinCopy(zh: "音乐角落", en: "Music Corner"), x: 0.28, y: 0.48),
+        MapStop(id: "n3", name: CheinCopy(zh: "上海音乐厅", en: "Shanghai Concert Hall"), chapter: CheinCopy(zh: "第二章 · 消失的钟楼", en: "Chapter 2 · The vanished bell tower"), place: CheinCopy(zh: "延安东路 523 号", en: "523 Yan'an East Road"), game: CheinCopy(zh: "细节观察", en: "Detail Watch"), x: 0.28, y: 0.48),
         MapStop(id: "n4", name: CheinCopy(zh: "大世界", en: "Great World"), chapter: CheinCopy(zh: "第二章 · 消失的钟楼", en: "Chapter 2 · The vanished bell tower"), place: CheinCopy(zh: "西藏南路 1 号", en: "1 Xizang South Road"), game: CheinCopy(zh: "街头拼图", en: "Street Puzzle"), x: 0.70, y: 0.58),
         MapStop(id: "n5", name: CheinCopy(zh: "和平饭店", en: "Peace Hotel"), chapter: CheinCopy(zh: "第三章 · 年轮的终点", en: "Chapter 3 · End of the rings"), place: CheinCopy(zh: "南京东路 20 号", en: "20 East Nanjing Road"), game: CheinCopy(zh: "暗号接头", en: "Code Drop"), x: 0.32, y: 0.70),
         MapStop(id: "n6", name: CheinCopy(zh: "外滩信号塔", en: "The Bund Signal Tower"), chapter: CheinCopy(zh: "第三章 · 年轮的终点", en: "Chapter 3 · End of the rings"), place: CheinCopy(zh: "中山东二路 1 号", en: "1 Zhongshan East 2nd Road"), game: CheinCopy(zh: "拍照时刻", en: "Photo Moment"), x: 0.66, y: 0.78)
