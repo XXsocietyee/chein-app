@@ -52,7 +52,7 @@ struct L17TemplateDetail: View {
                         L17Mark(symbol: game.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text(L17Copy("\(game.title.zh) 的封面", "Cover of \(game.title.en)").text(lang)))
+                    .accessibilityLabel(Text(L17Copy("查看封面 \(game.title.zh) 的封面", "View cover. Cover of \(game.title.en)").text(lang)))
                     VStack(alignment: .leading, spacing: L17Metric.tight) {
                         L17Text(game.title, style: .title3, weight: .bold)
                         Button(action: { session.go(CheinLink.to(mine ? "me" : "template-shelf")) }) {
@@ -855,7 +855,7 @@ struct L17TopicTemplateDetail: View {
                         L17Mark(symbol: theme.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text(L17Copy("\(theme.title.zh) 的封面", "Cover of \(theme.title.en)").text(lang)))
+                    .accessibilityLabel(Text(L17Copy("查看封面 \(theme.title.zh) 的封面", "View cover. Cover of \(theme.title.en)").text(lang)))
                     VStack(alignment: .leading, spacing: L17Metric.tight) {
                         L17Text(theme.title, style: .title3, weight: .bold)
                         Button(action: { session.go(CheinLink.to("template-shelf")) }) {

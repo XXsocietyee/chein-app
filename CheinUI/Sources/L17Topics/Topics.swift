@@ -112,7 +112,7 @@ struct L17TopicDetail: View {
                 VStack(spacing: L17Metric.section) {
                     L17Icon(name: "info.circle", style: .title1, color: CheinColor.textSecondary)
                     L17Text(L17Copy("链接已失效", "Link has expired"), style: .title3, weight: .bold, alignment: .center)
-                    CheinButton(L17Copy("返回", "Back").text(lang), kind: .secondary) { session.report(L17Copy("已返回上一页", "Went back")) }
+                    CheinButton(L17Copy("返回", "Back").text(lang)) { session.report(L17Copy("已返回上一页", "Went back")) }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(L17Metric.section)
@@ -155,8 +155,9 @@ struct L17TopicDetail: View {
 
     private var shareText: String {
         let brand = lang == .en ? "Chein" : "城瘾"
+        let named = topic.title.text(lang).isEmpty ? L17Copy("城市主题", "City theme").text(lang) : topic.title.text(lang)
         let poster = L17Copy("上海 · 城市定向 · 3 章", "Shanghai · City orienteering · 3 chapters")
-        return "\(brand) · \(topic.title.text(lang))\n\(poster.text(lang))"
+        return "\(brand) · \(named)\n\(poster.text(lang))"
     }
 
     private var showsJourney: Bool { ["normal", "route", "applied"].contains(session.pageState) }
