@@ -244,7 +244,7 @@ struct L13OrderCard: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L13PressButtonStyle())
             if let address = order.address {
                 Button { onAction(.map) } label: {
                     Label(address.text(lang), systemImage: "mappin")
@@ -253,7 +253,7 @@ struct L13OrderCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13PressButtonStyle())
                 .padding(.leading, 118 + CheinSpace.side)
                 .accessibilityLabel(Text(L13Copy.openMap(address.text(lang)).text(lang)))
             }
@@ -266,7 +266,7 @@ struct L13OrderCard: View {
                     amount
                         .frame(minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13PressButtonStyle())
                 Spacer(minLength: CheinSpace.side)
                 actions
             }
@@ -352,7 +352,7 @@ struct L13OrderCard: View {
                 .frame(minHeight: CheinHit.minimum)
                 .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L13PressButtonStyle())
         .disabled(disabled)
         .opacity(disabled ? 0.6 : 1)
         .accessibilityLabel(Text(access.text(lang)))

@@ -9,6 +9,19 @@ import AppKit
 struct L13Hop: Hashable {
     var id: String
     var state: String
+    var zoom = false
+}
+
+struct L13Presented: Identifiable, Equatable {
+    let id = UUID()
+    let kind: L13Sheet
+}
+
+struct L13HoldAction: Identifiable {
+    let id = UUID()
+    let title: CheinCopy
+    let symbol: String
+    let run: () -> Void
 }
 
 enum L13Sheet: String, Identifiable {
@@ -58,8 +71,26 @@ enum L13Consent {
 final class L13Session: ObservableObject {
     @Published var path: [L13Hop] = []
     @Published var orders: [L13Order] = L13Fixtures.orders
-    @Published var sheet: L13Sheet?
+    @Published var sheetStack: [L13Presented] = []
+    @Published var sheetDrag: CGFloat = 0
+    @Published var holdMenu: [L13HoldAction]?
     @Published var dialog: L13Dialog?
+    @Published var settleTick = 0
+
+    var sheet: L13Sheet? {
+        get { sheetStack.last?.kind }
+        set {
+            if let newValue {
+                guard sheetStack.last?.kind != newValue else { return }
+                sheetStack.append(L13Presented(kind: newValue))
+                pulse(.light)
+                pulse(.light)
+            } else if !sheetStack.isEmpty {
+                sheetStack.removeLast()
+                sheetDrag = 0
+            }
+        }
+    }
     @Published var toastText: String?
     @Published var undo: L13UndoOffer?
     @Published var mapAddress: CheinCopy?
@@ -97,15 +128,26 @@ final class L13Session: ObservableObject {
         }
     }
 
-    func go(_ pageID: String, state: String = "normal") {
-        path.append(L13Hop(id: CheinLink.to(pageID), state: state))
+    func go(_ pageID: String, state: String = "normal", zoom: Bool = false) {
+        path.append(L13Hop(id: CheinLink.to(pageID), state: state, zoom: zoom))
         pulse(.light)
     }
 
     func back() {
         guard !path.isEmpty else { return }
+        let zoomed = path.last?.zoom == true
         path.removeLast()
+        if zoomed { settleTick += 1 }
         pulse(.selection)
+    }
+
+    func openHold(_ actions: [L13HoldAction]) {
+        holdMenu = actions
+        pulse(.medium)
+    }
+
+    func closeHold() {
+        holdMenu = nil
     }
 
     func ask(_ dialog: L13Dialog) {
@@ -121,13 +163,11 @@ final class L13Session: ObservableObject {
 
     func openShare() {
         sheet = .share
-        pulse(.light)
     }
 
     func openMap(_ address: CheinCopy) {
         mapAddress = address
         sheet = .map
-        pulse(.light)
     }
 
     func copyOutcome(_ value: String, _ outcome: CheinCopy) {

@@ -13,6 +13,7 @@ struct L13RefundView: View {
     @State private var primed = false
     @State private var showTitle = false
     @State private var refreshing = false
+    @State private var settle: CGFloat = 1
 
     init(state: String) {
         self.state = state
@@ -66,10 +67,21 @@ struct L13RefundView: View {
     }
 
     private var summary: some View {
-        Button {
+        L13Hold(onTap: {
             session.orderID = order.id
-            session.go("order-detail")
-        } label: {
+            session.go("order-detail", zoom: true)
+        }, onHold: {
+            session.openHold([
+                L13HoldAction(title: L13Copy.share, symbol: "square.and.arrow.up") { session.openShare() },
+                L13HoldAction(title: L13Copy.favorite, symbol: "star") { session.toast(L13Copy.savedLong, haptic: .success) },
+                L13HoldAction(title: L13Copy.copyLink, symbol: "link") { session.copyOutcome(order.number, L13Copy.linkCopied) },
+                L13HoldAction(title: L13Copy.preview, symbol: "eye") {
+                    session.orderID = order.id
+                    session.go("order-detail", zoom: true)
+                },
+                L13HoldAction(title: L13Copy.notInterested, symbol: "xmark") { session.toast(L13Copy.lessLikeThis, haptic: .selection) }
+            ])
+        }) {
             HStack(alignment: .top, spacing: CheinSpace.side) {
                 RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
                     .fill(L13ToneColor.ink(order.modeTone).opacity(0.35))
@@ -98,18 +110,16 @@ struct L13RefundView: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(.plain)
+        .scaleEffect(settle)
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
-        .contextMenu {
-            Button(L13Copy.share.text(lang)) { session.openShare() }
-            Button(L13Copy.favorite.text(lang)) { session.toast(L13Copy.savedLong, haptic: .success) }
-            Button(L13Copy.copyLink.text(lang)) { session.copyOutcome(order.number, L13Copy.linkCopied) }
-            Button(L13Copy.preview.text(lang)) {
-                session.orderID = order.id
-                session.go("order-detail")
+        .onChange(of: session.settleTick) { _, _ in
+            settle = 0.96
+            withAnimation(CheinMotion.push) { settle = 1.03 }
+            Task {
+                try? await Task.sleep(nanoseconds: 180_000_000)
+                withAnimation(CheinMotion.push) { settle = 1 }
             }
-            Button(L13Copy.notInterested.text(lang)) { session.toast(L13Copy.lessLikeThis, haptic: .selection) }
         }
     }
 

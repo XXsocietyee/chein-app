@@ -30,6 +30,61 @@ struct L13Text: View {
     }
 }
 
+struct L13PressButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L13Hold<Content: View>: View {
+    var onTap: () -> Void
+    var onHold: () -> Void
+    @ViewBuilder var content: () -> Content
+    @State private var down = false
+    @State private var fired = false
+    @State private var moved = false
+    @State private var wait: Task<Void, Never>?
+
+    var body: some View {
+        content()
+            .scaleEffect(down && !fired ? 0.98 : 1)
+            .animation(CheinMotion.press, value: down)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let travel = max(abs(value.translation.width), abs(value.translation.height))
+                        if travel > CheinSpace.side {
+                            moved = true
+                            wait?.cancel()
+                            wait = nil
+                            down = false
+                            return
+                        }
+                        guard wait == nil, !moved, !fired else { return }
+                        down = true
+                        wait = Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 450_000_000)
+                            guard !Task.isCancelled else { return }
+                            fired = true
+                            onHold()
+                        }
+                    }
+                    .onEnded { _ in
+                        let tap = !fired && !moved
+                        wait?.cancel()
+                        wait = nil
+                        down = false
+                        moved = false
+                        fired = false
+                        if tap { onTap() }
+                    }
+            )
+    }
+}
+
 struct L13PillStyle: ButtonStyle {
     var role: L13Pill.Role
     var dimmed: Bool
@@ -378,6 +433,7 @@ struct L13SwipeRow<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     @State private var offset: CGFloat = 0
     @State private var horizontal: Bool?
+    @State private var motion: Animation = CheinMotion.swipeBackCancel
 
     var body: some View {
         ZStack {
@@ -393,7 +449,7 @@ struct L13SwipeRow<Content: View>: View {
         }
         .clipped()
         .simultaneousGesture(drag)
-        .animation(horizontal == nil ? CheinMotion.swipeBackFinish : nil, value: offset)
+        .animation(horizontal == nil ? motion : nil, value: offset)
     }
 
     private var drag: some Gesture {
@@ -412,15 +468,19 @@ struct L13SwipeRow<Content: View>: View {
                 guard horizontal == true else { return }
                 let travel = value.translation.width
                 if travel < -(CheinSpace.rowHeight * 4) {
+                    motion = CheinMotion.swipeBackFinish
                     offset = 0
                     onDelete()
                     return
                 }
                 if travel < -CheinSpace.rowHeight {
+                    motion = CheinMotion.swipeBackFinish
                     offset = -(CheinSpace.rowHeight * 3)
                 } else if travel > CheinSpace.rowHeight {
+                    motion = CheinMotion.swipeBackFinish
                     offset = CheinSpace.rowHeight
                 } else {
+                    motion = CheinMotion.swipeBackCancel
                     offset = 0
                 }
             }

@@ -9,6 +9,7 @@ enum L13Copy {
     static let coupons = CheinCopy(zh: "优惠券", en: "Coupon")
     static let showCoupon = CheinCopy(zh: "出示核销码", en: "Show redemption code")
     static let more = CheinCopy(zh: "更多", en: "More")
+    static let adjustHeight = CheinCopy(zh: "调整高度", en: "Adjust height")
     static let instructions = CheinCopy(zh: "使用说明", en: "Instructions")
     static let back = CheinCopy(zh: "返回", en: "Back")
     static let cancel = CheinCopy(zh: "取消", en: "Cancel")
