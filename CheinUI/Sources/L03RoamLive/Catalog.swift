@@ -1,7 +1,39 @@
+import SwiftUI
 import CheinDesign
 
 public enum L03RoamLive {
-    /// Fill this with one spec per id in the test contract, same order.
-    /// Read states from the prototype page registration. Do not invent ids.
-    public static let pages: [CheinPageSpec] = []
+    /// Prototype registration order. Session and map states include the
+    /// roam-opt wrap (crash recovery, nearby runners, reward, event, list, zoom).
+    public static let pages: [CheinPageSpec] = [
+        CheinPageSpec(id: "roam-start", title: "开始漫游", states: ["normal", "loading", "no-permission", "in-progress", "signed-out"]),
+        CheinPageSpec(
+            id: "roam-session",
+            title: "漫游中",
+            states: [
+                "normal", "paused", "arrived", "recap", "offline", "no-permission", "signed-out",
+                "recover", "bg-denied", "approx", "nearby", "reward", "challenge", "event", "hidden"
+            ]
+        ),
+        CheinPageSpec(id: "roam-map", title: "城市地图", states: ["normal", "loading", "no-permission", "offline", "empty", "zoomed-out"]),
+        CheinPageSpec(id: "roam-nearby", title: "附近的局", states: ["normal", "list", "loading", "empty", "error", "denied", "no-permission"]),
+        CheinPageSpec(
+            id: "poi-detail",
+            title: "据点详情",
+            states: ["normal", "loading", "error", "unavailable", "missing-param", "catalog", "completed", "pending", "merchant-error"]
+        ),
+        CheinPageSpec(id: "official-routes", title: "官方线路", states: ["normal", "loading", "error", "empty"]),
+        CheinPageSpec(id: "official-route", title: "线路详情", states: ["normal", "loading", "error", "notfound", "no-nodes"])
+    ]
+
+    public static func screen(id: String, state: String) -> some View {
+        L03Root(pageID: id, state: state)
+    }
 }
+
+#Preview("开始漫游") { L03RoamLive.screen(id: "roam-start", state: "normal") }
+#Preview("漫游中") { L03RoamLive.screen(id: "roam-session", state: "normal") }
+#Preview("城市地图") { L03RoamLive.screen(id: "roam-map", state: "normal") }
+#Preview("附近的局") { L03RoamLive.screen(id: "roam-nearby", state: "normal") }
+#Preview("据点详情") { L03RoamLive.screen(id: "poi-detail", state: "normal") }
+#Preview("官方线路") { L03RoamLive.screen(id: "official-routes", state: "normal") }
+#Preview("线路详情") { L03RoamLive.screen(id: "official-route", state: "normal") }
