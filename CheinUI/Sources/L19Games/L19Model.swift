@@ -1,0 +1,746 @@
+import CheinDesign
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
+
+extension L19Stop: Identifiable {}
+
+struct L19Look: Equatable {
+    var family: String
+    var palette: String
+    var font: String
+    var background: String
+    var size: Int
+    var reduceMotion: Bool
+
+    static func author(for theme: L19Theme) -> L19Look {
+        L19Look(family: theme.family, palette: theme.palette, font: theme.font, background: "auto", size: 17, reduceMotion: false)
+    }
+}
+
+struct L19Frame: Equatable {
+    var pageID: String
+    var state: String
+}
+
+enum L19Sheet: String, Identifiable {
+    case share
+    case playShare
+    case tools
+    case bag
+    case stop
+    case qr
+    case guide
+    case chapters
+    case cast
+    case hints
+    case clues
+    case peers
+    case record
+    case music
+    case evidence
+    case lightbox
+    case mappop
+    case card
+    case item
+    case freeMenu
+
+    var id: String { rawValue }
+
+    var prefersLarge: Bool {
+        switch self {
+        case .lightbox, .mappop, .tools, .bag: return true
+        default: return false
+        }
+    }
+}
+
+enum L19DialogKind {
+    case clearXmas
+    case leaveStory
+    case pauseRound
+    case replay
+    case resetLook
+    case leaveHunt
+    case scanLocked
+    case dropItem
+}
+
+struct L19Dialog: Identifiable {
+    let id = UUID()
+    let kind: L19DialogKind
+    let title: CheinCopy
+    let message: CheinCopy
+    let confirm: CheinCopy
+    let cancel: CheinCopy
+}
+
+struct L19ChatLine: Identifiable {
+    let id = UUID()
+    let mine: Bool
+    let text: CheinCopy
+}
+
+struct L19Item: Identifiable {
+    let id = UUID()
+    let name: CheinCopy
+}
+
+enum L19Prizes {
+    static let all: [CheinCopy] = [
+        CheinCopy(zh: "一块桂花糕", en: "A piece of osmanthus cake"),
+        CheinCopy(zh: "旧明信片", en: "An old postcard"),
+        CheinCopy(zh: "猫爪贴纸", en: "A paw-print sticker"),
+        CheinCopy(zh: "一杯热茶", en: "A cup of hot tea"),
+        CheinCopy(zh: "铜钥匙", en: "A brass key"),
+        CheinCopy(zh: "老电影票", en: "An old cinema ticket"),
+        CheinCopy(zh: "梧桐叶书签", en: "A plane-leaf bookmark"),
+        CheinCopy(zh: "胶片一卷", en: "A roll of film"),
+    ]
+}
+
+enum L19Shops {
+    static let all: [(name: CheinCopy, detail: CheinCopy, status: String)] = [
+        (L19Copy.catCafe, L19Copy.shopCat, "done"),
+        (L19Copy.bakery, L19Copy.queueAdvice, "crowded"),
+        (L19Copy.florist, L19Copy.page48, "open"),
+        (L19Copy.bookshop, L19Copy.unknownRoad, "locked"),
+        (L19Copy.studio, L19Copy.photoTogether, "open"),
+        (L19Copy.teaRoom, L19Copy.unknownRoad, "locked"),
+    ]
+
+    static func statusCopy(_ status: String) -> CheinCopy {
+        switch status {
+        case "done": return L19Copy.doneStamp
+        case "crowded": return L19Copy.inLine
+        case "locked": return L19Copy.unknownRoad
+        default: return L19Copy.openNow
+        }
+    }
+}
+
+@MainActor
+final class L19Session: ObservableObject {
+    @Published var pageID: String
+    @Published var state: String
+    @Published private(set) var stack: [L19Frame] = []
+    @Published var sheet: L19Sheet?
+    @Published var dialog: L19Dialog?
+    @Published var outcome: CheinCopy?
+    @Published var outcomeTick = 0
+    @Published var haptic: CheinHaptic = .selection
+    @Published var hapticTick = 0
+    @Published var themeIndex = 0
+    @Published var selectedTheme = 0
+    @Published var look: L19Look
+    @Published var authorLook: L19Look
+    @Published var chapterIndex = 0
+    @Published var doneStops: Set<String> = []
+    @Published var solved: Set<String> = []
+    @Published var items: [L19Item] = []
+    @Published var points = 0
+    @Published var packOpen = false
+    @Published var paused = false
+    @Published var bagTab = 0
+    @Published var currentStopID: String?
+    @Published var arrived = false
+    @Published var storyStopID: String?
+    @Published var listenOn = false
+    @Published var footprints = true
+    @Published var reminderOn = true
+    @Published var musicOn = true
+    @Published var narration = false
+    @Published var motionOn = true
+    @Published var chatDraft = ""
+    @Published var chat: [L19ChatLine] = []
+    @Published var evidenceKept = false
+    @Published var xmasCityID = "sh"
+    @Published var xmasRoute = 0
+    @Published var xmasStep = 0
+    @Published var xmasGot = 0
+    @Published var xmasResume = true
+    @Published var xmasLit: [String: Int] = ["sh": 2, "hk": 5]
+    @Published var seat = 1
+    @Published var busy = false
+    @Published var itemPrompt: L19Item?
+    @Published var ambientOn = true
+
+    var theme: L19Theme { L19Content.theme(themeIndex) }
+    var city: L19XmasCity? { L19Content.city(xmasCityID) }
+    var canGoBack: Bool { !stack.isEmpty }
+
+    var playable: [L19Chapter] { theme.playable }
+    var chapter: L19Chapter {
+        let list = playable
+        guard !list.isEmpty else { return theme.chapters[0] }
+        return list[min(chapterIndex, list.count - 1)]
+    }
+
+    var currentStop: L19Stop? {
+        guard let currentStopID else { return nil }
+        return theme.stops.first { $0.id == currentStopID }
+    }
+
+    var storyStop: L19Stop? {
+        guard let storyStopID else { return theme.orderedStops.first }
+        return theme.stops.first { $0.id == storyStopID } ?? theme.orderedStops.first
+    }
+
+    var xmasRouteValue: L19XmasRoute? {
+        guard let city, !city.routes.isEmpty else { return nil }
+        return city.routes[min(xmasRoute, city.routes.count - 1)]
+    }
+
+    var finishPoints: Int { points == 0 ? 480 : points }
+    var finishLit: Int {
+        if !doneStops.isEmpty { return doneStops.count }
+        if state == "ended" { return 5 }
+        return theme.orderedStops.count
+    }
+
+    init(pageID: String, state: String) {
+        let id = CheinLink.to(pageID)
+        self.pageID = id
+        self.state = L19Session.known(id, state)
+        let author = L19Look.author(for: L19Content.theme(0))
+        self.look = author
+        self.authorLook = author
+        self.chat = []
+    }
+
+    static func known(_ id: String, _ state: String) -> String {
+        guard let spec = L19Games.pages.first(where: { $0.id == id }) else { return state }
+        return spec.states.contains(state) ? state : (spec.states.first ?? "normal")
+    }
+
+    func pulse(_ haptic: CheinHaptic = .selection) {
+        self.haptic = haptic
+        hapticTick += 1
+    }
+
+    func report(_ copy: CheinCopy, haptic: CheinHaptic? = .light) {
+        outcome = copy
+        outcomeTick += 1
+        if let haptic { pulse(haptic) }
+    }
+
+    func show(_ next: String) {
+        state = L19Session.known(pageID, next)
+    }
+
+    func go(_ id: String, state: String = "normal", outcome: CheinCopy? = nil) {
+        let target = CheinLink.to(id)
+        stack.append(L19Frame(pageID: pageID, state: self.state))
+        pageID = target
+        self.state = L19Session.known(target, state)
+        sheet = nil
+        dialog = nil
+        if let outcome { report(outcome) }
+    }
+
+    func back(quietly: Bool = false) {
+        dialog = nil
+        sheet = nil
+        guard let last = stack.popLast() else {
+            if !quietly { report(L19Copy.leftHere) }
+            return
+        }
+        pageID = last.pageID
+        state = last.state
+        if !quietly { report(L19Copy.wentBack) }
+    }
+
+    func leaveGame() {
+        report(L19Copy.leftGame)
+        back(quietly: true)
+    }
+
+    func ask(_ kind: L19DialogKind, title: CheinCopy, message: CheinCopy, confirm: CheinCopy, cancel: CheinCopy) {
+        dialog = L19Dialog(kind: kind, title: title, message: message, confirm: confirm, cancel: cancel)
+        pulse(.warning)
+    }
+
+    func cancelDialog() {
+        dialog = nil
+        report(CheinCopy(zh: "先留着", en: "Left it as it is"))
+    }
+
+    func confirmDialog() {
+        guard let dialog else { return }
+        switch dialog.kind {
+        case .clearXmas:
+            xmasResume = false
+            xmasStep = 0
+            self.dialog = nil
+            report(L19Copy.progressCleared, haptic: .success)
+        case .leaveStory:
+            self.dialog = nil
+            back()
+        case .pauseRound:
+            paused.toggle()
+            self.dialog = nil
+            report(paused ? L19Copy.pausedToast : L19Copy.resumedToast, haptic: .medium)
+        case .replay:
+            resetPlay()
+            show("intro")
+            self.dialog = nil
+            report(L19Copy.newRoundStarted, haptic: .success)
+        case .resetLook:
+            look = authorLook
+            show("normal")
+            self.dialog = nil
+            report(L19Copy.restored, haptic: .success)
+        case .leaveHunt:
+            self.dialog = nil
+            report(L19Copy.progressSaved, haptic: .success)
+            back(quietly: true)
+        case .scanLocked:
+            self.dialog = nil
+            report(L19Copy.noCode, haptic: .warning)
+        case .dropItem:
+            if let itemPrompt, let index = items.firstIndex(where: { $0.id == itemPrompt.id }) {
+                items.remove(at: index)
+            }
+            itemPrompt = nil
+            sheet = nil
+            self.dialog = nil
+            report(L19Copy.dropped, haptic: .warning)
+        }
+    }
+
+    func selectTheme(_ index: Int) {
+        selectedTheme = index
+        let name = L19Content.theme(index).name
+        report(CheinCopy(zh: "已换到\(name.zh)", en: "Switched to \(name.en)"))
+    }
+
+    func pickTheme(_ index: Int) {
+        themeIndex = index
+        selectedTheme = index
+        let theme = self.theme
+        authorLook = L19Look.author(for: theme)
+        look = authorLook
+        resetPlay()
+        go("play-session", state: "intro", outcome: CheinCopy(zh: "已进入\(theme.name.zh)", en: "Entered \(theme.name.en)"))
+    }
+
+    func editTheme(_ index: Int) {
+        themeIndex = index
+        selectedTheme = index
+        authorLook = L19Look.author(for: theme)
+        look = authorLook
+        go("theme-editor", outcome: CheinCopy(zh: "正在改\(theme.name.zh)的外观", en: "Editing the look of \(theme.name.en)"))
+    }
+
+    func setFamily(_ id: String) {
+        look.family = id
+        let allowed = Set(L19LookTable.palettes(for: id).map(\.0))
+        if !allowed.contains(look.palette) || (look.palette == "xmas" && id != "stardust") {
+            look.palette = L19LookTable.defaultPalette(id)
+        }
+        pulse()
+    }
+
+    func setPalette(_ id: String) {
+        look.palette = id
+        pulse()
+    }
+
+    func setFont(_ id: String) {
+        look.font = id
+        pulse()
+    }
+
+    func setBackground(_ id: String) {
+        look.background = id
+        pulse()
+    }
+
+    /// 14 and 22 are the prototype's body-size bounds, kept as content. Layout still uses CheinTextStyle.
+    func stepSize(_ delta: Int) {
+        let next = min(22, max(14, look.size + delta))
+        guard next != look.size else { return }
+        look.size = next
+        pulse()
+    }
+
+    func toggleReduceMotion() {
+        look.reduceMotion.toggle()
+        report(look.reduceMotion ? L19Copy.reduced : L19Copy.motionRestored)
+    }
+
+    func beginSave() {
+        guard state != "submitting" else { return }
+        show("submitting")
+        Task { await self.finishSave() }
+    }
+
+    func finishSave() async {
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        guard pageID == "theme-editor", state == "submitting" else { return }
+        show("success")
+        report(L19Copy.lookSaved, haptic: .success)
+    }
+
+    func resetPlay() {
+        chapterIndex = 0
+        doneStops = []
+        solved = []
+        items = []
+        points = 0
+        packOpen = false
+        paused = false
+        currentStopID = nil
+        arrived = false
+        storyStopID = nil
+        listenOn = false
+        evidenceKept = false
+        chatDraft = ""
+        chat = []
+        seat = 1
+        busy = false
+    }
+
+    func openStop(_ id: String, here: Bool) {
+        currentStopID = id
+        arrived = here
+        sheet = .stop
+        pulse()
+    }
+
+    func markArrived() {
+        arrived = true
+        report(CheinCopy(zh: "已到达这一站", en: "You are at this stop"), haptic: .success)
+    }
+
+    func solveStop() {
+        guard let stop = currentStop, !doneStops.contains(stop.id) else {
+            sheet = nil
+            show("normal")
+            return
+        }
+        doneStops.insert(stop.id)
+        solved.insert(stop.id)
+        points += 30
+        let prize = L19Prizes.all[items.count % L19Prizes.all.count]
+        items.append(L19Item(name: prize))
+        sheet = nil
+        show("normal")
+        report(CheinCopy(zh: "背包 +1 · \(prize.zh)", en: "Backpack +1 · \(prize.en)"), haptic: .success)
+    }
+
+    func scanArrive() {
+        sheet = nil
+        report(L19Copy.scanned, haptic: .success)
+        if let next = theme.orderedStops.first(where: { !doneStops.contains($0.id) }) {
+            currentStopID = next.id
+            arrived = true
+            sheet = .stop
+        }
+    }
+
+    func lockWalk() {
+        report(L19Copy.lockWalkDone, haptic: .success)
+        arrived = true
+    }
+
+    func sendChat() {
+        let line = chatDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty else {
+            report(L19Copy.needALine, haptic: .warning)
+            return
+        }
+        chat.append(L19ChatLine(mine: true, text: CheinCopy(zh: line, en: line)))
+        chat.append(L19ChatLine(mine: false, text: L19Copy.catReply))
+        chatDraft = ""
+        report(L19Copy.sentToCat, haptic: .success)
+    }
+
+    func jumpChapter(_ index: Int) {
+        chapterIndex = index
+        sheet = nil
+        show("gate")
+        let name = chapter.name
+        report(CheinCopy(zh: "已翻到\(name.zh)", en: "Opened \(name.en)"))
+    }
+
+    func toggleListen() {
+        listenOn.toggle()
+        report(listenOn ? L19Copy.listenOn : L19Copy.listenOff)
+    }
+
+    func toggleFootprints() {
+        footprints.toggle()
+        report(footprints ? L19Copy.footprintsOn : L19Copy.footprintsOff)
+    }
+
+    func toggleReminder() {
+        reminderOn.toggle()
+        report(reminderOn ? L19Copy.reminderOn : L19Copy.reminderOff)
+    }
+
+    func toggleMusic() {
+        musicOn.toggle()
+        report(musicOn ? L19Copy.nowPlaying : L19Copy.musicPaused)
+    }
+
+    func toggleNarration() {
+        narration.toggle()
+        report(narration ? L19Copy.narrationOn : L19Copy.narrationOff)
+    }
+
+    func toggleMotion() {
+        motionOn.toggle()
+        report(motionOn ? L19Copy.motionOn : L19Copy.motionOff)
+    }
+
+    func toggleAmbient() {
+        ambientOn.toggle()
+        report(ambientOn ? L19Copy.nowPlaying : L19Copy.musicPaused)
+    }
+
+    func openPack() {
+        packOpen = true
+        show("free")
+        report(L19Copy.packOpen, haptic: .success)
+    }
+
+    func useItem() {
+        guard let itemPrompt, let index = items.firstIndex(where: { $0.id == itemPrompt.id }) else { return }
+        items.remove(at: index)
+        self.itemPrompt = nil
+        sheet = nil
+        report(L19Copy.usedItem, haptic: .success)
+    }
+
+    func keepItem() {
+        itemPrompt = nil
+        sheet = nil
+        report(L19Copy.keptItem)
+    }
+
+    func keepEvidence() {
+        evidenceKept = true
+        sheet = nil
+        report(L19Copy.keptClue, haptic: .success)
+    }
+
+    func playVoice() {
+        report(L19Copy.playingVoice)
+    }
+
+    func redeemSeat() {
+        guard !busy else { return }
+        busy = true
+        Task { await self.finishRedeem() }
+    }
+
+    func finishRedeem() async {
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        busy = false
+        report(L19Copy.redeemed, haptic: .success)
+    }
+
+    func reseat() {
+        seat += 1
+        report(L19Copy.reseated)
+    }
+
+    func copyShareLink() {
+        let link = "https://chein.app/share"
+        #if canImport(UIKit)
+        UIPasteboard.general.string = link
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(link, forType: .string)
+        #endif
+        sheet = nil
+        report(L19Copy.linkCopied, haptic: .success)
+    }
+
+    func shareWeChat() {
+        sheet = nil
+        report(L19Copy.sentWeChat, haptic: .success)
+    }
+
+    func shareMoments() {
+        sheet = nil
+        report(L19Copy.sharedMoments, haptic: .success)
+    }
+
+    func makePoster() {
+        sheet = nil
+        report(L19Copy.posterReady, haptic: .success)
+    }
+
+    func saveImage() {
+        sheet = nil
+        report(L19Copy.savedPhotos, haptic: .success)
+    }
+
+    func advanceChapter() {
+        if chapterIndex + 1 >= playable.count {
+            show("success")
+            report(CheinCopy(zh: "这一章走完了", en: "This chapter is finished"), haptic: .success)
+        } else {
+            chapterIndex += 1
+            show("leg")
+            report(CheinCopy(zh: "下一章在前面", en: "The next chapter is ahead"))
+        }
+    }
+
+    func holdIfNeeded() async {
+        guard pageID == "play-session", state == "hold" else { return }
+        try? await Task.sleep(nanoseconds: 4_500_000_000)
+        guard pageID == "play-session", state == "hold" else { return }
+        report(L19Copy.captainReleased, haptic: .success)
+        show("gate")
+    }
+
+    func openXmas(city id: String, state: String, outcome: CheinCopy) {
+        xmasCityID = id
+        if state == "normal" {
+            xmasRoute = 0
+        }
+        go("xmas-hunt", state: state, outcome: outcome)
+    }
+
+    func openXmasRoute(_ index: Int) {
+        xmasRoute = index
+        show("detail")
+        if let route = xmasRouteValue {
+            report(CheinCopy(zh: "看\(route.name.zh)", en: "Looking at \(route.name.en)"))
+        }
+    }
+
+    func toastTree(_ route: Int, _ stop: Int) {
+        guard let city, city.routes.indices.contains(route), city.routes[route].stops.indices.contains(stop) else { return }
+        xmasRoute = route
+        let place = city.routes[route].stops[stop]
+        show("detail")
+        report(CheinCopy(zh: "\(place.name.zh)　\(place.say.zh)", en: "\(place.name.en) — \(place.say.en)"))
+    }
+
+    func arriveTree() {
+        guard !busy else { return }
+        busy = true
+        Task { await self.finishArrive() }
+    }
+
+    func finishArrive() async {
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        busy = false
+        guard pageID == "xmas-hunt", state == "hunting" else { return }
+        xmasGot += 1
+        xmasLit[xmasCityID, default: 0] += 1
+        xmasStep += 1
+        let count = xmasRouteValue?.stops.count ?? 0
+        if xmasStep >= count {
+            show("xmas-finale")
+        } else {
+            show("hunting")
+        }
+        report(L19Copy.photoKept, haptic: .success)
+    }
+
+    func flipIfNeeded() async {
+        guard pageID == "xmas-hunt", state == "flip" else { return }
+        try? await Task.sleep(nanoseconds: 2_600_000_000)
+        guard pageID == "xmas-hunt", state == "flip" else { return }
+        xmasStep = 0
+        show("hunting")
+    }
+
+    func startHunt() {
+        xmasStep = 0
+        show("hunting")
+        report(CheinCopy(zh: "开始走这条路线", en: "Started this route"), haptic: .success)
+    }
+
+    func anotherRoute() {
+        let count = city?.routes.count ?? 1
+        xmasRoute = (xmasRoute + 1) % max(count, 1)
+        xmasStep = 0
+        show("normal")
+        report(CheinCopy(zh: "换了一条路线", en: "Switched to another route"))
+    }
+
+    func chapterIndex(of stop: L19Stop) -> Int {
+        theme.chapters.firstIndex { $0.id == stop.chapterID } ?? 0
+    }
+
+    func canRead(_ stop: L19Stop) -> Bool {
+        doneStops.contains(stop.id) || chapterIndex(of: stop) <= chapterIndex
+    }
+
+    func resultCopy(for stop: L19Stop, ended: Bool) -> CheinCopy {
+        if solved.contains(stop.id) { return L19Copy.solved }
+        if doneStops.contains(stop.id) { return L19Copy.skipped }
+        return ended ? L19Copy.skipped : L19Copy.solved
+    }
+}
+
+enum L19Format {
+    static func dateLine(_ lang: CheinLang, name: String) -> String {
+        let date = Date()
+        let calendar = Calendar(identifier: .gregorian)
+        if lang == .en {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US")
+            formatter.setLocalizedDateFormatFromTemplate("EEE MMM d")
+            return "\(formatter.string(from: date)) · \(name)"
+        }
+        let month = calendar.component(.month, from: date)
+        let day = calendar.component(.day, from: date)
+        let week = calendar.component(.weekday, from: date) - 1
+        let marks = Array("日一二三四五六")
+        let mark = marks.indices.contains(week) ? String(marks[week]) : ""
+        return "\(month)月\(day)日 周\(mark) · \(name)"
+    }
+
+    static func chapterWalk(_ count: Int, _ lang: CheinLang) -> String {
+        if lang == .en { return "\(count) stops · about \(count * 9) min" }
+        return "本章要走 \(count) 站 · 约 \(count * 9) 分钟"
+    }
+
+    static func walkMinutes(_ number: Int, _ lang: CheinLang) -> String {
+        let minutes = 3 + (number % 4)
+        if lang == .en { return "Next stop · stop \(number) · about \(minutes) min on foot" }
+        return "下一站 · 第 \(number) 站 · 步行约 \(minutes) 分钟"
+    }
+
+    static func paidLine(_ count: Int, _ lang: CheinLang) -> String {
+        guard count > 0 else { return "" }
+        if lang == .en { return count == 1 ? " · 1 paid stop" : " · \(count) paid stops" }
+        return " · 含 \(count) 处收费"
+    }
+
+    static func routeMeta(_ route: L19XmasRoute, _ lang: CheinLang) -> String {
+        if lang == .en {
+            return "Walk \(route.kilometers) km · about \(route.minutes) min · \(route.stops.count) trees"
+        }
+        return "走路 \(route.kilometers) 公里 · 约 \(route.minutes) 分钟 · \(route.stops.count) 棵树"
+    }
+
+    static func fit(_ index: Int, _ lang: CheinLang) -> String {
+        switch index % 4 {
+        case 0: return L19Copy.fitShort.text(lang)
+        case 1: return L19Copy.fitIndoor.text(lang)
+        case 2: return L19Copy.fitStroll.text(lang)
+        default: return L19Copy.fitNight.text(lang)
+        }
+    }
+
+    static func letter(_ index: Int) -> String {
+        let letters = Array("ABCDE")
+        return letters.indices.contains(index) ? String(letters[index]) : "\(index + 1)"
+    }
+
+    static func people(_ count: Int, _ lang: CheinLang) -> String {
+        if lang == .en { return "\(count) \(L19Copy.playingLine.en)" }
+        return "\(count) \(L19Copy.playingLine.zh)"
+    }
+}
