@@ -9,13 +9,18 @@ struct L11SheetHost: View {
     var body: some View {
         L11Scroll {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                HStack {
+                ZStack {
                     Text(title)
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    CheinGlassClose { store.sheet = nil }
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, CheinHit.minimum)
+                    HStack {
+                        Spacer(minLength: 0)
+                        CheinGlassClose { store.sheet = nil }
+                    }
                 }
                 content
             }
@@ -28,21 +33,13 @@ struct L11SheetHost: View {
     private var title: String {
         switch sheet {
         case .share: t("分享", "Share")
-        case .review: t("评价场次", "Review this session")
+        case .review: t("评价场次", "Rate this session")
         case .participants: t("选择参与人信息", "Choose participant info")
         case .tickets: t("选择票种", "Choose a ticket type")
         case .coupons: t("选择优惠券", "Choose a coupon")
         case .pay: t("确认付款", "Confirm payment")
-        case .result: resultTitle
-        case .participantForm: store.editingID == nil ? t("新增参与人", "Add participant") : t("编辑参与人", "Edit participant")
-        }
-    }
-
-    private var resultTitle: String {
-        switch store.payPhase {
-        case .ok: store.quote.total > 0 ? t("支付成功", "Payment successful") : t("报名成功", "You're in")
-        case .fail: t("这笔没有付成功", "This payment didn't go through")
-        case .loading: t("确认支付结果", "Confirm payment result")
+        case .result: ""
+        case .participantForm: store.editingID == nil ? t("新增参与人", "Add participant") : t("编辑参与人", "Edit participants")
         }
     }
 
@@ -104,7 +101,7 @@ struct L11SheetHost: View {
 
     private var review: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Text(t("未参与本次活动的评价不计首评积分", "Reviews from people who didn't join this event don't count toward first-review points"))
+            Text(t("未参与本次活动的评价不计首评积分", "Reviews for events you didn't attend don't earn first-review points"))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -159,7 +156,7 @@ struct L11SheetHost: View {
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(t("查看评论大图", "View full-size image"))
+                    .accessibilityLabel(t("查看评论大图", "View comment image"))
                     Button {
                         store.reviewImages = max(0, store.reviewImages - 1)
                         store.pulse(.selection)
@@ -170,7 +167,7 @@ struct L11SheetHost: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(t("删除这张评论图", "Delete this review photo"))
+                    .accessibilityLabel(t("删除这张评论图", "Delete this comment image"))
                 }
             }
             if store.reviewImages < 9 {
@@ -199,8 +196,10 @@ struct L11SheetHost: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             Text(t("本单需要 \(store.need) 位参与人 · 已选 \(store.picked.count)", "This order needs \(store.need) participants · Selected \(store.picked.count)"))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textTertiary)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
             if store.participants.isEmpty {
                 L11Status(
                     systemImage: "person",
@@ -227,8 +226,8 @@ struct L11SheetHost: View {
                                         .font(.chein(.footnote))
                                         .foregroundStyle(CheinColor.textSecondary)
                                 }
-                                Spacer()
-                                L11Radio(isOn: store.picked.contains(person.id))
+                                Spacer(minLength: CheinRadius.s)
+                                CheckoutMark(isOn: store.picked.contains(person.id))
                             }
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
@@ -269,14 +268,15 @@ struct L11SheetHost: View {
                         Text(ticket.priceText(lang: lang))
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(off ? CheinColor.textTertiary : CheinColor.textPrimary)
-                        if store.tid == ticket.id {
-                            L11Radio(isOn: true)
-                        }
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
+                    .background(store.tid == ticket.id ? CheinColor.secondaryFill : Color.clear)
+                    .opacity(off ? 0.45 : 1)
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(store.tid == ticket.id ? .isSelected : .isButton)
             }
         }
     }
@@ -299,7 +299,7 @@ struct L11SheetHost: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                     Spacer()
-                    L11Radio(isOn: store.couponID == nil)
+                    CheckoutMark(isOn: store.couponID == nil)
                 }
                 .padding(CheinSpace.side)
                 .frame(minHeight: CheinSpace.rowHeight)
@@ -325,17 +325,23 @@ struct L11SheetHost: View {
         Button {
             store.selectCoupon(coupon.id, lang: lang)
         } label: {
-            HStack(spacing: CheinRadius.s) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            HStack(spacing: 0) {
+                VStack(spacing: CheinRadius.xs) {
                     Text(coupon.valueText(lang: lang))
                         .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(usable ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .foregroundStyle(usable ? CheinColor.warning : CheinColor.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(coupon.ruleText(lang: lang))
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(usable ? CheinColor.warning : CheinColor.textTertiary)
+                        .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(minWidth: CheinSpace.rowHeight, alignment: .leading)
+                .padding(CheinRadius.s)
+                .frame(width: CheinSpace.rowHeight + CheinSpace.sectionTop)
+                .frame(maxHeight: .infinity)
+                .background(usable ? CheinColor.warning.opacity(0.18) : CheinColor.secondaryFill)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(coupon.name.text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -347,19 +353,23 @@ struct L11SheetHost: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Text(couponWhy(coupon) ?? coupon.until.text(lang))
                         .font(.chein(.footnote))
-                        .foregroundStyle(couponWhy(coupon) == nil ? CheinColor.textTertiary : CheinColor.destructive)
+                        .foregroundStyle(couponWhy(coupon) == nil ? CheinColor.textTertiary : CheinColor.warning)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: CheinRadius.xs)
+                .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if usable {
-                    L11Radio(isOn: store.couponID == coupon.id)
+                    CheckoutMark(isOn: store.couponID == coupon.id)
+                        .padding(.trailing, CheinRadius.s)
                 }
             }
-            .padding(CheinSpace.side)
-            .frame(minHeight: CheinSpace.rowHeight)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .frame(minHeight: CheinSpace.rowHeight + CheinSpace.side)
+            .background(CheinColor.surface)
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
+            .opacity(usable ? 1 : 0.45)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(store.couponID == coupon.id ? .isSelected : .isButton)
     }
 
     private func couponWhy(_ coupon: L11Coupon) -> String? {
@@ -367,7 +377,7 @@ struct L11SheetHost: View {
         if coupon.expired { return t("已过期", "Expired") }
         if coupon.nightOnly && store.aid != "a1" { return t("不适用于本活动", "Not applicable to this event") }
         if store.quote.subtotal < coupon.minSpend {
-            return t("未满足使用门槛（满 \(Int(coupon.minSpend)) 可用）", "Usage threshold not met (spend \(Int(coupon.minSpend)))")
+            return t("未满足使用门槛（满 \(Int(coupon.minSpend)) 可用）", "Usage threshold not met (spend \(Int(coupon.minSpend)) available)")
         }
         return t("暂不满足使用条件", "Doesn't meet usage requirements yet")
     }
@@ -414,7 +424,7 @@ struct L11SheetHost: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                 Spacer()
-                L11Radio(isOn: store.payMethod == id)
+                CheckoutMark(isOn: store.payMethod == id)
             }
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
@@ -426,7 +436,9 @@ struct L11SheetHost: View {
         Button(action: action) {
             Text(title)
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textTertiary)
+                .underline()
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
@@ -435,47 +447,67 @@ struct L11SheetHost: View {
 
     @ViewBuilder
     private var result: some View {
-        VStack(spacing: CheinSpace.side) {
+        VStack(spacing: CheinRadius.s) {
             switch store.payPhase {
             case .loading:
                 ProgressView()
+                    .controlSize(.large)
                     .tint(CheinColor.textPrimary)
                     .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                Text(t("确认支付结果", "Confirm payment result"))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(t("正在确认支付", "Confirming payment"))
-                    .font(.chein(.body))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             case .ok:
                 ZStack {
                     Circle().fill(CheinColor.success)
                     Image(systemName: "checkmark")
                         .font(.chein(.title2, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinColor.primaryText)
                 }
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                .frame(width: CheinSpace.rowHeight + CheinRadius.m, height: CheinSpace.rowHeight + CheinRadius.m)
+                Text(store.quote.total > 0 ? t("支付成功", "Payment successful") : t("报名成功", "You're in"))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(store.quote.total > 0
                      ? t("票已放入票夹，可随时出示入场码", "Your ticket is in Tickets. Show the entry code anytime")
                      : t("票已放入票夹，出发前 30 分钟到集合点核验", "Your ticket is in Tickets. Check in at the meeting point 30 min before start"))
-                    .font(.chein(.body))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(store.orderNumber(qty: store.qty, detailed: true))
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Capsule())
             case .fail:
                 ZStack {
-                    Circle().fill(CheinColor.destructive)
+                    Circle().fill(CheinColor.destructive.opacity(0.2))
                     Image(systemName: "xmark")
                         .font(.chein(.title2, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinColor.destructive)
                 }
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                .frame(width: CheinSpace.rowHeight + CheinRadius.m, height: CheinSpace.rowHeight + CheinRadius.m)
+                Text(t("这笔没有付成功", "This payment didn't go through"))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(t("未扣款，可重试", "Not charged. You can retry"))
-                    .font(.chein(.body))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 L11Pill(title: t("知道了", "Got it"), kind: .secondary, fills: false) {
                     store.sheet = nil
@@ -536,6 +568,10 @@ struct L11DialogOverlay: View {
         ZStack {
             CheinColor.ground.opacity(0.72)
                 .ignoresSafeArea()
+                .onTapGesture {
+                    store.dialog = nil
+                    store.pulse(.selection)
+                }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 Text(copy.title)
                     .font(.chein(.title3, weight: .bold))
@@ -552,6 +588,7 @@ struct L11DialogOverlay: View {
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .contentShape(CheinRadius.continuous(CheinRadius.sheet))
             .padding(CheinSpace.side)
         }
     }
@@ -579,55 +616,52 @@ struct L11DialogOverlay: View {
     }
 
     private func addressActions(full: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            actionRow(t("在地图中打开", "Open in Maps")) {
+        VStack(spacing: CheinRadius.s) {
+            L11Pill(title: t("在地图中打开", "Open in Maps"), kind: .secondary) {
                 store.dialog = nil
                 store.go("roam-map")
             }
             if full {
-                actionRow(t("用 Apple 地图导航", "Navigate with Apple Maps")) {
+                L11Pill(title: t("用 Apple 地图导航", "Navigate with Apple Maps"), kind: .secondary) {
                     store.dialog = nil
                     store.toast(t("正在打开 Apple 地图", "Opening Apple Maps"))
                 }
-                actionRow(t("用高德地图导航", "Navigate with Amap")) {
+                L11Pill(title: t("用高德地图导航", "Navigate with Amap"), kind: .secondary) {
                     store.dialog = nil
                     store.toast(t("正在打开高德地图", "Opening Amap"))
                 }
             }
-            actionRow(t("复制地址", "Copy address")) {
+            L11Pill(title: t("复制地址", "Copy address"), kind: .secondary) {
                 store.dialog = nil
                 store.toast(t("地址已复制", "Address copied"))
+            }
+            L11Pill(title: t("取消", "Cancel"), kind: .secondary) {
+                store.dialog = nil
+                store.pulse(.selection)
             }
         }
     }
 
     private var moreActions: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            actionRow(t("分享活动", "Share event")) { store.openShare() }
-            actionRow(t("复制活动链接", "Copy event link")) {
+        VStack(spacing: CheinRadius.s) {
+            L11Pill(title: t("分享活动", "Share event"), kind: .secondary) { store.openShare() }
+            L11Pill(title: t("复制活动链接", "Copy event link"), kind: .secondary) {
                 store.dialog = nil
                 store.toast(t("链接已复制", "Link copied"))
             }
-            actionRow(t("查看主题路线", "View theme route")) {
+            L11Pill(title: t("查看主题路线", "View theme route"), kind: .secondary) {
                 store.dialog = nil
                 store.go("topic-detail")
             }
-            actionRow(t("举报活动", "Report event"), destructive: true) {
+            L11Pill(title: t("举报活动", "Report event"), kind: .destructive, haptic: .warning) {
                 store.dialog = nil
                 store.go("report")
             }
+            L11Pill(title: t("取消", "Cancel"), kind: .secondary) {
+                store.dialog = nil
+                store.pulse(.selection)
+            }
         }
-    }
-
-    private func actionRow(_ title: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.chein(.body))
-                .foregroundStyle(destructive ? CheinColor.destructive : CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-        }
-        .buttonStyle(.plain)
     }
 
     private var copy: (title: String, message: String, confirm: String, cancel: String, danger: Bool) {

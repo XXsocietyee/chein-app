@@ -4,24 +4,30 @@ import CheinDesign
 struct CheckoutSuccessView: View {
     var store: L11Store
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var burst = false
 
     private var activity: L11Activity { L11Fixtures.activity(store.successAid) }
     private var ticket: L11Ticket {
         activity.tickets.first { $0.id == store.successTid } ?? activity.tickets[0]
     }
     private var free: Bool { store.successState == "free" || store.successTotal <= 0 }
+    private var ring: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent }
 
     var body: some View {
         L11Scroll {
-            VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 0) {
+                    header
+                    stub
+                    order
+                    actions
+                }
                 confetti
-                header
-                stub
-                order
-                actions
             }
         }
         .l11Nav(title: "", showsBack: false, showsTitle: false, back: {}, trailing: { done })
+        .onAppear { burst = true }
     }
 
     private var done: some View {
@@ -31,25 +37,16 @@ struct CheckoutSuccessView: View {
             Text(t("完成", "Done"))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: CheinHit.minimum)
         }
         .buttonStyle(.plain)
     }
 
     private var confetti: some View {
-        let tones = [CheinColor.warning, CheinColor.success, CheinColor.accent, CheinColor.destructive, CheinColor.sealInk, CheinColor.textPrimary]
-        return HStack(spacing: CheinRadius.xs) {
-            ForEach(0..<12, id: \.self) { index in
-                Circle()
-                    .fill(tones[index % tones.count])
-                    .frame(width: CheinRadius.s, height: CheinRadius.s)
-                    .opacity(0.9)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, CheinSpace.side)
-        .accessibilityHidden(true)
-        .animation(CheinMotion.pop, value: store.successState)
+        SuccessConfetti(reduceMotion: reduceMotion, burst: burst)
+            .frame(height: CheinSpace.sectionTop * 4 + CheinSpace.rowHeight)
+            .allowsHitTesting(false)
     }
 
     private var header: some View {
@@ -58,9 +55,12 @@ struct CheckoutSuccessView: View {
                 Circle().fill(CheinColor.success)
                 Image(systemName: "checkmark")
                     .font(.chein(.title2, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinColor.primaryText)
             }
-            .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+            .frame(width: ring, height: ring)
+            .scaleEffect(burst ? 1 : 0.3)
+            .opacity(burst ? 1 : 0)
+            .animation(reduceMotion ? nil : CheinMotion.pop, value: burst)
             Text(free ? t("报名成功", "You're in") : t("支付成功", "Payment successful"))
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -76,44 +76,64 @@ struct CheckoutSuccessView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+        .padding(.top, CheinSpace.side)
     }
 
     private var stub: some View {
         Button {
             store.go("ticket-detail")
         } label: {
-            HStack(spacing: CheinRadius.s) {
-                CheinRadius.continuous(CheinRadius.s)
-                    .fill(CheinColor.secondaryFill)
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+            HStack(spacing: 0) {
+                ZStack {
+                    CheinColor.secondaryFill
+                    Image(systemName: "mappin.circle")
+                        .font(.chein(.title2))
+                        .foregroundStyle(CheinColor.primaryText)
+                }
+                .frame(width: CheinSpace.rowHeight + CheinSpace.side + CheinRadius.m)
+                .frame(maxHeight: .infinity)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(activity.name.text(lang))
                         .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinColor.primaryText)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("\(ticket.name.text(lang)) × \(store.successQty)")
                         .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(CheinColor.primaryText.opacity(0.55))
                         .fixedSize(horizontal: false, vertical: true)
                     Text("\(activity.dateShort.text(lang)) · \(activity.meeting.text(lang))")
                         .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.primaryText.opacity(0.55))
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: CheinRadius.xs)
+                .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                tear
                 Image(systemName: "qrcode")
                     .font(.chein(.title2))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .foregroundStyle(CheinColor.primaryText)
+                    .frame(width: CheinSpace.rowHeight + CheinRadius.m)
+                    .frame(maxHeight: .infinity)
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .frame(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop)
+            .background(CheinColor.primaryFill)
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(.plain)
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop)
         .accessibilityLabel(t("查看入场码", "View entry code"))
+    }
+
+    private var tear: some View {
+        VStack(spacing: CheinRadius.xs) {
+            ForEach(0..<6, id: \.self) { _ in
+                Capsule()
+                    .fill(CheinColor.primaryText.opacity(0.18))
+                    .frame(width: CheinRadius.xs / 4, height: CheinRadius.xs)
+            }
+        }
+        .padding(.vertical, CheinRadius.s)
     }
 
     private var names: String {
@@ -122,7 +142,12 @@ struct CheckoutSuccessView: View {
     }
 
     private var order: some View {
-        L11Section(title: t("订单信息", "Order info")) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            Text(t("订单信息", "Order info"))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinRadius.xs)
             L11Card {
                 Button {
                     store.toast(t("订单号已复制", "Order number copied"))
@@ -135,8 +160,7 @@ struct CheckoutSuccessView: View {
                 } label: {
                     row(
                         free ? t("费用", "Fee") : t("实付金额", "Amount paid"),
-                        free ? t("免费", "Free") : L11Money.fixed(store.successTotal),
-                        chevron: true
+                        free ? t("免费", "Free") : L11Money.fixed(store.successTotal)
                     )
                 }
                 .buttonStyle(.plain)
@@ -154,18 +178,21 @@ struct CheckoutSuccessView: View {
                 .buttonStyle(.plain)
             }
         }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
     }
 
     private func row(_ title: String, _ value: String, chevron: Bool = false) -> some View {
-        HStack {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
             Text(title)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
+                .font(.chein(.body, weight: .medium))
+                .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
             Spacer(minLength: CheinRadius.s)
             Text(value)
                 .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.textTertiary)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
             if chevron {
@@ -186,12 +213,15 @@ struct CheckoutSuccessView: View {
             L11Pill(title: t("和队友一起出发", "Set out with your teammates"), systemImage: "person.2", kind: .secondary) {
                 store.go("team-create")
             }
-            HStack(spacing: CheinRadius.s) {
-                L11Pill(title: t("添加到日历", "Add to Calendar"), systemImage: "calendar", kind: .secondary) {
-                    store.toast(t("已添加到日历", "Added to Calendar"))
+            if lang == .en {
+                VStack(spacing: CheinRadius.s) {
+                    calendar
+                    orderButton
                 }
-                L11Pill(title: t("查看订单", "View order"), kind: .secondary) {
-                    store.go("order-detail")
+            } else {
+                HStack(spacing: CheinRadius.s) {
+                    calendar
+                    orderButton
                 }
             }
             L11Pill(title: t("分享给朋友", "Share with a friend"), systemImage: "square.and.arrow.up", kind: .secondary) {
@@ -202,7 +232,52 @@ struct CheckoutSuccessView: View {
         .padding(.top, CheinSpace.sectionTop)
     }
 
+    private var calendar: some View {
+        L11Pill(title: t("添加到日历", "Add to Calendar"), systemImage: "calendar", kind: .secondary) {
+            store.toast(t("已添加到日历", "Added to Calendar"))
+        }
+    }
+
+    private var orderButton: some View {
+        L11Pill(title: t("查看订单", "View order"), kind: .secondary) {
+            store.go("order-detail")
+        }
+    }
+
     private func t(_ zh: String, _ en: String) -> String {
-        L11TextPair.text(lang, zh: zh, en: en)
+        CheinCopy(zh: zh, en: en).text(lang)
+    }
+}
+
+private struct SuccessConfetti: View {
+    var reduceMotion: Bool
+    var burst: Bool
+
+    private let tones: [Color] = [
+        CheinColor.warning, CheinColor.success, CheinColor.accent,
+        CheinColor.destructive, CheinColor.sealInk, CheinColor.textPrimary
+    ]
+
+    var body: some View {
+        GeometryReader { geo in
+            ForEach(0..<28, id: \.self) { index in
+                let left = CGFloat(8 + (index * 31) % 84) / 100
+                let drift = (CGFloat((index * 47) % 120) / 120 - 0.5) * CheinSpace.rowHeight * 2
+                CheinRadius.continuous(CheinRadius.xs / 2)
+                    .fill(tones[index % tones.count])
+                    .frame(width: CheinRadius.xs, height: CheinRadius.s)
+                    .rotationEffect(.degrees(burst && reduceMotion == false ? 540 : 0))
+                    .opacity(burst && reduceMotion == false ? 0 : 0.95)
+                    .position(
+                        x: geo.size.width * left + (burst && reduceMotion == false ? drift : 0),
+                        y: burst && reduceMotion == false ? geo.size.height : CheinSpace.rowHeight
+                    )
+                    .animation(
+                        reduceMotion ? nil : CheinMotion.push.delay(Double(index % 7) * 0.06),
+                        value: burst
+                    )
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
