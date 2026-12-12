@@ -36,6 +36,8 @@ struct PoiChallengePage: View {
                 .padding(.horizontal, CheinSpace.side)
             case "done", "repeat":
                 medal
+            case "photo", "too-far":
+                photo
             case "quiz":
                 QuizKit(
                     lead: "官方地点挑战",
@@ -110,8 +112,8 @@ struct PoiChallengePage: View {
                 .frame(maxWidth: .infinity)
             Txt(again ? "再完成一次不会重复发放" : "勋章已放进徽章墙", role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
-            PButton("写一张城市签") { session.open("city-stamp") }
-            PButton("查看徽章墙", kind: .secondary) { session.open("badges") }
+            PButton("写一张城市签") { session.open(CheinLink.to("city-stamp")) }
+            PButton("查看徽章墙", kind: .secondary) { session.open(CheinLink.to("badges")) }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop)

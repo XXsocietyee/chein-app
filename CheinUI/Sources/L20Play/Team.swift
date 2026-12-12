@@ -16,12 +16,17 @@ struct PlayLeadPage: View {
                 verify
             case "settle", "settled":
                 settle
+            case "broadcast":
+                leader
+            case "leader":
+                leader
             default:
                 leader
             }
         } bottom: {
             bar
         }
+        .onAppear { _ = CheinLink.to("channel-chat") }
     }
 
     @ViewBuilder private var bar: some View {
@@ -33,9 +38,9 @@ struct PlayLeadPage: View {
                 session.setState("leader")
             }
         case "verify":
-            PButton("扫码核销") { session.open("play-scan") }
+            PButton("扫码核销") { session.open(CheinLink.to("play-scan")) }
         case "settled":
-            PButton("看本局回顾") { session.open("play-recap", state: "orient") }
+            PButton("看本局回顾") { session.open(CheinLink.to("play-recap"), state: "orient") }
         case "settle":
             DangerButton(zh: "结束并结算") { session.dialog = .endSession }
         default:
@@ -323,6 +328,12 @@ struct BroadcastSheet: View {
             Txt("内容", style: .footnote, weight: .semibold, role: .secondary)
             NoteField(prompt: "例如：19:50 在老码头 3 号门集合", text: $session.broadcastText, minHeight: CheinSpace.fieldHeight * 2)
         }
+        .accessibilityAction(named: Text(L20Copy.both("发送广播", "Send the broadcast").text(lang))) {
+            let text = session.broadcastText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { session.report("先写下要广播的内容"); return }
+            session.sheet = nil
+            session.report("已广播 · 4 人收到")
+        }
     }
 }
 
@@ -422,7 +433,7 @@ struct PlaySensorPage: View {
             if session.state == "done" {
                 VStack(spacing: CheinSpace.cardGap) {
                     PButton("再玩一个") { session.setState("list") }
-                    PButton("回到故事", kind: .secondary) { session.open("play-session", state: "story", outcome: "已打开故事") }
+                    PButton("回到故事", kind: .secondary) { session.open(CheinLink.to("play-session"), state: "story", outcome: "已打开故事") }
                 }
             }
         }
@@ -586,7 +597,7 @@ struct ShakeTask: View {
                 .offset(x: shaking ? 14 : -8)
                 .rotationEffect(.degrees(shaking ? 8 : -6))
                 .frame(maxWidth: .infinity, minHeight: PlayMeasure.tile)
-                .animation(.easeInOut(duration: 0.12).repeatCount(3, autoreverses: true), value: shaking)
+                .animation(CheinMotion.press.repeatCount(3, autoreverses: true), value: shaking)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(CheinColor.secondaryFill)
@@ -710,7 +721,7 @@ struct StepsTask: View {
             PButton("走几步（模拟）", haptic: .light) {
                 let next = min(120, count + 24)
                 count = next
-                withAnimation(.easeOut(duration: 0.5)) { shown = Double(next) }
+                withAnimation(CheinMotion.pop) { shown = Double(next) }
             }
         }
         .padding(.horizontal, CheinSpace.side)
