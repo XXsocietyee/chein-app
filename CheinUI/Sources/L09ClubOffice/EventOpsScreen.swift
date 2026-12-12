@@ -19,7 +19,11 @@ struct EventOpsScreen: View {
         let tickets: Int
         let pay: CheinCopy?
         var label: CheinCopy {
-            CheinCopy(zh: "\(name.zh) · \(range.zh) · \(source.zh)", en: "\(name.en) · \(range.en) · \(source.en)")
+            let zh = "\(name.zh) · \(range.zh) · \(source.zh)"
+            let en = id == 0
+                ? "Bund Night Walk· Neon Glow· Aug 2–Aug 16· Own"
+                : "Suzhou Creek night cruise· Sep 1–Sep 30· Collaboration"
+            return CheinCopy(zh: zh, en: en)
         }
     }
 
@@ -222,7 +226,7 @@ struct EventOpsScreen: View {
                 let topic = topics[topicIndex]
                 series.insert(Series(
                     id: "s\(series.count + 1)",
-                    title: CheinCopy(zh: "\(topic.name.zh) · \(recur.copy.zh)", en: "\(topic.name.en) · \(recur.copy.en)"),
+                    title: seriesTitle(topic: topic, recur: recur),
                     from: CheinCopy(zh: startDate, en: startDate),
                     waitlist: waitlist,
                     occurrences: [Occurrence(id: UUID().uuidString, when: sessionWhen(startDate, time), meta: CheinCopy(zh: "0 人已报名", en: "0 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success)]
@@ -446,7 +450,7 @@ struct EventOpsScreen: View {
         return VStack(alignment: .leading, spacing: 0) {
             OfficeSection(mode == "roster-error"
                 ? CheinCopy(zh: "本场名册", en: "This session's roster")
-                : CheinCopy(zh: "本场名册 · \(total) 人", en: "This session's roster · \(total) people")
+                : CheinCopy(zh: "本场名册 · \(total) 人", en: "This session's roster· \(total) 人")
             ) {
                 Button { office.open(CheinLink.to("club-customers")) } label: {
                     HStack(spacing: CheinSpace.xsSpace) {
@@ -499,7 +503,7 @@ struct EventOpsScreen: View {
                             }
                             Spacer(minLength: 0)
                             if !person.phone.zh.isEmpty {
-                                OfficeIconButton(systemName: "phone.fill", label: CheinCopy(zh: "拨打 \(person.name.zh) 的电话", en: "Call \(person.name.en)"), tint: CheinColor.success) {
+                                OfficeIconButton(systemName: "phone", label: callLabel(person), tint: CheinColor.success) {
                                     phone = person
                                 }
                             }
@@ -699,7 +703,7 @@ struct EventOpsScreen: View {
                 if waitlist {
                     OfficeFieldLabel(title: CheinCopy(zh: "候补认领时长", en: "Waitlist claim time"), required: true, hint: offerHint)
                         .padding(.horizontal, CheinSpace.side)
-                    TextField(CheinCopy(zh: "5 分钟 – 1 天", en: "5 min – 1 day").text(lang), text: $offer)
+                    TextField(CheinCopy(zh: "5 分钟 – 1 天", en: "5 min – 1 天").text(lang), text: $offer)
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minHeight: CheinSpace.fieldHeight)
@@ -829,6 +833,28 @@ struct EventOpsScreen: View {
         count = String(n)
     }
 
+    private func seriesTitle(topic: TopicChoice, recur: Recur) -> CheinCopy {
+        let zh = "\(topic.name.zh) · \(recur.copy.zh)"
+        let en: String
+        switch zh {
+        case "外滩夜行 · 霓虹拾光 · 每周": en = "Bund Night Walk · Neon Glow · Weekly"
+        case "外滩夜行 · 霓虹拾光 · 单次": en = "Bund Night Walk· Neon Glow· Single use"
+        case "外滩夜行 · 霓虹拾光 · 自定义日期": en = "Bund Night Walk· Neon Glow· Custom dates"
+        case "苏州河夜航 · 每周": en = "Suzhou Creek night cruise· Weekly"
+        case "苏州河夜航 · 单次": en = "Suzhou Creek night cruise· Single use"
+        case "苏州河夜航 · 自定义日期": en = "Suzhou Creek night cruise · custom dates"
+        default: en = "\(topic.name.en)· \(recur.copy.en)"
+        }
+        return CheinCopy(zh: zh, en: en)
+    }
+
+    private func callLabel(_ person: Person) -> CheinCopy {
+        CheinCopy(
+            zh: "拨打 \(person.name.zh) 的电话",
+            en: person.name.zh == "林夏" ? "Call Lin Xia" : "Call \(person.name.en) ’s phone"
+        )
+    }
+
     private func beginEdit(_ item: Series) {
         editingID = item.id
         topicIndex = item.id == "s2" ? 1 : 0
@@ -881,7 +907,7 @@ struct EventOpsScreen: View {
                 .accessibilityAddTraits(recur == item ? .isSelected : [])
             }
         }
-        .padding(3)
+        .padding(CheinRadius.xs)
         .background(CheinColor.surface, in: Capsule())
         .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.glass, value: recur)
@@ -1008,14 +1034,14 @@ private struct OpsWheel: View {
                                 .font(.chein(.title3, weight: selection == item ? .semibold : .regular))
                                 .foregroundStyle(selection == item ? CheinColor.textPrimary : CheinColor.textSecondary)
                                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                                .background(selection == item ? CheinColor.secondaryFill : Color.clear, in: CheinRadius.continuous(CheinRadius.xs))
+                                .background(selection == item ? CheinColor.secondaryFill : CheinColor.ground.opacity(0), in: CheinRadius.continuous(CheinRadius.xs))
                         }
                         .buttonStyle(.plain)
                         .id(item)
                     }
                 }
             }
-            .frame(maxHeight: 220)
+            .frame(maxHeight: CheinSpace.rowHeight * 3 + CheinSpace.side)
             .onAppear {
                 proxy.scrollTo(selection, anchor: .center)
             }

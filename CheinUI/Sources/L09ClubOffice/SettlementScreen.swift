@@ -69,6 +69,8 @@ struct SettlementScreen: View {
         )
     ]
 
+    private let creditLine = CheinCopy(zh: "入账单号 ST-20260828-0142", en: "Credit no. ST-20260828-0142")
+
     private let session = Session(
         name: CheinCopy(zh: "外滩夜行 · 霓虹拾光 · 8月31日场", en: "Bund Night Walk · Neon Glow · Aug 31 session"),
         net: "¥2,816.00",
@@ -365,7 +367,7 @@ struct SettlementScreen: View {
     private func sheetBody(_ item: ActiveSheet) -> some View {
         switch item {
         case .topic:
-            OfficeSheet(title: CheinCopy(zh: "\(topics[0].name.zh) · 主题结算", en: "\(topics[0].name.en) · Theme settlement"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "\(topics[0].name.zh) · 主题结算", en: "Bund building clues· Theme settlement"), onClose: { sheet = nil }) {
                 VStack(spacing: 0) {
                     ForEach(Array(topicSheetLines.enumerated()), id: \.offset) { _, line in
                         OfficeKV(key: line.0.text(lang), value: line.1.text(lang))
@@ -437,7 +439,8 @@ struct SettlementScreen: View {
         var rows = topic.lines.map(pair)
         rows.append(pair(topic.paid))
         rows.append((CheinCopy(zh: "平台服务费", en: "Platform service fee"), CheinCopy(zh: "6%", en: "6%")))
-        rows.append((CheinCopy(zh: "入账单号", en: "Credit no."), CheinCopy(zh: "ST-20260828-0142", en: "ST-20260828-0142")))
+        let creditNo = String(creditLine.zh.split(separator: " ").last ?? "")
+        rows.append((CheinCopy(zh: "入账单号", en: "Credit no."), CheinCopy(zh: creditNo, en: creditNo)))
         return rows
     }
 }

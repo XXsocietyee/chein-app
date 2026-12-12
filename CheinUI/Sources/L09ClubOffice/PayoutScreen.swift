@@ -139,7 +139,7 @@ struct PayoutScreen: View {
         }
     }
 
-    private var statusColor: Color {
+    private var statusTint: Color {
         switch mode {
         case "bound": CheinColor.success
         case "paused": CheinColor.warning
@@ -150,7 +150,7 @@ struct PayoutScreen: View {
     private var boundBody: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             OfficeCard {
-                OfficeLine(title: CheinCopy(zh: "状态", en: "Status").text(lang), value: statusCopy.text(lang), valueColor: statusColor)
+                OfficeLine(title: CheinCopy(zh: "状态", en: "Status").text(lang), value: statusCopy.text(lang), valueColor: statusTint)
                 if mode == "paused" {
                     OfficeLine(title: CheinCopy(zh: "原因", en: "Reason").text(lang), value: CheinCopy(zh: "绑定尚未确认", en: "Link not confirmed yet").text(lang))
                 }

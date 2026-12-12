@@ -40,14 +40,14 @@ struct GovernanceScreen: View {
     }
 
     private let durations: [CheinCopy] = [
-        CheinCopy(zh: "7 天", en: "7 days"),
-        CheinCopy(zh: "30 天", en: "30 days"),
-        CheinCopy(zh: "90 天", en: "90 days")
+        CheinCopy(zh: "7 天", en: "7 天"),
+        CheinCopy(zh: "30 天", en: "30 天"),
+        CheinCopy(zh: "90 天", en: "90 天")
     ]
     private let banEnds = [
-        CheinCopy(zh: "至 12月18日", en: "until Dec 18"),
-        CheinCopy(zh: "至 1月10日", en: "until Jan 10"),
-        CheinCopy(zh: "至 3月11日", en: "until Mar 11")
+        CheinCopy(zh: "至 12月18日", en: "至 Dec 18"),
+        CheinCopy(zh: "至 1月10日", en: "至 Jan 10"),
+        CheinCopy(zh: "至 3月11日", en: "至 Mar 11")
     ]
 
     @State private var mode: String
@@ -155,14 +155,7 @@ struct GovernanceScreen: View {
                         HStack(alignment: .top, spacing: CheinSpace.side) {
                             VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
                                 OfficeText(copy: memberTitle(ban.name), style: .body, weight: .semibold)
-                                OfficeText(
-                                    copy: CheinCopy(
-                                        zh: "\(ban.source.zh) · \(ban.at.zh) · \(ban.exp.zh)" + (ban.status == "active" && ban.platform ? " · 仅平台可解封" : ""),
-                                        en: "\(ban.source.en) · \(ban.at.en) · \(ban.exp.en)" + (ban.status == "active" && ban.platform ? " · Only the platform can unban" : "")
-                                    ),
-                                    style: .footnote,
-                                    color: CheinColor.textTertiary
-                                )
+                                OfficeText(copy: banLine(ban), style: .footnote, color: CheinColor.textTertiary)
                                 if let note = ban.note {
                                     OfficeText(copy: CheinCopy(zh: "解封说明：\(note.zh)", en: "Unban note: \(note.en)"), style: .footnote, color: CheinColor.textTertiary)
                                 }
@@ -318,7 +311,7 @@ struct GovernanceScreen: View {
                 OfficeCard {
                     ForEach(cases) { item in
                         Button {
-                            office.report(CheinCopy(zh: "\(item.type.zh) · \(statusCopy(item.status).zh)", en: "\(item.type.en) · \(statusCopy(item.status).en)"), .selection)
+                            office.report(CheinCopy(zh: "\(item.type.zh) · \(statusCopy(item.status).zh)", en: "\(item.type.en)· \(statusCopy(item.status).en)"), .selection)
                         } label: {
                             HStack(alignment: .top, spacing: CheinSpace.side) {
                                 VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
@@ -332,7 +325,7 @@ struct GovernanceScreen: View {
                                 Spacer(minLength: CheinSpace.side)
                                 Text(statusCopy(item.status).text(lang))
                                     .font(.chein(.footnote, weight: .semibold))
-                                    .foregroundStyle(statusColor(item.status))
+                                    .foregroundStyle(statusTint(item.status))
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .padding(CheinSpace.side)
@@ -363,7 +356,11 @@ struct GovernanceScreen: View {
                     personPick(person, selected: index == transferTo) {
                         transferTo = index
                         draft = ""
-                        sheet = .transferReason
+                        sheet = nil
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 340_000_000)
+                            sheet = .transferReason
+                        }
                     }
                 }
             }
@@ -395,7 +392,7 @@ struct GovernanceScreen: View {
             prompt(
                 title: CheinCopy(
                     zh: "解除 \(bans.first { $0.id == unbanID }?.name.zh ?? "") 的封禁",
-                    en: "Remove \(bans.first { $0.id == unbanID }?.name.en ?? "")’s ban"
+                    en: "Remove \(bans.first { $0.id == unbanID }?.name.en ?? "") ’s ban"
                 ),
                 message: CheinCopy(zh: "解封后对方可以重新申请加入，成员身份不会自动恢复。", en: "After unbanning, they can apply to join again. Membership is not restored automatically."),
                 placeholder: CheinCopy(zh: "填写复核说明（可选）", en: "Enter review note (optional)"),
@@ -586,11 +583,34 @@ struct GovernanceScreen: View {
         office.report(CheinCopy(zh: "已提交平台处理", en: "Submitted to the platform"), .success)
     }
 
+    private func banLine(_ ban: Ban) -> CheinCopy {
+        let platform = ban.status == "active" && ban.platform
+        let zh = "\(ban.source.zh) · \(ban.at.zh) · \(ban.exp.zh)" + (platform ? " · 仅平台可解封" : "")
+        let en: String
+        switch zh {
+        case "俱乐部治理 · 11月20日 · 至 12月20日":
+            en = "Club governance · Nov 20 · to Dec 20"
+        case "平台治理 · 10月02日 · 平台永久封禁 · 仅平台可解封":
+            en = "Platform governance· Oct 2· Permanently banned by the platform· Only the platform can unban"
+        case "俱乐部治理 · 9月11日 · 至 10月11日":
+            en = "Club governance· Sep 11· 至 Oct 11"
+        case "俱乐部治理 · 12月11日 · 至 12月18日":
+            en = "Club governance· Dec 11· 至 Dec 18"
+        case "俱乐部治理 · 12月11日 · 至 1月10日":
+            en = "Club governance· Dec 11· 至 Jan 10"
+        case "俱乐部治理 · 12月11日 · 至 3月11日":
+            en = "Club governance· Dec 11· 至 Mar 11"
+        default:
+            en = "\(ban.source.en)· \(ban.at.en)· \(ban.exp.en)" + (platform ? "· Only the platform can unban" : "")
+        }
+        return CheinCopy(zh: zh, en: en)
+    }
+
     private func memberTitle(_ name: CheinCopy) -> CheinCopy {
         if name.zh == "夜猫子" {
             return CheinCopy(zh: "成员「夜猫子」", en: "Member “Night Owl”")
         }
-        return CheinCopy(zh: "成员「\(name.zh)」", en: "Member “\(name.en)”")
+        return CheinCopy(zh: "成员「\(name.zh)」", en: "Member “ \(name.en) 」")
     }
 
     private func durationRow(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -647,7 +667,7 @@ struct GovernanceScreen: View {
         }
     }
 
-    private func statusColor(_ status: String) -> Color {
+    private func statusTint(_ status: String) -> Color {
         switch status {
         case "active", "rejected": CheinColor.destructive
         case "pending": CheinColor.warning
