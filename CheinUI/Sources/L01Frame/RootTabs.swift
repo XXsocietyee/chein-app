@@ -57,8 +57,17 @@ struct HomePage: View {
     @ViewBuilder
     private var bodyContent: some View {
         if state == "loading" {
-            L01Skeleton(rows: 5)
-                .padding(.top, CheinSpace.side)
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                ForEach(0..<5, id: \.self) { _ in
+                    CheinRadius.continuous(CheinRadius.s)
+                        .fill(CheinColor.surface)
+                        .frame(height: CheinRadius.l)
+                        .padding(.trailing, CheinSpace.rowHeight * 2)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+            .accessibilityHidden(true)
         } else {
             if state == "error" {
                 L01Banner(
@@ -66,7 +75,6 @@ struct HomePage: View {
                     actionTitle: CheinCopy(zh: "重试", en: "Retry")
                 ) {
                     session.setState("home", "normal")
-                    session.toast(CheinCopy(zh: "首页已重新加载", en: "Home reloaded"))
                 }
             }
             ForEach(L01Fixtures.homeMenu.indices, id: \.self) { i in
@@ -129,15 +137,10 @@ struct RoamPage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                HStack {
-                    L01Text(CheinCopy(zh: "漫游", en: "Roam"))
-                        .font(.chein(.largeTitle, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Spacer()
+                L01RootChrome(title: CheinCopy(zh: "漫游", en: "Roam")) {
                     L01IconButton(system: "mappin", label: CheinCopy(zh: "定位", en: "Location")) { session.open("city-picker") }
                     L01IconButton(system: "map", label: CheinCopy(zh: "地图", en: "Map")) { session.open("roam-map") }
                 }
-                .padding(.horizontal, CheinSpace.side)
                 if state == "signed-out" {
                     L01SignedOut(detail: CheinCopy(zh: "登录后开始漫游，点亮你走过的城市", en: "Log in to start roaming and light up the cities you’ve walked"))
                 } else {
@@ -157,16 +160,14 @@ struct RoamPage: View {
     private var permission: some View {
         L01Banner(
             text: CheinCopy(zh: "开启定位后才能点亮附近的街区", en: "Turn on location to light up nearby districts"),
+            symbol: "mappin",
             actionTitle: CheinCopy(zh: "开启", en: "Turn on")
         ) {
             session.askConfirm(L01Ask(
                 title: CheinCopy(zh: "允许城瘾使用你的位置？", en: "Allow Chein to use your location?"),
                 message: CheinCopy(zh: "用于显示附近路线和点亮城市地图", en: "Used to show nearby routes and light up the city map"),
                 confirm: CheinCopy(zh: "允许", en: "Allow"),
-                action: {
-                    session.setState("roam", "normal")
-                    session.toast(CheinCopy(zh: "定位已开启", en: "Location on"))
-                }
+                action: { session.setState("roam", "normal") }
             ))
         }
     }
@@ -415,15 +416,10 @@ struct ClubsPage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                HStack {
-                    L01Text(CheinCopy(zh: "俱乐部", en: "Clubs"))
-                        .font(.chein(.largeTitle, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Spacer()
+                L01RootChrome(title: CheinCopy(zh: "俱乐部", en: "Clubs")) {
                     L01IconButton(system: "bell", label: CheinCopy(zh: "通知", en: "Notifications")) { session.open("notifications") }
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
                 }
-                .padding(.horizontal, CheinSpace.side)
                 if state == "signed-out" {
                     L01SignedOut(detail: CheinCopy(zh: "登录后加入俱乐部、参加近期团", en: "Log in to join clubs and upcoming groups"))
                 } else {
@@ -487,7 +483,6 @@ struct ClubsPage: View {
         let tab = min(session.clubsTab, 2)
         return L01Empty(title: titles[tab], detail: details[tab], actionTitle: tab == 1 ? CheinCopy(zh: "去看推荐", en: "See recommended") : CheinCopy(zh: "创建俱乐部", en: "Create club")) {
             if tab == 1 {
-                session.clubsTab = 0
                 session.toast(CheinCopy(zh: "切到推荐", en: "Switched to Recommended"))
             } else {
                 session.open("club-create")
@@ -538,15 +533,10 @@ struct PostFeedPage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    L01Text(CheinCopy(zh: "帖文", en: "Posts"))
-                        .font(.chein(.largeTitle, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Spacer()
+                L01RootChrome(title: CheinCopy(zh: "帖文", en: "Posts")) {
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
                     L01IconButton(system: "bell", label: CheinCopy(zh: "动态", en: "Updates")) { session.open("notifications") }
                 }
-                .padding(.horizontal, CheinSpace.side)
                 if state == "signed-out" {
                     L01SignedOut(detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Log in to view and publish posts"))
                 } else {
@@ -707,14 +697,9 @@ struct TemplateRoot: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
-                HStack {
-                    L01Text(CheinCopy(zh: "模板", en: "Templates"))
-                        .font(.chein(.largeTitle, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Spacer()
+                L01RootChrome(title: CheinCopy(zh: "模板", en: "Templates")) {
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
                 }
-                .padding(.horizontal, CheinSpace.side)
                 L01FolderTabs(
                     titles: [CheinCopy(zh: "主题", en: "Themes"), CheinCopy(zh: "玩法", en: "Games")],
                     counts: [L01Fixtures.topics.count, L01Fixtures.gameBadgeCount],
@@ -760,44 +745,48 @@ struct TemplateRoot: View {
     private var carousel: some View {
         let cards = Array(L01Fixtures.topics.prefix(3))
         return VStack(spacing: CheinSpace.cardGap) {
-            if cards.indices.contains(session.carousel) {
-                let topic = cards[session.carousel]
-                Button { session.open("template-detail") } label: {
-                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                        Spacer(minLength: 0)
-                        L01Text(topic.tag)
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.success, in: Capsule())
-                        L01Text(topic.title).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
-                        L01Text(topic.meta).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CheinSpace.cardGap) {
+                        ForEach(cards.indices, id: \.self) { i in
+                            let topic = cards[i]
+                            Button { session.open("template-detail") } label: {
+                                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                                    Spacer(minLength: 0)
+                                    L01Text(topic.tag)
+                                        .font(.chein(.caption, weight: .semibold))
+                                        .foregroundStyle(CheinColor.primaryText)
+                                        .padding(.horizontal, CheinSpace.side)
+                                        .frame(minHeight: CheinHit.minimum)
+                                        .background(CheinColor.success, in: Capsule())
+                                    L01Text(topic.title).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
+                                    L01Text(topic.meta).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+                                }
+                                .frame(minHeight: CheinSpace.rowHeight * 3, alignment: .bottomLeading)
+                                .padding(CheinSpace.side)
+                                .containerRelativeFrame(.horizontal) { length, _ in length - CheinSpace.rowHeight }
+                                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                            }
+                            .buttonStyle(.plain)
+                            .id(i)
+                        }
                     }
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3, alignment: .bottomLeading)
-                    .padding(CheinSpace.side)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    .padding(.horizontal, CheinSpace.side)
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal, CheinSpace.side)
-                .animation(CheinMotion.push, value: session.carousel)
+                .onChange(of: session.carousel) { _, index in
+                    withAnimation(CheinMotion.push) { proxy.scrollTo(index, anchor: .leading) }
+                }
+                .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in session.holdCarousel() })
             }
             HStack(spacing: CheinSpace.cardGap) {
                 ForEach(cards.indices, id: \.self) { i in
-                    Button { session.carousel = i } label: {
-                        Circle()
-                            .fill(i == session.carousel ? CheinColor.textPrimary : CheinColor.textTertiary)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .overlay {
-                                Circle()
-                                    .fill(i == session.carousel ? CheinColor.textPrimary : CheinColor.textTertiary)
-                                    .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                            }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("\(i + 1)"))
+                    Circle()
+                        .fill(i == session.carousel ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .frame(width: CheinRadius.xs, height: CheinRadius.xs)
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(cards.indices.contains(session.carousel) ? cards[session.carousel].title.text(chipLang) : ""))
         }
     }
 
@@ -868,16 +857,10 @@ struct MeRoot: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                HStack {
+                L01RootChrome(title: CheinCopy(zh: "主页", en: "Profile")) {
                     L01IconButton(system: "gearshape", label: CheinCopy(zh: "设置", en: "Settings")) { session.open("settings") }
-                    Spacer()
-                    L01Text(CheinCopy(zh: "主页", en: "Profile"))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Spacer()
                     L01IconButton(system: "qrcode", label: CheinCopy(zh: "我的二维码", en: "My QR code")) { session.sheet = .qr }
                 }
-                .padding(.horizontal, CheinSpace.side)
                 if state == "signed-out" {
                     L01SignedOut()
                 } else if state == "loading" {
@@ -979,13 +962,29 @@ struct MeRoot: View {
                     actionTitle: CheinCopy(zh: "去逛逛", en: "Browse")
                 ) { session.open("template") }
             } else {
-                L01SectionHead(title: CheinCopy(zh: "我的订单", en: "My orders")) { session.open("order-list") }
+                HStack {
+                    L01Text(CheinCopy(zh: "我的订单", en: "My orders"))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    Spacer(minLength: CheinSpace.side)
+                    Button { session.open("order-list") } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(CheinCopy(zh: "我的订单", en: "My orders").text(lang)))
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.sectionTop)
                 Button { session.open("order-detail") } label: {
                     L01Text(CheinCopy(zh: "外滩夜行路线", en: "Bund Night Walk route"))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2, alignment: .bottomLeading)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                         .padding(CheinSpace.side)
+                        .frame(width: CheinSpace.rowHeight * 4 - CheinSpace.side, height: CheinSpace.rowHeight * 2 + CheinSpace.side, alignment: .bottomLeading)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
                 .buttonStyle(.plain)
@@ -1014,7 +1013,6 @@ struct MeRoot: View {
                     actionTitle: CheinCopy(zh: "开始第一次漫游", en: "Start your first roam")
                 ) { session.open("play-hub") }
             } else {
-                week
                 HStack(spacing: CheinSpace.cardGap) {
                     tile(CheinCopy(zh: "积分", en: "pts"), "2,860", CheinCopy(zh: "本周 +180", en: "+180 this week")) { session.open("points-history") }
                     tile(CheinCopy(zh: "上海总榜", en: "Shanghai leaderboard"), CheinCopy(zh: "第 2 名", en: "2nd place").text(lang), CheinCopy(zh: "比上周 ↑ 3", en: "Up 3 from last week").text(lang)) { session.open("leaderboard") }
@@ -1063,6 +1061,7 @@ struct MeRoot: View {
             Text(empty ? "0 / 100 EXP" : "1,280 / 1,500 EXP")
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
+            if !empty { week }
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -1095,7 +1094,6 @@ struct MeRoot: View {
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
         }
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private func tile(_ title: CheinCopy, _ value: String, _ note: CheinCopy, action: @escaping () -> Void) -> some View {
@@ -1187,8 +1185,10 @@ struct MeRoot: View {
             L01LinkRow(title: CheinCopy(zh: "个人简介", en: "Bio"), subtitle: CheinCopy(zh: "喜欢在城市里慢慢走的人。", en: "For people who like to wander the city slowly.")) { session.open("profile-edit") }
             L01LinkRow(title: CheinCopy(zh: "常驻城市", en: "Home city"), value: L01Fixtures.city) { session.open("city-picker") }
             CheinRow(CheinCopy(zh: "加入城瘾", en: "Joined Chein").text(lang), value: CheinCopy(zh: "2026 年 8 月", en: "August 2026").text(lang))
-            L01LinkRow(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), subtitle: CheinCopy(zh: "好友用你的玩家码注册，你们各得 200 积分", en: "Friends who sign up with your player code each get 200 points")) { session.sheet = .playerCode }
-            L01LinkRow(title: CheinCopy(zh: "分享我的主页", en: "Share my profile"), subtitle: CheinCopy(zh: "生成主页卡片", en: "Create profile card")) { session.sheet = .shareProfile }
+            if !empty {
+                L01LinkRow(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), subtitle: CheinCopy(zh: "好友用你的玩家码注册，你们各得 200 积分", en: "Friends who sign up with your player code each get 200 points")) { session.sheet = .playerCode }
+                L01LinkRow(title: CheinCopy(zh: "分享我的主页", en: "Share my profile"), subtitle: CheinCopy(zh: "生成主页卡片", en: "Create profile card")) { session.sheet = .shareProfile }
+            }
         }
     }
 }
@@ -1335,11 +1335,18 @@ struct ChannelRoot: View {
                     ) {
                         Button { session.open("im-chat") } label: {
                             HStack(spacing: CheinSpace.side) {
-                                Text(row.mark)
-                                    .font(.chein(.body, weight: .bold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                    .background(CheinColor.secondaryFill, in: Circle())
+                                Group {
+                                    if row.id == "sys" {
+                                        Image(systemName: "bell")
+                                            .font(.chein(.body, weight: .semibold))
+                                    } else {
+                                        Text(row.mark)
+                                            .font(.chein(.body, weight: .bold))
+                                    }
+                                }
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .background(CheinColor.secondaryFill, in: Circle())
                                 VStack(alignment: .leading, spacing: 0) {
                                     HStack(spacing: CheinSpace.cardGap) {
                                         L01Text(row.name).font(.chein(.body, weight: session.readDirects.contains(row.id) ? .regular : .semibold)).foregroundStyle(CheinColor.textPrimary)
@@ -1422,18 +1429,33 @@ struct ChannelRoot: View {
                 .padding(.horizontal, CheinSpace.side)
                 if let boost = server.boost {
                     Button { session.open("dc-events") } label: {
-                        L01Text(boost)
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                            .padding(.horizontal, CheinSpace.side)
-                            .background(CheinColor.surface, in: Capsule())
+                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                            HStack(spacing: CheinSpace.cardGap) {
+                                Image(systemName: "rocket")
+                                    .font(.chein(.footnote, weight: .semibold))
+                                L01Text(boost)
+                                    .font(.chein(.footnote, weight: .semibold))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                            }
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(CheinColor.secondaryFill)
+                                    Capsule().fill(CheinColor.accent).frame(width: geo.size.width * 2 / 3)
+                                }
+                            }
+                            .frame(height: CheinRadius.xs)
+                        }
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.vertical, CheinSpace.cardGap)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, CheinSpace.side)
                 }
                 if state == "offline" {
-                    L01Banner(text: CheinCopy(zh: "网络未连接，显示的是缓存内容", en: "No connection; showing cached content"))
+                    L01Banner(text: CheinCopy(zh: "网络未连接，显示的是缓存内容", en: "No connection; showing cached content"), symbol: "wifi.slash")
                 }
                 HStack(spacing: CheinSpace.cardGap) {
                     CheinField(CheinCopy(zh: "搜索频道", en: "Search channels").text(lang), text: $session.channelQuery)
@@ -1443,8 +1465,17 @@ struct ChannelRoot: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 let groups = visibleGroups(server)
-                if groups.allSatisfy({ $0.rooms.isEmpty }) && !session.channelQuery.isEmpty {
-                    L01Empty(title: CheinCopy(zh: "没有找到频道", en: "No channels found"), detail: CheinCopy(zh: "换个关键词试试", en: "Try another keyword"))
+                if groups.isEmpty && !session.channelQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        L01Text(CheinCopy(zh: "没有找到频道", en: "No channels found"))
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        L01Text(CheinCopy(zh: "换个关键词试试", en: "Try another keyword"))
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CheinSpace.side)
                 }
                 ForEach(groups) { group in
                     if !group.rooms.isEmpty {
@@ -1484,14 +1515,17 @@ struct ChannelRoot: View {
 
     private func visibleGroups(_ server: L01Fixtures.Server) -> [L01Fixtures.RoomGroup] {
         let query = session.channelQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        return server.groups.map { group in
-            let rooms = group.rooms.filter { room in
-                guard session.showAllChannels || room.unread > 0 || room.mention > 0 || room.kind == "voice" else { return false }
-                guard !query.isEmpty else { return true }
-                return [room.name.zh, room.name.en].joined(separator: " ").localizedCaseInsensitiveContains(query)
-            }
+        guard !query.isEmpty else { return server.groups }
+        return server.groups.compactMap { group in
+            let namedHit = group.rooms.contains { $0.kind != "voice" && roomMatches($0, query) }
+            guard namedHit else { return nil }
+            let rooms = group.rooms.filter { $0.kind == "voice" || roomMatches($0, query) }
             return L01Fixtures.RoomGroup(id: group.id, title: group.title, rooms: rooms)
         }
+    }
+
+    private func roomMatches(_ room: L01Fixtures.Room, _ query: String) -> Bool {
+        [room.name.zh, room.name.en].joined(separator: " ").localizedCaseInsensitiveContains(query)
     }
 
     private func roomRow(_ room: L01Fixtures.Room) -> some View {
@@ -1639,38 +1673,41 @@ struct LoginRoot: View {
                     L01Text(CheinCopy(zh: "验证码", en: "Verification code"))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
-                    CheinField(CheinCopy(zh: "6 位验证码", en: "6-digit code").text(lang), text: $session.loginCode)
-                    L01Button(title: CheinCopy(zh: "获取验证码", en: "Get verification code"), kind: .secondary, haptic: .light) {
-                        session.toast(CheinCopy(zh: "验证码已发送", en: "Verification code sent"))
+                    HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+                        CheinField(CheinCopy(zh: "6 位验证码", en: "6-digit code").text(lang), text: $session.loginCode)
+                        L01InlineButton(title: CheinCopy(zh: "获取验证码", en: "Get verification code")) {
+                            session.toast(CheinCopy(zh: "验证码已发送", en: "Verification code sent"))
+                        }
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                if state == "submitting" {
-                    ProgressView()
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .accessibilityLabel(Text(CheinCopy(zh: "正在登录", en: "Signing in").text(lang)))
-                } else {
-                    L01Button(title: CheinCopy(zh: "登录", en: "Log in")) {
-                        session.open("me")
-                    }
-                    .padding(.horizontal, CheinSpace.side)
+                L01Button(title: CheinCopy(zh: state == "submitting" ? "" : "登录", en: state == "submitting" ? "" : "Log in")) {
+                    if state != "submitting" { session.open("me") }
                 }
+                .overlay {
+                    if state == "submitting" {
+                        ProgressView()
+                            .tint(CheinColor.primaryText)
+                            .accessibilityLabel(Text(CheinCopy(zh: "正在登录", en: "Signing in").text(lang)))
+                    }
+                }
+                .allowsHitTesting(state != "submitting")
+                .padding(.horizontal, CheinSpace.side)
                 L01Button(title: CheinCopy(zh: "通过 Apple 登录", en: "Sign in with Apple"), kind: .secondary) {
                     session.open("me")
                 }
                 .padding(.horizontal, CheinSpace.side)
-                VStack(alignment: .leading, spacing: 0) {
-                    L01Text(CheinCopy(zh: "登录即表示同意", en: "By logging in, you agree to"))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                    legalLink(CheinCopy(zh: "用户协议", en: "User Agreement"))
-                    Text(CheinCopy(zh: "和", en: "and").text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .frame(minHeight: CheinHit.minimum)
-                    legalLink(CheinCopy(zh: "隐私政策", en: "Privacy policy"))
-                }
-                .padding(.horizontal, CheinSpace.side)
+                Text(legalLine)
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .tint(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .padding(.horizontal, CheinSpace.side)
+                    .environment(\.openURL, OpenURLAction { _ in
+                        session.open("legal")
+                        return .handled
+                    })
             }
         }
         .onAppear {
@@ -1680,15 +1717,37 @@ struct LoginRoot: View {
         }
     }
 
-    private func legalLink(_ title: CheinCopy) -> some View {
-        Button { session.open("legal") } label: {
-            Text(title.text(lang))
-                .font(.chein(.caption, weight: .semibold))
+    private var legalLine: AttributedString {
+        var head = AttributedString(CheinCopy(zh: "登录即表示同意 ", en: "By logging in, you agree to ").text(lang))
+        var terms = AttributedString(CheinCopy(zh: "用户协议", en: "User Agreement").text(lang))
+        terms.link = URL(string: "chein://legal")
+        let mid = AttributedString(lang == .en ? " and " : " 和 ")
+        var privacy = AttributedString(CheinCopy(zh: "隐私政策", en: "Privacy policy").text(lang))
+        privacy.link = URL(string: "chein://legal")
+        head.append(terms)
+        head.append(mid)
+        head.append(privacy)
+        return head
+    }
+}
+
+struct L01RootChrome<Actions: View>: View {
+    let title: CheinCopy
+    @ViewBuilder var actions: () -> Actions
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            HStack(spacing: CheinSpace.cardGap) {
+                Spacer(minLength: 0)
+                actions()
+            }
+            .padding(.horizontal, CheinSpace.side)
+            L01Text(title)
+                .font(.chein(.largeTitle, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityAddTraits(.isHeader)
         }
-        .buttonStyle(.plain)
     }
 }
 

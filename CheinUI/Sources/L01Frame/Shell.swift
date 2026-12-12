@@ -534,11 +534,13 @@ struct L01ShellBody: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .multilineTextAlignment(.center)
-            L01Button(title: CheinCopy(zh: "复制玩家码", en: "Copy player code"), kind: .secondary, haptic: .success) {
-                session.toast(CheinCopy(zh: "玩家码已复制", en: "Player code copied"))
-            }
-            L01Button(title: CheinCopy(zh: "发给好友", en: "Send to friends")) {
-                session.sheet = .share
+            HStack(spacing: CheinSpace.cardGap) {
+                L01Button(title: CheinCopy(zh: "复制玩家码", en: "Copy player code"), kind: .secondary, haptic: .success) {
+                    session.toast(CheinCopy(zh: "玩家码已复制", en: "Player code copied"))
+                }
+                L01Button(title: CheinCopy(zh: "发给好友", en: "Send to friends")) {
+                    session.sheet = .share
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -559,17 +561,20 @@ struct L01ShellBody: View {
                     stat("12.9%", CheinCopy(zh: "城市点亮", en: "City lit"))
                     stat("42.6", CheinCopy(zh: "公里", en: "km"))
                 }
-                Text(L01Fixtures.playerCode + " · CHEIN")
+                Text(L01Fixtures.playerCode + " · " + CheinCopy(zh: "城瘾 CHEIN", en: "Chein CHEIN").text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            L01Button(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary, haptic: .success) {
-                session.toast(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
+            HStack(spacing: CheinSpace.cardGap) {
+                L01Button(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary, haptic: .success) {
+                    session.toast(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
+                }
+                L01Button(title: CheinCopy(zh: "分享", en: "Share")) { session.sheet = .share }
             }
-            L01Button(title: CheinCopy(zh: "分享", en: "Share")) { session.sheet = .share }
         }
     }
 
@@ -610,7 +615,7 @@ struct ServerInfoSheet: View {
                     row(CheinCopy(zh: "活动与日历", en: "Events and calendar"), value: CheinCopy(zh: "\(server.events) 个", en: "\(server.events) items")) { session.open("dc-events") },
                     row(CheinCopy(zh: "频道和身份组", en: "Channels and roles")) { session.open("dc-roles") },
                     row(CheinCopy(zh: "编辑服务器个人资料", en: "Edit server profile")) { session.open("dc-server-profile") },
-                    row(CheinCopy(zh: "显示所有频道", en: "Show all channels")) { toggleChannels() }
+                    channelToggle()
                 ])
                 group([
                     row(CheinCopy(zh: "创建频道", en: "Create channel")) { session.open("dc-channel-create") },
@@ -647,6 +652,31 @@ struct ServerInfoSheet: View {
                 L01MenuItem(title: CheinCopy(zh: "无", en: "None")) { session.toast(CheinCopy(zh: "已关闭通知", en: "Notifications turned off")) }
             ]
         )
+    }
+
+    private func channelToggle() -> AnyView {
+        AnyView(Button(action: toggleChannels) {
+            HStack(spacing: CheinSpace.side) {
+                L01Text(CheinCopy(zh: "显示所有频道", en: "Show all channels"))
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                Spacer(minLength: CheinSpace.side)
+                Capsule()
+                    .fill(session.showAllChannels ? CheinColor.success : CheinColor.secondaryFill)
+                    .frame(width: CheinSpace.rowHeight, height: CheinRadius.l)
+                    .overlay(alignment: session.showAllChannels ? .trailing : .leading) {
+                        Circle()
+                            .fill(CheinColor.primaryFill)
+                            .padding(CheinRadius.xs)
+                    }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinSpace.rowHeight)
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(Text(session.showAllChannels
+            ? CheinCopy(zh: "已显示所有频道", en: "Showing all channels").text(lang)
+            : CheinCopy(zh: "已关闭显示所有频道", en: "Not showing every channel").text(lang))))
     }
 
     private func toggleChannels() {

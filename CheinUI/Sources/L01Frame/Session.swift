@@ -5,6 +5,8 @@ import SwiftUI
 enum L01Time {
     /// Template carousel in `proto/pages/core/roots.js`.
     static let carousel: TimeInterval = 3
+    /// Pointer-down pause before the template carousel moves again.
+    static let carouselPause: TimeInterval = 5
     /// Seal hold in `proto/pages/onboarding/onboarding.js`.
     static let stampHold: TimeInterval = 0.9
     /// Avatar long-press in `proto/proto.js`.
@@ -113,6 +115,8 @@ final class L01Session: ObservableObject {
     @Published var templateTab = 0
     @Published var templateChip = 0
     @Published var carousel = 0
+    private var carouselHeld = false
+    private var carouselPauseToken = 0
     @Published var channelQuery = ""
     @Published var hiddenChannels: Set<String> = []
     @Published var channelServer = "c1"
@@ -366,11 +370,21 @@ final class L01Session: ObservableObject {
                 guard let self, self.carouselToken == token, self.currentID == "template" else { return }
                 let count = min(3, L01Fixtures.topics.count)
                 guard count > 0 else { return }
-                self.carousel = (self.carousel + 1) % count
+                if !self.carouselHeld { self.carousel = (self.carousel + 1) % count }
                 tick()
             }
         }
         tick()
+    }
+
+    func holdCarousel() {
+        carouselHeld = true
+        carouselPauseToken += 1
+        let token = carouselPauseToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.carouselPause) { [weak self] in
+            guard let self, self.carouselPauseToken == token else { return }
+            self.carouselHeld = false
+        }
     }
 
     func finishLogin() {
@@ -854,6 +868,7 @@ struct L01Skeleton: View {
 
 struct L01Banner: View {
     let text: CheinCopy
+    var symbol: String = "exclamationmark.triangle"
     var actionTitle: CheinCopy? = nil
     var action: (() -> Void)? = nil
     @Environment(\.cheinLang) private var lang
@@ -861,7 +876,7 @@ struct L01Banner: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
-            Image(systemName: "exclamationmark.triangle")
+            Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.warning)
             L01Text(text)
