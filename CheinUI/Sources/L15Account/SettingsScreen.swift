@@ -77,11 +77,16 @@ struct SettingsScreen: View {
                             confirm: C("退出", "Sign out")
                         ) { hub.go("me", state: "signed-out") }
                     } label: {
-                        Label(hub.text(C("退出账号", "Sign out")), systemImage: "rectangle.portrait.and.arrow.right")
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                        HStack(spacing: AccountMetrics.tight) {
+                            Image(systemName: "rectangle.portrait.and.arrow.right")
+                            Text(hub.text(C("退出账号", "Sign out")))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.center)
+                        }
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.secondaryFill, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, CheinSpace.side)
@@ -233,6 +238,7 @@ private struct AIHistorySheet: View {
                         ) {
                             hub.aiCleared = true
                             hub.say(C("已清空", "Cleared"))
+                            hub.present(AIHistorySheet())
                         }
                     } label: {
                         Text(hub.text(C("清空全部记录", "Clear all records")))

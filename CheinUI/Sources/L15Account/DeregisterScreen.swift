@@ -8,6 +8,9 @@ struct DeregisterScreen: View {
     @State private var agreed = false
     @State private var code = ""
     @State private var sent = false
+    @State private var cooldown = 0
+    @State private var smsHint: CheinCopy?
+    @State private var formNote: String?
 
     init(state: String) {
         self.state = state
@@ -31,20 +34,58 @@ struct DeregisterScreen: View {
                 content
             }
             if showsConfirm {
-                AccountPrimaryBar(
-                    title: phase == "submitting" ? C("保存中…", "Saving…") : (wechat ? C("微信确认并申请注销", "Confirm with WeChat and request account deletion") : C("确认申请注销", "Confirm account deletion request")),
-                    enabled: complete && phase != "submitting",
-                    missing: complete ? nil : missing,
-                    destructive: true
-                ) {
-                    hub.ask(
-                        C("确认注销账号？", "Delete your account?"),
-                        message: C("提交后进入七日冷静期，账号功能将暂停。冷静期结束后账号无法恢复。", "After submitting, a 7-day cooling-off period starts and account features are paused. After it ends, the account can't be recovered."),
-                        confirm: C("确认注销", "Confirm deletion"),
-                        destructive: true
-                    ) { phase = "submitting" }
+                if phase == "submitting" {
+                    ProgressView()
+                        .tint(CheinColor.destructive)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.vertical, AccountMetrics.tight)
+                } else {
+                    VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                        Button {
+                            if complete {
+                                formNote = nil
+                                hub.ask(
+                                    C("确认注销账号？", "Delete your account?"),
+                                    message: C("提交后进入七日冷静期，账号功能将暂停。冷静期结束后账号无法恢复。", "After submitting, a 7-day cooling-off period starts and account features are paused. After it ends, the account can't be recovered."),
+                                    confirm: C("确认注销", "Confirm deletion"),
+                                    destructive: true
+                                ) { phase = "submitting" }
+                            } else {
+                                formNote = hub.text(missing)
+                                hub.pulse(.warning)
+                            }
+                        } label: {
+                            Text(hub.text(wechat ? C("微信确认并申请注销", "Confirm with WeChat and request account deletion") : C("确认申请注销", "Confirm account deletion request")))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.destructive)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                                .padding(.horizontal, CheinSpace.side)
+                                .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
+                                .opacity(complete ? 1 : AccountMetrics.dim)
+                        }
+                        .buttonStyle(.plain)
+                        if let formNote {
+                            Text(formNote)
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, AccountMetrics.tight)
                 }
             }
+        }
+        .task(id: cooldown) {
+            guard cooldown > 0 else { return }
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, cooldown > 0 else { return }
+            cooldown -= 1
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
@@ -62,7 +103,19 @@ struct DeregisterScreen: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case "loading":
-            AccountStatus(systemImage: "hourglass", title: C("正在核验注销条件", "Checking deletion conditions"))
+            VStack(spacing: CheinSpace.side) {
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(CheinColor.textSecondary)
+                Text(hub.text(C("正在核验注销条件", "Checking deletion conditions")))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(CheinSpace.side)
+            .padding(.top, CheinSpace.sectionTop)
         case "error":
             AccountStatus(
                 systemImage: "exclamationmark.triangle",
@@ -162,11 +215,12 @@ struct DeregisterScreen: View {
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            AccountGroup {
+            VStack(spacing: 0) {
                 AccountRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go("withdraw-history") })
                 AccountRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: { hub.go("ticket-wallet") })
                 AccountRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of \"Bund Night Walk Club\""), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go("club-detail", params: ["id": "c1"]) })
             }
+            .padding(.horizontal, -CheinSpace.side)
             Button {
                 phase = "normal"
                 hub.say(C("已无阻断事项", "No blockers left"))
@@ -212,6 +266,7 @@ struct DeregisterScreen: View {
             AccountFoot(text: C("提交后进入七日冷静期，冷静期内可以撤销", "After submitting, a 7-day cooling-off period starts. You can cancel during it"))
             Button {
                 agreed.toggle()
+                if agreed { formNote = nil }
                 hub.pulse(.selection)
             } label: {
                 HStack(alignment: .center, spacing: AccountMetrics.tight) {
@@ -245,24 +300,49 @@ struct DeregisterScreen: View {
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                         .onChange(of: code) { _, newValue in
                             let digits = newValue.filter(\.isNumber)
-                            if digits != newValue || digits.count > 6 { code = String(digits.prefix(6)) }
+                            if digits != newValue || digits.count > 6 {
+                                code = String(digits.prefix(6))
+                            } else if agreed && digits.count == 6 {
+                                formNote = nil
+                            }
                         }
-                    Button {
-                        sent = true
-                        hub.say(C("验证码已发送至尾号 8001 的手机号（演示：123456）", "Verification code sent to the phone ending in 8001 (demo: 123456)"))
-                    } label: {
-                        Text(hub.text(sent ? C("重新获取", "Fetch again") : C("获取验证码", "Get verification code")))
+                    Button(action: sendCode) {
+                        Text(codeButton)
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: CheinSpace.fieldHeight)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinSpace.fieldHeight)
                             .padding(.horizontal, CheinSpace.side)
                             .background(CheinColor.secondaryFill, in: Capsule())
+                            .opacity(cooldown > 0 ? AccountMetrics.dim : 1)
                     }
                     .buttonStyle(.plain)
+                    .disabled(cooldown > 0)
                 }
                 .padding(.horizontal, CheinSpace.side)
+                if let smsHint {
+                    Text(hub.text(smsHint))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.success)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                }
             }
         }
+    }
+
+    private var codeButton: String {
+        if cooldown > 0 { return "\(cooldown)s" }
+        return hub.text(sent ? C("重新获取", "Fetch again") : C("获取验证码", "Get verification code"))
+    }
+
+    private func sendCode() {
+        guard cooldown == 0 else { return }
+        sent = true
+        smsHint = C("验证码已发送至尾号 8001 的手机号（演示：123456）", "Verification code sent to the phone ending in 8001 (demo: 123456)")
+        cooldown = 60
+        hub.pulse(.success)
     }
 }
