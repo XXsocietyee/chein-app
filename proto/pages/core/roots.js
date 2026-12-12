@@ -66,7 +66,7 @@
         ? ui.empty({ icon: 'route', title: '还没有漫游路线', detail: '从附近活动或主题里选一条，开始你的第一次漫游', action: { label: '去看看主题', on: { push: 'topic-list' } } })
         : `<div class="hscroll">${data.topics.slice(0, 3).map((t, i) => `<div class="ticket" style="--tc:${['#62B26F', '#5B8DEF', '#E8A23A'][i]}" data-push="play-hub" data-params='{"id":"${t.id}"}'><div class="stub">${I(['route', 'compass', 'flag'][i], 26)}<small>NO.0${i + 1}</small></div><div class="body"><b>${t.title}</b><span>${t.sub}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>`;
       return `${pins}<div class="roam-c"><div class="lt">漫游</div>${perm}<div class="roam-tabs" style="display:flex;align-items:center;justify-content:space-between">${ui.seg(['开始漫游', '漫游护照'], 0, 'roamseg', 'plain').replace('margin:0 16px', '')}</div>${ui.pane('roamseg', 0, tickets)}${ui.pane('roamseg', 1, P.roamPassport ? P.roamPassport({ state, P, ui, data }, { state: state === 'signed-out' ? 'guest' : 'normal' }) : '')}
-        ${ui.pane('roamseg', 0, `<div style="height:300px"></div>
+        ${ui.pane('roamseg', 0, `<div style="height:196px"></div>
         <div class="sec"><h3>附近活动<span>本城推荐</span></h3><button class="link" data-push="activity-list">全部 ${I('chev', 14)}</button></div>
         <div class="hscroll">${data.activities.map((a) => `<div class="pcard" style="width:250px;height:170px;background-image:url(${a.img})" data-push="activity-detail" data-params='{"id":"${a.id}"}'><div class="cap"><b>${a.title}</b><span>${a.when} · ${a.where}</span></div></div>`).join('')}</div>`)}</div>`;
     },
@@ -165,6 +165,13 @@
     nav: { right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }] },
     dockHide: true, plus: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }] } },
     bind: (root) => {
+      const tg = root.querySelector('.tgtabs .seg');
+      if (tg) {
+        const n = [data.topics.length, (data.games || data.templates || []).length || 8];
+        [...tg.querySelectorAll('button')].forEach((bt, i) => bt.insertAdjacentHTML('beforeend', `<i class="tgc">${n[i]}</i>`));
+        const th = tg.querySelector('.thumb');
+        tg.querySelectorAll('button').forEach((bt) => bt.addEventListener('click', () => { if (!th || bt.classList.contains('sel') && !th.classList.contains('moving')) return; th.classList.add('moving'); clearTimeout(th._t); th._t = setTimeout(() => th.classList.remove('moving'), 300); }, true));
+      }
       // the top carousel auto-advances every 3s and the page's blurred background follows the current cover
       const rail = root.querySelector('.hscroll'); const amb = root.querySelector('.amb > i');
       if (!rail || !amb) return;
@@ -185,7 +192,8 @@
       }, 3000);
     },
     render: ({ state }) => {
-      const top = `<div class="tpl-tabs">${ui.seg([{ t: '主题', icon: P.tplTabIcons.topic }, { t: '玩法', icon: P.tplTabIcons.game }], 0, 'tm', 'icon')}</div>`;
+      // owner 12-12: Telegram folder tabs — text in one glass capsule, count badges, a dark see-through pill that travels as a lens
+      const top = `<div class="tgtabs">${ui.seg(['主题', '玩法'], 0, 'tm', 'tg')}</div>`;
       if (state === 'loading') return top + ui.skeleton('cards');
       if (state === 'empty') return top + ui.empty({ icon: 'sparkle', title: '还没有可用的模板', detail: '换个分类看看，或者自己发布一个', action: { label: '发布模板', on: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }] } } } });
       const list = (arr) => arr.map((t) => `<div class="lrow" data-push="template-detail" data-params='{"id":"${t.id}"}'><img src="${t.img}" alt=""><div class="tx"><b>${t.title}</b><div class="s">${t.sub}</div><div class="m"><span class="chip green">${t.tag}</span>${t.meta}</div></div></div>`).join('');
