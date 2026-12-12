@@ -1151,14 +1151,24 @@ struct ClubRolesPage: View {
             ]
     }
 
+    private var roster: [L08Person] {
+        [
+            L08Person(id: "m2", name: CheinCopy(zh: "老周", en: "Lao Zhou"), role: "admin", level: 4, joined: CheinCopy(zh: "加入 2026-03-02", en: "Joined 2026-03-02")),
+            L08Person(id: "m3", name: CheinCopy(zh: "小满", en: "Xiao Man"), role: "member", level: 3, joined: CheinCopy(zh: "加入 2026-05-18", en: "Joined 2026-05-18")),
+            L08Person(id: "m4", name: CheinCopy(zh: "Kiki", en: "Kiki"), role: "member", level: 2, joined: CheinCopy(zh: "加入 2026-08-09", en: "Joined 2026-08-09")),
+            L08Person(id: "m5", name: CheinCopy(zh: "夜猫子", en: "Night owl"), role: "member", level: 1, joined: CheinCopy(zh: "加入 2026-11-30", en: "Joined 2026-11-30")),
+            L08Person(id: "m6", name: CheinCopy(zh: "城瘾玩家", en: "Chein player"), role: "member", level: 0, joined: CheinCopy(zh: "加入 2026-12-08", en: "Joined 2026-12-08"))
+        ]
+    }
+
     private func picker(_ kind: String) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 if kind == "member" {
                     L08Text(copy: CheinCopy(zh: "选择成员", en: "Choose members"), style: .title3, weight: .bold)
                     L08Field(title: CheinCopy(zh: "搜索成员", en: "Search members").text(lang), text: $memberQuery)
-                    ForEach(L08Data.people.filter { person in
-                        person.role != "owner" && (memberQuery.isEmpty || person.name.zh.contains(memberQuery) || person.name.en.localizedCaseInsensitiveContains(memberQuery))
+                    ForEach(roster.filter { person in
+                        memberQuery.isEmpty || person.name.zh.contains(memberQuery) || person.name.en.localizedCaseInsensitiveContains(memberQuery)
                     }) { person in
                         Button {
                             member = person.id

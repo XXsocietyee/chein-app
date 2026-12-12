@@ -64,6 +64,10 @@ enum L08ClubCopy {
         CheinCopy(zh: "寻宝", en: "Treasure"),
         CheinCopy(zh: "寻味", en: "Flavor")
     ]
+    static let profileIntro = CheinCopy(
+        zh: "每周五晚在外滩、北外滩和老码头之间走一条夜行路线：解谜、拍照、在江边吃一碗面。新人跟着走一次就熟了。",
+        en: "Every Friday night, walk a night route between the Bund, the North Bund, and Old Dock: solve puzzles, take photos, and eat a bowl of noodles by the river. Newcomers get the hang of it after one walk."
+    )
     static let hiccup = CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment.")
     static let logIn = CheinCopy(zh: "登录", en: "Log in")
 }
@@ -1131,7 +1135,7 @@ struct ClubEditPage: View {
         _city = State(initialValue: club.city.zh)
         _keywords = State(initialValue: "城市探索、解谜")
         _styleName = State(initialValue: "轻松")
-        _intro = State(initialValue: club.intro.zh)
+        _intro = State(initialValue: L08ClubCopy.profileIntro.zh)
         _clubType = State(initialValue: club.type.zh)
         _prefs = State(initialValue: ["城市定向", "解谜路线"])
         _needsReview = State(initialValue: club.joinPolicy == 1)
@@ -1410,7 +1414,7 @@ struct ClubEditPage: View {
         if city == L08Data.bund.city.zh { city = L08Data.bund.city.en }
         if keywords == "城市探索、解谜" { keywords = "City exploration, puzzles" }
         if styleName == "轻松" { styleName = "Easy" }
-        if intro == L08Data.bund.intro.zh { intro = L08Data.bund.intro.en }
+        if intro == L08ClubCopy.profileIntro.zh { intro = L08ClubCopy.profileIntro.en }
     }
 
     private func goBack() {
