@@ -456,6 +456,14 @@ struct L12PassCard: View {
                 endPoint: .bottomTrailing
             )
         }
+        .overlay {
+            LinearGradient(
+                colors: [CheinColor.primaryFill.opacity(L12Metric.none), CheinColor.primaryFill.opacity(L12Metric.dimOpacity), CheinColor.primaryFill.opacity(L12Metric.none)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .allowsHitTesting(false)
+        }
         .clipShape(CheinRadius.continuous(CheinRadius.card))
         .saturation(locked ? 0.2 : 1)
         .brightness(locked ? -0.25 : 0)
@@ -500,6 +508,33 @@ struct L12GateButton: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+}
+
+struct L12SharePrimary: View {
+    let title: String
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: L12Metric.tight) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.chein(.body, weight: .semibold))
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(CheinColor.primaryText)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(CheinColor.primaryFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .cheinHaptic(.medium, trigger: taps)
     }
 }
 

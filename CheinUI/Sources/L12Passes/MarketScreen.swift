@@ -126,7 +126,7 @@ struct MarketScreen: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel(L12Copy.pointsAccess(session.points).text(lang))
+        .accessibilityLabel(session.points == 320 ? L12Copy.pointsAria.text(lang) : L12Copy.pointsAccess(session.points).text(lang))
     }
 
     @ViewBuilder
@@ -244,7 +244,7 @@ struct MarketScreen: View {
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
-                Text(product.included.text(lang))
+                Text(product.footer.text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

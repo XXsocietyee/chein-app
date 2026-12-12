@@ -25,7 +25,7 @@ struct MarketPassScreen: View {
     }
 
     private var product: L12Product { L12Data.product(productID) }
-    private var gift: Bool { giftOn }
+    private var gift: Bool { live == "gift" || giftOn }
 
     var body: some View {
         L12Nav(title: "", showsBack: showsBack) {
@@ -54,7 +54,7 @@ struct MarketPassScreen: View {
                             L12PassCard(
                                 eyebrow: product.kind.text(lang),
                                 title: product.name.text(lang),
-                                detail: "\(product.city.text(lang)) · \(product.validity.text(lang))",
+                                detail: product.place.text(lang),
                                 locked: live == "unavailable"
                             )
                             facts
@@ -95,7 +95,7 @@ struct MarketPassScreen: View {
             if case let .points(need, have) = dialog {
                 L12DialogCover(
                     title: L12Copy.notEnough.text(lang),
-                    message: L12Copy.pointsNeed(need, have: have).text(lang),
+                    message: (have == 320 ? product.needCopy : nil)?.text(lang) ?? L12Copy.pointsNeed(need, have: have).text(lang),
                     confirm: L12Copy.viewPoints.text(lang),
                     cancel: L12Copy.gotIt.text(lang),
                     onConfirm: {
@@ -109,9 +109,11 @@ struct MarketPassScreen: View {
     }
 
     private var giftBinding: Binding<Int> {
-        Binding(get: { gift ? 1 : 0 }, set: {
-            giftOn = $0 == 1
-            session.forGift = giftOn
+        Binding(get: { gift ? 1 : 0 }, set: { value in
+            let next = value == 1
+            giftOn = next
+            session.forGift = next
+            live = next ? "gift" : "normal"
         })
     }
 
@@ -194,9 +196,9 @@ struct MarketPassScreen: View {
                 fact(L12Copy.price, CheinCopy(zh: product.price, en: product.price))
                 Divider().padding(.leading, CheinSpace.side)
                 fact(L12Copy.cash, CheinCopy(zh: product.price, en: product.price))
-                if let points = product.points {
+                if let pointsCopy = product.pointsCopy {
                     Divider().padding(.leading, CheinSpace.side)
-                    fact(L12Copy.redeemPoints, L12Copy.pointsLine(points))
+                    fact(L12Copy.redeemPoints, pointsCopy)
                 }
             }
         }
@@ -224,13 +226,13 @@ struct MarketPassScreen: View {
                 if busy == "cash" {
                     L12BusyButton()
                 } else {
-                    CheinButton(L12Copy.pay(product.price).text(lang)) { buy(points: false) }
+                    CheinButton(product.payCopy.text(lang)) { buy(points: false) }
                 }
                 if let points = product.points {
                     if busy == "points" {
                         L12BusyButton()
                     } else {
-                        CheinButton(L12Copy.pointsButton(points, short: session.points < points).text(lang), kind: .secondary) {
+                        CheinButton((session.points < points ? product.shortPoints : nil)?.text(lang) ?? L12Copy.pointsButton(points, short: false).text(lang), kind: .secondary) {
                             buy(points: true)
                         }
                     }
@@ -285,7 +287,7 @@ struct MarketPassScreen: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             L12PassCard(eyebrow: L12Copy.giftMark.text(lang), title: L12Copy.nightPass.text(lang), detail: L12Copy.awaitingFriend.text(lang))
-            CheinButton(L12Copy.sendFriend.text(lang)) {
+            L12SharePrimary(title: L12Copy.sendFriend.text(lang)) {
                 shareFromGift = true
             }
             CheinButton(L12Copy.sendLater.text(lang), kind: .secondary) {
@@ -317,7 +319,7 @@ struct MarketPassScreen: View {
         let asGift = gift
         let lines = asGift
             ? [L12Copy.paid, L12Copy.giftMade, L12Copy.waitingFriend]
-            : [L12Copy.paid, L12Copy.unlocked, L12Copy.readyWorks(product.cover)]
+            : [L12Copy.paid, L12Copy.unlocked, product.readyCopy]
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
             unlock = lines

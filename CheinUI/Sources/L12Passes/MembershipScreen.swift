@@ -170,19 +170,26 @@ struct MarketMembershipScreen: View {
 
     private var period: CheinCopy { session.plan == "YEAR" ? L12Copy.days365 : L12Copy.days30 }
 
+    private var buyLabel: CheinCopy {
+        if active {
+            return session.plan == "YEAR" ? L12Copy.renewYear : L12Copy.renewMonth
+        }
+        return session.plan == "YEAR" ? L12Copy.openYear : L12Copy.openMonth
+    }
+
     private var facts: some View {
-        let rows: [(CheinCopy, CheinCopy)] = [
-            (L12Copy.validity, period),
-            (L12Copy.playableThemes, L12Copy.twelveThemes),
-            (L12Copy.scope, L12Copy.youAndOne),
-            (L12Copy.renewKey, L12Copy.renewOff),
-            (L12Copy.refundRules, L12Copy.wholeRefund)
+        let rows: [(CheinCopy, CheinCopy, CheinCopy)] = [
+            (L12Copy.validity, period, session.plan == "YEAR" ? L12Copy.factYear : L12Copy.factMonth),
+            (L12Copy.playableThemes, L12Copy.twelveThemes, L12Copy.factThemes),
+            (L12Copy.scope, L12Copy.youAndOne, L12Copy.factScope),
+            (L12Copy.renewKey, L12Copy.renewOff, L12Copy.factRenew),
+            (L12Copy.refundRules, L12Copy.wholeRefund, L12Copy.factRefund)
         ]
         return L12Group {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 if index > 0 { Divider().padding(.leading, CheinSpace.side) }
                 Button {
-                    session.report(L12Copy.fact(row.0, row.1), lang: lang, haptic: .selection)
+                    session.report(row.2, lang: lang, haptic: .selection)
                 } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: L12Metric.hair) {
@@ -238,7 +245,7 @@ struct MarketMembershipScreen: View {
             if busy {
                 CheinButton(L12Copy.processing.text(lang), enabled: false) {}
             } else {
-                CheinButton(L12Copy.openPass(selectedPrice, renew: active).text(lang)) { buy() }
+                CheinButton(buyLabel.text(lang)) { buy() }
             }
         }
     }
