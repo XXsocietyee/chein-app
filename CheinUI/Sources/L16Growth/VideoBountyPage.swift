@@ -1,0 +1,288 @@
+import SwiftUI
+import CheinDesign
+
+private struct BountyPlatform: Identifiable {
+    let id: String
+    let name: String
+    let pattern: String
+}
+
+private struct BountySub: Identifiable {
+    let id: String
+    var platform: String
+    var status: CheinCopy
+    var url: String
+    var win: CheinCopy?
+    var note: CheinCopy?
+    var canAppeal: Bool
+    var canCancel: Bool
+}
+
+private struct BountyCheck {
+    var message: CheinCopy
+    var ok: Bool
+    var isError: Bool
+}
+
+struct VideoBountyPage: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var bus: L16Bus
+    let state: String
+    @State private var phase: String
+    @State private var platform = "tiktok"
+    @State private var url = ""
+    @State private var group = ""
+    @State private var tab = 0
+    @State private var rules = false
+    @State private var didFinish = false
+    @State private var subs: [BountySub] = [
+        BountySub(id: "v1", platform: "TikTok", status: CheinCopy(zh: "已通过", en: "Approved"), url: "https://www.tiktok.com/@cy/video/7312", win: CheinCopy(zh: "统计窗口 2026.12.01 – 2026.12.31", en: "Stats window 2026.12.01 – 2026.12.31"), note: nil, canAppeal: false, canCancel: false),
+        BountySub(id: "v2", platform: "YouTube", status: CheinCopy(zh: "未通过", en: "Didn't pass"), url: "https://youtube.com/shorts/aB3k", win: nil, note: CheinCopy(zh: "视频未出现主题打卡点", en: "Theme check-in spot not in video"), canAppeal: true, canCancel: false),
+        BountySub(id: "v3", platform: "Instagram Reels", status: CheinCopy(zh: "审核中", en: "Under review"), url: "https://instagram.com/reel/Cx9", win: nil, note: nil, canAppeal: false, canCancel: true),
+    ]
+
+    private let platforms: [BountyPlatform] = [
+        BountyPlatform(id: "tiktok", name: "TikTok", pattern: #"tiktok\.com\/.+\/video\/\d+"#),
+        BountyPlatform(id: "reels", name: "Instagram Reels", pattern: #"instagram\.com\/reels?\/[\w-]+"#),
+        BountyPlatform(id: "youtube", name: "YouTube", pattern: #"(youtube\.com\/(watch\?v=|shorts\/)|youtu\.be\/)[\w-]+"#),
+    ]
+
+    init(state: String) {
+        self.state = state
+        _phase = State(initialValue: state)
+    }
+
+    private var title: CheinCopy { CheinCopy(zh: "视频悬赏", en: "Video bounty") }
+    private var check: BountyCheck { evaluate(url) }
+
+    var body: some View {
+        L16Page(title: title, trail: {
+            L16IconButton(systemName: "info.circle", label: CheinCopy(zh: "规则", en: "Rules")) { rules = true }
+        }) {
+            if phase == "signed-out" {
+                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看", en: "Log in to view"), detail: CheinCopy(zh: "登录后投稿并查看应计奖励", en: "Log in to submit entries and view accrued rewards"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) { bus.push("login", lang: lang) }
+            } else {
+                if phase != "missing-param" { form }
+                L16Segments(titles: [
+                    CheinCopy(zh: "我的投稿", en: "My submissions"),
+                    CheinCopy(zh: "播放与应计", en: "Plays and accruals"),
+                ], index: $tab)
+                if tab == 0 { submissions } else { accruals }
+            }
+        }
+        .sheet(isPresented: $rules) {
+            L16Sheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules")) {
+                Text(CheinCopy(zh: "拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。", en: "Shoot a short video of the theme route and post it publicly, then submit the video page link. After approval, rewards are calculated from valid views in the stats window. If the same original video is posted on several platforms, enter the same group.").text(lang))
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang)) { rules = false }
+            }
+            .l16SheetChrome(full: true)
+        }
+        .task(id: phase) {
+            guard phase == "submitting", !didFinish else { return }
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            guard !Task.isCancelled else { return }
+            didFinish = true
+            let name = platforms.first { $0.id == platform }?.name ?? "TikTok"
+            let link = url.trimmingCharacters(in: .whitespacesAndNewlines)
+            subs.insert(BountySub(id: "v\(subs.count + 1)", platform: name, status: CheinCopy(zh: "已提交", en: "Submitted"), url: link.isEmpty ? "https://www.tiktok.com/@me/video/1" : link, win: nil, note: nil, canAppeal: false, canCancel: true), at: 0)
+            phase = "normal"
+            bus.say(CheinCopy(zh: "投稿已提交，等待审核", en: "Submission sent, awaiting review"), lang: lang)
+        }
+    }
+
+    private var form: some View {
+        L16Card {
+            HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                Text(CheinCopy(zh: "外滩夜行 · 12 月视频征集", en: "Bund Night Walk · December video call-out").text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CheinSpace.side)
+                L16Tag(text: CheinCopy(zh: "进行中", en: "In progress").text(lang), tone: .success)
+            }
+            Text(CheinCopy(zh: "每 1,000 有效播放 ¥8 · 单条上限 ¥400", en: "¥8 per 1,000 valid plays · ¥400 cap per video").text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CheinSpace.cardGap) {
+                    ForEach(platforms) { item in
+                        CheinChip(item.name, isOn: platform == item.id) {
+                            platform = item.id
+                        }
+                    }
+                }
+            }
+            TextField(CheinCopy(zh: "视频页链接", en: "Video page link").text(lang), text: $url)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                #endif
+                .autocorrectionDisabled()
+                .frame(minHeight: CheinSpace.fieldHeight)
+                .padding(.horizontal, CheinSpace.side)
+                .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.m))
+            Text(check.message.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(check.isError ? CheinColor.destructive : (check.ok ? CheinColor.success : CheinColor.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+            CheinField(CheinCopy(zh: "原视频分组（选填）", en: "Original video group (optional)").text(lang), text: $group)
+            if phase == "submitting" {
+                ProgressView()
+                    .tint(CheinColor.primaryText)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.primaryFill, in: Capsule())
+            } else {
+                L16Submit(
+                    title: CheinCopy(zh: "提交投稿", en: "Submit entry").text(lang),
+                    ready: check.ok,
+                    missing: check.message.text(lang),
+                    action: {
+                        didFinish = false
+                        phase = "submitting"
+                    }
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var submissions: some View {
+        switch phase {
+        case "loading":
+            L16Skeleton()
+        case "error":
+            L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "读取失败", en: "Couldn't load"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
+        case "empty":
+            L16Status(symbol: "video", title: CheinCopy(zh: "还没有投稿", en: "No submissions yet"))
+        default:
+            if subs.isEmpty {
+                L16Status(symbol: "video", title: CheinCopy(zh: "还没有投稿", en: "No submissions yet"))
+            } else {
+                L16Group {
+                    ForEach(subs) { sub in
+                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                            Text("\(sub.platform) · \(sub.status.text(lang))")
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button {
+                                bus.say(CheinCopy(zh: "已复制链接", en: "Link copied"), lang: lang)
+                            } label: {
+                                Text(sub.url)
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                            }
+                            .buttonStyle(L16Press())
+                            if let win = sub.win {
+                                Text(win.text(lang))
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinColor.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            if let note = sub.note {
+                                Text(note.text(lang))
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinColor.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            if sub.canAppeal {
+                                CheinButton(CheinCopy(zh: "申诉", en: "Appeal").text(lang), kind: .secondary) {
+                                    bus.ask(L16DialogSpec(
+                                        title: CheinCopy(zh: "申诉审核结果？", en: "Appeal review result?"),
+                                        message: CheinCopy(zh: "平台会重新审核这条投稿，结果以站内消息通知你", en: "The platform reviews this entry again and sends the result in a message."),
+                                        confirm: CheinCopy(zh: "提交申诉", en: "Submit appeal"),
+                                        onConfirm: {
+                                            if let i = subs.firstIndex(where: { $0.id == sub.id }) {
+                                                subs[i].status = CheinCopy(zh: "申诉中", en: "Appeal in progress")
+                                                subs[i].canAppeal = false
+                                            }
+                                            bus.say(CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), lang: lang)
+                                        }
+                                    ))
+                                }
+                            }
+                            if sub.canCancel {
+                                Button {
+                                    bus.ask(L16DialogSpec(
+                                        title: CheinCopy(zh: "取消这条投稿？", en: "Withdraw this submission?"),
+                                        message: CheinCopy(zh: "取消后不再统计播放，也不能恢复", en: "Plays will no longer be counted after canceling, and it can't be restored"),
+                                        confirm: CheinCopy(zh: "取消投稿", en: "Withdraw submission"),
+                                        destructive: true,
+                                        onConfirm: {
+                                            if let i = subs.firstIndex(where: { $0.id == sub.id }) {
+                                                subs[i].status = CheinCopy(zh: "已取消", en: "Canceled")
+                                                subs[i].canCancel = false
+                                            }
+                                            bus.say(CheinCopy(zh: "已取消投稿", en: "Submission canceled"), lang: lang)
+                                        }
+                                    ))
+                                } label: {
+                                    Text(CheinCopy(zh: "取消投稿", en: "Withdraw submission").text(lang))
+                                        .font(.chein(.body, weight: .semibold))
+                                        .foregroundStyle(CheinColor.textPrimary)
+                                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                                        .background(CheinColor.destructive, in: Capsule())
+                                }
+                                .buttonStyle(L16Press())
+                            }
+                        }
+                        .padding(CheinSpace.side)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var accruals: some View {
+        switch phase {
+        case "loading":
+            L16Skeleton()
+        case "error":
+            L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "读取失败", en: "Couldn't load"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
+        case "empty":
+            L16Status(symbol: "tray", title: CheinCopy(zh: "还没有应计记录", en: "No accrual records yet"))
+        default:
+            L16Group {
+                accrual("¥96.00", CheinCopy(zh: "有效播放 12,040 · 同组合计 12,040", en: "Valid plays 12,040 · Group total 12,040"), CheinCopy(zh: "已入账", en: "Credited"))
+                accrual("¥18.40", CheinCopy(zh: "有效播放 2,300 · 同组合计 5,120", en: "Valid plays 2,300 · Group total 5,120"), CheinCopy(zh: "统计中", en: "Calculating"))
+            }
+        }
+    }
+
+    private func accrual(_ amount: String, _ detail: CheinCopy, _ status: CheinCopy) -> some View {
+        L16LinkRow(title: amount, subtitle: detail.text(lang), value: status.text(lang)) {
+            bus.push("points-history", lang: lang)
+        }
+    }
+
+    private func evaluate(_ raw: String) -> BountyCheck {
+        let hint = CheinCopy(zh: "只支持 https 公开链接", en: "Only public https links are supported")
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.isEmpty { return BountyCheck(message: hint, ok: false, isError: false) }
+        if !value.hasPrefix("https://") { return BountyCheck(message: hint, ok: false, isError: true) }
+        if subs.contains(where: { $0.url == value }) {
+            return BountyCheck(message: CheinCopy(zh: "这条视频已经投过稿", en: "This video has already been submitted"), ok: false, isError: true)
+        }
+        let any = platforms.contains { value.range(of: $0.pattern, options: .regularExpression) != nil }
+        if !any {
+            let looksLike = value.range(of: "tiktok|instagram|youtu", options: .regularExpression) != nil
+            if looksLike {
+                return BountyCheck(message: CheinCopy(zh: "请填写视频页链接，不是主页链接", en: "Enter the video page link, not a profile link"), ok: false, isError: true)
+            }
+            return BountyCheck(message: CheinCopy(zh: "只支持 TikTok、Instagram Reels、YouTube", en: "Only TikTok, Instagram Reels, and YouTube are supported"), ok: false, isError: true)
+        }
+        let selected = platforms.first { $0.id == platform } ?? platforms[0]
+        if value.range(of: selected.pattern, options: .regularExpression) == nil {
+            return BountyCheck(message: CheinCopy(zh: "链接与所选平台不一致", en: "The link doesn't match the selected platform"), ok: false, isError: true)
+        }
+        return BountyCheck(message: CheinCopy(zh: "链接可以提交", en: "This link can be submitted"), ok: true, isError: false)
+    }
+}
