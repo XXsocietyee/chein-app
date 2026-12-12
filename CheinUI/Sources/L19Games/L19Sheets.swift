@@ -86,7 +86,10 @@ struct L19SheetHost: View {
     private var share: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: CheinSpace.side) {
-                shareTarget(L19Proto.text(L19Copy.wechat, lang), system: "message") { model.shareWeChat() }
+                shareTarget(L19Proto.text(L19Copy.wechat, lang), system: "message") {
+                    model.sheet = nil
+                    model.report(CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"), haptic: .success)
+                }
                 shareTarget(L19Copy.moments.text(lang), system: "sparkles") { model.shareMoments() }
                 shareTarget(L19Copy.copyLink.text(lang), system: "square.and.arrow.up") { model.copyShareLink() }
                 shareTarget(L19Proto.text(L19Copy.makePoster, lang), system: "camera") { model.makePoster() }

@@ -4,6 +4,7 @@ import SwiftUI
 struct L19ThemeEditor: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    @State private var resetting = false
 
     private var theme: L19Theme { model.theme }
     private var ink: Color { model.look.previewInk }
@@ -14,16 +15,8 @@ struct L19ThemeEditor: View {
             L19TopBar(
                 title: L19Proto.text(L19Copy.lookTitle, lang),
                 trailing: L19Copy.reset.text(lang),
-                trailingAction: {
-                    model.ask(
-                        .resetLook,
-                        title: L19Proto.asCopy(L19Copy.resetTitle),
-                        message: L19Proto.asCopy(L19Copy.resetMessage),
-                        confirm: L19Proto.asCopy(L19Copy.resetConfirm),
-                        cancel: L19Copy.cancel
-                    )
-                },
-                back: { model.back() }
+                trailingAction: { resetting = true },
+                back: { model.back(quietly: true) }
             )
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -59,6 +52,22 @@ struct L19ThemeEditor: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .cheinGround(.settings)
+        .overlay {
+            if resetting {
+                L19Confirm(
+                    title: L19Proto.asCopy(L19Copy.resetTitle),
+                    message: L19Proto.asCopy(L19Copy.resetMessage),
+                    confirm: L19Proto.asCopy(L19Copy.resetConfirm),
+                    cancel: L19Copy.cancel,
+                    onCancel: { resetting = false },
+                    onConfirm: {
+                        model.look = model.authorLook
+                        model.show("normal")
+                        resetting = false
+                    }
+                )
+            }
+        }
     }
 
     private var preview: some View {
@@ -246,7 +255,7 @@ struct L19ThemeEditor: View {
             }
             Toggle("", isOn: Binding(
                 get: { model.look.reduceMotion },
-                set: { _ in model.toggleReduceMotion() }
+                set: { _ in toggleMotion() }
             ))
             .labelsHidden()
             .tint(CheinColor.primaryFill)
@@ -256,10 +265,21 @@ struct L19ThemeEditor: View {
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
+    /// The prototype toasts 已减少动态效果 when the switch turns on, and 已关闭 plus that phrase when it turns off.
+    private func toggleMotion() {
+        var look = model.look
+        look.reduceMotion.toggle()
+        model.look = look
+        let copy = look.reduceMotion
+            ? CheinCopy(zh: "已减少动态效果", en: "Reduced motion on")
+            : CheinCopy(zh: "已关闭已减少动态效果", en: "Off Reduced motion on")
+        model.report(copy, haptic: .selection)
+    }
+
     private var cta: some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
             CheinButton(L19Proto.text(L19Copy.tryIt, lang), kind: .secondary) {
-                model.go("play-session", outcome: CheinCopy(zh: "已开始试玩", en: "The trial has started"))
+                model.go(CheinLink.to("play-session"), state: "normal")
             }
             if model.state == "submitting" {
                 ProgressView()
@@ -274,6 +294,35 @@ struct L19ThemeEditor: View {
             }
         }
         .padding(.top, CheinSpace.titleToContent)
+    }
+}
+
+/// Confirm card for resets and leaves. Confirming does only what the prototype's `then` says.
+struct L19Confirm: View {
+    let title: CheinCopy
+    let message: CheinCopy
+    let confirm: CheinCopy
+    let cancel: CheinCopy
+    let onCancel: () -> Void
+    let onConfirm: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        ZStack {
+            CheinColor.ground.opacity(0.55).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L19Text(text: title.text(lang), style: .title3, weight: .bold)
+                L19Text(text: message.text(lang), style: .body, color: CheinColor.textSecondary)
+                HStack(spacing: CheinSpace.side) {
+                    CheinButton(cancel.text(lang), kind: .secondary) { onCancel() }
+                    CheinButton(confirm.text(lang), haptic: .warning) { onConfirm() }
+                }
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
+            .padding(CheinSpace.side)
+        }
     }
 }
 
@@ -338,7 +387,7 @@ enum L19Proto {
         "地图加载失败，仍可直接选路线出发": "Couldn't load the map. You can still pick a route and start.",
         "第二节": "Section 2",
         "点地图上的路线，或下面的一条": "Tap a route on the map, or one below",
-        "故事约 40 分钟，比走路长，可以坐下来听；中途可「今天先到这儿」，改天接着走": "About 40 min of story, longer than a walk. You can sit and listen, pause with \"Stop here for today,\" and pick it up another day",
+        "故事约 40 分钟，比走路长，可以坐下来听；中途可「今天先到这儿」，改天接着走": #"About 40 min of story, longer than a walk. You can sit and listen, pause with "Stop here for today," and pick it up another day"#,
         "圣诞颂歌 · 完": "Christmas Carol · The End",
         "拼成圣诞卡": "Piece together a Christmas card",
         "再走一条": "Take another route",

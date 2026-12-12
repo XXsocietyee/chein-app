@@ -15,9 +15,9 @@ struct L19ThemePicker: View {
                 title: screenTitle("theme-picker"),
                 trailing: L19Copy.library.text(lang),
                 trailingAction: {
-                    model.go("play-kit", outcome: CheinCopy(zh: "已打开组件库", en: "Opened the component library"))
+                    model.go(CheinLink.to("play-kit"))
                 },
-                back: { model.back() }
+                back: { model.back(quietly: true) }
             )
             ScrollViewReader { proxy in
                 ScrollView {
@@ -61,7 +61,7 @@ struct L19ThemePicker: View {
                 detail: L19Copy.noThemesDetail.text(lang),
                 actionTitle: L19Copy.changeCity.text(lang)
             ) {
-                model.go("city-picker", outcome: CheinCopy(zh: "去换一座城市", en: "Choosing another city"))
+                model.go(CheinLink.to("city-picker"))
             }
         case "error":
             errorBody
@@ -74,7 +74,7 @@ struct L19ThemePicker: View {
                         detail: meta(theme),
                         wash: wash(index)
                     ) {
-                        model.selectTheme(index)
+                        select(index)
                     }
                 }
             }
@@ -91,28 +91,28 @@ struct L19ThemePicker: View {
                     detail: L19Copy.xmasBlurb.text(lang),
                     wash: CheinColor.sealInk
                 ) {
-                    model.openXmas(city: "sh", state: "normal", outcome: CheinCopy(zh: "已进入圣诞寻树", en: "Entered the Christmas tree hunt"))
+                    model.go(CheinLink.to("xmas-intro"))
                 }
                 gameTile(
                     title: screenTitle("monopoly"),
                     detail: L19Proto.text(L19Copy.monopolyBlurb, lang),
                     wash: CheinColor.warning
                 ) {
-                    model.go("monopoly", outcome: CheinCopy(zh: "已进入城市大富翁", en: "Entered City Monopoly"))
+                    model.go(CheinLink.to("monopoly"))
                 }
                 gameTile(
                     title: screenTitle("city-fog"),
                     detail: L19Proto.text(L19Copy.fogBlurb, lang),
                     wash: CheinColor.accent
                 ) {
-                    model.go("city-fog", outcome: CheinCopy(zh: "已进入城市迷雾", en: "Entered City Mist"))
+                    model.go(CheinLink.to("city-fog"))
                 }
                 gameTile(
                     title: screenTitle("orienteering"),
                     detail: L19Proto.text(L19Copy.orientBlurb, lang),
                     wash: CheinColor.success
                 ) {
-                    model.go("orienteering", outcome: CheinCopy(zh: "已进入城市定向", en: "Entered City Orienteering"))
+                    model.go(CheinLink.to("orienteering"))
                 }
             }
             sectionTitle(L19Copy.freeExplore.text(lang))
@@ -122,14 +122,14 @@ struct L19ThemePicker: View {
                 wash: CheinColor.warning
             ) {
                 model.packOpen = false
-                model.go("play-session", state: "free", outcome: CheinCopy(zh: "已进入城市附近发现", en: "Entered nearby finds"))
+                model.go(CheinLink.to("play-session"), state: "free")
             }
             strip(
                 title: L19Copy.perks.text(lang),
                 detail: L19Proto.text(L19Copy.perksDetail, lang),
                 wash: CheinColor.accent
             ) {
-                model.go("free-explore", outcome: CheinCopy(zh: "已打开自由探索权益", en: "Opened Free Explore perks"))
+                model.go(CheinLink.to("free-explore"))
             }
         }
     }
@@ -153,14 +153,13 @@ struct L19ThemePicker: View {
         guard !model.busy else { return }
         model.busy = true
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 600_000_000)
+            try? await Task.sleep(nanoseconds: 900_000_000)
             guard model.pageID == "theme-picker", model.state == "error" else {
                 model.busy = false
                 return
             }
             model.busy = false
             model.show("normal")
-            model.report(L19Copy.reloaded, haptic: .success)
         }
     }
 
@@ -192,7 +191,7 @@ struct L19ThemePicker: View {
             .background { cover(wash(index), bottomHeavy: true) }
             .contentShape(Rectangle())
             .onTapGesture {
-                model.go("template-detail", outcome: CheinCopy(zh: "已打开\(theme.name.zh)", en: "Opened \(theme.name.en)"))
+                model.go(CheinLink.to("template-detail"))
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(Text(theme.name.text(lang)))
@@ -204,7 +203,7 @@ struct L19ThemePicker: View {
                     centeredStat(theme.kilometers, L19Copy.kilometers.text(lang))
                     centeredStat("\(theme.playable.count)", L19Proto.text(L19Copy.chapters, lang))
                     Button {
-                        model.editTheme(index)
+                        editLook(index)
                     } label: {
                         centeredStat(
                             L19LookTable.familyName(theme.family).text(lang),
@@ -232,7 +231,7 @@ struct L19ThemePicker: View {
                     )
                 }
                 CheinButton(L19Copy.choose.text(lang), haptic: .success) {
-                    model.pickTheme(index)
+                    pick(index)
                 }
                 .frame(maxWidth: CheinSpace.rowHeight * 2)
             }
@@ -314,6 +313,32 @@ struct L19ThemePicker: View {
     private func wash(_ index: Int) -> Color {
         let colors = [CheinColor.sealInk, CheinColor.accent, CheinColor.warning, CheinColor.success, CheinColor.textSecondary]
         return colors[index % colors.count]
+    }
+
+    /// Selecting a strip only changes which theme is open. The prototype does not toast.
+    private func select(_ index: Int) {
+        model.selectedTheme = index
+    }
+
+    /// Appearance opens the editor for that theme. The prototype pushes with no toast.
+    private func editLook(_ index: Int) {
+        let theme = L19Content.theme(index)
+        model.themeIndex = index
+        model.selectedTheme = index
+        model.authorLook = L19Look.author(for: theme)
+        model.look = model.authorLook
+        model.go(CheinLink.to("theme-editor"))
+    }
+
+    /// 选择 pushes play-session in the intro state. The prototype does not toast.
+    private func pick(_ index: Int) {
+        let theme = L19Content.theme(index)
+        model.themeIndex = index
+        model.selectedTheme = index
+        model.authorLook = L19Look.author(for: theme)
+        model.look = model.authorLook
+        model.resetPlay()
+        model.go(CheinLink.to("play-session"), state: "intro")
     }
 
     /// `● 11 人正在玩这条线` rewrites to `● 11 people are playing this route`.
