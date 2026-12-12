@@ -11,6 +11,8 @@ struct TeamCreateView: View {
     @State private var inviteOnly: Bool
     @State private var size: Int
     @State private var sheet: CreateSheet?
+    @State private var showsPoster = false
+    @State private var showsPosterShare = false
 
     private let tickets: [Ticket] = [
         Ticket(
@@ -52,8 +54,35 @@ struct TeamCreateView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .sheet(item: $sheet) { item in
-            sheetView(item).l10Detents(full: false)
+        .overlay {
+            ZStack {
+                if let item = sheet {
+                    L10SheetChrome(covered: showsPoster, onDismiss: {
+                        sheet = nil
+                        showsPoster = false
+                        showsPosterShare = false
+                    }) {
+                        sheetView(item)
+                    }
+                }
+                if showsPoster {
+                    L10SheetChrome(kind: .cover, covered: showsPosterShare, onDismiss: {
+                        showsPoster = false
+                        showsPosterShare = false
+                    }) {
+                        L10PosterSheet(onLeave: {
+                            sheet = nil
+                            showsPoster = false
+                            showsPosterShare = false
+                        }, showsShare: $showsPosterShare)
+                    }
+                }
+                if showsPosterShare {
+                    L10SheetChrome(onDismiss: { showsPosterShare = false }) {
+                        L10PosterShareSheet()
+                    }
+                }
+            }
         }
         .task(id: phase) { await advanceIfNeeded() }
     }
@@ -299,7 +328,11 @@ struct TeamCreateView: View {
                 session.say(CheinCopy(zh: "\(count) 人队伍 · 准备创建", en: "\(count)-person team · Ready to create"), lang)
             }
         case .invite:
-            L10InviteSheet(code: L10Word.teamCode, onCopy: {}, onLeave: { sheet = nil })
+            L10InviteSheet(code: L10Word.teamCode, onCopy: {}, onLeave: {
+                sheet = nil
+                showsPoster = false
+                showsPosterShare = false
+            }, showsPoster: $showsPoster)
         }
     }
 

@@ -73,6 +73,7 @@ struct MyTeamsView: View {
                     .background(.ultraThinMaterial, in: Capsule())
             }
             .buttonStyle(L10Press())
+            .l10GlassIn()
             .accessibilityLabel(Text(CheinCopy(zh: "输入加入码", en: "Enter a join code").text(lang)))
             Button {
                 router.to(CheinLink.to("roam-map"))
@@ -90,6 +91,7 @@ struct MyTeamsView: View {
                 .background(.ultraThinMaterial, in: Capsule())
             }
             .buttonStyle(L10Press())
+            .l10GlassIn()
             .accessibilityLabel(Text(CheinCopy(zh: "打开地图找队伍", en: "Open map to find teams").text(lang)))
         }
         .padding(.horizontal, CheinRadius.xs)
@@ -198,8 +200,8 @@ struct MyTeamsView: View {
                 if !group.rows.isEmpty {
                     L10SectionTitle(title: group.title)
                     VStack(spacing: CheinRadius.s) {
-                        ForEach(group.rows) { row in
-                            teamCard(row, group: group.id)
+                        ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
+                            teamCard(row, group: group.id).l10Settle(index: index)
                         }
                     }
                 }
@@ -259,8 +261,8 @@ struct MyTeamsView: View {
                 .padding(.top, CheinSpace.sectionTop + CheinRadius.s)
         default:
             VStack(spacing: CheinRadius.s) {
-                ForEach(nearby) { team in
-                    nearbyCard(team)
+                ForEach(Array(nearby.enumerated()), id: \.element.id) { index, team in
+                    nearbyCard(team).l10Settle(index: index)
                 }
             }
             .padding(.top, CheinSpace.side)
