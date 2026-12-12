@@ -1,7 +1,83 @@
 import CheinDesign
 
 public enum L08Clubs {
-    /// Fill this with one spec per id in the test contract, same order.
-    /// Read states from the prototype page registration. Do not invent ids.
-    public static let pages: [CheinPageSpec] = []
+    /// Page order matches the lane contract. Titles and states are the winning prototype registration.
+    /// `club-join-requests` is registered twice; `proto/pages/clubs-a/zz-club3.js` overwrites the earlier one.
+    /// `dissolved` is pushed onto `club-detail` when the prototype boots.
+    public static let pages: [CheinPageSpec] = [
+        CheinPageSpec(
+            id: "club-detail",
+            title: "俱乐部",
+            states: [
+                "normal", "guest", "guest-review", "pending", "rejected", "owner", "admin",
+                "loading", "error", "signed-out", "gone", "posts-empty", "posts-error",
+                "events-empty", "offline", "dissolved"
+            ]
+        ),
+        CheinPageSpec(
+            id: "club-members",
+            title: "成员",
+            states: ["normal", "manage", "loading", "error", "empty", "no-permission", "offline"]
+        ),
+        CheinPageSpec(
+            id: "club-mine",
+            title: "俱乐部",
+            states: ["normal", "mine-empty", "nearby-empty", "loading", "error", "signed-out", "no-permission"]
+        ),
+        CheinPageSpec(
+            id: "club-badges",
+            title: "俱乐部勋章",
+            states: ["normal", "member", "empty", "loading", "error", "stale"]
+        ),
+        CheinPageSpec(
+            id: "club-apply",
+            title: "成为主理人",
+            states: ["normal", "step1", "step2", "step3", "step4", "submitting", "failed", "success", "loading", "error", "signed-out", "merchant"]
+        ),
+        CheinPageSpec(
+            id: "club-create",
+            title: "创建俱乐部",
+            states: ["normal", "step1", "step2", "step3", "step4", "name-taken", "success", "review", "loading", "error", "signed-out", "no-permission", "limit"]
+        ),
+        CheinPageSpec(
+            id: "club-edit",
+            title: "编辑资料",
+            states: ["normal", "draft", "save-failed", "dissolve", "loading", "error", "offline", "no-permission"]
+        ),
+        CheinPageSpec(
+            id: "club-enroll",
+            title: "报名名册",
+            states: ["normal", "loading", "empty", "no-permission", "error", "offline", "refreshing", "stale"]
+        ),
+        CheinPageSpec(
+            id: "club-join-requests",
+            title: "入会申请",
+            states: ["normal", "empty", "all-done"]
+        ),
+        CheinPageSpec(
+            id: "club-roles",
+            title: "角色与权限",
+            states: ["normal", "event-scope", "empty", "loading", "error", "offline", "no-permission", "expired"]
+        ),
+        CheinPageSpec(
+            id: "club-group-code",
+            title: "团核销码",
+            states: ["normal", "ready", "loading", "error", "empty", "invalid", "no-permission"]
+        ),
+        CheinPageSpec(
+            id: "club-notify",
+            title: "群发通知",
+            states: ["normal", "previewed", "sending", "delivered", "partial-failed", "loading", "error", "offline", "no-permission"]
+        ),
+        CheinPageSpec(
+            id: "club-transfer",
+            title: "转让主理人",
+            states: ["normal", "confirm", "done"]
+        ),
+        CheinPageSpec(
+            id: "club-ai-plan",
+            title: "AI 策划",
+            states: ["normal", "generating", "result", "error"]
+        )
+    ]
 }
