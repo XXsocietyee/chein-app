@@ -52,7 +52,7 @@ enum L19Sheet: String, Identifiable {
 
     var prefersLarge: Bool {
         switch self {
-        case .lightbox, .mappop, .tools, .bag: return true
+        case .lightbox, .mappop, .tools, .bag, .guide, .stop, .qr, .evidence, .playShare: return true
         default: return false
         }
     }
@@ -103,13 +103,13 @@ enum L19Prizes {
 }
 
 enum L19Shops {
-    static let all: [(name: CheinCopy, detail: CheinCopy, status: String)] = [
-        (L19Copy.catCafe, L19Copy.shopCat, "done"),
-        (L19Copy.bakery, L19Copy.queueAdvice, "crowded"),
-        (L19Copy.florist, L19Copy.page48, "open"),
-        (L19Copy.bookshop, L19Copy.unknownRoad, "locked"),
-        (L19Copy.studio, L19Copy.photoTogether, "open"),
-        (L19Copy.teaRoom, L19Copy.unknownRoad, "locked"),
+    static let all: [(name: CheinCopy, detail: CheinCopy, image: String, status: String)] = [
+        (L19Copy.catCafe, L19Copy.shopCat, "ch-9914611", "done"),
+        (L19Copy.bakery, L19Copy.queueAdvice, "ch-9914612", "crowded"),
+        (L19Copy.florist, L19Copy.page48, "ch-9914613", "open"),
+        (L19Copy.bookshop, L19Copy.unknownRoad, "cover-9913601", "locked"),
+        (L19Copy.studio, L19Copy.photoTogether, "cover-9914301", "open"),
+        (L19Copy.teaRoom, L19Copy.unknownRoad, "cover-9914001", "locked"),
     ]
 
     static func statusCopy(_ status: String) -> CheinCopy {
