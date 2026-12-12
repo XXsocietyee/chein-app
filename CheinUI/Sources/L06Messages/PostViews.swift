@@ -21,6 +21,13 @@ struct PostDetailView: View {
     @State private var legacy: [L06Comment] = []
     @State private var showViewer = false
     @State private var viewerIndex = 0
+    @State private var replyID: String?
+    @State private var replyDraft = ""
+    @State private var showShare = false
+    @State private var motionMenu: L06Menu?
+    @State private var motionDialog: L06Dialog?
+    @State private var viewerOn = false
+    @State private var heartPop = false
     @FocusState private var writing: Bool
 
     private var showsThreads: Bool {
@@ -49,8 +56,30 @@ struct PostDetailView: View {
             }
         }
         .onAppear(perform: load)
-        .sheet(isPresented: $showViewer) { viewer }
+        .l06EdgeBack()
+        .overlay {
+            L06DragSheet(isPresented: $showViewer, recessed: motionMenu != nil || motionDialog != nil || showShare) { viewer }
+            L06DragSheet(isPresented: replyPresented, recessed: motionMenu != nil || motionDialog != nil) { replySheet }
+            L06DragSheet(isPresented: $showShare, recessed: motionMenu != nil || motionDialog != nil) { L06ShareSurface { showShare = false } }
+            L06MotionChrome(menu: $motionMenu, dialog: $motionDialog)
+        }
+        .onChange(of: showViewer) { _, on in
+            viewerOn = false
+            if on { withAnimation(CheinMotion.push) { viewerOn = true } }
+        }
     }
+
+    private func stageMenu(_ title: CheinCopy? = nil, items: [L06MenuItem]) {
+        motionMenu = L06Menu(title: title, items: items)
+        session.bump(.medium)
+    }
+
+    private func stageAsk(_ title: CheinCopy, message: CheinCopy? = nil, confirm: CheinCopy, action: @escaping () -> Void) {
+        motionDialog = L06Dialog(title: title, message: message, confirm: confirm, action: action)
+        session.bump(.warning)
+    }
+
+    private func stageShare() { showShare = true; session.bump(.light) }
 
     private var showsStatus: Bool {
         ["loading", "error", "gone", "missing", "closed", "empty"].contains(phase)
@@ -111,17 +140,15 @@ struct PostDetailView: View {
             .foregroundStyle(CheinColor.textPrimary)
             .padding(.vertical, CheinRadius.s)
             .frame(minHeight: CheinHit.minimum)
-            .overlay(alignment: .top) { Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5) }
-            .overlay(alignment: .bottom) { Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5) }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L06PressStyle())
         .padding(.horizontal, CheinSpace.side)
     }
 
     private var sortRow: some View {
         HStack {
             Button {
-                session.showMenu(CheinCopy(zh: "排序方式", en: "Sort by"), items: [
+                stageMenu(CheinCopy(zh: "排序方式", en: "Sort by"), items: [
                     L06MenuItem("最相关", "Most relevant") {
                         sortNewest = false
                         session.toast("按最相关排序", "Sort by most relevant", haptic: .selection)
@@ -139,7 +166,7 @@ struct PostDetailView: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L06PressStyle())
             Spacer()
             Button { open("notifications") } label: {
                 HStack(spacing: CheinRadius.xs) {
@@ -148,7 +175,7 @@ struct PostDetailView: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L06PressStyle())
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -202,7 +229,7 @@ struct PostDetailView: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L06PressStyle())
         .accessibilityLabel(Text(label.text(lang)))
     }
 
@@ -211,17 +238,20 @@ struct PostDetailView: View {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 ZStack(alignment: .bottomTrailing) {
                     Button { openProfile(item) } label: { L06Avatar(id: item.authorID) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L06PressStyle())
                     if !item.mine && !reply {
                         Button { toggleFollow() } label: {
                             Image(systemName: following ? "checkmark" : "plus")
                                 .font(.chein(.caption, weight: .bold))
                                 .foregroundStyle(following ? CheinColor.textPrimary : CheinColor.primaryText)
-                                .frame(width: 22, height: 22)
+                                .frame(width: CheinRadius.card, height: CheinRadius.card)
                                 .background(following ? CheinColor.accent : CheinColor.primaryFill, in: Circle())
+                                .rotationEffect(.degrees(following ? 360 : 0))
+                                .animation(CheinMotion.pop, value: following)
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
-                        .offset(x: 6, y: 6)
+                        .buttonStyle(L06PressStyle())
+                        .offset(x: CheinRadius.xs, y: CheinRadius.xs)
                         .accessibilityLabel(Text(CheinCopy(zh: "关注 \(item.name.zh)", en: "Follow \(item.name.en)").text(lang)))
                     }
                 }
@@ -238,7 +268,7 @@ struct PostDetailView: View {
                         L06Label(item.when, style: .footnote, color: CheinColor.textTertiary)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L06PressStyle())
                 Spacer(minLength: CheinRadius.xs)
                 if !reply {
                     L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { postMore() }
@@ -258,6 +288,17 @@ struct PostDetailView: View {
             }
         }
         .padding(CheinSpace.side)
+        .l06Hold { holdMenu(item) }
+    }
+
+    private func holdMenu(_ item: DetailPost) {
+        stageMenu(item.name, items: [
+            L06MenuItem("分享", "Share") { stageShare() },
+            L06MenuItem("收藏", "Save") { session.toast("已收藏，可在 我的 → 收藏 查看", "Saved. Find it in Me → Saved") },
+            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
+            L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少类似内容", "You'll see less like this") },
+            L06MenuItem("举报", "Report", destructive: true) { open("report") }
+        ])
     }
 
     private func mediaRow(count: Int) -> some View {
@@ -267,7 +308,7 @@ struct PostDetailView: View {
                     Image(systemName: Self.symbols[index % Self.symbols.count])
                         .font(.chein(.title2))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: count == 1 ? 260 : 160, height: count == 1 ? 200 : 210)
+                        .frame(width: count == 1 ? CheinSpace.rowHeight * 4 + CheinRadius.m : CheinSpace.side * 10, height: count == 1 ? CheinSpace.rowHeight * 3 + CheinRadius.s : CheinSpace.sectionTop * 7)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                         .onTapGesture(count: 2) { like(force: true) }
                         .onTapGesture(count: 1) {
@@ -286,7 +327,7 @@ struct PostDetailView: View {
             countButton(liked ? "heart.fill" : "heart", countText(likeCount), CheinCopy(zh: "赞", en: "Like"), tint: liked ? CheinColor.destructive : CheinColor.textSecondary) { like(force: false) }
             countButton("bubble.right", countText(commentCount), CheinCopy(zh: "回复", en: "Reply"), tint: CheinColor.textSecondary) { writing = true }
             countButton("arrow.triangle.2.circlepath", countText(repostCount), CheinCopy(zh: "转发", en: "Repost"), tint: reposted ? CheinColor.success : CheinColor.textSecondary) { repost() }
-            countButton("paperplane", countText(post.shares), CheinCopy(zh: "分享", en: "Share"), tint: CheinColor.textSecondary) { session.openShare() }
+            countButton("paperplane", countText(post.shares), CheinCopy(zh: "分享", en: "Share"), tint: CheinColor.textSecondary) { stageShare() }
         }
     }
 
@@ -305,7 +346,7 @@ struct PostDetailView: View {
             .foregroundStyle((replies.first { $0.id == item.id }?.liked ?? false) ? CheinColor.destructive : CheinColor.textSecondary)
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L06PressStyle())
         .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
     }
 
@@ -313,12 +354,16 @@ struct PostDetailView: View {
         Button(action: action) {
             HStack(spacing: CheinRadius.xs) {
                 Image(systemName: icon)
+                    .scaleEffect(icon.contains("heart") && liked ? 1.28 : 1)
+                    .rotationEffect(.degrees(icon.contains("arrow.triangle") && reposted ? 360 : 0))
+                    .animation(CheinMotion.pop, value: liked)
+                    .animation(CheinMotion.pop, value: reposted)
                 if !value.isEmpty { Text(value).font(.chein(.footnote)) }
             }
             .foregroundStyle(tint)
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L06PressStyle())
         .accessibilityLabel(Text(label.text(lang)))
     }
 
@@ -327,7 +372,7 @@ struct PostDetailView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 HStack(spacing: CheinRadius.s) {
-                    Button { legacyAvatar() } label: { L06Avatar(id: item.authorID) }.buttonStyle(.plain)
+                    Button { legacyAvatar() } label: { L06Avatar(id: item.authorID) }.buttonStyle(L06PressStyle())
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         L06Label(item.name, weight: .semibold)
                         L06Label(item.when, style: .footnote, color: CheinColor.textSecondary)
@@ -346,7 +391,7 @@ struct PostDetailView: View {
                     countButton("heart", "", CheinCopy(zh: "点赞", en: "Like"), tint: CheinColor.textPrimary) { open("login") }
                     countButton("bubble.right", countText(legacy.filter { !$0.deleted }.count), CheinCopy(zh: "评论", en: "Comment"), tint: CheinColor.textPrimary) { open("login") }
                     countButton(faved ? "star.fill" : "star", "", CheinCopy(zh: "收藏帖文", en: "Save post"), tint: CheinColor.textPrimary) { open("login") }
-                    countButton("square.and.arrow.up", "", CheinCopy(zh: "转发帖文", en: "Repost post"), tint: CheinColor.textPrimary) { session.openShare() }
+                    countButton("square.and.arrow.up", "", CheinCopy(zh: "转发帖文", en: "Repost post"), tint: CheinColor.textPrimary) { stageShare() }
                 }
                 ForEach(legacy) { comment in
                     legacyRow(comment)
@@ -371,14 +416,139 @@ struct PostDetailView: View {
                         L06Label(comment.time, style: .footnote, color: CheinColor.textTertiary)
                     }
                     L06Label(comment.text)
+                    if !comment.subs.isEmpty {
+                        ForEach(comment.subs) { sub in
+                            L06Label(CheinCopy(zh: "\(sub.name.zh)：\(sub.text.zh)", en: "\(sub.name.en): \(sub.text.en)"), style: .footnote)
+                        }
+                    }
+                    HStack(spacing: CheinRadius.s) {
+                        Button { likeComment(comment.id) } label: {
+                            Image(systemName: comment.liked ? "heart.fill" : "heart")
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        }
+                        .buttonStyle(L06PressStyle())
+                        .accessibilityLabel(Text(CheinCopy(zh: "点赞评论，当前 \(comment.likes)", en: "Like comment, currently \(comment.likes)").text(lang)))
+                        Button {
+                            replyDraft = ""
+                            replyID = comment.id
+                        } label: {
+                            Image(systemName: "bubble.right")
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        }
+                        .buttonStyle(L06PressStyle())
+                        .accessibilityLabel(Text(CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang)))
+                        if comment.who == "me" {
+                            Button { deleteComment(comment) } label: {
+                                L06Label(CheinCopy(zh: "删除", en: "Delete"), style: .footnote)
+                                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            }
+                            .buttonStyle(L06PressStyle())
+                            .accessibilityLabel(Text(CheinCopy(zh: "删除评论", en: "Delete comment").text(lang)))
+                        } else {
+                            if !comment.follow {
+                                Button { followComment(comment) } label: {
+                                    Image(systemName: "plus")
+                                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                                }
+                                .buttonStyle(L06PressStyle())
+                                .accessibilityLabel(Text(CheinCopy(zh: "关注：\(L06People.name(comment.who).zh)", en: "Follow: \(L06People.name(comment.who).en)").text(lang)))
+                            }
+                            Button { open("report") } label: {
+                                L06Label(CheinCopy(zh: "举报", en: "Report"), style: .footnote)
+                                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            }
+                            .buttonStyle(L06PressStyle())
+                            .accessibilityLabel(Text(CheinCopy(zh: "举报评论", en: "Report comment").text(lang)))
+                        }
+                    }
                 }
             }
         }
     }
 
+    private var replyPresented: Binding<Bool> {
+        Binding(get: { replyID != nil }, set: { if !$0 { replyID = nil } })
+    }
+
+    @ViewBuilder
+    private var replySheet: some View {
+        let comment = legacy.first { $0.id == replyID }
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            HStack {
+                CheinGlassClose { replyID = nil }
+                    .l06HeaderDrag()
+                Spacer()
+                L06Label(CheinCopy(zh: "回复评论", en: "Reply to comment"), style: .title3, weight: .bold)
+                Spacer()
+                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            }
+            if let comment {
+                L06Label(CheinCopy(zh: "回复 \(L06People.name(comment.who).zh)：\(comment.text.zh)", en: "Reply to \(L06People.name(comment.who).en): \(comment.text.en)"), style: .footnote, color: CheinColor.textSecondary)
+            }
+            TextField(CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang), text: $replyDraft)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityLabel(Text(CheinCopy(zh: "回复内容", en: "Reply").text(lang)))
+            CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang)) { sendLegacyReply() }
+            Spacer(minLength: 0)
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinColor.ground)
+        .presentationDetents([.large])
+    }
+
+    private func likeComment(_ id: String) {
+        guard let index = legacy.firstIndex(where: { $0.id == id }) else { return }
+        legacy[index].liked.toggle()
+        legacy[index].likes += legacy[index].liked ? 1 : -1
+        session.bump(.light)
+    }
+
+    private func followComment(_ comment: L06Comment) {
+        guard let index = legacy.firstIndex(where: { $0.id == comment.id }) else { return }
+        legacy[index].follow = true
+        let name = L06People.name(comment.who)
+        session.toast("已关注 \(name.zh)", "Following \(name.en)")
+    }
+
+    private func deleteComment(_ comment: L06Comment) {
+        stageAsk(CheinCopy(zh: "删除这条评论？", en: "Delete this comment?"), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+            guard let index = legacy.firstIndex(where: { $0.id == comment.id }) else { return }
+            legacy[index].deleted = true
+            session.toast("评论已删除", "Comment deleted")
+        }
+    }
+
+    private func sendLegacyReply() {
+        let text = replyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else {
+            session.toast("请输入回复内容", "Enter a reply", haptic: .warning)
+            return
+        }
+        guard let id = replyID, let index = legacy.firstIndex(where: { $0.id == id }) else { return }
+        legacy[index].subs.append(L06Reply(name: L06People.name("me"), text: CheinCopy(zh: text, en: text)))
+        replyDraft = ""
+        replyID = nil
+        session.toast("回复已发送", "Reply sent")
+    }
+
     private func legacyAvatar() {
         let item = legacyPost
-        if item.mine { open("me") } else { open("friend-profile", context: ["person": item.authorID]) }
+        var items = [L06MenuItem]()
+        if !item.mine && !following {
+            items.append(L06MenuItem("关注", "Follow") {
+                following = true
+                session.toast("已关注", "Following")
+            })
+        }
+        items.append(L06MenuItem("访问个人主页", "View profile") {
+            if item.mine { open("me") } else { open("friend-profile", context: ["person": item.authorID]) }
+        })
+        if !item.mine {
+            items.append(L06MenuItem("发私信", "Send direct message") { open("im-chat", context: ["peer": item.authorID]) })
+        }
+        stageMenu(item.name, items: items)
     }
 
     private var viewer: some View {
@@ -390,16 +560,18 @@ struct PostDetailView: View {
                 Spacer()
                 L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { viewerMore() }
             }
+            .l06HeaderDrag()
             Image(systemName: Self.symbols[viewerIndex % Self.symbols.count])
                 .font(.chein(.largeTitle))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
+                .scaleEffect(viewerOn ? 1 : 0.9)
                 .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
             CheinButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang)) { session.toast("已保存到相册", "Saved to Photos") }
             CheinButton(CheinCopy(zh: "转发", en: "Repost").text(lang), kind: .secondary) {
                 showViewer = false
-                session.openShare()
+                stageShare()
             }
             Spacer(minLength: 0)
         }
@@ -473,7 +645,7 @@ struct PostDetailView: View {
         }
         reposted = true
         repostCount += 1
-        session.showMenu(nil, items: [
+        stageMenu(nil, items: [
             L06MenuItem("转发", "Repost") { session.toast("已转发", "Reposted") },
             L06MenuItem("引用", "Quote") { open("post-compose") }
         ])
@@ -495,17 +667,17 @@ struct PostDetailView: View {
     }
 
     private func navMore() {
-        session.showMenu(nil, items: [
-            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
+        stageMenu(nil, items: [
+            L06MenuItem("复制链接", "Copy link") { session.toast("链接已复制", "Link copied") },
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
             L06MenuItem("举报", "Report", destructive: true) { open("report") }
         ])
     }
 
     private func postMore() {
-        session.showMenu(nil, items: [
+        stageMenu(nil, items: [
             L06MenuItem("保存", "Save") { session.toast("已保存", "Saved") },
-            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
+            L06MenuItem("复制链接", "Copy link") { session.toast("链接已复制", "Link copied") },
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
             L06MenuItem("屏蔽", "Block") { session.toast("已屏蔽", "Blocked") },
             L06MenuItem("举报", "Report", destructive: true) { open("report") }
@@ -513,7 +685,7 @@ struct PostDetailView: View {
     }
 
     private func viewerMore() {
-        session.showMenu(nil, items: [
+        stageMenu(nil, items: [
             L06MenuItem("保存图片", "Save image") { session.toast("已保存到相册", "Saved to Photos") },
             L06MenuItem("识别图中二维码", "Scan QR code in image") { session.toast("未识别到二维码", "No QR code detected") },
             L06MenuItem("举报", "Report") { showViewer = false; open("report") }
@@ -670,6 +842,10 @@ struct PostComposeView: View {
     @State private var sheet: ComposeSheet?
     @State private var viewerIndex = 0
     @State private var showViewer = false
+    @State private var motionMenu: L06Menu?
+    @State private var motionDialog: L06Dialog?
+    @State private var arrived = false
+    @State private var sealOn = false
     @State private var customTopic = ""
     @State private var drafts: [L06Draft] = [
         L06Draft(id: "d1", text: CheinCopy(zh: "外滩夜行第三站的线索，我觉得在老码头附近……", en: "The third Bund Night Walk clue feels like it's near the Old Dock…"), when: CheinCopy(zh: "昨天 22:14", en: "Yesterday 22:14"), pics: 1),
@@ -707,10 +883,29 @@ struct PostComposeView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .offset(y: arrived || phase == "signed-out" ? 0 : CheinSpace.sectionTop)
         .cheinGround(.content)
-        .onAppear(perform: seed)
-        .sheet(item: $sheet) { composeSheet($0) }
-        .sheet(isPresented: $showViewer) { picViewer }
+        .onAppear {
+            seed()
+            withAnimation(CheinMotion.sheet) { arrived = true }
+        }
+        .l06EdgeBack()
+        .overlay {
+            L06DragSheet(isPresented: composePresented, recessed: motionMenu != nil || motionDialog != nil || showViewer) {
+                if let sheet { composeSheet(sheet) }
+            }
+            L06DragSheet(isPresented: $showViewer, recessed: motionMenu != nil || motionDialog != nil) { picViewer }
+            L06MotionChrome(menu: $motionMenu, dialog: $motionDialog)
+        }
+    }
+
+    private var composePresented: Binding<Bool> {
+        Binding(get: { sheet != nil }, set: { if !$0 { sheet = nil } })
+    }
+
+    private func stageMenu(_ title: CheinCopy? = nil, items: [L06MenuItem]) {
+        motionMenu = L06Menu(title: title, items: items)
+        session.bump(.medium)
     }
 
     private var legacyBar: some View {
@@ -720,7 +915,7 @@ struct PostComposeView: View {
                     L06Label(CheinCopy(zh: "取消", en: "Cancel"), weight: .semibold)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L06PressStyle())
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
@@ -732,7 +927,7 @@ struct PostComposeView: View {
                     L06Label(CheinCopy(zh: "完成", en: "Done"), weight: .semibold)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L06PressStyle())
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
@@ -755,6 +950,11 @@ struct PostComposeView: View {
                 .foregroundStyle(phase == "review" ? CheinColor.warning : CheinColor.success)
                 .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                 .background(CheinColor.secondaryFill, in: Circle())
+                .scaleEffect(sealOn ? 1 : 0.4)
+                .onAppear {
+                    if phase == "success" { session.bump(.heavy) }
+                    withAnimation(CheinMotion.pop) { sealOn = true }
+                }
             L06Label(phase == "review" ? CheinCopy(zh: "内容审核中", en: "Content under review") : CheinCopy(zh: "帖文已发布", en: "Post published"), style: .title2, weight: .bold)
             L06Label(phase == "review" ? CheinCopy(zh: "包含图片的帖文需要审核，通常 10 分钟内完成，通过后会出现在广场。", en: "Posts with images need review, usually done within 10 minutes. Once approved, they appear in the Plaza.") : CheinCopy(zh: "已出现在俱乐部 · 帖文的最上面", en: "Now at the top of Club · Posts"), color: CheinColor.textSecondary)
             CheinButton(CheinCopy(zh: "去广场看看", en: "Visit the Plaza").text(lang)) { goFeed() }
@@ -768,9 +968,9 @@ struct PostComposeView: View {
             HStack(spacing: CheinRadius.xs) {
                 Button { cancel() } label: {
                     L06Label(CheinCopy(zh: "取消", en: "Cancel"))
-                        .frame(minWidth: 70, minHeight: CheinHit.minimum, alignment: .leading)
+                        .frame(minWidth: CheinSpace.rowHeight + CheinRadius.xs, minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L06PressStyle())
                 L06Label(title, style: .subhead, weight: .semibold)
                     .frame(maxWidth: .infinity)
                 HStack(spacing: 0) {
@@ -781,7 +981,7 @@ struct PostComposeView: View {
                         L06IconButton(systemName: "ellipsis.circle", label: CheinCopy(zh: "更多", en: "More")) { moreMenu() }
                     }
                 }
-                .frame(minWidth: 70, alignment: .trailing)
+                .frame(minWidth: CheinSpace.rowHeight + CheinRadius.xs, alignment: .trailing)
             }
             .padding(.horizontal, CheinSpace.side)
             ScrollView {
@@ -797,7 +997,7 @@ struct PostComposeView: View {
                                 L06Label(CheinCopy(zh: "重试", en: "Retry"), style: .footnote, weight: .semibold)
                                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L06PressStyle())
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -806,8 +1006,8 @@ struct PostComposeView: View {
                     HStack(alignment: .top, spacing: CheinRadius.s) {
                         VStack(spacing: CheinRadius.xs) {
                             L06Avatar(id: "me")
-                            Rectangle().fill(CheinColor.secondaryFill).frame(width: 2).frame(minHeight: 40)
-                            L06Avatar(id: "me").scaleEffect(0.5).frame(width: 22, height: 22).opacity(0.45)
+                            Capsule().fill(CheinColor.secondaryFill).frame(width: 2).frame(minHeight: 40)
+                            L06Avatar(id: "me").frame(width: 18, height: 18).opacity(0.45)
                         }
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
                             HStack(spacing: CheinRadius.xs) {
@@ -818,13 +1018,14 @@ struct PostComposeView: View {
                                         L06Label(topicLabel.isEmpty ? CheinCopy(zh: "社群或话题", en: "Community or topic") : CheinCopy(zh: topicLabel, en: topicLabel), color: topicLabel.isEmpty ? CheinColor.textTertiary : CheinColor.accent)
                                             .frame(minHeight: CheinHit.minimum, alignment: .leading)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(L06PressStyle())
                                 }
                             }
                             TextField(CheinCopy(zh: "有什么新鲜事？", en: "What's new?").text(lang), text: $text, axis: .vertical)
                                 .font(.chein(.body))
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .lineLimit(3...16)
+                                .accessibilityLabel(Text(CheinCopy(zh: "帖文内容", en: "Post content").text(lang)))
                                 .onChange(of: text) { _, value in
                                     if value.count > 8000 {
                                         text = String(value.prefix(8000))
@@ -846,7 +1047,7 @@ struct PostComposeView: View {
                             L06Label(CheinCopy(zh: "添加到帖文", en: "Add to post"), style: .footnote, color: CheinColor.textTertiary)
                                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L06PressStyle())
                         .padding(.horizontal, CheinSpace.side)
                     }
                 }
@@ -860,7 +1061,7 @@ struct PostComposeView: View {
                         }
                         .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L06PressStyle())
                     if !editing {
                         Button(action: visibilityMenu) {
                             HStack(spacing: CheinRadius.xs) {
@@ -872,20 +1073,19 @@ struct PostComposeView: View {
                             .frame(minHeight: CheinHit.minimum)
                             .overlay(Capsule().strokeBorder(CheinColor.secondaryFill))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L06PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "谁可以看", en: "Who can see").text(lang)))
                     }
                     Spacer(minLength: CheinRadius.xs)
                     L06Label(CheinCopy(zh: "\(text.count)/8000", en: "\(text.count)/8000"), style: .caption, color: CheinColor.textTertiary)
                     Button(action: publish) {
                         L06Label(editing ? CheinCopy(zh: "保存", en: "Save") : CheinCopy(zh: "发布", en: "Publish"), weight: .semibold, color: CheinColor.primaryText)
-                            .padding(.horizontal, 18)
-                            .frame(minWidth: 64, minHeight: CheinHit.minimum)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minWidth: CheinSpace.rowHeight, minHeight: CheinHit.minimum)
                             .background(CheinColor.primaryFill, in: Capsule())
                             .opacity(canPublish && phase != "submitting" ? 1 : 0.35)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!canPublish || phase == "submitting")
+                    .buttonStyle(L06PressStyle())
                 }
                 if !canPublish {
                     L06Label(CheinCopy(zh: "写点什么，或者加一张图片", en: "Write something, or add a photo"), style: .footnote, color: CheinColor.textSecondary)
@@ -911,7 +1111,7 @@ struct PostComposeView: View {
                                 .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L06PressStyle())
                         Button { pics.remove(at: index) } label: {
                             Image(systemName: "xmark")
                                 .font(.chein(.caption, weight: .bold))
@@ -919,7 +1119,7 @@ struct PostComposeView: View {
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                 .background(CheinColor.primaryFill, in: Circle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L06PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "删除这张图片", en: "Delete this photo").text(lang)))
                     }
                 }
@@ -945,11 +1145,11 @@ struct PostComposeView: View {
                                 }
                                 .frame(minHeight: CheinHit.minimum)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L06PressStyle())
                             Button { clear(chip.0) } label: {
                                 Image(systemName: "xmark").font(.chein(.caption, weight: .bold)).frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L06PressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "清除\(chip.2)", en: "Clear \(chip.2)").text(lang)))
                         }
                         .padding(.leading, CheinRadius.s)
@@ -966,7 +1166,7 @@ struct PostComposeView: View {
             tool("face.smiling", CheinCopy(zh: "贴纸", en: "Stickers")) { addPic() }
             tool("gift", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs") }
             tool("music.note", CheinCopy(zh: "音乐", en: "Music")) { session.toast("添加音乐", "Add music") }
-            tool("ellipsis.circle", CheinCopy(zh: "添加地点", en: "Add place")) { placeMenu() }
+            tool("ellipsis.circle", CheinCopy(zh: "更多", en: "More")) { placeMenu() }
         }
     }
 
@@ -977,7 +1177,7 @@ struct PostComposeView: View {
                 .foregroundStyle(CheinColor.textTertiary)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L06PressStyle())
         .accessibilityLabel(Text(label.text(lang)))
     }
 
@@ -990,9 +1190,10 @@ struct PostComposeView: View {
                 Spacer()
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
+            .l06HeaderDrag()
             Image(systemName: pics.isEmpty ? "photo" : pics[min(viewerIndex, pics.count - 1)])
                 .font(.chein(.largeTitle))
-                .frame(maxWidth: .infinity, minHeight: 220)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.sectionTop * 7 + CheinRadius.s)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
             CheinButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang)) { session.toast("已保存到相册", "Saved to Photos") }
             Spacer(minLength: 0)
@@ -1026,7 +1227,7 @@ struct PostComposeView: View {
             session.toast("最多 9 张图片", "Up to 9 images", haptic: .warning)
             return
         }
-        session.showMenu(CheinCopy(zh: "添加图片", en: "Add image"), items: [
+        stageMenu(CheinCopy(zh: "添加图片", en: "Add image"), items: [
             L06MenuItem("从相册选择", "Choose from Photos") { pics.append(symbols[pics.count % symbols.count]) },
             L06MenuItem("拍摄", "Shoot") { pics.append(symbols[pics.count % symbols.count]) }
         ])
@@ -1040,7 +1241,7 @@ struct PostComposeView: View {
             ("豫园", "Yu Garden"),
             ("武康大楼", "Wukang Mansion")
         ]
-        session.showMenu(CheinCopy(zh: "添加地点", en: "Add place"), items: spots.map { zh, en in
+        stageMenu(CheinCopy(zh: "添加地点", en: "Add place"), items: spots.map { zh, en in
             L06MenuItem(zh, en) {
                 place = lang == .en ? en : zh
                 session.bump(.selection)
@@ -1067,16 +1268,16 @@ struct PostComposeView: View {
     }
 
     private func visibilityMenu() {
-        session.showMenu(CheinCopy(zh: "谁可以看", en: "Who can see"), items: vis.enumerated().map { index, item in
+        stageMenu(CheinCopy(zh: "谁可以看", en: "Who can see"), items: vis.enumerated().map { index, item in
             L06MenuItem((index == visibility ? "✓ " : "") + item.zh, (index == visibility ? "✓ " : "") + item.en) {
                 visibility = index
-                session.toast("可见范围：\(item.zh)", "Visibility: \(item.en)", haptic: .selection)
+                session.toast("可见范围：\(item.zh)", "Visible to: \(item.en)", haptic: .selection)
             }
         })
     }
 
     private func moreMenu() {
-        session.showMenu(nil, items: [
+        stageMenu(nil, items: [
             L06MenuItem("定时发布", "Scheduled publishing") { session.toast("已设置：今天 19:00 发布", "Set: Publishes today at 19:00") },
             L06MenuItem("添加地点", "Add place") { placeMenu() },
             L06MenuItem("关联活动", "Linked event") { sheet = .activity },
@@ -1089,7 +1290,7 @@ struct PostComposeView: View {
             session.back()
             return
         }
-        session.showMenu(CheinCopy(zh: "要保存为草稿吗？", en: "Save as draft?"), items: [
+        stageMenu(CheinCopy(zh: "要保存为草稿吗？", en: "Save as draft?"), items: [
             L06MenuItem("保存草稿", "Save draft") {
                 drafts.insert(L06Draft(id: UUID().uuidString, text: CheinCopy(zh: text.isEmpty ? "（图片）" : text, en: text.isEmpty ? "(Photo)" : text), when: CheinCopy(zh: "刚刚", en: "Just now"), pics: pics.count), at: 0)
                 session.toast("已存入草稿箱", "Saved to Drafts")
@@ -1142,7 +1343,7 @@ struct PostComposeView: View {
     }
 
     private func goFeed() {
-        open("post-feed", outcome: CheinCopy(zh: "已发布到 帖文", en: "Published to Posts"))
+        open("posts", outcome: CheinCopy(zh: "已发布到 帖文", en: "Published to Posts"))
     }
 
     private func open(_ id: String, outcome: CheinCopy? = nil) {
@@ -1166,6 +1367,7 @@ struct PostComposeView: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             HStack {
                 CheinGlassClose { sheet = nil }
+                    .l06HeaderDrag()
                 Spacer()
                 L06Label(item.title, style: .title3, weight: .bold)
                 Spacer()
@@ -1195,36 +1397,36 @@ struct PostComposeView: View {
                                 }
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L06PressStyle())
                             Button { deleteDraft(draft) } label: {
                                 Image(systemName: "trash").frame(width: CheinHit.minimum, height: CheinHit.minimum).foregroundStyle(CheinColor.textPrimary)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L06PressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "删除草稿", en: "Delete draft").text(lang)))
                         }
                     }
                 }
             case .activity:
-                ForEach(L06Lists.activities) { item in
+                ForEach(Array(activityChoices.enumerated()), id: \.offset) { _, item in
                     Button {
-                        activity = item.title.text(lang)
+                        activity = item.0.text(lang)
                         sheet = nil
                         session.bump(.selection)
                     } label: {
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                            L06Label(item.title, weight: .semibold)
-                            L06Label(item.detail, style: .footnote, color: CheinColor.textSecondary)
+                            L06Label(item.0, weight: .semibold)
+                            L06Label(item.1, style: .footnote, color: CheinColor.textSecondary)
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L06PressStyle())
                 }
                 L06Label(CheinCopy(zh: "只显示你参加过或主办的活动", en: "Shows only events you joined or hosted"), style: .footnote, color: CheinColor.textSecondary)
                     .frame(maxWidth: .infinity)
             case .topic:
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: CheinRadius.xs) {
-                        ForEach(L06Lists.topicTags, id: \.zh) { tag in
+                        ForEach(topicChoices, id: \.zh) { tag in
                             Button {
                                 topic = tag.text(lang)
                                 sheet = nil
@@ -1235,7 +1437,7 @@ struct PostComposeView: View {
                                     .frame(minHeight: CheinHit.minimum)
                                     .background(CheinColor.secondaryFill, in: Capsule())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L06PressStyle())
                         }
                     }
                 }
@@ -1243,19 +1445,19 @@ struct PostComposeView: View {
                     .onSubmit(addCustomTopic)
                 CheinButton(CheinCopy(zh: "添加", en: "Add").text(lang), enabled: !customTopic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, disabledReason: CheinCopy(zh: "请输入话题", en: "Enter a topic").text(lang)) { addCustomTopic() }
             case .club:
-                ForEach(L06Lists.clubs) { club in
+                ForEach(Array(clubChoices.enumerated()), id: \.offset) { _, item in
                     Button {
-                        self.club = club.title.text(lang)
+                        self.club = item.0.text(lang)
                         sheet = nil
                         session.bump(.selection)
                     } label: {
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                            L06Label(club.title, weight: .semibold)
-                            L06Label(club.detail, style: .footnote, color: CheinColor.textSecondary)
+                            L06Label(item.0, weight: .semibold)
+                            L06Label(item.1, style: .footnote, color: CheinColor.textSecondary)
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L06PressStyle())
                 }
             }
             Spacer(minLength: 0)
@@ -1264,6 +1466,33 @@ struct PostComposeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground)
         .presentationDetents([.large])
+    }
+
+    private var topicChoices: [CheinCopy] {
+        [
+            CheinCopy(zh: "#外滩夜行", en: "#BundNightWalk"),
+            CheinCopy(zh: "#城市漫步", en: "#CityWalk"),
+            CheinCopy(zh: "#胶片计划", en: "#FilmProject"),
+            CheinCopy(zh: "#街头寻味", en: "#StreetFlavor"),
+            CheinCopy(zh: "#圣诞颂歌", en: "#ChristmasCarol"),
+            CheinCopy(zh: "#周末去哪儿", en: "#WeekendPlans")
+        ]
+    }
+
+    private var activityChoices: [(CheinCopy, CheinCopy)] {
+        [
+            (CheinCopy(zh: "外滩夜行", en: "Bund Night Walk"), CheinCopy(zh: "今晚 19:30 · 你参加过", en: "Tonight 19:30 · You joined")),
+            (CheinCopy(zh: "城市相机漫步", en: "City Camera Walk"), CheinCopy(zh: "周六 14:00 · 你参加过", en: "Sat 14:00 · You joined")),
+            (CheinCopy(zh: "寻宝猎人", en: "Treasure Hunter"), CheinCopy(zh: "周日 10:00 · 你参加过", en: "Sun 10:00 · You joined"))
+        ]
+    }
+
+    private var clubChoices: [(CheinCopy, CheinCopy)] {
+        [
+            (CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), CheinCopy(zh: "26 位成员", en: "26 members")),
+            (CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), CheinCopy(zh: "58 位成员", en: "58 members")),
+            (CheinCopy(zh: "寻味城市小队", en: "Taste the City squad"), CheinCopy(zh: "12 位成员", en: "12 members"))
+        ]
     }
 
     private func addCustomTopic() {
@@ -1280,7 +1509,7 @@ struct PostComposeView: View {
 
     private func deleteDraft(_ draft: L06Draft) {
         drafts.removeAll { $0.id == draft.id }
-        session.offerUndo(CheinCopy(zh: "草稿已删除", en: "Draft deleted")) { drafts.append(draft) }
+        session.toast("草稿已删除", "Draft deleted", haptic: .selection)
     }
 }
 
