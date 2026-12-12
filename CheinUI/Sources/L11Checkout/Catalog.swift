@@ -47,12 +47,20 @@ public struct L11CheckoutRoot: View {
                     L11Page(store: store, id: dest.id)
                 }
         }
-        .sheet(item: Binding(get: { store.sheet }, set: { store.sheet = $0 })) { item in
-            L11SheetHost(store: store, sheet: item)
+        .animation(CheinMotion.push, value: store.path.count)
+        .overlay {
+            L11SheetStage(sheet: Binding(get: { store.sheet }, set: { store.sheet = $0 }), covered: store.dialog != nil, onLift: { store.pulse(.light) }) { item in
+                sheetBody(item)
+            }
         }
         .overlay {
             if let dialog = store.dialog {
-                L11DialogOverlay(store: store, dialog: dialog)
+                switch dialog {
+                case .ticketFull, .ownerConfirm, .ownerDone, .deleteParticipant, .reward, .address, .more:
+                    L11Prompt(store: store, dialog: dialog)
+                default:
+                    L11DialogOverlay(store: store, dialog: dialog)
+                }
             }
         }
         .overlay(alignment: .bottom) {
@@ -71,14 +79,32 @@ public struct L11CheckoutRoot: View {
             }
         }
     }
+
+    @ViewBuilder
+    private func sheetBody(_ item: L11Sheet) -> some View {
+        if item == .review {
+            L11ReviewSheet(store: store)
+        } else if item == .participantForm {
+            L11ParticipantForm(store: store)
+        } else if item == .share {
+            L11ShareSheet(store: store)
+        } else {
+            L11SheetHost(store: store, sheet: item)
+        }
+    }
 }
 
 struct L11Page: View {
     var store: L11Store
     var id: String
 
-    @ViewBuilder
     var body: some View {
+        page
+            .l11SwipeBack(enabled: store.path.isEmpty == false) { store.pop() }
+    }
+
+    @ViewBuilder
+    private var page: some View {
         switch id {
         case "activity-detail":
             ActivityDetailView(store: store)
