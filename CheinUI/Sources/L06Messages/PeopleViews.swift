@@ -22,6 +22,7 @@ struct IMNewView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     L06Search(prompt: CheinCopy(zh: "搜索好友或俱乐部成员", en: "Search friends or club members"), text: $query)
+                        .accessibilityLabel(Text(CheinCopy(zh: "搜索联系人", en: "Search contacts").text(lang)))
                     L06Group {
                         L06Line(title: CheinCopy(zh: "新建群聊", en: "New group chat"), chevron: true) { open("channel-create") }
                         L06Line(title: CheinCopy(zh: "扫码添加好友", en: "Scan to add friend"), chevron: true) { open("scan-entry") }
@@ -121,11 +122,11 @@ struct FriendProfileView: View {
     }
 
     private var hero: some View {
-        LinearGradient(colors: [L06People.color(person), CheinColor.ground], startPoint: .top, endPoint: .bottom)
-            .frame(height: 180)
+            LinearGradient(colors: [L06People.color(person), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            .frame(height: CheinSpace.sectionTop * 6)
             .overlay(alignment: .bottom) {
                 LinearGradient(colors: [.clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 80)
+                    .frame(height: CheinSpace.side * 5)
             }
             .accessibilityHidden(true)
     }
@@ -135,12 +136,14 @@ struct FriendProfileView: View {
             Button { sheet = .avatar } label: {
                 ZStack(alignment: .bottomTrailing) {
                     L06Avatar(id: person)
-                        .scaleEffect(1.4)
-                        .frame(width: 62, height: 62)
-                    Circle()
-                        .fill(phase == "blocked" ? CheinColor.textTertiary : CheinColor.success)
-                        .frame(width: 14, height: 14)
-                        .overlay(Circle().strokeBorder(CheinColor.ground, lineWidth: 2))
+                        .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    ZStack {
+                        Circle().fill(CheinColor.ground)
+                        Circle()
+                            .fill(phase == "blocked" ? CheinColor.textTertiary : CheinColor.success)
+                            .frame(width: CheinRadius.s, height: CheinRadius.s)
+                    }
+                    .frame(width: CheinRadius.m, height: CheinRadius.m)
                 }
             }
             .buttonStyle(.plain)
@@ -158,7 +161,7 @@ struct FriendProfileView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, -28)
+        .padding(.top, -CheinRadius.l)
     }
 
     private var stats: some View {
@@ -189,7 +192,7 @@ struct FriendProfileView: View {
 
     private var actions: some View {
         HStack(spacing: CheinRadius.s) {
-            CheinButton((following ? CheinCopy(zh: "✓ 已关注", en: "✓ Following") : CheinCopy(zh: "关注", en: "Follow")).text(lang), haptic: .success) { follow() }
+            CheinButton((following ? CheinCopy(zh: "已关注", en: "Following") : CheinCopy(zh: "关注", en: "Follow")).text(lang), haptic: .success) { follow() }
             Button(action: more) {
                 Image(systemName: "ellipsis")
                     .font(.chein(.body, weight: .semibold))
@@ -221,7 +224,7 @@ struct FriendProfileView: View {
                 L06Label(title, style: .subhead, weight: tab == index ? .semibold : .regular, color: tab == index ? CheinColor.textPrimary : CheinColor.textSecondary)
                 Capsule()
                     .fill(tab == index ? CheinColor.textPrimary : .clear)
-                    .frame(width: 36, height: 3)
+                    .frame(width: CheinRadius.sheet, height: CheinRadius.xs)
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
@@ -245,14 +248,14 @@ struct FriendProfileView: View {
         if items.isEmpty {
             L06Label(CheinCopy(zh: "还没有帖文", en: "No posts yet"), style: .subhead, weight: .semibold)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 36)
+                .padding(.vertical, CheinRadius.sheet)
         } else {
             ForEach(items) { post in
                 Button { open("post-detail", context: ["post": post.id]) } label: {
                     VStack(alignment: .leading, spacing: CheinRadius.s) {
                         L06Label(CheinCopy(zh: "\(post.place.zh) · \(post.when.zh)", en: "\(post.place.en) · \(post.when.en)"), style: .caption, color: CheinColor.textTertiary)
                         L06Label(post.text)
-                        HStack(spacing: 18) {
+                        HStack(spacing: CheinSpace.side) {
                             Label("\(post.likes)", systemImage: "heart")
                             Label("\(post.comments)", systemImage: "bubble.right")
                         }
@@ -285,7 +288,7 @@ struct FriendProfileView: View {
         if phase == "empty" {
             L06Label(CheinCopy(zh: "还没有成就", en: "No achievements yet"), style: .subhead, weight: .semibold)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 36)
+                .padding(.vertical, CheinRadius.sheet)
         } else {
             L06Group {
                 L06Line(title: CheinCopy(zh: "城市点亮 8%", en: "City lit up 8%"), subtitle: CheinCopy(zh: "\(L06People.city(person).zh) · 已点亮 21 个街区", en: "\(L06People.city(person).en) · Lit up 21 districts")) {
@@ -363,7 +366,7 @@ struct FriendProfileView: View {
                     Circle().fill(L06People.color(person))
                     Text(L06People.letter(person)).font(.chein(.largeTitle, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
                 }
-                .frame(width: 220, height: 220)
+                .frame(width: CheinSpace.sectionTop * 7 + CheinRadius.s, height: CheinSpace.sectionTop * 7 + CheinRadius.s)
             } else {
                 let badges: [(CheinCopy, Color)] = [
                     (CheinCopy(zh: "夜行者", en: "Night walker"), CheinColor.success),
@@ -381,7 +384,7 @@ struct FriendProfileView: View {
                                 Image(systemName: "seal")
                                     .font(.chein(.title3))
                                     .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: 56, height: 56)
+                                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
                                     .background(badge.1, in: CheinRadius.continuous(CheinRadius.m))
                                 L06Label(badge.0, style: .caption)
                                     .multilineTextAlignment(.center)
@@ -443,7 +446,7 @@ struct BlockedUsersView: View {
                                     Circle().fill(person.tint)
                                     Text(person.letter).font(.chein(.body, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
                                 }
-                                .frame(width: 36, height: 36)
+                                .frame(width: CheinRadius.sheet, height: CheinRadius.sheet)
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                     L06Label(person.name, weight: .semibold)
                                     L06Label(person.detail, style: .footnote, color: CheinColor.textSecondary)
@@ -471,10 +474,7 @@ struct BlockedUsersView: View {
 
     private func remove(_ person: BlockedPerson) {
         people.removeAll { $0.id == person.id }
-        session.offerUndo(CheinCopy(zh: "已移出黑名单", en: "Removed from blocked list")) {
-            people.append(person)
-            people.sort { $0.id > $1.id }
-        }
+        session.toast("已移出黑名单", "Removed from blocked list", haptic: .selection)
     }
 }
 
@@ -511,7 +511,7 @@ struct SocialPrivacyView: View {
                     ForEach(Array(dmOptions.enumerated()), id: \.offset) { index, option in
                         Button {
                             dm = index
-                            session.toast("已改为\(option.zh)", "Now: \(option.en)", haptic: .selection)
+                            session.bump(.selection)
                         } label: {
                             HStack {
                                 L06Label(option, weight: dm == index ? .semibold : .regular)
@@ -533,20 +533,20 @@ struct SocialPrivacyView: View {
                 L06SectionTitle(copy: CheinCopy(zh: "帖文", en: "Posts"))
                 L06Group {
                     L06Line(title: CheinCopy(zh: "谁能评论我的帖文", en: "Who can comment on my posts"), value: comments, chevron: true) { commentMenu() }
-                    L06ToggleRow(title: CheinCopy(zh: "在帖文里显示我的城市", en: "Show my city in posts"), isOn: $showCity) { on in
-                        session.toast(on ? "已在帖文里显示城市" : "已隐藏帖文里的城市", on ? "Your city shows on posts" : "Your city is hidden on posts", haptic: .selection)
+                    L06ToggleRow(title: CheinCopy(zh: "在帖文里显示我的城市", en: "Show my city in posts"), isOn: $showCity) { _ in
+                        session.bump(.selection)
                     }
-                    L06ToggleRow(title: CheinCopy(zh: "允许别人改编我的玩法", en: "Allow others to remix my gameplay"), subtitle: CheinCopy(zh: "改编会注明出处", en: "Remixes credit the original"), isOn: $remix) { on in
-                        session.toast(on ? "已允许别人改编" : "已关闭改编", on ? "Remixes are allowed" : "Remixes are off", haptic: .selection)
+                    L06ToggleRow(title: CheinCopy(zh: "允许别人改编我的玩法", en: "Allow others to remix my gameplay"), subtitle: CheinCopy(zh: "改编会注明出处", en: "Remixes credit the original"), isOn: $remix) { _ in
+                        session.bump(.selection)
                     }
                 }
                 L06SectionTitle(copy: CheinCopy(zh: "漫游", en: "Roam"))
                 L06Group {
-                    L06ToggleRow(title: CheinCopy(zh: "在地图上显示我的状态", en: "Show my status on the map"), subtitle: CheinCopy(zh: "关闭后不显示实时位置，打卡匿名", en: "When off, your live location isn't shown and check-ins are anonymous"), isOn: $mapStatus) { on in
-                        session.toast(on ? "已在地图上显示状态" : "已关闭地图状态", on ? "Your status shows on the map" : "Map status is off", haptic: .selection)
+                    L06ToggleRow(title: CheinCopy(zh: "在地图上显示我的状态", en: "Show my status on the map"), subtitle: CheinCopy(zh: "关闭后不显示实时位置，打卡匿名", en: "When off, your live location isn't shown and check-ins are anonymous"), isOn: $mapStatus) { _ in
+                        session.bump(.selection)
                     }
-                    L06ToggleRow(title: CheinCopy(zh: "附近的人可以看到我", en: "People nearby can see me"), isOn: $nearby) { on in
-                        session.toast(on ? "附近的人可以看到你" : "附近的人看不到你", on ? "People nearby can see you" : "People nearby can't see you", haptic: .selection)
+                    L06ToggleRow(title: CheinCopy(zh: "附近的人可以看到我", en: "People nearby can see me"), isOn: $nearby) { _ in
+                        session.bump(.selection)
                     }
                 }
                 L06Group {

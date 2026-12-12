@@ -112,11 +112,11 @@ struct ChannelCreateView: View {
                             colorIndex = index
                             session.bump(.selection)
                         } label: {
-                            Circle().fill(color)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                .overlay {
-                                    if colorIndex == index { Circle().strokeBorder(CheinColor.primaryFill, lineWidth: 3) }
-                                }
+                            ZStack {
+                                if colorIndex == index { Circle().fill(CheinColor.primaryFill) }
+                                Circle().fill(color).padding(colorIndex == index ? CheinRadius.xs : 0)
+                            }
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text(CheinCopy(zh: "颜色 \(index + 1)", en: "Color \(index + 1)").text(lang)))
@@ -141,11 +141,11 @@ struct ChannelCreateView: View {
                 }
                 L06Group {
                     L06Line(title: CheinCopy(zh: "关联俱乐部", en: "Linked club"), value: clubTitle, chevron: true) { showClubs = true }
-                    L06ToggleRow(title: CheinCopy(zh: "入群需要审核", en: "Joining the group requires approval"), isOn: $review) { on in
-                        session.toast(on ? "已开启入群审核" : "已关闭入群审核", on ? "Join approval is on" : "Join approval is off", haptic: .selection)
+                    L06ToggleRow(title: CheinCopy(zh: "入群需要审核", en: "Joining the group requires approval"), isOn: $review) { _ in
+                        session.bump(.selection)
                     }
-                    L06ToggleRow(title: CheinCopy(zh: "允许通过链接加入", en: "Allow joining by link"), isOn: $linkJoin) { on in
-                        session.toast(on ? "已允许通过链接加入" : "已关闭链接加入", on ? "Joining by link is allowed" : "Joining by link is off", haptic: .selection)
+                    L06ToggleRow(title: CheinCopy(zh: "允许通过链接加入", en: "Allow joining by link"), isOn: $linkJoin) { _ in
+                        session.bump(.selection)
                     }
                 }
                 L06Foot(copy: CheinCopy(zh: "关联俱乐部后，俱乐部成员可以在「频道」里直接找到这个群聊。", en: "Once linked to a club, club members can find this group chat directly in Channels."))
@@ -157,8 +157,7 @@ struct ChannelCreateView: View {
                 }
                 CheinButton(
                     CheinCopy(zh: "创建", en: "Create").text(lang),
-                    enabled: phase != "submitting",
-                    disabledReason: phase == "submitting" ? CheinCopy(zh: "正在创建", en: "Creating the group chat").text(lang) : nil
+                    enabled: phase != "submitting"
                 ) { create() }
                 .padding(.horizontal, CheinSpace.side)
                 .opacity(phase == "submitting" ? 0.35 : 1)
@@ -446,14 +445,14 @@ struct ChannelInfoView: View {
                                         Text("主")
                                             .font(.chein(.caption, weight: .bold))
                                             .foregroundStyle(CheinColor.primaryText)
-                                            .frame(width: 22, height: 22)
+                                            .frame(width: CheinRadius.card, height: CheinRadius.card)
                                             .background(CheinColor.warning, in: Circle())
-                                            .offset(x: 6, y: -6)
+                                            .offset(x: CheinRadius.xs, y: -CheinRadius.xs)
                                     }
                                 }
                                 L06Label(id == "me" ? CheinCopy(zh: "我", en: "Me") : L06People.name(id), style: .caption, color: CheinColor.textSecondary)
                                     .multilineTextAlignment(.center)
-                                    .frame(maxWidth: 72)
+                                    .frame(maxWidth: CheinSpace.rowHeight + CheinRadius.s)
                             }
                             .frame(minWidth: CheinHit.minimum)
                         }
@@ -489,11 +488,11 @@ struct ChannelInfoView: View {
         VStack(alignment: .leading, spacing: 0) {
             L06SectionTitle(copy: CheinCopy(zh: "管理", en: "Manage"))
             L06Group {
-                L06ToggleRow(title: CheinCopy(zh: "入群需要审核", en: "Joining the group requires approval"), isOn: $review) { on in
-                    session.toast(on ? "已开启入群审核" : "已关闭入群审核", on ? "Join approval is on" : "Join approval is off", haptic: .selection)
+                L06ToggleRow(title: CheinCopy(zh: "入群需要审核", en: "Joining the group requires approval"), isOn: $review) { _ in
+                    session.bump(.selection)
                 }
-                L06ToggleRow(title: CheinCopy(zh: "仅群主和管理员可以发言", en: "Only the group owner and admins can speak"), isOn: $ownersOnly) { on in
-                    session.toast(on ? "已限制为群主和管理员发言" : "已允许所有成员发言", on ? "Only the owner and admins can speak" : "Every member can speak", haptic: .selection)
+                L06ToggleRow(title: CheinCopy(zh: "仅群主和管理员可以发言", en: "Only the group owner and admins can speak"), isOn: $ownersOnly) { _ in
+                    session.bump(.selection)
                 }
                 L06Line(title: CheinCopy(zh: "入群申请", en: "Group join request"), value: CheinCopy(zh: "2", en: "2"), chevron: true) { open("club-join-requests") }
                 L06Line(title: CheinCopy(zh: "设置管理员", en: "Set admins"), chevron: true) { sheet = .members }
@@ -570,11 +569,7 @@ struct ChannelInfoView: View {
     }
 
     private func sendMessage() {
-        if session.stack.count > 1 {
-            session.back()
-        } else {
-            open("channel-chat", context: ["channel": roomID])
-        }
+        session.back()
     }
 
     private func toggleMute() {

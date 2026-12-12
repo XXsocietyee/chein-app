@@ -111,8 +111,6 @@ struct PostDetailView: View {
             .foregroundStyle(CheinColor.textPrimary)
             .padding(.vertical, CheinRadius.s)
             .frame(minHeight: CheinHit.minimum)
-            .overlay(alignment: .top) { Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5) }
-            .overlay(alignment: .bottom) { Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5) }
         }
         .buttonStyle(.plain)
         .padding(.horizontal, CheinSpace.side)
@@ -217,11 +215,12 @@ struct PostDetailView: View {
                             Image(systemName: following ? "checkmark" : "plus")
                                 .font(.chein(.caption, weight: .bold))
                                 .foregroundStyle(following ? CheinColor.textPrimary : CheinColor.primaryText)
-                                .frame(width: 22, height: 22)
+                                .frame(width: CheinRadius.card, height: CheinRadius.card)
                                 .background(following ? CheinColor.accent : CheinColor.primaryFill, in: Circle())
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
                         .buttonStyle(.plain)
-                        .offset(x: 6, y: 6)
+                        .offset(x: CheinRadius.xs, y: CheinRadius.xs)
                         .accessibilityLabel(Text(CheinCopy(zh: "关注 \(item.name.zh)", en: "Follow \(item.name.en)").text(lang)))
                     }
                 }
@@ -267,7 +266,7 @@ struct PostDetailView: View {
                     Image(systemName: Self.symbols[index % Self.symbols.count])
                         .font(.chein(.title2))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: count == 1 ? 260 : 160, height: count == 1 ? 200 : 210)
+                        .frame(width: count == 1 ? CheinSpace.rowHeight * 4 + CheinRadius.m : CheinSpace.side * 10, height: count == 1 ? CheinSpace.rowHeight * 3 + CheinRadius.s : CheinSpace.sectionTop * 7)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                         .onTapGesture(count: 2) { like(force: true) }
                         .onTapGesture(count: 1) {
@@ -496,7 +495,7 @@ struct PostDetailView: View {
 
     private func navMore() {
         session.showMenu(nil, items: [
-            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
+            L06MenuItem("复制链接", "Copy link") { session.toast("链接已复制", "Link copied") },
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
             L06MenuItem("举报", "Report", destructive: true) { open("report") }
         ])
@@ -505,7 +504,7 @@ struct PostDetailView: View {
     private func postMore() {
         session.showMenu(nil, items: [
             L06MenuItem("保存", "Save") { session.toast("已保存", "Saved") },
-            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
+            L06MenuItem("复制链接", "Copy link") { session.toast("链接已复制", "Link copied") },
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
             L06MenuItem("屏蔽", "Block") { session.toast("已屏蔽", "Blocked") },
             L06MenuItem("举报", "Report", destructive: true) { open("report") }
@@ -768,7 +767,7 @@ struct PostComposeView: View {
             HStack(spacing: CheinRadius.xs) {
                 Button { cancel() } label: {
                     L06Label(CheinCopy(zh: "取消", en: "Cancel"))
-                        .frame(minWidth: 70, minHeight: CheinHit.minimum, alignment: .leading)
+                        .frame(minWidth: CheinSpace.rowHeight + CheinRadius.xs, minHeight: CheinHit.minimum, alignment: .leading)
                 }
                 .buttonStyle(.plain)
                 L06Label(title, style: .subhead, weight: .semibold)
@@ -781,7 +780,7 @@ struct PostComposeView: View {
                         L06IconButton(systemName: "ellipsis.circle", label: CheinCopy(zh: "更多", en: "More")) { moreMenu() }
                     }
                 }
-                .frame(minWidth: 70, alignment: .trailing)
+                .frame(minWidth: CheinSpace.rowHeight + CheinRadius.xs, alignment: .trailing)
             }
             .padding(.horizontal, CheinSpace.side)
             ScrollView {
@@ -806,8 +805,8 @@ struct PostComposeView: View {
                     HStack(alignment: .top, spacing: CheinRadius.s) {
                         VStack(spacing: CheinRadius.xs) {
                             L06Avatar(id: "me")
-                            Rectangle().fill(CheinColor.secondaryFill).frame(width: 2).frame(minHeight: 40)
-                            L06Avatar(id: "me").scaleEffect(0.5).frame(width: 22, height: 22).opacity(0.45)
+                            Capsule().fill(CheinColor.secondaryFill).frame(width: CheinRadius.xs).frame(minHeight: CheinHit.minimum)
+                            L06Avatar(id: "me").frame(width: CheinRadius.card, height: CheinRadius.card).opacity(0.45)
                         }
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
                             HStack(spacing: CheinRadius.xs) {
@@ -879,13 +878,12 @@ struct PostComposeView: View {
                     L06Label(CheinCopy(zh: "\(text.count)/8000", en: "\(text.count)/8000"), style: .caption, color: CheinColor.textTertiary)
                     Button(action: publish) {
                         L06Label(editing ? CheinCopy(zh: "保存", en: "Save") : CheinCopy(zh: "发布", en: "Publish"), weight: .semibold, color: CheinColor.primaryText)
-                            .padding(.horizontal, 18)
-                            .frame(minWidth: 64, minHeight: CheinHit.minimum)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minWidth: CheinSpace.rowHeight, minHeight: CheinHit.minimum)
                             .background(CheinColor.primaryFill, in: Capsule())
                             .opacity(canPublish && phase != "submitting" ? 1 : 0.35)
                     }
                     .buttonStyle(.plain)
-                    .disabled(!canPublish || phase == "submitting")
                 }
                 if !canPublish {
                     L06Label(CheinCopy(zh: "写点什么，或者加一张图片", en: "Write something, or add a photo"), style: .footnote, color: CheinColor.textSecondary)
@@ -966,7 +964,7 @@ struct PostComposeView: View {
             tool("face.smiling", CheinCopy(zh: "贴纸", en: "Stickers")) { addPic() }
             tool("gift", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs") }
             tool("music.note", CheinCopy(zh: "音乐", en: "Music")) { session.toast("添加音乐", "Add music") }
-            tool("ellipsis.circle", CheinCopy(zh: "添加地点", en: "Add place")) { placeMenu() }
+            tool("ellipsis.circle", CheinCopy(zh: "更多", en: "More")) { placeMenu() }
         }
     }
 
@@ -992,7 +990,7 @@ struct PostComposeView: View {
             }
             Image(systemName: pics.isEmpty ? "photo" : pics[min(viewerIndex, pics.count - 1)])
                 .font(.chein(.largeTitle))
-                .frame(maxWidth: .infinity, minHeight: 220)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.sectionTop * 7 + CheinRadius.s)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
             CheinButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang)) { session.toast("已保存到相册", "Saved to Photos") }
             Spacer(minLength: 0)
@@ -1070,7 +1068,7 @@ struct PostComposeView: View {
         session.showMenu(CheinCopy(zh: "谁可以看", en: "Who can see"), items: vis.enumerated().map { index, item in
             L06MenuItem((index == visibility ? "✓ " : "") + item.zh, (index == visibility ? "✓ " : "") + item.en) {
                 visibility = index
-                session.toast("可见范围：\(item.zh)", "Visibility: \(item.en)", haptic: .selection)
+                session.bump(.selection)
             }
         })
     }
@@ -1142,7 +1140,7 @@ struct PostComposeView: View {
     }
 
     private func goFeed() {
-        open("post-feed", outcome: CheinCopy(zh: "已发布到 帖文", en: "Published to Posts"))
+        open("posts", outcome: CheinCopy(zh: "已发布到 帖文", en: "Published to Posts"))
     }
 
     private func open(_ id: String, outcome: CheinCopy? = nil) {
@@ -1280,7 +1278,7 @@ struct PostComposeView: View {
 
     private func deleteDraft(_ draft: L06Draft) {
         drafts.removeAll { $0.id == draft.id }
-        session.offerUndo(CheinCopy(zh: "草稿已删除", en: "Draft deleted")) { drafts.append(draft) }
+        session.toast("草稿已删除", "Draft deleted", haptic: .selection)
     }
 }
 
