@@ -52,7 +52,12 @@ public struct L11CheckoutRoot: View {
         }
         .overlay {
             if let dialog = store.dialog {
-                L11DialogOverlay(store: store, dialog: dialog)
+                switch dialog {
+                case .ticketFull, .ownerConfirm, .ownerDone, .deleteParticipant, .reward, .address, .more:
+                    L11Prompt(store: store, dialog: dialog)
+                default:
+                    L11DialogOverlay(store: store, dialog: dialog)
+                }
             }
         }
         .overlay(alignment: .bottom) {

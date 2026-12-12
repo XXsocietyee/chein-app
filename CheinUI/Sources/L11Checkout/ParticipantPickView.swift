@@ -6,16 +6,20 @@ struct ParticipantPickView: View {
     @Environment(\.cheinLang) private var lang
 
     private var state: String { store.participantState }
+    private var showsList: Bool {
+        state != "loading" && state != "error" && state != "empty" && store.participants.isEmpty == false
+    }
 
     var body: some View {
         L11Scroll {
             if state == "loading" {
-                L11Skeleton()
+                L11Skeleton(kind: .list)
             } else if state == "error" {
                 L11Status(
-                    systemImage: "wifi.exclamationmark",
+                    systemImage: "exclamationmark.triangle",
                     title: t("参与人信息加载失败", "Couldn't load attendee info"),
-                    actionTitle: t("重新读取", "Reload"),
+                    detail: t("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                    actionTitle: t("重试", "Retry"),
                     action: { store.participantState = "normal" }
                 )
             } else if state == "empty" || store.participants.isEmpty {
@@ -31,15 +35,16 @@ struct ParticipantPickView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if state == "loading" || state == "error" || state == "empty" || store.participants.isEmpty {
-                EmptyView()
-            } else {
+            if showsList {
                 L11Pill(title: t("确认（已选 \(store.picked.count)/\(store.need)）", "Confirm (selected \(store.picked.count)/\(store.need))")) {
                     store.confirmParticipantPage(lang: lang)
                 }
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.vertical, CheinRadius.s)
-                .background(.ultraThinMaterial)
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, CheinSpace.sectionTop)
+                .background(
+                    LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .center)
+                )
             }
         }
         .l11Nav(title: t("参与人信息", "Attendee info"), back: { store.pop() }, trailing: { plus })
@@ -50,39 +55,49 @@ struct ParticipantPickView: View {
         }
     }
 
-    @ViewBuilder
     private var plus: some View {
-        if state == "loading" || state == "error" {
-            EmptyView()
-        } else {
-            L11GlassIcon(systemImage: "plus", label: t("新增", "Add")) {
-                store.beginAddParticipant()
-            }
+        L11GlassIcon(systemImage: "plus", label: t("新增", "Add")) {
+            store.beginAddParticipant()
         }
     }
 
     private var list: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if store.need > 1 && store.picked.count >= store.need {
-                Text(t("已选满 \(store.need) 位参与人，取消一位后可换人", "Selection full: \(store.need) participants; cancel one to swap in someone else"))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textPrimary)
+        let full = store.need > 1 && store.picked.count >= store.need
+        return VStack(alignment: .leading, spacing: 0) {
+            if full {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
+                    Image(systemName: "info.circle")
+                        .font(.chein(.body))
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    Text(t(
+                        "已选满 \(store.need) 位参与人，取消一位后可换人",
+                        "Selection full \(store.need) participants; cancel one to swap in someone else"
+                    ))
+                    .font(.chein(.footnote, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(CheinSpace.side)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinSpace.side)
+                }
+                .foregroundStyle(CheinColor.accent)
+                .padding(.horizontal, CheinRadius.s)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .background(CheinColor.accent.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
             } else {
-                Text(t("本单需要 \(store.need) 位参与人 · 已选 \(store.picked.count)", "This order needs \(store.need) participants · Selected \(store.picked.count)"))
+                Text(needLine)
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.horizontal, CheinSpace.side * 2)
                     .padding(.top, CheinSpace.sectionTop)
             }
             L11Card {
-                ForEach(store.participants, id: \.id) { person in
+                ForEach(Array(store.participants.enumerated()), id: \.element.id) { index, person in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(CheinColor.textTertiary.opacity(0.35))
+                            .frame(height: 1)
+                            .padding(.leading, CheinSpace.rowHeight)
+                    }
                     HStack(spacing: CheinRadius.s) {
                         Button {
                             store.toggleParticipant(person.id, lang: lang)
@@ -96,20 +111,21 @@ struct ParticipantPickView: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                     Text(person.phone)
                                         .font(.chein(.footnote))
-                                        .foregroundStyle(CheinColor.textSecondary)
+                                        .foregroundStyle(CheinColor.textTertiary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: CheinRadius.xs)
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(store.picked.contains(person.id) ? .isSelected : .isButton)
+                        .accessibilityAddTraits(store.picked.contains(person.id) ? .isSelected : [])
                         Button {
                             store.beginEditParticipant(person.id)
                         } label: {
                             Image(systemName: "pencil")
                                 .font(.chein(.body))
-                                .foregroundStyle(CheinColor.textPrimary)
+                                .foregroundStyle(CheinColor.textTertiary)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
                         .buttonStyle(.plain)
@@ -130,12 +146,33 @@ struct ParticipantPickView: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side * 2)
+                .padding(.top, CheinRadius.s)
         }
+    }
+
+    private var needLine: String {
+        let count = store.picked.count
+        if store.need == 1 {
+            return t("本单需要 1 位参与人 · 已选 \(count)", "This order needs 1 participant · Selected \(count)")
+        }
+        return t("本单需要 \(store.need) 位参与人 · 已选 \(count)", "This order needs \(store.need) participants · Selected \(count)")
     }
 
     private func t(_ zh: String, _ en: String) -> String {
         L11TextPair.text(lang, zh: zh, en: en)
     }
+}
+
+#Preview("Participants") {
+    L11CheckoutRoot(pageID: "participant-pick", state: "normal")
+}
+
+#Preview("Participants full") {
+    L11CheckoutRoot(pageID: "participant-pick", state: "max")
+        .environment(\.cheinLang, .en)
+}
+
+#Preview("Participants empty") {
+    L11CheckoutRoot(pageID: "participant-pick", state: "empty")
 }

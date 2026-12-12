@@ -6,18 +6,21 @@ struct ActivityDetailView: View {
     @Environment(\.cheinLang) private var lang
 
     private var state: String { store.activityState }
-    private var activity: L11Activity { L11Fixtures.night }
+    private var activity: L11Activity { store.activity }
     private var hidesTools: Bool {
         ["loading", "error", "empty", "missing-param", "gate"].contains(state)
     }
 
     var body: some View {
-        L11Scroll {
+        L11Scroll(
+            scrollTo: store.ownerForm ? "owner-form" : (store.ticketAttention ? "tickets" : nil),
+            scrollToken: store.ticketScroll
+        ) {
             if state == "loading" {
                 L11Skeleton()
             } else if state == "error" {
                 L11Status(
-                    systemImage: "wifi.exclamationmark",
+                    systemImage: "exclamationmark.triangle",
                     title: pair("活动详情无法打开", "Couldn’t open event details"),
                     detail: pair("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                     actionTitle: pair("重新读取", "Reload"),
@@ -64,8 +67,7 @@ struct ActivityDetailView: View {
     private var tools: some View {
         if hidesTools == false {
             HStack(spacing: CheinRadius.xs) {
-                L11GlassIcon(systemImage: store.favorite ? "heart.fill" : "heart", label: pair("收藏", "Save")) {
-                    store.favorite.toggle()
+                L11GlassIcon(systemImage: "heart", label: pair("收藏", "Save")) {
                     store.toast(pair("已收藏活动", "Event saved"))
                 }
                 L11GlassIcon(systemImage: "ellipsis", label: pair("更多", "More")) {
@@ -87,29 +89,36 @@ struct ActivityDetailView: View {
             templates
             tickets
             reviews
-            if store.ownerForm { ownerForm }
+            if store.ownerForm {
+                ownerForm
+                    .id("owner-form")
+            }
         }
     }
 
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
-            CheinColor.surface
-            LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            LinearGradient(
+                colors: [CheinColor.accent.opacity(0.45), CheinColor.sealInk.opacity(0.55), CheinColor.ground],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            LinearGradient(colors: [Color.clear, CheinColor.ground.opacity(0.82)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                L11Badge(text: badgeText, tone: badgeTone)
+                L11Badge(text: badgeText, tone: badgeTone, fill: badgeFill)
                 Text(activity.name.text(lang))
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(activity.date.text(lang))
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.86))
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(CheinSpace.side)
         }
-        .frame(height: CheinSpace.rowHeight * 3)
-        .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .frame(height: CheinSpace.rowHeight * 3 + CheinSpace.side)
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
     }
@@ -117,8 +126,8 @@ struct ActivityDetailView: View {
     private var badgeText: String {
         switch state {
         case "joined": pair("已报名", "Signed up")
-        case "ended": pair("已结束", "Event ended")
-        case "cancelled": pair("已取消", "Event canceled")
+        case "ended": pair("已结束", "Ended")
+        case "cancelled": pair("已取消", "Canceled")
         case "sold-out": pair("已满员", "Full")
         default: activity.status.text(lang)
         }
@@ -127,11 +136,15 @@ struct ActivityDetailView: View {
     private var badgeTone: Color {
         switch state {
         case "joined": CheinColor.accent
-        case "ended": CheinColor.textSecondary
+        case "ended": CheinColor.textPrimary
         case "cancelled": CheinColor.destructive
         case "sold-out": CheinColor.warning
         default: CheinColor.success
         }
+    }
+
+    private var badgeFill: Color {
+        state == "ended" ? CheinColor.secondaryFill : badgeTone.opacity(0.2)
     }
 
     private var cancelled: some View {
@@ -151,7 +164,11 @@ struct ActivityDetailView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.destructive.opacity(0.12), in: CheinRadius.continuous(CheinRadius.m))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.m)
+                .strokeBorder(CheinColor.destructive.opacity(0.6))
+        }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
     }
@@ -159,12 +176,12 @@ struct ActivityDetailView: View {
     private var facts: some View {
         L11Card {
             L11ValueRow(title: pair("分类", "Category"), value: activity.category.text(lang))
-            L11ValueRow(title: pair("集合点", "Meeting point"), value: activity.address.text(lang), showsChevron: true) {
+            L11ValueRow(title: pair("集合点", "Meeting point"), value: activity.address.text(lang), underlinesValue: true) {
                 store.dialog = .address(full: true)
                 store.pulse(.selection)
             }
             L11ValueRow(title: pair("已报名", "Signed up"), value: pair("\(activity.joined) 人", "\(activity.joined) people")) {
-                store.toast(pair("已报名 \(activity.joined) 人", "\(activity.joined) people have signed up"))
+                store.toast(pair("已报名 \(activity.joined) 人", "Signed up \(activity.joined) people"))
             }
             L11ValueRow(title: pair("主题路线", "Theme route"), value: pair("查看路线", "View route"), showsChevron: true) {
                 store.go("topic-detail")
@@ -200,7 +217,7 @@ struct ActivityDetailView: View {
                             .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Spacer()
+                    Spacer(minLength: CheinRadius.xs)
                     Image(systemName: "chevron.right")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textTertiary)
@@ -212,8 +229,13 @@ struct ActivityDetailView: View {
     }
 
     private var roster: some View {
-        L11Section(title: pair("\(activity.joined) 人已报名", "\(activity.joined) people signed up")) {
-            HStack(spacing: CheinRadius.xs) {
+        let extra = activity.joined - L11Fixtures.people.count
+        return L11Section(title: pair("\(activity.joined) 人已报名", "\(activity.joined) signed up")) {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: CheinHit.minimum), spacing: CheinRadius.xs)],
+                alignment: .leading,
+                spacing: CheinRadius.xs
+            ) {
                 ForEach(Array(L11Fixtures.people.enumerated()), id: \.element.id) { index, person in
                     Button {
                         store.go("friend-profile")
@@ -221,19 +243,20 @@ struct ActivityDetailView: View {
                         L11Avatar(name: person.name.text(lang), index: index)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(pair("查看\(person.name.text(lang))主页", "View \(person.name.text(lang))"))
+                    .accessibilityLabel(pair("查看\(person.name.text(lang))主页", "View \(person.name.text(lang)) Profile"))
                 }
-                Button {
-                    let extra = activity.joined - L11Fixtures.people.count
-                    store.toast(pair("还有 \(extra) 位玩家", "Another \(extra) players"))
-                } label: {
-                    Text("+\(activity.joined - L11Fixtures.people.count)")
-                        .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: Circle())
+                if extra > 0 {
+                    Button {
+                        store.toast(pair("还有 \(extra) 位玩家", extra == 1 ? "Another 1 player" : "Another \(extra) players"))
+                    } label: {
+                        Text("+\(extra)")
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .background(CheinColor.secondaryFill, in: Circle())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
     }
@@ -258,7 +281,7 @@ struct ActivityDetailView: View {
                                 .foregroundStyle(CheinColor.textTertiary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Spacer()
+                        Spacer(minLength: CheinRadius.xs)
                         Image(systemName: "chevron.right")
                             .foregroundStyle(CheinColor.textTertiary)
                     }
@@ -277,6 +300,7 @@ struct ActivityDetailView: View {
                 ticketCard(ticket)
             }
         }
+        .id("tickets")
     }
 
     private func ticketCard(_ ticket: L11Ticket) -> some View {
@@ -287,15 +311,15 @@ struct ActivityDetailView: View {
                 store.pickActivityTicket(ticket, lang: lang)
             } label: {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    HStack {
+                    HStack(alignment: .firstTextBaseline) {
                         Text(ticket.name.text(lang))
                             .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(off ? CheinColor.textTertiary : CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Spacer()
+                        Spacer(minLength: CheinRadius.xs)
                         Text(ticket.priceText(lang: lang))
                             .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(off ? CheinColor.textTertiary : CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.textPrimary)
                             .monospacedDigit()
                     }
                     Text(ticket.meta(forceSoldOut: state == "sold-out", lang: lang))
@@ -303,73 +327,95 @@ struct ActivityDetailView: View {
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(minHeight: CheinHit.minimum)
             }
             .buttonStyle(.plain)
             Button {
                 store.openTicket = store.openTicket == ticket.id ? nil : ticket.id
                 store.pulse(.selection)
             } label: {
-                HStack {
+                HStack(alignment: .center, spacing: CheinRadius.xs) {
                     Text(store.openTicket == ticket.id ? pair("收起阵容", "Collapse lineup") : pair("查看阵容与截止时间", "View lineup and deadline"))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    Image(systemName: store.openTicket == ticket.id ? "chevron.up" : "chevron.down")
+                    Spacer(minLength: CheinRadius.xs)
+                    Image(systemName: "chevron.down")
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textTertiary)
+                        .rotationEffect(.degrees(store.openTicket == ticket.id ? 180 : 0))
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(store.openTicket == ticket.id ? .isSelected : [])
             if store.openTicket == ticket.id {
-                Text(ticket.detail.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(pair("报名截止 \(ticket.deadline.text(lang))", "Sign-up deadline \(ticket.deadline.text(lang))"))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                lineup(ticket)
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    Text(ticket.detail.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(pair("报名截止 \(ticket.deadline.text(lang))", "Sign-up deadline \(ticket.deadline.text(lang))"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    lineup(ticket)
+                }
+                .padding(.top, CheinRadius.s)
+                .overlay(alignment: .top) {
+                    Rectangle()
+                        .fill(CheinColor.textTertiary.opacity(0.35))
+                        .frame(height: 1)
+                }
             }
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .overlay {
-            CheinRadius.continuous(CheinRadius.card)
-                .strokeBorder(selected ? CheinColor.primaryFill : (store.ticketAttention && off == false ? CheinColor.destructive : Color.clear))
+            CheinRadius.continuous(CheinRadius.m)
+                .strokeBorder(selected ? CheinColor.primaryFill : (store.ticketAttention && off == false ? CheinColor.destructive : Color.clear), lineWidth: selected || store.ticketAttention ? 1.5 : 0)
         }
+        .opacity(off ? 0.52 : 1)
         .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(selected ? .isSelected : .isButton)
     }
 
     @ViewBuilder
     private func lineup(_ ticket: L11Ticket) -> some View {
-        let names = ticket.people.compactMap { index in
-            L11Fixtures.people.indices.contains(index) ? L11Fixtures.people[index] : nil
+        let names = ticket.people.compactMap { index -> (Int, L11Person)? in
+            L11Fixtures.people.indices.contains(index) ? (index, L11Fixtures.people[index]) : nil
         }
         if names.isEmpty {
             Text(pair("这个票种还没有人报名", "No one has signed up for this ticket type yet"))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CheinSpace.side)
+                .overlay {
+                    CheinRadius.continuous(CheinRadius.s)
+                        .strokeBorder(CheinColor.textTertiary.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                }
         } else {
-            HStack(spacing: CheinRadius.s) {
-                ForEach(Array(names.enumerated()), id: \.element.id) { offset, person in
+            HStack(alignment: .top, spacing: CheinRadius.s) {
+                ForEach(names, id: \.1.id) { item in
+                    let person = item.1
                     Button {
                         store.go("friend-profile")
                     } label: {
                         VStack(spacing: CheinRadius.xs) {
-                            L11Avatar(name: person.name.text(lang), index: offset)
+                            L11Avatar(name: person.name.text(lang), index: item.0)
                             Text(person.name.text(lang))
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textSecondary)
+                                .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        .frame(minWidth: CheinHit.minimum)
                     }
                     .buttonStyle(.plain)
                 }
+                Spacer(minLength: 0)
             }
         }
     }
@@ -377,18 +423,20 @@ struct ActivityDetailView: View {
     private var reviews: some View {
         let comments = store.extraComments + activity.comments
         return L11Section(title: "") {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    Text(activity.rating)
-                        .font(.chein(.title1, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .monospacedDigit()
-                    Text(pair("\(comments.count) 条评价", "\(comments.count) reviews"))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                        Text(activity.rating)
+                            .font(.chein(.title1, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .monospacedDigit()
+                        Text(pair("\(comments.count) 条评价", comments.count == 1 ? "1 review" : "\(comments.count) reviews"))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                Spacer()
+                Spacer(minLength: CheinRadius.s)
                 L11Pill(title: pair("写评价", "Write a review"), kind: .secondary, fills: false) {
                     store.reviewRating = 0
                     store.reviewText = ""
@@ -400,19 +448,26 @@ struct ActivityDetailView: View {
                 Text(pair("还没有评价", "No reviews yet"))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textTertiary)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, CheinSpace.side)
+                    .overlay {
+                        CheinRadius.continuous(CheinRadius.s)
+                            .strokeBorder(CheinColor.textTertiary.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    }
             } else {
                 ForEach(comments, id: \.id) { comment in
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        HStack {
+                        HStack(alignment: .firstTextBaseline) {
                             Text(comment.name.text(lang))
                                 .font(.chein(.body, weight: .semibold))
                                 .foregroundStyle(CheinColor.textPrimary)
-                            Spacer()
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: CheinRadius.xs)
                             Text(comment.time.text(lang))
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textTertiary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         HStack(spacing: CheinRadius.xs) {
                             ForEach(0..<comment.rating, id: \.self) { _ in
@@ -421,54 +476,79 @@ struct ActivityDetailView: View {
                                     .foregroundStyle(CheinColor.warning)
                             }
                         }
+                        .accessibilityLabel(pair("\(comment.rating) 星", comment.rating == 1 ? "1 star" : "\(comment.rating) stars"))
                         Text(comment.text.text(lang))
                             .font(.chein(.body))
                             .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(CheinSpace.side)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 }
             }
         }
     }
 
     private var ownerForm: some View {
-        L11Section(title: pair("取消活动", "Cancel event")) {
+        let empty = store.cancelReason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return VStack(alignment: .leading, spacing: CheinRadius.s) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(pair("取消活动", "Cancel event"))
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CheinRadius.s)
+                Button {
+                    store.ownerForm = false
+                    store.pulse(.selection)
+                } label: {
+                    Text(pair("关闭", "Close"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
             Text(pair("未核销报名全额退款并下架，不可撤销", "Unredeemed sign-ups will be fully refunded and taken down. This can't be undone"))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField(pair("填写取消原因（会展示给已报名用户）", "Enter cancellation reason (shown to registered users)"), text: Binding(get: { store.cancelReason }, set: { store.cancelReason = $0 }), axis: .vertical)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(nil)
-                .frame(minHeight: CheinSpace.fieldHeight)
-                .padding(.horizontal, CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            TextField(
+                pair("填写取消原因（会展示给已报名用户）", "Enter cancellation reason (shown to registered users)"),
+                text: Binding(get: { store.cancelReason }, set: { store.cancelReason = String($0.prefix(100)) }),
+                axis: .vertical
+            )
+            .font(.chein(.body))
+            .foregroundStyle(CheinColor.textPrimary)
+            .lineLimit(nil)
+            .frame(minHeight: CheinSpace.fieldHeight + CheinSpace.cardGap, alignment: .topLeading)
+            .padding(CheinRadius.s)
+            .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.s))
             L11Pill(
                 title: pair("确认取消并退款", "Confirm cancellation and refund"),
                 kind: .destructive,
-                dimmed: store.cancelReason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                dimmed: empty && store.ownerBusy == false,
+                busy: store.ownerBusy,
                 haptic: .warning
             ) {
+                guard store.ownerBusy == false else { return }
                 store.submitOwnerCancel(lang: lang)
             }
-            Button {
-                store.ownerForm = false
-            } label: {
-                Text(pair("关闭", "Close"))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(minHeight: CheinHit.minimum)
-            }
-            .buttonStyle(.plain)
         }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.m)
+                .strokeBorder(CheinColor.destructive.opacity(0.6))
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
     }
 
     @ViewBuilder
     private var bar: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
             L11Pill(title: pair("分享", "Share"), systemImage: "square.and.arrow.up", kind: .secondary, fills: false) {
                 store.openShare()
             }
@@ -476,18 +556,26 @@ struct ActivityDetailView: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinSpace.side)
-        .background(.ultraThinMaterial)
+        .padding(.bottom, CheinSpace.sectionTop)
+        .background(
+            LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .center)
+        )
     }
 
     @ViewBuilder
     private var mainAction: some View {
         switch state {
         case "cancelled":
-            CheinButton(pair("活动已取消", "Event canceled"), enabled: false, disabledReason: pair("主办方已取消本场，已报名的人会自动全额退款", "The host cancelled this session. Everyone signed up gets a full refund automatically.")) {}
+            CheinButton(
+                pair("活动已取消", "Event canceled"),
+                enabled: false,
+                disabledReason: pair("主办方已取消本场，已报名的人会自动全额退款", "The host cancelled this session. Everyone signed up gets a full refund automatically.")
+            ) {}
+            .frame(maxWidth: .infinity, alignment: .leading)
         case "owner":
             L11Pill(title: pair("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .warning) {
                 store.ownerForm = true
+                store.pulse(.warning)
             }
         case "joined":
             L11Pill(title: pair("查看报名", "View sign-up")) { store.go("ticket-detail") }
@@ -499,6 +587,7 @@ struct ActivityDetailView: View {
                 enabled: false,
                 disabledReason: pair("暂无可报名票种，点票种可加入候补", "No ticket types open for sign-up. Tap a ticket type to join the waitlist")
             ) {}
+            .frame(maxWidth: .infinity, alignment: .leading)
         default:
             L11Pill(
                 title: pair("立即报名", "Sign up now"),
@@ -514,3 +603,15 @@ struct ActivityDetailView: View {
     }
 }
 
+#Preview("Activity") {
+    L11CheckoutRoot(pageID: "activity-detail", state: "normal")
+}
+
+#Preview("Activity sold out") {
+    L11CheckoutRoot(pageID: "activity-detail", state: "sold-out")
+        .environment(\.cheinLang, .en)
+}
+
+#Preview("Activity owner") {
+    L11CheckoutRoot(pageID: "activity-detail", state: "owner")
+}

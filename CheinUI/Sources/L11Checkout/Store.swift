@@ -112,8 +112,9 @@ final class L11Store {
     var selectedTicket = "std"
     var openTicket: String?
     var ticketAttention = false
-    var favorite = false
+    var ticketScroll = 0
     var ownerForm = false
+    var ownerBusy = false
     var cancelReason = ""
     var extraComments: [L11Comment] = []
     var reviewRating = 0
@@ -185,6 +186,7 @@ final class L11Store {
         activityState = state
         aid = "a1"
         ownerForm = false
+        ownerBusy = false
         cancelReason = ""
         extraComments = []
         reviewRating = 0
@@ -192,6 +194,7 @@ final class L11Store {
         reviewImages = 0
         openTicket = nil
         ticketAttention = false
+        ticketScroll = 0
         let first = L11Fixtures.night.tickets.first { $0.left > 0 && !$0.passed }
         selectedTicket = first?.id ?? ""
     }
@@ -552,6 +555,7 @@ final class L11Store {
     func openCheckoutFromActivity(lang: CheinLang) {
         guard selectedTicket.isEmpty == false else {
             ticketAttention = true
+            ticketScroll += 1
             toast(L11TextPair.text(lang, zh: "请先选择票种", en: "Choose a ticket type first"), haptic: .warning)
             return
         }
@@ -636,10 +640,16 @@ final class L11Store {
     }
 
     func confirmOwnerCancel() {
-        dialog = .ownerDone
-        ownerForm = false
-        cancelReason = ""
-        pulse(.warning)
+        dialog = nil
+        ownerBusy = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            ownerBusy = false
+            ownerForm = false
+            cancelReason = ""
+            dialog = .ownerDone
+            pulse(.warning)
+        }
     }
 
     func finishOwnerCancel() {

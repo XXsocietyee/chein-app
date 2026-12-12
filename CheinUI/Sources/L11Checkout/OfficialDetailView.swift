@@ -19,6 +19,7 @@ struct OfficialDetailView: View {
     private var state: String { store.officialState }
     private var joined: Bool { state == "joined" }
     private var ended: Bool { state == "ended" }
+    private var showsContent: Bool { state != "loading" && state != "error" }
 
     private var missions: [L11Mission] {
         [
@@ -35,25 +36,27 @@ struct OfficialDetailView: View {
                 L11Skeleton()
             } else if state == "error" {
                 L11Status(
-                    systemImage: "wifi.exclamationmark",
+                    systemImage: "exclamationmark.triangle",
                     title: t("活动详情加载失败", "Couldn’t load event details"),
-                    actionTitle: t("重新读取", "Reload"),
+                    detail: t("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                    actionTitle: t("重试", "Retry"),
                     action: { store.officialState = "normal" }
                 )
             } else {
                 content
             }
         }
+        .modifier(L11TopBleed(active: showsContent))
         .safeAreaInset(edge: .bottom) {
-            if state == "loading" || state == "error" { EmptyView() } else { bar }
+            if showsContent { bar } else { EmptyView() }
         }
-        .l11Nav(title: "", showsTitle: false, back: { store.pop() }) {
-            if state == "loading" || state == "error" {
-                EmptyView()
-            } else {
+        .l11Nav(title: "", showsTitle: false, overImage: showsContent, back: { store.pop() }) {
+            if showsContent {
                 L11GlassIcon(systemImage: "square.and.arrow.up", label: t("分享", "Share")) {
                     store.openShare()
                 }
+            } else {
+                EmptyView()
             }
         }
     }
@@ -71,26 +74,44 @@ struct OfficialDetailView: View {
     }
 
     private var hero: some View {
-        ZStack(alignment: .bottomLeading) {
-            CheinColor.surface
-            LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-            HStack(alignment: .bottom) {
+        ZStack(alignment: .bottom) {
+            LinearGradient(
+                colors: [CheinColor.accent.opacity(0.35), CheinColor.sealInk.opacity(0.7), CheinColor.ground],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            LinearGradient(
+                colors: [CheinColor.ground.opacity(0.2), CheinColor.ground.opacity(0.75)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            HStack(alignment: .bottom, spacing: CheinRadius.s) {
                 L11Badge(text: t("城市探索", "City exploration"), tone: CheinColor.textPrimary)
-                Spacer()
+                Spacer(minLength: CheinRadius.s)
                 Button {
                     store.toast(t("城瘾官方发起的活动", "Events hosted by Chein Official"))
                 } label: {
-                    Text(t("城瘾官方 发起", "Hosted by Chein Official"))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                    officialMark
+                        .multilineTextAlignment(.trailing)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: CheinHit.minimum)
+                        .frame(minHeight: CheinHit.minimum, alignment: .bottomTrailing)
                 }
                 .buttonStyle(.plain)
             }
             .padding(CheinSpace.side)
+            .padding(.bottom, CheinRadius.s)
         }
+        .frame(maxWidth: .infinity)
         .frame(height: CheinSpace.rowHeight * 4)
+    }
+
+    private var officialMark: Text {
+        let mark = lang == .en
+            ? (Text("Chein Official").fontWeight(.bold) + Text(" Start"))
+            : (Text("城瘾官方").fontWeight(.bold) + Text(" 发起"))
+        return mark
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textPrimary)
     }
 
     private var stats: some View {
@@ -99,12 +120,17 @@ struct OfficialDetailView: View {
                 stat(t("参与", "Participate"), "1,284") {
                     store.toast(t("已有 1,284 人参与", "1,284 people have joined"))
                 }
+                hairline
                 if joined {
                     stat(t("我的进度", "My progress"), "1 / 4", caption: t("有效任务", "Valid tasks"))
+                    hairline
                 }
                 stat(t("活动周期", "Event period"), t("30 天", "30 days"))
+                hairline
                 stat(t("开放时间", "Opening hours"), "12.01 – 12.31")
+                hairline
                 stat(t("活动范围", "Event area"), t("上海", "Shanghai"), caption: ended ? t("活动已结束", "Event ended") : t("还剩 20 天", "20 days left"))
+                hairline
                 stat(t("活动任务", "Event tasks"), "4")
             }
             .padding(.vertical, CheinRadius.s)
@@ -112,33 +138,48 @@ struct OfficialDetailView: View {
         .background(CheinColor.surface)
     }
 
+    private var hairline: some View {
+        Rectangle()
+            .fill(CheinColor.textTertiary.opacity(0.35))
+            .frame(width: 1, height: CheinSpace.sectionTop)
+    }
+
     private func stat(_ title: String, _ value: String, caption: String? = nil, action: (() -> Void)? = nil) -> some View {
-        Button(action: { action?() }) {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                Text(title)
+        let column = VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            Text(title)
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(value)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let caption {
+                Text(caption)
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(value)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let caption {
-                    Text(caption)
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minWidth: CheinSpace.rowHeight + CheinSpace.sectionTop, minHeight: CheinSpace.rowHeight, alignment: .leading)
         }
-        .buttonStyle(.plain)
-        .disabled(action == nil)
+        .padding(.horizontal, CheinSpace.side)
+        .frame(minWidth: CheinSpace.rowHeight + CheinSpace.sectionTop, minHeight: CheinSpace.rowHeight, alignment: .leading)
+
+        return Group {
+            if let action {
+                Button(action: action) { column }
+                    .buttonStyle(.plain)
+            } else {
+                column
+            }
+        }
     }
 
     private var intro: some View {
-        L11Section(title: t("外滩夜行档案", "Bund Night Walk archive")) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            Text(t("外滩夜行档案", "Bund Night Walk archive"))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
             Text(t("一个月内，沿着黄浦江完成四项城市任务，点亮属于你的外滩。", "Within one month, complete four city tasks along the Huangpu River and light up your own Bund."))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -146,28 +187,30 @@ struct OfficialDetailView: View {
             L11ValueRow(title: t("上海 · 外滩", "Shanghai · the Bund"), value: t("查看地图", "View map"), systemImage: "mappin", showsChevron: true) {
                 store.go("roam-map")
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
     }
 
     private var chapters: some View {
         L11Section(title: t("活动介绍", "Event description")) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: CheinSpace.cardGap) {
-                    chapter(0, t("沿江线索", "River clues"))
-                    chapter(1, t("老码头", "Old Dock"))
-                    chapter(2, t("终点热饮", "Hot drink at the finish"))
+                    chapter(0, t("沿江线索", "River clues"), CheinColor.accent)
+                    chapter(1, t("老码头", "Old Dock"), CheinColor.warning)
+                    chapter(2, t("终点热饮", "Hot drink at the finish"), CheinColor.success)
                 }
             }
         }
     }
 
-    private func chapter(_ index: Int, _ title: String) -> some View {
+    private func chapter(_ index: Int, _ title: String, _ tone: Color) -> some View {
         Button {
             store.toast(title)
         } label: {
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                CheinColor.secondaryFill
+            VStack(alignment: .leading, spacing: 0) {
+                LinearGradient(colors: [tone.opacity(0.55), CheinColor.ground], startPoint: .top, endPoint: .bottom)
                     .frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(title)
@@ -181,18 +224,26 @@ struct OfficialDetailView: View {
                 }
                 .padding(CheinRadius.s)
             }
-            .frame(width: CheinSpace.rowHeight * 3, alignment: .leading)
+            .frame(width: CheinSpace.rowHeight * 3 + CheinSpace.side, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(.plain)
     }
 
     private var tasks: some View {
-        L11Section(title: t("我的活动任务", "My event tasks")) {
-            Text(joined ? t("1 / 4 已完成", "1 / 4 done") : t("报名后计入", "Counts after sign-up"))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+                Text(t("我的活动任务", "My event tasks"))
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CheinRadius.s)
+                Text(joined ? t("1 / 4 已完成", "1 / 4 Completed") : t("报名后计入", "Counts after sign-up"))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if joined == false {
                 Text(t("报名后的到达才计入活动", "Only arrivals after signing up count toward the event"))
                     .font(.chein(.footnote))
@@ -200,7 +251,7 @@ struct OfficialDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             L11Card {
-                ForEach(missions, id: \.id) { mission in
+                ForEach(missions) { mission in
                     Button {
                         open(mission)
                     } label: {
@@ -210,14 +261,14 @@ struct OfficialDetailView: View {
                                 if joined && mission.done {
                                     Image(systemName: "checkmark")
                                         .font(.chein(.caption, weight: .bold))
-                                        .foregroundStyle(CheinColor.textPrimary)
+                                        .foregroundStyle(CheinColor.primaryText)
                                 } else {
                                     Text("\(mission.id + 1)")
                                         .font(.chein(.footnote, weight: .semibold))
                                         .foregroundStyle(CheinColor.textPrimary)
                                 }
                             }
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .frame(width: CheinRadius.l, height: CheinRadius.l)
                             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                 Text(mission.title.text(lang))
                                     .font(.chein(.body, weight: .semibold))
@@ -238,15 +289,20 @@ struct OfficialDetailView: View {
                             Text(status(mission).text(lang))
                                 .font(.chein(.footnote, weight: .semibold))
                                 .foregroundStyle(statusColor(mission))
+                                .multilineTextAlignment(.trailing)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinSpace.rowHeight)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
     }
 
     private func open(_ mission: L11Mission) {
@@ -278,17 +334,16 @@ struct OfficialDetailView: View {
 
     private func statusColor(_ mission: L11Mission) -> Color {
         if joined && mission.done { return CheinColor.success }
-        if mission.unsupported || mission.arrive == false && mission.done == false && joined { return CheinColor.textTertiary }
-        if mission.arrive { return CheinColor.textPrimary }
+        if mission.arrive { return CheinColor.accent }
         return CheinColor.textTertiary
     }
 
     private var board: some View {
         L11Section(title: t("赛事榜单", "Event leaderboard")) {
             L11Card {
-                rank(1, CheinCopy(zh: "北岛", en: "Bei Dao"), CheinCopy(zh: "4 项 · 2 天", en: "4 tasks · 2 days"), tone: CheinColor.warning)
-                rank(2, CheinCopy(zh: "橘子", en: "Tangerine"), CheinCopy(zh: "4 项 · 3 天", en: "4 tasks · 3 days"), tone: CheinColor.textTertiary)
-                rank(3, CheinCopy(zh: "小满", en: "Xiao Man"), CheinCopy(zh: "3 项", en: "3 tasks"), tone: CheinColor.textTertiary)
+                rank(1, CheinCopy(zh: "北岛", en: "Bei Dao"), CheinCopy(zh: "4 项 · 2 天", en: "4 items · 2 days"), tone: CheinColor.warning)
+                rank(2, CheinCopy(zh: "橘子", en: "Tangerine"), CheinCopy(zh: "4 项 · 3 天", en: "4 items · 3 days"), tone: CheinColor.textTertiary)
+                rank(3, CheinCopy(zh: "小满", en: "Xiao Man"), CheinCopy(zh: "3 项", en: "3 items"), tone: CheinColor.textTertiary)
             }
         }
     }
@@ -301,16 +356,17 @@ struct OfficialDetailView: View {
                 Text("\(place)")
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(tone)
-                    .frame(width: CheinSpace.titleToContent)
+                    .frame(width: CheinSpace.titleToContent, alignment: .leading)
                 L11Avatar(name: name.text(lang), index: place + 2)
                 Text(name.text(lang))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer()
+                Spacer(minLength: CheinRadius.xs)
                 Text(value.text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, CheinSpace.side)
@@ -321,37 +377,41 @@ struct OfficialDetailView: View {
 
     private var rewards: some View {
         L11Section(title: t("活动奖励", "Event rewards")) {
-            reward(0, "medal", t("参与纪念徽章", "Participation badge"), t("完成任意 1 项任务后自动发放到你的账户", "Complete any 1 task and it's credited to your account automatically"))
-            reward(1, "sparkles", t("80 成长值", "80 XP"), t("完成全部任务后自动发放到你的账户", "Complete all tasks and it's credited to your account automatically"))
+            reward(0, t("🥇 参与纪念徽章", "🥇 Participation badge"))
+            reward(1, t("✨ 80 成长值", "✨ 80 XP"))
         }
     }
 
-    private func reward(_ index: Int, _ icon: String, _ title: String, _ message: String) -> some View {
+    private func reward(_ index: Int, _ title: String) -> some View {
         Button {
             store.dialog = .reward(index)
             store.pulse(.light)
         } label: {
-            HStack {
+            HStack(alignment: .center, spacing: CheinRadius.s) {
                 Text(title)
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Image(systemName: icon)
+                Spacer(minLength: CheinRadius.xs)
+                Image(systemName: "gift")
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+            .overlay {
+                CheinRadius.continuous(CheinRadius.s)
+                    .strokeBorder(CheinColor.textTertiary.opacity(0.35))
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityHint(message)
     }
 
     @ViewBuilder
     private var bar: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
             L11GlassIcon(systemImage: "square.and.arrow.up", label: t("分享", "Share")) {
                 store.openShare()
             }
@@ -361,15 +421,17 @@ struct OfficialDetailView: View {
                     enabled: false,
                     disabledReason: t("本期活动已于 12月8日 结束，下一期开放后会通知你", "This round ended on Dec 8. We'll let you know when the next one opens.")
                 ) {}
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else if joined {
                 L11Pill(title: t("去漫游 · 验证到达", "Go Roam · Verify arrival")) {
                     store.go("roam")
                 }
             } else {
                 L11Pill(title: t("立即报名", "Sign up now"), busy: joining) {
+                    guard joining == false else { return }
                     joining = true
                     Task {
-                        try? await Task.sleep(for: .milliseconds(700))
+                        try? await Task.sleep(for: .milliseconds(900))
                         joining = false
                         store.officialState = "joined"
                         store.pulse(.success)
@@ -379,11 +441,38 @@ struct OfficialDetailView: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinSpace.side)
-        .background(.ultraThinMaterial)
+        .padding(.bottom, CheinSpace.sectionTop)
+        .background(
+            LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .center)
+        )
     }
 
     private func t(_ zh: String, _ en: String) -> String {
         L11TextPair.text(lang, zh: zh, en: en)
     }
+}
+
+private struct L11TopBleed: ViewModifier {
+    var active: Bool
+
+    func body(content: Content) -> some View {
+        if active {
+            content.ignoresSafeArea(edges: .top)
+        } else {
+            content
+        }
+    }
+}
+
+#Preview("Official") {
+    L11CheckoutRoot(pageID: "official-detail", state: "normal")
+}
+
+#Preview("Official ended") {
+    L11CheckoutRoot(pageID: "official-detail", state: "ended")
+        .environment(\.cheinLang, .en)
+}
+
+#Preview("Official joined") {
+    L11CheckoutRoot(pageID: "official-detail", state: "joined")
 }
