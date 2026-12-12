@@ -28,9 +28,11 @@ struct AddressListScreen: View {
                 bodyContent
             }
             if !["signed-out", "loading", "error", "retrying"].contains(phase) {
-                AccountPrimaryBar(title: C("新增参与人信息", "Add participant info"), enabled: true) {
-                    hub.go("address-edit")
+                CheinButton(hub.text(C("新增参与人信息", "Add participant info"))) {
+                    hub.go(CheinLink.to("address-edit"))
                 }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, AccountMetrics.tight)
             }
         }
         .task(id: phase) {
@@ -47,7 +49,7 @@ struct AddressListScreen: View {
                 title: C("登录后查看", "Sign in to view"),
                 detail: C("登录后管理常用参与人信息", "Sign in to manage frequent participant info"),
                 actionTitle: C("登录", "Sign in")
-            ) { hub.go("login") }
+            ) { hub.go(CheinLink.to("login")) }
         } else if phase == "loading" {
             AccountSkeleton()
         } else if phase == "retrying" {
@@ -72,7 +74,7 @@ struct AddressListScreen: View {
                 title: C("还没有参与人信息", "No participant info yet"),
                 detail: C("添加后，报名时一键填入", "Once added, fill it in with one tap when signing up")
             )
-        } else {
+        } else if phase == "normal" || phase == "refreshing" {
             AccountGroup {
                 ForEach(hub.addresses) { person in
                     row(person)
@@ -103,7 +105,7 @@ struct AddressListScreen: View {
             }
             .buttonStyle(.plain)
             Button {
-                hub.go("address-edit", params: ["id": person.id])
+                hub.go(CheinLink.to("address-edit"), params: ["id": person.id])
             } label: {
                 Text(hub.text(C("编辑", "Edit")))
                     .font(.chein(.footnote, weight: .semibold))
@@ -152,6 +154,7 @@ struct AddressEditScreen: View {
     @State private var phone = ""
     @State private var seeded = false
     @State private var saving = false
+    @State private var formNote: String?
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -200,7 +203,7 @@ struct AddressEditScreen: View {
                     detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                     actionTitle: C("重新加载", "Reload")
                 ) { phase = "reloading" }
-            } else {
+            } else if phase == "normal" || phase == "edit" || phase == "invalid" || phase == "submitting" || phase == "success" || phase == "failed" {
                 ScrollView {
                     AccountLargeTitle(title: heading)
                     ParticipantField(
@@ -243,11 +246,27 @@ struct AddressEditScreen: View {
                 if phase == "submitting" || saving {
                     AccountBusyBar()
                 } else {
-                    AccountPrimaryBar(
-                        title: C("保存参与人信息", "Save participant info"),
-                        enabled: complete,
-                        missing: complete ? nil : missing
-                    ) { save() }
+                    VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                        CheinButton(hub.text(C("保存参与人信息", "Save participant info"))) {
+                            if complete {
+                                formNote = nil
+                                save()
+                            } else {
+                                formNote = hub.text(missing)
+                                hub.pulse(.warning)
+                            }
+                        }
+                        .opacity(complete ? 1 : AccountMetrics.dim)
+                        if let formNote {
+                            Text(formNote)
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, AccountMetrics.tight)
                 }
             }
         }

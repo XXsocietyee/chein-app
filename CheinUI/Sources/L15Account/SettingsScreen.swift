@@ -24,15 +24,15 @@ struct SettingsScreen: View {
                     firstRow
                     identity
                     AccountRow(title: C("城瘾玩法", "How to play"), systemImage: "location.north", action: howto)
-                    AccountRow(title: C("我的收藏", "Saved"), systemImage: "heart", action: { hub.go("my-likes") })
-                    AccountRow(title: C("邀请与收益", "Invites & rewards"), systemImage: "gift", action: { hub.go("invite") })
-                    AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2", action: { hub.go("address-list") })
+                    AccountRow(title: C("我的收藏", "Saved"), systemImage: "heart", action: { hub.go(CheinLink.to("my-likes")) })
+                    AccountRow(title: C("邀请与收益", "Invites & rewards"), systemImage: "gift", action: { hub.go(CheinLink.to("invite")) })
+                    AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2", action: { hub.go(CheinLink.to("address-list")) })
                 }
                 AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"))
                 AccountGroup {
-                    AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock", action: { hub.go("privacy") })
+                    AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock", action: { hub.go(CheinLink.to("privacy")) })
                     AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", action: { hub.present(AIHistorySheet()) })
-                    AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket", action: { hub.go("marketing") })
+                    AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket", action: { hub.go(CheinLink.to("marketing")) })
                     AccountRow(title: C("帖文处置与申诉", "Post moderation"), systemImage: "shield", action: { hub.present(GovernanceSheet()) })
                 }
                 AccountSectionTitle(title: C("通知", "Notifications"))
@@ -53,21 +53,21 @@ struct SettingsScreen: View {
                     AccountRow(title: C("清除缓存", "Clear cache"), value: hub.cacheCleared ? C("0 KB", "0 KB") : C("23.4 MB", "23.4 MB"), systemImage: "trash", action: clearCache)
                 }
                 AccountGroup {
-                    AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", action: { hub.go("widgets-gallery") })
-                    AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north", action: { hub.go("onb-hero") })
+                    AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", action: { hub.go(CheinLink.to("widgets-gallery")) })
+                    AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north", action: { hub.go(CheinLink.to("onb-hero")) })
                 }
                 .padding(.top, CheinSpace.cardGap)
                 AccountSectionTitle(title: C("帮助与反馈", "Help & feedback"))
                 AccountGroup {
-                    AccountRow(title: C("投诉建议", "Feedback"), systemImage: "megaphone", action: { hub.go("complaint") })
-                    AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield", action: { hub.go("appeal") })
-                    AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle", action: { hub.go("report-list") })
-                    AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text", action: { hub.go("invoice-list") })
+                    AccountRow(title: C("投诉建议", "Feedback"), systemImage: "megaphone", action: { hub.go(CheinLink.to("complaint")) })
+                    AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield", action: { hub.go(CheinLink.to("appeal")) })
+                    AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle", action: { hub.go(CheinLink.to("report-list")) })
+                    AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text", action: { hub.go(CheinLink.to("invoice-list")) })
                 }
                 AccountGroup {
-                    AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text", action: { hub.go("legal", params: ["type": "service"]) })
-                    AccountRow(title: C("账号注销", "Delete account"), systemImage: "person.crop.circle.badge.xmark", action: { hub.go("deregister") })
-                    AccountRow(title: C("关于", "About"), systemImage: "info.circle", action: { hub.go("about") })
+                    AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text", action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
+                    AccountRow(title: C("账号注销", "Delete account"), systemImage: "person.crop.circle.badge.xmark", action: { hub.go(CheinLink.to("deregister")) })
+                    AccountRow(title: C("关于", "About"), systemImage: "info.circle", action: { hub.go(CheinLink.to("about")) })
                 }
                 .padding(.top, CheinSpace.sectionTop)
                 if phase != "signed-out" {
@@ -76,7 +76,7 @@ struct SettingsScreen: View {
                             C("退出账号？", "Sign out?"),
                             message: C("退出后可以随时重新登录，票夹和记录都会保留", "You can sign back in any time"),
                             confirm: C("退出", "Sign out")
-                        ) { hub.go("me", state: "signed-out") }
+                        ) { hub.go(CheinLink.to("me"), state: "signed-out") }
                     } label: {
                         HStack(spacing: AccountMetrics.tight) {
                             Image(systemName: "rectangle.portrait.and.arrow.right")
@@ -108,7 +108,7 @@ struct SettingsScreen: View {
 
     @ViewBuilder private var firstRow: some View {
         if phase == "signed-out" {
-            AccountRow(title: C("登录后查看账号信息", "Sign in to see your account"), systemImage: "person", action: { hub.go("login") })
+            AccountRow(title: C("登录后查看账号信息", "Sign in to see your account"), systemImage: "person", action: { hub.go(CheinLink.to("login")) })
         } else if phase == "no-permission" {
             ZStack(alignment: .trailing) {
                 AccountRow(title: C("当前身份不能查看账号信息", "This role cannot view account info"), subtitle: C("点击刷新并确认当前账号权限", "Tap to refresh permissions"), systemImage: "person", action: {
@@ -122,17 +122,17 @@ struct SettingsScreen: View {
                         .allowsHitTesting(false)
                 }
             }
-        } else {
-            AccountRow(title: C("个人资料", "Profile"), systemImage: "person", action: { hub.go("profile-edit") })
+        } else if phase == "normal" || phase == "offline" || phase == "club" {
+            AccountRow(title: C("个人资料", "Profile"), systemImage: "person", action: { hub.go(CheinLink.to("profile-edit")) })
         }
     }
 
     @ViewBuilder private var identity: some View {
         if phase == "club" {
-            AccountRow(title: C("俱乐部工作台", "Club workspace"), systemImage: "flag", action: { hub.go("club-detail", params: ["id": "c1"]) })
+            AccountRow(title: C("俱乐部工作台", "Club workspace"), systemImage: "flag", action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
         } else {
-            AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag", action: { hub.go("club-apply") })
-            AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront", action: { hub.go("merchant-intro") })
+            AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag", action: { hub.go(CheinLink.to("club-apply")) })
+            AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront", action: { hub.go(CheinLink.to("merchant-intro")) })
         }
     }
 
@@ -211,7 +211,7 @@ private struct HowToSheet: View {
                 }
                 CheinButton(hub.text(C("开始探索", "Start exploring"))) {
                     hub.sheet = nil
-                    hub.go("roam")
+                    hub.go(CheinLink.to("roam"))
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
@@ -284,18 +284,18 @@ private struct GovernanceSheet: View {
                     AccountRow(
                         title: C("「昨晚的外滩夜行…」", "\"Last night's Bund Night Walk…\""),
                         subtitle: C("12月3日 · 限制展示 · 可申诉至 12月10日", "Dec 3 · limited visibility · appeal by Dec 10"),
-                        action: { hub.go("appeal") }
+                        action: { hub.go(CheinLink.to("appeal")) }
                     )
                     AccountRow(
                         title: C("「胶片第二站…」", "\"Film, stop two…\""),
                         subtitle: C("11月20日 · 申诉已通过，已恢复展示", "Nov 20 · appeal approved, listing restored"),
-                        action: { hub.go("post-detail", params: ["id": "p2"]) }
+                        action: { hub.go(CheinLink.to("post-detail"), params: ["id": "p2"]) }
                     )
                 }
                 AccountFoot(text: C("帖文被限制展示或删除后，7 天内可以申诉", "If a post is restricted or removed, you can appeal within 7 days"))
                 CheinButton(hub.text(C("查看我的申诉", "View my appeals"))) {
                     hub.sheet = nil
-                    hub.go("appeal")
+                    hub.go(CheinLink.to("appeal"))
                 }
                 .padding(.horizontal, CheinSpace.side)
             }

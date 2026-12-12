@@ -38,8 +38,8 @@ struct PrivacyScreen: View {
                         title: C("登录后查看", "Sign in to view"),
                         detail: C("登录后管理定位与媒体授权", "Sign in to manage location and media permissions"),
                         actionTitle: C("登录", "Sign in")
-                    ) { hub.go("login") }
-                } else {
+                    ) { hub.go(CheinLink.to("login")) }
+                } else if phase == "normal" || phase == "error" || phase == "media-empty" {
                     manageBody
                 }
             }
@@ -82,7 +82,7 @@ struct PrivacyScreen: View {
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button { hub.go("legal", params: ["type": "service"]) } label: {
+                    Button { hub.go(CheinLink.to("legal"), params: ["type": "service"]) } label: {
                         Text(hub.text(C("《用户服务协议》", "“Terms of Service”")))
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -125,7 +125,7 @@ struct PrivacyScreen: View {
                     title: C("附近的人与位置模糊", "Nearby & location blur"),
                     subtitle: C("默认关闭；开启后只显示约 200 米范围", "Off by default; when on, only a ~200 m area is shown"),
                     systemImage: "person.2",
-                    action: { hub.go("privacy-nearby") }
+                    action: { hub.go(CheinLink.to("privacy-nearby")) }
                 )
             }
             AccountGroup {
@@ -369,34 +369,23 @@ struct PrivacyScreen: View {
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
                 .buttonStyle(.plain)
-                Button {
-                    if ready {
-                        consentNote = nil
-                        phase = "submitting"
-                    } else if !agreed {
-                        consentNote = hub.text(C("请先阅读并同意《用户服务协议》和《隐私保护指引》", "Read and agree to the Terms of Service and the Privacy Guidelines first"))
-                        hub.pulse(.warning)
-                    }
-                } label: {
-                    Group {
-                        if phase == "submitting" {
-                            ProgressView()
-                                .tint(CheinColor.primaryText)
-                        } else {
-                            Text(hub.text(C("同意并继续", "Agree and continue")))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.primaryText)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
+                if phase == "submitting" {
+                    ProgressView()
+                        .tint(CheinColor.primaryText)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                } else {
+                    CheinButton(hub.text(C("同意并继续", "Agree and continue"))) {
+                        if ready {
+                            consentNote = nil
+                            phase = "submitting"
+                        } else if !agreed {
+                            consentNote = hub.text(C("请先阅读并同意《用户服务协议》和《隐私保护指引》", "Read and agree to the Terms of Service and the Privacy Guidelines first"))
+                            hub.pulse(.warning)
                         }
                     }
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .padding(.horizontal, AccountMetrics.tight)
-                    .background(CheinColor.primaryFill, in: Capsule())
-                    .opacity(ready || phase == "submitting" ? 1 : AccountMetrics.dim)
+                    .opacity(ready ? 1 : AccountMetrics.dim)
                 }
-                .buttonStyle(.plain)
-                .disabled(phase == "submitting")
             }
             if let consentNote {
                 Text(consentNote)

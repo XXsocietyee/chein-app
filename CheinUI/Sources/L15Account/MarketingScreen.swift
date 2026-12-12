@@ -47,7 +47,7 @@ struct MarketingScreen: View {
                 title: C("登录后查看", "Sign in to view"),
                 detail: C("登录城瘾，同步你的票夹、俱乐部和城市印记", "Sign in to Chein to sync your Tickets, clubs, and city stamps"),
                 actionTitle: C("登录", "Sign in")
-            ) { hub.go("login") }
+            ) { hub.go(CheinLink.to("login")) }
         } else if phase == "loading" {
             Text(hub.text(C("正在加载…", "Loading…")))
                 .font(.chein(.subhead))
@@ -74,7 +74,7 @@ struct MarketingScreen: View {
                 title: C("还没有商家消息", "No merchant messages yet"),
                 detail: C("去过的商家可以在这里管理消息偏好", "Merchants you've visited can manage message preferences here")
             )
-        } else {
+        } else if phase == "normal" || phase == "failed" {
             if phase == "failed" {
                 AccountBanner(tone: .failure, text: C("营销同意状态未更新：网络超时，开关已还原", "Marketing consent status wasn’t updated: network timed out, toggle restored"))
             }

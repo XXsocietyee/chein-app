@@ -25,6 +25,7 @@ struct AboutScreen: View {
         AccountScreen(ground: .settings) {
             AccountNav()
             ScrollView {
+                if phase == "normal" || phase == "update" {
                 AccountLargeTitle(title: C("关于", "About"))
                 VStack(spacing: AccountMetrics.tight) {
                     Button(action: logoTap) {
@@ -73,7 +74,7 @@ struct AboutScreen: View {
                     .padding(.bottom, CheinSpace.side)
                 }
                 AccountGroup {
-                    AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text", action: { hub.go("legal", params: ["type": "service"]) })
+                    AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text", action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
                     AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text", action: privacy)
                     AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", action: contact)
                     ZStack(alignment: .trailing) {
@@ -136,6 +137,7 @@ struct AboutScreen: View {
                 }
                 .padding(CheinSpace.side)
                 .padding(.bottom, CheinSpace.sectionTop)
+                }
             }
         }
         .task(id: updating) {
@@ -201,7 +203,7 @@ struct AboutScreen: View {
 
     private func contact() {
         hub.choose(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), [
-            AccountAction(title: C("在线客服", "Live support")) { hub.go("im-chat", params: ["name": "城瘾客服"]) },
+            AccountAction(title: C("在线客服", "Live support")) { hub.go(CheinLink.to("im-chat"), params: ["name": "城瘾客服"]) },
             AccountAction(title: C("拨打 152 2902 0419", "Call 152 2902 0419")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
             AccountAction(title: C("复制客服邮箱", "Copy support email")) { hub.say(C("已复制", "Copied")) }
         ])

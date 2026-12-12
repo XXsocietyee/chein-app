@@ -163,7 +163,7 @@ struct DeregisterScreen: View {
                 systemImage: "person",
                 title: C("登录后查看账号注销条件", "Sign in to view account deletion requirements"),
                 actionTitle: C("登录", "Sign in")
-            ) { hub.go("login") }
+            ) { hub.go(CheinLink.to("login")) }
         case "no-permission":
             VStack(spacing: CheinSpace.side) {
                 AccountStatus(
@@ -184,8 +184,10 @@ struct DeregisterScreen: View {
             cooling
         case "blocked":
             blocked
-        default:
+        case "normal", "wechat", "submitting":
             form
+        default:
+            EmptyView()
         }
     }
 
@@ -263,9 +265,9 @@ struct DeregisterScreen: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
-                AccountRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go("withdraw-history") })
-                AccountRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: { hub.go("ticket-wallet") })
-                AccountRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of \"Bund Night Walk Club\""), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go("club-detail", params: ["id": "c1"]) })
+                AccountRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go(CheinLink.to("withdraw-history")) })
+                AccountRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: { hub.go(CheinLink.to("ticket-wallet")) })
+                AccountRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of \"Bund Night Walk Club\""), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
             }
             .padding(.horizontal, -CheinSpace.side)
             Button {
@@ -299,7 +301,7 @@ struct DeregisterScreen: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button { hub.go("legal", params: ["type": "deregister"]) } label: {
+                Button { hub.go(CheinLink.to("legal"), params: ["type": "deregister"]) } label: {
                     Text(hub.text(C("查看《账号注销须知》", "View \"Account Deletion Notice\"")))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -312,9 +314,9 @@ struct DeregisterScreen: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
             AccountGroup {
-                AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", action: { hub.go("withdraw-history") })
-                AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: "checkmark", action: { hub.go("order-list") })
-                AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: "checkmark", action: { hub.go("my-teams") })
+                AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", action: { hub.go(CheinLink.to("withdraw-history")) })
+                AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: "checkmark", action: { hub.go(CheinLink.to("order-list")) })
+                AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: "checkmark", action: { hub.go(CheinLink.to("my-teams")) })
             }
             AccountFoot(text: C("提交后进入七日冷静期，冷静期内可以撤销", "After submitting, a 7-day cooling-off period starts. You can cancel during it"))
             Button {
