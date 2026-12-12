@@ -11,6 +11,7 @@ struct TeamCreateView: View {
     @State private var inviteOnly: Bool
     @State private var size: Int
     @State private var sheet: CreateSheet?
+    @State private var inviteTaps = 0
 
     private let tickets: [Ticket] = [
         Ticket(
@@ -120,7 +121,7 @@ struct TeamCreateView: View {
                         sheet = .size
                     } label: {
                         HStack {
-                            L10Text(copy: CheinCopy(zh: "叫上队友", en: "Invite teammates"), style: .body)
+                            L10Text(copy: CheinCopy(zh: "叫上队友", en: "Invite teammates"), style: .body, weight: .semibold)
                             Spacer(minLength: CheinRadius.xs)
                             L10Text(copy: sizeCopy(size), style: .body, color: CheinColor.textSecondary)
                             Image(systemName: "chevron.right")
@@ -134,10 +135,13 @@ struct TeamCreateView: View {
                     .buttonStyle(L10Press())
                 }
             }
-            L10Foot(copy: CheinCopy(
-                zh: "建队这一刻选的公开 / 仅邀请，之后队长可以在队伍详情里随时切换。",
-                en: "The public/invite-only choice you make when creating the team can be changed anytime by the captain in team details."
-            ))
+            L10Foot(
+                copy: CheinCopy(
+                    zh: "建队这一刻选的公开 / 仅邀请，之后队长可以在队伍详情里随时切换。",
+                    en: "The public/invite-only choice you make when creating the team can be changed anytime by the captain in team details."
+                ),
+                wide: true
+            )
 
             if phase == "error" {
                 L10InlineError(
@@ -173,11 +177,17 @@ struct TeamCreateView: View {
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.success)
                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                    .background(CheinColor.secondaryFill, in: Circle())
+                    .background(CheinColor.success.opacity(0.18), in: Circle())
                 L10Text(copy: CheinCopy(zh: "队伍已创建", en: "Team created"), style: .title3, weight: .bold, alignment: .center)
                 L10Text(copy: successDetail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             }
             .frame(maxWidth: .infinity)
+            .padding(CheinSpace.sectionTop)
+            .background {
+                CheinRadius.continuous(CheinRadius.card)
+                    .strokeBorder(CheinColor.textTertiary)
+            }
+            .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
             .padding(.top, CheinSpace.side)
 
             L10Card {
@@ -200,7 +210,24 @@ struct TeamCreateView: View {
             }
 
             VStack(spacing: CheinRadius.s) {
-                CheinButton(L10Word.invite.text(lang)) { sheet = .invite }
+                Button {
+                    inviteTaps += 1
+                    sheet = .invite
+                } label: {
+                    HStack(spacing: CheinRadius.xs) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.chein(.body, weight: .semibold))
+                        Text(L10Word.invite.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(CheinColor.primaryText)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.primaryFill, in: Capsule())
+                }
+                .buttonStyle(L10Press())
+                .cheinHaptic(.medium, trigger: inviteTaps)
                 CheinButton(CheinCopy(zh: "进入队伍", en: "Join team").text(lang), kind: .secondary) {
                     router.to("team-detail", state: "normal")
                 }
@@ -214,10 +241,10 @@ struct TeamCreateView: View {
             title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
             detail: CheinCopy(zh: "登录后和朋友组队出发", en: "Sign in to team up with friends"),
             systemImage: "person",
-            primary: L10Word.login
-        ) {
-            router.to("login")
-        }
+            primary: L10Word.login,
+            boxed: true,
+            onPrimary: { router.to("login") }
+        )
     }
 
     private var noTicket: some View {
@@ -225,10 +252,10 @@ struct TeamCreateView: View {
             title: CheinCopy(zh: "还没有可以组队的场次", en: "No sessions to team up for yet"),
             detail: CheinCopy(zh: "买好一场活动的票，再叫上队友", en: "Buy tickets to an event first, then invite your teammates"),
             systemImage: "ticket",
-            primary: CheinCopy(zh: "去看看活动", en: "See events")
-        ) {
-            router.to("activity-list")
-        }
+            primary: CheinCopy(zh: "去看看活动", en: "See events"),
+            boxed: true,
+            onPrimary: { router.to("activity-list") }
+        )
     }
 
     private var createTitle: CheinCopy {
@@ -236,9 +263,8 @@ struct TeamCreateView: View {
     }
 
     private var successDetail: CheinCopy {
-        let invite = started || inviteOnly
-        let modeZH = invite ? "仅邀请" : "公开招募"
-        let modeEN = invite ? "Invite only" : "Open recruitment"
+        let modeZH = inviteOnly ? "仅邀请" : "公开招募"
+        let modeEN = inviteOnly ? "Invite only" : "Open recruitment"
         return CheinCopy(
             zh: "\(size) 人队伍 · \(modeZH)。把邀请码发给队友，他们就能加入。",
             en: "\(size)-person team · \(modeEN). Send the invite code to teammates so they can join."
@@ -283,7 +309,7 @@ struct TeamCreateView: View {
     private func row(_ title: CheinCopy, _ subtitle: CheinCopy, chevron: Bool) -> some View {
         HStack(spacing: CheinRadius.s) {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                L10Text(copy: title, style: .body)
+                L10Text(copy: title, style: .body, weight: .semibold)
                 L10Text(copy: subtitle, style: .footnote, color: CheinColor.textSecondary)
             }
             Spacer(minLength: CheinRadius.xs)

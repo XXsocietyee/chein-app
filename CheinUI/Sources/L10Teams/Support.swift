@@ -157,9 +157,9 @@ struct L10SectionTitle: View {
         HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
             L10Text(
                 copy: title,
-                style: compact ? .footnote : .title3,
-                weight: compact ? .regular : .bold,
-                color: compact ? CheinColor.textTertiary : CheinColor.textPrimary
+                style: compact ? .subhead : .title3,
+                weight: compact ? .semibold : .bold,
+                color: compact ? CheinColor.textSecondary : CheinColor.textPrimary
             )
             Spacer(minLength: CheinRadius.xs)
             if let trailing {
@@ -171,8 +171,9 @@ struct L10SectionTitle: View {
                 .disabled(trailingAction == nil)
             }
         }
-        .padding(.horizontal, compact ? CheinSpace.side * 2 : CheinSpace.side)
-        .padding(.top, compact ? CheinSpace.titleToContent : CheinSpace.sectionTop)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
+        .padding(.bottom, compact ? CheinRadius.s : 0)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityAddTraits(trailingAction == nil ? [] : .isButton)
@@ -241,12 +242,15 @@ struct L10Card<Content: View>: View {
 struct L10Foot: View {
     let copy: CheinCopy
     var tone: L10Badge.Tone = .neutral
+    var align: TextAlignment = .leading
+    /// `.group-foot` sits further in than a hint.
+    var wide = false
 
     var body: some View {
-        L10Text(copy: copy, style: .footnote, color: color)
-            .padding(.horizontal, CheinSpace.side)
+        L10Text(copy: copy, style: .footnote, color: color, alignment: align)
+            .padding(.horizontal, wide ? CheinSpace.side * 2 : CheinSpace.side)
             .padding(.top, CheinRadius.xs)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: align == .center ? .center : .leading)
     }
 
     private var color: Color {
@@ -312,13 +316,17 @@ struct L10Status: View {
     var primary: CheinCopy?
     var primaryKind: CheinButton.Kind = .primary
     var secondary: CheinCopy?
+    /// Prototype `.state-box`: bordered card, hug-content actions.
+    var boxed = false
+    var busy = false
     var onPrimary: () -> Void = {}
     var onSecondary: () -> Void = {}
 
     @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
 
     var body: some View {
-        VStack(spacing: CheinSpace.side) {
+        VStack(spacing: boxed ? CheinRadius.s : CheinSpace.side) {
             Image(systemName: systemImage)
                 .font(.chein(.title2, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -329,30 +337,95 @@ struct L10Status: View {
                 L10Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             }
             if let primary {
-                CheinButton(primary.text(lang), kind: primaryKind, action: onPrimary)
+                statusButton(primary, kind: primaryKind, showsBusy: busy, action: onPrimary)
             }
             if let secondary {
-                CheinButton(secondary.text(lang), kind: .secondary, action: onSecondary)
+                statusButton(secondary, kind: .secondary, showsBusy: false, action: onSecondary)
             }
         }
-        .padding(CheinSpace.side)
+        .padding(boxed ? CheinSpace.sectionTop : CheinSpace.side)
         .frame(maxWidth: .infinity)
+        .background {
+            if boxed {
+                CheinRadius.continuous(CheinRadius.card)
+                    .strokeBorder(CheinColor.textTertiary)
+            }
+        }
+        .padding(.horizontal, boxed ? CheinSpace.side + CheinRadius.xs : 0)
+        .padding(.top, boxed ? CheinSpace.sectionTop : 0)
+        .cheinHaptic(.medium, trigger: taps)
+    }
+
+    @ViewBuilder
+    private func statusButton(_ copy: CheinCopy, kind: CheinButton.Kind, showsBusy: Bool, action: @escaping () -> Void) -> some View {
+        if boxed {
+            Button {
+                taps += 1
+                action()
+            } label: {
+                HStack(spacing: CheinRadius.xs) {
+                    Text(copy.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if showsBusy {
+                        ProgressView()
+                    }
+                }
+                .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
+                .frame(minHeight: CheinHit.minimum)
+                .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            }
+            .buttonStyle(L10Press())
+            .disabled(showsBusy)
+        } else {
+            CheinButton(copy.text(lang), kind: kind, enabled: !showsBusy, action: action)
+        }
     }
 }
 
 struct L10Skeleton: View {
     var rows = 5
+    /// Prototype `skeleton('detail')`: a full-bleed block, then title, subtitle, and two cards.
+    var detail = false
 
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
-            ForEach(0..<rows, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+        if detail {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                RoundedRectangle(cornerRadius: 0, style: .continuous)
                     .fill(CheinColor.surface)
-                    .frame(height: CheinSpace.rowHeight)
+                    .frame(height: CheinSpace.rowHeight * 4 + CheinRadius.s)
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    block(height: CheinRadius.l, fraction: 0.7)
+                    block(height: CheinSpace.side, fraction: 0.5)
+                    block(height: CheinSpace.rowHeight + CheinSpace.cta, fraction: 1)
+                    block(height: CheinSpace.rowHeight + CheinSpace.cta, fraction: 1)
+                }
+                .padding(.horizontal, CheinSpace.side)
             }
+            .accessibilityLabel(Text("Loading"))
+        } else {
+            VStack(spacing: CheinRadius.s) {
+                ForEach(0..<rows, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                        .fill(CheinColor.surface)
+                        .frame(height: CheinSpace.rowHeight)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .accessibilityLabel(Text("Loading"))
         }
-        .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel(Text("Loading"))
+    }
+
+    private func block(height: CGFloat, fraction: CGFloat) -> some View {
+        GeometryReader { geo in
+            RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                .fill(CheinColor.surface)
+                .frame(width: geo.size.width * fraction, height: height, alignment: .leading)
+        }
+        .frame(height: height)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -972,7 +1045,7 @@ struct L10PickSheet: View {
                     }
                 }
                 if let hint {
-                    L10Foot(copy: hint)
+                    L10Foot(copy: hint, align: .center)
                         .padding(.bottom, CheinSpace.side)
                 }
             }
@@ -1268,7 +1341,7 @@ enum L10Word {
     static let copy = CheinCopy(zh: "复制", en: "Copy")
     static let copied = CheinCopy(zh: "已复制", en: "Copied")
     static let chosen = CheinCopy(zh: "已选", en: "Selected")
-    static let choose = CheinCopy(zh: "选择", en: "Choose")
+    static let choose = CheinCopy(zh: "选择", en: "Select")
     static let login = CheinCopy(zh: "登录", en: "Sign in")
     static let ok = CheinCopy(zh: "确定", en: "OK")
     static let invite = CheinCopy(zh: "邀请队友", en: "Invite teammates")

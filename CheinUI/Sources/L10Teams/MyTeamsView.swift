@@ -11,6 +11,7 @@ struct MyTeamsView: View {
     @State private var nearby: [NearbyTeam]
     @State private var dialog: MyDialog?
     @State private var createTaps = 0
+    @State private var retrying = false
 
     init(state: String) {
         _phase = State(initialValue: state)
@@ -31,7 +32,7 @@ struct MyTeamsView: View {
                 }
                 L10Segment(
                     titles: [
-                        CheinCopy(zh: "我的", en: "Mine"),
+                        CheinCopy(zh: "我的", en: "Profile"),
                         nearbyTitle
                     ],
                     index: Binding(
@@ -76,11 +77,17 @@ struct MyTeamsView: View {
             Button {
                 router.to("roam-map")
             } label: {
-                Image(systemName: "map")
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background(.ultraThinMaterial, in: Circle())
+                HStack(spacing: CheinRadius.xs) {
+                    Image(systemName: "map")
+                        .font(.chein(.body, weight: .semibold))
+                    Text(CheinCopy(zh: "地图", en: "Maps").text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Capsule())
             }
             .buttonStyle(L10Press())
             .accessibilityLabel(Text(CheinCopy(zh: "打开地图找队伍", en: "Open map to find teams").text(lang)))
@@ -105,7 +112,7 @@ struct MyTeamsView: View {
                 let count = groups.first { $0.id == key }?.rows.count ?? 0
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text("\(count)")
-                        .font(.chein(.title1, weight: .bold).italic())
+                        .font(.chein(.title1, weight: .black).italic())
                         .foregroundStyle(CheinColor.textPrimary)
                     if let label = labels[key] {
                         L10Text(copy: label, style: .footnote, color: CheinColor.textSecondary)
@@ -135,37 +142,48 @@ struct MyTeamsView: View {
                 title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
                 detail: CheinCopy(zh: "登录后查看你带的队、已加入和申请中的队伍", en: "Sign in to view teams you lead, have joined, or have applied to"),
                 systemImage: "person",
-                primary: L10Word.login
-            ) { router.to("login") }
+                primary: L10Word.login,
+                boxed: true,
+                onPrimary: { router.to("login") }
+            )
         } else if phase == "loading" {
             L10Skeleton()
         } else if phase == "error" {
             Button {
-                phase = "normal"
+                guard !retrying else { return }
+                retrying = true
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 900_000_000)
+                    retrying = false
+                    phase = "normal"
+                }
             } label: {
-                HStack(alignment: .top, spacing: CheinRadius.s) {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
                     Image(systemName: "exclamationmark.triangle")
-                        .font(.chein(.body))
+                        .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.destructive)
                     L10Text(
                         copy: CheinCopy(zh: "队伍获取失败 · 轻点重试", en: "Couldn't get teams · Tap to retry"),
-                        style: .subhead,
+                        style: .footnote,
                         color: CheinColor.destructive
                     )
                 }
-                .padding(CheinSpace.side)
+                .padding(CheinRadius.s)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
+                .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
             }
+            .disabled(retrying)
             .buttonStyle(L10Press())
+            .accessibilityLabel(Text(CheinCopy(zh: "队伍获取失败，轻点重试", en: "Couldn't get teams, tap to retry").text(lang)))
         } else if groups.allSatisfy({ $0.rows.isEmpty }) || phase == "empty" {
             L10Status(
                 title: CheinCopy(zh: "还没有队伍", en: "No teams yet"),
                 systemImage: "person.2",
                 primary: CheinCopy(zh: "去地图找队伍", en: "Find teams on the map"),
                 secondary: CheinCopy(zh: "发起组队", en: "Start a team"),
+                boxed: true,
                 onPrimary: { router.to("roam-map") },
                 onSecondary: { router.to("team-create") }
             )
@@ -213,30 +231,32 @@ struct MyTeamsView: View {
     private var nearbyPane: some View {
         switch phase {
         case "nearby-loading":
-            L10Foot(copy: CheinCopy(zh: "正在找附近的队伍…", en: "Finding nearby teams…"))
+            L10Foot(copy: CheinCopy(zh: "正在找附近的队伍…", en: "Finding nearby teams…"), align: .center)
+                .padding(.top, CheinSpace.sectionTop)
             L10Skeleton()
         case "nearby-error":
             Button { dialog = .location } label: {
-                HStack(alignment: .top, spacing: CheinRadius.s) {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
                     Image(systemName: "mappin")
-                        .font(.chein(.body))
+                        .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.destructive)
                     L10Text(
                         copy: CheinCopy(zh: "需要定位才能看附近的队伍 · 轻点重试", en: "Location needed to see nearby teams · Tap to retry"),
-                        style: .subhead,
+                        style: .footnote,
                         color: CheinColor.destructive
                     )
                 }
-                .padding(CheinSpace.side)
+                .padding(CheinRadius.s)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
+                .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
             }
             .buttonStyle(L10Press())
+            .accessibilityLabel(Text(CheinCopy(zh: "需要定位才能看附近的队伍，轻点重试", en: "Location needed to see nearby teams, tap to retry").text(lang)))
         case "nearby-empty":
-            L10Foot(copy: CheinCopy(zh: "附近暂时没有在招募的队伍", en: "No teams recruiting nearby right now"))
-                .padding(.top, CheinSpace.sectionTop)
+            L10Foot(copy: CheinCopy(zh: "附近暂时没有在招募的队伍", en: "No teams recruiting nearby right now"), align: .center)
+                .padding(.top, CheinSpace.sectionTop + CheinRadius.s)
         default:
             VStack(spacing: CheinRadius.s) {
                 ForEach(nearby) { team in
@@ -440,7 +460,7 @@ private struct TeamGroup: Identifiable {
             MyTeam(
                 id: 31,
                 name: CheinCopy(zh: "探索者的队伍", en: "Explorer's team"),
-                subtitle: CheinCopy(zh: "12月13日 19:30 开始", en: "Starts Dec 13, 19:30"),
+                subtitle: CheinCopy(zh: "12月13日 19:30 开始", en: "Starts Dec 13 19:30"),
                 badge: CheinCopy(zh: "队长", en: "Captain"),
                 tone: .lead,
                 members: CheinCopy(zh: "已组 2/4", en: "Teamed 2/4"),
@@ -455,7 +475,7 @@ private struct TeamGroup: Identifiable {
             MyTeam(
                 id: 32,
                 name: CheinCopy(zh: "一起出发的玩家队伍", en: "The team of players setting out together"),
-                subtitle: CheinCopy(zh: "10/20 10:00 开始", en: "Starts Oct 20, 10:00"),
+                subtitle: CheinCopy(zh: "10/20 10:00 开始", en: "Starts Oct 20 10:00"),
                 badge: CheinCopy(zh: "已通过", en: "Approved"),
                 tone: .ok,
                 members: CheinCopy(zh: "已组 2/4", en: "Teamed 2/4"),

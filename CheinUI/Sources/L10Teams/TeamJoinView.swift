@@ -8,6 +8,7 @@ struct TeamJoinView: View {
 
     @State private var phase: String
     @State private var code = ""
+    @State private var reloading = false
 
     init(state: String) {
         _phase = State(initialValue: state)
@@ -32,8 +33,8 @@ struct TeamJoinView: View {
     private var content: some View {
         switch phase {
         case "loading":
-            L10Skeleton(rows: 3)
-            L10Foot(copy: CheinCopy(zh: "正在读取队伍邀请", en: "Loading team invitation"))
+            L10Skeleton(detail: true)
+            L10Foot(copy: CheinCopy(zh: "正在读取队伍邀请", en: "Loading team invitation"), align: .center)
         case "missing-param":
             gate(
                 CheinCopy(zh: "邀请链接不完整", en: "Invite link is incomplete"),
@@ -50,9 +51,12 @@ struct TeamJoinView: View {
             L10Status(
                 title: CheinCopy(zh: "网络没连上", en: "Not connected to the network"),
                 detail: CheinCopy(zh: "检查网络连接后重试", en: "Check your network connection and retry"),
-                systemImage: "wifi.slash",
-                primary: L10Word.reload
-            ) { phase = "normal" }
+                systemImage: "exclamationmark.triangle",
+                primary: L10Word.reload,
+                boxed: true,
+                busy: reloading,
+                onPrimary: reload
+            )
         case "code-entry", "code-error":
             codeEntry
         default:
@@ -83,6 +87,9 @@ struct TeamJoinView: View {
                     )
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityLabel(Text(L10Word.joinCodeLabel.text(lang)))
+                    .onChange(of: code) { _, next in
+                        if next.count > 40 { code = String(next.prefix(40)) }
+                    }
                 L10Text(
                     copy: failed
                         ? CheinCopy(zh: "加入码不对，检查一下再输", en: "Wrong join code. Check and try again.")
@@ -127,25 +134,28 @@ struct TeamJoinView: View {
                 .padding(.top, CheinRadius.xs)
             L10Card {
                 VStack(spacing: CheinSpace.side) {
-                    HStack(spacing: CheinRadius.s) {
-                        ForEach(0..<4, id: \.self) { index in
-                            let filled = index < seats
-                            Image(systemName: filled ? "person" : "plus")
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(filled ? CheinColor.textPrimary : CheinColor.textTertiary)
-                                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                                .background(filled ? CheinColor.secondaryFill : Color.clear, in: Circle())
-                                .overlay {
-                                    if !filled {
-                                        Circle().strokeBorder(
-                                            CheinColor.textTertiary,
-                                            style: StrokeStyle(dash: [CheinRadius.xs, CheinRadius.xs])
-                                        )
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        HStack(spacing: CheinRadius.s) {
+                            ForEach(0..<4, id: \.self) { index in
+                                let filled = index < seats
+                                Image(systemName: filled ? "person" : "plus")
+                                    .font(.chein(.body, weight: .semibold))
+                                    .foregroundStyle(filled ? CheinColor.textPrimary : CheinColor.textTertiary)
+                                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                                    .background(filled ? CheinColor.secondaryFill : Color.clear, in: Circle())
+                                    .overlay {
+                                        if !filled {
+                                            Circle().strokeBorder(
+                                                CheinColor.textTertiary,
+                                                style: StrokeStyle(dash: [CheinRadius.xs, CheinRadius.xs])
+                                            )
+                                        }
                                     }
-                                }
+                            }
                         }
+                        Spacer(minLength: 0)
                     }
-                    .frame(maxWidth: .infinity)
                     HStack {
                         stat(CheinCopy(zh: "\(seats)/4", en: "\(seats)/4"), CheinCopy(zh: "当前成员", en: "Current members"))
                         stat(
@@ -153,12 +163,16 @@ struct TeamJoinView: View {
                             CheinCopy(zh: "加入方式", en: "How to join")
                         )
                     }
-                    HStack(spacing: CheinRadius.xs) {
-                        Image(systemName: "clock")
-                            .font(.chein(.footnote))
-                        L10Text(copy: CheinCopy(zh: "邀请 3 天后失效", en: "Invite expires in 3 days"), style: .footnote, color: CheinColor.textSecondary)
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        HStack(spacing: CheinRadius.xs) {
+                            Image(systemName: "clock")
+                                .font(.chein(.footnote))
+                            L10Text(copy: CheinCopy(zh: "邀请 3 天后失效", en: "Invite expires in 3 days"), style: .footnote, color: CheinColor.textSecondary)
+                        }
+                        .foregroundStyle(CheinColor.textSecondary)
+                        Spacer(minLength: 0)
                     }
-                    .foregroundStyle(CheinColor.textSecondary)
                 }
                 .padding(CheinSpace.side)
             }
@@ -175,7 +189,8 @@ struct TeamJoinView: View {
             if phase == "ticket-required" {
                 L10Foot(
                     copy: CheinCopy(zh: "需要先买这一场的票", en: "Buy a ticket for this session first"),
-                    tone: .warn
+                    tone: .warn,
+                    align: .center
                 )
             }
             cta
@@ -230,8 +245,20 @@ struct TeamJoinView: View {
             detail: detail,
             systemImage: symbol,
             primary: L10Word.backPrevious,
-            primaryKind: .secondary
-        ) { router.back() }
+            primaryKind: .secondary,
+            boxed: true,
+            onPrimary: { router.back() }
+        )
+    }
+
+    private func reload() {
+        guard !reloading else { return }
+        reloading = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            reloading = false
+            phase = "normal"
+        }
     }
 
     private func stat(_ value: CheinCopy, _ label: CheinCopy) -> some View {
