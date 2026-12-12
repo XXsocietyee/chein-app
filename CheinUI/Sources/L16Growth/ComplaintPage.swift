@@ -202,13 +202,18 @@ struct ComplaintPage: View {
                     .background(CheinColor.primaryFill, in: Capsule())
                     .padding(.horizontal, CheinSpace.side)
             } else {
-                CheinButton(
-                    CheinCopy(zh: "提交投诉", en: "Submit complaint").text(lang),
-                    enabled: ready,
-                    disabledReason: ready ? nil : missingField
-                ) {
-                    didFinish = false
-                    phase = "submitting"
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    CheinButton(CheinCopy(zh: "提交投诉", en: "Submit complaint").text(lang), enabled: ready) {
+                        didFinish = false
+                        phase = "submitting"
+                    }
+                    .opacity(ready ? 1 : 0.38)
+                    if !ready {
+                        Text(missingField)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(.horizontal, CheinSpace.side)
             }

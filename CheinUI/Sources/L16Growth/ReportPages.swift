@@ -235,7 +235,7 @@ struct ReportPage: View {
                     .overlay {
                         if !hint.isEmpty {
                             CheinRadius.continuous(CheinRadius.m)
-                                .stroke(CheinColor.destructive, lineWidth: CheinRadius.xs / 2)
+                                .stroke(CheinColor.destructive, lineWidth: 1)
                         }
                     }
                     .onChange(of: detail) { _, _ in
@@ -291,7 +291,7 @@ struct ReportPage: View {
                         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                         .overlay {
                             CheinRadius.continuous(CheinRadius.s)
-                                .stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: CheinRadius.xs / 2, dash: [CheinRadius.xs, CheinRadius.xs]))
+                                .stroke(CheinColor.textPrimary.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
                         }
                     }
                 }
@@ -334,12 +334,17 @@ struct ReportPage: View {
                     })
                 }
             } else {
-                CheinButton(
-                    CheinCopy(zh: "下一步", en: "Next").text(lang),
-                    enabled: !reason.isEmpty,
-                    disabledReason: reason.isEmpty ? CheinCopy(zh: "请选择原因", en: "Choose a reason").text(lang) : nil
-                ) {
-                    phase = "form"
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    CheinButton(CheinCopy(zh: "下一步", en: "Next").text(lang), enabled: !reason.isEmpty) {
+                        phase = "form"
+                    }
+                    .opacity(reason.isEmpty ? 0.38 : 1)
+                    if reason.isEmpty {
+                        Text(CheinCopy(zh: "请选择原因", en: "Choose a reason").text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
         }
@@ -533,9 +538,9 @@ struct ReportDetailPage: View {
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(alignment: .top, spacing: CheinSpace.side) {
-                        RoundedRectangle(cornerRadius: CheinRadius.xs / 2, style: .continuous)
+                        RoundedRectangle(cornerRadius: 1, style: .continuous)
                             .fill(CheinColor.textTertiary)
-                            .frame(width: CheinRadius.xs / 2)
+                            .frame(width: 3)
                         Text(draft)
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinColor.textSecondary)
@@ -543,7 +548,7 @@ struct ReportDetailPage: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(CheinSpace.side)
-                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                    .background(CheinColor.textPrimary.opacity(0.04), in: CheinRadius.continuous(CheinRadius.s))
                     HStack(spacing: CheinSpace.side) {
                         CheinButton(CheinCopy(zh: "返回修改", en: "Back to edit").text(lang), kind: .secondary) { sheet = .form }
                         CheinButton(CheinCopy(zh: "确认提交", en: "Confirm submission").text(lang)) {
@@ -715,6 +720,11 @@ struct ReportDetailPage: View {
         }
         hint = ""
         draft = text
-        sheet = .confirm
+        sheet = nil
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 320_000_000)
+            guard !Task.isCancelled else { return }
+            sheet = .confirm
+        }
     }
 }

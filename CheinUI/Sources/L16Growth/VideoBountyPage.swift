@@ -135,13 +135,16 @@ struct VideoBountyPage: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.primaryFill, in: Capsule())
             } else {
-                CheinButton(
-                    CheinCopy(zh: "提交投稿", en: "Submit entry").text(lang),
-                    enabled: check.ok,
-                    disabledReason: check.ok ? nil : check.message.text(lang)
-                ) {
+                CheinButton(CheinCopy(zh: "提交投稿", en: "Submit entry").text(lang), enabled: check.ok) {
                     didFinish = false
                     phase = "submitting"
+                }
+                .opacity(check.ok ? 1 : 0.38)
+                if !check.ok {
+                    Text(check.message.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -157,13 +160,7 @@ struct VideoBountyPage: View {
             .autocorrectionDisabled()
             .frame(minHeight: CheinSpace.fieldHeight)
             .padding(.horizontal, CheinSpace.side)
-            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
-            .overlay {
-                if errored {
-                    CheinRadius.continuous(CheinRadius.s)
-                        .stroke(CheinColor.destructive, lineWidth: CheinRadius.xs / 2)
-                }
-            }
+            .background(errored ? CheinColor.sealInk.opacity(0.18) : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
             .onChange(of: text.wrappedValue) { _, newValue in
                 if newValue.count > limit {
                     text.wrappedValue = String(newValue.prefix(limit))
@@ -275,7 +272,7 @@ struct VideoBountyPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Capsule())
+                .background(danger ? CheinColor.sealInk.opacity(0.16) : CheinColor.secondaryFill, in: Capsule())
         }
     }
 

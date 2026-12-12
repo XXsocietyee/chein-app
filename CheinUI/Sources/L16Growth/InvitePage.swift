@@ -228,7 +228,7 @@ struct InvitePage: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, CheinRadius.s)
                                 .padding(.vertical, CheinRadius.xs)
-                                .background(CheinColor.secondaryFill, in: Capsule())
+                                .background((person.muted || syncing) ? CheinColor.secondaryFill : CheinColor.success.opacity(0.16), in: Capsule())
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
                         .padding(.horizontal, CheinSpace.side)
@@ -250,7 +250,7 @@ struct InvitePage: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 800_000_000)
             loadingMore = false
-            if !failedOnce {
+            if !failedOnce, Double.random(in: 0..<1) < 0.35 {
                 failedOnce = true
                 return
             }
