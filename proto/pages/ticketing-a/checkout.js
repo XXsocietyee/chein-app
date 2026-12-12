@@ -106,7 +106,7 @@
     const signed = state === 'already' ? `<div class="ticketing-a-signed"${on({ push: 'participation-list' })} aria-label="你已报名这场活动，点击查看我的报名"><span>你已报名这场活动</span><b>查看我的报名</b></div>` : '';
     const closed = state === 'closed' ? ui.empty({ icon: 'clock', title: '报名已截止', detail: '这一场的报名时间已经过了' }) : '';
     return `${signed}
-      <div class="ticketing-a-pt" data-ta="pp-open"><span>参与人信息<i aria-hidden="true">*</i></span><span class="r">${S.picked.length}/${A.need()}${I('chev', 14)}</span></div>
+      <div class="ticketing-a-pt" data-ta="pp-open"><span>参与人信息<i aria-hidden="true">*</i><em class="ticketing-a-reqt">必填</em></span><span class="r">${S.picked.length}/${A.need()}${I('chev', 14)}</span></div>
       ${participantsBlock(state)}
       <div class="ticketing-a-sec"><h3>活动信息</h3><div class="ticketing-a-act"${on({ asheet: { title: a.address, items: [{ t: '在地图中打开', push: 'roam-map' }, { t: '复制地址', toast: '地址已复制' }] } })} aria-label="在地图中打开 ${esc(a.address)}"><img src="${a.img}" alt=""><div><b>${esc(a.name)}</b><span>${esc(a.dateShort)}</span><span>${I('pin', 11)} 集合点 · ${esc(a.meeting)}</span></div></div></div>
       ${closed}
@@ -301,7 +301,7 @@
     },
     'nonref-ok': () => { CO.confirmed = true; P.openSheet('pay'); },
     'pay-method': (el) => { A.payMethod = el.dataset.taId; el.parentNode.querySelectorAll('.ticketing-a-radio').forEach((r) => r.classList.toggle('on', r.parentNode === el)); },
-    'pay-go': () => { showResult('loading'); setTimeout(() => { showResult('ok'); setTimeout(goSuccess, 1200); }, 1400); },
+    'pay-go': () => { const go = () => { showResult('loading'); setTimeout(() => { showResult('ok'); setTimeout(goSuccess, 1200); }, 1400); }; if (P.requireAccount) P.requireAccount('购买门票', go); else go(); },
     'pay-fail': () => { showResult('loading'); setTimeout(() => { showResult('fail'); setTimeout(() => { P.closeOverlays(); A.flowState('submit-failed'); }, 1600); }, 1100); },
     'pay-unknown': () => { showResult('loading'); setTimeout(() => { P.closeOverlays(); setTimeout(pendingDialog, 320); }, 1300); },
     'pay-cancel': () => { P.closeOverlays(); P.toast('您已取消支付'); },

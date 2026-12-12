@@ -765,7 +765,7 @@
         LIVE.shelf.tab = 1; LIVE.shelf.gf = hit ? hit.key : 'all';
       }
       const tab = LIVE.shelf.tab;
-      const top = `<div class="topic-template-sh-top">${P.ui.seg([{ t: '主题', icon: 'assets/core/tpl-tab-topic.svg' }, { t: '玩法', icon: 'assets/core/tpl-tab-game.svg' }], tab, 'shx', 'icon')}<button class="topic-template-sh-search" data-push="search">${I('search', 15)}搜索主题与玩法</button></div>`;
+      const top = `<div class="topic-template-sh-top">${P.ui.seg([{ t: '主题', icon: P.tplTabIcons ? P.tplTabIcons.topic : 'assets/core/tpl-tab-topic.svg' }, { t: '玩法', icon: P.tplTabIcons ? P.tplTabIcons.game : 'assets/core/tpl-tab-game.svg' }], tab, 'shx', 'icon')}<button class="topic-template-sh-search" data-push="search">${I('search', 15)}搜索主题与玩法</button></div>`;
       const glow = tab === 0 ? THEMES.find((t) => t.key === FEATURED_TOPICS[LIVE.shelf.feat]).glow : 'rgba(0,0,0,0)';
       if (state === 'loading') return `<div class="topic-template-sh">${top}<div style="height:12px"></div>${P.ui.skeleton('list')}</div>`;
       if (state === 'error') return `<div class="topic-template-sh">${top}${P.ui.error({ title: tab === 0 ? '主题加载失败' : '玩法加载失败', detail: '网络开小差了，请稍后重试' })}</div>`;

@@ -10,7 +10,7 @@
   st.textContent = `
 .clubs-a-post .clubs-a-mod{display:none}
 .clubs-a-tabs .seg{margin:0}
-.clubs-a-quit,.cz-chan{min-height:44px}
+.clubs-a-quit{min-height:44px}
 .cz-ai .hero{margin:4px 16px 16px;padding:18px;border-radius:20px;background:linear-gradient(135deg,rgba(94,92,230,.35),rgba(10,132,255,.18));border:.5px solid rgba(255,255,255,.12)}
 .cz-ai .hero b{display:block;font:700 20px var(--sysd);margin-bottom:6px}
 .cz-ai .hero p{margin:0;color:var(--ink2);font-size:14px;line-height:1.5}

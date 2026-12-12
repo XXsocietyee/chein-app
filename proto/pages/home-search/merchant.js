@@ -41,7 +41,7 @@
     return e;
   };
   const err = (k) => M.errors[k] ? `<div class="${K}err" role="alert">${I('warn', 13)}${esc(M.errors[k])}</div>` : '';
-  const req = '<span class="${K}req" aria-hidden="true">*</span>'.replace('${K}', K);
+  const req = '<span class="${K}req" role="img" aria-label="必填">*</span>'.replace('${K}', K); // the legend under the header explains *, and VoiceOver hears 必填 (not a colour-only cue)
   const inRow = (k, label, ph, o) => `<label class="${K}row${M.errors[k] ? ' bad' : ''}"><span class="l">${label}${o && o.req === false ? '' : req}</span><input data-mi="${k}" value="${esc(M[k])}" placeholder="${esc(ph)}"${o && o.mode ? ` inputmode="${o.mode}"` : ''}${o && o.max ? ` maxlength="${o.max}"` : ''} aria-label="${esc(label)}${o && o.req === false ? '' : '，必填'}"></label>${err(k)}`;
   const tapRow = (k, label, value, ph, on) => `<div class="${K}row tap${M.errors[k] ? ' bad' : ''}" role="button" tabindex="0"${at(on)}><span class="l">${label}${req}</span><span class="v${value ? '' : ' ph'}">${esc(value || ph)}</span>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div>${err(k)}`;
   const kv = (k, v) => `<div class="${K}kv"><span>${k}</span><b>${esc(v || '—')}</b></div>`;
@@ -65,6 +65,7 @@
 .${K}row{display:flex;align-items:center;gap:12px;min-height:52px;padding:12px 16px;position:relative;cursor:text}
 .${K}row+.${K}row,.${K}err+.${K}row{border-top:.5px solid var(--line)}
 .${K}row .l{flex:0 0 84px;font:500 16px var(--sys);color:var(--ink)}
+html[lang="en"] .${K}row .l{flex:0 0 auto;min-width:84px;max-width:48%;white-space:nowrap}
 .${K}row input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:16px var(--sys);text-align:right;padding:0}
 .${K}row input::placeholder{color:var(--ph)}
 .${K}row.tap{cursor:pointer}.${K}row.tap:active{background:rgba(255,255,255,.05)}

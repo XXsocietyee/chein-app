@@ -57,7 +57,7 @@
       cd.render = (ctx) => {
         if (ctx.state === 'dissolved') return `<div class="clubs-a-cover" style="background-image:url(assets/club_apply_hero.jpg);filter:grayscale(1) brightness(.6)" role="img" aria-label="俱乐部封面（已解散）"></div>
           <div class="state-box" style="margin-top:-40px;position:relative">${I('info', 26)}<b data-hero-title>外滩夜行俱乐部 已解散</b><p>主理人在 12 月 8 日解散了这个俱乐部。历史帖文和活动记录仍可查看，频道已变为只读。</p>
-          <button class="btn secondary" data-push="channel-chat" data-params='${J({ id: 'c1' })}'>查看只读频道</button><button class="link" data-tab="clubs" style="margin-top:6px">发现其他俱乐部</button></div>`;
+          <button class="btn secondary" data-push="channel-chat" data-params='${J({ id: 'c1' })}'>查看只读频道</button><button class="btn secondary" data-tab="clubs" style="margin-top:10px">发现其他俱乐部</button></div>`;
         return r0(ctx);
       };
       cd.bind = (root, ctx) => {
@@ -91,7 +91,10 @@
     if (q.dataset.czquit) { const b = scr && scr.querySelector('.clubs-a-quit'); if (b) setTimeout(() => b.click(), 280); }
     else { const sh = scr && scr.querySelector('.clubs-a-id .glass-btn[aria-label="分享"], .clubs-a-id .glass-btn:not(.cz-more)'); if (sh) setTimeout(() => sh.click(), 280); }
   });
-  const css = `.cz-chan{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;min-height:44px;padding:0 4px 0 10px;border:0;background:none;color:var(--link);font:600 14px var(--sys);cursor:pointer}
+  const css = `/* 进入频道: a grey pill button (owner rule: no blue text-only buttons); 36pt visual inside a 44pt hit area */
+.cz-chan{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;height:36px;margin-left:10px;padding:0 14px 0 12px;border:.5px solid rgba(255,255,255,.14);border-radius:18px;background:rgba(255,255,255,.12);color:var(--ink);font:600 14px var(--sys);cursor:pointer;position:relative;transition:transform .2s var(--spring)}
+.cz-chan::after{content:"";position:absolute;inset:-4px}
+.cz-chan:active{transform:scale(.95)}
 .clubs-a-id .clubs-a-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .cz-more{margin-left:8px}
 .cz-mgr{display:flex;gap:8px;margin:6px 16px 10px}

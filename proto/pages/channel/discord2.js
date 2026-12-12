@@ -135,18 +135,19 @@
 .dce .bd .m{font-size:12.5px;color:var(--ink3);display:flex;gap:6px;align-items:center;margin-bottom:6px}
 .dce .bd p{margin:0 0 10px;color:var(--ink2);font-size:13.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dce .ser{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.dce .ser span{font-size:12px;padding:3px 8px;border-radius:8px;background:rgba(255,255,255,.07);color:var(--ink2)}
+.dce .ser{align-items:center}
+.dce .ser span{display:inline-grid;place-items:center;min-width:44px;height:44px;padding:0 10px;border-radius:14px;font:600 13px var(--sys);font-variant-numeric:tabular-nums;background:rgba(255,255,255,.07);color:var(--ink2)}
 .dce .ser span.x{text-decoration:line-through;color:var(--red)}
 .dce .ft{display:flex;gap:8px;align-items:center}
 .dce .ft .n{flex:1;font-size:12.5px;color:var(--ink3);display:flex;align-items:center;gap:6px}
 .dce .ft .faces{display:flex}
 .dce .ft .faces img{width:20px;height:20px;border-radius:50%;border:1.5px solid #1c1c1f;margin-left:-6px}
 .dce .ft .faces img:first-child{margin-left:0}
-.dcx-int{height:34px;padding:0 14px;border-radius:17px;border:0;background:rgba(255,255,255,.1);color:var(--ink);font:600 13px var(--sys);display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:background .2s,transform .25s var(--spring)}
+.dcx-int{height:44px;padding:0 16px;border-radius:22px;border:0;background:rgba(255,255,255,.1);color:var(--ink);font:600 13px var(--sys);display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:background .2s,transform .25s var(--spring)}
 .dcx-int.on{background:#0A84FF;color:#fff}
 .dcx-int:active{transform:scale(.93)}
 .dcx-int svg{width:15px;height:15px}
-.dcx-sq{width:34px;height:34px;border-radius:17px;border:0;background:rgba(255,255,255,.1);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.dcx-sq{width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.1);color:var(--ink);display:grid;place-items:center;cursor:pointer}
 .dcx-sq svg{width:16px;height:16px}
 .dcal{margin:0 16px;padding:14px;border-radius:20px;background:rgba(28,28,31,.78);border:.5px solid rgba(255,255,255,.08)}
 .dcal .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
@@ -317,7 +318,7 @@
 
   /* invite card (活动邀请 / RSVP): collapsed pill → card with mini map, avatar pins with ETA pills, tags, 接受邀请 → confetti → ✓ */
   DC.inviteHtml = (sid, e, open) => `<div class="dcx-inv${open ? ' open' : ''}${e.accepted ? ' acc' : ''}" data-inv="${esc(sid + '|' + e.id)}">
-      <button class="pill" ${CH.act('dcxInvOpen', '')}><span class="lg">${I('calendar', 15)}</span><div><b>活动邀请</b><span>${esc(CH.person('host').name)} 邀请你参加「${esc(e.title)}」</span></div><i>${I('down', 12)}</i></button>
+      <button class="pill" ${CH.act('dcxInvOpen', '')}><span class="lg">${I('calendar', 15)}</span><div><b>活动邀请</b>${P.lang() === 'en' ? `<span><span style="display:inline">${esc(CH.person('host').name)}</span> invited you to “<span style="display:inline">${esc(e.title)}</span>”</span>` : `<span>${esc(CH.person('host').name)} 邀请你参加「${esc(e.title)}」</span>`}</div><i>${I('down', 12)}</i></button>
       <div class="card"><div class="map"><span class="me"></span>
         ${[['assets/member/memoji-1.webp', 22, 30, '7 分钟'], ['assets/member/memoji-2.webp', 58, 18, '3 分钟'], ['assets/avatar.jpg', 80, 54, '15 分钟']].map(([a, x, y, eta]) => `<span class="pin" style="left:${x}%;top:${y}%"><img src="${a}" alt=""><em>${eta}</em></span>`).join('')}
         <span class="flag" style="left:44%;top:58%">${I('flag', 13)}</span></div>

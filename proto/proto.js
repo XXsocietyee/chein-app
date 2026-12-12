@@ -372,6 +372,53 @@
   }
   P.nav = { push, pop, switchTab, setState };
 
+  /* Interactive edge swipe back (iOS): the page tracks the finger 1:1 from the left edge, the page underneath
+     parallaxes in, and on release the finger's velocity decides finish vs cancel and sets the spring's speed. */
+  (function edgeSwipe() {
+    let g = null; let eatClick = 0;
+    const st = document.createElement('style'); st.textContent = '#stack>.screen{touch-action:pan-y}'; document.head.appendChild(st); // horizontal drags reach JS
+    const W = () => phone.offsetWidth;
+    const ease = 'cubic-bezier(.2,.9,.3,1)';
+    phone.addEventListener('pointerdown', (e) => {
+      if (stack.length < 2 || (e.button && e.button > 0)) return;
+      const pr = phone.getBoundingClientRect(); const z = pr.width / phone.offsetWidth || 1;
+      if ((e.clientX - pr.left) / z > 24) return;
+      if (document.querySelector('.sheet.on,.dialog.on,.asheet.on,#ctx.on,.ctx.on')) return;
+      const top = stack[stack.length - 1]; const prev = stack[stack.length - 2];
+      if (!top || !prev || (top.zoom && top.zoom.za.playState === 'running')) return;
+      g = { id: e.pointerId, x0: e.clientX, z, top, prev, dx: 0, pts: [[e.timeStamp, 0]], on: false };
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      const dx = Math.max(0, (e.clientX - g.x0) / g.z);
+      if (!g.on) { if (dx < 8) return; g.on = true; [g.top.el, g.prev.el].forEach((el) => { el.style.transition = 'none'; }); g.prev.el.classList.remove('zoomed'); g.top.el.style.boxShadow = '-14px 0 34px rgba(0,0,0,.5)'; }
+      g.dx = dx; g.pts.push([e.timeStamp, dx]); if (g.pts.length > 6) g.pts.shift();
+      const p = Math.min(1, dx / W());
+      g.top.el.style.transform = `translateX(${dx}px)`;
+      g.prev.el.style.transform = `translateX(${-30 * (1 - p)}%)`; g.prev.el.style.filter = `brightness(${0.8 + 0.2 * p})`;
+    }, { passive: true });
+    const end = (e) => {
+      if (!g || e.pointerId !== g.id) return; const s = g; g = null; if (!s.on) return;
+      eatClick = Date.now();
+      const a = s.pts[0]; const b = s.pts[s.pts.length - 1]; const v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]); // px per ms
+      const go = (s.dx > W() * 0.4 && v > -0.2) || v > 0.45;
+      const rest = go ? W() - s.dx : s.dx; const dur = Math.round(Math.max(170, Math.min(400, rest / Math.max(0.7, Math.abs(v)))));
+      s.top.el.style.transition = `transform ${dur}ms ${ease}`; s.prev.el.style.transition = `transform ${dur}ms ${ease},filter ${dur}ms`;
+      requestAnimationFrame(() => {
+        const clear = (el) => { el.style.transition = ''; el.style.transform = ''; el.style.filter = ''; el.style.boxShadow = ''; };
+        if (go) {
+          s.top.el.style.transform = `translateX(${W()}px)`; s.prev.el.style.transform = 'translateX(0)'; s.prev.el.style.filter = 'brightness(1)';
+          setTimeout(() => { const i = stack.indexOf(s.top); if (i >= 0) stack.splice(i, 1); s.top.el.remove(); s.prev.el.classList.remove('under', 'zoomed'); clear(s.prev.el); updateTabbar(); syncHash(); }, dur);
+        } else {
+          s.top.el.style.transform = 'translateX(0)'; s.prev.el.style.transform = 'translateX(-30%)'; s.prev.el.style.filter = 'brightness(.8)';
+          setTimeout(() => { clear(s.top.el); clear(s.prev.el); }, dur);
+        }
+      });
+    };
+    window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+    phone.addEventListener('click', (e) => { if (Date.now() - eatClick < 250) { e.stopPropagation(); e.preventDefault(); } }, true);
+  })();
+
   /* ---------------- overlays ---------------- */
   /* Sheets (owner refs 12-11): clear glass, resizable medium ↔ large detents, layered (a sheet opened from a sheet
      pushes the first one back, scaled), and a full-screen cover type. closeOverlays() closes everything;

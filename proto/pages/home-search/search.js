@@ -25,7 +25,7 @@
       const hist = state === 'no-history' ? [] : hs.history;
       const cats = state === 'loading' ? `<div class="pad gap12"><div class="sk" style="height:56px"></div><div class="sk" style="height:56px"></div></div>`
         : state === 'error' ? `<div class="banner err">${I('warn', 16)}类别加载失败<button class="link" data-busy data-busy-then='{"state":"normal"}' style="margin-left:auto">重试</button></div>`
-          : `<div class="${K}cats">${hs.categories.map((c) => `<button class="${K}cat" data-hscat="${esc(c.n)}" aria-label="搜索类别${esc(c.n)}"><span class="ic">${I(c.i, 18)}</span>${esc(c.n)}</button>`).join('')}</div>`;
+          : `<div class="${K}cats">${hs.categories.map((c) => `<button class="${K}cat" data-hscat="${esc(c.n)}" aria-label="搜索类别${esc(c.n)}"><span class="ic">${I(c.i, 18)}</span>${P.lang() === 'en' && c.n === '城市探索' ? 'Explore' : esc(c.n)}</button>`).join('')}</div>`;
       return `<div class="lt">搜索</div>
         <div class="${K}sbar"><div class="searchf">${I('search', 16)}<input data-hss="kw" enterkeyhint="search" placeholder="搜索主题、活动、店铺" value="${esc(params.keyword || '')}" aria-label="搜索"><button class="${K}sx" data-hss="clear" aria-label="清除" hidden>${I('xmark', 10)}</button></div><button class="glass-btn" data-sheet="hs-filter" data-full aria-label="筛选" style="height:40px">${I('filter', 18)}<span class="small">筛选</span></button></div>
         <div data-hss="hist"${hist.length ? '' : ' hidden'}><div class="${K}sec"><span>搜索历史</span><button data-dialog='{"title":"清空搜索历史？","msg":"只清除这台设备上最近 10 条搜索记录。","ok":"清空","danger":true,"then":{"state":"no-history"}}' aria-label="清空搜索历史">清空</button></div><div class="${K}kw" data-hss="histlist">${hist.map((h) => kwBtn(h)).join('')}</div></div>

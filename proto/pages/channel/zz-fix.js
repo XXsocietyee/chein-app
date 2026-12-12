@@ -14,7 +14,9 @@
 .dc-panel{background:rgba(24,24,27,.96);backdrop-filter:none;-webkit-backdrop-filter:none}
 .dc-vu{margin-right:16px}
 .dc-vu>span{min-width:0}
-.dc-vu .live{flex:0 0 auto;white-space:nowrap;font:600 12px var(--sys);padding-left:6px}
+.dc-vu .live{flex:0 0 auto;white-space:nowrap;font:600 12px var(--sys);padding-left:2px;margin-left:4px!important}
+/* audit-3: the speaking label sits right after the name (never under the avatar dock button), and the list scrolls clear of the dock */
+.dc-panel{padding-bottom:156px}
 .dc-vu .dcav{font-size:12px}
 .dcx-inv{background:rgba(36,36,40,.92);backdrop-filter:none;-webkit-backdrop-filter:none}
 #phone:has(.tabbar.gone) .th2-fab{top:672px}

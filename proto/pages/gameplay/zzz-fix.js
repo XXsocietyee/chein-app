@@ -16,7 +16,7 @@
 .mono9-pin.edge-r .lbl{align-self:flex-end;margin-right:6px}
 .mono9-pin .lbl{max-width:120px;position:relative;z-index:5}
 .mono9-ownav{top:-8px!important;bottom:auto!important;right:-8px!important}
-.pf-game::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.08) 20%,rgba(0,0,0,.62) 62%,rgba(0,0,0,.8) 100%);pointer-events:none;z-index:-1;border-radius:inherit}
+.pf-game::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.08) 18%,rgba(0,0,0,.66) 52%,rgba(0,0,0,.86) 100%);pointer-events:none;z-index:-1;border-radius:inherit}
 .pf-game .body p,.pf-game .body .sum{text-shadow:0 1px 8px rgba(0,0,0,.6)}
 .fe-tile .tags{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .fe-tile .tags .st-q{position:static!important;transform:none!important;max-width:150px;white-space:normal;line-height:1.25;padding:3px 8px;border-radius:10px;font:600 12px var(--sys);background:rgba(255,159,10,.92);color:#1a1000}

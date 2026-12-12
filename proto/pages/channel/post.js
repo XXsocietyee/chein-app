@@ -228,6 +228,7 @@
   CH.acts.draftPick = (id) => { const d = CH.drafts.find((x) => x.id === id); if (!d) return; CH.compose = Object.assign(blank(), { text: d.text, pics: d.pics ? [img('fe-night.jpg')] : [] }); P.nav.setState('normal'); P.toast('已恢复草稿'); };
   CH.acts.draftDel = (id, el) => { CH.drafts = CH.drafts.filter((x) => x.id !== id); const r = el.closest('.channel-srow'); if (r) { r.style.maxHeight = r.offsetHeight + 'px'; r.classList.add('channel-out'); setTimeout(() => r.remove(), 400); } P.toast('草稿已删除'); };
   CH.acts.cmpPublish = (edit, el) => {
+    if (P.requireAccount && !P.data.account && !CH.__acctOk) return P.requireAccount('发布帖文', () => { CH.__acctOk = true; CH.acts.cmpPublish(edit, el); });
     const top = CH.top(); const ta = top.querySelector('[data-cmp-text]');
     const text = ta ? ta.value.trim() : '';
     if (!text && !CH.compose.pics.length) return P.toast('写点什么，或者加一张图片');

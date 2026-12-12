@@ -22,7 +22,7 @@
     .wz{padding:0 0 8px}
     .wz-head{margin:2px 16px 14px}
     .wz-prog{display:flex;gap:4px;margin-bottom:12px}
-    .wz-prog button{flex:1;height:30px;border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;gap:5px;align-items:stretch;color:var(--ink3);font:600 12px var(--sys)}
+    .wz-prog button{flex:1;min-width:0;height:44px;border:0;background:none;padding:6px 0 0;cursor:pointer;display:flex;flex-direction:column;gap:6px;align-items:stretch;justify-content:flex-start;color:var(--ink3);font:600 13px/1.2 var(--sys);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .wz-prog button i{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.14);transition:background .3s}
     .wz-prog button.done i{background:rgba(10,132,255,.55)}
     .wz-prog button.cur i{background:#0A84FF}
@@ -72,8 +72,8 @@
     .wz-card .tx b{display:flex;align-items:center;gap:8px;font:700 17px var(--sysd)}
     .wz-card .tx span{display:block;color:var(--ink2);font-size:14px;line-height:1.45;margin-top:3px}
     .wz-card .tx small{display:block;color:var(--ink3);font-size:12.5px;margin-top:6px}
-    .wz-card .rd{flex:0 0 auto;width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.3);margin-top:2px}
-    .wz-card.on .rd{border:6px solid #0A84FF}
+    .wz-card .rd{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.34);margin-top:0;transition:border-width .25s var(--spring),border-color .2s}
+    .wz-card.on .rd{border:8px solid #0A84FF}
     .wz-ex{display:block;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.25);color:var(--ink2);font-size:13px;line-height:1.4}
     .wz-ex b{display:inline;font:600 12px var(--sys);color:var(--ink3);margin-right:4px}
     .wz-tk{display:flex;gap:10px;align-items:flex-start;padding:12px 16px;position:relative}
@@ -96,8 +96,9 @@
     .wz-chk.ok i svg{width:12px;height:12px}
     .wz-rv .wz-row .tx span{white-space:normal}
     .wz-rv .wz-row .miss{color:#FFB340}
-    .wz-rv .fix{flex:0 0 auto;border:0;background:rgba(255,255,255,.1);color:var(--ink);height:32px;padding:0 13px;border-radius:16px;font:600 13px var(--sys);cursor:pointer}
-    .wz-rv .fix.warn{background:rgba(255,159,10,.2);color:#FFB340}
+    .wz-rv .fix{flex:0 0 auto;border:0;background:rgba(255,255,255,.1);color:var(--ink);height:36px;min-width:64px;padding:0 16px;border-radius:18px;font:600 15px var(--sys);cursor:pointer;position:relative}
+    .wz-rv .fix::after{content:"";position:absolute;inset:-4px}
+    .wz-rv .fix.warn{background:#F8F8F8;color:#0A0A0A}
     .wz-start{margin:16px 16px 0;padding:14px;border-radius:18px;background:rgba(44,44,48,.5);border:.5px dashed rgba(255,255,255,.2)}
     .wz-start > b{display:block;font:600 15px var(--sys)}
     .wz-start > span{display:block;color:var(--ink3);font-size:13px;margin:2px 0 10px}

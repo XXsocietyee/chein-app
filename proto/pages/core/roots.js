@@ -3,6 +3,27 @@
   const { ui, data, esc } = P;
   const I = P.icon;
 
+  /* 主题 / 玩法 tab icons: monochrome line glyphs in the app's icon language (replaces the 3D-emoji SVGs, audit-3 P1) */
+  const lineIc = (body) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" stroke="#F8F8F8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`);
+  P.tplTabIcons = {
+    topic: lineIc('<path d="M7 12.5 15 9.5l10 3 8-3v18l-8 3-10-3-8 3z"/><path d="M15 9.5v18M25 12.5v18"/>'),
+    game: lineIc('<rect x="9" y="9" width="22" height="22" rx="6"/><circle cx="15" cy="15" r="1.6" fill="#F8F8F8" stroke="none"/><circle cx="20" cy="20" r="1.6" fill="#F8F8F8" stroke="none"/><circle cx="25" cy="25" r="1.6" fill="#F8F8F8" stroke="none"/>'),
+  };
+  /* audit-3 P1: the full-width 'wide' tab bar underline hugs the label (never starts at x=0 or spans the whole cell).
+     Overrides the framework's placeThumb for that variant only; every other variant keeps proto.js maths. */
+  const basePlace = ui.placeThumb;
+  ui.placeThumb = (seg, b) => {
+    const thumb = seg.querySelector('.thumb');
+    if (b && thumb && /\bcyt-wide\b/.test(seg.className)) {
+      const lb = b.querySelector('.lb');
+      const w = lb && lb.offsetWidth ? lb.offsetWidth : Math.min(36, b.offsetWidth);
+      const x = lb && lb.offsetWidth ? lb.offsetLeft : (b.offsetWidth - w) / 2;
+      thumb.style.left = (b.offsetLeft + x) + 'px'; thumb.style.width = w + 'px';
+      return;
+    }
+    basePlace(seg, b);
+  };
+
   P.page({
     id: 'home', title: '首页', area: '核心', route: '/pages/index/index', nav: false,
     bind: (root, ctx) => {
@@ -39,7 +60,7 @@
       const perm = state === 'no-permission' ? `<div class="banner">${I('pin', 16)}开启定位后才能点亮附近的街区 <button class="link" data-dialog='{"title":"允许城瘾使用你的位置？","msg":"用于显示附近路线和点亮城市地图","ok":"允许","then":{"state":"normal"}}' style="margin-left:auto">开启</button></div>` : '';
       const tickets = state === 'empty'
         ? ui.empty({ icon: 'route', title: '还没有漫游路线', detail: '从附近活动或主题里选一条，开始你的第一次漫游', action: { label: '去看看主题', on: { push: 'topic-list' } } })
-        : `<div class="hscroll">${data.topics.slice(0, 3).map((t, i) => `<div class="ticket" data-push="play-hub" data-params='{"id":"${t.id}"}'><div class="stub" style="background:${['#62B26F', '#5B8DEF', '#E8A23A'][i]}">${I(['route', 'compass', 'flag'][i], 26)}<small>NO.0${i + 1}</small></div><div class="body"><b>${t.title}</b><span>${t.sub}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>`;
+        : `<div class="hscroll">${data.topics.slice(0, 3).map((t, i) => `<div class="ticket" style="--tc:${['#62B26F', '#5B8DEF', '#E8A23A'][i]}" data-push="play-hub" data-params='{"id":"${t.id}"}'><div class="stub">${I(['route', 'compass', 'flag'][i], 26)}<small>NO.0${i + 1}</small></div><div class="body"><b>${t.title}</b><span>${t.sub}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>`;
       return `${pins}<div class="roam-c"><div class="lt">漫游</div>${perm}<div class="roam-tabs" style="display:flex;align-items:center;justify-content:space-between">${ui.seg(['开始漫游', '漫游护照'], 0, 'roamseg', 'plain').replace('margin:0 16px', '')}</div>${ui.pane('roamseg', 0, tickets)}${ui.pane('roamseg', 1, P.roamPassport ? P.roamPassport({ state, P, ui, data }, { state: state === 'signed-out' ? 'guest' : 'normal' }) : '')}
         ${ui.pane('roamseg', 0, `<div style="height:300px"></div>
         <div class="sec"><h3>附近活动<span>本城推荐</span></h3><button class="link" data-push="activity-list">全部 ${I('chev', 14)}</button></div>
@@ -159,7 +180,7 @@
       }, 3000);
     },
     render: ({ state }) => {
-      const top = `<div class="row" style="margin:2px 16px 14px;gap:16px;align-items:flex-end">${ui.seg([{ t: '主题', icon: 'assets/core/tpl-tab-topic.svg' }, { t: '玩法', icon: 'assets/core/tpl-tab-game.svg' }], 0, 'tm', 'icon')}<div class="searchf" style="flex:1;margin:0 0 10px" data-push="search">${P.icon('search', 16)}搜索主题与玩法</div></div>`;
+      const top = `<div class="row" style="margin:2px 16px 14px;gap:16px;align-items:flex-end">${ui.seg([{ t: '主题', icon: P.tplTabIcons.topic }, { t: '玩法', icon: P.tplTabIcons.game }], 0, 'tm', 'icon')}<div class="searchf" style="flex:1;margin:0 0 10px" data-push="search">${P.icon('search', 16)}搜索主题与玩法</div></div>`;
       if (state === 'loading') return top + ui.skeleton('cards');
       if (state === 'empty') return top + ui.empty({ icon: 'sparkle', title: '还没有可用的模板', detail: '换个分类看看，或者自己发布一个', action: { label: '发布模板', on: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }] } } } });
       const list = (arr) => arr.map((t) => `<div class="lrow" data-push="template-detail" data-params='{"id":"${t.id}"}'><img src="${t.img}" alt=""><div class="tx"><b>${t.title}</b><div class="s">${t.sub}</div><div class="m"><span class="chip green">${t.tag}</span>${t.meta}</div></div></div>`).join('');
@@ -172,12 +193,12 @@
   });
 
   P.page({
-    id: 'me', title: '主页', area: '核心', route: '/pages/member/index/index',
+    id: 'me', title: '我的', area: '核心', route: '/pages/member/index/index',
     bg: 'assets/member/profile-hero.jpg',
     states: ['normal', 'empty', 'loading', 'signed-out'],
     refs: { normal: 'A32-member-home-player', empty: 'A34-member-home-empty' },
     nav: { left: `<button class="glass-btn" data-push="settings" aria-label="设置">${P.icon('gear', 21)}</button>`, right: [{ icon: 'qr', label: '我的二维码', on: { sheet: 'myqr' } }] },
-    sheets: { myqr: () => `<h4>我的城瘾码</h4><div class="pad gap12" style="align-items:center;text-align:center"><div style="width:200px;height:200px;border-radius:20px;background:#fff;display:grid;place-items:center;color:#000">${P.icon('qr', 150)}</div><div class="muted small">让朋友扫一扫，加你为好友</div><button class="btn primary" data-toast="已保存到相册">保存图片</button></div>` },
+    sheets: { myqr: () => `${P.ui.sheetHead ? P.ui.sheetHead('我的城瘾码', false) : '<h4>我的城瘾码</h4>'}<div class="pad gap12" style="align-items:center;text-align:center"><div style="width:200px;height:200px;border-radius:20px;background:#fff;display:grid;place-items:center;color:#000">${P.icon('qr', 150)}</div><div class="muted small">让朋友扫一扫，加你为好友</div><button class="btn primary" data-toast="已保存到相册">保存图片</button></div>` },
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut();
       if (state === 'loading') return ui.skeleton('profile');
@@ -198,7 +219,7 @@
           const posts = iPost > 0 ? ex.slice(iPost, iAbout > 0 ? iAbout : undefined) : '';
           const about = iAbout > 0 ? ex.slice(iAbout) : '';
           return ui.pane('mes', 0, mine)
-            + ui.pane('mes', 1, `<div style="height:12px"></div>${achv}<div class="group" style="margin-top:12px">${ui.cell({ icon: 'medal', title: '城市点亮 12%', sub: '上海 · 已点亮 38 个街区', on: { push: 'roam-passport' } })}${ui.cell({ icon: 'star', title: '徽章墙', sub: '已获得 6 枚', on: { push: 'badges' } })}${ui.cell({ icon: 'sparkle', title: '成长中心', sub: '等级、经验与连续探索', on: { push: 'growth' } })}</div>`)
+            + ui.pane('mes', 1, `<div style="height:12px"></div>${achv}<div class="group" style="margin-top:12px">${ui.cell({ icon: 'route', title: '本月足迹', sub: '23 km · 光顾 4 家独立小店 · 发现 12 个建筑年份', on: { push: 'impact-month' } })}${ui.cell({ icon: 'medal', title: '城市点亮 12%', sub: '上海 · 已点亮 38 个街区', on: { push: 'roam-passport' } })}${ui.cell({ icon: 'star', title: '徽章墙', sub: '已获得 6 枚', on: { push: 'badges' } })}${ui.cell({ icon: 'sparkle', title: '成长中心', sub: '等级、经验与连续探索', on: { push: 'growth' } })}</div>`)
             + ui.pane('mes', 2, posts ? posts.replace('<div class="sec"><h3>我的帖文</h3>', '<div class="sec"><h3>我的帖文</h3>') : ui.empty({ icon: 'bubble', title: '还没有发过帖文', detail: '分享你在城市里的发现', action: { label: '写帖文', on: { push: 'post-compose' } } }))
             + ui.pane('mes', 3, `<div style="height:12px"></div><div class="group">${ui.cell({ title: '个人简介', sub: '喜欢在城市里慢慢走的人。', on: { push: 'profile-edit' } })}${ui.cell({ title: '常驻城市', value: data.me.city || '上海', on: { push: 'city-picker' } })}${ui.cell({ title: '加入城瘾', value: '2026 年 8 月', chev: false })}</div>${about}`);
         })()}`;

@@ -188,6 +188,7 @@
 .ticketing-a-signed b{font-weight:600}
 .ticketing-a-pt{display:flex;justify-content:space-between;align-items:center;margin:4px 16px 8px;font:700 18px var(--sysd);cursor:pointer}
 .ticketing-a-pt i{color:var(--red);font-style:normal}
+.ticketing-a-pt .ticketing-a-reqt{font:500 12px var(--sys);font-style:normal;color:var(--ink3);margin-left:6px;vertical-align:middle}
 .ticketing-a-pt .r{display:flex;align-items:center;gap:6px;font:400 14px var(--sys);color:var(--ink3)}
 .ticketing-a-plist{margin:0 16px;display:flex;flex-direction:column;gap:6px}
 .ticketing-a-pchip{display:flex;gap:14px;font-size:15px;cursor:pointer;animation:taUp .3s var(--ease) both}.ticketing-a-pchip span{color:var(--ink2)}

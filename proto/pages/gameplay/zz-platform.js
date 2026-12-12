@@ -77,10 +77,11 @@
 .pf-game p{margin:0 0 12px;font-size:13.5px;color:rgba(255,255,255,.82);max-width:30ch;line-height:1.45}
 .pf-game .row2{display:flex;align-items:center;gap:10px}
 .pf-game .go{height:44px;padding:0 20px;border-radius:22px;border:0;background:#F8F8F8;color:#0A0A0A;font:700 15px var(--sys);cursor:pointer;display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}
-.pf-game .go.cont{background:var(--tint);color:#fff}
+.pf-game .go.cont{background:#F8F8F8;color:#0A0A0A}
+.pf-game .go.cont svg{color:var(--tint)}
 .pf-game .last{font-size:12px;color:rgba(255,255,255,.72);line-height:1.35;min-width:0}
 .pf-game .last b{display:block;color:#fff;font-weight:600}
-.pf-game .rules{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:18px;border:0;background:rgba(0,0,0,.4);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;display:grid;place-items:center;cursor:pointer}
+.pf-game .rules{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.4);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;display:grid;place-items:center;cursor:pointer}
 .pf-active{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:20px;background:rgba(30,30,34,.7);border:.5px solid rgba(255,255,255,.1);cursor:pointer}
 .pf-active .dot{width:10px;height:10px;border-radius:50%;background:#30D158;box-shadow:0 0 0 4px rgba(48,209,88,.2);animation:pfPulse 2s ease-in-out infinite;flex:0 0 auto}
 .pf-active.paused .dot{background:#FF9F0A;box-shadow:0 0 0 4px rgba(255,159,10,.2);animation:none}

@@ -23,8 +23,10 @@
 .gp-rp-stats div{flex:1;text-align:center;padding:12px 0}.gp-rp-stats div+div{border-left:.5px solid rgba(255,255,255,.08)}
 .gp-rp-stats b{display:block;font:800 22px var(--cond,var(--sysd));font-variant-numeric:tabular-nums}.gp-rp-stats span{font-size:12px;color:var(--ink3)}
 .gp-rp-priv{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 16px 0;font-size:13.5px;color:var(--ink2)}
-.gp-rp-card{margin:16px 16px 0;border-radius:26px;overflow:hidden;background:#efe6d2;color:#1b1712;box-shadow:0 20px 50px rgba(0,0,0,.45);transform:translateY(20px) scale(.96);opacity:0;transition:transform .6s cubic-bezier(.2,.9,.25,1),opacity .4s}
-.gp-rp-card.on{transform:none;opacity:1}
+/* the share card is always laid out and visible (no empty band while the replay runs); it settles with a small pop when the replay lands */
+.gp-rp-card{margin:16px 16px 0;border-radius:26px;overflow:hidden;background:#efe6d2;color:#1b1712;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.gp-rp-card.on{animation:gpRpCard .6s cubic-bezier(.3,1.3,.5,1)}
+@keyframes gpRpCard{0%{transform:scale(.97)}60%{transform:scale(1.01)}100%{transform:none}}
 .gp-rp-card .hd{display:flex;justify-content:space-between;align-items:flex-start;padding:18px 18px 8px}
 .gp-rp-card .hd small{display:block;font:700 12px var(--sys);letter-spacing:.18em;color:#8a6f4c}
 .gp-rp-card .hd b{display:block;font:800 22px/1.2 "Songti SC","STSong",serif;margin-top:4px}
@@ -51,7 +53,7 @@
           <div class="gp-rp-plane" style="background-image:url(assets/gameplay/map-9914601-dark.jpg)">${svgRoute('main')}</div><div class="shade"></div>
           <div class="gp-rp-meta"><div><span>回放 · ${esc(r.when)}</span><b>${esc(r.title)}</b></div><div class="gp-rp-ctl"><button data-gp-rp-again aria-label="重新回放">${P.icon('play', 13)}重播</button></div></div>
         </div>
-        <div class="gp-rp-stats"><div><b data-n="km" data-dec="1">0</b><span>公里</span></div><div><b data-n="mins">0</b><span>分钟</span></div><div><b data-n="stamps">0</b><span>枚印章</span></div><div><b data-n="pct" data-dec="1">0</b><span>城市 %</span></div></div>
+        <div class="gp-rp-stats"><div><b data-n="km" data-dec="1">${(+r.km || 3.2).toFixed(1)}</b><span>公里</span></div><div><b data-n="mins">${+r.mins || 74}</b><span>分钟</span></div><div><b data-n="stamps">${+r.stamps || 5}</b><span>枚印章</span></div><div><b data-n="pct" data-dec="1">${(+r.pct || 12.9).toFixed(1)}</b><span>城市 %</span></div></div>
         <div class="gp-rp-priv"><span>隐藏起终点 · 前后 150 米不显示</span><button class="toggle on" data-gp-rp-priv aria-label="隐藏起终点" aria-pressed="true"></button></div>
         <div class="gp-rp-card" aria-label="分享卡片"><div class="hd"><div><small>城瘾 · CITY SEAL</small><b>${esc(r.title)}</b></div><span class="seal">${esc(r.glyph)}</span></div>
           <div class="thumb" style="background-image:url(assets/gameplay/map-9914601-light.jpg)">${svgRoute('thumb')}</div>
@@ -87,7 +89,8 @@
           const k = Math.min(1, (now - t0) / T); const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
           drawTo(svgs[0], e);
           if (!reduce()) { const tilt = Math.sin(Math.min(1, k * 1.15) * Math.PI) * 38; const zoom = 1 + Math.sin(Math.min(1, k * 1.15) * Math.PI) * 0.18; plane.style.transform = `rotateX(${tilt}deg) scale(${zoom}) translateY(${-tilt * 0.6}px)`; }
-          counters.forEach((c) => { const v = (data[c.dataset.n] || 0) * e; c.textContent = c.dataset.dec ? v.toFixed(+c.dataset.dec) : Math.round(v); });
+          const kc = Math.min(1, (now - t0) / (reduce() ? 1 : 900)); const ec = 1 - Math.pow(1 - kc, 3);
+          counters.forEach((c) => { const v = (data[c.dataset.n] || 0) * ec; c.textContent = c.dataset.dec ? v.toFixed(+c.dataset.dec) : Math.round(v); });
           if (k < 1) anim = requestAnimationFrame(step); else { plane.style.transform = ''; drawTo(svgs[1], 1); setTimeout(() => card.classList.add('on'), 150); }
         };
         anim = requestAnimationFrame(step);
