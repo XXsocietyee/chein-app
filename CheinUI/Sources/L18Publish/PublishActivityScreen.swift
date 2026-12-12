@@ -707,7 +707,7 @@ struct PublishActivityScreen: View {
                     if !cats.isEmpty { errors["cats"] = nil }
                     sheet = nil
                 })
-                L18Label(copy: CheinCopy(zh: "可多选 · 已选 \(catPick.count) 个", en: "Multiple choice · \(catPick.count) selected"), style: .footnote, color: CheinColor.textTertiary, align: .center)
+                L18Label(copy: CheinCopy(zh: "可多选 · 已选 \(catPick.count) 个", en: "Multi-select · Selected \(catPick.count)"), style: .footnote, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity)
                 L18Flow(spacing: CheinSpace.cardGap) {
                     ForEach(ActivityData.cats, id: \.zh) { item in
@@ -797,51 +797,7 @@ struct PublishActivityScreen: View {
     }
 
     private func wheel(count: Int, selected: Int, label: @escaping (Int) -> String, pick: @escaping (Int) -> Void) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(spacing: 0) {
-                    Color.clear.frame(height: CheinSpace.rowHeight)
-                    ForEach(0..<count, id: \.self) { index in
-                        Button { pick(index) } label: {
-                            Text(label(index))
-                                .font(.chein(index == selected ? .body : .footnote, weight: index == selected ? .semibold : .medium))
-                                .foregroundStyle(index == selected ? CheinColor.textPrimary : CheinColor.textTertiary)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        }
-                        .buttonStyle(.plain)
-                        .id(index)
-                    }
-                    Color.clear.frame(height: CheinSpace.rowHeight)
-                }
-            }
-            .scrollIndicators(.hidden)
-            .onAppear { proxy.scrollTo(selected, anchor: .center) }
-            .onChange(of: selected) { _, value in
-                withAnimation(CheinMotion.sheet) { proxy.scrollTo(value, anchor: .center) }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: CheinSpace.rowHeight * 3)
-        .mask(
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: .black, location: 0.28),
-                    .init(color: .black, location: 0.72),
-                    .init(color: .clear, location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                .strokeBorder(CheinColor.textTertiary.opacity(0.45), lineWidth: 1)
-                .frame(height: CheinHit.minimum)
-                .allowsHitTesting(false)
-        }
+        ActivityWheel(count: count, selected: selected, label: label, pick: pick)
     }
 
     private func setWheel(_ key: WritableKeyPath<ActivityClock.Stamp, Int>, _ value: Int) {
@@ -1334,6 +1290,74 @@ private enum ActivityClock {
         let week = min(max(part.weekday, 1), 7)
         if lang == .en { return "\(weekEN[week]), \(months[part.month]) \(part.day)" }
         return "\(part.month)月\(part.day)日 周\(weekZH[week])"
+    }
+}
+
+/// Dragging the column changes the selected index and keeps that row in the center band.
+private struct ActivityWheel: View {
+    var count: Int
+    var selected: Int
+    var label: (Int) -> String
+    var pick: (Int) -> Void
+    @State private var origin: Int?
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: CheinSpace.rowHeight)
+                    ForEach(0..<count, id: \.self) { index in
+                        Button { pick(index) } label: {
+                            Text(label(index))
+                                .font(.chein(index == selected ? .body : .footnote, weight: index == selected ? .semibold : .medium))
+                                .foregroundStyle(index == selected ? CheinColor.textPrimary : CheinColor.textTertiary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        }
+                        .buttonStyle(.plain)
+                        .id(index)
+                    }
+                    Color.clear.frame(height: CheinSpace.rowHeight)
+                }
+            }
+            .scrollIndicators(.hidden)
+            .onAppear { proxy.scrollTo(selected, anchor: .center) }
+            .onChange(of: selected) { _, value in
+                withAnimation(CheinMotion.sheet) { proxy.scrollTo(value, anchor: .center) }
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: CheinRadius.xs)
+                    .onChanged { value in
+                        let base = origin ?? selected
+                        if origin == nil { origin = selected }
+                        let delta = Int((-value.translation.height / CheinHit.minimum).rounded())
+                        let next = min(max(base + delta, 0), count - 1)
+                        if next != selected { pick(next) }
+                    }
+                    .onEnded { _ in origin = nil }
+            )
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: CheinSpace.rowHeight * 3)
+        .mask(
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black, location: 0.28),
+                    .init(color: .black, location: 0.72),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                .strokeBorder(CheinColor.textTertiary.opacity(0.45), lineWidth: 1)
+                .frame(height: CheinHit.minimum)
+                .allowsHitTesting(false)
+        }
     }
 }
 

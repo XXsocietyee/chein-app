@@ -14,6 +14,11 @@ struct TemplateEditorScreen: View {
     @State private var toast: CheinCopy?
     @State private var opened: String?
     @State private var overlay: EditorOverlay?
+    @State private var undoToken = 0
+    @State private var undoBeats: [EditorBeat]?
+    @State private var undoRules: [EditorRule]?
+    @State private var undoImages: EditorImageSnap?
+    @State private var trashHot = false
     @State private var ask: L18Ask<EditorAsk>?
     @State private var flow = false
     @State private var saving = false
@@ -71,11 +76,12 @@ struct TemplateEditorScreen: View {
             }
             if let ask { askCard(ask) }
         }
-        .overlay(alignment: .bottom) { if let toast { L18Toast(copy: toast).padding(.bottom, CheinSpace.sectionTop) } }
+        .overlay(alignment: .bottom) { undoChrome }
         .sheet(item: $overlay) { sheet($0) }
         .onChange(of: state) { _, new in reseed(new) }
         .task(id: submitToken) { await finishSubmit() }
         .task(id: saveToken) { await finishSave() }
+        .task(id: undoToken) { await expireUndo() }
         .accessibilityIdentifier(opened ?? "template-editor")
     }
 
@@ -325,8 +331,11 @@ struct TemplateEditorScreen: View {
                                         .fill(EditorGames.swatch(tint))
                                         .aspectRatio(1, contentMode: .fit)
                                         .gesture(hold(move: { _ in }, delete: {
+                                            let beatID = draft.beats[index].id
+                                            let snap = draft.beats[index].images
                                             draft.beats[index].images.remove(at: imageIndex)
                                             touch()
+                                            offerUndo(images: EditorImageSnap(beatID: beatID, images: snap))
                                         }))
                                         .accessibilityLabel(Text(CheinCopy(zh: "剧情配图 \(imageIndex + 1)，长按拖到底部删除", en: "Story picture \(imageIndex + 1). Hold and drag to the bottom to delete").text(lang)))
                                 }
@@ -969,7 +978,7 @@ struct TemplateEditorScreen: View {
                     touch()
                     overlay = nil
                 })
-                L18Label(copy: CheinCopy(zh: "可多选 · 已选 \(catPick.count) 个", en: "Multiple choice · \(catPick.count) selected"), style: .footnote, color: CheinColor.textTertiary, align: .center)
+                L18Label(copy: CheinCopy(zh: "可多选 · 已选 \(catPick.count) 个", en: "Multi-select · Selected \(catPick.count)"), style: .footnote, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 3), spacing: CheinSpace.cardGap) {
                     ForEach(EditorGames.cats, id: \.key) { cat in
@@ -1118,8 +1127,18 @@ struct TemplateEditorScreen: View {
     private var voiceSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L18SheetHeader(title: CheinCopy(zh: "语音讲解", en: "Audio narration"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })
-                if draft.voice.isEmpty {
+                L18SheetHeader(title: CheinCopy(zh: "语音讲解", en: "Audio narration"), complete: draft.modules.contains("voice"), missing: CheinCopy(zh: "这个模块已移除", en: "This module has been removed"), onClose: { overlay = nil }, onConfirm: { overlay = nil })
+                if !draft.modules.contains("voice") {
+                    VStack(spacing: CheinSpace.cardGap) {
+                        Image(systemName: "tray")
+                            .font(.chein(.title2))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        L18Label(copy: CheinCopy(zh: "这个模块已移除", en: "This module has been removed"), style: .body, weight: .semibold, align: .center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CheinSpace.sectionTop)
+                } else if draft.voice.isEmpty {
                     Button {
                         draft.voice = "老城讲解.mp3"
                         errors["voice"] = nil
@@ -1211,7 +1230,13 @@ struct TemplateEditorScreen: View {
 
     private func hold(move: @escaping (Int) -> Void, delete: @escaping () -> Void) -> some Gesture {
         LongPressGesture(minimumDuration: 0.35).sequenced(before: DragGesture(minimumDistance: CheinRadius.xs))
+            .onChanged { value in
+                if case .second(true, let drag?) = value {
+                    trashHot = drag.translation.height > CheinSpace.rowHeight
+                }
+            }
             .onEnded { value in
+                trashHot = false
                 guard case .second(true, let drag?) = value else { return }
                 if drag.translation.height > CheinSpace.rowHeight * 2 {
                     delete()
@@ -1220,6 +1245,35 @@ struct TemplateEditorScreen: View {
                     if steps != 0 { move(steps) }
                 }
             }
+    }
+
+    private var undoChrome: some View {
+        VStack(spacing: CheinSpace.cardGap) {
+            if trashHot {
+                L18Label(copy: CheinCopy(zh: "拖到这里删除", en: "Drag here to delete"), style: .footnote, weight: .semibold, color: CheinColor.destructive, align: .center)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+                    .background(CheinColor.destructive.opacity(0.18), in: Capsule())
+                    .padding(.horizontal, CheinSpace.side)
+            }
+            if undoBeats != nil || undoRules != nil || undoImages != nil {
+                HStack(spacing: CheinSpace.cardGap) {
+                    L18Label(copy: CheinCopy(zh: "已删除", en: "Deleted"), style: .footnote)
+                    Button(action: undoDelete) {
+                        L18Label(copy: CheinCopy(zh: "撤销", en: "Undo"), style: .footnote, weight: .semibold)
+                            .padding(.horizontal, CheinSpace.cardGap)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.secondaryFill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.leading, CheinSpace.side)
+                .padding(.trailing, CheinRadius.xs)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.surface, in: Capsule())
+            }
+            if let toast { L18Toast(copy: toast) }
+        }
+        .padding(.bottom, CheinSpace.sectionTop)
     }
 
     private func text(_ keyPath: WritableKeyPath<EditorDraft, String>, limit: Int = 0, digits: Bool = false, newlines: Bool = true, clear: String? = nil) -> Binding<String> {
@@ -1275,12 +1329,40 @@ struct TemplateEditorScreen: View {
     }
 
     private func deleteRule(_ index: Int) {
+        guard draft.rules.indices.contains(index) else { return }
         guard draft.rules.count > 1 else {
             report(CheinCopy(zh: "至少保留一项", en: "Keep at least one"))
             return
         }
+        let rule = draft.rules[index]
+        let blank = rule.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if blank {
+            performRuleDelete(rule.id)
+        } else {
+            let snippet = String(rule.text.prefix(40))
+            ask = L18Ask(
+                title: CheinCopy(zh: "删除第 \(index + 1) 步？", en: "Delete step \(index + 1)?"),
+                message: CheinCopy(zh: snippet, en: L18English.of(snippet)),
+                confirm: L18Copy.delete,
+                cancel: L18Copy.cancel,
+                danger: true,
+                action: .deleteRule(rule.id)
+            )
+        }
+    }
+
+    private func performRuleDelete(_ id: UUID) {
+        guard let index = draft.rules.firstIndex(where: { $0.id == id }) else { return }
+        guard draft.rules.count > 1 else {
+            report(CheinCopy(zh: "至少保留一项", en: "Keep at least one"))
+            return
+        }
+        let step = index + 1
+        let snap = draft.rules
         draft.rules.remove(at: index)
         dirty = true
+        offerUndo(rules: snap)
+        report(CheinCopy(zh: "已删除第 \(step) 步", en: "Deleted No. \(step)"))
     }
 
     private func moveBeat(_ index: Int, _ delta: Int) {
@@ -1292,12 +1374,69 @@ struct TemplateEditorScreen: View {
     }
 
     private func deleteBeat(_ index: Int) {
+        guard draft.beats.indices.contains(index) else { return }
         guard draft.beats.count > 1 else {
             report(CheinCopy(zh: "至少保留一项", en: "Keep at least one"))
             return
         }
+        let beat = draft.beats[index]
+        let blank = beat.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && beat.images.isEmpty
+        if blank {
+            performBeatDelete(beat.id)
+        } else {
+            ask = L18Ask(
+                title: CheinCopy(zh: "删除这个时间节点？", en: "Delete this milestone?"),
+                message: CheinCopy(zh: "这一段的文字和配图会一起删除。", en: "The text and images in this section will be deleted together."),
+                confirm: L18Copy.delete,
+                cancel: L18Copy.cancel,
+                danger: true,
+                action: .deleteBeat(beat.id)
+            )
+        }
+    }
+
+    private func performBeatDelete(_ id: UUID) {
+        guard let index = draft.beats.firstIndex(where: { $0.id == id }) else { return }
+        guard draft.beats.count > 1 else {
+            report(CheinCopy(zh: "至少保留一项", en: "Keep at least one"))
+            return
+        }
+        let snap = draft.beats
         draft.beats.remove(at: index)
         dirty = true
+        offerUndo(beats: snap)
+    }
+
+    private func offerUndo(beats: [EditorBeat]? = nil, rules: [EditorRule]? = nil, images: EditorImageSnap? = nil) {
+        undoBeats = beats
+        undoRules = rules
+        undoImages = images
+        undoToken += 1
+    }
+
+    private func undoDelete() {
+        if let beats = undoBeats { draft.beats = beats }
+        if let rules = undoRules { draft.rules = rules }
+        if let snap = undoImages, let index = draft.beats.firstIndex(where: { $0.id == snap.beatID }) {
+            draft.beats[index].images = snap.images
+        }
+        undoBeats = nil
+        undoRules = nil
+        undoImages = nil
+        undoToken += 1
+        dirty = true
+        report(CheinCopy(zh: "已撤销", en: "Undone"))
+    }
+
+    private func expireUndo() async {
+        let token = undoToken
+        guard token > 0 else { return }
+        // Prototype drag-delete keeps the undo pill for 5s. CheinMotion has no 5s duration.
+        try? await Task.sleep(nanoseconds: 5_000_000_000)
+        guard !Task.isCancelled, token == undoToken else { return }
+        undoBeats = nil
+        undoRules = nil
+        undoImages = nil
     }
 
     private func addBeatImage(_ index: Int) {
@@ -1512,6 +1651,10 @@ struct TemplateEditorScreen: View {
                     goError()
                 case .remove(let key):
                     removeModule(key)
+                case .deleteBeat(let id):
+                    performBeatDelete(id)
+                case .deleteRule(let id):
+                    performRuleDelete(id)
                 }
                 ask = nil
             }, onCancel: { ask = nil })
@@ -1813,6 +1956,9 @@ private struct EditorGameSettings: View {
             labeled(CheinCopy(zh: "题目", en: "Question")) { EditorLine(text: text(\.q, 0, nil), placeholder: CheinCopy(zh: "例如 这条街一共有多少棵梧桐？", en: "e.g. How many plane trees are on this street?"), label: CheinCopy(zh: "题目", en: "Question")) }
             labeled(CheinCopy(zh: "正确数值", en: "Correct value")) { EditorLine(text: number(\.guess, 0, nil), placeholder: CheinCopy(zh: "例如 128", en: "e.g. 128"), label: CheinCopy(zh: "正确数值", en: "Correct value")) }
         case "bingo":
+            L18Label(copy: CheinCopy(zh: "九宫格", en: "Nine-grid"), style: .body, weight: .semibold)
+            L18Label(copy: CheinCopy(zh: "走到一处点亮一格，连成线就换奖", en: "Light one square for each stop; connect a line to win a prize"), style: .footnote, color: CheinColor.textSecondary)
+            L18Label(copy: CheinCopy(zh: "在主题里配置", en: "Set up in the theme"), style: .footnote, color: CheinColor.textTertiary)
             L18Label(copy: CheinCopy(zh: "九宫格在主题编辑页配置", en: "Nine-grid is configured on the theme editor page"), style: .footnote, color: CheinColor.textSecondary)
         default:
             labeled(CheinCopy(zh: "说明", en: "Description")) { EditorLine(text: text(\.q, 0, nil), placeholder: CheinCopy(zh: "告诉玩家这一关要做什么", en: "Tell players what to do at this level"), label: CheinCopy(zh: "说明", en: "Description")) }
@@ -2002,15 +2148,8 @@ private struct EditorPreview: View {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L18Label(copy: doneTitle, style: .footnote, weight: .semibold, color: CheinColor.success)
                 if !play.rollBig.isEmpty {
-                    HStack(spacing: CheinRadius.xs) {
-                        if draft.game == "dice" {
-                            Image(systemName: "dice")
-                                .font(.chein(.largeTitle))
-                                .foregroundStyle(CheinColor.textPrimary)
-                        }
-                        L18Label(copy: CheinCopy(zh: play.rollBig, en: L18English.of(play.rollBig)), style: .largeTitle, weight: .bold, align: .center)
-                    }
-                    .frame(maxWidth: .infinity)
+                    L18Label(copy: CheinCopy(zh: play.rollBig, en: L18English.of(play.rollBig)), style: .largeTitle, weight: .bold, align: .center)
+                        .frame(maxWidth: .infinity)
                 }
                 L18Label(copy: doneNote, style: .body)
                 CheinButton(CheinCopy(zh: "继续故事", en: "Continue story").text(lang)) { shift(1) }
@@ -2223,7 +2362,8 @@ private struct EditorPreview: View {
             play.rollText = heads ? (draft.heads.isEmpty ? "正面朝上，照做吧" : draft.heads) : (draft.tails.isEmpty ? "反面朝上，照做吧" : draft.tails)
         } else if key == "dice" {
             let face = Int.random(in: 1...6)
-            play.rollBig = String(face)
+            let pips = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"]
+            play.rollBig = "\(pips[face - 1]) \(face)"
             play.rollText = draft.faces[face - 1].isEmpty ? "掷到 \(face)" : draft.faces[face - 1]
         } else if key == "d20" || key == "check" {
             let roll = Int.random(in: 1...20)
@@ -2293,6 +2433,13 @@ private enum EditorAsk: Equatable {
     case discard
     case goError
     case remove(String)
+    case deleteBeat(UUID)
+    case deleteRule(UUID)
+}
+
+private struct EditorImageSnap: Equatable {
+    var beatID: UUID
+    var images: [Int]
 }
 
 private enum EditorOverlay: Identifiable, Equatable {
