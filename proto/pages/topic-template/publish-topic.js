@@ -194,7 +194,7 @@
     .topic-template-fabu-pin span{font-size:12px;margin-top:2px;text-shadow:0 1px 2px #000;white-space:nowrap}
     .topic-template-fabu-map .none{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink3);font-size:14px}
     .topic-template-fabu-undo{position:sticky;bottom:100px;z-index:26;margin:0 16px;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:16px;background:#2c2c2e;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
-    .topic-template-fabu-mask{position:sticky;top:0;height:874px;margin-bottom:-874px;z-index:40;background:rgba(0,0,0,.55);display:grid;place-items:center;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+    .topic-template-fabu-mask{position:sticky;top:0;height:874px;margin-bottom:-874px;z-index:40;background:rgba(0,0,0,.55);display:grid;place-items:center;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
     .topic-template-fabu-mask .bx{background:var(--glass-strong);border:.5px solid var(--glass-edge);border-radius:28px;padding:26px 30px;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:220px}
     .topic-template-fabu-spin{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:spin .8s linear infinite}
     .topic-template-fabu-mask p{margin:0;color:var(--ink2);font-size:13px}

@@ -136,7 +136,7 @@
     const b = e.target.closest('[data-ob-checkin]'); if (!b) return;
     const f = b.closest('.sheet') && b.closest('.sheet').querySelector('[data-ob-flip]'); if (!f) return;
     const on = f.classList.toggle('done'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '撤销入场（演示）' : '模拟：扫码入场';
-    if (on && navigator.vibrate) navigator.vibrate(20);
+    if (on) (window.Proto && window.Proto.haptic ? window.Proto.haptic('rigid') : 0);
   });
   if (B.act) B.act('pr-wallet', () => P.openSheet('wallet-pass'));
 })(window.Proto);

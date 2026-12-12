@@ -5,7 +5,7 @@
   'use strict';
   const { ui, esc } = P;
   const I = P.icon;
-  const buzz = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (_) { /* web */ } };
+  const buzz = (p) => { try { (window.Proto && window.Proto.haptic ? window.Proto.haptic((Array.isArray(p) ? 'success' : (p >= 20 ? 'rigid' : p >= 12 ? 'medium' : 'light'))) : 0); } catch (_) { /* web */ } };
   const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const css = `

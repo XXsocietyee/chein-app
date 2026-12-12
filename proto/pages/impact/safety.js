@@ -190,7 +190,7 @@
   P.sheets['safety-share'] = () => ({ html: `<h4>${S.sharing ? '共享中' : '夜行安全'}</h4>${sheetHtml()}`, full: true });
 
   /* ---------------- actions ---------------- */
-  const vib = (p) => { if (navigator.vibrate) try { navigator.vibrate(p); } catch (_) { /* native: UINotificationFeedbackGenerator */ } };
+  const vib = (p) => { try { (window.Proto && window.Proto.haptic ? window.Proto.haptic((Array.isArray(p) ? 'success' : (p >= 20 ? 'rigid' : p >= 12 ? 'medium' : 'light'))) : 0); } catch (_) { /* native: UINotificationFeedbackGenerator */ } };
   const start = (btn) => {
     if (btn) { btn.classList.add('busy'); btn.innerHTML = ''; }
     setTimeout(() => {

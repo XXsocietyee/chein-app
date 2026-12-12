@@ -9,7 +9,7 @@
   const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const css = `
 .gp-seal-layer{position:absolute;inset:0;z-index:97;pointer-events:auto;display:grid;place-items:center;padding-bottom:40px}
-.gp-seal-layer .wash{position:absolute;inset:0;background:rgba(8,6,6,.62);backdrop-filter:blur(10px) saturate(.8);-webkit-backdrop-filter:blur(10px) saturate(.8);opacity:0;transition:opacity .25s}
+.gp-seal-layer .wash{position:absolute;inset:0;background:rgba(8,6,6,.62);backdrop-filter:blur(6px) saturate(.8);-webkit-backdrop-filter:blur(6px) saturate(.8);opacity:0;transition:opacity .25s}
 .gp-seal-layer.on .wash{opacity:1}
 .gp-seal{position:relative;width:168px;height:168px;transform:scale(1.4);opacity:0;will-change:transform}
 .gp-seal .paper{position:absolute;inset:-26px;border-radius:30px;background:#efe6d2;background-image:radial-gradient(rgba(120,90,50,.10) 1px,transparent 1.4px),radial-gradient(rgba(120,90,50,.07) 1px,transparent 1.2px);background-size:7px 7px,11px 11px;background-position:0 0,3px 4px;box-shadow:0 18px 50px rgba(0,0,0,.45);opacity:0;transform:rotate(-3deg)}
@@ -21,7 +21,7 @@
 .gp-seal-cap{position:absolute;left:0;right:0;top:calc(50% + 120px);text-align:center;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .3s .25s,transform .4s .25s var(--el)}
 .gp-seal-layer.on .gp-seal-cap{opacity:1;transform:none}
 .gp-seal-cap b{display:block;font:700 18px var(--sysd)}.gp-seal-cap span{font-size:13px;color:rgba(255,255,255,.75)}
-.gp-seal-chip{position:absolute;z-index:97;pointer-events:none;height:30px;padding:0 12px;border-radius:15px;background:rgba(20,20,24,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;font:600 13px var(--sys);display:flex;align-items:center;gap:6px;opacity:0;transform:translateY(6px) scale(.9);transition:opacity .2s,transform .35s var(--el)}
+.gp-seal-chip{position:absolute;z-index:97;pointer-events:none;height:30px;padding:0 12px;border-radius:15px;background:rgba(20,20,24,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#fff;font:600 13px var(--sys);display:flex;align-items:center;gap:6px;opacity:0;transform:translateY(6px) scale(.9);transition:opacity .2s,transform .35s var(--el)}
 .gp-seal-chip.on{opacity:1;transform:none}
 .gp-seal-chip i{width:16px;height:16px;border-radius:4px;background:#C8102E}
 .gp-hold{position:relative;overflow:hidden;isolation:isolate}
@@ -76,7 +76,7 @@
         // ink bleed + screen thump at impact
         bleed.animate([{ opacity: 0.9, transform: 'scale(.7)' }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
         const scr = document.querySelector('#stack > .screen:last-child'); if (scr) { scr.classList.remove('gp-thump'); void scr.offsetWidth; scr.classList.add('gp-thump'); setTimeout(() => scr.classList.remove('gp-thump'), 300); }
-        if (navigator.vibrate) { try { navigator.vibrate([12, 30, 18]); } catch (_) { /* no haptics on web */ } }
+        { try { (window.Proto && window.Proto.haptic ? window.Proto.haptic('success') : 0); } catch (_) { /* no haptics on web */ } }
       }, 300);
       // hold, then fly along an arc into the passport (avatar) and tick the counter
       setTimeout(() => {

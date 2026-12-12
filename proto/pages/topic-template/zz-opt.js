@@ -48,7 +48,7 @@ body .tto-mine .r:active{background:rgba(255,255,255,.06)}
 .tto-sh{padding:0 16px 20px}
 .tto-hd{display:flex;align-items:center;justify-content:space-between;margin:0 -2px 14px;min-height:40px}
 .tto-hd b{font:600 calc(17px * var(--dt,1)) var(--sysd)}
-.tto-hd .rx,.tto-hd .ok{width:40px;height:40px;border-radius:20px;border:0;display:grid;place-items:center;cursor:pointer;color:#fff;background:rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.tto-hd .rx,.tto-hd .ok{width:40px;height:40px;border-radius:20px;border:0;display:grid;place-items:center;cursor:pointer;color:#fff;background:rgba(255,255,255,.12);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 .tto-hd .ok{background:#0A84FF}.tto-hd .ok[disabled]{opacity:.35;pointer-events:none}
 .tto-src{display:flex;gap:8px;margin-bottom:12px}
 .tto-src button{flex:1;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.08);color:var(--ink);font:600 calc(14px * var(--dt,1)) var(--sys);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}

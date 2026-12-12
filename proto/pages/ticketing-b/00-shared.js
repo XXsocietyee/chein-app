@@ -219,7 +219,7 @@
 .ticketing-b-strip{position:absolute;top:32px;width:15px;height:400px;z-index:20;pointer-events:none;background:linear-gradient(90deg,rgba(255,255,255,.10),rgba(255,255,255,.02));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .ticketing-b-strip.l{left:0;border-right:.5px solid rgba(255,255,255,.2)}.ticketing-b-strip.r{right:0;transform:scaleX(-1);border-right:.5px solid rgba(255,255,255,.2)}
 .ticketing-b-count{position:absolute;left:0;right:0;top:676px;text-align:center;font-size:12px;letter-spacing:1px;color:var(--ink3);font-variant-numeric:tabular-nums;z-index:3}
-.ticketing-b-team{position:absolute;left:50%;top:146px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:100px;background:rgba(40,40,42,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:.5px solid var(--glass-edge);color:#fff;font:13px var(--sys);cursor:pointer;white-space:nowrap;transition:opacity .25s,transform .2s var(--spring)}
+.ticketing-b-team{position:absolute;left:50%;top:146px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:100px;background:rgba(40,40,42,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:.5px solid var(--glass-edge);color:#fff;font:13px var(--sys);cursor:pointer;white-space:nowrap;transition:opacity .25s,transform .2s var(--spring)}
 .ticketing-b-team:active{transform:translateX(-50%) scale(.96)}
 .ticketing-b-team .k{color:var(--ink2)}.ticketing-b-team .n{font-variant-numeric:tabular-nums;color:var(--ink2)}
 .ticketing-b-team.gone{opacity:0;pointer-events:none}

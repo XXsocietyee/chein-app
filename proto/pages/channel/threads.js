@@ -112,7 +112,7 @@
 .th2-card .fb{width:100%;height:32px;border:0;border-radius:9px;background:#F3F3F3;color:#000;font:600 13.5px var(--sys);cursor:pointer;transition:background .2s,color .2s}
 .th2-card .fb.on{background:transparent;color:var(--ink2);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.3)}
 .th2-fabwrap{position:sticky;top:106px;height:0;z-index:30;pointer-events:none}
-.th2-fab{position:absolute;right:16px;top:542px;width:56px;height:56px;border-radius:28px;border:.5px solid rgba(255,255,255,.18);background:rgba(36,36,40,.72);backdrop-filter:blur(22px) saturate(170%);-webkit-backdrop-filter:blur(22px) saturate(170%);color:var(--ink);display:grid;place-items:center;box-shadow:0 10px 28px rgba(0,0,0,.4);cursor:pointer;pointer-events:auto;transform:scale(.4) translateY(30px);opacity:0;transition:transform .5s cubic-bezier(.34,1.36,.5,1),opacity .25s}
+.th2-fab{position:absolute;right:16px;top:542px;width:56px;height:56px;border-radius:28px;border:.5px solid rgba(255,255,255,.18);background:rgba(36,36,40,.72);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);color:var(--ink);display:grid;place-items:center;box-shadow:0 10px 28px rgba(0,0,0,.4);cursor:pointer;pointer-events:auto;transform:scale(.4) translateY(30px);opacity:0;transition:transform .5s cubic-bezier(.34,1.36,.5,1),opacity .25s}
 .th2-fab svg{width:24px;height:24px}
 .th2-fab.on{transform:none;opacity:1}
 @media (max-width:460px){.th2-fab{top:calc(100dvh - 332px)}}
@@ -135,7 +135,7 @@
 .th2-sort svg{width:15px;height:15px}
 .th2-replies .th2-post{padding-top:12px}
 .th2-replies .th2-tx{font-size:14.5px}
-.th2-replybar{position:sticky;bottom:14px;z-index:25;margin:12px 12px 0;display:flex;align-items:center;gap:8px;height:48px;padding:0 6px 0 8px;border-radius:24px;background:rgba(38,38,42,.72);backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);border:.5px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.th2-replybar{position:sticky;bottom:14px;z-index:25;margin:12px 12px 0;display:flex;align-items:center;gap:8px;height:48px;padding:0 6px 0 8px;border-radius:24px;background:rgba(38,38,42,.72);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border:.5px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .th2-replybar img{width:28px;height:28px;border-radius:50%;object-fit:cover}
 .th2-replybar input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:15px var(--sys)}
 .th2-replybar input::placeholder{color:var(--ink3)}

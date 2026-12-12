@@ -114,7 +114,7 @@
     .topic-template-ap-add{width:72px;height:72px;border-radius:12px;border:1.5px dashed rgba(255,255,255,.25);background:none;color:var(--ink2);display:grid;place-items:center;cursor:pointer}
     .topic-template-pd-hero{position:relative;height:250px;margin-top:-106px;background:center/cover var(--elev)}
     .topic-template-pd-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,0) 40%,rgba(0,0,0,.7))}
-    .topic-template-pd-status{position:absolute;left:16px;bottom:14px;z-index:1;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:14px;background:rgba(0,0,0,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:13px;font-weight:600;border:0;color:var(--ink);cursor:pointer}
+    .topic-template-pd-status{position:absolute;left:16px;bottom:14px;z-index:1;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:14px;background:rgba(0,0,0,.45);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);font-size:13px;font-weight:600;border:0;color:var(--ink);cursor:pointer}
     .topic-template-pd-status i{width:7px;height:7px;border-radius:50%;background:var(--green)}
     .topic-template-pd-status i.warn{background:var(--orange)}.topic-template-pd-status i.bad{background:var(--red)}.topic-template-pd-status i.mute{background:var(--ink3)}
     .topic-template-pd-head{padding:16px 16px 4px}

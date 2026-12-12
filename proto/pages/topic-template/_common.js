@@ -48,7 +48,7 @@
     .topic-template-tabs button{flex:1;background:none;border:0;color:var(--ink3);font:600 15px var(--sys);padding:12px 0;position:relative;cursor:pointer}
     .topic-template-tabs button.sel{color:var(--ink)}
     .topic-template-tabs button.sel::after{content:"";position:absolute;left:8%;right:8%;bottom:-1px;height:2px;border-radius:1px;background:var(--ink)}
-    .topic-template-bar{position:sticky;bottom:0;z-index:20;display:flex;gap:10px;align-items:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--glass-strong);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);border-top:1px solid var(--line);margin-top:24px}
+    .topic-template-bar{position:sticky;bottom:0;z-index:20;display:flex;gap:10px;align-items:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--glass-strong);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);border-top:1px solid var(--line);margin-top:24px}
     .topic-template-bar .btn{flex:1}
     .topic-template-kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:14px}
     .topic-template-kv span{color:var(--ink3)}

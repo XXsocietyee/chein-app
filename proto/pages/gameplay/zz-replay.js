@@ -18,7 +18,7 @@
 .gp-rp-meta{position:absolute;left:16px;right:16px;bottom:14px;z-index:3;display:flex;justify-content:space-between;align-items:flex-end;color:#fff}
 .gp-rp-meta b{display:block;font:800 22px var(--sysd)}.gp-rp-meta span{font-size:12.5px;color:rgba(255,255,255,.75)}
 .gp-rp-ctl{display:flex;gap:8px}
-.gp-rp-ctl button{height:34px;padding:0 12px;border-radius:17px;border:0;background:rgba(255,255,255,.16);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;font:600 13px var(--sys);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.gp-rp-ctl button{height:34px;padding:0 12px;border-radius:17px;border:0;background:rgba(255,255,255,.16);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#fff;font:600 13px var(--sys);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 .gp-rp-stats{display:flex;margin:14px 16px 0;border-radius:18px;background:rgba(28,28,32,.6);border:.5px solid rgba(255,255,255,.08)}
 .gp-rp-stats div{flex:1;text-align:center;padding:12px 0}.gp-rp-stats div+div{border-left:.5px solid rgba(255,255,255,.08)}
 .gp-rp-stats b{display:block;font:800 22px var(--cond,var(--sysd));font-variant-numeric:tabular-nums}.gp-rp-stats span{font-size:12px;color:var(--ink3)}

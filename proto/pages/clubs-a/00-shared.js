@@ -237,7 +237,7 @@
 .clubs-a-lb .gap{text-align:center;color:var(--ink3);font-size:12.5px;padding:8px 0;border-top:.5px solid var(--line)}
 .clubs-a-quick{display:flex;justify-content:space-between;margin:0 16px 16px}
 .clubs-a-quick button{background:none;border:0;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:6px;font:12.5px var(--sys);cursor:pointer;width:68px;white-space:nowrap}
-.clubs-a-quick button span{width:52px;height:52px;border-radius:26px;display:grid;place-items:center;background:var(--glass);border:.5px solid var(--glass-edge);backdrop-filter:blur(18px);transition:transform .18s var(--spring)}
+.clubs-a-quick button span{width:52px;height:52px;border-radius:26px;display:grid;place-items:center;background:var(--glass);border:.5px solid var(--glass-edge);backdrop-filter:blur(20px);transition:transform .18s var(--spring)}
 .clubs-a-quick button:active span{transform:scale(.9)}
 .clubs-a-now{margin:0 16px 16px;padding:16px;border-radius:18px;background:linear-gradient(135deg,rgba(123,91,214,.35),rgba(10,132,255,.18));border:.5px solid rgba(255,255,255,.12)}
 .clubs-a-now .k{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2)}
@@ -392,7 +392,7 @@
 body .sheet .ios-sh{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;margin:0 12px 14px}
 body .sheet .ios-sh h4{margin:0;text-align:center;font:600 17px var(--sysd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body .sheet .ios-sh .ios-x,body .sheet .ios-sh .ios-ok{width:44px;height:44px;border-radius:22px;border:.5px solid rgba(255,255,255,.16);display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .25s var(--spring),opacity .2s}
-body .sheet .ios-sh .ios-x{background:rgba(120,120,128,.28);color:var(--ink);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+body .sheet .ios-sh .ios-x{background:rgba(120,120,128,.28);color:var(--ink);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 body .sheet .ios-sh .ios-ok{background:#0A84FF;color:#fff;border-color:transparent;box-shadow:0 4px 14px rgba(10,132,255,.35)}
 body .sheet .ios-sh .ios-ok[hidden]{display:none}
 body .sheet .ios-sh .ios-x:active,body .sheet .ios-sh .ios-ok:active{transform:scale(.88)}

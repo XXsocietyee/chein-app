@@ -70,7 +70,7 @@
 .pf-game .art{position:absolute;inset:0;background:center/cover no-repeat;z-index:-2}
 .pf-game .art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.25) 45%,rgba(0,0,0,.8))}
 .pf-game .body{position:relative;padding:18px 18px 16px;display:flex;flex-direction:column;min-height:228px}
-.pf-game .tag{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;font:700 12px var(--sys);background:rgba(0,0,0,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.pf-game .tag{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;font:700 12px var(--sys);background:rgba(0,0,0,.45);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 .pf-game .tag i{width:8px;height:8px;border-radius:50%;background:var(--tint)}
 .pf-game h2{margin:auto 0 4px;font:800 30px/1.1 var(--sysd);letter-spacing:.5px}
 .pf-game .en{font:600 13px var(--cond);letter-spacing:1.4px;opacity:.75;margin-bottom:8px}
@@ -81,7 +81,7 @@
 .pf-game .go.cont svg{color:var(--tint)}
 .pf-game .last{font-size:12px;color:rgba(255,255,255,.72);line-height:1.35;min-width:0}
 .pf-game .last b{display:block;color:#fff;font-weight:600}
-.pf-game .rules{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.4);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;display:grid;place-items:center;cursor:pointer}
+.pf-game .rules{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.4);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#fff;display:grid;place-items:center;cursor:pointer}
 .pf-active{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:20px;background:rgba(30,30,34,.7);border:.5px solid rgba(255,255,255,.1);cursor:pointer}
 .pf-active .dot{width:10px;height:10px;border-radius:50%;background:#30D158;box-shadow:0 0 0 4px rgba(48,209,88,.2);animation:pfPulse 2s ease-in-out infinite;flex:0 0 auto}
 .pf-active.paused .dot{background:#FF9F0A;box-shadow:0 0 0 4px rgba(255,159,10,.2);animation:none}
@@ -142,7 +142,7 @@
 .fe-tile .im{position:absolute;inset:0;background:center/cover;transition:filter .4s}
 .fe-tile .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.08) 30%,rgba(0,0,0,.78))}
 .fe-tile .tags{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
-.fe-tile .chap{padding:3px 9px;border-radius:10px;background:rgba(0,0,0,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:700 12px var(--sys)}
+.fe-tile .chap{padding:3px 9px;border-radius:10px;background:rgba(0,0,0,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font:700 12px var(--sys)}
 .fe-tile .biz{display:flex;align-items:center;gap:5px;padding:3px 9px;border-radius:10px;background:rgba(0,0,0,.42);font:600 12px var(--sys)}
 .fe-tile .biz i{width:6px;height:6px;border-radius:50%;background:#30D158}.fe-tile .biz i.closed{background:#8E8E93}.fe-tile .biz i.soon{background:#FF9F0A}
 .fe-tile .st{position:absolute;right:10px;top:10px;padding:3px 9px;border-radius:10px;background:rgba(255,159,10,.92);color:#141416;font:700 12px var(--sys);max-width:62%}

@@ -8,7 +8,7 @@
   const { ui, esc } = P;
   const I = P.icon;
   const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const buzz = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (_) { /* no haptics on web */ } };
+  const buzz = (p) => { try { (window.Proto && window.Proto.haptic ? window.Proto.haptic((Array.isArray(p) ? 'success' : (p >= 20 ? 'rigid' : p >= 12 ? 'medium' : 'light'))) : 0); } catch (_) { /* no haptics on web */ } };
   const OP = (P.opPlay = P.opPlay || {});
 
   const css = `
@@ -22,7 +22,7 @@
 .op-target b{font:600 12px var(--sys);background:rgba(0,0,0,.6);padding:2px 8px;border-radius:9px}
 .op-me{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#0A84FF;box-shadow:0 0 0 3px #fff;z-index:2;transition:left 1s var(--ease),top 1s var(--ease)}
 .op-me::before{content:"";position:absolute;left:50%;top:50%;width:var(--acc,40px);height:var(--acc,40px);margin:calc(var(--acc,40px)/-2) 0 0 calc(var(--acc,40px)/-2);border-radius:50%;background:rgba(10,132,255,.18);border:1px solid rgba(10,132,255,.45)}
-.op-pill{display:inline-flex;align-items:center;gap:8px;align-self:center;margin-top:-34px;position:relative;z-index:3;height:36px;padding:0 14px;border-radius:18px;background:rgba(28,28,32,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:.5px solid rgba(255,255,255,.14);font:600 13.5px var(--sys);font-variant-numeric:tabular-nums}
+.op-pill{display:inline-flex;align-items:center;gap:8px;align-self:center;margin-top:-34px;position:relative;z-index:3;height:36px;padding:0 14px;border-radius:18px;background:rgba(28,28,32,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:.5px solid rgba(255,255,255,.14);font:600 13.5px var(--sys);font-variant-numeric:tabular-nums}
 .op-pill .d{width:8px;height:8px;border-radius:50%}
 .op-h{font:700 22px var(--sysd);margin:4px 0 0}
 .op-p{margin:0;color:var(--ink2);line-height:1.55;font-size:15px}
@@ -47,7 +47,7 @@
 @keyframes opScan{to{top:80%}}
 .op-frame.ok{box-shadow:0 0 0 2000px rgba(0,0,0,.55),inset 0 0 0 3px #30D158}
 .op-cam-btns{display:flex;gap:28px;margin-top:auto}
-.op-cam-btns button{width:62px;height:62px;border-radius:31px;border:0;background:rgba(255,255,255,.18);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;display:grid;place-items:center;cursor:pointer}
+.op-cam-btns button{width:62px;height:62px;border-radius:31px;border:0;background:rgba(255,255,255,.18);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#fff;display:grid;place-items:center;cursor:pointer}
 .op-cam-btns button.on{background:#FFD60A;color:#000}
 .op-shutter{width:76px!important;height:76px!important;border-radius:38px!important;background:#fff!important;box-shadow:0 0 0 5px rgba(255,255,255,.35)}
 .op-score{display:flex;align-items:center;gap:16px}

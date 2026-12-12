@@ -244,7 +244,7 @@
     document.querySelectorAll('.msgx-item.open > .msgx-row').forEach((r) => { if (r !== row && !e.target.closest('.msgx-acts')) settle(r, 0); });
     if (!row || e.target.closest('.msgx-acts')) return;
     g = { row, x: e.clientX, y: e.clientY, base: row._off || 0, dx: 0, moved: false, W: +row.parentNode.dataset.w || 144 };
-    g.lp = setTimeout(() => { if (!g || g.moved) return; const key = g.row.parentNode.dataset.msgx; g.row.classList.remove('press'); g = null; eat(700); if (navigator.vibrate) navigator.vibrate(8); CH.acts.msgxMore(key); }, 480); // haptic: medium impact
+    g.lp = setTimeout(() => { if (!g || g.moved) return; const key = g.row.parentNode.dataset.msgx; g.row.classList.remove('press'); g = null; eat(700); (window.Proto && window.Proto.haptic ? window.Proto.haptic('light') : 0); CH.acts.msgxMore(key); }, 480); // haptic: medium impact
     row.classList.add('press');
   });
   phone.addEventListener('pointermove', (e) => {

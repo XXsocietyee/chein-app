@@ -69,7 +69,7 @@
 .rpp-open .ic{position:absolute;left:0;right:0;top:0;bottom:30%;display:flex;align-items:center;justify-content:center;transform:scale(.7);transition:transform .46s cubic-bezier(.2,.9,.25,1)}
 .rpp-open .ic img{width:62%;max-height:80%;object-fit:contain}
 .rpp-open.on .ic{transform:scale(1)}
-.rpp-open .blur{position:absolute;left:0;right:0;bottom:0;height:48%;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.55));-webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%)}
+.rpp-open .blur{position:absolute;left:0;right:0;bottom:0;height:48%;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.55));-webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%)}
 .rpp-open .tx{position:absolute;left:20px;right:20px;bottom:22px;display:flex;flex-direction:column;gap:4px;opacity:0;transform:translateY(10px);transition:opacity .3s ease .18s,transform .4s cubic-bezier(.2,.9,.25,1) .18s}
 .rpp-open.on .tx{opacity:1;transform:none}
 .rpp-open .tx b{font:700 24px var(--sysd);color:#fff}

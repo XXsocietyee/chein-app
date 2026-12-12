@@ -269,7 +269,7 @@ textarea.gameplay-input{height:96px;padding:12px 14px;resize:none}
 .gameplay-xmcity b{position:absolute;left:14px;bottom:28px;z-index:1;font:700 19px var(--sysd)}
 .gameplay-xmcity span{position:absolute;left:14px;bottom:11px;z-index:1;font-size:12px;opacity:.82}
 .gameplay-xmcity .lit{position:absolute;right:10px;top:10px;z-index:1;background:var(--xm-cream);color:#1A2550;border-radius:10px;padding:2px 8px;font:700 12px var(--sys)}
-.gameplay-xmsheet{position:absolute;left:10px;right:10px;bottom:18px;z-index:10;border-radius:26px;background:rgba(18,26,58,.72);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);padding:16px 14px;max-height:62%;overflow:auto}
+.gameplay-xmsheet{position:absolute;left:10px;right:10px;bottom:18px;z-index:10;border-radius:26px;background:rgba(18,26,58,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:16px 14px;max-height:62%;overflow:auto}
 .gameplay-xmroute{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.07);margin-bottom:8px;border-left:4px solid var(--rc);cursor:pointer;transition:transform .18s var(--spring)}
 .gameplay-xmroute:active{transform:scale(.97)}
 .gameplay-xmroute .l{width:28px;height:28px;border-radius:50%;background:var(--rc);color:#101633;display:grid;place-items:center;font:800 14px var(--sys);flex:0 0 auto}

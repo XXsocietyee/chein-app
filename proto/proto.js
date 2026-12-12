@@ -379,51 +379,132 @@
   }
   P.nav = { push, pop, switchTab, setState };
 
-  /* Interactive edge swipe back (iOS): the page tracks the finger 1:1 from the left edge, the page underneath
-     parallaxes in, and on release the finger's velocity decides finish vs cancel and sets the spring's speed. */
+  /* ---- Physics (design standards P0 #1): one spring integrator for everything that settles.
+     response = seconds for one period, damping = 1 critically damped (<1 bounces), v0 in units/second.
+     Returns a handle; stop() freezes it where it is so a new gesture can grab it mid-flight. */
+  P.spring = function ({ from, to, v0 = 0, response = 0.34, damping = 0.86, onUpdate, onDone }) {
+    const k = Math.pow(2 * Math.PI / response, 2), c = 4 * Math.PI * damping / response;
+    let x = from, v = v0, last = performance.now(), raf = 0, live = true;
+    if (phone.classList.contains('reduce-motion')) { onUpdate && onUpdate(to, 0); onDone && onDone(); return { stop() {}, get value() { return to; } }; }
+    const step = (now) => {
+      if (!live) return; let dt = Math.min(0.032, (now - last) / 1000); last = now;
+      while (dt > 0) { const h = Math.min(dt, 1 / 240); const a = -k * (x - to) - c * v; v += a * h; x += v * h; dt -= h; }
+      onUpdate && onUpdate(x, v);
+      if (Math.abs(x - to) < 0.3 && Math.abs(v) < 4) { live = false; onUpdate && onUpdate(to, 0); onDone && onDone(); return; }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return { stop() { live = false; cancelAnimationFrame(raf); }, get value() { return x; }, get velocity() { return v; } };
+  };
+
+  /* Interactive edge swipe back (P0 #2, #3): tracks the finger 1:1, settles with a spring that starts at the
+     finger's release velocity, can be grabbed again mid-settle, and a page opened from a card shrinks back into it. */
   (function edgeSwipe() {
-    let g = null; let eatClick = 0;
-    const st = document.createElement('style'); st.textContent = '#stack>.screen{touch-action:pan-y}'; document.head.appendChild(st); // horizontal drags reach JS
+    let g = null; let eatClick = 0; let settling = null;
+    const st = document.createElement('style'); st.textContent = '#stack>.screen{touch-action:pan-y}'; document.head.appendChild(st);
     const W = () => phone.offsetWidth;
-    const ease = 'cubic-bezier(.2,.9,.3,1)';
+    const paint = (s, dx) => {
+      const p = Math.max(0, Math.min(1, dx / W()));
+      if (s.card) { // shrink toward the card it came from
+        const o = s.card; const t = o.t * p, r = o.r * p, b = o.b * p, l = o.l * p, rad = 20 * p;
+        s.top.el.style.clipPath = `inset(${t}px ${r}px ${b}px ${l}px round ${rad}px)`;
+        s.top.el.style.transform = `translateX(${dx * 0.12}px)`;
+        [...s.top.el.children].forEach((ch) => { if (!ch.classList.contains('amb')) ch.style.opacity = String(Math.max(0, 1 - p * 1.8)); });
+        s.prev.el.style.transform = `scale(${0.94 + 0.06 * p})`; s.prev.el.style.filter = `brightness(${0.55 + 0.45 * p})`;
+      } else {
+        s.top.el.style.transform = `translateX(${dx}px)`;
+        s.prev.el.style.transform = `translateX(${-30 * (1 - p)}%)`; s.prev.el.style.filter = `brightness(${0.8 + 0.2 * p})`;
+      }
+    };
+    const clear = (el) => { ['transition', 'transform', 'filter', 'boxShadow', 'clipPath'].forEach((k) => { el.style[k] = ''; }); [...el.children].forEach((ch) => { ch.style.opacity = ''; }); };
     phone.addEventListener('pointerdown', (e) => {
       if (stack.length < 2 || (e.button && e.button > 0)) return;
       const pr = phone.getBoundingClientRect(); const z = pr.width / phone.offsetWidth || 1;
+      if (settling && settling.s) { // grab it mid-flight
+        settling.h.stop(); const s = settling.s; settling = null; g = Object.assign(s, { id: e.pointerId, x0: e.clientX - s.dx * z, z, pts: [[e.timeStamp, s.dx]], on: true }); return;
+      }
       if ((e.clientX - pr.left) / z > 24) return;
-      if (document.querySelector('.sheet.on,.dialog.on,.asheet.on,#ctx.on,.ctx.on')) return;
+      if (document.querySelector('.sheet.on,.dialog.on,.asheet.on,#ctx.on,.ctx.on,.feh')) return;
       const top = stack[stack.length - 1]; const prev = stack[stack.length - 2];
       if (!top || !prev || (top.zoom && top.zoom.za.playState === 'running')) return;
-      g = { id: e.pointerId, x0: e.clientX, z, top, prev, dx: 0, pts: [[e.timeStamp, 0]], on: false };
+      const card = top.origin && top.origin.isConnected && !reduce() ? originRect(top.origin) : null;
+      g = { id: e.pointerId, x0: e.clientX, z, top, prev, card, dx: 0, pts: [[e.timeStamp, 0]], on: false };
     }, true);
     window.addEventListener('pointermove', (e) => {
       if (!g || e.pointerId !== g.id) return;
-      const dx = Math.max(0, (e.clientX - g.x0) / g.z);
-      if (!g.on) { if (dx < 8) return; g.on = true; [g.top.el, g.prev.el].forEach((el) => { el.style.transition = 'none'; }); g.prev.el.classList.remove('zoomed'); g.top.el.style.boxShadow = '-14px 0 34px rgba(0,0,0,.5)'; }
-      g.dx = dx; g.pts.push([e.timeStamp, dx]); if (g.pts.length > 6) g.pts.shift();
-      const p = Math.min(1, dx / W());
-      g.top.el.style.transform = `translateX(${dx}px)`;
-      g.prev.el.style.transform = `translateX(${-30 * (1 - p)}%)`; g.prev.el.style.filter = `brightness(${0.8 + 0.2 * p})`;
+      const raw = (e.clientX - g.x0) / g.z; const dx = raw < 0 ? raw / 3 : raw; // rubber-band past the start
+      if (!g.on) { if (dx < 8) return; g.on = true; }
+      if (!g.started) { g.started = true; [g.top.el, g.prev.el].forEach((el) => { el.style.transition = 'none'; }); g.prev.el.classList.remove('zoomed'); if (!g.card) g.top.el.style.boxShadow = '-14px 0 34px rgba(0,0,0,.5)'; g.top.el.style.overflow = 'hidden'; }
+      g.dx = Math.max(-40, dx); g.pts.push([e.timeStamp, g.dx]); if (g.pts.length > 6) g.pts.shift();
+      paint(g, g.dx);
     }, { passive: true });
     const end = (e) => {
       if (!g || e.pointerId !== g.id) return; const s = g; g = null; if (!s.on) return;
       eatClick = Date.now();
-      const a = s.pts[0]; const b = s.pts[s.pts.length - 1]; const v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]); // px per ms
-      const go = (s.dx > W() * 0.4 && v > -0.2) || v > 0.45;
-      const rest = go ? W() - s.dx : s.dx; const dur = Math.round(Math.max(170, Math.min(400, rest / Math.max(0.7, Math.abs(v)))));
-      s.top.el.style.transition = `transform ${dur}ms ${ease}`; s.prev.el.style.transition = `transform ${dur}ms ${ease},filter ${dur}ms`;
-      requestAnimationFrame(() => {
-        const clear = (el) => { el.style.transition = ''; el.style.transform = ''; el.style.filter = ''; el.style.boxShadow = ''; };
-        if (go) {
-          s.top.el.style.transform = `translateX(${W()}px)`; s.prev.el.style.transform = 'translateX(0)'; s.prev.el.style.filter = 'brightness(1)';
-          setTimeout(() => { const i = stack.indexOf(s.top); if (i >= 0) stack.splice(i, 1); s.top.el.remove(); s.prev.el.classList.remove('under', 'zoomed'); clear(s.prev.el); updateTabbar(); syncHash(); }, dur);
-        } else {
-          s.top.el.style.transform = 'translateX(0)'; s.prev.el.style.transform = 'translateX(-30%)'; s.prev.el.style.filter = 'brightness(.8)';
-          setTimeout(() => { clear(s.top.el); clear(s.prev.el); }, dur);
-        }
-      });
+      const a = s.pts[0]; const b = s.pts[s.pts.length - 1]; const v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]) * 1000; // px/s
+      const projected = s.dx + v * 0.2; // where the finger was heading
+      const go = projected > W() * 0.5;
+      if (P.haptic) P.haptic(go ? 'light' : 'selection');
+      const h = P.spring({ from: s.dx, to: go ? W() : 0, v0: v, response: go ? 0.32 : 0.36, damping: go ? 1 : 0.84,
+        onUpdate: (x) => { s.dx = x; paint(s, x); },
+        onDone: () => { settling = null;
+          if (go) { const i = stack.indexOf(s.top); if (i >= 0) stack.splice(i, 1); s.top.el.remove(); s.prev.el.classList.remove('under', 'zoomed'); clear(s.prev.el); if (s.card && s.top.origin) s.top.origin.animate([{ transform: 'scale(.96)' }, { transform: 'scale(1.03)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,1.4,.5,1)' }); updateTabbar(); syncHash(); }
+          else { clear(s.top.el); clear(s.prev.el); s.top.el.style.overflow = ''; }
+        } });
+      settling = { h, s };
     };
     window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
     phone.addEventListener('click', (e) => { if (Date.now() - eatClick < 250) { e.stopPropagation(); e.preventDefault(); } }, true);
+  })();
+
+  /* Sheet drag (P0 #4): grab the grabber or the header and the sheet follows 1:1; release snaps by projected position
+     to large / medium / dismissed; above large it rubber-bands; the scrim fades with it. */
+  (function sheetDrag() {
+    let d = null;
+    sheetEl.addEventListener('pointerdown', (e) => {
+      if (!sheetEl.classList.contains('on') || sheetEl.classList.contains('pop')) return;
+      const handle = e.target.closest('.grab, h4, .topic-template-pt-eh, .topic-template-fabu-sheethd, .tt-eh');
+      const atTop = sheetEl.scrollTop <= 0 && !e.target.closest('input,textarea,button,a,[data-dnd-grab]');
+      if (!handle && !atTop) return;
+      d = { y0: e.clientY, z: phone.getBoundingClientRect().height / phone.offsetHeight || 1, dy: 0, pts: [[e.timeStamp, 0]], on: false, h: sheetEl.offsetHeight };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!d) return; const raw = (e.clientY - d.y0) / d.z;
+      if (!d.on) { if (Math.abs(raw) < 6) return; d.on = true; sheetEl.style.transition = 'none'; }
+      d.dy = raw < 0 ? -Math.pow(-raw, 0.7) : raw; // resist upward
+      d.pts.push([e.timeStamp, d.dy]); if (d.pts.length > 6) d.pts.shift();
+      sheetEl.style.transform = `translateY(${d.dy}px)`; scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, d.dy) / d.h));
+    }, { passive: true });
+    const up = () => {
+      if (!d) return; const s = d; d = null; if (!s.on) return;
+      const a = s.pts[0], b = s.pts[s.pts.length - 1]; const v = (b[1] - a[1]) / Math.max(1, b[0] - a[0]) * 1000;
+      const proj = s.dy + v * 0.2;
+      const finish = () => { sheetEl.style.transition = ''; sheetEl.style.transform = ''; scrim.style.opacity = ''; };
+      if (proj > s.h * 0.45) { if (P.haptic) P.haptic('light'); P.spring({ from: s.dy, to: s.h + 40, v0: v, response: 0.3, damping: 1, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; scrim.style.opacity = String(Math.max(0, 1 - y / s.h)); }, onDone: () => { closeTop(); setTimeout(finish, 60); } }); return; }
+      if (proj < -40 && !sheetEl.classList.contains('full') && !sheetEl.classList.contains('large')) { sheetEl.classList.add('large'); if (P.haptic) P.haptic('selection'); }
+      P.spring({ from: s.dy, to: 0, v0: v, response: 0.34, damping: 0.82, onUpdate: (y) => { sheetEl.style.transform = `translateY(${y}px)`; scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, y) / s.h)); }, onDone: finish });
+    };
+    window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  })();
+
+  /* Haptics (P0 #6): one vocabulary, mapped 1:1 to UIKit generators in the native build. The browser can't vibrate on
+     iOS, so the prototype shows each haptic as a small cue under the phone for review. */
+  (function haptics() {
+    const MAP = { selection: 'UISelectionFeedbackGenerator', light: 'UIImpactFeedbackGenerator(.light)', medium: 'UIImpactFeedbackGenerator(.medium)', rigid: 'UIImpactFeedbackGenerator(.rigid)', success: 'UINotificationFeedbackGenerator(.success)', warning: 'UINotificationFeedbackGenerator(.warning)', error: 'UINotificationFeedbackGenerator(.error)' };
+    const PAT = { selection: 6, light: 10, medium: 16, rigid: 22, success: [10, 40, 14], warning: [18, 50, 18], error: [24, 40, 24, 40, 24] };
+    const cue = document.createElement('div'); cue.className = 'hap-cue'; cue.setAttribute('aria-hidden', 'true'); phone.appendChild(cue);
+    let t;
+    P.haptic = (name) => {
+      const n = MAP[name] ? name : 'light';
+      try { if (navigator.vibrate) navigator.vibrate(PAT[n]); } catch (e) { /* not supported on iOS Safari */ }
+      cue.textContent = '◉ ' + n; cue.classList.remove('on'); void cue.offsetWidth; cue.classList.add('on'); clearTimeout(t); t = setTimeout(() => cue.classList.remove('on'), 900);
+    };
+    P.haptic.map = MAP;
+    // the shared controls speak the vocabulary
+    phone.addEventListener('click', (e) => {
+      if (e.target.closest('.ti, [data-seg] button, .tgtabs button')) P.haptic('selection');
+      else if (e.target.closest('.rv-btn.danger, .btn.danger')) P.haptic('warning');
+    }, true);
   })();
 
   /* ---------------- overlays ---------------- */

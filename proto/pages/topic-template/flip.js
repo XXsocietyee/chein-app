@@ -21,7 +21,7 @@ body .tt5f .fr b{position:relative;z-index:1;font:600 15px var(--sysd)}
 body .tt5f .bk{transform:rotateY(180deg);background:rgba(24,24,28,.9);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%);border:.5px solid rgba(255,255,255,.14);display:flex;flex-direction:column}
 body .tt5f .bk .cv{height:200px;flex:0 0 auto;background:center/cover;position:relative}
 body .tt5f .bk .cv::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.1),rgba(24,24,28,.95))}
-body .tt5f .bk .x{position:absolute;right:12px;top:12px;z-index:2;width:36px;height:36px;border-radius:50%;border:.5px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;display:grid;place-items:center;cursor:pointer}
+body .tt5f .bk .x{position:absolute;right:12px;top:12px;z-index:2;width:36px;height:36px;border-radius:50%;border:.5px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#fff;display:grid;place-items:center;cursor:pointer}
 body .tt5f .bk .hd{position:absolute;left:18px;right:18px;bottom:14px;z-index:1}
 body .tt5f .bk .hd small{display:block;font:600 12px var(--sys);letter-spacing:1px;color:#FFB340}
 body .tt5f .bk .hd b{display:block;font:700 24px/1.25 var(--sysd);margin-top:4px}

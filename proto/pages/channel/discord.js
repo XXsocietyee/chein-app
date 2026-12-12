@@ -38,7 +38,7 @@
 .dc-sv.sel .pill{height:40px;margin-top:-20px}
 .dc .mb,.dc-chat .mb{min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font:700 12px/18px var(--sys);text-align:center;padding:0 5px;font-style:normal;display:inline-block}
 .dc-sv .mb{position:absolute;right:8px;bottom:-3px;box-shadow:0 0 0 3px #000}
-.dc-panel{flex:1;min-width:0;overflow-y:auto;scrollbar-width:none;background:rgba(24,24,27,.86);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);border-radius:22px 0 0 0;border:.5px solid var(--line);border-right:0;border-bottom:0;padding-bottom:124px}
+.dc-panel{flex:1;min-width:0;overflow-y:auto;scrollbar-width:none;background:rgba(24,24,27,.86);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);border-radius:22px 0 0 0;border:.5px solid var(--line);border-right:0;border-bottom:0;padding-bottom:124px}
 .dc-panel::-webkit-scrollbar{display:none}
 .dc-panel.in{animation:dc-in .38s var(--spring)}
 @keyframes dc-in{from{opacity:.2;transform:translateX(14px)}to{opacity:1;transform:none}}

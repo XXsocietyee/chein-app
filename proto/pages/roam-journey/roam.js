@@ -135,7 +135,7 @@
           L.done.add(id); L.wait = null; slot.innerHTML = '';
           fx.innerHTML = X(`<div class="§stamp">${esc(p.name)}<small>CHEIN · 12.11</small></div>`);
           requestAnimationFrame(() => fx.classList.add('on'));
-          if (navigator.vibrate) try { navigator.vibrate(30); } catch (_) { /* no haptics */ }
+          try { (window.Proto && window.Proto.haptic ? window.Proto.haptic('rigid') : 0); } catch (_) { /* no haptics */ }
           const pin = root.querySelector(`[data-pin="${id}"]`);
           if (pin) { const c = pin.querySelectorAll('circle')[1]; if (c) c.setAttribute('fill', '#FFD60A'); const inner = pin.querySelectorAll('circle')[2]; if (inner) inner.remove(); pin.insertAdjacentHTML('beforeend', '<path d="M-4.5 0.5 l3 3 l6-6.5" stroke="#000" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'); }
           setTimeout(() => { fx.classList.remove('on'); P.toast('盖章成功 · ' + p.name + ' 已收进护照'); setTimeout(() => { fx.innerHTML = ''; }, 300); }, 1500);

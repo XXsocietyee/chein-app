@@ -8,7 +8,7 @@
   const st = document.createElement('style');
   st.textContent = `
 .gp-mist{position:absolute;inset:0;z-index:2;pointer-events:none}
-.gp-mist-ring{position:absolute;z-index:24;right:14px;width:64px;height:64px;border-radius:32px;background:rgba(16,16,20,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:grid;place-items:center;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.gp-mist-ring{position:absolute;z-index:24;right:14px;width:64px;height:64px;border-radius:32px;background:rgba(16,16,20,.62);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);display:grid;place-items:center;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .gp-mist-ring svg{position:absolute;inset:4px;transform:rotate(-90deg)}
 .gp-mist-ring b{font:800 14px/1 var(--cond,var(--sysd));font-variant-numeric:tabular-nums}
 .gp-mist-ring{width:76px!important;height:76px!important;border-radius:38px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px}

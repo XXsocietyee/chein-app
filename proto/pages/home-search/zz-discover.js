@@ -107,7 +107,7 @@
 .se-card img{width:64px;height:64px;border-radius:12px;object-fit:cover}
 .se-card small{display:block;font-size:12px;color:var(--ink3)}.se-card b{display:block;font:700 16px var(--sysd)}.se-card span{display:block;font-size:13px;color:var(--ink2)}
 .sm-area{position:absolute;left:50%;top:118px;transform:translateX(-50%);z-index:5;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 16px;border-radius:18px;border:0;background:#F8F8F8;color:#0A0A0A;font:600 14px var(--sys);box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer;animation:ctxIn .3s cubic-bezier(.3,1.25,.5,1)}
-.sm-layers{position:absolute;right:12px;top:164px;z-index:5;display:flex;flex-direction:column;gap:2px;padding:3px;border-radius:14px;background:rgba(30,30,34,.7);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.sm-layers{position:absolute;right:12px;top:164px;z-index:5;display:flex;flex-direction:column;gap:2px;padding:3px;border-radius:14px;background:rgba(30,30,34,.7);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 .sm-layers button{height:30px;padding:0 10px;border:0;border-radius:11px;background:none;color:var(--ink2);font:600 12.5px var(--sys);cursor:pointer}
 .sm-layers button.sel{background:rgba(255,255,255,.16);color:#fff}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);

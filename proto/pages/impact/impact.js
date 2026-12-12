@@ -146,7 +146,7 @@
 .imp-dot.me.p i{background:#0d1320;border:2px solid var(--imp-mine)}
 .imp-dot.off{opacity:.08;transform:scale(.6);pointer-events:none}
 .imp-dot.sel i{transform:scale(1.5)}
-.imp-pop{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;padding:12px 14px;border-radius:18px;background:rgba(28,28,30,.72);backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);border:.5px solid rgba(255,255,255,.14);display:flex;gap:12px;align-items:center;transform:translateY(8px);opacity:0;transition:transform .35s var(--spring),opacity .2s;pointer-events:none}
+.imp-pop{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;padding:12px 14px;border-radius:18px;background:rgba(28,28,30,.72);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border:.5px solid rgba(255,255,255,.14);display:flex;gap:12px;align-items:center;transform:translateY(8px);opacity:0;transition:transform .35s var(--spring),opacity .2s;pointer-events:none}
 .imp-pop.on{transform:none;opacity:1;pointer-events:auto}
 .imp-pop .yr{font:800 30px var(--sysd);letter-spacing:-1px;font-variant-numeric:tabular-nums;color:var(--imp-mine)}
 .imp-pop .yr.c{color:var(--imp-warm)}
@@ -316,7 +316,7 @@
         const sub = isMe ? (en() ? `You found it on ${md(o.d)} · ${o.ok ? 'confirmed' : 'waiting for a second player'}` : `你在 ${md(o.d)} 发现 · ${o.ok ? '已确认' : '等待第 2 位玩家确认'}`) : (en() ? `Confirmed by ${o.c} players` : `${o.c} 位玩家确认`);
         pop.innerHTML = `<span class="yr${isMe ? '' : ' c'}">${o.y}</span><div class="tx"><b>${title}</b><span>${sub}</span></div>`;
         pop.classList.add('on');
-        if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) { /* haptic: selection tick (native: UISelectionFeedbackGenerator) */ }
+        try { (window.Proto && window.Proto.haptic ? window.Proto.haptic('light') : 0); } catch (_) { /* haptic: selection tick (native: UISelectionFeedbackGenerator) */ }
       };
       map.addEventListener('click', (e) => { const b = e.target.closest('.imp-dot'); show(b && !b.classList.contains('sel') ? b : null); });
       // first open: point at the player's newest find

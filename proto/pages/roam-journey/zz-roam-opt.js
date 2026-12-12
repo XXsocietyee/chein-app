@@ -23,11 +23,11 @@
 .ro-run.team{box-shadow:0 0 0 4px rgba(48,209,88,.35),0 4px 10px rgba(0,0,0,.35)}
 @keyframes roPulse{50%{transform:translate(-50%,-50%) scale(1.08)}}
 .ro-chips{position:absolute;left:16px;right:16px;top:176px;z-index:22;display:flex;gap:8px;flex-wrap:wrap}
-.ro-chip{height:32px;padding:0 12px;border-radius:16px;border:0;background:rgba(28,28,32,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;font:600 13px var(--sys);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.ro-chip{height:32px;padding:0 12px;border-radius:16px;border:0;background:rgba(28,28,32,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#fff;font:600 13px var(--sys);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .ro-chip .av{display:flex}.ro-chip .av img{width:18px;height:18px;border-radius:50%;margin-left:-5px;border:1.5px solid #222}
 .ro-chip.warn{background:rgba(255,159,10,.9);color:#1C1C1E}
 .ro-chip.gold{background:linear-gradient(#FFE08A,#F2B705);color:#5A3B00}
-.ro-card{position:absolute;left:12px;right:12px;z-index:24;border-radius:24px;background:rgba(28,28,32,.86);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border:.5px solid rgba(255,255,255,.14);padding:16px;color:#fff;animation:roUp .4s cubic-bezier(.2,.9,.25,1.05)}
+.ro-card{position:absolute;left:12px;right:12px;z-index:24;border-radius:24px;background:rgba(28,28,32,.86);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border:.5px solid rgba(255,255,255,.14);padding:16px;color:#fff;animation:roUp .4s cubic-bezier(.2,.9,.25,1.05)}
 @keyframes roUp{from{transform:translateY(20px);opacity:0}}
 .ro-card h4{margin:0 0 4px;font:700 18px var(--sysd);text-align:left}
 .ro-card p{margin:0 0 12px;color:rgba(255,255,255,.7);font-size:14px}

@@ -29,7 +29,7 @@
   /* ---------------- CSS ---------------- */
   const css = `
 /* pop-ups as transparent glass for this lane's sheets; resizable medium ↔ large via the grabber button */
-.sheet:has(.dcx-gs),.sheet:has(.dcx-sh),.sheet:has([data-dcx-inviteSheet]){background:rgba(36,36,40,.42);backdrop-filter:blur(34px) saturate(180%);-webkit-backdrop-filter:blur(34px) saturate(180%);transition:transform .5s var(--spring),top .45s var(--spring),left .45s var(--spring),right .45s var(--spring),bottom .45s var(--spring),border-radius .45s}
+.sheet:has(.dcx-gs),.sheet:has(.dcx-sh),.sheet:has([data-dcx-inviteSheet]){background:rgba(36,36,40,.42);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);transition:transform .5s var(--spring),top .45s var(--spring),left .45s var(--spring),right .45s var(--spring),bottom .45s var(--spring),border-radius .45s}
 .dcx-size{display:block;width:60px;height:18px;margin:-12px auto 2px;border:0;background:none;cursor:ns-resize;position:relative}
 .dcx-size::before{content:"";position:absolute;left:50%;top:6px;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:rgba(255,255,255,.45)}
 .sheet:has(.dcx-size)>.grab{display:none}
@@ -58,7 +58,7 @@
 .dcx-gs .cl.shut{max-height:0;opacity:0}
 .dcx-ring.ok{animation:pop .5s var(--spring)}
 .dcx-go{height:52px;margin-top:4px}
-.dcx-inv{border-radius:20px;background:rgba(36,36,40,.5);backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);border:.5px solid rgba(255,255,255,.12);overflow:hidden;transition:border-radius .4s var(--spring)}
+.dcx-inv{border-radius:20px;background:rgba(36,36,40,.5);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border:.5px solid rgba(255,255,255,.12);overflow:hidden;transition:border-radius .4s var(--spring)}
 .dcx-inv .pill{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer}
 .dcx-inv .pill .lg{width:30px;height:30px;border-radius:50%;background:#F8F8F8;color:#000;display:grid;place-items:center;flex:0 0 auto}
 .dcx-inv .pill div{flex:1;min-width:0}
@@ -128,7 +128,7 @@
 .dce{margin:0 16px 12px;border-radius:18px;background:rgba(28,28,31,.78);border:.5px solid rgba(255,255,255,.08);overflow:hidden;cursor:pointer;transition:transform .2s var(--spring)}
 .dce:active{transform:scale(.985)}
 .dce .cov{height:118px;background:center/cover var(--raised);position:relative}
-.dce .cov .when{position:absolute;left:12px;top:12px;padding:4px 9px;border-radius:9px;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:600 12px var(--sys);display:flex;gap:5px;align-items:center}
+.dce .cov .when{position:absolute;left:12px;top:12px;padding:4px 9px;border-radius:9px;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font:600 12px var(--sys);display:flex;gap:5px;align-items:center}
 .dce .cov .live{position:absolute;right:12px;top:12px;padding:4px 9px;border-radius:9px;background:var(--green);color:#000;font:700 12px var(--sys)}
 .dce .bd{padding:12px 14px 14px}
 .dce .bd .t{font:700 17px var(--sysd);margin-bottom:3px}

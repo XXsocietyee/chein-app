@@ -217,7 +217,7 @@
 .ticketing-a-wl p{margin:0;color:var(--ink2);font-size:13.5px;line-height:1.5}
 .ticketing-a-wl .links{display:flex;gap:18px}
 .ticketing-a-link{background:none;border:0;color:#64A8FF;font:500 14px var(--sys);padding:4px 0;cursor:pointer;text-align:left}
-.ticketing-a-pay{position:sticky;bottom:0;z-index:15;padding:12px 16px 28px;background:rgba(0,0,0,.86);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border-top:.5px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.ticketing-a-pay{position:sticky;bottom:0;z-index:15;padding:12px 16px 28px;background:rgba(0,0,0,.86);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border-top:.5px solid var(--line);display:flex;flex-direction:column;gap:10px}
 .ticketing-a-pay .btn:not(.small):not(.link),.ticketing-a-bar .btn:not(.small):not(.link){height:52px!important;min-height:52px;border-radius:100px!important;font:600 16px var(--sys)!important;padding-top:0;padding-bottom:0}
 .ticketing-a-consent{display:flex;gap:10px;align-items:center;font-size:12.5px;color:var(--ink2);cursor:pointer;background:none;border:0;padding:0;text-align:left}
 .ticketing-a-consent.alert{animation:taShake .4s}.ticketing-a-consent.alert .ticketing-a-radio{border-color:var(--red)}

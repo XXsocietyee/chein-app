@@ -17,7 +17,7 @@
 .feh.collapsed .feh-hdr{opacity:1;transform:none}
 .feh-hdr img{width:30px;height:30px;border-radius:9px;object-fit:cover}
 .feh-hdr b{font:600 16px var(--sys);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.feh-top{position:absolute;left:0;right:0;top:0;height:118px;z-index:3;pointer-events:none;opacity:0;transition:opacity .25s;background:linear-gradient(rgba(10,10,12,.7),rgba(10,10,12,.4) 60%,rgba(10,10,12,0));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
+.feh-top{position:absolute;left:0;right:0;top:0;height:118px;z-index:3;pointer-events:none;opacity:0;transition:opacity .25s;background:linear-gradient(rgba(10,10,12,.7),rgba(10,10,12,.4) 60%,rgba(10,10,12,0));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
 .feh.collapsed .feh-top{opacity:1}
 .feh-card{position:absolute;z-index:2;perspective:900px;transform-origin:50% 0;transition:opacity .25s}
 .feh-float{width:100%;height:100%}
@@ -107,7 +107,7 @@
     if (!reduce) c3.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(360deg)' }], { duration: 900, delay: 120, easing: 'cubic-bezier(.25,.8,.3,1)' });
     requestAnimationFrame(() => el.classList.add('on'));
     setTimeout(() => flo.classList.add('settled'), reduce ? 0 : 1050);
-    if (navigator.vibrate) navigator.vibrate(8); // haptic: .impact(light)
+    (window.Proto && window.Proto.haptic ? window.Proto.haptic('light') : 0); // haptic: .impact(light)
     // drag to turn
     let ry = 0, d = null;
     c3.addEventListener('pointerdown', (e) => { d = { x: e.clientX, ry }; c3.classList.add('drag'); c3.setPointerCapture(e.pointerId); });

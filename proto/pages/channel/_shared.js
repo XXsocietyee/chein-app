@@ -43,7 +43,7 @@
   /* ---------------- lane CSS ---------------- */
   const css = `
 .channel-hero{position:sticky;top:106px;z-index:19;text-align:center;font:700 17px var(--sysd);padding:0 0 18px;margin-top:-8px;background:linear-gradient(rgba(10,10,11,.0),rgba(10,10,11,0));transition:background .25s}
-.screen.scrolled .channel-hero{background:linear-gradient(rgba(14,14,16,.78) 40%,rgba(14,14,16,0));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.screen.scrolled .channel-hero{background:linear-gradient(rgba(14,14,16,.78) 40%,rgba(14,14,16,0));-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
 .channel-hero small{display:block;font:500 12px var(--sys);color:var(--ink3);margin-top:2px}
 .channel-wrap{min-height:calc(100% - 106px);display:flex;flex-direction:column}
 .channel-msgs{flex:1;padding:4px 14px 14px}
@@ -137,7 +137,7 @@
 .channel-pinned{position:sticky;top:106px;z-index:19;display:flex;gap:10px;align-items:center;margin:0 12px 6px;padding:10px 12px;border-radius:14px;background:var(--glass-strong);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:.5px solid var(--glass-edge);cursor:pointer;font-size:13.5px}
 .channel-pinned .tx{flex:1;min-width:0}.channel-pinned .tx b{display:block;font-size:12px;color:var(--orange)}
 .channel-pinned .tx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2)}
-.channel-ctx{position:absolute;inset:0;z-index:72;background:rgba(0,0,0,.35);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);opacity:0;transition:opacity .22s}
+.channel-ctx{position:absolute;inset:0;z-index:72;background:rgba(0,0,0,.35);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);opacity:0;transition:opacity .22s}
 .channel-ctx.on{opacity:1}
 .channel-ctx .clone{position:absolute;transition:transform .35s var(--spring);pointer-events:none}
 .channel-ctx.on .clone{transform:scale(1.04)}

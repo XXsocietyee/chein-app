@@ -18,7 +18,7 @@
   const reduce = () => (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !!(phone() && phone().classList.contains('reduce-motion'));
   const en = () => P.lang && P.lang() === 'en';
   // Haptics (no UI sound, owner rule). Native: UIImpactFeedbackGenerator / .sensoryFeedback; web: vibrate where available.
-  const buzz = (p) => { if (navigator.vibrate) { try { navigator.vibrate(p); } catch (_) { /* no haptics on web */ } } };
+  const buzz = (p) => { { try { (window.Proto && window.Proto.haptic ? window.Proto.haptic((Array.isArray(p) ? 'success' : (p >= 20 ? 'rigid' : p >= 12 ? 'medium' : 'light'))) : 0); } catch (_) { /* no haptics on web */ } } };
 
   /* first-run session state (prototype only) */
   const FR = P.data.firstRun = P.data.firstRun || { precise: true, grant: null, autoNext: false, district: null };
@@ -57,7 +57,7 @@
 .onb-brand{display:flex;align-items:center;gap:10px;margin-bottom:22px}
 .onb-brand b{font:800 26px/1 var(--sysd);letter-spacing:2px}
 .onb-brand span{font:700 13px/1 var(--cond,var(--sysd));letter-spacing:3px;color:rgba(255,255,255,.7);padding-top:6px}
-.onb-city{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:rgba(255,255,255,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font:600 13px var(--sys);margin-bottom:14px}
+.onb-city{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:rgba(255,255,255,.12);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);font:600 13px var(--sys);margin-bottom:14px}
 .onb-h1{font:800 40px/1.12 var(--sysd);letter-spacing:.5px;margin:0 0 12px}
 .onb-sub{font:400 16px/1.5 var(--sys);color:rgba(255,255,255,.8);margin:0 0 28px}
 /* location */
@@ -68,7 +68,7 @@
 .onb-prev .onb-me{width:12px;height:12px;margin:-6px 0 0 -6px;box-shadow:0 0 0 3px #0A84FF,0 2px 8px rgba(0,0,0,.5)}
 .onb-prev .onb-me.walk{transition:left .08s linear,top .08s linear}
 .onb-prev .onb-me::after{inset:-10px}
-.onb-tag{position:absolute;z-index:4;left:12px;top:12px;height:28px;padding:0 11px;border-radius:14px;background:rgba(16,16,20,.66);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:inline-flex;align-items:center;gap:6px;font:600 12px var(--sys)}
+.onb-tag{position:absolute;z-index:4;left:12px;top:12px;height:28px;padding:0 11px;border-radius:14px;background:rgba(16,16,20,.66);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);display:inline-flex;align-items:center;gap:6px;font:600 12px var(--sys)}
 .onb-tag.ok{color:#7FE0A0}
 .onb-acc{position:absolute;z-index:3;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;background:rgba(10,132,255,.16);box-shadow:inset 0 0 0 1.5px rgba(10,132,255,.55)}
 .onb-why{margin:18px 0 22px;display:flex;flex-direction:column;gap:14px}
@@ -92,7 +92,7 @@
 /* mock iOS system alert (native look on purpose) */
 .onb-sys{position:absolute;inset:0;z-index:40;display:grid;place-items:center}
 .onb-sys-dim{position:absolute;inset:0;background:rgba(0,0,0,.42);animation:onbFade .25s ease both}
-.onb-sys-card{position:relative;width:300px;border-radius:34px;padding:22px 16px 16px;text-align:center;background:rgba(44,44,48,.82);backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%);box-shadow:inset 0 .5px 0 rgba(255,255,255,.18),0 20px 60px rgba(0,0,0,.5);animation:onbAlert .42s cubic-bezier(.3,1.3,.5,1) both}
+.onb-sys-card{position:relative;width:300px;border-radius:34px;padding:22px 16px 16px;text-align:center;background:rgba(44,44,48,.82);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);box-shadow:inset 0 .5px 0 rgba(255,255,255,.18),0 20px 60px rgba(0,0,0,.5);animation:onbAlert .42s cubic-bezier(.3,1.3,.5,1) both}
 @keyframes onbAlert{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:none}}
 @keyframes onbFade{from{opacity:0}}
 .onb-sys-card>b{display:block;font:600 17px/1.3 var(--sysd);margin:0 6px 6px}
@@ -102,7 +102,7 @@
 .onb-sys-map .pin{position:absolute;left:50%;top:54%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#0A84FF;box-shadow:0 0 0 3px #fff}
 .onb-sys-map .area{position:absolute;left:50%;top:54%;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;background:rgba(10,132,255,.22);box-shadow:inset 0 0 0 1.5px rgba(10,132,255,.7);opacity:0;transform:scale(.4);transition:opacity .25s,transform .45s var(--spring)}
 .onb-sys-map.approx .area{opacity:1;transform:none}.onb-sys-map.approx .pin{opacity:0}
-.onb-sys-precise{position:absolute;left:8px;top:8px;height:30px;padding:0 10px 0 8px;border:0;border-radius:15px;background:rgba(30,30,34,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font:600 13px var(--sys);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.onb-sys-precise{position:absolute;left:8px;top:8px;height:30px;padding:0 10px 0 8px;border:0;border-radius:15px;background:rgba(30,30,34,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;font:600 13px var(--sys);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 .onb-sys-precise::before{content:"";width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:10px solid #4DA3FF;transform:rotate(35deg)}
 .onb-sys-precise[aria-pressed="false"]::before{border-bottom-color:rgba(255,255,255,.55)}
 .onb-sys-precise::after{content:"";position:absolute;inset:-7px 0}
@@ -113,7 +113,7 @@
 /* stamp */
 .onb-stamp{height:100%}
 .onb-stamp-c{position:absolute;z-index:5;left:24px;right:24px;top:118px}
-.onb-loc{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:4px 14px 4px 10px;border-radius:18px;background:rgba(16,16,20,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);margin-bottom:16px}
+.onb-loc{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:4px 14px 4px 10px;border-radius:18px;background:rgba(16,16,20,.62);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);margin-bottom:16px}
 .onb-loc b{font:600 15px var(--sys)}.onb-loc small{font-size:12px;color:rgba(255,255,255,.7)}
 .onb-loc .dot{width:8px;height:8px;border-radius:4px;background:#30D158;box-shadow:0 0 0 3px rgba(48,209,88,.25)}
 .onb-loc.approx .dot{background:#FFD60A;box-shadow:0 0 0 3px rgba(255,214,10,.25)}
@@ -129,7 +129,7 @@
 .onb-hold svg.ring{position:absolute;inset:0;transform:rotate(-90deg)}
 .onb-hold .arc{transition:stroke-dashoffset .45s var(--spring)}
 .onb-hold.holding .arc{transition:none}
-.onb-hold .face{position:absolute;inset:16px;border-radius:50%;background:rgba(239,230,210,.1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1.5px rgba(239,230,210,.35);display:grid;place-items:center}
+.onb-hold .face{position:absolute;inset:16px;border-radius:50%;background:rgba(239,230,210,.1);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 0 0 0 1.5px rgba(239,230,210,.35);display:grid;place-items:center}
 .onb-hold .ghost{width:84px;height:84px;border-radius:18px 21px 16px 22px / 21px 16px 22px 18px;border:2.5px dashed rgba(200,16,46,.75);display:grid;place-items:center;color:rgba(239,230,210,.82);font:900 44px/1 "Songti SC","STSong","Noto Serif SC",serif;background:rgba(200,16,46,calc(var(--p,0) * .85));transition:background .1s}
 .onb-hold-hint{font:600 15px var(--sys);color:rgba(255,255,255,.86);min-height:20px;display:flex;align-items:center;gap:8px}
 .onb-hold-hint.nudge{animation:onbNudge .4s cubic-bezier(.3,1.4,.5,1)}
