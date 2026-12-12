@@ -10,7 +10,7 @@ public enum L01Frame {
         CheinPageSpec(id: "post-feed", title: "帖文", states: ["normal", "loading", "empty", "signed-out"]),
         CheinPageSpec(id: "template", title: "模板", states: ["normal", "loading", "empty"]),
         CheinPageSpec(id: "me", title: "主页", states: ["normal", "empty", "loading", "signed-out"]),
-        CheinPageSpec(id: "channel", title: "频道", states: ["normal", "empty", "signed-out"]),
+        CheinPageSpec(id: "channel", title: "频道", states: ["normal", "dm", "muted", "offline", "loading", "empty", "signed-out"]),
         CheinPageSpec(id: "login", title: "登录", states: ["normal", "submitting", "error"]),
         CheinPageSpec(id: "onb-hero", title: "欢迎", states: ["normal"]),
         CheinPageSpec(id: "onb-location", title: "开启定位", states: ["normal", "loc-alert", "loc-allowed", "loc-reduced", "loc-precise", "loc-denied"]),
@@ -53,10 +53,10 @@ struct L01Screen: View {
         case "roam": RoamPage(state: state)
         case "clubs": ClubsPage(state: state)
         case "post-feed": PostFeedPage(state: state)
-        case "template": TemplatePage(state: state)
-        case "me": MePage(state: state)
-        case "channel": ChannelPage(state: state)
-        case "login": LoginPage(state: state)
+        case "template": TemplateRoot(state: state)
+        case "me": MeRoot(state: state)
+        case "channel": ChannelRoot(state: state)
+        case "login": LoginRoot(state: state)
         case "onb-hero": OnbHeroPage()
         case "onb-location": OnbLocationPage(state: state)
         case "onb-stamp": OnbStampPage(state: state)
