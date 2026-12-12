@@ -58,6 +58,7 @@ struct CityCodePage: View {
             CheinColor.ground.ignoresSafeArea()
             content
         }
+        .l04SwipeBack { session.pop() }
         .task(id: cycle) {
             guard mode == "normal" else { return }
             while Task.isCancelled == false {

@@ -16,6 +16,7 @@ struct CityStampPage: View {
     @State private var paperOut = false
     @State private var scratchReady = false
     @State private var saving = false
+    @State private var draggingNote = false
 
     init(state: String) {
         self.state = state
@@ -30,8 +31,10 @@ struct CityStampPage: View {
     var body: some View {
         ZStack {
             scene
-            if askSettings { settingsDialog }
+            if askSettings { settingsLayer }
         }
+        .animation(CheinMotion.pop, value: askSettings)
+        .l04SwipeBack { session.pop() }
         .onAppear {
             guard seeded == false else { return }
             seeded = true
@@ -79,11 +82,14 @@ struct CityStampPage: View {
                 .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                 .padding(.top, CheinSpace.rowHeight + CheinSpace.cta)
                 .padding(.bottom, L04Metric.shutter)
-            if mode == "cam" { cameraControls }
+            if mode == "cam" {
+                cameraControls.transition(.opacity)
+            }
             glassClose
                 .padding(.leading, CheinSpace.sectionTop)
                 .padding(.top, CheinSpace.rowHeight + CheinSpace.side)
         }
+        .animation(CheinMotion.glass, value: mode)
     }
 
     private var finder: some View {
@@ -128,8 +134,10 @@ struct CityStampPage: View {
             if flash {
                 paper.opacity(0.95)
                     .allowsHitTesting(false)
+                    .transition(.opacity)
             }
         }
+        .animation(CheinMotion.glass, value: flash)
         .clipShape(CheinRadius.continuous(CheinRadius.l))
         .frame(maxWidth: .infinity)
         .frame(height: CheinSpace.rowHeight * 7 + CheinSpace.sectionTop)
@@ -201,7 +209,7 @@ struct CityStampPage: View {
                 .scaleEffect(mode == "sending" ? 0.3 : (drag == .zero ? 1 : 0.88))
                 .opacity(mode == "sending" ? 0 : 1)
                 .animation(CheinMotion.push, value: mode)
-                .animation(CheinMotion.press, value: drag)
+                .animation(draggingNote ? nil : CheinMotion.push, value: drag)
             Spacer(minLength: CheinSpace.side)
             mailbox
             Text(hint.text(lang))
@@ -327,11 +335,13 @@ struct CityStampPage: View {
         DragGesture()
             .onChanged { value in
                 guard mode == "normal" else { return }
+                draggingNote = true
                 drag = value.translation
                 armed = value.translation.height > L04Metric.drop
             }
             .onEnded { value in
                 guard mode == "normal" else { return }
+                draggingNote = false
                 if value.translation.height > L04Metric.drop {
                     dropIn()
                 } else {
@@ -573,17 +583,31 @@ struct CityStampPage: View {
         .accessibilityLabel(Text(L04Copy.savePhotos.text(lang)))
     }
 
+    private var settingsLayer: some View {
+        ZStack {
+            CheinColor.ground.opacity(0.45)
+                .ignoresSafeArea()
+                .onTapGesture { askSettings = false }
+            settingsDialog
+        }
+        .transition(.scale(scale: 0.6).combined(with: .opacity))
+    }
+
     private var settingsDialog: some View {
-        L04Confirm(
-            title: L04Copy.openSettings,
-            confirm: L04Copy.goSettings,
-            cancel: L04Copy.cancel,
-            onConfirm: {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            Text(L04Copy.openSettings.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l04Wrap()
+            CheinButton(L04Copy.goSettings.text(lang)) {
                 askSettings = false
                 mode = "cam"
-            },
-            onCancel: { askSettings = false }
-        )
+            }
+            CheinButton(L04Copy.cancel.text(lang), kind: .secondary) { askSettings = false }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+        .padding(CheinSpace.side)
     }
 
     private func shoot() {
