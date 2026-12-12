@@ -201,22 +201,29 @@ struct L11SheetHost: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
             if store.participants.isEmpty {
-                L11Status(
-                    systemImage: "person",
-                    title: t("还没有参与人信息", "No participant info yet"),
-                    actionTitle: t("新增参与人信息", "Add participant info"),
-                    action: {
+                VStack(spacing: CheinSpace.side) {
+                    Image(systemName: "person")
+                        .font(.chein(.largeTitle))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    Text(t("还没有参与人信息", "No participant info yet"))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    CheinButton(t("新增参与人信息", "Add participant info")) {
                         store.openFormOnAppear = true
                         store.sheet = nil
                         store.go(CheinLink.to("participant-pick"))
                     }
-                )
+                }
+                .frame(maxWidth: .infinity)
             } else {
                 VStack(spacing: CheinRadius.xs) {
                     ForEach(store.participants, id: \.id) { person in
                         let selected = store.picked.contains(person.id)
                         Button {
-                            store.toggleParticipant(person.id, lang: lang)
+                            togglePerson(person.id)
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -241,7 +248,7 @@ struct L11SheetHost: View {
                 }
             }
             CheinButton(t("完成", "Done")) {
-                store.finishParticipantSheet(lang: lang)
+                finishParticipants()
             }
             CheinButton(t("管理参与人信息", "Manage participant info"), kind: .secondary) {
                 store.sheet = nil
@@ -256,7 +263,7 @@ struct L11SheetHost: View {
                 let off = ticket.left <= 0 || ticket.passed
                 let selected = store.tid == ticket.id
                 Button {
-                    store.selectCheckoutTicket(ticket.id, lang: lang)
+                    chooseTicket(ticket.id)
                 } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -296,7 +303,7 @@ struct L11SheetHost: View {
         let unusable = L11Fixtures.coupons.filter { store.couponUsable($0, subtotal: store.quote.subtotal) == false }
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             Button {
-                store.selectCoupon("", lang: lang)
+                chooseCoupon("")
             } label: {
                 HStack {
                     Text(t("不使用优惠券", "Don't use a coupon"))
@@ -327,7 +334,7 @@ struct L11SheetHost: View {
 
     private func couponCard(_ coupon: L11Coupon, usable: Bool) -> some View {
         Button {
-            store.selectCoupon(coupon.id, lang: lang)
+            chooseCoupon(coupon.id)
         } label: {
             HStack(spacing: 0) {
                 VStack(spacing: CheinRadius.xs) {
@@ -390,8 +397,9 @@ struct L11SheetHost: View {
     }
 
     private func couponRule(_ coupon: L11Coupon) -> String {
-        coupon.minSpend > 0
-            ? t("满 \(Int(coupon.minSpend)) 可用", "Spend \(Int(coupon.minSpend))")
+        let minSpend = Int(coupon.minSpend)
+        return minSpend > 0
+            ? t("满 \(minSpend) 可用", "Spend \(minSpend)")
             : t("无门槛", "No requirements")
     }
 
@@ -400,7 +408,8 @@ struct L11SheetHost: View {
         if coupon.expired { return t("已过期", "Expired") }
         if coupon.nightOnly && store.aid != "a1" { return t("不适用于本活动", "Not applicable to this event") }
         if store.quote.subtotal < coupon.minSpend {
-            return t("未满足使用门槛（满 \(Int(coupon.minSpend)) 可用）", "Usage threshold not met (spend \(Int(coupon.minSpend)) available)")
+            let minSpend = Int(coupon.minSpend)
+            return t("未满足使用门槛（满 \(minSpend) 可用）", "Usage threshold not met (spend \(minSpend) available)")
         }
         return t("暂不满足使用条件", "Doesn't meet usage requirements yet")
     }
@@ -429,12 +438,12 @@ struct L11SheetHost: View {
                 HStack(spacing: CheinSpace.side) {
                     sim(t("模拟：支付失败", "Simulated: Payment failed")) { store.failPayment() }
                     sim(t("模拟：结果待确认", "Simulated: Result pending confirmation")) { store.unknownPayment() }
-                    sim(t("取消支付", "Cancel payment")) { store.cancelPayment(lang: lang) }
+                    sim(t("取消支付", "Cancel payment")) { cancelPay() }
                 }
                 VStack(spacing: CheinRadius.xs) {
                     sim(t("模拟：支付失败", "Simulated: Payment failed")) { store.failPayment() }
                     sim(t("模拟：结果待确认", "Simulated: Result pending confirmation")) { store.unknownPayment() }
-                    sim(t("取消支付", "Cancel payment")) { store.cancelPayment(lang: lang) }
+                    sim(t("取消支付", "Cancel payment")) { cancelPay() }
                 }
             }
             .frame(maxWidth: .infinity)
@@ -515,7 +524,7 @@ struct L11SheetHost: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(t("订单号 \(store.orderNumber(qty: store.qty, detailed: true))", "Order number \(store.orderNumber(qty: store.qty, detailed: true))"))
+                Text(t("订单号 CY20261211\(1000 + store.qty)", "Order number CY20261211\(1000 + store.qty)"))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -570,8 +579,8 @@ struct L11SheetHost: View {
             }
             HStack {
                 Spacer()
-                CheinFormConfirm(isComplete: store.participantFormComplete, missing: store.participantMissing(lang: lang)) {
-                    store.saveParticipant(lang: lang)
+                CheinFormConfirm(isComplete: formComplete, missing: formMissing) {
+                    saveForm()
                 }
                 Spacer()
             }
@@ -581,6 +590,101 @@ struct L11SheetHost: View {
                     store.pulse(.warning)
                 }
             }
+        }
+    }
+
+    private func togglePerson(_ id: String) {
+        if store.picked.contains(id) {
+            store.picked.removeAll { $0 == id }
+        } else if store.need == 1 {
+            store.picked = [id]
+        } else if store.picked.count >= store.need {
+            store.toast(t("本单最多选择 \(store.need) 位参与人", "Up to this many per order: \(store.need) participants"), haptic: .warning)
+            return
+        } else {
+            store.picked.append(id)
+        }
+        store.pulse(.selection)
+    }
+
+    private func finishParticipants() {
+        store.sheet = nil
+        guard store.picked.count < store.need else { return }
+        store.triedParticipants = true
+        let missing = store.need - store.picked.count
+        store.toast(t("还差 \(missing) 位参与人", "Need \(missing) participants"), haptic: .warning)
+    }
+
+    private func chooseTicket(_ id: String) {
+        guard let next = store.activity.tickets.first(where: { $0.id == id }) else { return }
+        if next.passed {
+            store.toast(t("该场次已过", "This session has passed"), haptic: .warning)
+            return
+        }
+        if next.left <= 0 {
+            store.toast(t("该票种已售罄", "This ticket type is sold out"), haptic: .warning)
+            return
+        }
+        store.tid = id
+        if store.qty > store.maxQty { store.qty = store.maxQty }
+        store.trimPicked()
+        store.sheet = nil
+        let name = next.name.text(lang)
+        store.toast(t("已切换为\(name)", "Switched to \(name)"))
+    }
+
+    private func chooseCoupon(_ id: String) {
+        if id.isEmpty {
+            store.couponID = nil
+            store.sheet = nil
+            store.pulse(.selection)
+            return
+        }
+        guard let coupon = L11Fixtures.coupons.first(where: { $0.id == id }) else { return }
+        if store.couponUsable(coupon, subtotal: store.quote.subtotal) == false {
+            store.toast(coupon.expired ? t("优惠券已过期", "Coupon expired") : t("暂不满足使用条件", "Doesn't meet usage requirements yet"), haptic: .warning)
+            return
+        }
+        store.couponID = id
+        store.sheet = nil
+        let name = coupon.name.text(lang)
+        store.toast(t("已使用「\(name)」", "Used “\(name)”"))
+    }
+
+    private func cancelPay() {
+        store.sheet = nil
+        store.toast(t("您已取消支付", "You canceled the payment"), haptic: .warning)
+    }
+
+    private var formComplete: Bool {
+        let name = store.formName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let phone = store.formPhone.filter(\.isNumber)
+        return name.isEmpty == false && phone.count == 11 && phone.first == "1"
+    }
+
+    private var formMissing: String {
+        if store.formName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return t("请填写姓名", "Enter your name")
+        }
+        return t("请输入 11 位手机号", "Enter an 11-digit phone number")
+    }
+
+    private func saveForm() {
+        let name = String(store.formName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20))
+        let phone = store.formPhone.filter(\.isNumber)
+        guard name.isEmpty == false, phone.count == 11, phone.first == "1" else { return }
+        if let editingID = store.editingID, let index = store.participants.firstIndex(where: { $0.id == editingID }) {
+            store.participants[index].name = name
+            store.participants[index].phone = phone
+            store.sheet = nil
+            store.toast(t("已保存", "Saved"), haptic: .success)
+        } else {
+            let id = "p\(store.participants.count + 1)"
+            store.participants.append(L11Participant(id: id, name: name, phone: phone))
+            if store.picked.count < store.need { store.picked.append(id) }
+            if store.participantState == "empty" { store.participantState = "normal" }
+            store.sheet = nil
+            store.toast(t("已新增参与人", "Participant added"), haptic: .success)
         }
     }
 
@@ -744,9 +848,17 @@ struct L11DialogOverlay: View {
             store.dialog = nil
             store.go(CheinLink.to("order-detail"))
         case .leaveWaitlist, .giveUpSpot:
-            store.leaveWaitlist(lang: lang)
+            store.waitlist = .left
+            store.checkoutState = "sold-out"
+            store.dialog = nil
+            store.toast(t("已退出候补", "Left the waitlist"), haptic: .warning)
         case .deleteParticipant:
-            store.deleteEditingParticipant(lang: lang)
+            guard let editingID = store.editingID else { return }
+            store.participants.removeAll { $0.id == editingID }
+            store.picked.removeAll { $0 == editingID }
+            store.dialog = nil
+            store.sheet = nil
+            store.toast(t("已删除", "Deleted"), haptic: .warning)
         case .reward:
             store.dialog = nil
             store.pulse(.selection)

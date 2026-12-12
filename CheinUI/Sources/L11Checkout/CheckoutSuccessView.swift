@@ -149,7 +149,7 @@ struct CheckoutSuccessView: View {
                 Button {
                     store.toast(t("订单号已复制", "Order number copied"))
                 } label: {
-                    row(t("订单号", "Order number"), store.orderNumber(qty: store.successQty, detailed: false))
+                    row(t("订单号", "Order number"), "CY2026121110\(store.successQty)")
                 }
                 .buttonStyle(.plain)
                 Button {
@@ -204,10 +204,10 @@ struct CheckoutSuccessView: View {
 
     private var actions: some View {
         VStack(spacing: CheinRadius.s) {
-            CheinButton(t("查看票夹", "View tickets")) {
+            iconButton(t("查看票夹", "View tickets"), systemImage: "ticket") {
                 store.go(CheinLink.to("ticket-wallet"))
             }
-            CheinButton(t("和队友一起出发", "Set out with your teammates"), kind: .secondary) {
+            iconButton(t("和队友一起出发", "Set out with your teammates"), systemImage: "person.2", kind: .secondary) {
                 store.go(CheinLink.to("team-create"))
             }
             ViewThatFits(in: .horizontal) {
@@ -220,7 +220,7 @@ struct CheckoutSuccessView: View {
                     orderButton
                 }
             }
-            CheinButton(t("分享给朋友", "Share with a friend"), kind: .secondary) {
+            iconButton(t("分享给朋友", "Share with a friend"), systemImage: "square.and.arrow.up", kind: .secondary) {
                 store.openShare()
             }
         }
@@ -229,9 +229,13 @@ struct CheckoutSuccessView: View {
     }
 
     private var calendar: some View {
-        CheinButton(t("添加到日历", "Add to Calendar"), kind: .secondary) {
+        iconButton(t("添加到日历", "Add to Calendar"), systemImage: "calendar", kind: .secondary) {
             store.toast(t("已添加到日历", "Added to Calendar"))
         }
+    }
+
+    private func iconButton(_ title: String, systemImage: String, kind: CheinButton.Kind = .primary, action: @escaping () -> Void) -> some View {
+        SuccessIconButton(title: title, systemImage: systemImage, kind: kind, action: action)
     }
 
     private var orderButton: some View {
@@ -274,6 +278,36 @@ private struct SuccessConfetti: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+private struct SuccessIconButton: View {
+    var title: String
+    var systemImage: String
+    var kind: CheinButton.Kind
+    var action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: CheinRadius.s) {
+                Image(systemName: systemImage)
+                    .font(.chein(.body, weight: .semibold))
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .padding(.horizontal, CheinSpace.side)
+            .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .cheinHaptic(.medium, trigger: taps)
     }
 }
 

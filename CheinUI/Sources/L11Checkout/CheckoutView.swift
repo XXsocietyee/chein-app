@@ -447,12 +447,12 @@ struct CheckoutView: View {
                         store.sheet = .tickets
                         store.pulse(.selection)
                     } label: {
-                        feeLine(quote.ticket.name.text(lang), value: quote.ticket.priceText(lang: lang), chevron: true)
+                        feeLine(quote.ticket.name.text(lang), value: ticketPrice, chevron: true)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(t("切换票种，当前 \(quote.ticket.name.text(lang))", "Switch ticket type, current: \(quote.ticket.name.text(lang))"))
                 } else {
-                    feeLine(quote.ticket.name.text(lang), value: quote.ticket.priceText(lang: lang))
+                    feeLine(quote.ticket.name.text(lang), value: ticketPrice)
                 }
                 quantityRow
                 feeLine(t("截止日期", "Deadline"), value: quote.ticket.deadline.text(lang))
@@ -490,6 +490,10 @@ struct CheckoutView: View {
 
     private var canSwitchTicket: Bool {
         activity.tickets.count > 1 && store.waitlist != .offered
+    }
+
+    private var ticketPrice: String {
+        quote.ticket.price > 0 ? quote.ticket.priceText(lang: lang) : t("免费", "Free")
     }
 
     private var couponSummary: (text: String, color: Color) {
@@ -535,7 +539,7 @@ struct CheckoutView: View {
 
     private func qtyButton(_ system: String, _ label: String, delta: Int) -> some View {
         Button {
-            store.changeQty(by: delta, lang: lang)
+            adjustQty(delta)
         } label: {
             Image(systemName: system)
                 .font(.chein(.body, weight: .semibold))
@@ -544,6 +548,33 @@ struct CheckoutView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+
+    private func adjustQty(_ delta: Int) {
+        if delta < 0 && store.qty <= 1 {
+            store.toast(t("至少 1 张", "At least 1"), haptic: .warning)
+            return
+        }
+        if delta > 0 && store.qty >= store.maxQty {
+            let left = store.ticket.left
+            if left > 0 && left < L11Fixtures.maxPerOrder {
+                store.toast(t("仅剩 \(left) 张", "Only \(left) pcs"), haptic: .warning)
+            } else {
+                let cap = L11Fixtures.maxPerOrder
+                store.toast(t("每单最多 \(cap) 张", "Max per order \(cap) pcs"), haptic: .warning)
+            }
+            return
+        }
+        let nextSub = store.ticket.price * Double(store.qty + delta)
+        if let id = store.couponID,
+           let coupon = L11Fixtures.coupons.first(where: { $0.id == id }),
+           store.couponUsable(coupon, subtotal: nextSub) == false {
+            store.couponID = nil
+            store.toast(t("优惠券不再满足门槛，已取消使用", "The coupon no longer meets the threshold and its use was canceled"), haptic: .warning)
+        }
+        store.qty += delta
+        store.trimPicked()
+        store.pulse(.selection)
     }
 
     private func pageStatus(systemImage: String, title: String, detail: String? = nil, actionTitle: String, action: @escaping () -> Void) -> some View {
@@ -765,7 +796,7 @@ struct CheckoutView: View {
 
     private var promoApply: some View {
         Button {
-            store.applyPromo(lang: lang)
+            applyPromo()
         } label: {
             Group {
                 Text(store.promoBusy ? t("核验中…", "Verifying…") : t("使用", "Use"))
@@ -780,6 +811,27 @@ struct CheckoutView: View {
         }
         .buttonStyle(.plain)
         .disabled(store.promoBusy)
+    }
+
+    private func applyPromo() {
+        let code = store.promoDraft.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard code.isEmpty == false else {
+            store.toast(t("请输入优惠码", "Enter a promo code"), haptic: .warning)
+            return
+        }
+        store.promoBusy = true
+        store.promoError = ""
+        Task {
+            try? await Task.sleep(for: .milliseconds(850))
+            store.promoBusy = false
+            if code.hasPrefix("CHEIN") {
+                store.promo = code
+                store.toast(t("优惠码已生效", "Promo code applied"), haptic: .success)
+            } else {
+                store.promoError = t("优惠码无效或已过期", "Promo code invalid or expired")
+                store.pulse(.error)
+            }
+        }
     }
 
     private var waitlist: some View {
@@ -868,10 +920,12 @@ struct CheckoutView: View {
                 ) {
                     joiningWaitlist = true
                     Task {
-                        try? await Task.sleep(for: .milliseconds(900))
-                        joiningWaitlist = false
-                        store.joinWaitlist(lang: lang)
-                    }
+                    try? await Task.sleep(for: .milliseconds(900))
+                    joiningWaitlist = false
+                    store.waitlist = .waiting
+                    store.checkoutState = "waitlist"
+                    store.toast(t("已加入候补", "Added to waitlist"), haptic: .success)
+                }
                 }
             }
         }
@@ -884,7 +938,10 @@ struct CheckoutView: View {
             Task {
                 try? await Task.sleep(for: .milliseconds(900))
                 refreshingWaitlist = false
-                store.refreshWaitlist(lang: lang)
+                store.waitlist = .offered
+                store.checkoutState = "offered"
+                store.offerSeconds = 15 * 60
+                store.toast(t("有名额了，已为你保留", "A spot opened up and it's reserved for you"), haptic: .success)
             }
         } label: {
             Text(refreshingWaitlist ? t("刷新中…", "Refreshing…") : t("刷新状态", "Refresh status"))
