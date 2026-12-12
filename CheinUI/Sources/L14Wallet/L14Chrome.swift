@@ -164,6 +164,8 @@ struct L14StateBox: View {
     var secondaryAction: (() -> Void)?
     /// Card from `.state-box`. Points and withdrawal keep the plain stack.
     var framed = false
+    /// Error retry keeps its label and shows the prototype busy spinner.
+    var busy = false
 
     var body: some View {
         let stack = VStack(spacing: framed ? CheinRadius.m : CheinSpace.side) {
@@ -190,7 +192,11 @@ struct L14StateBox: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let primaryTitle, let primaryAction {
-                CheinButton(primaryTitle, action: primaryAction)
+                if busy {
+                    L14MarkButton(title: primaryTitle, busy: true, action: primaryAction)
+                } else {
+                    CheinButton(primaryTitle, action: primaryAction)
+                }
             }
             if let secondaryTitle, let secondaryAction {
                 CheinButton(secondaryTitle, kind: .secondary, action: secondaryAction)
@@ -288,13 +294,51 @@ struct L14Chips: View {
 
 struct L14Skeleton: View {
     var rows: Int = 5
+    /// `ui.skeleton('list')`: 112×70 thumb, an 80% line, and a 55% line.
+    var list = false
+    /// Block heights from the invoice loading markup.
+    var blocks: [CGFloat] = []
 
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
-            ForEach(0..<rows, id: \.self) { _ in
-                CheinRadius.continuous(CheinRadius.m)
-                    .fill(CheinColor.surface)
-                    .frame(height: CheinSpace.rowHeight)
+        Group {
+            if !blocks.isEmpty {
+                VStack(spacing: CheinRadius.s) {
+                    ForEach(blocks.indices, id: \.self) { index in
+                        CheinRadius.continuous(CheinRadius.s)
+                            .fill(CheinColor.surface)
+                            .frame(height: blocks[index])
+                    }
+                }
+            } else if list {
+                VStack(spacing: CheinRadius.s) {
+                    ForEach(0..<rows, id: \.self) { _ in
+                        HStack(alignment: .center, spacing: 10) {
+                            CheinRadius.continuous(CheinRadius.s)
+                                .fill(CheinColor.surface)
+                                .frame(width: 112, height: 70)
+                            GeometryReader { geo in
+                                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                    CheinRadius.continuous(CheinRadius.xs)
+                                        .fill(CheinColor.surface)
+                                        .frame(width: geo.size.width * 0.8, height: 16)
+                                    CheinRadius.continuous(CheinRadius.xs)
+                                        .fill(CheinColor.surface)
+                                        .frame(width: geo.size.width * 0.55, height: 12)
+                                }
+                            }
+                            .frame(height: 16 + CheinRadius.xs + 12)
+                        }
+                        .frame(minHeight: CheinSpace.rowHeight)
+                    }
+                }
+            } else {
+                VStack(spacing: CheinRadius.s) {
+                    ForEach(0..<rows, id: \.self) { _ in
+                        CheinRadius.continuous(CheinRadius.m)
+                            .fill(CheinColor.surface)
+                            .frame(height: CheinSpace.rowHeight)
+                    }
+                }
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -412,6 +456,74 @@ struct L14DangerButton: View {
         }
         .buttonStyle(L14Press())
         .cheinHaptic(.warning, trigger: taps)
+    }
+}
+
+/// Primary or secondary capsule that can show a line icon and the busy spinner.
+struct L14MarkButton: View {
+    let title: String
+    var system: String?
+    var busy = false
+    var kind: CheinButton.Kind = .primary
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        let ink = kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary
+        Button {
+            guard !busy else { return }
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: CheinRadius.xs) {
+                if busy {
+                    ProgressView()
+                        .tint(ink)
+                }
+                if let system {
+                    Image(systemName: system)
+                        .font(.chein(.body, weight: .semibold))
+                        .symbolRenderingMode(.monochrome)
+                }
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(ink)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(L14Press())
+        .disabled(busy)
+        .cheinHaptic(.medium, trigger: taps)
+    }
+}
+
+/// Prototype `ticketing-b-dev`: dashed caption control. CheinDesign has no mono face, so this uses caption.
+struct L14DevButton: View {
+    let title: String
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinRadius.s)
+                .frame(minHeight: CheinHit.minimum)
+                .overlay {
+                    Capsule().stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                }
+        }
+        .buttonStyle(L14Press())
+        .cheinHaptic(.selection, trigger: taps)
     }
 }
 

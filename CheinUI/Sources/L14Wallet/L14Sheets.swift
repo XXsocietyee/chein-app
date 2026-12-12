@@ -126,7 +126,7 @@ struct L14SheetRouter: View {
                 counter: "",
                 inset: false
             )
-            CheinButton(session.t(L14Copy.send)) { session.sendEmail() }
+            L14MarkButton(title: session.t(L14Copy.send), busy: session.busyKey == "send") { session.sendEmail() }
         case .rules:
             rule(session.t(L14Copy.ruleEarn))
             rule(session.t(L14Copy.rulePay))

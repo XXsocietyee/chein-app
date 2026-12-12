@@ -15,10 +15,10 @@ struct L14InvoiceList: View {
             case "loading":
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     filter(selected: 0, locked: true)
-                    L14Skeleton()
+                    L14Skeleton(list: true)
                 }
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.invoicesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true)
+                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.invoicesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
             case "empty":
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     L14StateBox(system: "doc.text", title: session.t(L14Copy.noInvoices), detail: session.t(L14Copy.noInvoicesDetail), primaryTitle: session.t(L14Copy.requestInvoice), primaryAction: { session.go(CheinLink.to("invoice-apply")) }, framed: true)
@@ -188,9 +188,9 @@ struct L14InvoiceApply: View {
             case "unavailable":
                 L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
             case "loading":
-                L14Skeleton(rows: 2)
+                L14Skeleton(blocks: [84, 200])
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.applyLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true)
+                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.applyLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
             case "success":
                 VStack(spacing: CheinSpace.side) {
                     L14Result(system: "checkmark", tone: .ok, title: session.t(L14Copy.submitted), message: session.successMessage())
@@ -216,10 +216,11 @@ struct L14InvoiceApply: View {
                             missing: session.t(session.applyBlock() ?? L14Copy.pickOrders),
                             action: { session.beginApplySubmit() }
                         )
-                        HStack(alignment: .top, spacing: CheinRadius.s) {
-                            CheinButton(session.t(L14Copy.simSubmitFailed), kind: .secondary) { session.setState("failed") }
-                            CheinButton(session.t(L14Copy.simOverMax), kind: .secondary) { session.setState("max") }
+                        HStack(alignment: .center, spacing: CheinRadius.s) {
+                            L14DevButton(title: session.t(L14Copy.simSubmitFailed)) { session.setState("failed") }
+                            L14DevButton(title: session.t(L14Copy.simOverMax)) { session.setState("max") }
                         }
+                        .frame(maxWidth: .infinity)
                     }
                 }
             }
@@ -345,7 +346,7 @@ struct L14InvoiceApply: View {
     }
 
     private func groupHeading(_ group: L14ApplyGroup) -> some View {
-        Text(group.blocked ? session.t(L14Copy.cannotApplyYet) : session.t(L14Copy.issuerGroup) + " " + session.t(group.name ?? L14Copy.issuer))
+        Text(group.blocked ? session.t(L14Copy.cannotApplyYet) : session.t(L14Copy.issuerGroup) + session.t(group.name ?? L14Copy.issuer))
             .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textTertiary)
             .fixedSize(horizontal: false, vertical: true)
@@ -391,9 +392,9 @@ struct L14InvoiceDetail: View {
             case "unavailable":
                 L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
             case "loading":
-                L14Skeleton(rows: 3)
+                L14Skeleton(blocks: [70, 180, 120])
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.detailLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true)
+                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.detailLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
             case "normal", "issued", "rejected", "paused", "cancelled", "cancel-pending":
                 bodyContent(state)
             default:
@@ -458,7 +459,7 @@ struct L14InvoiceDetail: View {
                     CheinButton(session.t(L14Copy.reapply)) { session.go(CheinLink.to("invoice-apply")) }
                 }
                 if pending {
-                    CheinButton(session.t(L14Copy.refresh)) { session.refreshPending() }
+                    L14MarkButton(title: session.t(L14Copy.refresh), busy: session.busyKey == "refresh") { session.refreshPending() }
                 }
                 CheinButton(session.t(L14Copy.contactSupport), kind: .secondary) { session.present(.support) }
             }
@@ -468,7 +469,7 @@ struct L14InvoiceDetail: View {
     }
 
     private var pdfButton: some View {
-        CheinButton(session.t(L14Copy.downloadPDF)) { session.savePDF() }
+        L14MarkButton(title: session.t(L14Copy.downloadPDF), system: "doc.text") { session.savePDF() }
     }
 
     private func notice(key: String, pending: Bool, invoice: L14Invoice) -> some View {
@@ -544,9 +545,9 @@ struct L14InvoiceTitles: View {
             case "unavailable":
                 L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
             case "loading":
-                L14Skeleton()
+                L14Skeleton(list: true)
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.titlesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true)
+                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.titlesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
             case "normal", "empty", "unknown":
                 titlesBody(state)
             default:
@@ -633,9 +634,9 @@ struct L14InvoiceTitleEdit: View {
             case "unavailable":
                 L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
             case "loading":
-                L14Skeleton(rows: 3)
+                L14Skeleton(blocks: [60, 60, 60])
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.titlesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true)
+                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.titlesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
             case "normal", "edit", "submitting", "failed", "unknown":
                 form(state)
             default:
@@ -654,7 +655,8 @@ struct L14InvoiceTitleEdit: View {
                                 session.beginTitleSave(name: name, tax: tax, company: company, isDefault: isDefault, missing: missing)
                             }
                         )
-                        CheinButton(session.t(L14Copy.simSaveFailed), kind: .secondary) { session.setState("failed") }
+                        L14DevButton(title: session.t(L14Copy.simSaveFailed)) { session.setState("failed") }
+                            .frame(maxWidth: .infinity)
                     }
                 }
             }

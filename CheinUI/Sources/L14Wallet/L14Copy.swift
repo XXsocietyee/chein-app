@@ -79,7 +79,7 @@ enum L14Copy {
     static let addTitleShort = CheinCopy(zh: "新增抬头", en: "Add title")
     static let cannotApplyYet = CheinCopy(zh: "暂不可申请", en: "Can't apply yet")
     static let issuer = CheinCopy(zh: "开票单位", en: "Invoicing entity")
-    static let issuerGroup = CheinCopy(zh: "开票单位 ·", en: "Invoicing entity ·")
+    static let issuerGroup = CheinCopy(zh: "开票单位 · ", en: "Invoicing entity · ")
     static let selectAllIssuer = CheinCopy(zh: "全选本单位", en: "Select all in this unit")
     static let issuerLater = CheinCopy(zh: "开票单位开通后可申请", en: "Available once the invoicing entity is activated")
     static let separateIssuer = CheinCopy(zh: "不同开票单位需分开申请", en: "Different invoice entities need separate requests")
