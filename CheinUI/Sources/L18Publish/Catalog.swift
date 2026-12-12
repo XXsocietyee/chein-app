@@ -1,7 +1,95 @@
+import SwiftUI
 import CheinDesign
 
 public enum L18Publish {
-    /// Fill this with one spec per id in the test contract, same order.
-    /// Read states from the prototype page registration. Do not invent ids.
-    public static let pages: [CheinPageSpec] = []
+    /// Contract order. Titles and states are the prototype registrations in proto/pages.
+    public static let pages: [CheinPageSpec] = [
+        CheinPageSpec(
+            id: "publish-template",
+            title: "创建节点玩法",
+            states: ["normal", "loading", "error", "empty", "failed"]
+        ),
+        CheinPageSpec(
+            id: "template-editor",
+            title: "编辑玩法模板",
+            states: ["normal", "loading", "error", "draft", "submitting", "review", "rejected", "failed", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "publish-activity",
+            title: "发布活动",
+            states: ["normal", "step2", "step3", "no-permission", "submitting", "success", "review", "failed", "loading", "error", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "publish-topic",
+            title: "发布主题",
+            states: ["normal", "step2", "step3", "loading", "draft", "submitting", "review", "rejected", "failed", "signed-out"]
+        ),
+        CheinPageSpec(
+            id: "project-edit",
+            title: "编辑主题",
+            states: ["normal", "step3", "loading", "error", "no-permission", "submitting", "review", "rejected", "published", "off-shelf", "draft"]
+        ),
+        CheinPageSpec(
+            id: "publish-map",
+            title: "地图模式",
+            states: ["normal", "empty"]
+        ),
+        CheinPageSpec(
+            id: "topic-pricing",
+            title: "确认终价",
+            states: ["normal", "loading", "error", "missing-param", "submitting", "saved"]
+        ),
+        CheinPageSpec(
+            id: "topic-pricing-partner",
+            title: "合作方",
+            states: ["normal", "loading", "error", "missing-param"]
+        ),
+        CheinPageSpec(
+            id: "topic-merchant-info",
+            title: "主题",
+            states: ["normal", "loading", "error", "missing-param", "signed-out", "no-permission", "done", "closed", "rejected"]
+        ),
+        CheinPageSpec(
+            id: "topic-merchant-apply",
+            title: "商家报名",
+            states: ["normal", "loading", "error", "signed-out", "not-merchant", "missing-param", "submitting", "success", "review"]
+        )
+    ]
+}
+
+public struct L18PublishScreen: View {
+    public var pageID: String
+    public var state: String
+
+    public init(pageID: String, state: String) {
+        self.pageID = pageID
+        self.state = state
+    }
+
+    @ViewBuilder public var body: some View {
+        switch pageID {
+        case "publish-template":
+            PublishTemplateScreen(state: state)
+        case "template-editor":
+            TemplateEditorScreen(state: state)
+        case "publish-activity":
+            PublishActivityScreen(state: state)
+        case "publish-topic":
+            TopicEditorScreen(mode: .publish, state: state)
+        case "project-edit":
+            TopicEditorScreen(mode: .edit, state: state)
+        case "publish-map":
+            PublishMapScreen(state: state)
+        case "topic-pricing":
+            TopicPricingScreen(state: state)
+        case "topic-pricing-partner":
+            TopicPricingPartnerScreen(state: state)
+        case "topic-merchant-info":
+            TopicMerchantInfoScreen(state: state)
+        case "topic-merchant-apply":
+            TopicMerchantApplyScreen(state: state)
+        default:
+            Color.clear.cheinGround(.content)
+        }
+    }
 }
