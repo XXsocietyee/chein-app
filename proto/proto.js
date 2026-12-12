@@ -598,8 +598,9 @@
   document.querySelectorAll('.ti').forEach((b) => b.addEventListener('click', () => {
     if (left._suppress) return;
     // owner 12-12: in the collapsed dock, tapping the tab circle only expands the dock — the page keeps its place
-    if (tabbar.classList.contains('mini') || tabbar.classList.contains('expanded')) { tabbar.classList.remove('mini'); if (expanded) setExpanded(false); requestAnimationFrame(() => P.placeLens && P.placeLens(true)); return; }
-    if (b.dataset.tab === currentTab && stack.length === 1) return; // already here: stay put
+    if (b.closest('#tab-left') && (tabbar.classList.contains('mini') || tabbar.classList.contains('expanded'))) { tabbar.classList.remove('mini'); if (expanded) setExpanded(false); requestAnimationFrame(() => P.placeLens && P.placeLens(true)); return; }
+    if (b.dataset.tab === currentTab && stack.length === 1) { if (expanded) setExpanded(false); return; } // already here: stay put
+    if (b.closest('.extra') && expanded) setExpanded(false);
     switchTab(b.dataset.tab);
   }));
   const statusPop = document.createElement('div'); statusPop.className = 'status-pop'; statusPop.setAttribute('role', 'menu');

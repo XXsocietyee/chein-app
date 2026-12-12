@@ -787,6 +787,20 @@ html[lang="en"] .gameplay-sub,html[lang="en"] .gameplay-k{font-family:var(--sys)
 .screen[data-page="roam"].pp-on{background:#000!important}
 .screen[data-page="roam"].pp-on>.amb,.screen[data-page="roam"].pp-on .roam-pins{opacity:0;transition:opacity .25s}
 .screen[data-page="roam"]>.amb,.screen[data-page="roam"] .roam-pins{transition:opacity .25s}
+/* the selected avatar keeps its photo bright: the dark well sits behind it, not on top */
+.avatar-btn img{position:relative;z-index:1}
+.avatar-btn .presence{z-index:2}
+.avatar-btn.sel::before{z-index:0}
+/* collapsed dock: 继续游戏 always rides in the middle, between the tab circle and the avatar */
+.tabbar.mini.mp-off .miniplayer{opacity:1!important;pointer-events:auto!important;transform:none!important}
+/* tabs with long English labels share the row evenly */
+.cyt-wide{display:flex!important}
+.cyt-wide button{flex:1 1 0!important;min-width:0;text-align:center;justify-content:center;padding-left:2px!important;padding-right:2px!important;white-space:nowrap}
+.cyt-fill{display:flex!important}
+.cyt-fill button{flex:1 1 0!important;min-width:0;text-align:center;justify-content:center;padding-left:2px!important;padding-right:2px!important;white-space:nowrap}
+.cyt-fill button .lb{display:block;text-align:center}
+html[lang="en"] .cyt-fill{justify-content:space-between!important;padding:0 6px!important}
+html[lang="en"] .cyt-fill button{flex:0 0 auto!important;padding-left:8px!important;padding-right:8px!important}
 
 </style>
 
@@ -1460,8 +1474,9 @@ html[lang="en"] .gameplay-sub,html[lang="en"] .gameplay-k{font-family:var(--sys)
   document.querySelectorAll('.ti').forEach((b) => b.addEventListener('click', () => {
     if (left._suppress) return;
     // owner 12-12: in the collapsed dock, tapping the tab circle only expands the dock — the page keeps its place
-    if (tabbar.classList.contains('mini') || tabbar.classList.contains('expanded')) { tabbar.classList.remove('mini'); if (expanded) setExpanded(false); requestAnimationFrame(() => P.placeLens && P.placeLens(true)); return; }
-    if (b.dataset.tab === currentTab && stack.length === 1) return; // already here: stay put
+    if (b.closest('#tab-left') && (tabbar.classList.contains('mini') || tabbar.classList.contains('expanded'))) { tabbar.classList.remove('mini'); if (expanded) setExpanded(false); requestAnimationFrame(() => P.placeLens && P.placeLens(true)); return; }
+    if (b.dataset.tab === currentTab && stack.length === 1) { if (expanded) setExpanded(false); return; } // already here: stay put
+    if (b.closest('.extra') && expanded) setExpanded(false);
     switchTab(b.dataset.tab);
   }));
   const statusPop = document.createElement('div'); statusPop.className = 'status-pop'; statusPop.setAttribute('role', 'menu');
