@@ -208,7 +208,7 @@ struct L11SheetHost: View {
                     action: {
                         store.openFormOnAppear = true
                         store.sheet = nil
-                        store.go("participant-pick")
+                        store.go(CheinLink.to("participant-pick"))
                     }
                 )
             } else {
@@ -234,18 +234,18 @@ struct L11SheetHost: View {
                             }
                             .padding(CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
-                            .background(CheinColor.textPrimary.opacity(selected ? 0.12 : 0.06), in: CheinRadius.continuous(CheinRadius.m))
+                            .background(selected ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
-            L11Pill(title: t("完成", "Done")) {
+            CheinButton(t("完成", "Done")) {
                 store.finishParticipantSheet(lang: lang)
             }
-            L11Pill(title: t("管理参与人信息", "Manage participant info"), kind: .secondary) {
+            CheinButton(t("管理参与人信息", "Manage participant info"), kind: .secondary) {
                 store.sheet = nil
-                store.go("participant-pick")
+                store.go(CheinLink.to("participant-pick"))
             }
         }
     }
@@ -277,8 +277,7 @@ struct L11SheetHost: View {
                     }
                     .padding(CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
-                    .background(CheinColor.textPrimary.opacity(selected ? 0.12 : 0.06), in: CheinRadius.continuous(CheinRadius.m))
-                    .opacity(off ? 0.45 : 1)
+                    .background(selected ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : .isButton)
@@ -319,9 +318,9 @@ struct L11SheetHost: View {
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
             ForEach(unusable, id: \.id) { coupon in couponCard(coupon, usable: false) }
-            L11Pill(title: t("查看我的优惠券", "View my coupons"), kind: .secondary) {
+            CheinButton(t("查看我的优惠券", "View my coupons"), kind: .secondary) {
                 store.sheet = nil
-                store.go("coupon-wallet")
+                store.go(CheinLink.to("coupon-wallet"))
             }
         }
     }
@@ -332,12 +331,12 @@ struct L11SheetHost: View {
         } label: {
             HStack(spacing: 0) {
                 VStack(spacing: CheinRadius.xs) {
-                    Text(coupon.valueText(lang: lang))
+                    Text(couponFace(coupon))
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(usable ? CheinColor.warning : CheinColor.textTertiary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(coupon.ruleText(lang: lang))
+                    Text(couponRule(coupon))
                         .font(.chein(.caption))
                         .foregroundStyle(usable ? CheinColor.warning : CheinColor.textTertiary)
                         .multilineTextAlignment(.center)
@@ -346,10 +345,10 @@ struct L11SheetHost: View {
                 .padding(CheinRadius.s)
                 .frame(width: CheinSpace.rowHeight + CheinSpace.sectionTop)
                 .frame(maxHeight: .infinity)
-                .background(usable ? CheinColor.warning.opacity(0.18) : CheinColor.secondaryFill)
+                .background(usable ? CheinColor.secondaryFill : CheinColor.surface)
                 .overlay(alignment: .trailing) {
                     StubDash()
-                        .stroke(CheinColor.textPrimary.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [CheinRadius.xs / 2, CheinRadius.xs / 2]))
+                        .stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 2, dash: [CheinRadius.xs / 2, CheinRadius.xs / 2]))
                         .frame(width: 2)
                 }
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -376,10 +375,24 @@ struct L11SheetHost: View {
             .frame(minHeight: CheinSpace.rowHeight + CheinSpace.side)
             .background(CheinColor.surface)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
-            .opacity(usable ? 1 : 0.45)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(store.couponID == coupon.id ? .isSelected : .isButton)
+    }
+
+    private func couponFace(_ coupon: L11Coupon) -> String {
+        if let rate = coupon.rate {
+            let fold = Int((rate * 10).rounded())
+            let percent = Int(((1 - rate) * 100).rounded())
+            return t("\(fold)折", "\(percent)% off")
+        }
+        return L11Money.plain(coupon.off)
+    }
+
+    private func couponRule(_ coupon: L11Coupon) -> String {
+        coupon.minSpend > 0
+            ? t("满 \(Int(coupon.minSpend)) 可用", "Spend \(Int(coupon.minSpend))")
+            : t("无门槛", "No requirements")
     }
 
     private func couponWhy(_ coupon: L11Coupon) -> String? {
@@ -409,7 +422,7 @@ struct L11SheetHost: View {
                 payMethod("wx", "message", t("微信支付", "WeChat Pay"))
                 payMethod("apple", "applelogo", "Apple Pay")
             }
-            L11Pill(title: t("确认支付 \(L11Money.fixed(store.quote.total))", "Confirm payment \(L11Money.fixed(store.quote.total))")) {
+            CheinButton(t("确认支付 \(L11Money.fixed(store.quote.total))", "Confirm payment \(L11Money.fixed(store.quote.total))")) {
                 store.confirmPayment()
             }
             ViewThatFits(in: .horizontal) {
@@ -511,7 +524,7 @@ struct L11SheetHost: View {
                     .background(CheinColor.secondaryFill, in: Capsule())
             case .fail:
                 ZStack {
-                    Circle().fill(CheinColor.destructive.opacity(0.2))
+                    Circle().fill(CheinColor.secondaryFill)
                     Image(systemName: "xmark")
                         .font(.chein(.title2, weight: .bold))
                         .foregroundStyle(CheinColor.destructive)
@@ -527,7 +540,7 @@ struct L11SheetHost: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                L11Pill(title: t("知道了", "Got it"), kind: .secondary, fills: false) {
+                CheinButton(t("知道了", "Got it"), kind: .secondary) {
                     store.sheet = nil
                 }
             }
@@ -583,7 +596,7 @@ struct L11DialogOverlay: View {
 
     var body: some View {
         ZStack {
-            CheinColor.ground.opacity(0.72)
+            CheinColor.ground
                 .ignoresSafeArea()
                 .onTapGesture {
                     store.dialog = nil
@@ -619,12 +632,18 @@ struct L11DialogOverlay: View {
             moreActions
         default:
             if copy.confirm.isEmpty == false {
-                L11Pill(title: copy.confirm, kind: copy.danger ? .destructive : .primary, haptic: copy.danger ? .warning : .medium) {
-                    confirm()
+                if copy.danger {
+                    L11Pill(title: copy.confirm, kind: .destructive, haptic: .warning) {
+                        confirm()
+                    }
+                } else {
+                    CheinButton(copy.confirm) {
+                        confirm()
+                    }
                 }
             }
             if copy.cancel.isEmpty == false {
-                L11Pill(title: copy.cancel, kind: .secondary) {
+                CheinButton(copy.cancel, kind: .secondary) {
                     store.dialog = nil
                     store.pulse(.selection)
                 }
@@ -634,25 +653,25 @@ struct L11DialogOverlay: View {
 
     private func addressActions(full: Bool) -> some View {
         VStack(spacing: CheinRadius.s) {
-            L11Pill(title: t("在地图中打开", "Open in Maps"), kind: .secondary) {
+            CheinButton(t("在地图中打开", "Open in Maps"), kind: .secondary) {
                 store.dialog = nil
-                store.go("roam-map")
+                store.go(CheinLink.to("roam-map"))
             }
             if full {
-                L11Pill(title: t("用 Apple 地图导航", "Navigate with Apple Maps"), kind: .secondary) {
+                CheinButton(t("用 Apple 地图导航", "Navigate with Apple Maps"), kind: .secondary) {
                     store.dialog = nil
                     store.toast(t("正在打开 Apple 地图", "Opening Apple Maps"))
                 }
-                L11Pill(title: t("用高德地图导航", "Navigate with Amap"), kind: .secondary) {
+                CheinButton(t("用高德地图导航", "Navigate with Amap"), kind: .secondary) {
                     store.dialog = nil
                     store.toast(t("正在打开高德地图", "Opening Amap"))
                 }
             }
-            L11Pill(title: t("复制地址", "Copy address"), kind: .secondary) {
+            CheinButton(t("复制地址", "Copy address"), kind: .secondary) {
                 store.dialog = nil
                 store.toast(t("地址已复制", "Address copied"))
             }
-            L11Pill(title: t("取消", "Cancel"), kind: .secondary) {
+            CheinButton(t("取消", "Cancel"), kind: .secondary) {
                 store.dialog = nil
                 store.pulse(.selection)
             }
@@ -661,20 +680,20 @@ struct L11DialogOverlay: View {
 
     private var moreActions: some View {
         VStack(spacing: CheinRadius.s) {
-            L11Pill(title: t("分享活动", "Share event"), kind: .secondary) { store.openShare() }
-            L11Pill(title: t("复制活动链接", "Copy event link"), kind: .secondary) {
+            CheinButton(t("分享活动", "Share event"), kind: .secondary) { store.openShare() }
+            CheinButton(t("复制活动链接", "Copy event link"), kind: .secondary) {
                 store.dialog = nil
                 store.toast(t("链接已复制", "Link copied"))
             }
-            L11Pill(title: t("查看主题路线", "View theme route"), kind: .secondary) {
+            CheinButton(t("查看主题路线", "View theme route"), kind: .secondary) {
                 store.dialog = nil
-                store.go("topic-detail")
+                store.go(CheinLink.to("topic-detail"))
             }
             L11Pill(title: t("举报活动", "Report event"), kind: .destructive, haptic: .warning) {
                 store.dialog = nil
-                store.go("report")
+                store.go(CheinLink.to("report"))
             }
-            L11Pill(title: t("取消", "Cancel"), kind: .secondary) {
+            CheinButton(t("取消", "Cancel"), kind: .secondary) {
                 store.dialog = nil
                 store.pulse(.selection)
             }
@@ -723,7 +742,7 @@ struct L11DialogOverlay: View {
             store.confirmNonrefundable()
         case .pendingPay:
             store.dialog = nil
-            store.go("order-detail")
+            store.go(CheinLink.to("order-detail"))
         case .leaveWaitlist, .giveUpSpot:
             store.leaveWaitlist(lang: lang)
         case .deleteParticipant:
