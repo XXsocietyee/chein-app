@@ -52,6 +52,8 @@ struct OfficialDetailView: View {
                         }
                     }
                 )
+            } else if state == "normal" || state == "joined" || state == "ended" {
+                content
             } else {
                 content
             }
@@ -112,7 +114,7 @@ struct OfficialDetailView: View {
             .padding(.bottom, CheinRadius.s)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 250)
+        .frame(height: CheinSpace.rowHeight * 4)
     }
 
     private var officialMark: Text {
@@ -195,7 +197,7 @@ struct OfficialDetailView: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             L11ValueRow(title: t("上海 · 外滩", "Shanghai · the Bund"), value: t("查看地图", "View map"), systemImage: "mappin", showsChevron: true) {
-                store.go("roam-map")
+                store.go(CheinLink.to("roam-map"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -221,7 +223,7 @@ struct OfficialDetailView: View {
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 LinearGradient(colors: [tone.opacity(0.55), CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 100)
+                    .frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinRadius.xs)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(title)
                         .font(.chein(.body, weight: .semibold))
@@ -234,7 +236,7 @@ struct OfficialDetailView: View {
                 }
                 .padding(CheinRadius.s)
             }
-            .frame(width: 200, alignment: .leading)
+            .frame(width: CheinHit.minimum * 4 + CheinSpace.titleToContent, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(.plain)
@@ -265,7 +267,7 @@ struct OfficialDetailView: View {
                     if index > 0 {
                         Rectangle()
                             .fill(CheinColor.textTertiary.opacity(0.35))
-                            .frame(height: 0.5)
+                            .frame(height: 1)
                             .padding(.leading, CheinSpace.side + CheinRadius.l + CheinRadius.s)
                     }
                     Button {
@@ -304,7 +306,7 @@ struct OfficialDetailView: View {
                             Spacer(minLength: CheinRadius.xs)
                             Text(status(mission).text(lang))
                                 .font(.chein(.footnote, weight: .semibold))
-                                .foregroundStyle(statusColor(mission))
+                                .foregroundStyle(missionTone(mission))
                                 .multilineTextAlignment(.trailing)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -335,10 +337,10 @@ struct OfficialDetailView: View {
             return
         }
         if mission.arrive {
-            store.go("roam")
+            store.go(CheinLink.to("roam"))
             return
         }
-        store.go("topic-detail")
+        store.go(CheinLink.to("topic-detail"))
     }
 
     private func status(_ mission: L11Mission) -> CheinCopy {
@@ -348,7 +350,7 @@ struct OfficialDetailView: View {
         return CheinCopy(zh: "自动同步", en: "Auto sync")
     }
 
-    private func statusColor(_ mission: L11Mission) -> Color {
+    private func missionTone(_ mission: L11Mission) -> Color {
         if joined && mission.done { return CheinColor.success }
         if mission.arrive { return CheinColor.accent }
         return CheinColor.textTertiary
@@ -369,13 +371,13 @@ struct OfficialDetailView: View {
     private var boardLine: some View {
         Rectangle()
             .fill(CheinColor.textTertiary.opacity(0.35))
-            .frame(height: 0.5)
+            .frame(height: 1)
             .padding(.leading, CheinSpace.side)
     }
 
     private func rank(_ place: Int, _ name: CheinCopy, _ value: CheinCopy, tone: Color) -> some View {
         Button {
-            store.go("friend-profile")
+            store.go(CheinLink.to("friend-profile"))
         } label: {
             HStack(spacing: CheinRadius.s) {
                 Text("\(place)")
@@ -448,11 +450,11 @@ struct OfficialDetailView: View {
                 ) {}
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else if joined {
-                L11Pill(title: t("去漫游 · 验证到达", "Go Roam · Verify arrival")) {
-                    store.go("roam")
+                CheinButton(t("去漫游 · 验证到达", "Go Roam · Verify arrival")) {
+                    store.go(CheinLink.to("roam"))
                 }
             } else {
-                L11Pill(title: t("立即报名", "Sign up now"), busy: joining) {
+                CheinButton(t("立即报名", "Sign up now")) {
                     guard joining == false else { return }
                     joining = true
                     Task {

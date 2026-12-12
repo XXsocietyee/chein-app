@@ -50,6 +50,8 @@ public struct L11CheckoutRoot: View {
         .sheet(item: Binding(get: { store.sheet }, set: { store.sheet = $0 })) { item in
             if item == .review {
                 L11ReviewSheet(store: store)
+            } else if item == .participantForm {
+                L11ParticipantForm(store: store)
             } else {
                 L11SheetHost(store: store, sheet: item)
             }

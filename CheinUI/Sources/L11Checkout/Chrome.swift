@@ -350,12 +350,12 @@ struct L11Skeleton: View {
         VStack(alignment: .leading, spacing: 0) {
             Rectangle()
                 .fill(CheinColor.surface)
-                .frame(height: 260)
+                .frame(height: CheinSpace.rowHeight * 4 + CheinRadius.s)
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                bar(fraction: 0.7, height: 28)
+                bar(fraction: 0.7, height: CheinRadius.l)
                 bar(fraction: 0.5, height: CheinSpace.side)
-                bar(fraction: 1, height: 120)
-                bar(fraction: 1, height: 120)
+                bar(fraction: 1, height: CheinSpace.rowHeight + CheinSpace.fieldHeight)
+                bar(fraction: 1, height: CheinSpace.rowHeight + CheinSpace.fieldHeight)
             }
             .padding(CheinSpace.side)
             .padding(.top, CheinSpace.side)
@@ -368,7 +368,7 @@ struct L11Skeleton: View {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
                     CheinRadius.continuous(CheinRadius.s)
                         .fill(CheinColor.surface)
-                        .frame(width: 112, height: 70)
+                        .frame(width: CheinHit.minimum * 2 + CheinSpace.titleToContent, height: CheinSpace.rowHeight + CheinRadius.xs)
                     VStack(alignment: .leading, spacing: CheinRadius.s) {
                         bar(fraction: 0.8, height: CheinSpace.side)
                         bar(fraction: 0.55, height: CheinRadius.s)
@@ -586,7 +586,7 @@ struct L11Prompt: View {
             var rows = [
                 L11PromptItem(title: t("在地图中打开", "Open in Maps"), role: .plain) {
                     store.dialog = nil
-                    store.go("roam-map")
+                    store.go(CheinLink.to("roam-map"))
                 }
             ]
             if full {
@@ -614,11 +614,11 @@ struct L11Prompt: View {
                 },
                 L11PromptItem(title: t("查看主题路线", "View theme route"), role: .plain) {
                     store.dialog = nil
-                    store.go("topic-detail")
+                    store.go(CheinLink.to("topic-detail"))
                 },
                 L11PromptItem(title: t("举报活动", "Report event"), role: .plainDanger) {
                     store.dialog = nil
-                    store.go("report")
+                    store.go(CheinLink.to("report"))
                 },
                 L11PromptItem(title: t("取消", "Cancel"), role: .ghost) { close() }
             ]
@@ -652,23 +652,27 @@ struct L11PromptButton: View {
     var action: () -> Void
     @State private var taps = 0
 
-    var body: some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(foreground)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .padding(.horizontal, CheinSpace.side)
-                .background(background, in: Capsule())
+    @ViewBuilder var body: some View {
+        if role == .primary {
+            CheinButton(title, action: action)
+        } else {
+            Button {
+                taps += 1
+                action()
+            } label: {
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(foreground)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .padding(.horizontal, CheinSpace.side)
+                    .background(background, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .frame(minHeight: CheinHit.minimum)
+            .cheinHaptic(haptic, trigger: taps)
         }
-        .buttonStyle(.plain)
-        .frame(minHeight: CheinHit.minimum)
-        .cheinHaptic(haptic, trigger: taps)
     }
 
     private var foreground: Color {
@@ -684,7 +688,7 @@ struct L11PromptButton: View {
         switch role {
         case .primary, .danger: CheinColor.primaryFill
         case .plain, .plainDanger: CheinColor.secondaryFill
-        case .ghost: CheinColor.textPrimary.opacity(0.07)
+        case .ghost: CheinColor.ground
         }
     }
 

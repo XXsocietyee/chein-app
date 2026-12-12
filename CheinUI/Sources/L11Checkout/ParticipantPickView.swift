@@ -8,7 +8,7 @@ struct ParticipantPickView: View {
 
     private var state: String { store.participantState }
     private var showsList: Bool {
-        state != "loading" && state != "error" && state != "empty" && store.participants.isEmpty == false
+        (state == "normal" || state == "max") && store.participants.isEmpty == false
     }
 
     var body: some View {
@@ -33,20 +33,16 @@ struct ParticipantPickView: View {
                     }
                 )
             } else if state == "empty" || store.participants.isEmpty {
-                L11Status(
-                    systemImage: "person",
-                    title: t("还没有参与人信息", "No participant info yet"),
-                    detail: t("报名活动需要参与人的姓名和手机号", "Signing up requires the participant's name and phone number"),
-                    actionTitle: t("新增参与人信息", "Add participant info"),
-                    action: { store.beginAddParticipant() }
-                )
+                emptyState
+            } else if state == "normal" || state == "max" {
+                list
             } else {
                 list
             }
         }
         .safeAreaInset(edge: .bottom) {
             if showsList {
-                L11Pill(title: t("确认（已选 \(store.picked.count)/\(store.need)）", "Confirm (selected \(store.picked.count)/\(store.need))")) {
+                CheinButton(t("确认（已选 \(store.picked.count)/\(store.need)）", "Confirm (selected \(store.picked.count)/\(store.need))")) {
                     store.confirmParticipantPage(lang: lang)
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -63,6 +59,16 @@ struct ParticipantPickView: View {
             store.openFormOnAppear = false
             store.beginAddParticipant()
         }
+    }
+
+    private var emptyState: some View {
+        L11Status(
+            systemImage: "person",
+            title: t("还没有参与人信息", "No participant info yet"),
+            detail: t("报名活动需要参与人的姓名和手机号", "Signing up requires the participant's name and phone number"),
+            actionTitle: t("新增参与人信息", "Add participant info"),
+            action: { store.beginAddParticipant() }
+        )
     }
 
     private var plus: some View {
@@ -167,6 +173,64 @@ struct ParticipantPickView: View {
             return t("本单需要 1 位参与人 · 已选 \(count)", "This order needs 1 participant · Selected \(count)")
         }
         return t("本单需要 \(store.need) 位参与人 · 已选 \(count)", "This order needs \(store.need) participants · Selected \(count)")
+    }
+
+    private func t(_ zh: String, _ en: String) -> String {
+        L11TextPair.text(lang, zh: zh, en: en)
+    }
+}
+
+struct L11ParticipantForm: View {
+    var store: L11Store
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        L11Scroll {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                HStack(alignment: .center) {
+                    Text(store.editingID == nil ? t("新增参与人", "Add participant") : t("编辑参与人", "Edit participants"))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: CheinRadius.s)
+                    CheinGlassClose { store.sheet = nil }
+                }
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    Text(t("姓名", "Name"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                    CheinField(
+                        t("与证件一致的姓名", "Name matching your ID"),
+                        text: Binding(get: { store.formName }, set: { store.formName = String($0.prefix(20)) })
+                    )
+                }
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    Text(t("手机号", "Phone number"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                    CheinField(
+                        t("11 位手机号", "11-digit phone number"),
+                        text: Binding(get: { store.formPhone }, set: { store.formPhone = String($0.filter(\.isNumber).prefix(11)) })
+                    )
+                }
+                HStack {
+                    Spacer()
+                    CheinFormConfirm(isComplete: store.participantFormComplete, missing: store.participantMissing(lang: lang)) {
+                        store.saveParticipant(lang: lang)
+                    }
+                    Spacer()
+                }
+                if store.editingID != nil {
+                    L11Pill(title: t("删除参与人", "Remove attendee"), kind: .destructive) {
+                        store.dialog = .deleteParticipant
+                        store.pulse(.warning)
+                    }
+                }
+            }
+            .padding(CheinSpace.side)
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 
     private func t(_ zh: String, _ en: String) -> String {

@@ -563,7 +563,7 @@ final class L11Store {
         applyCheckout("normal")
         aid = "a1"
         tid = chosen
-        go("checkout")
+        go(CheinLink.to("checkout"))
     }
 
     func pickActivityTicket(_ ticket: L11Ticket, lang: CheinLang) {
@@ -600,7 +600,7 @@ final class L11Store {
         let chosen = pendingTicket.isEmpty ? "stu" : pendingTicket
         applyCheckout("sold-out")
         tid = chosen
-        go("checkout", state: "sold-out")
+        go(CheinLink.to("checkout"), state: "sold-out")
     }
 
     func submitReview(lang: CheinLang) {
