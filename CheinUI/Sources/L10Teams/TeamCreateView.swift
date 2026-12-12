@@ -15,12 +15,12 @@ struct TeamCreateView: View {
     private let tickets: [Ticket] = [
         Ticket(
             title: L10Word.topicName,
-            subtitle: CheinCopy(zh: "12月13日 周六 19:30 · 标准单人票", en: "Sat, Dec 13, 19:30 · Standard single ticket"),
+            subtitle: CheinCopy(zh: "12月13日 周六 19:30 · 标准单人票", en: "Sat, Dec 13 19:30 · Standard single ticket"),
             started: false
         ),
         Ticket(
             title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"),
-            subtitle: CheinCopy(zh: "12月14日 10:00 · 已开场", en: "Dec 14, 10:00 · Already started"),
+            subtitle: CheinCopy(zh: "12月14日 10:00 · 已开场", en: "Dec 14 10:00 · started"),
             started: true
         )
     ]
@@ -33,8 +33,13 @@ struct TeamCreateView: View {
     }
 
     var body: some View {
-        L10Scaffold(title: CheinCopy(zh: "发起组队", en: "Start a team")) {
-            Group {
+        L10Scaffold(title: CheinCopy(zh: "发起组队", en: "Start a team"), collapsesTitle: true) {
+            VStack(alignment: .leading, spacing: 0) {
+                if phase == "signed-out" || phase == "no-ticket" || phase == "success" {
+                    L10Text(copy: CheinCopy(zh: "发起组队", en: "Start a team"), style: .title1, weight: .bold)
+                        .padding(.horizontal, CheinSpace.side)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 if phase == "signed-out" {
                     signedOut
                 } else if phase == "no-ticket" {
@@ -73,7 +78,7 @@ struct TeamCreateView: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinRadius.s)
 
-            L10SectionTitle(title: CheinCopy(zh: "场次", en: "Sessions"))
+            L10SectionTitle(title: CheinCopy(zh: "场次", en: "Sessions"), compact: true)
             L10Card {
                 Button {
                     sheet = .activity
@@ -83,7 +88,7 @@ struct TeamCreateView: View {
                 .buttonStyle(L10Press())
             }
 
-            L10SectionTitle(title: CheinCopy(zh: "加入方式", en: "How people join"))
+            L10SectionTitle(title: CheinCopy(zh: "加入方式", en: "How to join"), compact: true)
             L10Card {
                 VStack(spacing: 0) {
                     if started {
@@ -137,7 +142,7 @@ struct TeamCreateView: View {
             if phase == "error" {
                 L10InlineError(
                     title: CheinCopy(zh: "创建队伍失败，请稍后重试", en: "Couldn't create team. Try again later."),
-                    detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Try again later."),
+                    detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later"),
                     action: L10Word.retry
                 ) {
                     phase = "submitting"
@@ -186,6 +191,7 @@ struct TeamCreateView: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: CheinRadius.xs)
                         L10CopyChip(title: L10Word.copy, done: L10Word.copied) {
+                            L10Pasteboard.copy(L10Word.teamCode)
                             session.say(L10Word.codeCopied, lang)
                         }
                     }
@@ -195,7 +201,7 @@ struct TeamCreateView: View {
 
             VStack(spacing: CheinRadius.s) {
                 CheinButton(L10Word.invite.text(lang)) { sheet = .invite }
-                CheinButton(CheinCopy(zh: "进入队伍", en: "Open the team").text(lang), kind: .secondary) {
+                CheinButton(CheinCopy(zh: "进入队伍", en: "Join team").text(lang), kind: .secondary) {
                     router.to("team-detail", state: "normal")
                 }
             }
@@ -205,8 +211,8 @@ struct TeamCreateView: View {
 
     private var signedOut: some View {
         L10Status(
-            title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
-            detail: CheinCopy(zh: "登录后和朋友组队出发", en: "Log in to team up with friends"),
+            title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+            detail: CheinCopy(zh: "登录后和朋友组队出发", en: "Sign in to team up with friends"),
             systemImage: "person",
             primary: L10Word.login
         ) {
@@ -230,11 +236,12 @@ struct TeamCreateView: View {
     }
 
     private var successDetail: CheinCopy {
-        let modeZH = (started || inviteOnly) ? "仅邀请" : "公开招募"
-        let modeEN = (started || inviteOnly) ? "Invite only" : "Open recruitment"
+        let invite = started || inviteOnly
+        let modeZH = invite ? "仅邀请" : "公开招募"
+        let modeEN = invite ? "Invite only" : "Open recruitment"
         return CheinCopy(
             zh: "\(size) 人队伍 · \(modeZH)。把邀请码发给队友，他们就能加入。",
-            en: "\(size)-person team · \(modeEN). Send the invite code and teammates can join."
+            en: "\(size)-person team · \(modeEN). Send the invite code to teammates so they can join."
         )
     }
 
@@ -269,7 +276,7 @@ struct TeamCreateView: View {
                 session.say(CheinCopy(zh: "\(count) 人队伍 · 准备创建", en: "\(count)-person team · Ready to create"), lang)
             }
         case .invite:
-            L10InviteSheet(code: L10Word.teamCode) {}
+            L10InviteSheet(code: L10Word.teamCode, onCopy: {}, onLeave: { sheet = nil })
         }
     }
 
