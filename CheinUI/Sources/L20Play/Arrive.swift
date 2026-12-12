@@ -1,0 +1,499 @@
+import CheinDesign
+import SwiftUI
+
+struct PlayArrivePage: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L20Session
+
+    @ViewBuilder var body: some View {
+        PlayScreen(navTitle: "到达核验", trailing: .scan) {
+            if session.state == "offline" {
+                offline
+            } else if let fix = Arrivals.all[session.state] {
+                ArrivalMap(fix: fix)
+                    .padding(.bottom, CheinSpace.cardGap)
+                if let step = stepIndex {
+                    HStack(spacing: CheinSpace.cardGap) {
+                        ForEach(0..<3, id: \.self) { index in
+                            Capsule()
+                                .fill(index <= step ? CheinColor.success : CheinColor.secondaryFill)
+                                .frame(height: CheinRadius.xs)
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .accessibilityLabel(Text(L20Copy.s("到达进度").text(lang)))
+                }
+                Txt(fix.tag, style: .footnote, weight: .semibold, role: fix.tone)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, CheinSpace.cardGap)
+                    .background(CheinColor.secondaryFill, in: Capsule())
+                    .padding(.horizontal, CheinSpace.side)
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    Txt(fix.title, style: .title3, weight: .bold)
+                    if session.state == "pending" {
+                        Txt("网络不稳，服务器还没回复。我们不会把它当成失败，\(session.pendingLeft) 秒后自动重试。", en: "The network is shaky and the server hasn't answered. This is not a failure. Retrying in \(session.pendingLeft) s.")
+                    } else {
+                        Txt(fix.body)
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                PlayCard {
+                    KV(key: "站点", value: Arrivals.station)
+                    KV(key: "地址", value: Arrivals.address)
+                    KV(key: "章节", value: Arrivals.chapter)
+                }
+                .padding(.horizontal, CheinSpace.side)
+            }
+        } bottom: {
+            bar
+        }
+        .task(id: session.state) { await countdown() }
+    }
+
+    private var stepIndex: Int? {
+        ["approaching", "in-range", "passed"].firstIndex(of: session.state)
+    }
+
+    @ViewBuilder private var bar: some View {
+        VStack(spacing: CheinSpace.cardGap) {
+            switch session.state {
+            case "approaching":
+                PButton("我已到达", enabled: false, reason: "走到站点 50 米内才会点亮") {}
+                PButton("为什么还不能到达", kind: .secondary) { session.sheet = .whyArrive }
+            case "in-range":
+                SealHold(title: "按住盖印 · 我已到达", done: "已到达老码头") { session.setState("passed") }
+                PButton("扫现场的码", kind: .secondary) { session.open("play-scan") }
+            case "too-far":
+                PButton("换一条近的路线") { session.open("play-hub") }
+                PButton("判定规则", kind: .secondary) { session.sheet = .whyArrive }
+            case "weak-gps":
+                PButton("扫码到达") { session.open("play-scan") }
+                PButton("重新定位", kind: .secondary, haptic: .success) {
+                    session.report("已重新定位")
+                    session.setState("in-range")
+                }
+            case "guard":
+                PButton("现场扫码") { session.open("play-scan") }
+                PButton("申诉", kind: .secondary) { session.setState("appeal") }
+            case "appeal":
+                PButton("填写申诉") { session.sheet = .appeal }
+                PButton("先不申诉", kind: .secondary) { session.back() }
+            case "appeal-sent":
+                PButton("继续下一站") { session.open("play-session", state: "leg", outcome: "已继续下一站") }
+            case "pending":
+                PButton("现在重试", kind: .secondary, haptic: .success) { session.setState("passed") }
+                PButton("稍后再看", kind: .secondary) { session.back() }
+            case "passed":
+                PButton("看故事") { session.open("play-session", state: "story", outcome: "已打开故事") }
+            case "offline":
+                PButton("重试", haptic: .success) { session.setState("in-range") }
+            default:
+                EmptyView()
+            }
+        }
+    }
+
+    private var offline: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            Banner(zh: "网络未连接，显示的是上次缓存的内容", role: .destructive, system: "wifi.slash")
+            PlayCard {
+                Txt("网络没连上", style: .title3, weight: .bold)
+                Txt("到达需要联网核验。你的位置已暂存，恢复网络后点重试会自动提交，不会丢。")
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func countdown() async {
+        guard session.state == "pending" else { return }
+        session.pendingLeft = 5
+        while session.pendingLeft > 0 {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            if Task.isCancelled { return }
+            guard session.pageID == "play-arrive", session.state == "pending" else { return }
+            session.pendingLeft -= 1
+        }
+        if session.pageID == "play-arrive", session.state == "pending" {
+            session.setState("passed")
+        }
+    }
+}
+
+struct ArrivalMap: View {
+    @Environment(\.cheinLang) private var lang
+    let fix: ArrivalFix
+
+    @ViewBuilder var body: some View {
+        ZStack {
+            CheinColor.surface
+            Circle()
+                .stroke(fix.highlight ? CheinColor.success : CheinColor.textSecondary, style: StrokeStyle(lineWidth: CheinRadius.xs, dash: fix.highlight ? [] : [CheinRadius.xs, CheinRadius.xs]))
+                .frame(width: PlayMeasure.tile, height: PlayMeasure.tile)
+                .background(Circle().fill(fix.highlight ? CheinColor.secondaryFill : .clear))
+            VStack(spacing: CheinSpace.cardGap) {
+                Text("3")
+                    .font(.chein(.footnote, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                    .background(CheinColor.sealInk, in: Circle())
+                Txt(Arrivals.station, style: .caption, weight: .semibold)
+            }
+            GeometryReader { geo in
+                let halo = fix.accuracy > 200 ? PlayMeasure.medal : CheinSpace.rowHeight
+                Circle()
+                    .fill(CheinColor.secondaryFill)
+                    .frame(width: halo, height: halo)
+                    .position(x: geo.size.width * fix.x, y: geo.size.height * fix.y)
+                Circle()
+                    .fill(CheinColor.accent)
+                    .frame(width: CheinSpace.side, height: CheinSpace.side)
+                    .position(x: geo.size.width * fix.x, y: geo.size.height * fix.y)
+            }
+        }
+        .frame(height: PlayMeasure.map)
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .bottom) {
+            HStack(spacing: CheinSpace.cardGap) {
+                Circle().fill(fix.tone.color).frame(width: CheinRadius.xs, height: CheinRadius.xs)
+                Txt("距离 \(fix.meters) m · 精度 ±\(fix.accuracy) m · \(fix.tag)", en: "\(fix.meters) m away · accuracy ±\(fix.accuracy) m · \(L20Copy.s(fix.tag).en)", style: .footnote, weight: .semibold)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinHit.minimum)
+            .background(.ultraThinMaterial, in: Capsule())
+            .padding(.bottom, CheinSpace.side)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L20Copy.both("站点地图：\(Arrivals.station)，你距离 \(fix.meters) 米", "Map of \(L20Copy.s(Arrivals.station).en), \(fix.meters) m away").text(lang)))
+    }
+}
+
+struct WhyArriveSheet: View {
+    @EnvironmentObject private var session: L20Session
+    @ViewBuilder var body: some View {
+        SheetScaffold(title: "为什么还不能到达") {
+            PlayCard {
+                KV(key: "开局判定", value: "300 米内，精度放宽最多 200 米")
+                KV(key: "站点提示", value: "50 米内点亮「我已到达」")
+                KV(key: "定位精度", value: "超过 200 米视为定位不准")
+            }
+            Txt("端上只做预检，最终以服务器为准。走近一点，或在开阔处重新定位；实在不行就扫现场的码。")
+            PButton("知道了", kind: .secondary) { session.sheet = nil }
+        }
+    }
+}
+
+struct AppealSheet: View {
+    @EnvironmentObject private var session: L20Session
+    @ViewBuilder var body: some View {
+        SheetScaffold(title: "申诉这次到达", complete: !session.appealText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, missing: "先写清当时发生了什么", onConfirm: {
+            session.sheet = nil
+            session.setState("appeal-sent")
+            session.report("申诉已提交")
+        }) {
+            Txt("说明你当时就在现场。附一张能看出站点的照片会快很多。人工复核一般在 24 小时内完成，结果会通知你。")
+            Txt("发生了什么", style: .footnote, weight: .semibold, role: .secondary)
+            NoteField(prompt: "例如：我站在老码头 3 号门口，定位一直漂到江对岸", text: $session.appealText, minHeight: CheinSpace.fieldHeight * 2)
+            ZStack(alignment: .bottomTrailing) {
+                CheinColor.surface.frame(height: PlayMeasure.tile)
+                Txt("已附现场照片", style: .caption, weight: .semibold, role: .success)
+                    .padding(CheinSpace.side)
+            }
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .accessibilityLabel(Text(L20Copy.s("已附现场照片").zh))
+        }
+    }
+}
+
+struct PlayScanPage: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L20Session
+    @State private var code = "380512"
+
+    @ViewBuilder var body: some View {
+        ZStack(alignment: .top) {
+            CheinColor.ground.ignoresSafeArea()
+            if session.state == "denied" {
+                denied
+            } else if session.state == "manual" {
+                manual
+            } else {
+                camera
+            }
+            PlayNav(title: nil)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CheinColor.ground.ignoresSafeArea())
+    }
+
+    private var denied: some View {
+        VStack {
+            Spacer()
+            StateBox(system: "lock", title: "需要相机权限", detail: "扫码到达要用相机。你也可以手动输入码下方的 6 位数字。", action: "手动输入") {
+                session.setState("manual")
+            }
+            Spacer()
+        }
+    }
+
+    private var manual: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            Spacer().frame(height: CheinSpace.rowHeight)
+            Txt("输入现场编号", style: .title2, weight: .bold)
+                .padding(.horizontal, CheinSpace.side)
+            Txt("码牌下方有 6 位数字，比如 380 512。")
+                .padding(.horizontal, CheinSpace.side)
+            CheinField("例如：380512", text: $code)
+                .padding(.horizontal, CheinSpace.side)
+            Spacer()
+            GateButton(title: "确认到达", ready: code.filter(\.isNumber).count >= 6, missing: "先输入 6 位现场编号", haptic: .success) {
+                session.setState("success")
+            }
+            .padding(.horizontal, CheinSpace.side)
+            PButton("改用扫码", kind: .secondary) { session.setState("normal") }
+                .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    private var camera: some View {
+        let ok = session.state == "success"
+        let bad = session.state == "invalid"
+        return VStack(spacing: CheinSpace.cardGap) {
+            Spacer()
+            Txt(ok ? "已确认到达" : bad ? "这个码不属于这一站" : "对准站点的城瘾码", style: .title3, weight: .bold, align: .center)
+                .frame(maxWidth: .infinity)
+            Txt(ok ? "老码头 · 第 3 站" : bad ? "这是「外白渡桥」的码。走到老码头再扫一次。" : "码牌一般贴在门口或柜台上", role: .secondary, align: .center)
+                .frame(maxWidth: .infinity)
+            ZStack {
+                FixtureCode()
+                if session.state == "torch" {
+                    CheinColor.warning
+                }
+            }
+            .frame(width: PlayMeasure.code, height: PlayMeasure.code)
+            .overlay {
+                CheinRadius.continuous(CheinRadius.l)
+                    .stroke(ok ? CheinColor.success : CheinColor.textPrimary, lineWidth: CheinRadius.xs)
+            }
+            .accessibilityLabel(Text(L20Copy.s("扫码框").text(lang)))
+            if ok {
+                SealHold(title: "按住盖印", done: "已扫到这一站的二维码") {
+                    session.open("play-arrive", state: "passed", outcome: "已到达老码头")
+                }
+                .padding(.horizontal, CheinSpace.side)
+            } else if bad {
+                PButton("再扫一次") { session.setState("normal") }
+                    .padding(.horizontal, CheinSpace.side)
+            }
+            HStack(spacing: CheinSpace.sectionTop) {
+                round("flashlight.on.fill", session.state == "torch" ? "关掉手电筒" : "手电筒", on: session.state == "torch") {
+                    session.setState(session.state == "torch" ? "normal" : "torch")
+                }
+                Tap(action: { session.setState("success") }, haptic: .rigid) {
+                    Circle()
+                        .fill(CheinColor.primaryFill)
+                        .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                        .overlay { Circle().stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs) }
+                }
+                .accessibilityLabel(Text(L20Copy.s("识别").text(lang)))
+                round("pencil", "手动输入编号", on: false) { session.setState("manual") }
+            }
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+    }
+
+    private func round(_ system: String, _ label: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Tap(action: action, haptic: .selection) {
+            Image(systemName: system)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                .background(on ? CheinColor.warning : CheinColor.secondaryFill, in: Circle())
+        }
+        .accessibilityLabel(Text(L20Copy.s(label).text(lang)))
+    }
+}
+
+struct PlayProofPage: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L20Session
+
+    @ViewBuilder var body: some View {
+        PlayScreen(navTitle: "拍照证明") {
+            switch session.state {
+            case "consent":
+                consent
+            case "capture":
+                capture
+            case "scoring":
+                scoring(title: "正在看照片…", body: "一般 3 秒内出结果", retry: false)
+            case "pending":
+                scoring(title: "结果待确认", body: "照片已上传，判定结果还没回来。不会算失败，回到故事里也会继续等。", retry: true)
+            default:
+                result
+            }
+        } bottom: {
+            bar
+        }
+    }
+
+    private var task: some View {
+        PlayCard {
+            Txt("任务", style: .caption, weight: .semibold, role: .secondary)
+            Txt("拍下门牌上的年份", style: .title3, weight: .bold)
+            Txt("门牌在老码头 3 号门左侧，铜色，数字要清楚。")
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var consent: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            task
+            PlayCard {
+                Txt("照片怎么用", style: .title3, weight: .bold)
+                Txt("照片只用来判定这一站是否完成，会给你一个参考分。不公开，30 天后自动删除；你可以随时在设置里撤回。")
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    private var capture: some View {
+        VStack(spacing: CheinSpace.cardGap) {
+            Txt("把门牌放进框里", style: .title3, weight: .bold, align: .center).frame(maxWidth: .infinity)
+            Txt("数字清楚、不要反光", role: .secondary, align: .center).frame(maxWidth: .infinity)
+            ZStack {
+                CheinColor.surface
+                CheinRadius.continuous(CheinRadius.l).stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs)
+                    .padding(CheinSpace.sectionTop)
+            }
+            .frame(height: PlayMeasure.tile)
+            HStack(spacing: CheinSpace.sectionTop) {
+                proofIcon("photo", "从相册选") { session.report("已打开相册") }
+                Tap(action: { session.setState("scoring") }, haptic: .rigid) {
+                    Circle().fill(CheinColor.primaryFill).frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                }
+                .accessibilityLabel(Text(L20Copy.s("拍照").zh))
+                proofIcon("camera.rotate", "切换镜头") { session.report("已切换镜头") }
+            }
+            .foregroundStyle(CheinColor.textPrimary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CheinColor.ground)
+    }
+
+    private func scoring(title: String, body: String, retry: Bool) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            CheinColor.surface.frame(height: PlayMeasure.tile)
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
+                .accessibilityLabel(Text(L20Copy.s("你拍的照片").zh))
+            PlayCard {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(.chein(.title2))
+                    .foregroundStyle(CheinColor.warning)
+                    .frame(maxWidth: .infinity)
+                Txt(title, style: .title3, weight: .bold, align: .center).frame(maxWidth: .infinity)
+                Txt(body, role: .secondary, align: .center).frame(maxWidth: .infinity)
+                if retry {
+                    PButton("现在重试", kind: .secondary, haptic: .success) { session.setState("pass") }
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var result: some View {
+        let pass = session.state == "pass"
+        let score = pass ? 86 : 42
+        let checks: [(Bool, String)] = pass
+            ? [(true, "能看出是门牌"), (true, "年份数字清楚：1927"), (true, "拍摄位置在站点 50 米内")]
+            : [(true, "能看出是门牌"), (false, "数字反光，看不清年份"), (false, "画面太暗")]
+        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            ZStack(alignment: .bottomTrailing) {
+                CheinColor.surface
+                if pass {
+                    Txt("已通过", style: .caption, weight: .semibold, role: .success).padding(CheinSpace.side)
+                }
+            }
+            .frame(height: PlayMeasure.tile)
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .accessibilityLabel(Text(L20Copy.s("你拍的照片").zh))
+            PlayCard {
+                HStack(spacing: CheinSpace.cardGap) {
+                    ZStack {
+                        Circle().trim(from: 0, to: CGFloat(score) / 100)
+                            .stroke(pass ? CheinColor.success : CheinColor.warning, style: StrokeStyle(lineWidth: CheinRadius.xs, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .padding(CheinRadius.xs)
+                        Circle().fill(CheinColor.surface).padding(CheinSpace.side)
+                        Txt("\(score)", en: "\(score)", style: .title2, weight: .bold)
+                    }
+                    .frame(width: CheinSpace.rowHeight + CheinSpace.sectionTop, height: CheinSpace.rowHeight + CheinSpace.sectionTop)
+                    .accessibilityLabel(Text(L20Copy.both("参考分 \(score) 分，满分 100", "Reference score \(score) out of 100").text(lang)))
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        Txt(pass ? "参考分 86 · 通过" : "参考分 42 · 再拍一张", style: .title3, weight: .bold)
+                        Txt(pass ? "70 分以上就算完成这一站" : "70 分以上算完成。换个角度避开反光试试。")
+                    }
+                }
+                ForEach(Array(checks.enumerated()), id: \.offset) { _, check in
+                    HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                        Image(systemName: check.0 ? "checkmark" : "exclamationmark")
+                            .font(.chein(.footnote, weight: .bold))
+                            .foregroundStyle(check.0 ? CheinColor.success : CheinColor.destructive)
+                            .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                            .background(check.0 ? CheinColor.success : CheinColor.destructive, in: Circle())
+                        Txt(check.0 ? check.1 : "未通过：\(check.1)", en: check.0 ? L20Copy.s(check.1).en : "Not passed: \(L20Copy.s(check.1).en)")
+                    }
+                    .frame(minHeight: CheinHit.minimum)
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    @ViewBuilder private var bar: some View {
+        switch session.state {
+        case "consent":
+            VStack(spacing: CheinSpace.cardGap) {
+                PButton("同意并拍照") { session.setState("capture") }
+                PButton("改用扫码", kind: .secondary) { session.open("play-scan") }
+            }
+        case "pass":
+            SealHold(title: "按住盖印", done: "照片证明已盖印") {
+                session.open("play-session", state: "story", outcome: "已打开故事")
+            }
+        case "fail":
+            VStack(spacing: CheinSpace.cardGap) {
+                PButton("重拍") { session.setState("capture") }
+                PButton("认为判错了？申诉", kind: .secondary) { session.sheet = .appealPhoto }
+            }
+        default:
+            EmptyView()
+        }
+    }
+
+    private func proofIcon(_ system: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Tap(action: action, haptic: .light) {
+            Image(systemName: system)
+                .font(.chein(.body, weight: .semibold))
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                .background(CheinColor.secondaryFill, in: Circle())
+        }
+        .accessibilityLabel(Text(L20Copy.s(label).zh))
+    }
+}
+
+struct AppealPhotoSheet: View {
+    @EnvironmentObject private var session: L20Session
+    @State private var note = ""
+
+    @ViewBuilder var body: some View {
+        SheetScaffold(title: "申诉这次判定", complete: true, missing: "", onConfirm: {
+            session.sheet = nil
+            session.report("已提交申诉 · 结果会通知你")
+        }) {
+            Txt("我们会请人工再看一次照片，24 小时内给结果。")
+            Txt("补充说明（选填）", style: .footnote, weight: .semibold, role: .secondary)
+            NoteField(prompt: "例如：年份在门牌最下面一行", text: $note)
+        }
+    }
+}
