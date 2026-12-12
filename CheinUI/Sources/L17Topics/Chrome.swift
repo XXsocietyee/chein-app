@@ -89,7 +89,7 @@ struct L17IconButton: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L17PressStyle())
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(haptic, trigger: taps)
     }
@@ -107,7 +107,7 @@ struct L17ShareButton: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L17PressStyle())
         .accessibilityLabel(Text(label.text(lang)))
     }
 
@@ -138,7 +138,7 @@ struct L17Commit: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(fill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L17PressStyle())
         .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)
     }
 
@@ -161,7 +161,7 @@ struct L17TextLink: View {
             .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L17PressStyle())
     }
 }
 
@@ -239,7 +239,7 @@ struct L17EmptyState: View {
 struct L17ErrorState: View {
     let title: CheinCopy
     var detail: CheinCopy?
-    var retry: CheinCopy = L17Copy("重新加载", "Try again")
+    var retry: CheinCopy = L17Copy("重新加载", "Reload")
     let action: () -> Void
 
     @Environment(\.cheinLang) private var lang
@@ -317,7 +317,7 @@ struct L17Banner: View {
                     L17Text(actionTitle, style: .footnote, weight: .semibold)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
         }
         .padding(L17Metric.stack)
@@ -352,7 +352,7 @@ struct L17Tabs: View {
                             .frame(height: L17Metric.tight)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
         }
         .cheinHaptic(.selection, trigger: taps)
@@ -435,32 +435,243 @@ extension L17Screen where Trailing == EmptyView {
     }
 }
 
+struct L17PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
 struct L17Host<Content: View>: View {
     @Binding var session: L17Session
     @ViewBuilder var content: () -> Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
+    @State private var layers: [L17Presented] = []
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+    @State private var containerHeight: CGFloat = 0
+    @State private var sheetHeight: CGFloat = 0
+    @State private var swipe: CGFloat = 0
+    @State private var glassOn = false
+    @State private var menuOn = false
+    @State private var dismissTick = 0
+    @State private var snapTick = 0
+    @State private var dismissing = false
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            L17Ground()
-            content()
-            if session.presented == nil, let dialog = session.dialog {
-                L17DialogLayer(dialog: dialog, session: $session)
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                L17Ground()
+                content()
+                    .offset(x: swipe)
+                    .overlay(alignment: .leading) {
+                        Color.clear
+                            .frame(width: CheinSpace.titleToContent)
+                            .contentShape(Rectangle())
+                            .gesture(edgeSwipe(width: geo.size.width))
+                    }
+                scrim
+                pile
+                if layers.isEmpty, let dialog = session.dialog {
+                    L17DialogLayer(dialog: dialog, session: $session)
+                }
+                if session.dialog == nil, let notice = session.notice {
+                    L17Toast(copy: notice)
+                        .padding(L17Metric.inset)
+                        .transition(.opacity)
+                }
             }
-            if session.presented == nil, let notice = session.notice {
-                L17Toast(copy: notice)
-                    .padding(L17Metric.inset)
-                    .transition(reduceMotion ? .identity : .move(edge: .bottom))
-            }
+            .onAppear { containerHeight = geo.size.height }
+            .onChange(of: geo.size.height) { _, height in containerHeight = height }
         }
-        .animation(reduceMotion ? nil : CheinMotion.sheet, value: session.noticeTick)
+        .animation(reduceMotion ? nil : CheinMotion.glass, value: session.noticeTick)
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: session.dialog?.confirmID)
         .environment(\.l17Session, $session)
-        .sheet(item: $session.presented) { item in
-            L17SheetWrap(full: item.isFull) {
-                L17SheetRouter(item: item, session: $session)
+        .onChange(of: session.presented?.id) { _, _ in syncLayers() }
+        .cheinHaptic(.light, trigger: dismissTick)
+        .cheinHaptic(.selection, trigger: snapTick)
+    }
+
+    private var scrimOpacity: Double {
+        guard sheetHeight > 0 else { return layers.isEmpty ? 0 : 1 }
+        return Double(max(0, 1 - max(0, drag) / sheetHeight))
+    }
+
+    @ViewBuilder
+    private var scrim: some View {
+        if !layers.isEmpty {
+            CheinColor.secondaryFill
+                .opacity(scrimOpacity)
+                .ignoresSafeArea()
+                .onTapGesture { beginDismiss(restore: true) }
+                .animation(dragging || reduceMotion ? nil : CheinMotion.sheet, value: scrimOpacity)
+        }
+    }
+
+    private var pile: some View {
+        ZStack(alignment: .bottom) {
+            ForEach(Array(layers.enumerated()), id: \.element.id) { index, item in
+                let top = index == layers.count - 1
+                let menu = isMenu(item)
+                sheetSurface(item, interactive: top)
+                    .scaleEffect(top ? (menu && !menuOn ? 0.92 : 1) : 0.92)
+                    .opacity(top && menu && !menuOn ? 0 : 1)
+                    .offset(y: top && !menu ? max(0, drag) : 0)
+                    .animation(dragging || reduceMotion ? nil : CheinMotion.sheet, value: drag)
+                    .animation(reduceMotion ? nil : CheinMotion.sheet, value: layers.map(\.id))
+                    .animation(reduceMotion ? nil : (menu ? CheinMotion.pop : CheinMotion.sheet), value: menuOn)
+                    .allowsHitTesting(top)
+                    .zIndex(Double(index))
+                    .simultaneousGesture(sheetDrag)
             }
         }
+    }
+
+    private func sheetSurface(_ item: L17Presented, interactive: Bool) -> some View {
+        VStack(spacing: 0) {
+            Capsule()
+                .fill(CheinColor.textTertiary)
+                .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 2)
+                .padding(.top, L17Metric.tight)
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(Text(L17Copy("调整高度", "Adjust height").text(lang)))
+            ScrollView {
+                L17OwnedSheets(item: item, session: $session)
+            }
+            .frame(maxHeight: max(containerHeight - CheinSpace.sectionTop, CheinSpace.rowHeight))
+        }
+        .background {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .opacity(glassOn ? 1 : 0)
+                .animation(reduceMotion ? nil : CheinMotion.glass, value: glassOn)
+        }
+        .background(CheinColor.surface.opacity(glassOn ? 1 : 0))
+        .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+        .padding(.horizontal, item.isFull ? 0 : L17Metric.tight)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: L17SheetHeightKey.self, value: proxy.size.height)
+            }
+        }
+        .onPreferenceChange(L17SheetHeightKey.self) { height in
+            if interactive { sheetHeight = height }
+        }
+        .allowsHitTesting(interactive)
+    }
+
+    private var sheetDrag: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs)
+            .onChanged { value in
+                guard let top = layers.last, !isMenu(top) else { return }
+                guard value.startLocation.y < CheinSpace.rowHeight + CheinSpace.titleToContent else { return }
+                dragging = true
+                drag = max(0, value.translation.height)
+            }
+            .onEnded { value in
+                guard dragging else { return }
+                dragging = false
+                let height = max(sheetHeight, 1)
+                if value.translation.height > height / 2 {
+                    beginDismiss(restore: true)
+                } else {
+                    snapTick += 1
+                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    private func edgeSwipe(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs)
+            .onChanged { value in
+                guard layers.isEmpty, session.dialog == nil else { return }
+                swipe = max(0, value.translation.width)
+            }
+            .onEnded { _ in
+                let go = swipe > width / 2
+                if go { dismissTick += 1 } else { snapTick += 1 }
+                let motion = reduceMotion ? nil : (go ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel)
+                withAnimation(motion, completionCriteria: .logicallyComplete) {
+                    swipe = go ? width : 0
+                } completion: {
+                    if go {
+                        dismiss()
+                        swipe = 0
+                    }
+                }
+            }
+    }
+
+    private func syncLayers() {
+        if dismissing { return }
+        guard let item = session.presented else {
+            if !layers.isEmpty { beginDismiss(restore: true) }
+            return
+        }
+        if let index = layers.firstIndex(where: { $0.id == item.id }) {
+            if index < layers.count - 1 {
+                withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
+                    layers = Array(layers.prefix(index + 1))
+                    drag = 0
+                    glassOn = true
+                    menuOn = isMenu(item)
+                }
+            }
+            return
+        }
+        let menu = isMenu(item)
+        drag = menu ? 0 : containerHeight
+        menuOn = false
+        layers.append(item)
+        withAnimation(reduceMotion ? nil : CheinMotion.glass) { glassOn = true }
+        let motion = reduceMotion ? nil : (menu ? CheinMotion.pop : CheinMotion.sheet)
+        withAnimation(motion) {
+            drag = 0
+            menuOn = true
+        }
+    }
+
+    private func beginDismiss(restore: Bool) {
+        guard !dismissing, !layers.isEmpty else { return }
+        dismissing = true
+        dismissTick += 1
+        let menu = layers.last.map(isMenu) ?? false
+        let motion = reduceMotion ? nil : (menu ? CheinMotion.pop : CheinMotion.sheet)
+        withAnimation(motion, completionCriteria: .logicallyComplete) {
+            if menu {
+                menuOn = false
+            } else {
+                drag = max(sheetHeight, containerHeight)
+            }
+            glassOn = layers.count > 1
+        } completion: {
+            if !layers.isEmpty { layers.removeLast() }
+            drag = 0
+            glassOn = !layers.isEmpty
+            menuOn = layers.last.map(isMenu) ?? false
+            dismissing = false
+            let next = restore ? layers.last : nil
+            if session.presented?.id != next?.id {
+                session.presented = next
+            }
+        }
+    }
+
+    private func isMenu(_ item: L17Presented) -> Bool {
+        if case .menu = item { return true }
+        return false
+    }
+
+    @Environment(\.cheinLang) private var lang
+}
+
+private struct L17SheetHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 
@@ -512,7 +723,9 @@ struct L17DialogLayer: View {
     @Binding var session: L17Session
 
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var taps = 0
+    @State private var shown = false
 
     var body: some View {
         ZStack {
@@ -532,7 +745,7 @@ struct L17DialogLayer: View {
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                             .background(CheinColor.destructive, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                 } else {
                     CheinButton(dialog.confirmTitle.text(lang), action: confirm)
                 }
@@ -545,6 +758,11 @@ struct L17DialogLayer: View {
             .padding(L17Metric.block)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(L17Metric.inset)
+            .scaleEffect(shown ? 1 : 1.08)
+            .opacity(shown ? 1 : 0)
+        }
+        .onAppear {
+            withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = true }
         }
         .cheinHaptic(dialog.destructive ? .warning : .medium, trigger: taps)
     }
@@ -582,8 +800,13 @@ struct L17MenuSheet: View {
                     .padding(.horizontal, L17Metric.inset)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
+            Button(action: { session.presented = nil }) {
+                L17Text(L17Copy("取消", "Cancel"), style: .body, weight: .semibold, alignment: .center)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+            }
+            .buttonStyle(L17PressStyle())
         }
         .padding(.vertical, L17Metric.inset)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -624,11 +847,12 @@ struct L17Segment: View {
                         .padding(.horizontal, L17Metric.tight)
                         .background(selection == index ? CheinColor.primaryFill : Color.clear, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
         }
         .padding(L17Metric.tight)
         .background(CheinColor.surface, in: Capsule())
+        .animation(CheinMotion.push, value: selection)
         .cheinHaptic(.selection, trigger: taps)
     }
 }
@@ -649,8 +873,8 @@ struct L17ShareSheet: View {
         [
             L17ShareAction(symbol: "bubble.left", label: L17Copy("微信好友", "WeChat friends"), outcome: L17Copy("已发送给微信好友", "Sent to WeChat friend")),
             L17ShareAction(symbol: "sparkles", label: L17Copy("朋友圈", "Moments"), outcome: L17Copy("已分享到朋友圈", "Shared to Moments")),
-            L17ShareAction(symbol: "link", label: L17Copy("复制链接", "Copy link"), outcome: L17Copy("已复制链接", "Link copied")),
-            L17ShareAction(symbol: "photo", label: L17Copy("生成海报", "Create poster"), outcome: L17Copy("海报已生成，长按可保存", "Poster is ready. Press and hold to save it")),
+            L17ShareAction(symbol: "square.and.arrow.up", label: L17Copy("复制链接", "Copy link"), outcome: L17Copy("已复制链接", "Link copied")),
+            L17ShareAction(symbol: "camera", label: L17Copy("生成海报", "Create poster"), outcome: L17Copy("海报已生成，长按可保存", "Poster is ready. Press and hold to save it")),
             L17ShareAction(symbol: "arrow.down", label: L17Copy("保存图片", "Save image"), outcome: L17Copy("已保存到相册", "Saved to Photos"))
         ]
     }
@@ -676,7 +900,7 @@ struct L17ShareSheet: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                     .accessibilityValue(action.label.zh == "复制链接" ? Text(text) : Text(""))
                 }
             }

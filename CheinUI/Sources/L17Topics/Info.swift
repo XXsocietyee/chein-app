@@ -36,7 +36,7 @@ struct L17InfoGuide: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.primaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
         }
         .padding(L17Metric.stack)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -60,25 +60,33 @@ struct L17InfoGuide: View {
                 ForEach(L17Data.guideTemplates) { game in
                     HStack(alignment: .top, spacing: L17Metric.stack) {
                         Button(action: { session.go("template-detail") }) {
-                            HStack(alignment: .top, spacing: L17Metric.stack) {
-                                L17Mark(symbol: game.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
+                            L17Mark(symbol: game.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
+                        }
+                        .buttonStyle(L17PressStyle())
+                        VStack(alignment: .leading, spacing: L17Metric.tight) {
+                            Button(action: { session.go("template-detail") }) {
                                 VStack(alignment: .leading, spacing: L17Metric.tight) {
                                     L17Text(game.title, style: .body, weight: .semibold)
                                     L17Text(game.short, style: .footnote, color: CheinColor.textSecondary)
-                                    if game.uses > 0 {
-                                        L17Text(L17Copy("已玩 \(game.uses) 次", "Played \(game.uses) times"), style: .caption, color: CheinColor.textTertiary)
-                                    }
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(L17PressStyle())
+                            HStack(alignment: .center, spacing: L17Metric.tight) {
+                                L17Text(
+                                    game.uses > 0 ? L17Copy("已玩 \(game.uses) 次", "Played \(game.uses) times") : L17Copy("", ""),
+                                    style: .caption,
+                                    color: CheinColor.textTertiary
+                                )
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                Button(action: { session.go("template-detail") }) {
+                                    L17Text(L17Copy("开始", "Start"), style: .subhead, weight: .semibold, color: CheinColor.primaryText)
+                                        .frame(minWidth: CheinSpace.rowHeight, minHeight: CheinHit.minimum)
+                                        .background(CheinColor.primaryFill, in: Capsule())
+                                }
+                                .buttonStyle(L17PressStyle())
                             }
                         }
-                        .buttonStyle(.plain)
-                        Spacer(minLength: L17Metric.tight)
-                        Button(action: { session.go("template-detail") }) {
-                            L17Text(L17Copy("开始", "Start"), style: .subhead, weight: .semibold, color: CheinColor.primaryText)
-                                .frame(minWidth: CheinSpace.rowHeight, minHeight: CheinHit.minimum)
-                                .background(CheinColor.primaryFill, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
                     }
                     .padding(L17Metric.stack)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -90,7 +98,7 @@ struct L17InfoGuide: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
         }
     }
@@ -109,28 +117,39 @@ struct L17InfoGuide: View {
         default:
             VStack(spacing: 0) {
                 ForEach(L17Data.docs) { doc in
-                    Button(action: { session.go("info-detail") }) {
-                        VStack(alignment: .leading, spacing: L17Metric.tight) {
-                            L17Text(doc.title, style: .body, weight: .semibold)
-                            L17Text(doc.summary, style: .footnote, color: CheinColor.textSecondary)
+                    Button(action: { open(doc) }) {
+                        HStack(spacing: L17Metric.stack) {
+                            VStack(alignment: .leading, spacing: L17Metric.tight) {
+                                L17Text(doc.title, style: .body, weight: .semibold)
+                                L17Text(doc.summary, style: .footnote, color: CheinColor.textSecondary)
+                            }
+                            Spacer(minLength: L17Metric.tight)
+                            L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textTertiary)
                         }
+                        .padding(.horizontal, L17Metric.inset)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(minHeight: CheinSpace.rowHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                 }
             }
-            .padding(.horizontal, L17Metric.inset)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
+    }
+
+    private func open(_ doc: L17Doc) {
+        L17Handoff.docID = doc.id
+        session.docID = doc.id
+        session.go("info-detail")
     }
 }
 
 struct L17InfoDetail: View {
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
 
-    private var doc: L17Doc { L17Data.doc("d1") }
+    private var doc: L17Doc { L17Data.doc(session.docID) }
 
     var body: some View {
         L17Screen(title: L17Copy("玩法详情", "Gameplay details"), trailing: {
@@ -142,7 +161,9 @@ struct L17InfoDetail: View {
             case "loading":
                 L17Skeleton(rows: 4)
             case "missing-param":
-                L17EmptyState(symbol: "info.circle", title: L17Copy("链接已失效", "Link has expired"), actionTitle: L17Copy("返回", "Back"), primary: false) {}
+                L17EmptyState(symbol: "info.circle", title: L17Copy("链接已失效", "Link has expired"), actionTitle: L17Copy("返回", "Back"), primary: false) {
+                    dismiss()
+                }
             case "unavailable":
                 L17EmptyState(symbol: "doc.text", title: L17Copy("这篇玩法说明不在了", "This game guide is gone"), actionTitle: L17Copy("返回玩法列表", "Back to game modes"), primary: false) {
                     session.go("info-guide")
@@ -165,46 +186,78 @@ struct L17InfoDetail: View {
                     L17Text(L17Copy("分享", "Share"), style: .footnote, weight: .semibold)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
-            ForEach(Array(doc.blocks.enumerated()), id: \.offset) { _, block in
-                switch block {
-                case .heading(let copy):
-                    L17Text(copy, style: .title3, weight: .semibold).padding(.top, L17Metric.stack)
-                case .paragraph(let copy):
-                    L17Text(copy, style: .body, color: CheinColor.textSecondary)
-                case .bullets(let items):
-                    VStack(alignment: .leading, spacing: L17Metric.tight) {
-                        ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                            HStack(alignment: .top, spacing: L17Metric.tight) {
-                                Circle().fill(CheinColor.textTertiary).frame(width: L17Metric.tight, height: L17Metric.tight).padding(.top, L17Metric.tight)
-                                L17Text(item, style: .body, color: CheinColor.textSecondary)
-                            }
-                        }
-                    }
-                case .link(let copy, let page):
-                    Button(action: { session.go(page) }) {
-                        L17Text(copy, style: .body, weight: .semibold)
-                            .frame(minHeight: CheinHit.minimum, alignment: .leading)
-                    }
-                    .buttonStyle(.plain)
-                }
+            ForEach(Array(doc.blocks.enumerated()), id: \.offset) { index, block in
+                blockView(block, index: index)
             }
             L17Text(L17Copy("更多玩法说明", "More game instructions"), style: .title3, weight: .bold)
                 .padding(.top, L17Metric.section)
-            ForEach(L17Data.docs.filter { $0.id != doc.id }) { other in
-                Button(action: { session.go("info-detail") }) {
-                    VStack(alignment: .leading, spacing: L17Metric.tight) {
-                        L17Text(other.title, style: .body, weight: .semibold)
-                        L17Text(other.summary, style: .footnote, color: CheinColor.textSecondary)
+            VStack(spacing: 0) {
+                ForEach(L17Data.docs.filter { $0.id != doc.id }) { other in
+                    Button(action: {
+                        L17Handoff.docID = other.id
+                        session.docID = other.id
+                        session.go("info-detail")
+                    }) {
+                        HStack(spacing: L17Metric.stack) {
+                            VStack(alignment: .leading, spacing: L17Metric.tight) {
+                                L17Text(other.title, style: .body, weight: .semibold)
+                                L17Text(other.summary, style: .footnote, color: CheinColor.textSecondary)
+                            }
+                            Spacer(minLength: L17Metric.tight)
+                            L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textTertiary)
+                        }
+                        .padding(.horizontal, L17Metric.inset)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(minHeight: CheinSpace.rowHeight)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: CheinSpace.rowHeight)
+                    .buttonStyle(L17PressStyle())
                 }
-                .buttonStyle(.plain)
             }
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
         .padding(L17Metric.inset)
+    }
+
+    @ViewBuilder
+    private func blockView(_ block: L17Block, index: Int) -> some View {
+        let blocks = doc.blocks
+        if index > 0, case .link = block, case .paragraph = blocks[index - 1] {
+            EmptyView()
+        } else if case .paragraph(let copy) = block,
+                  index + 1 < blocks.count,
+                  case .link(let link, let page) = blocks[index + 1] {
+            Button(action: { session.go(page) }) {
+                (Text(copy.text(lang)).foregroundStyle(CheinColor.textSecondary) + Text(" ") + Text(link.text(lang)).foregroundStyle(CheinColor.accent))
+                    .font(.chein(.body))
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            }
+            .buttonStyle(L17PressStyle())
+        } else {
+            switch block {
+            case .heading(let copy):
+                L17Text(copy, style: .title3, weight: .semibold).padding(.top, L17Metric.stack)
+            case .paragraph(let copy):
+                L17Text(copy, style: .body, color: CheinColor.textSecondary)
+            case .bullets(let items):
+                VStack(alignment: .leading, spacing: L17Metric.tight) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                        HStack(alignment: .top, spacing: L17Metric.tight) {
+                            Circle().fill(CheinColor.textTertiary).frame(width: L17Metric.tight, height: L17Metric.tight).padding(.top, L17Metric.tight)
+                            L17Text(item, style: .body, color: CheinColor.textSecondary)
+                        }
+                    }
+                }
+            case .link(let copy, let page):
+                Button(action: { session.go(page) }) {
+                    L17Text(copy, style: .body, weight: .semibold, color: CheinColor.accent)
+                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                }
+                .buttonStyle(L17PressStyle())
+            }
+        }
     }
 
     private var shareText: String {

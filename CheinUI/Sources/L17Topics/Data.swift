@@ -112,29 +112,29 @@ enum L17Data {
     static let chapters: [L17Chapter] = [
         L17Chapter(
             id: "ch1",
-            title: L17Copy("第一章 · 门牌上的年份", "Chapter 1 · Years on the doorplates"),
-            story: L17Copy("老城厢的门牌藏着建筑落成的年份。找到它们，拼出第一条线索。", "The old town's doorplates hide the year each building went up. Find them and piece together the first clue."),
+            title: L17Copy("第一章 · 门牌上的年份", "Chapter 1 · The year on the house number"),
+            story: L17Copy("老城厢的门牌藏着建筑落成的年份。找到它们，拼出第一条线索。", "House numbers in the old city quarter hide the year each building was completed. Find them and piece together the first clue."),
             nodes: [
-                L17Node(id: "n1", name: L17Copy("思南公馆", "Sinan Mansions"), address: L17Copy("复兴中路 505 号", "505 Middle Fuxing Road"), game: L17Copy("细节观察", "Detail watch"), gameID: "g1", minutes: 30, symbol: "eye"),
-                L17Node(id: "n2", name: L17Copy("周公馆", "Zhou Residence"), address: L17Copy("思南路 73 号", "73 Sinan Road"), game: L17Copy("秘密问答", "Secret question"), gameID: "g2", minutes: 25, symbol: "questionmark.bubble")
+                L17Node(id: "n1", name: L17Copy("思南公馆", "Sinan Mansions"), address: L17Copy("复兴中路 505 号", "505 Middle Fuxing Road"), game: L17Copy("细节观察", "Detail spotting"), gameID: "g1", minutes: 30, symbol: "eye"),
+                L17Node(id: "n2", name: L17Copy("周公馆", "Zhou Residence"), address: L17Copy("思南路 73 号", "73 Sinan Road"), game: L17Copy("秘密问答", "Secret Q&A"), gameID: "g2", minutes: 25, symbol: "questionmark.bubble")
             ]
         ),
         L17Chapter(
             id: "ch2",
-            title: L17Copy("第二章 · 消失的钟楼", "Chapter 2 · The vanished bell tower"),
-            story: L17Copy("钟楼在 1937 年停摆。沿着钟声曾经传到的街道，找到它留下的痕迹。", "The bell tower stopped in 1937. Follow the streets the sound once reached and find what it left behind."),
+            title: L17Copy("第二章 · 消失的钟楼", "Chapter 2 · The vanished clock tower"),
+            story: L17Copy("钟楼在 1937 年停摆。沿着钟声曾经传到的街道，找到它留下的痕迹。", "The clock tower stopped in 1937. Follow the streets the bell once reached and find the traces it left."),
             nodes: [
-                L17Node(id: "n3", name: L17Copy("上海音乐厅", "Shanghai Concert Hall"), address: L17Copy("延安东路 523 号", "523 East Yan'an Road"), game: L17Copy("音乐角落", "Music corner"), gameID: "sg-music-corner", minutes: 30, symbol: "music.note"),
-                L17Node(id: "n4", name: L17Copy("大世界", "The Great World"), address: L17Copy("西藏南路 1 号", "1 South Xizang Road"), game: L17Copy("街头拼图", "Street puzzle"), gameID: "g4", minutes: 35, symbol: "puzzlepiece")
+                L17Node(id: "n3", name: L17Copy("上海音乐厅", "Shanghai Concert Hall"), address: L17Copy("延安东路 523 号", "523 Yan'an East Road"), game: L17Copy("音乐角落", "Music corner"), gameID: "sg-music-corner", minutes: 30, symbol: "music.note"),
+                L17Node(id: "n4", name: L17Copy("大世界", "The Great World"), address: L17Copy("西藏南路 1 号", "1 Xizang South Road"), game: L17Copy("街头拼图", "Street puzzle"), gameID: "g4", minutes: 35, symbol: "puzzlepiece")
             ]
         ),
         L17Chapter(
             id: "ch3",
-            title: L17Copy("第三章 · 年轮的终点", "Chapter 3 · The end of the rings"),
-            story: L17Copy("最后一组数字指向外滩。把所有年份相加，就是答案。", "The last set of numbers points to the Bund. Add every year together. That sum is the answer."),
+            title: L17Copy("第三章 · 年轮的终点", "Chapter 3 · End of the growth rings"),
+            story: L17Copy("最后一组数字指向外滩。把所有年份相加，就是答案。", "The last set of digits points to the Bund. Add up all the years to get the answer."),
             nodes: [
-                L17Node(id: "n5", name: L17Copy("和平饭店", "Peace Hotel"), address: L17Copy("南京东路 20 号", "20 East Nanjing Road"), game: L17Copy("暗号接头", "Code word"), gameID: "g3", minutes: 30, symbol: "key"),
-                L17Node(id: "n6", name: L17Copy("外滩信号塔", "Bund Signal Tower"), address: L17Copy("中山东二路 1 号", "1 East Zhongshan No. 2 Road"), game: L17Copy("拍照时刻", "Photo moment"), gameID: "g5", minutes: 20, symbol: "camera")
+                L17Node(id: "n5", name: L17Copy("和平饭店", "Peace Hotel"), address: L17Copy("南京东路 20 号", "20 East Nanjing Road"), game: L17Copy("暗号接头", "Secret code meetup"), gameID: "g3", minutes: 30, symbol: "key"),
+                L17Node(id: "n6", name: L17Copy("外滩信号塔", "Bund Signal Tower"), address: L17Copy("中山东二路 1 号", "1 Zhongshan East 2nd Road"), game: L17Copy("拍照时刻", "Photo moment"), gameID: "g5", minutes: 20, symbol: "camera")
             ]
         )
     ]
@@ -207,18 +207,18 @@ enum L17Data {
     static let guideTemplates: [L17Game] = [
         L17Game(id: "g1", title: L17Copy("城市线索路线", "City clue routes"), short: L17Copy("沿着老建筑的门牌年份，拼出城市年轮的线索", "Piece together the city's growth rings from the building numbers and years"), group: "city", minutes: 20, people: L17Copy("1-4 人", "1–4 people"), difficulty: L17Copy("简单", "Easy"), uses: 0, symbol: "map"),
         L17Game(id: "g5", title: L17Copy("拍照时刻", "Photo moment"), short: L17Copy("在指定机位复刻一张老照片", "Recreate an old photo from the marked spot"), group: "city", minutes: 15, people: L17Copy("1-8 人", "1–8 people"), difficulty: L17Copy("简单", "Easy"), uses: 1650, symbol: "camera"),
-        L17Game(id: "g3", title: L17Copy("暗号接头", "Code word"), short: L17Copy("向店员说出暗号，换取线索卡", "Say the password to staff to get a clue card"), group: "shop", minutes: 10, people: L17Copy("2-6 人", "2–6 people"), difficulty: L17Copy("简单", "Easy"), uses: 742, symbol: "key")
+        L17Game(id: "g3", title: L17Copy("暗号接头", "Secret code meetup"), short: L17Copy("向店员说出暗号，换取线索卡", "Say the password to staff to get a clue card"), group: "shop", minutes: 10, people: L17Copy("2-6 人", "2–6 people"), difficulty: L17Copy("简单", "Easy"), uses: 742, symbol: "key")
     ]
 
     static let games: [L17Game] = [
-        L17Game(id: "g1", title: L17Copy("细节观察", "Detail watch"), short: L17Copy("在建筑上找到指定细节并拍照", "Find a detail on the building and photograph it"), group: "city", minutes: 20, people: L17Copy("1-4 人", "1–4 people"), difficulty: L17Copy("简单", "Easy"), uses: 1280, symbol: "eye"),
-        L17Game(id: "g2", title: L17Copy("秘密问答", "Secret question"), short: L17Copy("回答与地点有关的问题解锁下一站", "Answer a question about the place to unlock the next stop"), group: "city", minutes: 15, people: L17Copy("1-6 人", "1–6 people"), difficulty: L17Copy("中等", "Medium"), uses: 960, symbol: "questionmark.bubble"),
-        L17Game(id: "g3", title: L17Copy("暗号接头", "Code word"), short: L17Copy("向店员说出暗号，换取线索卡", "Tell the staff the code word and take a clue card"), group: "shop", minutes: 10, people: L17Copy("2-6 人", "2–6 people"), difficulty: L17Copy("简单", "Easy"), uses: 742, symbol: "key"),
-        L17Game(id: "g4", title: L17Copy("街头拼图", "Street puzzle"), short: L17Copy("收集碎片，拼出完整的街区地图", "Collect the pieces and build the block map"), group: "city", minutes: 30, people: L17Copy("1-4 人", "1–4 people"), difficulty: L17Copy("困难", "Hard"), uses: 503, symbol: "puzzlepiece"),
+        L17Game(id: "g1", title: L17Copy("细节观察", "Detail spotting"), short: L17Copy("在建筑上找到指定细节并拍照", "Find the specified detail on the building and photograph it"), group: "city", minutes: 20, people: L17Copy("1-4 人", "1–4 people"), difficulty: L17Copy("简单", "Easy"), uses: 1280, symbol: "eye"),
+        L17Game(id: "g2", title: L17Copy("秘密问答", "Secret Q&A"), short: L17Copy("回答与地点有关的问题解锁下一站", "Answer a question about the place to unlock the next stop"), group: "city", minutes: 15, people: L17Copy("1-6 人", "1–6 people"), difficulty: L17Copy("中等", "Medium"), uses: 960, symbol: "questionmark.bubble"),
+        L17Game(id: "g3", title: L17Copy("暗号接头", "Secret code meetup"), short: L17Copy("向店员说出暗号，换取线索卡", "Say the password to staff to get a clue card"), group: "shop", minutes: 10, people: L17Copy("2-6 人", "2–6 people"), difficulty: L17Copy("简单", "Easy"), uses: 742, symbol: "key"),
+        L17Game(id: "g4", title: L17Copy("街头拼图", "Street puzzle"), short: L17Copy("收集碎片，拼出完整的街区地图", "Collect fragments to piece together the full neighborhood map"), group: "city", minutes: 30, people: L17Copy("1-4 人", "1–4 people"), difficulty: L17Copy("困难", "Hard"), uses: 503, symbol: "puzzlepiece"),
         L17Game(id: "g5", title: L17Copy("拍照时刻", "Photo moment"), short: L17Copy("在指定机位复刻一张老照片", "Recreate an old photo from the marked spot"), group: "city", minutes: 15, people: L17Copy("1-8 人", "1–8 people"), difficulty: L17Copy("简单", "Easy"), uses: 1650, symbol: "camera"),
-        L17Game(id: "g6", title: L17Copy("盲品挑战", "Blind taste"), short: L17Copy("蒙眼品尝，猜出三种味道", "Taste blind and name three flavors"), group: "shop", minutes: 20, people: L17Copy("2-6 人", "2–6 people"), difficulty: L17Copy("中等", "Medium"), uses: 388, symbol: "mouth"),
-        L17Game(id: "g7", title: L17Copy("城市接力", "City relay"), short: L17Copy("小队分段接力完成路线", "A squad relays the route in legs"), group: "team", minutes: 40, people: L17Copy("4-12 人", "4–12 people"), difficulty: L17Copy("中等", "Medium"), uses: 214, symbol: "figure.run"),
-        L17Game(id: "g8", title: L17Copy("分支剧情", "Branching story"), short: L17Copy("每个选择通往不同的结局", "Every choice leads to a different ending"), group: "team", minutes: 35, people: L17Copy("1-4 人", "1–4 people"), difficulty: L17Copy("困难", "Hard"), uses: 177, symbol: "book.closed")
+        L17Game(id: "g6", title: L17Copy("盲品挑战", "Blind tasting challenge"), short: L17Copy("蒙眼品尝，猜出三种味道", "Blindfolded tasting; guess three flavors"), group: "shop", minutes: 20, people: L17Copy("2-6 人", "2–6 people"), difficulty: L17Copy("中等", "Medium"), uses: 388, symbol: "mouth"),
+        L17Game(id: "g7", title: L17Copy("城市接力", "City relay"), short: L17Copy("小队分段接力完成路线", "Squad completes the route in relay segments"), group: "team", minutes: 40, people: L17Copy("4-12 人", "4–12 people"), difficulty: L17Copy("中等", "Medium"), uses: 214, symbol: "figure.run"),
+        L17Game(id: "g8", title: L17Copy("分支剧情", "Branching story"), short: L17Copy("每个选择通往不同的结局", "Each choice leads to a different ending"), group: "team", minutes: 35, people: L17Copy("1-4 人", "1–4 people"), difficulty: L17Copy("困难", "Hard"), uses: 177, symbol: "book.closed")
     ]
 
     static let shelfGames: [L17Game] = [
@@ -273,12 +273,12 @@ enum L17Data {
     ]
 
     static let topics: [L17Topic] = [
-        L17Topic(id: "t1", title: L17Copy("老建筑年份线索", "Years in old buildings"), subtitle: L17Copy("沿着城市年轮，找到建筑细节与街区故事", "Follow the city's rings to building details and block stories"), type: L17Copy("城市定向", "City Orienteering"), price: 39, hours: 4, nodes: 6, sold: 128, rating: 4.8, author: L17Copy("城瘾官方", "Chein"), city: L17Copy("上海", "Shanghai"), symbol: "building.columns", look: L17Copy("城市", "City")),
-        L17Topic(id: "t2", title: L17Copy("街头寻味猎人", "Street flavor hunter"), subtitle: L17Copy("一条巷子一口味道", "One lane, one flavor"), type: L17Copy("自由探索", "Free Explore"), price: 39, hours: 4, nodes: 5, sold: 342, rating: 4.9, author: L17Copy("寻味城市小队", "Flavor City crew"), city: L17Copy("上海", "Shanghai"), symbol: "fork.knife", look: L17Copy("纸本", "Paper")),
-        L17Topic(id: "t3", title: L17Copy("高温末日逃生", "Heatwave escape"), subtitle: L17Copy("浦东四座室内方舟", "Four indoor arks in Pudong"), type: L17Copy("自由探索", "Free Explore"), price: 59, hours: 6, nodes: 4, sold: 86, rating: 4.7, author: L17Copy("城瘾官方", "Chein"), city: L17Copy("上海", "Shanghai"), symbol: "sun.max", look: L17Copy("末世", "Apocalypse")),
-        L17Topic(id: "t4", title: L17Copy("苏州河胶片计划", "Suzhou Creek on film"), subtitle: L17Copy("沿苏州河寻找四个镜头", "Find four shots along Suzhou Creek"), type: L17Copy("自由探索", "Free Explore"), price: 49, hours: 5, nodes: 4, sold: 64, rating: 4.6, author: L17Copy("苏州河摄影社", "Suzhou Creek Photo Club"), city: L17Copy("上海", "Shanghai"), symbol: "camera", look: L17Copy("星尘", "Stardust")),
-        L17Topic(id: "t5", title: L17Copy("中年的一天", "A day in midlife"), subtitle: L17Copy("把一天过成一部短片", "Live one day like a short film"), type: L17Copy("城市剧情", "City story"), price: 39, hours: 3, nodes: 5, sold: 51, rating: 4.5, author: L17Copy("城瘾官方", "Chein"), city: L17Copy("上海", "Shanghai"), symbol: "film", look: L17Copy("城市", "City")),
-        L17Topic(id: "t6", title: L17Copy("异常坐标", "Strange coordinates"), subtitle: L17Copy("城市里出现了不该存在的坐标", "Coordinates showed up that the city should not have"), type: L17Copy("城市定向", "City Orienteering"), price: 0, hours: 2, nodes: 3, sold: 210, rating: 4.4, author: L17Copy("城瘾官方", "Chein"), city: L17Copy("上海", "Shanghai"), symbol: "scope", look: L17Copy("纸本", "Paper"))
+        L17Topic(id: "t1", title: L17Copy("老建筑年份线索", "Old Building Date Hunt"), subtitle: L17Copy("沿着城市年轮，找到建筑细节与街区故事", "Read the city's growth rings in building details and street stories"), type: L17Copy("城市定向", "City Orienteering"), price: 39, hours: 4, nodes: 6, sold: 128, rating: 4.8, author: L17Copy("城瘾官方", "Chein Official"), city: L17Copy("上海", "Shanghai"), symbol: "building.columns", look: L17Copy("城市", "City")),
+        L17Topic(id: "t2", title: L17Copy("街头寻味猎人", "Street Food Hunter"), subtitle: L17Copy("一条巷子一口味道", "One alley, one flavor"), type: L17Copy("自由探索", "Free Explore"), price: 39, hours: 4, nodes: 5, sold: 342, rating: 4.9, author: L17Copy("寻味城市小队", "Taste the City squad"), city: L17Copy("上海", "Shanghai"), symbol: "fork.knife", look: L17Copy("纸本", "On paper")),
+        L17Topic(id: "t3", title: L17Copy("高温末日逃生", "Heatwave Escape"), subtitle: L17Copy("浦东四座室内方舟", "Four indoor arks in Pudong"), type: L17Copy("自由探索", "Free Explore"), price: 59, hours: 6, nodes: 4, sold: 86, rating: 4.7, author: L17Copy("城瘾官方", "Chein Official"), city: L17Copy("上海", "Shanghai"), symbol: "sun.max", look: L17Copy("末世", "Apocalypse")),
+        L17Topic(id: "t4", title: L17Copy("苏州河胶片计划", "Suzhou Creek Film Project"), subtitle: L17Copy("沿苏州河寻找四个镜头", "Find four shots along Suzhou Creek"), type: L17Copy("自由探索", "Free Explore"), price: 49, hours: 5, nodes: 4, sold: 64, rating: 4.6, author: L17Copy("苏州河摄影社", "Suzhou Creek Photo Club"), city: L17Copy("上海", "Shanghai"), symbol: "camera", look: L17Copy("星尘", "Stardust")),
+        L17Topic(id: "t5", title: L17Copy("中年的一天", "A day in midlife"), subtitle: L17Copy("把一天过成一部短片", "Turn a day into a short film"), type: L17Copy("城市剧情", "City story"), price: 39, hours: 3, nodes: 5, sold: 51, rating: 4.5, author: L17Copy("城瘾官方", "Chein Official"), city: L17Copy("上海", "Shanghai"), symbol: "film", look: L17Copy("城市", "City")),
+        L17Topic(id: "t6", title: L17Copy("异常坐标", "Anomalous coordinates"), subtitle: L17Copy("城市里出现了不该存在的坐标", "A coordinate that shouldn't exist appears in the city"), type: L17Copy("城市定向", "City Orienteering"), price: 0, hours: 2, nodes: 3, sold: 210, rating: 4.4, author: L17Copy("城瘾官方", "Chein Official"), city: L17Copy("上海", "Shanghai"), symbol: "scope", look: L17Copy("纸本", "On paper"))
     ]
 
     static let income: [L17Income] = [
@@ -377,28 +377,28 @@ enum L17Data {
         let options: [CheinCopy]
         switch method {
         case 3:
-            methodName = L17Copy("选择题验证", "Multiple-choice check")
+            methodName = L17Copy("选择题验证", "Multiple-choice verification")
             if title.contains("观察") {
-                question = L17Copy("门楣上刻着的建成年份是哪一年？", "Which year is carved on the lintel?")
+                question = L17Copy("门楣上刻着的建成年份是哪一年？", "What year is carved on the lintel?")
                 options = [L17Copy("1912 年", "1912"), L17Copy("1924 年", "1924"), L17Copy("1930 年", "1930"), L17Copy("1937 年", "1937")]
             } else if title.contains("味") || title.contains("盲") || title.contains("菜") || title.contains("宾果") {
-                question = L17Copy("杯里的第一种味道是什么？", "What is the first flavor in the cup?")
-                options = [L17Copy("柑橘", "Citrus"), L17Copy("焦糖", "Caramel"), L17Copy("茉莉", "Jasmine"), L17Copy("烟熏", "Smoke")]
+                question = L17Copy("杯里的第一种味道是什么？", "What's the first flavor in the cup?")
+                options = [L17Copy("柑橘", "Citrus"), L17Copy("焦糖", "Caramel"), L17Copy("茉莉", "Jasmine"), L17Copy("烟熏", "Smoky")]
             } else {
-                question = L17Copy("你更想在哪种时刻喝一杯？", "When would you rather have a cup?")
-                options = [L17Copy("清晨出门前", "Before heading out"), L17Copy("午后发呆时", "A blank afternoon"), L17Copy("傍晚散步后", "After an evening walk"), L17Copy("深夜收工后", "After late work")]
+                question = L17Copy("你更想在哪种时刻喝一杯？", "At what moment would you rather have a drink?")
+                options = [L17Copy("清晨出门前", "Early morning before heading out"), L17Copy("午后发呆时", "When you're zoning out in the afternoon"), L17Copy("傍晚散步后", "After the evening stroll"), L17Copy("深夜收工后", "After finishing work late at night")]
             }
         case 1:
-            methodName = L17Copy("文字验证", "Text check")
+            methodName = L17Copy("文字验证", "Text verification")
             question = title.contains("暗号")
-                ? L17Copy("对店员说出今晚的暗号", "Say tonight's code word to the staff")
-                : L17Copy("这一站的答案是什么？", "What is this stop's answer?")
+                ? L17Copy("对店员说出今晚的暗号", "Tell the staff tonight's code word")
+                : L17Copy("这一站的答案是什么？", "What's the answer at this stop?")
             options = []
         default:
             if title.contains("拍") || title.contains("取景") || title.contains("照") {
-                methodName = L17Copy("拍照验证", "Photo check")
+                methodName = L17Copy("拍照验证", "Photo verification")
             } else {
-                methodName = L17Copy("定位验证", "Location check")
+                methodName = L17Copy("定位验证", "Location verification")
             }
             question = nil
             options = []
@@ -408,17 +408,17 @@ enum L17Data {
         let materials: [CheinCopy]
         switch game.group {
         case "shop":
-            scenes = [L17Copy("咖啡茶饮", "Coffee and tea"), L17Copy("美食餐饮", "Food"), L17Copy("城市街区", "City blocks")]
+            scenes = [L17Copy("咖啡茶饮", "Coffee and tea"), L17Copy("美食餐饮", "Food and dining"), L17Copy("城市街区", "City blocks")]
             icons = ["cup.and.saucer", "fork.knife", "building.2"]
-            materials = [L17Copy("任务卡", "Task card"), L17Copy("店铺小礼品", "A small shop gift"), L17Copy("印章", "A stamp")]
+            materials = [L17Copy("任务卡", "Task card"), L17Copy("店铺小礼品", "Shop freebie"), L17Copy("印章", "Stamps")]
         case "team":
-            scenes = [L17Copy("娱乐游戏", "Games"), L17Copy("亲子家庭", "Families"), L17Copy("商务团建", "Team offsites")]
+            scenes = [L17Copy("娱乐游戏", "Entertainment & gaming"), L17Copy("亲子家庭", "Families"), L17Copy("商务团建", "Corporate team building")]
             icons = ["gamecontroller", "figure.2.and.child.holdinghands", "briefcase"]
-            materials = [L17Copy("队伍号码牌", "Squad numbers"), L17Copy("计时器", "A timer"), L17Copy("任务卡", "Task card")]
+            materials = [L17Copy("队伍号码牌", "Team number bib"), L17Copy("计时器", "Timer"), L17Copy("任务卡", "Task card")]
         default:
-            scenes = [L17Copy("城市街区", "City blocks"), L17Copy("摄影拍照", "Photography"), L17Copy("文化历史", "History")]
+            scenes = [L17Copy("城市街区", "City blocks"), L17Copy("摄影拍照", "Photography"), L17Copy("文化历史", "Culture and history")]
             icons = ["building.2", "camera", "building.columns"]
-            materials = [L17Copy("手机", "A phone"), L17Copy("充电宝", "A battery pack")]
+            materials = [L17Copy("手机", "Phone"), L17Copy("充电宝", "Power bank")]
         }
         let ratingValue = 4.4 + Double((game.uses % 6)) / 10
         let rating = String(format: "%.1f", ratingValue)
@@ -426,13 +426,13 @@ enum L17Data {
         let descZH = "\(game.lead?.zh ?? game.short.zh)\(game.rest?.zh ?? "。")把「\(game.title.zh)」放进你的路线或门店活动里：玩家到点后打开任务卡，按规则完成就能点亮这一站。适合 \(game.people.zh) 一起玩，单局约 \(game.minutes) 分钟，不需要额外搭建场地，店员只要记住一句话就能接待。"
         let descEN = "\(game.lead?.en ?? game.short.en) \(game.rest?.en ?? "") Drop “\(game.title.en)” into a route or a shop event. Players open the task card on arrival and light the stop when they finish. It suits \(game.people.en), takes about \(game.minutes) minutes, and needs no extra set. Staff only have to remember one line."
         let rules: [CheinCopy] = [
-            L17Copy("到达节点后打开任务卡，先读完本关说明", "At the stop, open the task card and read the brief first"),
+            L17Copy("到达节点后打开任务卡，先读完本关说明", "After reaching the node, open the quest card and read this level's instructions first"),
             L17Copy("按提示完成「\(game.title.zh)」任务：\(game.short.zh)", "Follow the prompt for “\(game.title.en)”: \(game.short.en)"),
             method == 0
-                ? L17Copy("在指定位置拍照或定位打卡，提交给系统核验", "Photograph or check in at the marked spot and send it for review")
-                : L17Copy("提交答案，系统即时核验对错", "Submit an answer. The check is immediate"),
-            L17Copy("通过后点亮节点，领取下一条线索或奖励", "When you pass, the stop lights and the next clue or reward unlocks"),
-            L17Copy("超时未完成可以跳过，本关不计入通关勋章", "If time runs out you can skip it. That stop will not count toward the finish badge")
+                ? L17Copy("在指定位置拍照或定位打卡，提交给系统核验", "Take a photo or check in at the set spot and submit for verification")
+                : L17Copy("提交答案，系统即时核验对错", "Submit your answer for instant checking"),
+            L17Copy("通过后点亮节点，领取下一条线索或奖励", "Once approved, the node lights up and you get the next clue or reward"),
+            L17Copy("超时未完成可以跳过，本关不计入通关勋章", "If it times out you can skip. This stage doesn't count toward the clear badge")
         ]
         return L17GameDetail(
             description: L17Copy(descZH, descEN),
@@ -446,14 +446,24 @@ enum L17Data {
             materials: materials,
             rating: rating,
             comments: comments,
-            story: L17Copy("我们想让玩家在十几分钟里，真正停下来看一眼身边的城市 —— 规则越简单，大家越愿意抬头。", "We want players to actually stop and look at the city for a few minutes. The simpler the rule, the more people look up.")
+            story: L17Copy("我们想让玩家在十几分钟里，真正停下来看一眼身边的城市 —— 规则越简单，大家越愿意抬头。", "We want players to really stop and look at the city around them in just a dozen minutes. The simpler the rules, the more people look up.")
         )
     }
 
     static func money(_ value: Double) -> String {
+        decimal(value, grouping: true)
+    }
+
+    /// Amount typed into the withdraw field. Grouping commas would fail `Double` parsing.
+    static func plain(_ value: Double) -> String {
+        decimal(value, grouping: false)
+    }
+
+    private static func decimal(_ value: Double, grouping: Bool) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.locale = Locale(identifier: "en_US")
+        formatter.usesGroupingSeparator = grouping
         formatter.minimumFractionDigits = 2
         formatter.maximumFractionDigits = 2
         return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value)
@@ -461,10 +471,10 @@ enum L17Data {
 
     private static func shelf(_ zh: String, _ en: String, _ shortZH: String, _ shortEN: String, _ group: String, _ symbol: String, _ leadZH: String?, _ leadEN: String?) -> L17Game {
         let def = group == "team"
-            ? (25, L17Copy("小队 2-6 人", "Squad of 2–6"), L17Copy("中等", "Medium"))
+            ? (25, L17Copy("小队 2-6 人", "Squad of 2-6"), L17Copy("中等", "Medium"))
             : group == "shop"
                 ? (10, L17Copy("1-4 人", "1–4 people"), L17Copy("简单", "Easy"))
-                : (15, L17Copy("单人可玩", "Fine solo"), L17Copy("简单", "Easy"))
+                : (15, L17Copy("单人可玩", "Playable solo"), L17Copy("简单", "Easy"))
         let index = zh.count
         return L17Game(
             id: "sg-\(en.lowercased().replacingOccurrences(of: " ", with: "-").replacingOccurrences(of: "'", with: ""))",
