@@ -99,6 +99,7 @@ struct EventOpsScreen: View {
     @State private var discard = false
     @State private var phone: Person?
     @State private var markingID: Int?
+    @State private var leaving = false
     @State private var submitting = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
@@ -180,34 +181,28 @@ struct EventOpsScreen: View {
                     OfficeStatus(symbol: "wifi.slash", title: CheinCopy(zh: "网络连接失败", en: "Network connection failed"), detail: CheinCopy(zh: "网络没有连上", en: "Couldn’t connect to the network"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { mode = "normal" })
                 }
             case "empty":
-                OfficeStatus(symbol: "calendar", title: CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open"), detail: CheinCopy(zh: "先发布或承接一个主题，再来排场次", en: "Publish or take on a theme first, then schedule sessions"), actionTitle: CheinCopy(zh: "发布主题", en: "Publish theme"), action: { office.open(CheinLink.to("publish-topic")) })
+                OfficeStatus(symbol: "calendar", title: CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open"), detail: CheinCopy(zh: "先发布或承接一个主题，再来排场次", en: "Publish or take on a theme first, then schedule sessions"), actionTitle: CheinCopy(zh: "发布主题", en: "Publish theme"), action: { clubPush(office, page: "publish-topic", leaving: $leaving) })
             default:
                 editor
             }
         }
-        .sheet(item: $sheet) { item in
-            sheetBody(item).officeFullSheet()
-        }
-        .overlay {
-            if let person = phone {
-                phoneCard(person)
-            }
-        }
-        .overlay {
-            if discard {
-                OfficeDialog(
-                    title: CheinCopy(zh: "放弃未提交的排期？", en: "Discard unsubmitted schedule?"),
-                    message: CheinCopy(zh: "已填写的排期不会保留。", en: "The schedule you've entered won't be kept."),
-                    confirm: CheinCopy(zh: "放弃", en: "Give up"),
-                    destructive: true,
-                    cancelTitle: CheinCopy(zh: "继续编辑", en: "Continue editing"),
-                    onConfirm: {
-                        discard = false
-                        office.back()
-                    },
-                    onCancel: { discard = false }
-                )
-            }
+        .clubPushSettle(leaving)
+        .clubSwipeBack(confirms: true) { discard = true }
+        .clubSheet(item: $sheet, covered: phone != nil) { sheetBody($0) }
+        .clubSheet(item: $phone, card: true) { phoneCard($0) }
+        .clubPop(isPresented: $discard) {
+            OfficeDialog(
+                title: CheinCopy(zh: "放弃未提交的排期？", en: "Discard unsubmitted schedule?"),
+                message: CheinCopy(zh: "已填写的排期不会保留。", en: "The schedule you've entered won't be kept."),
+                confirm: CheinCopy(zh: "放弃", en: "Give up"),
+                destructive: true,
+                cancelTitle: CheinCopy(zh: "继续编辑", en: "Continue editing"),
+                onConfirm: {
+                    discard = false
+                    office.back()
+                },
+                onCancel: { discard = false }
+            )
         }
         .onChange(of: count) { _, new in count = new.filter(\.isNumber) }
         .onChange(of: capacity) { _, new in capacity = new.filter(\.isNumber) }
@@ -252,10 +247,6 @@ struct EventOpsScreen: View {
     }
 
     private func phoneCard(_ person: Person) -> some View {
-            ZStack(alignment: .bottom) {
-            CheinColor.ground.opacity(0.72)
-                .ignoresSafeArea()
-                .onTapGesture { phone = nil }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 OfficeText(copy: phoneTitle(person), style: .title3, weight: .bold)
                 CheinButton(dialLabel(person).text(lang), kind: .secondary) {
@@ -273,12 +264,11 @@ struct EventOpsScreen: View {
                     OfficeText(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, weight: .semibold, color: CheinColor.textSecondary, alignment: .center)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ClubPressStyle())
             }
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
             .padding(CheinSpace.side)
-        }
     }
 
     private var editor: some View {
@@ -317,14 +307,16 @@ struct EventOpsScreen: View {
                                     color: CheinColor.textSecondary
                                 )
                                 Spacer(minLength: CheinSpace.side)
-                                Image(systemName: expanded == item.id ? "chevron.up" : "chevron.down")
+                                Image(systemName: "chevron.down")
                                     .font(.chein(.footnote, weight: .semibold))
                                     .foregroundStyle(CheinColor.textTertiary)
+                                    .rotationEffect(.degrees(expanded == item.id ? 180 : 0))
+                                    .animation(CheinMotion.push, value: expanded)
                             }
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ClubPressStyle())
                         .accessibilityLabel(Text((expanded == item.id ? CheinCopy(zh: "收起日期清单", en: "Collapse date list") : CheinCopy(zh: "展开日期清单", en: "Expand date list")).text(lang)))
                         if expanded == item.id {
                             VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -349,7 +341,7 @@ struct EventOpsScreen: View {
                                         }
                                         .frame(minHeight: CheinHit.minimum)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(ClubPressStyle())
                                 }
                             }
                             .padding(.horizontal, CheinSpace.side)
@@ -375,8 +367,10 @@ struct EventOpsScreen: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ClubPressStyle())
             }
+            .animation(CheinMotion.push, value: expanded)
+            .animation(CheinMotion.push, value: series.count)
 
             OfficeSection(editingNow ? CheinCopy(zh: "编辑未来场次", en: "Edit future sessions") : CheinCopy(zh: "重复方式", en: "Repeat pattern"))
             if mode == "topics-error" {
@@ -402,7 +396,7 @@ struct EventOpsScreen: View {
                         OfficeText(copy: CheinCopy(zh: "退出编辑", en: "Exit editing"), style: .footnote, weight: .semibold)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ClubPressStyle())
                 }
                 .padding(.leading, CheinSpace.side)
                 .padding(.trailing, CheinSpace.side)
@@ -451,7 +445,7 @@ struct EventOpsScreen: View {
                 ? CheinCopy(zh: "本场名册", en: "This session's roster")
                 : rosterHeading(total)
             ) {
-                Button { office.open(CheinLink.to("club-customers")) } label: {
+                Button { clubPush(office, page: "club-customers", leaving: $leaving) } label: {
                     HStack(spacing: CheinSpace.xsSpace) {
                         OfficeText(copy: CheinCopy(zh: "全部客户", en: "All customers"), style: .footnote, weight: .semibold)
                         Image(systemName: "chevron.right")
@@ -460,7 +454,7 @@ struct EventOpsScreen: View {
                     }
                     .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ClubPressStyle())
             }
             OfficeBanner(copy: CheinCopy(zh: "签到更正仅限活动开始至结束后 48 小时，本场可更正时段：12月13日 19:30 – 12月15日 22:30", en: "Check-in corrections are only allowed from the event start until 48 hours after it ends; correctable window for this session: Dec 13, 19:30 – Dec 15, 22:30"), symbol: "clock", tint: CheinColor.warning)
                 .padding(.bottom, CheinSpace.side)
@@ -526,6 +520,7 @@ struct EventOpsScreen: View {
                 }
             }
         }
+        .animation(CheinMotion.push, value: markingID)
     }
 
     private func formFields(topic: TopicChoice, editingNow: Bool) -> some View {
@@ -556,7 +551,7 @@ struct EventOpsScreen: View {
                     .frame(minHeight: CheinSpace.fieldHeight)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ClubPressStyle())
                 .padding(.horizontal, CheinSpace.side)
             }
             OfficeText(copy: topic.facts, style: .caption, color: CheinColor.textTertiary)
@@ -580,7 +575,7 @@ struct EventOpsScreen: View {
                 } label: {
                     pickerLabel(startDate)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ClubPressStyle())
             }
             if recur == .weekly {
                 OfficeFieldLabel(title: CheinCopy(zh: "场次数", en: "Session count"), required: true)
@@ -610,7 +605,7 @@ struct EventOpsScreen: View {
                             draftDate = day
                             sheet = .date
                         } label: { pickerLabel(day) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ClubPressStyle())
                         Button {
                             guard customDates.count > 1 else { return }
                             customDates.remove(at: index)
@@ -623,7 +618,7 @@ struct EventOpsScreen: View {
                                 .background(CheinColor.secondaryFill, in: Capsule())
                                 .opacity(customDates.count > 1 ? 1 : 0.4)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ClubPressStyle())
                         .disabled(customDates.count <= 1)
                         .accessibilityLabel(Text(CheinCopy(zh: "移除 \(day)", en: "Remove \(day)").text(lang)))
                     }
@@ -650,7 +645,7 @@ struct EventOpsScreen: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ClubPressStyle())
                 .padding(.horizontal, CheinSpace.side)
             }
             }
@@ -667,12 +662,12 @@ struct EventOpsScreen: View {
                 draftMinute = parts.last.map(String.init) ?? "30"
                 sheet = .time
             } label: { pickerLabel(time) }
-                .buttonStyle(.plain)
+                .buttonStyle(ClubPressStyle())
             if !editingNow {
                 OfficeFieldLabel(title: CheinCopy(zh: "默认负责人", en: "Default owner"))
                     .padding(.horizontal, CheinSpace.side)
                 Button { sheet = .lead } label: { pickerLabel(leads[lead].text(lang)) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ClubPressStyle())
                 OfficeSection(CheinCopy(zh: "容量与候补", en: "Capacity & waitlist"))
                 if topic.tickets <= 1 {
                     OfficeFieldLabel(title: CheinCopy(zh: "容量（可选）", en: "Capacity (optional)"))
@@ -693,6 +688,7 @@ struct EventOpsScreen: View {
                         Toggle("", isOn: $waitlist)
                             .labelsHidden()
                             .tint(CheinColor.primaryFill)
+                            .animation(CheinMotion.glass, value: waitlist)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .accessibilityLabel(Text(CheinCopy(zh: "满员后开启候补", en: "Waitlist opens when full").text(lang)))
                     }
@@ -775,7 +771,7 @@ struct EventOpsScreen: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ClubPressStyle())
     }
 
     private func pickerLabel(_ text: String) -> some View {
@@ -966,7 +962,7 @@ struct EventOpsScreen: View {
                             }
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ClubPressStyle())
                 .accessibilityAddTraits(recur == item ? .isSelected : [])
             }
         }
@@ -1099,7 +1095,7 @@ private struct OpsWheel: View {
                                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                                 .background(selection == item ? CheinColor.secondaryFill : CheinColor.ground.opacity(0), in: CheinRadius.continuous(CheinRadius.xs))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ClubPressStyle())
                         .id(item)
                     }
                 }

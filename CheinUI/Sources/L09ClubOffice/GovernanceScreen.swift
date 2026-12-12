@@ -59,6 +59,7 @@ struct GovernanceScreen: View {
     @State private var transferTo = -1
     @State private var unbanID: Int?
     @State private var sheet: ActiveSheet?
+    @State private var behind: ActiveSheet?
     @State private var draft = ""
     @State private var pendingKind: PendingKind?
     @State private var pendingText = ""
@@ -121,9 +122,8 @@ struct GovernanceScreen: View {
                 manageBody
             }
         }
-        .sheet(item: $sheet) { item in
-            sheetBody(item).officeFullSheet()
-        }
+        .clubSwipeBack { office.back() }
+        .clubSheetStack(back: $behind, front: $sheet, clearsBack: true) { sheetBody($0) }
         .task(id: pendingKind) {
             guard let kind = pendingKind else { return }
             let text = pendingText
@@ -175,7 +175,7 @@ struct GovernanceScreen: View {
                                         OfficeText(copy: CheinCopy(zh: "解封", en: "Unban"), style: .footnote, weight: .semibold)
                                             .frame(minHeight: CheinHit.minimum)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(ClubPressStyle())
                                 }
                             }
                         }
@@ -221,7 +221,7 @@ struct GovernanceScreen: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ClubPressStyle())
                 .opacity(chosen == nil ? 0.45 : 1)
                 if owner {
                     OfficeLine(
@@ -240,6 +240,12 @@ struct GovernanceScreen: View {
                 OfficeLine(title: CheinCopy(zh: "对封禁提出申诉", en: "Appeal the ban").text(lang), showsChevron: true) { mode = "appeal" }
             }
         }
+        .animation(CheinMotion.push, value: bans.count)
+    }
+
+    private func closeSheets() {
+        sheet = nil
+        behind = nil
     }
 
     private var reportBody: some View {
@@ -331,7 +337,7 @@ struct GovernanceScreen: View {
                             .padding(CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ClubPressStyle())
                     }
                 }
             }
@@ -342,34 +348,35 @@ struct GovernanceScreen: View {
     private func sheetBody(_ item: ActiveSheet) -> some View {
         switch item {
         case .member:
-            OfficeSheet(title: CheinCopy(zh: "选择成员", en: "Choose members"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "选择成员", en: "Choose members"), onClose: { closeSheets() }) {
                 ForEach(Array(members.enumerated()), id: \.offset) { index, person in
                     personPick(person, selected: index == member) {
                         member = index
-                        sheet = nil
+                        closeSheets()
                     }
                 }
             }
         case .transfer:
-            OfficeSheet(title: CheinCopy(zh: "转让主理人给…", en: "Transfer club manager to…"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "转让主理人给…", en: "Transfer club manager to…"), onClose: { closeSheets() }) {
                 ForEach(Array(members.enumerated()), id: \.offset) { index, person in
                     personPick(person, selected: index == transferTo) {
                         transferTo = index
                         draft = ""
-                        sheet = nil
                         Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 340_000_000)
+                            guard sheet == .transfer else { return }
+                            behind = .transfer
                             sheet = .transferReason
                         }
                     }
                 }
             }
         case .duration:
-            OfficeSheet(title: CheinCopy(zh: "选择期限", en: "Choose a duration"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "选择期限", en: "Choose a duration"), onClose: { closeSheets() }) {
                 ForEach(Array(durations.enumerated()), id: \.offset) { index, item in
                     durationRow(item.text(lang), selected: index == duration) {
                         duration = index
-                        sheet = nil
+                        closeSheets()
                     }
                 }
             }
@@ -466,7 +473,7 @@ struct GovernanceScreen: View {
                 }
                 onConfirm()
             },
-            onClose: { sheet = nil }
+            onClose: { closeSheets() }
         ) {
             OfficeText(copy: message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             TextField(placeholder.text(lang), text: $draft, axis: .vertical)
@@ -479,7 +486,7 @@ struct GovernanceScreen: View {
                     if new.count > max { draft = String(new.prefix(max)) }
                 }
             HStack(alignment: .top, spacing: CheinSpace.side) {
-                CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { sheet = nil }
+                CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { closeSheets() }
                 if danger {
                     OfficeDangerButton(title: confirm.text(lang)) {
                         guard ready else {
@@ -508,7 +515,7 @@ struct GovernanceScreen: View {
             office.report(CheinCopy(zh: "请填写封禁原因", en: "Enter a ban reason"), .warning)
             return
         }
-        sheet = nil
+        closeSheets()
         pendingText = reason
         pendingKind = .ban
     }
@@ -524,7 +531,7 @@ struct GovernanceScreen: View {
     }
 
     private func applyUnban() {
-        sheet = nil
+        closeSheets()
         pendingText = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         pendingKind = .unban
     }
@@ -544,7 +551,7 @@ struct GovernanceScreen: View {
             office.report(CheinCopy(zh: "请填写交接原因", en: "Enter a reason for the handover"), .warning)
             return
         }
-        sheet = nil
+        closeSheets()
         pendingText = reason
         pendingKind = .transfer
     }
@@ -561,7 +568,7 @@ struct GovernanceScreen: View {
             office.report(CheinCopy(zh: "请填写事实说明", en: "Describe what happened"), .warning)
             return
         }
-        sheet = nil
+        closeSheets()
         pendingText = reason
         pendingKind = appeal ? .appeal : .report
     }
@@ -683,7 +690,7 @@ struct GovernanceScreen: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ClubPressStyle())
     }
 
     private func personPick(_ person: Member, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -704,7 +711,7 @@ struct GovernanceScreen: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ClubPressStyle())
     }
 
     private func statusCopy(_ status: String) -> CheinCopy {

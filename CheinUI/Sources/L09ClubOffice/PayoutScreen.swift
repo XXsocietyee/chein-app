@@ -6,6 +6,7 @@ struct PayoutScreen: View {
     @State private var askBind = false
     @State private var askUnbind = false
     @State private var unbinding = false
+    @State private var leaving = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -39,29 +40,27 @@ struct PayoutScreen: View {
                     symbol: "person.2",
                     title: CheinCopy(zh: "还没有自己的俱乐部", en: "You don't have a club of your own yet"),
                     actionTitle: CheinCopy(zh: "创建俱乐部", en: "Create club"),
-                    action: { office.open(CheinLink.to("club-create")) }
+                    action: { clubPush(office, page: "club-create", leaving: $leaving) }
                 )
             default:
                 boundBody
             }
         }
-        .overlay {
-            if askBind {
-                OfficeDialog(
-                    title: CheinCopy(zh: "绑定个人收款", en: "Link personal payout"),
-                    message: CheinCopy(zh: "收入将分账到你本人的微信，绑定后可随时解除。", en: "Income is split to your own WeChat. You can unlink it anytime after linking."),
-                    confirm: CheinCopy(zh: "同意并绑定", en: "Agree and link"),
-                    onConfirm: {
-                        askBind = false
-                        mode = "binding"
-                    },
-                    onCancel: { askBind = false }
-                )
-            }
+        .clubPushSettle(leaving)
+        .clubSwipeBack { office.back() }
+        .clubPop(isPresented: $askBind) {
+            OfficeDialog(
+                title: CheinCopy(zh: "绑定个人收款", en: "Link personal payout"),
+                message: CheinCopy(zh: "收入将分账到你本人的微信，绑定后可随时解除。", en: "Income is split to your own WeChat. You can unlink it anytime after linking."),
+                confirm: CheinCopy(zh: "同意并绑定", en: "Agree and link"),
+                onConfirm: {
+                    askBind = false
+                    mode = "binding"
+                },
+                onCancel: { askBind = false }
+            )
         }
-        .sheet(isPresented: $askUnbind) {
-            unbindSheet.officeFullSheet()
-        }
+        .clubSheet(isPresented: $askUnbind) { unbindSheet }
         .task(id: mode) {
             guard mode == "binding" else { return }
             try? await Task.sleep(nanoseconds: OfficeWait.bind)
@@ -106,7 +105,7 @@ struct PayoutScreen: View {
                 .foregroundStyle(CheinColor.primaryFill)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ClubPressStyle())
             .background(CheinColor.destructive, in: Capsule())
             .disabled(unbinding)
             Button {
@@ -116,7 +115,7 @@ struct PayoutScreen: View {
                 OfficeText(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, weight: .semibold, color: CheinColor.textSecondary, alignment: .center)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ClubPressStyle())
             .disabled(unbinding)
         }
     }

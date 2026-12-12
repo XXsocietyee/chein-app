@@ -1,4 +1,5 @@
 import CheinDesign
+import Foundation
 import SwiftUI
 
 struct SettlementScreen: View {
@@ -31,6 +32,7 @@ struct SettlementScreen: View {
     @State private var mode: String
     @State private var sheet: ActiveSheet?
     @State private var askWithdraw = false
+    @State private var leaving = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -128,22 +130,20 @@ struct SettlementScreen: View {
                 ledgerBody
             }
         }
-        .sheet(item: $sheet) { item in
-            sheetBody(item).officeFullSheet()
-        }
-        .overlay {
-            if askWithdraw {
-                OfficeDialog(
-                    title: CheinCopy(zh: "联系平台客服提现", en: "Contact platform support to withdraw"),
-                    message: CheinCopy(zh: "可提现 ¥8,128.00。客服会核对收款信息后为你发起提现。", en: "Withdrawable ¥8,128.00. Support will verify your payout info and start the withdrawal for you."),
-                    confirm: CheinCopy(zh: "联系客服", en: "Contact support"),
-                    onConfirm: {
-                        askWithdraw = false
-                        office.report(CheinCopy(zh: "已为你接通客服", en: "Connected you to support"), .success)
-                    },
-                    onCancel: { askWithdraw = false }
-                )
-            }
+        .clubPushSettle(leaving)
+        .clubSwipeBack { office.back() }
+        .clubSheet(item: $sheet) { sheetBody($0) }
+        .clubPop(isPresented: $askWithdraw) {
+            OfficeDialog(
+                title: CheinCopy(zh: "联系平台客服提现", en: "Contact platform support to withdraw"),
+                message: CheinCopy(zh: "可提现 ¥8,128.00。客服会核对收款信息后为你发起提现。", en: "Withdrawable ¥8,128.00. Support will verify your payout info and start the withdrawal for you."),
+                confirm: CheinCopy(zh: "联系客服", en: "Contact support"),
+                onConfirm: {
+                    askWithdraw = false
+                    office.report(CheinCopy(zh: "已为你接通客服", en: "Connected you to support"), .success)
+                },
+                onCancel: { askWithdraw = false }
+            )
         }
     }
 
@@ -185,7 +185,7 @@ struct SettlementScreen: View {
                         OfficeText(copy: CheinCopy(zh: "联系客服", en: "Contact support"), style: .footnote, weight: .semibold)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ClubPressStyle())
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
@@ -200,7 +200,7 @@ struct SettlementScreen: View {
                         }
                         .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ClubPressStyle())
                 }
                 HStack(alignment: .top, spacing: CheinSpace.side) {
                     OfficeStat(value: "¥3,072", label: CheinCopy(zh: "待结算（活动未结束）", en: "Awaiting settlement (event not ended)").text(lang)) { sheet = .stage }
@@ -215,7 +215,7 @@ struct SettlementScreen: View {
                         value: CheinCopy(zh: "已绑定", en: "Linked").text(lang),
                         valueColor: CheinColor.success,
                         showsChevron: true
-                    ) { office.open(CheinLink.to("club-payout")) }
+                    ) { clubPush(office, page: "club-payout", leaving: $leaving) }
                 }
                 .padding(.top, CheinSpace.side)
             }
@@ -290,7 +290,7 @@ struct SettlementScreen: View {
                         }
                         .padding(CheinSpace.side)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ClubPressStyle())
                 }
             }
 
@@ -334,7 +334,7 @@ struct SettlementScreen: View {
                         .padding(CheinSpace.side)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ClubPressStyle())
                     .accessibilityLabel(Text(themeA11y(topic).text(lang)))
                 }
             }
@@ -388,7 +388,7 @@ struct SettlementScreen: View {
                 OfficeKV(key: CheinCopy(zh: "收款", en: "Collect payment").text(lang), value: CheinCopy(zh: "主理人本人 · 微信", en: "Club manager in person · WeChat").text(lang))
                 CheinButton(CheinCopy(zh: "查看这场活动", en: "View this event").text(lang), kind: .secondary) {
                     sheet = nil
-                    office.open(CheinLink.to("club-topic-detail"))
+                    clubPush(office, page: "club-topic-detail", leaving: $leaving)
                 }
             }
         case .ledger:
@@ -453,6 +453,401 @@ struct SettlementScreen: View {
         let creditNo = String(creditLine.zh.split(separator: " ").last ?? "")
         rows.append((CheinCopy(zh: "入账单号", en: "Credit no."), CheinCopy(zh: creditNo, en: creditNo)))
         return rows
+    }
+}
+
+private let clubSheetPortion: CGFloat = 0.62
+
+struct ClubPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+func clubPush(_ office: OfficeActions, page: String, leaving: Binding<Bool>) {
+    withAnimation(CheinMotion.push) { leaving.wrappedValue = true }
+    office.open(CheinLink.to(page))
+    Task { @MainActor in
+        try? await Task.sleep(nanoseconds: 360_000_000)
+        leaving.wrappedValue = false
+    }
+}
+
+struct ClubSheetLayer<Content: View>: View {
+    var presented: Bool
+    var covered: Bool
+    var showsScrim: Bool
+    var card: Bool
+    var startsOpen: Bool
+    let onDismiss: () -> Void
+    let onHidden: () -> Void
+    @ViewBuilder var content: () -> Content
+
+    @State private var rest: CGFloat = 1
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+    @State private var armed = false
+    @State private var hiding = false
+    @State private var tucked = false
+    @State private var sheetHeight: CGFloat = 1
+    @State private var pulls = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let screen = max(geo.size.height, 1)
+            let limit = sheetHeight > 1 ? sheetHeight : screen * clubSheetPortion
+            let raw = screen * rest + drag
+            let travel = raw < 0 ? raw * 0.35 : max(0, raw)
+            let fade = max(0, 1 - min(travel, limit) / limit)
+            ZStack(alignment: .bottom) {
+                if showsScrim {
+                    CheinColor.ground.opacity(0.72 * fade)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { requestDismiss() }
+                }
+                VStack(spacing: 0) {
+                    if !card {
+                        Capsule()
+                            .fill(CheinColor.textTertiary)
+                            .frame(width: CheinSpace.rowHeight, height: CheinRadius.xs / 2)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    content()
+                }
+                .frame(maxWidth: .infinity, maxHeight: card ? nil : screen * clubSheetPortion, alignment: .bottom)
+                .background {
+                    if !card {
+                        CheinColor.ground.ignoresSafeArea(edges: .bottom)
+                    }
+                }
+                .background {
+                    GeometryReader { cardGeo in
+                        CheinColor.ground.opacity(0)
+                            .onAppear { sheetHeight = max(cardGeo.size.height, 1) }
+                            .onChange(of: cardGeo.size.height) { _, new in sheetHeight = max(new, 1) }
+                    }
+                }
+                .offset(y: travel)
+                .scaleEffect(tucked ? 0.92 : 1, anchor: .bottom)
+                .offset(y: tucked ? -CheinRadius.xs : 0)
+                .brightness(tucked ? -0.2 : 0)
+                .simultaneousGesture(pull(limit, card: card))
+            }
+            .onAppear {
+                rest = startsOpen ? 0 : 1
+                if !startsOpen {
+                    withAnimation(CheinMotion.sheet) { rest = 0 }
+                }
+                if covered {
+                    withAnimation(CheinMotion.sheet) { tucked = true }
+                }
+                armed = true
+            }
+            .onChange(of: covered) { _, on in
+                withAnimation(CheinMotion.sheet) { tucked = on }
+            }
+            .onChange(of: presented) { _, on in
+                guard armed else { return }
+                if on {
+                    hiding = false
+                    drag = 0
+                    withAnimation(CheinMotion.sheet) { rest = 0 }
+                } else {
+                    hide()
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .cheinHaptic(.light, trigger: pulls)
+    }
+
+    private func pull(_ height: CGFloat, card: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .local)
+            .onChanged { value in
+                let header = CheinSpace.rowHeight + CheinHit.minimum
+                if !card && value.startLocation.y > header { return }
+                dragging = true
+                drag = value.translation.height
+            }
+            .onEnded { value in
+                guard dragging else { return }
+                dragging = false
+                if value.predictedEndTranslation.height > height * 0.5 {
+                    requestDismiss()
+                } else {
+                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    private func requestDismiss() {
+        pulls += 1
+        onDismiss()
+    }
+
+    private func hide() {
+        guard !hiding else { return }
+        hiding = true
+        dragging = false
+        withAnimation(CheinMotion.sheet) { rest = 1; drag = 0 }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 330_000_000)
+            if presented {
+                hiding = false
+            } else {
+                onHidden()
+            }
+        }
+    }
+}
+
+struct ClubSheetStackModifier<Item: Identifiable, Sheet: View>: ViewModifier where Item.ID: Equatable {
+    @Binding var back: Item?
+    @Binding var front: Item?
+    var frontCovered: Bool
+    var card: Bool
+    var clearsBack: Bool
+    let sheet: (Item) -> Sheet
+    @State private var backHeld: Item?
+    @State private var frontHeld: Item?
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            ZStack {
+                if let backHeld {
+                    ClubSheetLayer(
+                        presented: back != nil,
+                        covered: front != nil,
+                        showsScrim: front == nil,
+                        card: card,
+                        startsOpen: true,
+                        onDismiss: {
+                            back = nil
+                            front = nil
+                        },
+                        onHidden: {
+                            if back == nil { self.backHeld = nil }
+                        }
+                    ) { sheet(backHeld) }
+                    .id(backHeld.id)
+                }
+                if let frontHeld {
+                    ClubSheetLayer(
+                        presented: front != nil,
+                        covered: frontCovered,
+                        showsScrim: true,
+                        card: card,
+                        startsOpen: false,
+                        onDismiss: {
+                            front = nil
+                            if clearsBack { back = nil }
+                        },
+                        onHidden: {
+                            if front == nil { self.frontHeld = nil }
+                        }
+                    ) { sheet(frontHeld) }
+                    .id(frontHeld.id)
+                }
+            }
+        }
+        .onAppear { adopt() }
+        .onChange(of: back?.id) { _, _ in adopt() }
+        .onChange(of: front?.id) { _, _ in adopt() }
+    }
+
+    private func adopt() {
+        if let back { backHeld = back }
+        if let front { frontHeld = front }
+    }
+}
+
+struct ClubFrontSheetModifier<Item: Identifiable, Sheet: View>: ViewModifier where Item.ID: Equatable {
+    @Binding var item: Item?
+    var covered: Bool
+    var card: Bool
+    let sheet: (Item) -> Sheet
+    @State private var idle: Item?
+
+    func body(content: Content) -> some View {
+        content.modifier(
+            ClubSheetStackModifier(
+                back: $idle,
+                front: $item,
+                frontCovered: covered,
+                card: card,
+                clearsBack: false,
+                sheet: sheet
+            )
+        )
+    }
+}
+
+struct ClubPopModifier<Dialog: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let dialog: () -> Dialog
+    @State private var held = false
+    @State private var shown = false
+    @State private var generation = 0
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if held {
+                ZStack {
+                    CheinColor.ground.opacity(shown ? 0.72 : 0)
+                        .ignoresSafeArea()
+                    dialog()
+                        .scaleEffect(shown ? 1 : 0.6)
+                        .opacity(shown ? 1 : 0)
+                }
+                .animation(CheinMotion.pop, value: shown)
+            }
+        }
+        .onAppear { sync() }
+        .onChange(of: isPresented) { _, _ in sync() }
+    }
+
+    private func sync() {
+        generation += 1
+        let token = generation
+        if isPresented {
+            held = true
+            withAnimation(CheinMotion.pop) { shown = true }
+        } else if held {
+            withAnimation(CheinMotion.pop) { shown = false }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 360_000_000)
+                if token == generation, !isPresented { held = false }
+            }
+        }
+    }
+}
+
+struct ClubSwipeBack: ViewModifier {
+    var confirms: Bool
+    let onBack: () -> Void
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+    @State private var width: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: max(0, drag))
+            .background {
+                GeometryReader { geo in
+                    CheinColor.ground.opacity(0)
+                        .onAppear { width = max(geo.size.width, 1) }
+                        .onChange(of: geo.size.width) { _, new in width = max(new, 1) }
+                }
+            }
+            .simultaneousGesture(edge)
+    }
+
+    private var edge: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .local)
+            .onChanged { value in
+                guard value.startLocation.x < CheinSpace.titleToContent + CheinSpace.xsSpace else { return }
+                dragging = true
+                drag = max(0, value.translation.width)
+            }
+            .onEnded { value in
+                guard dragging else { return }
+                dragging = false
+                let projected = value.predictedEndTranslation.width
+                if projected > width * 0.5 {
+                    if confirms {
+                        withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                        onBack()
+                    } else {
+                        withAnimation(CheinMotion.swipeBackFinish) { drag = width }
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 320_000_000)
+                            onBack()
+                        }
+                    }
+                } else {
+                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                }
+            }
+    }
+}
+
+struct ClubPushSettle: ViewModifier {
+    var leaving: Bool
+    @State private var width: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: leaving ? -width * 0.3 : 0)
+            .animation(CheinMotion.push, value: leaving)
+            .background {
+                GeometryReader { geo in
+                    CheinColor.ground.opacity(0).onAppear { width = max(geo.size.width, 1) }
+                }
+            }
+    }
+}
+
+private struct ClubFlag: Identifiable, Equatable {
+    let id: String
+}
+
+struct ClubBoolSheetModifier<Sheet: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let sheet: () -> Sheet
+    @State private var flag: ClubFlag?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { flag = isPresented ? ClubFlag(id: "sheet") : nil }
+            .onChange(of: isPresented) { _, on in
+                flag = on ? ClubFlag(id: "sheet") : nil
+            }
+            .clubSheet(item: Binding(get: { flag }, set: { new in
+                flag = new
+                isPresented = new != nil
+            })) { _ in
+                sheet()
+            }
+    }
+}
+
+extension View {
+    func clubSheet<V: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> V) -> some View {
+        modifier(ClubBoolSheetModifier(isPresented: isPresented, sheet: content))
+    }
+
+    func clubSheet<Item: Identifiable, V: View>(
+        item: Binding<Item?>,
+        covered: Bool = false,
+        card: Bool = false,
+        @ViewBuilder content: @escaping (Item) -> V
+    ) -> some View where Item.ID: Equatable {
+        modifier(ClubFrontSheetModifier(item: item, covered: covered, card: card, sheet: content))
+    }
+
+    func clubSheetStack<Item: Identifiable, V: View>(
+        back: Binding<Item?>,
+        front: Binding<Item?>,
+        clearsBack: Bool = false,
+        @ViewBuilder content: @escaping (Item) -> V
+    ) -> some View where Item.ID: Equatable {
+        modifier(ClubSheetStackModifier(back: back, front: front, frontCovered: false, card: false, clearsBack: clearsBack, sheet: content))
+    }
+
+    func clubPop<Dialog: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Dialog) -> some View {
+        modifier(ClubPopModifier(isPresented: isPresented, dialog: content))
+    }
+
+    func clubSwipeBack(confirms: Bool = false, onBack: @escaping () -> Void) -> some View {
+        modifier(ClubSwipeBack(confirms: confirms, onBack: onBack))
+    }
+
+    func clubPushSettle(_ leaving: Bool) -> some View {
+        modifier(ClubPushSettle(leaving: leaving))
     }
 }
 
