@@ -53,7 +53,7 @@ struct PlayModePicker: View {
                 Image(systemName: item.symbol)
                     .font(.chein(.title3, weight: .semibold))
                     .foregroundStyle(item.enabled ? CheinColor.textPrimary : CheinColor.textTertiary)
-                L05Text(copy: item.title, style: .body, weight: .semibold, color: item.enabled ? CheinColor.textPrimary : CheinColor.textTertiary)
+                L05Text(copy: item.title, style: .subhead, weight: .semibold, color: item.enabled ? CheinColor.textPrimary : CheinColor.textTertiary)
                 L05Text(copy: item.detail, style: .caption, color: CheinColor.textTertiary)
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
@@ -173,8 +173,8 @@ struct JourneyLandingPage: View {
                     .safeAreaInset(edge: .bottom, spacing: 0) { claimBar }
             }
         }
-        .sheet(isPresented: $maps) {
-            mapSheet.l05Detent(full: false)
+        .overlay {
+            if maps { mapSheet }
         }
         .l05Toast($toast)
     }
@@ -207,16 +207,16 @@ struct JourneyLandingPage: View {
                         Circle()
                             .fill(rule.1 ? CheinColor.success : CheinColor.textTertiary)
                             .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                        L05Text(copy: rule.0, style: .subhead)
+                        L05Text(copy: rule.0, style: .footnote)
                         Spacer(minLength: CheinRadius.xs)
                         L05Text(
                             copy: rule.1 ? CheinCopy(zh: "开", en: "On") : CheinCopy(zh: "关", en: "Off"),
-                            style: .subhead,
+                            style: .footnote,
                             color: CheinColor.textSecondary
                         )
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.hit)
+                    .padding(.vertical, CheinRadius.xs)
                 }
             }
             .padding(.top, CheinRadius.xs)
@@ -270,20 +270,42 @@ struct JourneyLandingPage: View {
     }
 
     private var mapSheet: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L05Text(copy: CheinCopy(zh: "导航", en: "Directions"), style: .title3, weight: .bold, align: .center)
-                .frame(maxWidth: .infinity)
-            CheinButton(CheinCopy(zh: "苹果地图", en: "Apple Maps").text(lang), kind: .secondary) {
-                maps = false
-                toast = CheinCopy(zh: "打开苹果地图", en: "Open Apple Maps")
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.72)
+                .ignoresSafeArea()
+                .onTapGesture { maps = false }
+            VStack(spacing: CheinSpace.cardGap) {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 2)
+                L05Text(copy: CheinCopy(zh: "导航", en: "Directions"), style: .title3, weight: .bold, align: .center)
+                    .frame(maxWidth: .infinity)
+                mapChoice(CheinCopy(zh: "苹果地图", en: "Apple Maps"), CheinCopy(zh: "打开苹果地图", en: "Open Apple Maps"))
+                mapChoice(CheinCopy(zh: "高德地图", en: "Amap"), CheinCopy(zh: "打开高德地图", en: "Open Amap"))
+                L05HitButton {
+                    maps = false
+                } label: {
+                    L05Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, weight: .semibold, color: CheinColor.textSecondary, align: .center)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .padding(.horizontal, CheinSpace.side)
+                        .background(CheinColor.textPrimary.opacity(0.07), in: Capsule())
+                }
             }
-            CheinButton(CheinCopy(zh: "高德地图", en: "Amap").text(lang), kind: .secondary) {
-                maps = false
-                toast = CheinCopy(zh: "打开高德地图", en: "Open Amap")
-            }
-            CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { maps = false }
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .padding(CheinSpace.side)
         }
-        .padding(CheinSpace.side)
-        .background(CheinColor.ground)
+    }
+
+    private func mapChoice(_ title: CheinCopy, _ outcome: CheinCopy) -> some View {
+        L05HitButton {
+            maps = false
+            toast = outcome
+        } label: {
+            L05Text(copy: title, style: .body, weight: .semibold, align: .center)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .padding(.horizontal, CheinSpace.side)
+                .background(CheinColor.secondaryFill, in: Capsule())
+        }
     }
 }

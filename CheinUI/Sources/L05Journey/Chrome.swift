@@ -458,6 +458,7 @@ struct L05CTA<Content: View>: View {
 struct L05LinkButton: View {
     let title: CheinCopy
     var danger: Bool = false
+    var accent: Bool = false
     var action: () -> Void
 
     var body: some View {
@@ -466,7 +467,7 @@ struct L05LinkButton: View {
                 copy: title,
                 style: .body,
                 weight: .semibold,
-                color: danger ? CheinColor.destructive : CheinColor.textSecondary,
+                color: danger ? CheinColor.destructive : (accent ? CheinColor.accent : CheinColor.textSecondary),
                 align: .center
             )
             .padding(.horizontal, CheinRadius.xs)
@@ -487,9 +488,12 @@ struct L05DestructiveButton: View {
         }) {
             Text(title)
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.destructive)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.destructive, in: Capsule())
+                .padding(.horizontal, CheinSpace.side)
+                .background(CheinColor.primaryFill, in: Capsule())
         }
         .buttonStyle(L05PressStyle())
         .cheinHaptic(.warning, trigger: taps)
@@ -512,10 +516,16 @@ struct L05AskCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            if ask.destructive {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.chein(.title2, weight: .semibold))
+                    .foregroundStyle(CheinColor.warning)
+                    .frame(maxWidth: .infinity)
+            }
             L05Text(copy: ask.title, style: .title3, weight: .bold, align: .center)
                 .frame(maxWidth: .infinity)
             if let message = ask.message {
-                L05Text(copy: message, style: .body, color: CheinColor.textSecondary, align: .center)
+                L05Text(copy: message, style: .subhead, color: CheinColor.textSecondary, align: .center)
                     .frame(maxWidth: .infinity)
             }
             if ask.destructive {
@@ -534,7 +544,7 @@ struct L05AskCard: View {
             }
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
         .padding(CheinSpace.side)
     }
 }
@@ -561,7 +571,7 @@ struct L05ShareSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L05Text(copy: CheinCopy(zh: "分享", en: "Share"), style: .title3, weight: .bold, align: .center)
+            L05Text(copy: CheinCopy(zh: "分享", en: "Share"), style: .body, weight: .semibold, align: .center)
                 .frame(maxWidth: .infinity)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinSpace.cardGap) {
@@ -641,7 +651,7 @@ extension View {
         overlay {
             if let item = ask.wrappedValue {
                 ZStack {
-                    Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                    Color.black.opacity(0.72).ignoresSafeArea()
                     L05AskCard(ask: item) { ask.wrappedValue = nil }
                 }
                 .transition(.opacity)
