@@ -45,6 +45,7 @@ struct L19ThemePicker: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .cheinGround(.content)
+        .modifier(L19SwipeBack { model.back(quietly: true) })
     }
 
     @ViewBuilder
@@ -210,7 +211,7 @@ struct L19ThemePicker: View {
                             "\(L19Copy.appearance.text(lang)) ›"
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L19PressStyle())
                 }
             }
             .padding(CheinSpace.side)
@@ -239,6 +240,7 @@ struct L19ThemePicker: View {
         }
         .background(CheinColor.surface)
         .clipShape(CheinRadius.continuous(CheinRadius.l))
+        .modifier(L19Rise())
     }
 
     private func centeredStat(_ value: String, _ label: String) -> some View {
@@ -271,7 +273,8 @@ struct L19ThemePicker: View {
             .background { cover(wash, bottomHeavy: false) }
             .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L19PressStyle())
+        .modifier(L19Rise())
     }
 
     private func gameTile(title: String, detail: String, wash: Color, action: @escaping () -> Void) -> some View {
@@ -290,7 +293,8 @@ struct L19ThemePicker: View {
             .background { cover(wash, bottomHeavy: true) }
             .clipShape(CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L19PressStyle())
+        .modifier(L19Rise())
     }
 
     private func cover(_ tint: Color, bottomHeavy: Bool) -> some View {

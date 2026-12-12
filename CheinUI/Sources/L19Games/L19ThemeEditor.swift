@@ -4,6 +4,7 @@ import SwiftUI
 struct L19ThemeEditor: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var resetting = false
 
     private var theme: L19Theme { model.theme }
@@ -52,6 +53,8 @@ struct L19ThemeEditor: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .cheinGround(.settings)
+        .modifier(L19SwipeBack { model.back(quietly: true) })
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: resetting)
         .overlay {
             if resetting {
                 L19Confirm(
@@ -66,6 +69,7 @@ struct L19ThemeEditor: View {
                         resetting = false
                     }
                 )
+                .transition(.opacity)
             }
         }
     }
@@ -147,11 +151,12 @@ struct L19ThemeEditor: View {
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19PressStyle())
             }
         }
         .padding(CheinSpace.side / 4)
         .background(CheinColor.surface, in: Capsule())
+        .animation(CheinMotion.push, value: model.look.family)
     }
 
     private var swatches: some View {
@@ -171,7 +176,7 @@ struct L19ThemeEditor: View {
                     }
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19PressStyle())
                 .accessibilityLabel(Text(name.text(lang)))
             }
         }
@@ -202,6 +207,7 @@ struct L19ThemeEditor: View {
             }
         }
         .scaleEffect(selected ? 1.08 : 1)
+        .animation(CheinMotion.push, value: selected)
     }
 
     /// Diagonal pair of design-system colors. The prototype's per-family hex stops are not tokens.
@@ -246,7 +252,7 @@ struct L19ThemeEditor: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L19PressStyle())
         .accessibilityLabel(Text(label))
     }
 

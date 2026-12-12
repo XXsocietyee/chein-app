@@ -84,38 +84,7 @@ struct L19SheetHost: View {
     }
 
     private var share: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: CheinSpace.side) {
-                shareTarget(L19Proto.text(L19Copy.wechat, lang), system: "message") {
-                    model.sheet = nil
-                    model.report(CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"), haptic: .success)
-                }
-                shareTarget(L19Copy.moments.text(lang), system: "sparkles") { model.shareMoments() }
-                shareTarget(L19Copy.copyLink.text(lang), system: "square.and.arrow.up") { model.copyShareLink() }
-                shareTarget(L19Proto.text(L19Copy.makePoster, lang), system: "camera") { model.makePoster() }
-                shareTarget(L19Proto.text(L19Copy.savePicture, lang), system: "arrow.down") { model.saveImage() }
-            }
-        }
-    }
-
-    private func shareTarget(_ title: String, system: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: CheinSpace.side) {
-                Image(systemName: system)
-                    .font(.chein(.title3, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                Text(title)
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(width: CheinSpace.rowHeight + CheinSpace.side)
-            }
-            .frame(minHeight: CheinHit.minimum)
-        }
-        .buttonStyle(.plain)
+        L19ShareBoard { model.sheet = nil }
     }
 
     private var playShare: some View {
@@ -211,7 +180,7 @@ struct L19SheetHost: View {
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L19PressStyle())
                     }
                 }
             } else if model.bagTab == 1 {
@@ -278,7 +247,7 @@ struct L19SheetHost: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L19PressStyle())
         }
     }
 
@@ -313,7 +282,7 @@ struct L19SheetHost: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19PressStyle())
                 .opacity(ready ? 1 : 0.35)
             }
             CheinButton(L19Copy.go.text(lang), haptic: .success) {
@@ -337,7 +306,7 @@ struct L19SheetHost: View {
                     .background(index == model.chapterIndex ? CheinColor.primaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                     .foregroundStyle(index == model.chapterIndex ? CheinColor.primaryText : CheinColor.textPrimary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19PressStyle())
             }
         }
     }
@@ -420,7 +389,7 @@ struct L19SheetHost: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19PressStyle())
             }
             toggleRow(L19Copy.ambient.text(lang), "", model.ambientOn) { model.toggleAmbient() }
             toggleRow(L19Copy.narration.text(lang), "", model.narration) { model.toggleNarration() }
@@ -513,7 +482,7 @@ struct L19SheetHost: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L19PressStyle())
     }
 
     private func toggleRow(_ title: String, _ detail: String, _ isOn: Bool, action: @escaping () -> Void) -> some View {
@@ -546,7 +515,7 @@ struct L19SheetHost: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L19PressStyle())
     }
 
     private func person(_ name: String, _ detail: String, _ line: String) -> some View {
@@ -568,5 +537,227 @@ struct L19SheetHost: View {
                 model.go("im-chat", outcome: CheinCopy(zh: "去和\(name)打招呼", en: "Saying hello to \(name)"))
             }
         }
+    }
+}
+
+struct L19PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L19Rise: ViewModifier {
+    var index: Int = 0
+    var delay: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown || reduceMotion ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : CheinSpace.titleToContent)
+            .onAppear {
+                let motion = reduceMotion ? nil : CheinMotion.push.delay(delay + Double(index) * 0.04)
+                withAnimation(motion) { shown = true }
+            }
+    }
+}
+
+struct L19SwipeBack: ViewModifier {
+    var enabled: Bool = true
+    let back: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drag: CGFloat = 0
+    @State private var width: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: drag)
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { width = geo.size.width }
+                        .onChange(of: geo.size.width) { _, new in width = new }
+                }
+            )
+            .simultaneousGesture(gesture)
+    }
+
+    private var gesture: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+            .onChanged { value in
+                guard enabled, value.startLocation.x <= CheinSpace.side + CheinRadius.xs else { return }
+                drag = max(0, value.translation.width)
+            }
+            .onEnded { value in
+                guard enabled, value.startLocation.x <= CheinSpace.side + CheinRadius.xs else { return }
+                let finish = value.predictedEndTranslation.width > width * 0.5
+                if finish {
+                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackFinish) { drag = width }
+                    back()
+                    drag = 0
+                } else {
+                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { drag = 0 }
+                }
+            }
+    }
+}
+
+struct L19ShareBoard: View {
+    var dismiss: () -> Void
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                target(L19Proto.text(L19Copy.wechat, lang), system: "message") {
+                    dismiss()
+                    model.report(CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"), haptic: .success)
+                }
+                target(L19Copy.moments.text(lang), system: "sparkles") {
+                    dismiss()
+                    model.shareMoments()
+                }
+                target(L19Copy.copyLink.text(lang), system: "square.and.arrow.up") {
+                    dismiss()
+                    model.copyShareLink()
+                }
+                target(L19Proto.text(L19Copy.makePoster, lang), system: "camera") {
+                    dismiss()
+                    model.makePoster()
+                }
+                target(L19Proto.text(L19Copy.savePicture, lang), system: "arrow.down") {
+                    dismiss()
+                    model.saveImage()
+                }
+            }
+        }
+    }
+
+    private func target(_ title: String, system: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: CheinSpace.side) {
+                Image(systemName: system)
+                    .font(.chein(.title3, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                Text(title)
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: CheinSpace.rowHeight + CheinSpace.side)
+            }
+            .frame(minHeight: CheinHit.minimum)
+        }
+        .buttonStyle(L19PressStyle())
+    }
+}
+
+private struct L19PanelHeight: PreferenceKey {
+    static var defaultValue: CGFloat = 1
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+struct L19MotionSheet<Content: View>: View {
+    let title: String
+    var sunk: Bool = false
+    let onDismiss: () -> Void
+    @ViewBuilder var content: () -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drag: CGFloat = 0
+    @State private var shown = false
+    @State private var glass = false
+    @State private var panelHeight: CGFloat = 1
+
+    var body: some View {
+        GeometryReader { geo in
+            let travel = max(panelHeight, 1)
+            let fade = max(0, 1 - max(0, drag) / travel)
+            ZStack(alignment: .bottom) {
+                CheinColor.ground.opacity(0.55 * (shown ? fade : 0))
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { close(travel) }
+                panel(travel)
+                    .scaleEffect(sunk ? 0.92 : 1, anchor: .bottom)
+                    .offset(y: (shown ? 0 : geo.size.height) + max(drag, drag < 0 ? drag / 3 : 0))
+            }
+        }
+        .onAppear {
+            withAnimation(reduceMotion ? nil : CheinMotion.sheet) { shown = true }
+            withAnimation(reduceMotion ? nil : CheinMotion.glass) { glass = true }
+        }
+        .animation(reduceMotion ? nil : CheinMotion.sheet, value: sunk)
+    }
+
+    private func panel(_ travel: CGFloat) -> some View {
+        VStack(spacing: CheinSpace.side) {
+            Capsule()
+                .fill(CheinColor.textTertiary)
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.side / 4)
+                .padding(.top, CheinSpace.side / 2)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+                .gesture(pull(travel))
+            ZStack {
+                Text(title)
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinHit.minimum)
+                    .allowsHitTesting(false)
+                HStack {
+                    CheinGlassClose { close(travel) }
+                    Spacer(minLength: 0)
+                }
+            }
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+            .simultaneousGesture(pull(travel))
+            content()
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+        .frame(maxWidth: .infinity)
+        .background {
+            CheinRadius.continuous(CheinRadius.sheet)
+                .fill(.ultraThinMaterial)
+                .opacity(glass ? 1 : 0)
+        }
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: L19PanelHeight.self, value: proxy.size.height)
+            }
+        )
+        .onPreferenceChange(L19PanelHeight.self) { panelHeight = $0 }
+    }
+
+    private func pull(_ travel: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs)
+            .onChanged { value in
+                drag = value.translation.height
+            }
+            .onEnded { value in
+                if value.predictedEndTranslation.height > travel * 0.5 {
+                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = travel }
+                    onDismiss()
+                } else {
+                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    private func close(_ travel: CGFloat) {
+        withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = travel }
+        onDismiss()
     }
 }

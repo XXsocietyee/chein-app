@@ -23,11 +23,16 @@ enum L19XmasBest {
 struct L19XmasHUD: View {
     let title: String
     let back: () -> Void
+    @State private var glass = false
 
     var body: some View {
         HStack(spacing: CheinSpace.side) {
             CheinBackButton(action: back)
                 .background(.ultraThinMaterial, in: Circle())
+                .opacity(glass ? 1 : 0)
+                .onAppear {
+                    withAnimation(CheinMotion.glass) { glass = true }
+                }
             Text(title)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -80,12 +85,14 @@ struct L19Knit: View {
             }
         }
         .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .modifier(L19KnitFlip())
     }
 }
 
 struct L19XmasIntro: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var clearing = false
 
     var body: some View {
@@ -108,6 +115,8 @@ struct L19XmasIntro: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .modifier(L19SwipeBack { model.back(quietly: true) })
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: clearing)
         .overlay {
             if clearing {
                 L19Confirm(
@@ -123,6 +132,7 @@ struct L19XmasIntro: View {
                         model.report(CheinCopy(zh: "已清除上次进度", en: "Last progress cleared"), haptic: .success)
                     }
                 )
+                .transition(.opacity)
             }
         }
     }
@@ -264,7 +274,8 @@ struct L19XmasIntro: View {
             }
             .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L19PressStyle())
+        .modifier(L19Rise(index: index))
         .accessibilityLabel(Text(city.name.text(lang)))
     }
 
@@ -294,7 +305,12 @@ struct L19XmasIntro: View {
 struct L19XmasHunt: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var leaving = false
+    @State private var cardOn = false
+    @State private var shareOn = false
+    @State private var stamping = false
+    @State private var glassSheet = false
 
     var body: some View {
         Group {
@@ -306,6 +322,10 @@ struct L19XmasHunt: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.ground)
+        .modifier(L19SwipeBack(enabled: !cardOn && !shareOn && !leaving && !stamping) { model.back(quietly: true) })
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: leaving)
+        .animation(reduceMotion ? nil : CheinMotion.sheet, value: cardOn)
+        .animation(reduceMotion ? nil : CheinMotion.sheet, value: shareOn)
         .task(id: model.state) { await model.flipIfNeeded() }
         .overlay {
             if leaving {
@@ -320,6 +340,44 @@ struct L19XmasHunt: View {
                         model.back(quietly: true)
                     }
                 )
+                .transition(.opacity)
+            }
+        }
+        .overlay {
+            if cardOn {
+                L19MotionSheet(title: L19Copy.card.text(lang), sunk: shareOn, onDismiss: { cardOn = false; shareOn = false }) {
+                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        L19Knit(title: L19Copy.merry.text(lang))
+                            .frame(height: CheinSpace.rowHeight * 4)
+                        HStack(spacing: CheinSpace.side) {
+                            CheinButton(L19Copy.saveAlbum.text(lang), kind: .secondary) {
+                                cardOn = false
+                                model.saveImage()
+                            }
+                            CheinButton(L19Copy.sendFriend.text(lang), haptic: .success) {
+                                shareOn = true
+                            }
+                        }
+                    }
+                }
+                .transition(.move(edge: .bottom))
+            }
+        }
+        .overlay {
+            if shareOn {
+                L19MotionSheet(title: L19Copy.share.text(lang), onDismiss: { shareOn = false }) {
+                    L19ShareBoard { shareOn = false }
+                }
+                .transition(.move(edge: .bottom))
+            }
+        }
+        .overlay {
+            if stamping {
+                L19SealCeremony(subtitle: cityTitle) {
+                    stamping = false
+                    arrive()
+                }
+                .transition(.opacity)
             }
         }
     }
@@ -356,11 +414,16 @@ struct L19XmasHunt: View {
                     }
                     .padding(CheinSpace.side)
                     .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+                    .opacity(glassSheet ? 1 : 0)
+                    .onAppear {
+                        withAnimation(reduceMotion ? nil : CheinMotion.glass) { glassSheet = true }
+                    }
+                    .animation(reduceMotion ? nil : CheinMotion.push, value: model.state)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinSpace.side)
                     .frame(maxHeight: geo.size.height * 0.62, alignment: .bottom)
                 }
-                if model.state == "book" { book }
+                if model.state == "book" { book.modifier(L19Rise()) }
                 if model.state == "flip" { flip }
             }
         }
@@ -483,7 +546,7 @@ struct L19XmasHunt: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19PressStyle())
             }
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 CheinButton(collectionCount(got: model.xmasGot, trees: city.trees), kind: .secondary) {
@@ -585,8 +648,7 @@ struct L19XmasHunt: View {
                     align: .center
                 )
                 CheinButton(L19Proto.text(L19Copy.makeCard, lang), haptic: .success) {
-                    model.sheet = .card
-                    model.pulse()
+                    cardOn = true
                 }
                 HStack(spacing: CheinSpace.side) {
                     CheinButton(finaleBook, kind: .secondary) {
@@ -604,7 +666,7 @@ struct L19XmasHunt: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19PressStyle())
             } else if let stop {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     L19Text(
@@ -627,7 +689,7 @@ struct L19XmasHunt: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L19PressStyle())
                 }
                 L19Text(text: stop.name.text(lang), style: .body, weight: .bold)
                 L19Text(text: L19XmasLine.say(stop.say, lang), style: .footnote, color: CheinColor.textSecondary)
@@ -636,7 +698,15 @@ struct L19XmasHunt: View {
                     CheinButton(L19Copy.howToWalk.text(lang), kind: .secondary) {
                         model.report(CheinCopy(zh: "已在地图打开步行导航", en: "Walking directions opened in Maps"))
                     }
-                    CheinButton(L19Proto.text(L19Copy.arrived, lang), enabled: !model.busy, haptic: .success) { arrive() }
+                    L19SealHold(
+                        title: L19Proto.text(L19Copy.arrived, lang),
+                        hint: CheinCopy(zh: "按住盖印", en: "Hold to stamp").text(lang),
+                        enabled: !model.busy && !stamping
+                    ) {
+                        model.report(CheinCopy(zh: "按住按钮盖印", en: "Hold the button to stamp"))
+                    } stamp: {
+                        stamping = true
+                    }
                 }
             }
         }
@@ -696,7 +766,7 @@ struct L19XmasHunt: View {
                                 )
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L19PressStyle())
                     }
                 }
                 CheinButton(L19Copy.ok.text(lang)) { closeBook() }
@@ -722,6 +792,7 @@ struct L19XmasHunt: View {
                 .contentShape(Rectangle())
                 .onTapGesture { beginWalk() }
                 CheinButton(L19Copy.go.text(lang), haptic: .success) { beginWalk() }
+                    .modifier(L19Rise(delay: 1.1))
             }
             .padding(CheinSpace.side)
         }
@@ -1057,6 +1128,149 @@ private enum L19XmasGeo {
     ]
 }
 
+private struct L19KnitFlip: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var open = false
+
+    func body(content: Content) -> some View {
+        content
+            .rotation3DEffect(.degrees(open || reduceMotion ? 0 : -90), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.6)
+            .opacity(open || reduceMotion ? 1 : 0)
+            .onAppear {
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { open = true }
+            }
+    }
+}
+
+struct L19SealHold: View {
+    let title: String
+    let hint: String
+    var enabled: Bool = true
+    let release: () -> Void
+    let stamp: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var holding = false
+    @State private var progress: CGFloat = 0
+    @State private var task: Task<Void, Never>?
+
+    var body: some View {
+        VStack(spacing: CheinSpace.side / 4) {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.primaryText)
+            Text(hint)
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(CheinColor.primaryText.opacity(0.85))
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+        .background(CheinColor.primaryFill, in: Capsule())
+        .overlay {
+            Capsule()
+                .trim(from: 0, to: progress)
+                .stroke(CheinColor.sealInk, lineWidth: CheinSpace.side / 8)
+        }
+        .scaleEffect(holding ? 0.97 : 1)
+        .opacity(enabled ? 1 : 0.35)
+        .animation(CheinMotion.press, value: holding)
+        .contentShape(Capsule())
+        .gesture(hold)
+        .accessibilityLabel(Text("\(title)，\(hint)"))
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var hold: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { _ in
+                guard enabled, task == nil else { return }
+                holding = true
+                progress = 0
+                task = Task { @MainActor in
+                    let steps = 12
+                    let slice = 600_000_000 / UInt64(steps)
+                    for step in 1...steps {
+                        try? await Task.sleep(nanoseconds: slice)
+                        if Task.isCancelled { return }
+                        progress = CGFloat(step) / CGFloat(steps)
+                    }
+                    holding = false
+                    task = nil
+                    stamp()
+                    progress = 0
+                }
+            }
+            .onEnded { _ in
+                let running = task
+                task?.cancel()
+                task = nil
+                let finished = progress >= 1
+                holding = false
+                if !finished, running != nil {
+                    withAnimation(reduceMotion ? nil : CheinMotion.press) { progress = 0 }
+                    release()
+                }
+            }
+    }
+}
+
+struct L19SealCeremony: View {
+    let subtitle: String
+    let onDone: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinLang) private var lang
+    @State private var landed = false
+    @State private var flown = false
+    @State private var heavy = 0
+
+    var body: some View {
+        ZStack {
+            CheinColor.ground.opacity(landed ? 0.62 : 0).ignoresSafeArea()
+            VStack(spacing: CheinSpace.side) {
+                ZStack {
+                    CheinRadius.continuous(CheinRadius.l)
+                        .fill(CheinColor.primaryFill)
+                        .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
+                        .rotationEffect(.degrees(-3))
+                        .opacity(landed ? 1 : 0)
+                    CheinRadius.continuous(CheinRadius.card)
+                        .fill(CheinColor.sealInk)
+                        .frame(width: CheinSpace.rowHeight * 2 + CheinSpace.side, height: CheinSpace.rowHeight * 2 + CheinSpace.side)
+                    Text("樹")
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryFill)
+                    VStack {
+                        Spacer()
+                        Text(CheinCopy(zh: "圣诞", en: "Christmas").text(lang))
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryFill)
+                    }
+                    .padding(.bottom, CheinSpace.side)
+                    .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
+                }
+                .scaleEffect(flown ? 0.16 : (landed ? 1 : 1.4))
+                .rotationEffect(.degrees(landed ? -2 : -8))
+                .opacity(flown ? 0 : (landed ? 1 : 0))
+                L19Text(text: CheinCopy(zh: "到站，盖印", en: "Arrive and stamp").text(lang), style: .title3, weight: .bold, color: CheinColor.primaryFill, align: .center)
+                    .opacity(landed && !flown ? 1 : 0)
+                L19Text(text: subtitle, style: .footnote, color: CheinColor.primaryFill.opacity(0.75), align: .center)
+                    .opacity(landed && !flown ? 1 : 0)
+            }
+            .padding(CheinSpace.side)
+        }
+        .cheinHaptic(.heavy, trigger: heavy)
+        .onAppear {
+            withAnimation(reduceMotion ? nil : CheinMotion.pop) { landed = true }
+            heavy += 1
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: reduceMotion ? 200_000_000 : 1_250_000_000)
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { flown = true }
+                try? await Task.sleep(nanoseconds: reduceMotion ? 0 : 620_000_000)
+                onDone()
+            }
+        }
+        .accessibilityLabel(Text(CheinCopy(zh: "到站，盖印", en: "Arrive and stamp").text(lang)))
+    }
+}
+
 private struct L19XmasMap: View {
     let city: L19XmasCity
     let selected: Int?
@@ -1064,6 +1278,8 @@ private struct L19XmasMap: View {
     let routeTint: (Int) -> Color
     let onRoute: (Int) -> Void
     let onTree: (Int, Int) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawn: CGFloat = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -1085,7 +1301,7 @@ private struct L19XmasMap: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             .background(routeTint(index).opacity(opacity(index)), in: Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L19PressStyle())
                     .position(start)
                     .accessibilityLabel(Text(route.name.text(lang)))
                     ForEach(Array(route.stops.enumerated()), id: \.offset) { stopIndex, stop in
@@ -1107,13 +1323,20 @@ private struct L19XmasMap: View {
                             }
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L19PressStyle())
                         .position(point)
                         .accessibilityLabel(Text(stop.name.text(lang)))
                     }
                 }
             }
         }
+        .onAppear { reveal() }
+        .onChange(of: selected) { _, _ in reveal() }
+    }
+
+    private func reveal() {
+        drawn = reduceMotion ? 1 : 0
+        withAnimation(reduceMotion ? nil : CheinMotion.push) { drawn = 1 }
     }
 
     private func opacity(_ index: Int) -> Double {
@@ -1155,18 +1378,20 @@ private struct L19XmasMap: View {
 
     private func drawRoute(_ context: GraphicsContext, _ size: CGSize, _ index: Int) {
         var path = Path()
-        let points = routePoints(index, size)
+        var points = routePoints(index, size)
         if points.isEmpty {
             let samples = 8
             for step in 0..<samples {
                 let t = CGFloat(step) / CGFloat(samples - 1)
-                let point = curve(route: index, t: 0.08 + 0.84 * t, size: size)
-                if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                points.append(curve(route: index, t: 0.08 + 0.84 * t, size: size))
             }
-        } else {
-            for (step, point) in points.enumerated() {
-                if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
-            }
+        }
+        if selected == index {
+            let count = max(1, Int((drawn * CGFloat(points.count)).rounded(.up)))
+            points = Array(points.prefix(count))
+        }
+        for (step, point) in points.enumerated() {
+            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
         }
         let shown = opacity(index)
         context.stroke(
