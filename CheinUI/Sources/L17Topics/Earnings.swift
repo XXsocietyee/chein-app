@@ -37,7 +37,7 @@ struct L17Earnings: View {
                     if empty {
                         session.ask(L17Dialog(
                             title: L17Copy("联系平台客服提现", "Contact platform support to withdraw"),
-                            message: L17Copy("还没有可提现的收益。请在小程序客服会话里确认金额。平台不直接打款。", "There is nothing to withdraw yet. Confirm the amount in the mini program support chat. Chein does not pay out directly."),
+                            message: L17Copy("还没有可提现的收益。请在小程序客服会话里确认金额。平台不直接打款。", "No withdrawable earnings yet. Confirm the amount in the mini program's support chat. The platform doesn't send payouts directly."),
                             confirmTitle: L17Copy("知道了", "Got it"),
                             cancelTitle: nil,
                             confirmID: "earn-got-it"
@@ -58,7 +58,7 @@ struct L17Earnings: View {
                 }
             }
             if empty {
-                L17EmptyState(symbol: "dollarsign.circle", title: L17Copy("还没有收益", "No earnings yet"), actionTitle: L17Copy("去发布路线", "Post a route")) { session.go("publish") }
+                L17EmptyState(symbol: "dollarsign.circle", title: L17Copy("还没有收益", "No earnings yet"), actionTitle: L17Copy("去发布路线", "Publish route")) { session.go("publish") }
             } else {
                 month
                 assets
@@ -78,10 +78,8 @@ struct L17Earnings: View {
             if session.dialogPick == "earn-got-it" || session.dialogPick == "pending-ok" || session.dialogPick == "unlink-payee" {
                 if session.dialogPick == "unlink-payee" {
                     session.report(L17Copy("已解除绑定", "Unlinked"))
-                } else if session.dialogPick == "earn-got-it" {
-                    session.report(L17Copy("还没有可提现的收益", "Nothing to withdraw yet"))
-                } else if session.dialogPick == "pending-ok" {
-                    session.report(L17Copy("待结算的收入结束后会转为可提现", "Pending income becomes withdrawable after the event ends"))
+                } else if session.dialogPick == "earn-got-it" || session.dialogPick == "pending-ok" {
+                    session.report(L17Copy("知道了", "Got it"))
                 }
             }
         }
@@ -106,17 +104,21 @@ struct L17Earnings: View {
                 L17Text(L17Copy("本月收入明细", "This month's income details"), style: .title3, weight: .bold)
                 Spacer()
                 Button(action: { session.go("income-detail") }) {
-                    L17Text(L17Copy("12月 全部", "December, all"), style: .footnote, color: CheinColor.textSecondary)
-                        .frame(minHeight: CheinHit.minimum)
+                    HStack(spacing: L17Metric.tight) {
+                        L17Text(L17Copy("12月 全部", "December, all"), style: .footnote, color: CheinColor.textSecondary)
+                        L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textTertiary)
+                    }
+                    .frame(minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text(L17Copy("查看全部收益明细", "View all earnings details").text(lang)))
             }
             VStack(spacing: 0) {
                 ForEach(L17Data.income.filter(\.income).prefix(4)) { row in
                     incomeRow(row)
                 }
                 Button(action: { session.go("club-settlement") }) {
-                    row(symbol: "person.2", title: L17Copy("核销 #20481", "Check-in #20481"), tag: L17Copy("俱乐部计酬 · 待结清", "Club pay · not settled"), date: L17Copy("12月3日", "Dec 3"), value: "+18.00")
+                    row(symbol: "person.2", title: L17Copy("核销 #20481", "Redeem #20481"), tag: L17Copy("俱乐部计酬 · 待结清", "Club pay · Pending settlement"), date: L17Copy("12月3日", "Dec 3"), value: "+18.00")
                 }
                 .buttonStyle(.plain)
             }
@@ -153,7 +155,7 @@ struct L17Earnings: View {
 
     private var assets: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17Text(L17Copy("我的资产", "My balance"), style: .title3, weight: .bold)
+            L17Text(L17Copy("我的资产", "My assets"), style: .title3, weight: .bold)
             VStack(spacing: 0) {
                 Button(action: { session.show(.withdraw) }) {
                     asset(L17Copy("可提现", "Withdrawable"), L17Data.money(L17Data.withdrawable), "dollarsign.circle")
@@ -162,7 +164,7 @@ struct L17Earnings: View {
                 Button(action: {
                     session.ask(L17Dialog(
                         title: L17Copy("待结算", "Awaiting settlement"),
-                        message: L17Copy("活动未结束和客诉期内的收入会先放在这里，结束后自动转为可提现。", "Income from events that have not ended, and income still inside a complaint window, stays here. It becomes withdrawable when that window closes."),
+                        message: L17Copy("活动未结束和客诉期内的收入会先放在这里，结束后自动转为可提现。", "Income from events not yet ended or still in the complaint period is held here, then becomes withdrawable automatically after."),
                         confirmTitle: L17Copy("知道了", "Got it"),
                         cancelTitle: nil,
                         confirmID: "pending-ok"
@@ -200,7 +202,7 @@ struct L17Earnings: View {
     private func tag(_ event: Int) -> CheinCopy {
         switch event {
         case 1: return L17Copy("主题售卖", "Theme sales")
-        case 2: return L17Copy("活动分润", "Event share")
+        case 2: return L17Copy("活动分润", "Event revenue share")
         case 5: return L17Copy("邀请奖励", "Invite rewards")
         default: return L17Copy("其他", "Other")
         }
@@ -216,23 +218,33 @@ struct L17WithdrawSheet: View {
     private var value: Double? { Double(amount) }
 
     private var problem: CheinCopy? {
-        guard !amount.isEmpty else { return L17Copy("请输入提现金额", "Enter an amount to withdraw") }
+        guard !amount.isEmpty else { return nil }
         guard let value, value > 0 else { return L17Copy("请输入正确的金额", "Enter a valid amount") }
         if value > L17Data.withdrawable { return L17Copy("超出可提现金额", "Exceeds withdrawable amount") }
         if value < 1 { return L17Copy("单笔最少 1 元", "Minimum 1 per payment") }
         return nil
     }
 
+    private var ready: Bool { problem == nil && !amount.isEmpty }
+
+    private var missing: CheinCopy {
+        problem ?? L17Copy("请输入提现金额", "Enter an amount to withdraw")
+    }
+
+    private var available: CheinCopy {
+        L17Copy("可提现 ¥\(L17Data.money(L17Data.withdrawable))", "Withdrawable ¥\(L17Data.money(L17Data.withdrawable))")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: L17Metric.inset) {
-            L17SheetHeader(title: L17Copy("提现", "Withdraw"), isComplete: problem == nil && done == nil, missing: problem ?? L17Copy("请输入提现金额", "Enter an amount to withdraw"), onConfirm: submit) {
+            L17SheetHeader(title: L17Copy("提现", "Withdraw"), isComplete: ready && done == nil, missing: missing, onConfirm: submit) {
                 session.presented = nil
             }
             if let done {
                 VStack(spacing: L17Metric.stack) {
                     L17Icon(name: "checkmark.circle.fill", style: .largeTitle, color: CheinColor.success)
                     L17Text(L17Copy("提现申请已提交", "Withdrawal request submitted"), style: .title3, weight: .semibold, alignment: .center)
-                    L17Text(L17Copy("¥\(L17Data.money(done)) · 请在小程序客服会话里确认金额。平台不直接打款。", "¥\(L17Data.money(done)) · Confirm the amount in the mini program support chat. Chein does not pay out directly."), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+                    L17Text(L17Copy("¥\(L17Data.money(done)) · 请在小程序客服会话里确认金额。平台不直接打款。", "¥\(L17Data.money(done)) · Confirm the amount in the mini program's support chat. The platform doesn't send payouts directly."), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
                 }
                 .frame(maxWidth: .infinity)
                 CheinButton(L17Copy("查看提现记录", "View withdrawal history").text(lang)) { session.go("withdraw-history"); session.presented = nil }
@@ -243,7 +255,7 @@ struct L17WithdrawSheet: View {
                     CheinField(L17Copy("0.00", "0.00").text(lang), text: $amount)
                 }
                 HStack {
-                    L17Text(problem ?? L17Copy("可提现 ¥\(L17Data.money(L17Data.withdrawable))", "Withdrawable ¥\(L17Data.money(L17Data.withdrawable))"), style: .caption, color: problem == nil || amount.isEmpty ? CheinColor.textTertiary : CheinColor.destructive)
+                    L17Text(problem ?? available, style: .caption, color: problem == nil ? CheinColor.textTertiary : CheinColor.destructive)
                     Spacer()
                     Button(action: { amount = L17Data.money(L17Data.withdrawable) }) {
                         L17Text(L17Copy("全部提现", "Withdraw all"), style: .caption, weight: .semibold)
@@ -251,9 +263,9 @@ struct L17WithdrawSheet: View {
                     }
                     .buttonStyle(.plain)
                 }
-                L17Banner(symbol: "info.circle", text: L17Copy("请在小程序客服会话里确认金额。平台不直接打款。", "Confirm the amount in the mini program support chat. Chein does not pay out directly."))
-                L17Commit(title: L17Copy("提交提现申请", "Submit withdrawal request"), isComplete: problem == nil, missing: problem ?? L17Copy("请输入提现金额", "Enter an amount to withdraw")) {
-                    if let problem { session.report(problem) } else { submit() }
+                L17Banner(symbol: "info.circle", text: L17Copy("请在小程序客服会话里确认金额。平台不直接打款。", "Confirm the amount in the mini program's support chat. The platform doesn't send payouts directly."))
+                L17Commit(title: L17Copy("提交提现申请", "Submit withdrawal request"), isComplete: ready, missing: missing) {
+                    if ready { submit() } else { session.report(missing) }
                 }
                 CheinButton(L17Copy("提现记录", "Withdrawal history").text(lang), kind: .secondary) {
                     session.go("withdraw-history")
@@ -265,8 +277,8 @@ struct L17WithdrawSheet: View {
     }
 
     private func submit() {
-        guard problem == nil, let value else {
-            if let problem { session.report(problem) }
+        guard ready, let value else {
+            session.report(missing)
             return
         }
         done = value
@@ -292,7 +304,7 @@ struct L17ReceiverSheet: View {
             Button(action: {
                 session.ask(L17Dialog(
                     title: L17Copy("解除个人收款？", "Unlink personal payouts?"),
-                    message: L17Copy("解除后新的俱乐部收入会暂停，重新绑定后继续", "New club income pauses until you link a payout method again"),
+                    message: L17Copy("解除后新的俱乐部收入会暂停，重新绑定后继续", "New club income will pause after unlinking. It resumes once you link again"),
                     confirmTitle: L17Copy("解除绑定", "Unlink"),
                     cancelTitle: L17Copy("取消", "Cancel"),
                     destructive: true,
@@ -339,24 +351,35 @@ struct L17IncomeDetail: View {
     var body: some View {
         L17Screen(title: L17Copy("收益明细", "Earnings details")) {
             VStack(alignment: .leading, spacing: L17Metric.stack) {
-                L17Tabs(titles: [L17Copy("收益", "Earnings"), L17Copy("分佣", "Commission")], selection: $segment)
+                L17Segment(titles: [L17Copy("收益", "Earnings"), L17Copy("分佣", "Commission")], selection: $segment)
                 if session.pageState == "error" {
+                    L17Segment(titles: filters, selection: $filter)
                     L17ErrorState(title: L17Copy("收益明细加载失败", "Couldn't load earnings details")) { session.pageState = "normal" }
                 } else if segment == 1 {
                     commission
                 } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: L17Metric.tight) {
-                            ForEach(filters.indices, id: \.self) { index in
-                                CheinChip(filters[index].text(lang), isOn: filter == index) { filter = index }
-                            }
-                        }
-                    }
+                    L17Segment(titles: filters, selection: $filter)
                     rows
                 }
             }
             .padding(L17Metric.inset)
             .padding(.bottom, L17Metric.section)
+        }
+        .onChange(of: session.dialogTick) { _, _ in
+            if session.dialogPick == "income-ok" {
+                session.report(L17Copy("好", "OK"))
+            } else if session.dialogPick == "income-support" {
+                session.report(L17Copy("知道了", "Got it"))
+            }
+        }
+    }
+
+    private var emptyTitle: CheinCopy {
+        switch filter {
+        case 1: return L17Copy("创作收益还没有收益", "No creator earnings yet")
+        case 2: return L17Copy("品牌收益还没有收益", "No brand earnings yet")
+        case 3: return L17Copy("主办分润还没有收益", "No host revenue share yet")
+        default: return L17Copy("还没有收益记录", "No earnings records yet")
         }
     }
 
@@ -368,7 +391,7 @@ struct L17IncomeDetail: View {
         if session.pageState == "empty" && filter == 3 {
             L17EmptyState(symbol: "tray", title: L17Copy("还没有合作结算", "No partner settlements yet"))
         } else if list.isEmpty || (session.pageState == "capsule-empty" && filter == 0) {
-            L17EmptyState(symbol: "tray", title: filter == 0 ? L17Copy("还没有收益记录", "No earnings records yet") : L17Copy("\(filters[filter].zh)还没有收益", "No \(filters[filter].en.lowercased()) yet"))
+            L17EmptyState(symbol: "tray", title: emptyTitle)
         } else if filter == 3 {
             profit
         } else {
@@ -377,7 +400,7 @@ struct L17IncomeDetail: View {
                     Button(action: {
                         session.ask(L17Dialog(
                             title: row.title,
-                            message: L17Copy("\(row.date.zh) · \(row.income ? "收入" : "支出") \(row.income ? "+" : "−")¥\(row.amount)", "\(row.date.en) · \(row.income ? "in" : "out") \(row.income ? "+" : "−")¥\(row.amount)"),
+                            message: L17Copy("\(row.date.zh) · \(row.income ? "收入" : "支出") \(row.income ? "+" : "−")¥\(row.amount)", "\(row.date.en) · \(row.income ? "Income" : "Expenses") \(row.income ? "+" : "−")¥\(row.amount)"),
                             confirmTitle: L17Copy("好", "OK"),
                             cancelTitle: nil,
                             confirmID: "income-ok"
@@ -389,7 +412,7 @@ struct L17IncomeDetail: View {
                                 .background(CheinColor.secondaryFill, in: Circle())
                             VStack(alignment: .leading, spacing: L17Metric.tight) {
                                 L17Text(row.title, style: .body)
-                                L17Text(L17Copy("\(row.date.zh) · \(row.income ? "收入" : "支出")", "\(row.date.en) · \(row.income ? "in" : "out")"), style: .caption, color: CheinColor.textTertiary)
+                                L17Text(L17Copy("\(row.date.zh) · \(row.income ? "收入" : "支出")", "\(row.date.en) · \(row.income ? "Income" : "Expenses")"), style: .caption, color: CheinColor.textTertiary)
                             }
                             Spacer()
                             L17Text(L17Copy("\(row.income ? "+" : "−")\(row.amount)", "\(row.income ? "+" : "−")\(row.amount)"), style: .body, weight: .semibold, color: row.income ? CheinColor.success : CheinColor.destructive)
@@ -401,7 +424,6 @@ struct L17IncomeDetail: View {
                 if filter == 0 && !session.incomeLoadedMore && session.pageState != "empty" {
                     CheinButton(L17Copy("加载更多", "Load more").text(lang), kind: .secondary) {
                         session.incomeLoadedMore = true
-                        session.report(L17Copy("没有更多了", "No more"))
                     }
                 } else if filter == 0 && session.incomeLoadedMore {
                     L17Text(L17Copy("没有更多了", "No more"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
@@ -435,8 +457,8 @@ struct L17IncomeDetail: View {
                 L17EmptyState(symbol: "tray", title: L17Copy("还没有分佣", "No commissions yet"))
             } else {
                 VStack(spacing: L17Metric.stack) {
-                    commissionCard(L17Copy("外滩夜行 · 周五场", "Bund night walk · Friday"), L17Copy("已分配", "Allocated"), L17Copy("12月8日", "Dec 8"), lines: [(L17Copy("推广分佣", "Promotion share"), "+12.00", false), (L17Copy("退款冲回", "Refund reversal"), "−3.40", true)])
-                    commissionCard(L17Copy("城市线索路线", "City clue route"), L17Copy("待分配", "Waiting"), L17Copy("12月10日", "Dec 10"), lines: [(L17Copy("推广分佣", "Promotion share"), "+5.85", false)])
+                    commissionCard(L17Copy("外滩夜行 · 周五场", "Bund Night Walk · Friday session"), L17Copy("已分配", "Assigned"), L17Copy("12月8日", "Dec 8"), lines: [(L17Copy("推广分佣", "Promotion commission"), "+12.00", false), (L17Copy("退款冲回", "Refund reversal"), "−3.40", true)])
+                    commissionCard(L17Copy("城市线索路线", "City clue routes"), L17Copy("待分配", "Unassigned"), L17Copy("12月10日", "Dec 10"), lines: [(L17Copy("推广分佣", "Promotion commission"), "+5.85", false)])
                 }
             }
         }
@@ -470,7 +492,7 @@ struct L17IncomeDetail: View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
             Button(action: { session.report(L17Copy("入账口径以平台到账记录为准，已结算不等于已入账", "Posted amounts follow the platform ledger. Settled does not mean paid in")) }) {
                 VStack(alignment: .leading, spacing: L17Metric.tight) {
-                    L17Text(L17Copy("已入账分润", "Share already posted"), style: .footnote, color: CheinColor.textTertiary)
+                    L17Text(L17Copy("已入账分润", "Credited revenue share"), style: .footnote, color: CheinColor.textTertiary)
                     L17Text(L17Copy("¥231.60", "¥231.60"), style: .title2, weight: .bold)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -481,7 +503,7 @@ struct L17IncomeDetail: View {
             CheinButton(L17Copy("联系平台客服提现", "Contact platform support to withdraw").text(lang)) {
                 session.ask(L17Dialog(
                     title: L17Copy("联系平台客服提现", "Contact platform support to withdraw"),
-                    message: L17Copy("请在小程序客服会话里确认金额。平台不直接打款。", "Confirm the amount in the mini program support chat. Chein does not pay out directly."),
+                    message: L17Copy("请在小程序客服会话里确认金额。平台不直接打款。", "Confirm the amount in the mini program's support chat. The platform doesn't send payouts directly."),
                     confirmTitle: L17Copy("知道了", "Got it"),
                     cancelTitle: nil,
                     confirmID: "income-support"
@@ -489,20 +511,13 @@ struct L17IncomeDetail: View {
             }
             L17Text(L17Copy("各主题结算", "Settlement by theme"), style: .title3, weight: .bold)
             Button(action: { session.go("club-settlement") }) {
-                labeled(L17Copy("城市线索路线", "City clue route"), L17Copy("已入账 · 已打款", "Posted · paid"), "¥117.00")
+                labeled(L17Copy("城市线索路线", "City clue routes"), L17Copy("已入账 · 已打款", "Credited · Paid out"), "¥117.00")
             }
             .buttonStyle(.plain)
             Button(action: { session.go("club-settlement") }) {
-                labeled(L17Copy("外滩夜行 · 周五场", "Bund night walk · Friday"), L17Copy("待结算 · 待打款", "Waiting · not paid"), "—")
+                labeled(L17Copy("外滩夜行 · 周五场", "Bund Night Walk · Friday session"), L17Copy("待结算 · 待打款", "Awaiting settlement · Awaiting payout"), "—")
             }
             .buttonStyle(.plain)
-        }
-        .onChange(of: session.dialogTick) { _, _ in
-            if session.dialogPick == "income-ok" {
-                session.report(L17Copy("已查看这条收益", "Opened this earning"))
-            } else if session.dialogPick == "income-support" {
-                session.report(L17Copy("请在客服会话里确认金额", "Confirm the amount in the support chat"))
-            }
         }
     }
 
@@ -530,7 +545,7 @@ struct L17Analysis: View {
     var body: some View {
         L17Screen(title: L17Copy("分析", "Analytics")) {
             VStack(alignment: .leading, spacing: L17Metric.inset) {
-                L17Tabs(titles: [L17Copy("收入", "Income"), L17Copy("提现", "Withdraw")], selection: $mode)
+                L17Segment(titles: [L17Copy("收入", "Income"), L17Copy("提现", "Withdraw")], selection: $mode)
                 switch session.pageState {
                 case "loading":
                     L17Skeleton()
@@ -576,7 +591,7 @@ struct L17Analysis: View {
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text("\(L17Data.months[index].text(lang)) \(L17Data.money(values[index]))"))
+                    .accessibilityLabel(Text(L17Copy("\(L17Data.months[index].zh) \(L17Data.money(values[index])) 元", "\(L17Data.months[index].en) \(L17Data.money(values[index])) CNY").text(lang)))
                 }
             }
         }
@@ -591,7 +606,7 @@ struct L17Analysis: View {
 
     private var sources: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17Text(L17Copy("收入来源", "Income sources"), style: .title3, weight: .bold)
+            L17Text(L17Copy("收入来源", "Income source"), style: .title3, weight: .bold)
             if session.pageState == "empty" {
                 L17Text(L17Copy("这个月还没有收入", "No income this month yet"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
                     .frame(maxWidth: .infinity)

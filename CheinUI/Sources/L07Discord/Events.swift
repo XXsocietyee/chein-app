@@ -11,7 +11,7 @@ struct DiscordEventsPage: View {
     var body: some View {
         ScrollView {
             if state == "loading" || state == "calendar" {
-                DiscordSkeleton()
+                DiscordSkeleton(rows: 3, height: CheinSpace.rowHeight * 2 + CheinSpace.fieldHeight)
             } else if state == "empty" || session.events.isEmpty {
                 DiscordEmpty(
                     symbol: "calendar",
@@ -39,7 +39,7 @@ struct DiscordEventsPage: View {
         return VStack(alignment: .leading, spacing: 0) {
             DiscordSubtitle(copy: CheinCopy(
                 zh: "\(DiscordData.server.zh) · \(events.count) 个活动",
-                en: "\(DiscordData.server.en) · \(events.count) events"
+                en: "\(DiscordData.server.en) · \(events.count) \(events.count == 1 ? "event" : "events")"
             ))
             if let invite = session.inviteTarget {
                 DiscordInviteCard(event: invite, startsOpen: false)
@@ -71,11 +71,11 @@ struct DiscordEventsPage: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: DiscordBar.trailing) {
-            HStack(spacing: 0) {
-                DiscordIconButton(systemName: "calendar", label: CheinCopy(zh: "日历", en: "Calendar")) {
+            HStack(spacing: CheinRadius.xs) {
+                DiscordIconButton(systemName: "calendar", label: CheinCopy(zh: "日历", en: "Calendar"), plate: .glass) {
                     session.open("dc-calendar")
                 }
-                DiscordIconButton(systemName: "plus", label: CheinCopy(zh: "创建活动", en: "Create event")) {
+                DiscordIconButton(systemName: "plus", label: CheinCopy(zh: "创建活动", en: "Create event"), plate: .glass) {
                     session.openEventCreate(day: nil)
                 }
             }
@@ -89,6 +89,7 @@ struct DiscordEventPage: View {
 
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
+    @State private var heroPast = false
 
     private var event: DiscordEvent? { session.event(session.selectedEvent) }
     private var past: Bool { state == "past" }
@@ -98,26 +99,29 @@ struct DiscordEventPage: View {
             if let event {
                 detail(event)
             } else {
-                DiscordEmpty(symbol: "calendar", title: CheinCopy(zh: "活动不存在", en: "This event isn't here"))
+                DiscordEmpty(symbol: "calendar", title: CheinCopy(zh: "活动不存在", en: "Event doesn't exist"))
+                    .padding(.top, DiscordMeasure.heroUnderlap)
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            bottom(event)
+        .coordinateSpace(name: "dc-event")
+        .onPreferenceChange(DiscordScrollOffset.self) { y in
+            let past = y < -(CheinSpace.rowHeight * 3 + CheinRadius.m)
+            if past != heroPast { heroPast = past }
         }
+        .ignoresSafeArea(edges: .top)
+        .safeAreaInset(edge: .bottom) { bottom(event) }
         .discordChrome(
-            title: CheinCopy(zh: "活动详情", en: "Event details").text(lang),
+            title: heroPast ? CheinCopy(zh: "活动详情", en: "Event details").text(lang) : " ",
             large: false,
             showsBack: showsBack,
-            heroBack: true
+            heroBack: false
         )
+        .discordNavVisible(heroPast)
         .toolbar { toolbar }
         .onAppear {
             if state == "interested", let event {
                 session.interestOn.insert(event.id)
                 session.seededInterest.insert(event.id)
-            }
-            if !past, let event {
-                session.inviteExpanded.insert(event.id)
             }
         }
     }
@@ -135,32 +139,53 @@ struct DiscordEventPage: View {
                     DiscordWideButton(
                         title: on ? CheinCopy(zh: "已感兴趣", en: "Interested ✓") : CheinCopy(zh: "感兴趣", en: "Interested"),
                         symbol: on ? "checkmark" : "bell",
-                        kind: on ? .secondary : .primary
+                        kind: on ? .secondary : .primary,
+                        haptic: .light
                     ) {
                         session.toggleInterest(event.id, detail: true)
                     }
                 }
             }
         }
-        .padding(CheinSpace.side)
-        .background(CheinColor.ground)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinRadius.s)
+        .background {
+            LinearGradient(
+                colors: [CheinColor.ground.opacity(0), CheinColor.ground],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
+        }
     }
 
     private func detail(_ event: DiscordEvent) -> some View {
         let count = session.interestedCount(event)
-        let on = session.interestOn.contains(event.id)
         return VStack(alignment: .leading, spacing: 0) {
+            Color.clear
+                .frame(height: 0)
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear.preference(
+                            key: DiscordScrollOffset.self,
+                            value: proxy.frame(in: .named("dc-event")).minY
+                        )
+                    }
+                }
             ZStack(alignment: .bottomLeading) {
-                LinearGradient(colors: [discordTint(event.tint), CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                    .frame(height: DiscordMeasure.hero)
-                    .clipShape(CheinRadius.continuous(CheinRadius.card))
-                VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    DiscordStatusChip(
-                        title: past
-                            ? CheinCopy(zh: "已结束", en: "Ended")
-                            : (event.live ? CheinCopy(zh: "今天", en: "Today") : CheinCopy(zh: "即将举行", en: "Upcoming")),
-                        live: !past
+                ZStack {
+                    discordTint(event.tint)
+                    LinearGradient(
+                        colors: [CheinColor.ground.opacity(0.1), CheinColor.ground.opacity(0.95)],
+                        startPoint: .top,
+                        endPoint: .bottom
                     )
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: DiscordMeasure.heroBleed)
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    statusChip(past: past, live: event.live)
                     DiscordText(copy: event.title, style: .title2, weight: .bold)
                     DiscordText(
                         copy: CheinCopy(
@@ -173,8 +198,6 @@ struct DiscordEventPage: View {
                 }
                 .padding(CheinSpace.side)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
 
             DiscordGroup {
                 DiscordRow(
@@ -182,7 +205,6 @@ struct DiscordEventPage: View {
                     subtitle: CheinCopy(zh: event.time, en: event.time),
                     symbol: "calendar"
                 )
-                DiscordHairline()
                 DiscordRow(
                     title: event.place,
                     subtitle: event.voice
@@ -196,7 +218,6 @@ struct DiscordEventPage: View {
                         : CheinCopy(zh: "打开地图导航", en: "Open map navigation"))
                 }
                 if event.series.count > 1 {
-                    DiscordHairline()
                     DiscordRow(
                         title: CheinCopy(zh: "每周重复", en: "Repeats weekly"),
                         subtitle: seriesCopy(event),
@@ -216,7 +237,10 @@ struct DiscordEventPage: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.s)
 
-            DiscordSectionTitle(copy: CheinCopy(zh: "\(count) 人感兴趣", en: "\(count) interested"))
+            DiscordSectionTitle(copy: CheinCopy(
+                zh: "\(count) 人感兴趣",
+                en: "\(count) interested"
+            ))
             HStack(spacing: CheinRadius.s) {
                 HStack(spacing: -CheinRadius.s) {
                     ForEach(DiscordData.people.prefix(4)) { person in
@@ -225,9 +249,10 @@ struct DiscordEventPage: View {
                     }
                 }
                 DiscordText(
-                    copy: CheinCopy(zh: "阿柚、林野 等", en: "Ayou, Lin Ye, and others"),
+                    copy: CheinCopy(zh: "阿柚、林野 等", en: "A-You, Lin Ye, and others"),
                     style: .subhead,
-                    color: CheinColor.textSecondary
+                    color: CheinColor.textSecondary,
+                    lines: 2
                 )
             }
             .padding(.horizontal, CheinSpace.side)
@@ -243,9 +268,18 @@ struct DiscordEventPage: View {
                 }
                 .padding(CheinSpace.side)
             }
-
-            Color.clear.frame(height: on ? CheinSpace.sectionTop : CheinSpace.sectionTop)
         }
+    }
+
+    private func statusChip(past: Bool, live: Bool) -> some View {
+        let title: CheinCopy = past
+            ? CheinCopy(zh: "已结束", en: "Ended")
+            : (live ? CheinCopy(zh: "今天", en: "Today") : CheinCopy(zh: "即将举行", en: "Upcoming"))
+        let tint = past ? CheinColor.textPrimary : CheinColor.accent
+        return DiscordText(copy: title, style: .footnote, weight: .semibold, color: tint)
+            .padding(.horizontal, CheinRadius.s)
+            .padding(.vertical, CheinRadius.xs)
+            .background(tint.opacity(0.18), in: Capsule())
     }
 
     private func seriesCopy(_ event: DiscordEvent) -> CheinCopy {
@@ -257,11 +291,11 @@ struct DiscordEventPage: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: DiscordBar.trailing) {
-            HStack(spacing: 0) {
-                DiscordIconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share")) {
+            HStack(spacing: CheinRadius.xs) {
+                DiscordIconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share"), plate: .glass) {
                     session.sheet = .share
                 }
-                DiscordIconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
+                DiscordIconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), plate: .glass) {
                     session.sheet = .eventMenu
                 }
             }
@@ -269,67 +303,136 @@ struct DiscordEventPage: View {
     }
 }
 
-struct DiscordEventMenuSheet: View {
+struct DiscordDecisionOverlay: View {
     @EnvironmentObject private var session: DiscordSession
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        DiscordSheetFrame(title: CheinCopy(zh: "更多", en: "More"), full: false) {
-            VStack(spacing: 0) {
-                menuRow(CheinCopy(zh: "编辑活动", en: "Edit event"), symbol: "pencil") {
-                    session.show(CheinCopy(zh: "打开编辑", en: "Open editor"))
-                    dismiss()
+        if session.sheet == .eventMenu || session.sheet == .repeats {
+            ZStack(alignment: .bottom) {
+                Button {
+                    session.sheet = nil
+                } label: {
+                    CheinColor.settingsGround.opacity(0.72).ignoresSafeArea()
                 }
-                DiscordHairline()
-                menuRow(CheinCopy(zh: "复制活动链接", en: "Copy event link"), symbol: "link") {
-                    session.show(CheinCopy(zh: "已复制链接", en: "Link copied"))
-                    dismiss()
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(CheinCopy(zh: "取消", en: "Cancel").text(lang)))
+
+                VStack(spacing: CheinRadius.s) {
+                    Capsule()
+                        .fill(CheinColor.textTertiary)
+                        .frame(width: CheinSpace.titleToContent + CheinSpace.side, height: CheinRadius.xs)
+                    if session.sheet == .repeats {
+                        DiscordText(copy: CheinCopy(zh: "重复", en: "Repeat"), style: .title3, weight: .bold, alignment: .center)
+                            .frame(maxWidth: .infinity)
+                        ForEach(DiscordData.repeats.indices, id: \.self) { index in
+                            DiscordDecisionButton(title: DiscordData.repeats[index]) {
+                                session.chooseRepeat(index)
+                            }
+                        }
+                    } else {
+                        DiscordDecisionButton(title: CheinCopy(zh: "编辑活动", en: "Edit event")) {
+                            session.show(CheinCopy(zh: "打开编辑", en: "Open editor"))
+                            session.sheet = nil
+                        }
+                        DiscordDecisionButton(title: CheinCopy(zh: "复制活动链接", en: "Copy event link")) {
+                            session.show(CheinCopy(zh: "已复制", en: "Copied"))
+                            session.sheet = nil
+                        }
+                        DiscordDecisionButton(title: CheinCopy(zh: "取消本次活动", en: "Cancel this event"), role: .destructive) {
+                            session.sheet = nil
+                            session.dialog = DiscordDialog(
+                                title: CheinCopy(zh: "取消本次活动？", en: "Cancel this event?"),
+                                message: CheinCopy(zh: "已感兴趣的成员会收到通知。", en: "Members who marked interest will be notified."),
+                                confirm: CheinCopy(zh: "取消活动", en: "Cancel event"),
+                                destructive: true,
+                                action: .cancelEvent
+                            )
+                        }
+                    }
+                    DiscordDecisionButton(title: CheinCopy(zh: "取消", en: "Cancel"), role: .cancel) {
+                        session.sheet = nil
+                    }
                 }
-                DiscordHairline()
-                menuRow(CheinCopy(zh: "取消本次活动", en: "Cancel this event"), symbol: "xmark", destructive: true) {
-                    dismiss()
-                    session.dialog = DiscordDialog(
-                        title: CheinCopy(zh: "取消本次活动？", en: "Cancel this event?"),
-                        message: CheinCopy(zh: "已感兴趣的成员会收到通知。", en: "Members who marked interest will be notified."),
-                        confirm: CheinCopy(zh: "取消活动", en: "Cancel event"),
-                        destructive: true,
-                        action: .cancelEvent
-                    )
-                }
+                .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+                .padding(.horizontal, CheinRadius.s)
+                .padding(.bottom, CheinSpace.side)
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(CheinSpace.side)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+}
+
+private struct DiscordDecisionButton: View {
+    let title: CheinCopy
+    var role: Role = .regular
+    let action: () -> Void
+
+    enum Role { case regular, destructive, cancel }
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .padding(.horizontal, CheinSpace.side)
+                .background(fill, in: Capsule())
+        }
+        .buttonStyle(DiscordPress())
+        .cheinHaptic(role == .destructive ? .warning : .selection, trigger: taps)
+    }
+
+    private var ink: Color {
+        switch role {
+        case .regular: CheinColor.textPrimary
+        case .destructive: CheinColor.destructive
+        case .cancel: CheinColor.textSecondary
         }
     }
 
-    private func menuRow(_ title: CheinCopy, symbol: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
-        DiscordRow(title: title, symbol: symbol, destructive: destructive, action: action)
+    private var fill: Color {
+        switch role {
+        case .regular, .destructive: CheinColor.secondaryFill
+        case .cancel: CheinColor.textPrimary.opacity(0.07)
+        }
     }
 }
 
 struct DiscordInviteCard: View {
     let event: DiscordEvent
-    let startsOpen: Bool
+    @State private var open: Bool
+    @State private var pulse = false
 
     @EnvironmentObject private var session: DiscordSession
 
-    private var open: Bool { session.inviteExpanded.contains(event.id) }
+    init(event: DiscordEvent, startsOpen: Bool) {
+        self.event = event
+        _open = State(initialValue: startsOpen)
+    }
+
     private var accepted: Bool { session.accepted.contains(event.id) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                if session.inviteExpanded.contains(event.id) {
-                    session.inviteExpanded.remove(event.id)
-                } else {
-                    session.inviteExpanded.insert(event.id)
-                }
+                open.toggle()
             } label: {
                 HStack(spacing: CheinRadius.s) {
                     Image(systemName: "calendar")
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .frame(width: CheinSpace.titleToContent + CheinRadius.xs, height: CheinSpace.titleToContent + CheinRadius.xs)
                         .background(CheinColor.primaryFill, in: Circle())
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         DiscordText(copy: CheinCopy(zh: "活动邀请", en: "Event invite"), style: .subhead, weight: .semibold)
@@ -339,7 +442,8 @@ struct DiscordInviteCard: View {
                                 en: "\(DiscordData.host.en) invited you to “\(event.title.en)”"
                             ),
                             style: .footnote,
-                            color: CheinColor.textSecondary
+                            color: CheinColor.textSecondary,
+                            lines: 4
                         )
                     }
                     Spacer(minLength: CheinRadius.s)
@@ -348,8 +452,10 @@ struct DiscordInviteCard: View {
                         .foregroundStyle(CheinColor.textSecondary)
                         .rotationEffect(.degrees(open ? 180 : 0))
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background(CheinColor.secondaryFill, in: Circle())
                 }
                 .padding(CheinRadius.s)
+                .frame(minHeight: CheinSpace.cta)
                 .contentShape(Rectangle())
             }
             .buttonStyle(DiscordPress())
@@ -358,40 +464,31 @@ struct DiscordInviteCard: View {
                 inviteBody
             }
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.m)
+                .strokeBorder(CheinColor.textPrimary.opacity(0.08))
+        }
         .animation(CheinMotion.sheet, value: open)
         .animation(CheinMotion.pop, value: accepted)
-        .onAppear {
-            if startsOpen { session.inviteExpanded.insert(event.id) }
-        }
+        .cheinHaptic(.success, trigger: accepted)
     }
 
     private var inviteBody: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
-            ZStack {
-                LinearGradient(colors: [CheinColor.accent, CheinColor.success], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .clipShape(CheinRadius.continuous(CheinRadius.m))
-                pin(CheinCopy(zh: "7 分钟", en: "7 min"), person: DiscordData.people[1], alignment: .topLeading)
-                pin(CheinCopy(zh: "3 分钟", en: "3 min"), person: DiscordData.people[2], alignment: .top)
-                pin(CheinCopy(zh: "15 分钟", en: "15 min"), person: DiscordData.people[0], alignment: .bottomTrailing)
-                Image(systemName: "flag")
-                    .font(.chein(.footnote, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: DiscordMeasure.radio, height: DiscordMeasure.radio)
-                    .background(CheinColor.ground, in: Circle())
-                    .overlay(Circle().strokeBorder(CheinColor.textPrimary))
-            }
-            .frame(height: DiscordMeasure.cover)
-            .padding(.horizontal, CheinRadius.s)
-
+            map
             DiscordText(copy: event.title, style: .body, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
-            DiscordText(copy: event.about, style: .footnote, color: CheinColor.textSecondary)
+            DiscordText(copy: event.about, style: .footnote, color: CheinColor.textSecondary, lines: 6)
                 .padding(.horizontal, CheinSpace.side)
-
-            ViewThatFits(in: .horizontal) {
-                tagRow
-                VStack(alignment: .leading, spacing: CheinRadius.s) { tagRow }
+            DiscordFlow(spacing: CheinRadius.s) {
+                tag(DiscordCalendar.inviteWhen(day: event.day, time: event.startTime), symbol: "clock", color: CheinColor.warning)
+                tag(
+                    event.voice ? CheinCopy(zh: "语音", en: "Voice") : CheinCopy(zh: "线下", en: "In person"),
+                    symbol: event.voice ? "speaker.wave.2" : "mappin",
+                    color: CheinColor.accent
+                )
+                tag(DiscordData.clubMark, symbol: "sparkles", color: CheinColor.sealInk)
             }
             .padding(.horizontal, CheinSpace.side)
 
@@ -402,26 +499,79 @@ struct DiscordInviteCard: View {
                     if accepted {
                         Image(systemName: "checkmark")
                             .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
                     } else {
-                        DiscordText(copy: CheinCopy(zh: "接受邀请", en: "Accept invitation"), style: .body, weight: .semibold, color: CheinColor.primaryText)
+                        DiscordText(
+                            copy: CheinCopy(zh: "接受邀请", en: "Accept invitation"),
+                            style: .body,
+                            weight: .semibold,
+                            color: CheinColor.primaryText
+                        )
                     }
                 }
-                .foregroundStyle(CheinColor.primaryText)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .background(CheinColor.primaryFill, in: Capsule())
+                .background(accepted ? CheinColor.accent : CheinColor.primaryFill, in: Capsule())
             }
             .buttonStyle(DiscordPress())
-            .disabled(accepted)
             .padding(CheinSpace.side)
-            .cheinHaptic(.success, trigger: accepted)
         }
     }
 
-    private var tagRow: some View {
-        HStack(spacing: CheinRadius.s) {
-            tag(CheinCopy(zh: "12/\(event.day) \(event.startTime)", en: "Dec \(event.day) \(event.startTime)"), symbol: "clock", color: CheinColor.warning)
-            tag(event.voice ? CheinCopy(zh: "语音", en: "Voice") : CheinCopy(zh: "线下", en: "In person"), symbol: event.voice ? "speaker.wave.2" : "mappin", color: CheinColor.accent)
-            tag(CheinCopy(zh: "外滩夜行", en: "Bund"), symbol: "sparkles", color: CheinColor.success)
+    private var map: some View {
+        GeometryReader { geo in
+            ZStack {
+                LinearGradient(
+                    colors: [CheinColor.accent.opacity(0.45), discordTint(1).opacity(0.55), CheinColor.ground],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                Circle()
+                    .fill(CheinColor.accent.opacity(0.25))
+                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    .scaleEffect(pulse ? 1 : 0.45)
+                    .position(x: geo.size.width * 0.44, y: geo.size.height * 0.58)
+                ForEach(pins) { pin in
+                    pinView(pin)
+                        .position(x: geo.size.width * pin.x, y: geo.size.height * pin.y)
+                }
+                Image(systemName: "flag.fill")
+                    .font(.chein(.caption, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                    .background(CheinColor.ground, in: Circle())
+                    .overlay(Circle().strokeBorder(CheinColor.textPrimary, lineWidth: 2))
+                    .position(x: geo.size.width * 0.44, y: geo.size.height * 0.58)
+            }
+        }
+        .frame(height: DiscordMeasure.map)
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
+        .padding(.horizontal, CheinRadius.s)
+        .onAppear {
+            withAnimation(CheinMotion.pop.repeatForever(autoreverses: true)) {
+                pulse = true
+            }
+        }
+    }
+
+    private var pins: [DiscordInvitePin] {
+        let people = DiscordData.people
+        func person(_ id: String) -> DiscordPerson {
+            people.first { $0.id == id } ?? people[0]
+        }
+        return [
+            DiscordInvitePin(id: "you", eta: CheinCopy(zh: "7 分钟", en: "7 min"), person: person("you"), x: 0.22, y: 0.30),
+            DiscordInvitePin(id: "lin", eta: CheinCopy(zh: "3 分钟", en: "3 min"), person: person("lin"), x: 0.58, y: 0.18),
+            DiscordInvitePin(id: "me", eta: CheinCopy(zh: "15 分钟", en: "15 min"), person: person("me"), x: 0.80, y: 0.54)
+        ]
+    }
+
+    private func pinView(_ pin: DiscordInvitePin) -> some View {
+        VStack(spacing: CheinRadius.xs) {
+            DiscordAvatar(letter: pin.person.letter, tint: pin.person.tint)
+                .overlay(Circle().strokeBorder(CheinColor.textPrimary, lineWidth: 2))
+            DiscordText(copy: pin.eta, style: .caption, weight: .bold, color: CheinColor.textPrimary)
+                .padding(.horizontal, CheinRadius.s)
+                .background(CheinColor.ground, in: Capsule())
         }
     }
 
@@ -429,31 +579,28 @@ struct DiscordInviteCard: View {
         HStack(spacing: CheinRadius.xs) {
             Image(systemName: symbol)
                 .font(.chein(.caption, weight: .bold))
-            DiscordText(copy: title, style: .caption, weight: .semibold, color: color)
+            DiscordText(copy: title, style: .caption, weight: .semibold, color: color, lines: 2)
         }
         .foregroundStyle(color)
         .padding(.horizontal, CheinRadius.s)
-        .frame(minHeight: CheinSpace.titleToContent)
-        .background(CheinColor.secondaryFill, in: Capsule())
+        .padding(.vertical, CheinRadius.xs)
+        .background(color.opacity(0.18), in: CheinRadius.continuous(CheinRadius.xs))
     }
+}
 
-    private func pin(_ eta: CheinCopy, person: DiscordPerson, alignment: Alignment) -> some View {
-        VStack(spacing: CheinRadius.xs) {
-            DiscordAvatar(letter: person.letter, tint: person.tint)
-                .overlay(Circle().strokeBorder(CheinColor.textPrimary))
-            DiscordText(copy: eta, style: .caption, weight: .bold, color: CheinColor.textPrimary)
-                .padding(.horizontal, CheinRadius.s)
-                .background(CheinColor.ground, in: Capsule())
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
-        .padding(CheinSpace.side)
-    }
+private struct DiscordInvitePin: Identifiable {
+    let id: String
+    let eta: CheinCopy
+    let person: DiscordPerson
+    let x: CGFloat
+    let y: CGFloat
 }
 
 struct DiscordEventCard: View {
     let event: DiscordEvent
 
     @EnvironmentObject private var session: DiscordSession
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -463,7 +610,7 @@ struct DiscordEventCard: View {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     ZStack(alignment: .topLeading) {
                         LinearGradient(colors: [discordTint(event.tint), CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                        HStack {
+                        HStack(alignment: .top) {
                             HStack(spacing: CheinRadius.xs) {
                                 Image(systemName: "calendar")
                                     .font(.chein(.caption, weight: .bold))
@@ -473,7 +620,8 @@ struct DiscordEventCard: View {
                                         en: "\(DiscordCalendar.decemberLabel(day: event.day).en) · \(event.startTime)"
                                     ),
                                     style: .caption,
-                                    weight: .semibold
+                                    weight: .semibold,
+                                    lines: 2
                                 )
                             }
                             .padding(.horizontal, CheinRadius.s)
@@ -490,44 +638,26 @@ struct DiscordEventCard: View {
                         .padding(CheinRadius.s)
                     }
                     .frame(height: DiscordMeasure.cover)
-                    .clipShape(CheinRadius.continuous(CheinRadius.m))
+                    .clipShape(CheinRadius.continuous(CheinRadius.s))
 
                     DiscordText(copy: event.title, style: .body, weight: .bold)
-                    HStack(spacing: CheinRadius.xs) {
+                    HStack(alignment: .top, spacing: CheinRadius.xs) {
                         Image(systemName: event.voice ? "speaker.wave.2" : "mappin")
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textTertiary)
-                        DiscordText(copy: event.place, style: .footnote, color: CheinColor.textSecondary)
+                        DiscordText(copy: event.place, style: .footnote, color: CheinColor.textTertiary, lines: 2)
                     }
-                    DiscordText(copy: event.about, style: .footnote, color: CheinColor.textSecondary)
+                    DiscordText(copy: event.about, style: .footnote, color: CheinColor.textSecondary, lines: 2)
+                    if event.series.count > 1 {
+                        seriesRow
+                    }
                 }
                 .padding(CheinSpace.side)
                 .contentShape(Rectangle())
             }
             .buttonStyle(DiscordPress())
 
-            if event.series.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: CheinRadius.s) {
-                        Image(systemName: "repeat")
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        ForEach(event.series, id: \.self) { day in
-                            let skipped = event.skipped.contains(day)
-                            Text(seriesDay(day))
-                                .font(.chein(.footnote, weight: .semibold))
-                                .foregroundStyle(skipped ? CheinColor.destructive : CheinColor.textSecondary)
-                                .strikethrough(skipped, color: CheinColor.destructive)
-                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
-                        }
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                }
-            }
-
-            HStack(spacing: CheinRadius.s) {
+            HStack(alignment: .center, spacing: CheinRadius.s) {
                 HStack(spacing: -CheinRadius.xs) {
                     ForEach(DiscordData.people.prefix(3)) { person in
                         DiscordAvatar(letter: person.letter, tint: person.tint)
@@ -540,31 +670,55 @@ struct DiscordEventCard: View {
                         en: "\(session.interestedCount(event)) interested"
                     ),
                     style: .footnote,
-                    color: CheinColor.textSecondary
+                    color: CheinColor.textSecondary,
+                    lines: 2
                 )
                 Spacer(minLength: CheinRadius.s)
                 let on = session.interestOn.contains(event.id)
                 DiscordPill(
                     title: on ? CheinCopy(zh: "已感兴趣", en: "Interested ✓") : CheinCopy(zh: "感兴趣", en: "Interested"),
                     symbol: on ? "checkmark" : "bell",
-                    kind: on ? .primary : .secondary
+                    emphasis: on,
+                    haptic: .light
                 ) {
                     session.toggleInterest(event.id, detail: false)
                 }
-                DiscordIconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share")) {
+                DiscordIconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share"), plate: .fill) {
                     session.sheet = .share
                 }
-                .background(CheinColor.secondaryFill, in: Circle())
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinSpace.side)
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.m)
+                .strokeBorder(CheinColor.textPrimary.opacity(0.08))
+        }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.cardGap)
     }
 
-    @Environment(\.cheinLang) private var lang
+    private var seriesRow: some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            Image(systemName: "repeat")
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+            DiscordFlow(spacing: CheinRadius.s) {
+                ForEach(event.series, id: \.self) { day in
+                    let skipped = event.skipped.contains(day)
+                    Text(seriesDay(day))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(skipped ? CheinColor.destructive : CheinColor.textSecondary)
+                        .strikethrough(skipped, color: CheinColor.destructive)
+                        .padding(.horizontal, CheinRadius.s)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                }
+            }
+        }
+    }
 
     private func seriesDay(_ day: Int) -> String {
         lang == .en ? "Dec \(day)" : "\(day)日"
@@ -588,21 +742,27 @@ struct DiscordCalendarPage: View {
                 calendar(month)
                 DiscordText(
                     copy: DiscordCalendar.decemberLabel(day: session.selectedDay),
-                    style: .body,
+                    style: .subhead,
                     weight: .bold,
                     color: CheinColor.textSecondary
                 )
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.cardGap)
                 if listed.isEmpty {
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
-                        DiscordText(copy: CheinCopy(zh: "这天没有活动", en: "No events this day"), style: .body, weight: .semibold)
-                        CheinButton(CheinCopy(zh: "在这天创建活动", en: "Create an event on this day").text(lang)) {
+                    VStack(spacing: CheinSpace.side) {
+                        DiscordText(
+                            copy: CheinCopy(zh: "这天没有活动", en: "No events this day"),
+                            style: .subhead,
+                            weight: .semibold,
+                            alignment: .center
+                        )
+                        .frame(maxWidth: .infinity)
+                        DiscordWideButton(title: CheinCopy(zh: "在这天创建活动", en: "Create an event on this day")) {
                             session.openEventCreate(day: session.selectedDay)
                         }
                     }
                     .padding(CheinSpace.side)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.s)
@@ -617,8 +777,8 @@ struct DiscordCalendarPage: View {
         .discordChrome(title: CheinCopy(zh: "日历", en: "Calendar").text(lang), showsBack: showsBack)
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordIconButton(systemName: "plus", label: CheinCopy(zh: "创建活动", en: "Create event")) {
-                    session.openEventCreate(day: session.selectedDay)
+                DiscordIconButton(systemName: "plus", label: CheinCopy(zh: "创建活动", en: "Create event"), plate: .glass) {
+                    session.openEventCreate(day: nil)
                 }
             }
         }
@@ -627,20 +787,20 @@ struct DiscordCalendarPage: View {
     private func calendar(_ month: DiscordCalendar.Page) -> some View {
         VStack(spacing: CheinRadius.s) {
             HStack {
-                DiscordIconButton(systemName: "chevron.left", label: CheinCopy(zh: "上个月", en: "Last month")) {
+                DiscordIconButton(systemName: "chevron.left", label: CheinCopy(zh: "上个月", en: "Last month"), plate: .fill) {
                     session.shiftMonth(-1)
                 }
                 Spacer(minLength: CheinRadius.s)
                 DiscordText(copy: month.title, style: .body, weight: .bold, alignment: .center)
                 Spacer(minLength: CheinRadius.s)
-                DiscordIconButton(systemName: "chevron.right", label: CheinCopy(zh: "下个月", en: "Next month")) {
+                DiscordIconButton(systemName: "chevron.right", label: CheinCopy(zh: "下个月", en: "Next month"), plate: .fill) {
                     session.shiftMonth(1)
                 }
             }
             let symbols = lang == .en
                 ? ["S", "M", "T", "W", "T", "F", "S"]
                 : ["日", "一", "二", "三", "四", "五", "六"]
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: CheinRadius.xs) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 7), spacing: CheinRadius.xs) {
                 ForEach(symbols.indices, id: \.self) { index in
                     Text(symbols[index])
                         .font(.chein(.caption, weight: .semibold))
@@ -654,6 +814,10 @@ struct DiscordCalendarPage: View {
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.card)
+                .strokeBorder(CheinColor.textPrimary.opacity(0.08))
+        }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.cardGap)
         .animation(CheinMotion.push, value: session.monthOffset)
@@ -677,10 +841,12 @@ struct DiscordCalendarPage: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             .background(selected ? CheinColor.accent : Color.clear, in: CheinRadius.continuous(CheinRadius.s))
+            .opacity(cell.inMonth ? 1 : 0.35)
         }
         .buttonStyle(DiscordPress())
-        .disabled(!cell.inMonth)
+        .allowsHitTesting(cell.inMonth)
         .accessibilityLabel(dayLabel(cell))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func dayColor(_ cell: DiscordCalendar.Day, selected: Bool) -> Color {
@@ -691,7 +857,7 @@ struct DiscordCalendarPage: View {
     }
 
     private func dayLabel(_ cell: DiscordCalendar.Day) -> String {
-        let base = DiscordCalendar.decemberLabel(day: cell.day).text(lang)
+        let base = lang == .en ? "Dec \(cell.day)" : "12月\(cell.day)日"
         if cell.hasEvent {
             return base + (lang == .en ? ", Has events" : "，有活动")
         }
@@ -705,7 +871,6 @@ struct DiscordEventCreatePage: View {
 
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
-    @Environment(\.dismiss) private var dismiss
 
     private var saving: Bool { state == "saving" }
     private var nameReady: Bool { !session.eventName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -722,13 +887,13 @@ struct DiscordEventCreatePage: View {
                     VStack(spacing: CheinRadius.s) {
                         DiscordChoice(
                             title: CheinCopy(zh: "语音频道", en: "Voice channel"),
-                            detail: CheinCopy(zh: "在 #语音 里举行", en: "Hold it in #Voice"),
+                            detail: CheinCopy(zh: "在 #语音 里举行", en: "Held in #voice"),
                             symbol: "speaker.wave.2",
                             selected: session.eventVoice
                         ) { session.eventVoice = true }
                         DiscordChoice(
-                            title: CheinCopy(zh: "线下集合点", en: "In-person meetup"),
-                            detail: CheinCopy(zh: "填写地址，成员可一键导航", en: "Add an address so members can get directions"),
+                            title: CheinCopy(zh: "线下集合点", en: "In-person meet-up point"),
+                            detail: CheinCopy(zh: "填写地址，成员可一键导航", en: "Enter an address so members can navigate in one tap"),
                             symbol: "mappin",
                             selected: !session.eventVoice
                         ) { session.eventVoice = false }
@@ -754,6 +919,7 @@ struct DiscordEventCreatePage: View {
                             .discordInput()
                         Text("19:30")
                             .discordInput()
+                            .frame(maxWidth: CheinSpace.rowHeight + CheinSpace.fieldHeight)
                     }
                 }
                 DiscordField(label: CheinCopy(zh: "活动介绍", en: "Event description")) {
@@ -772,13 +938,11 @@ struct DiscordEventCreatePage: View {
                         symbol: "repeat",
                         chevron: true
                     ) { session.sheet = .repeats }
-                    DiscordHairline()
                     DiscordRow(
                         title: CheinCopy(zh: "开始前提醒成员", en: "Remind members before start"),
                         symbol: "bell",
                         toggle: session.binding(\.eventRemind)
                     )
-                    DiscordHairline()
                     DiscordRow(
                         title: CheinCopy(zh: "同步发到 #活动通知", en: "Also post to #event-notices"),
                         symbol: "number",
@@ -789,37 +953,85 @@ struct DiscordEventCreatePage: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            DiscordPrimaryBar(title: CheinCopy(zh: "创建活动", en: "Create event"), isComplete: nameReady, missing: missing, saving: saving, onIncomplete: { session.eventNameError = true }) {
+            DiscordPrimaryBar(
+                title: CheinCopy(zh: "创建活动", en: "Create event"),
+                isComplete: nameReady,
+                missing: missing,
+                saving: saving,
+                onIncomplete: { session.eventNameError = true }
+            ) {
                 session.createEvent()
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.ground)
-        }
-        .discordChrome(title: CheinCopy(zh: "创建活动", en: "Create event").text(lang), showsBack: showsBack)
-        .toolbar {
-            ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordFormCheck(isComplete: nameReady && !saving, missing: missing) {
-                    session.createEvent()
-                }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+            .padding(.bottom, CheinRadius.s)
+            .background {
+                LinearGradient(
+                    colors: [CheinColor.ground.opacity(0), CheinColor.ground],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea(edges: .bottom)
             }
         }
+        .discordChrome(title: CheinCopy(zh: "创建活动", en: "Create event").text(lang), showsBack: showsBack)
     }
 }
 
-struct DiscordRepeatSheet: View {
-    @EnvironmentObject private var session: DiscordSession
+private struct DiscordScrollOffset: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
 
-    var body: some View {
-        DiscordSheetFrame(title: CheinCopy(zh: "重复", en: "Repeat"), full: false) {
-            DiscordGroup {
-                ForEach(DiscordData.repeats.indices, id: \.self) { index in
-                    if index > 0 { DiscordHairline() }
-                    DiscordRadioRow(title: DiscordData.repeats[index], selected: session.eventRepeat == index) {
-                        session.chooseRepeat(index)
-                    }
-                }
+private struct DiscordFlow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .greatestFiniteMagnitude
+        let wrapped = rows(maxWidth: width, subviews: subviews)
+        let height = wrapped.map(\.height).reduce(0, +) + spacing * CGFloat(max(wrapped.count - 1, 0))
+        return CGSize(width: proposal.width ?? (wrapped.map(\.width).max() ?? 0), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let wrapped = rows(maxWidth: bounds.width, subviews: subviews)
+        var y = bounds.minY
+        var index = 0
+        for row in wrapped {
+            var x = bounds.minX
+            for size in row.sizes {
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: size.width, height: size.height))
+                x += size.width + spacing
+                index += 1
             }
-            .padding(.bottom, CheinSpace.side)
+            y += row.height + spacing
         }
+    }
+
+    private struct Row {
+        var sizes: [CGSize] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func rows(maxWidth: CGFloat, subviews: Subviews) -> [Row] {
+        var wrapped: [Row] = []
+        var current = Row()
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            let next = current.sizes.isEmpty ? size.width : current.width + spacing + size.width
+            if !current.sizes.isEmpty, next > maxWidth {
+                wrapped.append(current)
+                current = Row(sizes: [size], width: size.width, height: size.height)
+            } else {
+                current.sizes.append(size)
+                current.width = next
+                current.height = max(current.height, size.height)
+            }
+        }
+        if !current.sizes.isEmpty { wrapped.append(current) }
+        return wrapped
     }
 }

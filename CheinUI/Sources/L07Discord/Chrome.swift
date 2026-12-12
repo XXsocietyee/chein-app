@@ -4,11 +4,20 @@ import CheinDesign
 enum DiscordMeasure {
     static var cover: CGFloat { CheinSpace.rowHeight + CheinSpace.rowHeight }
     static var hero: CGFloat { cover + cover + CheinSpace.rowHeight }
+    static var heroBleed: CGFloat { CheinSpace.sectionTop * 10 }
+    static var heroUnderlap: CGFloat { CheinSpace.rowHeight + CheinSpace.cardGap + CheinSpace.titleToContent + CheinRadius.xs }
+    static var map: CGFloat { CheinSpace.rowHeight + CheinSpace.side * 3 }
     static var avatar: CGFloat { CheinSpace.side + CheinSpace.side }
     static var avatarSmall: CGFloat { CheinSpace.side + CheinRadius.s }
     static var tile: CGFloat { CheinSpace.titleToContent + CheinRadius.s }
     static var radio: CGFloat { CheinSpace.titleToContent }
     static var upload: CGFloat { CheinSpace.rowHeight + CheinSpace.side + CheinRadius.m }
+}
+
+enum DiscordIconPlate {
+    case plain
+    case glass
+    case fill
 }
 
 enum DiscordBar {
@@ -90,6 +99,7 @@ struct DiscordText: View {
     var weight: Font.Weight?
     var color: Color = CheinColor.textPrimary
     var alignment: TextAlignment = .leading
+    var lines: Int? = nil
 
     @Environment(\.cheinLang) private var lang
 
@@ -98,6 +108,7 @@ struct DiscordText: View {
             .font(.chein(style, weight: weight))
             .foregroundStyle(color)
             .multilineTextAlignment(alignment)
+            .lineLimit(lines)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -141,6 +152,15 @@ extension View {
     }
 
     @ViewBuilder
+    func discordNavVisible(_ visible: Bool) -> some View {
+        #if os(iOS)
+        self.toolbarBackground(visible ? .automatic : .hidden, for: .navigationBar)
+        #else
+        self
+        #endif
+    }
+
+    @ViewBuilder
     func discordDeleteSwipe(title: String, action: @escaping () -> Void) -> some View {
         #if os(iOS)
         self.swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -168,6 +188,7 @@ struct DiscordIconButton: View {
     let systemName: String
     let label: CheinCopy
     var haptic: CheinHaptic = .selection
+    var plate: DiscordIconPlate = .plain
     let action: () -> Void
 
     @Environment(\.cheinLang) private var lang
@@ -182,11 +203,26 @@ struct DiscordIconButton: View {
                 .font(.chein(.body, weight: .semibold))
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
+                .background { plateMark }
         }
         .buttonStyle(DiscordPress())
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(label.text(lang))
         .cheinHaptic(haptic, trigger: taps)
+    }
+
+    @ViewBuilder
+    private var plateMark: some View {
+        switch plate {
+        case .plain:
+            EmptyView()
+        case .glass:
+            Circle()
+                .fill(.ultraThinMaterial)
+                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.16)))
+        case .fill:
+            Circle().fill(CheinColor.secondaryFill)
+        }
     }
 }
 
@@ -287,7 +323,8 @@ struct DiscordRow: View {
                 Image(systemName: symbol)
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(destructive ? CheinColor.destructive : CheinColor.textSecondary)
-                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                    .frame(width: CheinSpace.side + CheinSpace.titleToContent, height: CheinSpace.side + CheinSpace.titleToContent)
+                    .background(CheinColor.secondaryFill, in: Circle())
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 DiscordText(
@@ -331,6 +368,8 @@ struct DiscordWideButton: View {
     let title: CheinCopy
     var symbol: String?
     var kind: CheinButton.Kind = .primary
+    var ink: Color? = nil
+    var haptic: CheinHaptic = .medium
     let action: () -> Void
 
     @Environment(\.cheinLang) private var lang
@@ -351,13 +390,13 @@ struct DiscordWideButton: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .foregroundStyle(ink ?? (kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary))
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             .padding(.horizontal, CheinSpace.side)
             .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
         .buttonStyle(DiscordPress())
-        .cheinHaptic(.medium, trigger: taps)
+        .cheinHaptic(haptic, trigger: taps)
     }
 }
 
@@ -431,6 +470,7 @@ struct DiscordPrimaryBar: View {
             .buttonStyle(DiscordPress())
             .disabled(saving)
             .opacity(saving || isComplete ? 1 : 0.35)
+            .grayscale(saving || isComplete ? 0 : 1)
             .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)
 
             if let note, !saving {
@@ -445,10 +485,22 @@ struct DiscordPill: View {
     let title: CheinCopy
     var symbol: String?
     var kind: CheinButton.Kind = .secondary
+    var emphasis: Bool = false
+    var haptic: CheinHaptic = .medium
     let action: () -> Void
 
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
+
+    private var ink: Color {
+        if emphasis { return CheinColor.textPrimary }
+        return kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary
+    }
+
+    private var fill: Color {
+        if emphasis { return CheinColor.accent }
+        return kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill
+    }
 
     var body: some View {
         Button {
@@ -462,15 +514,17 @@ struct DiscordPill: View {
                 }
                 Text(title.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: true, vertical: true)
             }
-            .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .foregroundStyle(ink)
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinHit.minimum)
-            .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .background(fill, in: Capsule())
         }
         .buttonStyle(DiscordPress())
-        .cheinHaptic(.medium, trigger: taps)
+        .cheinHaptic(haptic, trigger: taps)
     }
 }
 
@@ -507,13 +561,14 @@ struct DiscordEmpty: View {
 
 struct DiscordSkeleton: View {
     var rows: Int = 4
+    var height: CGFloat = DiscordMeasure.cover
 
     var body: some View {
         VStack(spacing: CheinSpace.cardGap) {
             ForEach(0..<rows, id: \.self) { _ in
                 CheinRadius.continuous(CheinRadius.card)
                     .fill(CheinColor.surface)
-                    .frame(height: DiscordMeasure.cover)
+                    .frame(height: height)
             }
         }
         .padding(CheinSpace.side)
@@ -759,31 +814,37 @@ struct DiscordDialogCard: View {
     var body: some View {
         if let dialog = session.dialog {
             ZStack {
-                Button {
-                    session.dialog = nil
-                } label: {
-                    Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(CheinCopy(zh: "取消", en: "Cancel").text(lang)))
+            Button {
+                session.dialog = nil
+            } label: {
+                CheinColor.settingsGround.opacity(0.72).ignoresSafeArea()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(CheinCopy(zh: "取消", en: "Cancel").text(lang)))
 
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    DiscordText(copy: dialog.title, style: .title3, weight: .bold)
-                    if let message = dialog.message {
-                        DiscordText(copy: message, style: .body, color: CheinColor.textSecondary)
-                    }
-                    if dialog.destructive {
-                        DiscordDangerButton(title: dialog.confirm) { session.confirmDialog() }
-                    } else {
-                        DiscordWideButton(title: dialog.confirm) { session.confirmDialog() }
-                    }
-                    DiscordWideButton(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary) {
-                        session.dialog = nil
-                    }
+            VStack(alignment: .center, spacing: CheinSpace.side) {
+                DiscordText(copy: dialog.title, style: .title3, weight: .bold, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                if let message = dialog.message {
+                    DiscordText(copy: message, style: .body, color: CheinColor.textSecondary, alignment: .center)
+                        .frame(maxWidth: .infinity)
                 }
-                .padding(CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                .padding(CheinSpace.side)
+                if dialog.destructive {
+                    DiscordWideButton(
+                        title: dialog.confirm,
+                        ink: CheinColor.destructive,
+                        haptic: .warning
+                    ) { session.confirmDialog() }
+                } else {
+                    DiscordWideButton(title: dialog.confirm) { session.confirmDialog() }
+                }
+                DiscordWideButton(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary) {
+                    session.dialog = nil
+                }
+            }
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .padding(CheinSpace.side)
             }
             .transition(.opacity)
         }

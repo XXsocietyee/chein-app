@@ -40,19 +40,21 @@ struct CityCodePage: View {
     @State private var seed = 7
     @State private var seconds = 30
     @State private var cycle = 0
+    @State private var refreshing = false
 
     init(state: String) {
         self.state = state
         _mode = State(initialValue: state)
     }
 
+    private var failed: Bool { mode == "error" }
+    private var cardInk: Color { failed ? CheinColor.textPrimary : CheinColor.primaryText }
+    private var cardFill: Color { failed ? CheinColor.surface : CheinColor.primaryFill }
+
     var body: some View {
         ZStack {
             CheinColor.ground.ignoresSafeArea()
-            VStack(spacing: CheinSpace.sectionTop) {
-                content
-            }
-            .padding(.top, CheinSpace.sectionTop)
+            content
         }
         .task(id: cycle) {
             guard mode == "normal" else { return }
@@ -72,83 +74,104 @@ struct CityCodePage: View {
     @ViewBuilder private var content: some View {
         switch mode {
         case "signed-out":
-            L04StateBox(symbol: "person", title: L04Copy.loginToView, detail: L04Copy.loginCode, actionTitle: L04Copy.login) {
+            gate(symbol: "person", title: L04Copy.loginToView, detail: L04Copy.loginCode, action: L04Copy.login) {
                 session.open("login")
             }
         case "missing-param":
-            L04StateBox(symbol: "qrcode", title: L04Copy.codeWontOpen, actionTitle: L04Copy.back) {
+            gate(symbol: "qrcode", title: L04Copy.codeWontOpen, detail: nil, action: L04Copy.back) {
                 session.pop()
             }
-        case "error":
-            card {
-                VStack(spacing: CheinSpace.side) {
-                    close
-                    Image(systemName: "tray")
-                        .font(L04Font(.largeTitle))
-                        .foregroundStyle(CheinColor.primaryText)
-                    Text(L04Copy.issueFailed.text(lang))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                    Text(L04Copy.network.text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.primaryText)
-                }
-            }
-            L04BusyButton(title: L04Copy.retry) { mode = "normal" }
-                .padding(.horizontal, CheinSpace.side)
         default:
-            card {
-                VStack(spacing: CheinSpace.side) {
-                    close
-                    Text(L04Copy.riverside.text(lang))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
+            VStack(spacing: CheinSpace.sectionTop) {
+                ticket
+                if failed == false {
+                    Text(L04Copy.showMerchant.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
                         .l04Wrap(.center)
-                    qr
-                    Text(mode == "loading" ? L04Copy.issuing.text(lang) : L04Copy.refreshIn(seconds).text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .l04Wrap(.center)
-                    if mode != "loading" {
-                        Text(L04QR.digits(seed: seed))
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(CheinColor.primaryText)
-                    }
+                        .padding(.horizontal, CheinSpace.side)
+                    refresh
+                        .padding(.horizontal, CheinSpace.side)
                 }
+                Spacer(minLength: 0)
             }
-            Text(L04Copy.showMerchant.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l04Wrap(.center)
-                .padding(.horizontal, CheinSpace.side)
-            L04BusyButton(title: L04Copy.refreshNow, kind: .secondary, busyTitle: L04Copy.codeRefreshed) {
-                seed += 1
-                seconds = 30
-                cycle += 1
-                session.say(L04Copy.codeRefreshed)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .disabled(mode == "loading")
+            .padding(.top, CheinSpace.sectionTop)
         }
     }
 
-    private var close: some View {
-        HStack {
-            Spacer()
-            L04Hit(haptic: .light) { session.pop() } label: {
-                Image(systemName: "xmark")
-                    .font(.chein(.footnote, weight: .bold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background(CheinColor.secondaryFill, in: Circle())
+    private func gate(symbol: String, title: CheinCopy, detail: CheinCopy?, action: CheinCopy, run: @escaping () -> Void) -> some View {
+        VStack(spacing: CheinSpace.sectionTop) {
+            HStack {
+                CheinBackButton { session.pop() }
+                Spacer()
             }
-            .accessibilityLabel(Text(L04Copy.close.text(lang)))
+            .padding(.horizontal, CheinSpace.side)
+            L04StateBox(symbol: symbol, title: title, detail: detail, actionTitle: action, action: run)
+            Spacer(minLength: 0)
         }
+    }
+
+    private var ticket: some View {
+        VStack(spacing: CheinSpace.side) {
+            if failed {
+                Image(systemName: "tray")
+                    .font(L04Font(.largeTitle))
+                    .foregroundStyle(cardInk)
+                    .padding(.top, CheinSpace.side)
+                Text(L04Copy.issueFailed.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(cardInk)
+                    .l04Wrap(.center)
+                Text(L04Copy.network.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(cardInk.opacity(0.6))
+                    .l04Wrap(.center)
+                L04BusyButton(title: L04Copy.retry) { mode = "normal" }
+            } else {
+                Text(L04Copy.riverside.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(cardInk)
+                    .l04Wrap(.center)
+                    .padding(.top, CheinHit.minimum)
+                qr
+                Text(mode == "loading" ? L04Copy.issuing.text(lang) : L04Copy.refreshIn(seconds).text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(cardInk.opacity(0.45))
+                    .l04Wrap(.center)
+                if mode != "loading" {
+                    Text(L04QR.digits(seed: seed))
+                        .font(.system(.caption, design: .monospaced).weight(.semibold))
+                        .foregroundStyle(cardInk.opacity(0.55))
+                        .l04Wrap(.center)
+                }
+            }
+        }
+        .padding(CheinSpace.side + CheinRadius.xs)
+        .frame(maxWidth: L04Metric.photoWidth)
+        .background(cardFill, in: CheinRadius.continuous(CheinRadius.m))
+        .overlay(alignment: .topTrailing) { close }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var close: some View {
+        L04Hit(haptic: .light) { session.pop() } label: {
+            Image(systemName: "xmark")
+                .font(.chein(.footnote, weight: .bold))
+                .foregroundStyle(failed ? CheinColor.textPrimary : CheinColor.primaryText)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(
+                    failed ? CheinColor.secondaryFill : CheinColor.primaryText.opacity(0.08),
+                    in: Circle()
+                )
+        }
+        .padding(CheinRadius.s)
+        .accessibilityLabel(Text(L04Copy.close.text(lang)))
     }
 
     private var qr: some View {
         ZStack {
             if mode == "loading" {
+                CheinColor.primaryText.opacity(0.06)
                 ProgressView().tint(CheinColor.primaryText)
             } else {
                 Canvas { context, size in
@@ -164,26 +187,78 @@ struct CityCodePage: View {
                         context.fill(Path(rect), with: .color(CheinColor.primaryText))
                     }
                 }
-                RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
-                    .fill(CheinColor.primaryText)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .overlay {
-                        Text(L04Copy.brand.zh)
-                            .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryFill)
-                    }
+                mark
             }
         }
         .frame(width: L04Metric.qr, height: L04Metric.qr)
         .background(CheinColor.primaryFill)
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
         .accessibilityLabel(Text(L04Copy.codeTitle.text(lang)))
     }
 
-    private func card<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
-        inner()
-            .padding(CheinSpace.side)
-            .frame(maxWidth: L04Metric.photoWidth)
-            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
-            .padding(.horizontal, CheinSpace.side)
+    private var mark: some View {
+        ZStack {
+            CheinColor.primaryText
+            markPath
+                .fill(CheinColor.primaryFill)
+                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+        }
+        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.s)
+                .strokeBorder(CheinColor.primaryFill, lineWidth: 4)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var markPath: Path {
+        Path { path in
+            let width: CGFloat = 22
+            let height: CGFloat = 24
+            path.move(to: CGPoint(x: width / 2, y: 0))
+            path.addLine(to: CGPoint(x: width, y: height * 0.28))
+            path.addLine(to: CGPoint(x: width, y: height * 0.72))
+            path.addLine(to: CGPoint(x: width / 2, y: height))
+            path.addLine(to: CGPoint(x: 0, y: height * 0.72))
+            path.addLine(to: CGPoint(x: 0, y: height * 0.28))
+            path.closeSubpath()
+        }
+    }
+
+    private var refresh: some View {
+        L04Hit(haptic: .medium) { refreshNow() } label: {
+            HStack(spacing: CheinRadius.s) {
+                if refreshing {
+                    ProgressView().tint(CheinColor.textPrimary)
+                }
+                Text(L04Copy.refreshNow.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l04Wrap(.center)
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(CheinColor.secondaryFill, in: Capsule())
+            .overlay {
+                Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
+            }
+        }
+        .disabled(refreshing)
+        .accessibilityLabel(Text((refreshing ? L04Copy.codeRefreshed : L04Copy.refreshNow).text(lang)))
+    }
+
+    private func refreshNow() {
+        guard refreshing == false else { return }
+        refreshing = true
+        seed += 1
+        seconds = 30
+        if mode == "loading" { mode = "normal" }
+        cycle += 1
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(900))
+            session.succeed()
+            refreshing = false
+            session.say(L04Copy.codeRefreshed)
+        }
     }
 }

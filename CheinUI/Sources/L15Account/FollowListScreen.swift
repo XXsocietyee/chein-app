@@ -8,7 +8,6 @@ struct FollowListScreen: View {
     @State private var phase: String
     @State private var tab = 0
     @State private var query = ""
-    @State private var pending: String?
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -26,20 +25,19 @@ struct FollowListScreen: View {
 
     var body: some View {
         AccountScreen(ground: .content) {
-            AccountNav()
+            AccountNav(title: who)
             if phase == "signed-out" {
                 AccountStatus(
                     systemImage: "person",
                     title: C("登录后查看", "Log in to view"),
                     detail: C("登录后查看关注和粉丝", "Log in to view following and followers"),
-                    actionTitle: C("登录", "Sign in")
+                    actionTitle: C("登录", "Log in")
                 ) { hub.go("login") }
             } else {
                 ScrollView {
-                    AccountLargeTitle(title: who)
                     AccountTabs(
                         titles: [
-                            C("关注 \(AccountSample.people.count > 0 ? 12 : 0)", "Following 12"),
+                            C("关注 12", "Following 12"),
                             C("粉丝 34", "Followers 34")
                         ],
                         selection: $tab
@@ -72,7 +70,12 @@ struct FollowListScreen: View {
         if phase == "loading" {
             AccountSkeleton()
         } else if phase == "error" {
-            AccountStatus(systemImage: "exclamationmark.triangle", title: C("列表加载失败", "Couldn't load list"))
+            AccountStatus(
+                systemImage: "exclamationmark.triangle",
+                title: C("列表加载失败", "Couldn't load list"),
+                detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                actionTitle: C("重试", "Retry")
+            ) { phase = "normal" }
         } else if phase == "empty" {
             AccountStatus(
                 systemImage: "person.2",
@@ -129,6 +132,7 @@ struct FollowListScreen: View {
             }
             .buttonStyle(.plain)
             followButton(person, fans: fans)
+                .layoutPriority(1)
         }
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
@@ -141,7 +145,6 @@ struct FollowListScreen: View {
             : (fans ? C("回关", "Follow back") : C("关注", "Follow"))
         return Button {
             if on {
-                pending = person.id
                 hub.choose(C("不再关注？", "Unfollow?"), [
                     AccountAction(title: C("取消关注", "Unfollow"), destructive: true) {
                         hub.following[person.id] = false
@@ -157,6 +160,7 @@ struct FollowListScreen: View {
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
                 .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.center)
                 .frame(minHeight: CheinHit.minimum)
                 .padding(.horizontal, CheinSpace.side)
                 .background(on ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())

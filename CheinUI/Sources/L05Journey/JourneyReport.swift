@@ -4,14 +4,16 @@ import CheinDesign
 struct L05RankBoard: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
-    @State private var team = false
+    @State private var tab = 0
+
+    private var team: Bool { tab == 1 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            HStack(spacing: CheinRadius.xs) {
-                CheinChip(CheinCopy(zh: "全体", en: "Everyone").text(lang), isOn: !team) { team = false }
-                CheinChip(CheinCopy(zh: "队内", en: "In team").text(lang), isOn: team) { team = true }
-            }
+            L05FillTabs(
+                titles: [CheinCopy(zh: "全体", en: "Everyone"), CheinCopy(zh: "队内", en: "In team")],
+                index: $tab
+            )
             if team {
                 L05Group {
                     ForEach(Array(L05Roster.people.prefix(3).enumerated()), id: \.offset) { index, person in
@@ -64,15 +66,15 @@ struct L05RankBoard: View {
                     .frame(width: CheinSpace.titleToContent, alignment: .leading)
                 avatar(person, size: CheinSpace.hit)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    L05Text(copy: person.name, style: .body, weight: .semibold)
+                    L05Text(copy: person.name, style: .body, weight: .medium)
                     if let subtitle {
                         L05Text(copy: subtitle, style: .footnote, color: CheinColor.textSecondary)
                     }
                 }
                 Spacer(minLength: CheinRadius.xs)
                 Text("\(person.score)")
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textTertiary)
             }
             .padding(.horizontal, CheinSpace.side)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
@@ -87,7 +89,7 @@ struct L05RankBoard: View {
                 .frame(width: CheinSpace.titleToContent)
             avatar(L05Roster.third, size: CheinSpace.hit)
             HStack(spacing: CheinRadius.xs) {
-                L05Text(copy: L05Roster.third.name, style: .body, weight: .semibold)
+                L05Text(copy: L05Roster.third.name, style: .body, weight: .medium)
                 Text(CheinCopy(zh: "我", en: "Me").text(lang))
                     .font(.chein(.caption, weight: .bold))
                     .foregroundStyle(CheinColor.primaryText)
@@ -132,6 +134,7 @@ struct JourneyReportPage: View {
         state == "legacy" ? CheinCopy(zh: "主题记录", en: "Theme records") : pageTitle
     }
     private var inProgress: Bool { state == "in-progress" }
+    private var showsReplay: Bool { state == "normal" || state == "legacy" }
     private var blocked: Bool {
         ["loading", "missing-param", "signed-out", "gone", "no-permission", "error"].contains(state)
     }
@@ -140,6 +143,13 @@ struct JourneyReportPage: View {
         L05Screen(title: pageTitle) {
             ScrollView {
                 VStack(spacing: 0) {
+                    if showsReplay {
+                        L05ReplayCard(
+                            share: { share = true },
+                            saved: { toast = CheinCopy(zh: "已保存到相册", en: "Saved to Photos") },
+                            note: { toast = $0 }
+                        )
+                    }
                     L05CenteredTitle(copy: headline)
                     if blocked {
                         blockedBody
@@ -186,7 +196,7 @@ struct JourneyReportPage: View {
         case "no-permission":
             L05Status(symbol: "lock", title: CheinCopy(zh: "暂时不能查看", en: "Can't view right now"))
         default:
-            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "战报暂未加载", en: "Battle report hasn't loaded"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload")) { state = "normal" }
+            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "战报暂未加载", en: "Battle report hasn't loaded"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) { state = "normal" }
         }
     }
 
@@ -210,9 +220,9 @@ struct JourneyReportPage: View {
                     strong: !inProgress,
                     chevron: true
                 ) { sheet = .rank }
-                L05Cell(title: CheinCopy(zh: "提示扣减", en: "Hint deduction"), value: CheinCopy(zh: "−30 分", en: "−30 pts"))
+                L05Cell(title: CheinCopy(zh: "提示扣减", en: "Hint deduction"), value: L05ReportData.hintCost)
                 if state != "legacy" {
-                    L05Cell(title: CheinCopy(zh: "主题背包", en: "Theme backpack"), value: CheinCopy(zh: "2 件道具 · 1 张券", en: "2 items · 1 coupon"))
+                    L05Cell(title: CheinCopy(zh: "主题背包", en: "Theme backpack"), value: L05ReportData.backpack)
                     L05Cell(title: CheinCopy(zh: "本局回忆", en: "This round's memories"), chevron: true) { sheet = .memory }
                 }
                 L05Cell(title: CheinCopy(zh: "同行席位", en: "Companion seat"), chevron: true) {
@@ -220,7 +230,7 @@ struct JourneyReportPage: View {
                 }
             }
             .padding(.top, CheinSpace.cardGap)
-            L05Section(title: CheinCopy(zh: "节点", en: "Stop"))
+            L05GroupLabel(title: CheinCopy(zh: "节点", en: "Stop"))
             L05Group {
                 ForEach(Array(visibleNodes.enumerated()), id: \.offset) { _, node in
                     nodeRow(node)
@@ -236,12 +246,20 @@ struct JourneyReportPage: View {
     private var stats: some View {
         HStack(spacing: 0) {
             stat(inProgress ? "3/6" : "6/6", CheinCopy(zh: "完成节点", en: "Completed nodes"), dim: false)
+            divider
             stat(inProgress ? "—" : "1:42", CheinCopy(zh: "用时", en: "Time taken"), dim: inProgress)
+            divider
             stat(inProgress ? "420" : "905", CheinCopy(zh: "解谜分", en: "Puzzle score"), dim: false)
         }
         .padding(.vertical, CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(CheinColor.textTertiary.opacity(0.45))
+            .frame(width: 0.5, height: CheinSpace.rowHeight)
     }
 
     private func stat(_ value: String, _ label: CheinCopy, dim: Bool) -> some View {
@@ -270,13 +288,13 @@ struct JourneyReportPage: View {
                         }
                 }
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    L05Text(copy: node.name, style: .body, weight: .semibold)
+                    L05Text(copy: node.name, style: .body, weight: .medium)
                     L05Text(copy: node.kind, style: .footnote, color: CheinColor.textSecondary)
                 }
                 Spacer(minLength: CheinRadius.xs)
                 Text("+\(node.score)")
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textTertiary)
             }
             .padding(.horizontal, CheinSpace.side)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
@@ -288,7 +306,7 @@ struct JourneyReportPage: View {
     private var cta: some View {
         L05CTA {
             if inProgress {
-                CheinButton(CheinCopy(zh: "刷新结果", en: "Refresh results").text(lang), kind: .secondary) {
+                L05BusyButton(title: CheinCopy(zh: "刷新结果", en: "Refresh results"), kind: .secondary) {
                     toast = CheinCopy(zh: "已是最新结果", en: "Results are up to date")
                 }
             } else {
@@ -365,5 +383,320 @@ struct JourneyReportPage: View {
                 }
             }
         }
+    }
+}
+
+struct L05ReplayCard: View {
+    var share: () -> Void
+    var saved: () -> Void
+    var note: (CheinCopy) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinLang) private var lang
+    @State private var progress: CGFloat = 0
+    @State private var counted: Double = 1
+    @State private var hideEnds = true
+    @State private var routeLocked = false
+    @State private var runID = 0
+    @State private var stamped = 0
+    @State private var toggleTaps = 0
+
+    private var clip: CGFloat { hideEnds ? CGFloat(L05ReplayData.clip) : 0 }
+    private var routePoints: [(CGFloat, CGFloat)] {
+        L05ReplayData.points.map { (CGFloat($0.0), CGFloat($0.1)) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            stage
+            stats
+            hideRow
+            ticket
+            HStack(spacing: CheinSpace.cardGap) {
+                CheinButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang), kind: .secondary, action: saved)
+                CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang), action: share)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.cardGap)
+        }
+        .padding(.bottom, CheinSpace.cardGap)
+        .cheinHaptic(.heavy, trigger: stamped)
+        .task(id: runID) { await play() }
+    }
+
+    private var stage: some View {
+        ZStack(alignment: .bottom) {
+            CheinColor.ground
+            routeLayer
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.sectionTop)
+                .padding(.bottom, CheinSpace.rowHeight)
+            LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .center, endPoint: .bottom)
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    L05Text(copy: L05ReplayData.when, style: .caption, color: CheinColor.textSecondary)
+                    L05Text(copy: L05ReplayData.title, style: .title3, weight: .bold)
+                }
+                Spacer(minLength: CheinRadius.xs)
+                L05HitButton { runID += 1 } label: {
+                    HStack(spacing: CheinRadius.xs) {
+                        Image(systemName: "play.fill")
+                            .font(.chein(.caption, weight: .bold))
+                        L05Text(copy: L05ReplayData.again, style: .footnote, weight: .semibold)
+                    }
+                    .padding(.horizontal, CheinRadius.s)
+                    .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+                    .background(.ultraThinMaterial, in: Capsule())
+                }
+                .accessibilityLabel(Text(CheinCopy(zh: "重新回放", en: "Replay again").text(lang)))
+            }
+            .padding(CheinSpace.side)
+        }
+        .frame(minHeight: CheinSpace.rowHeight * 4 + CheinSpace.sectionTop)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(L05ReplayData.stage.text(lang)))
+    }
+
+    private var routeLayer: some View {
+        GeometryReader { proxy in
+            let walked = clip + (1 - clip * 2) * progress
+            let walk = L05RouteMath.subpath(routePoints, from: clip, to: walked, in: proxy.size)
+            let ghost = L05RouteMath.subpath(routePoints, from: clip, to: 1 - clip, in: proxy.size)
+            let head = L05RouteMath.point(routePoints, at: walked, in: proxy.size)
+            ZStack {
+                ghost.stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 6]))
+                walk.stroke(CheinColor.success, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                ForEach(Array(L05ReplayData.stops.enumerated()), id: \.offset) { index, raw in
+                    seal(index: index, fraction: CGFloat(raw), in: proxy.size)
+                }
+                if hideEnds {
+                    endCap(at: clip, in: proxy.size)
+                    endCap(at: 1 - clip, in: proxy.size)
+                }
+                if progress < 1 {
+                    ZStack {
+                        Circle().fill(CheinColor.success.opacity(0.3)).frame(width: 22, height: 22)
+                        Circle()
+                            .fill(CheinColor.primaryFill)
+                            .frame(width: 12, height: 12)
+                            .overlay { Circle().stroke(CheinColor.success, lineWidth: 3) }
+                    }
+                    .position(head)
+                }
+            }
+        }
+    }
+
+    private func seal(index: Int, fraction: CGFloat, in size: CGSize) -> some View {
+        let visible = fraction >= clip && fraction <= 1 - clip && fraction <= clip + (1 - clip * 2) * progress
+        let point = L05RouteMath.point(routePoints, at: fraction, in: size)
+        Text(L05ReplayData.marks[index])
+            .font(.system(size: 12, weight: .black))
+            .foregroundStyle(CheinColor.primaryFill)
+            .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+            .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
+            .rotationEffect(.degrees(-6))
+            .position(point)
+            .opacity(visible ? 1 : 0)
+    }
+
+    private func endCap(at fraction: CGFloat, in size: CGSize) -> some View {
+        Circle()
+            .stroke(CheinColor.textPrimary.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [2, 2]))
+            .frame(width: 10, height: 10)
+            .position(L05RouteMath.point(routePoints, at: fraction, in: size))
+    }
+
+    private var stats: some View {
+        HStack(spacing: 0) {
+            replayStat(String(format: "%.1f", L05ReplayData.kilometers * counted), L05ReplayData.kmLabel)
+            replayStat("\(Int((Double(L05ReplayData.minutes) * counted).rounded()))", L05ReplayData.minuteLabel)
+            replayStat("\(Int((Double(L05ReplayData.stamps) * counted).rounded()))", L05ReplayData.stampLabel)
+            replayStat(String(format: "%.1f", L05ReplayData.percent * counted), L05ReplayData.cityPercent)
+        }
+        .padding(.vertical, CheinRadius.s)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.cardGap)
+    }
+
+    private func replayStat(_ value: String, _ label: CheinCopy) -> some View {
+        VStack(spacing: CheinRadius.xs) {
+            Text(value)
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+            L05Text(copy: label, style: .caption, color: CheinColor.textTertiary, align: .center)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var hideRow: some View {
+        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+            L05Text(copy: L05ReplayData.hideEnds, style: .subhead, color: CheinColor.textSecondary)
+            Spacer(minLength: CheinRadius.xs)
+            Button {
+                hideEnds.toggle()
+                routeLocked = true
+                progress = 1
+                revealStamps()
+                toggleTaps += 1
+                note(hideEnds ? L05ReplayData.hiddenNote : L05ReplayData.fullRoute)
+            } label: {
+                Capsule()
+                    .fill(hideEnds ? CheinColor.success : CheinColor.secondaryFill)
+                    .frame(width: CheinSpace.cta, height: CheinSpace.side + CheinRadius.m)
+                    .overlay(alignment: hideEnds ? .trailing : .leading) {
+                        Circle()
+                            .fill(CheinColor.primaryFill)
+                            .padding(2)
+                    }
+                    .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(L05ReplayData.hideEnds.text(lang)))
+            .accessibilityAddTraits(.isToggle)
+            .accessibilityValue(Text(hideEnds ? L05ReplayData.hiddenNote.text(lang) : L05ReplayData.fullRoute.text(lang)))
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
+        .cheinHaptic(.selection, trigger: toggleTaps)
+    }
+
+    private var ticket: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    L05Text(copy: L05ReplayData.brand, style: .caption, weight: .bold, color: CheinColor.warning)
+                    L05Text(copy: L05ReplayData.title, style: .title3, weight: .bold, color: CheinColor.primaryText)
+                }
+                Spacer(minLength: CheinRadius.xs)
+                Text(L05ReplayData.glyph)
+                    .font(.system(size: 20, weight: .black))
+                    .foregroundStyle(CheinColor.primaryFill)
+                    .frame(width: CheinSpace.cta - CheinRadius.xs, height: CheinSpace.cta - CheinRadius.xs)
+                    .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
+                    .rotationEffect(.degrees(-6))
+                    .accessibilityHidden(true)
+            }
+            routeLayer
+                .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.side)
+                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+            HStack(spacing: 0) {
+                ticketStat(String(format: "%.1f", L05ReplayData.kilometers), L05ReplayData.kmLabel)
+                ticketStat("\(L05ReplayData.minutes)", L05ReplayData.minuteLabel)
+                ticketStat("\(L05ReplayData.stamps)", L05ReplayData.stampShort)
+                ticketStat(String(format: "%.1f%%", L05ReplayData.percent), L05ReplayData.cityShort)
+            }
+            HStack {
+                L05Text(copy: L05ReplayData.footer, style: .caption, color: CheinColor.warning)
+                Spacer(minLength: CheinRadius.xs)
+                Text(L05ReplayData.site)
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.warning)
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.cardGap)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func ticketStat(_ value: String, _ label: CheinCopy) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            Text(value)
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.primaryText)
+            L05Text(copy: label, style: .caption, color: CheinColor.primaryText, align: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func revealStamps() {
+        let shown = L05ReplayData.stops.filter { fraction in
+            let value = CGFloat(fraction)
+            return value >= clip && value <= 1 - clip && value <= clip + (1 - clip * 2) * progress
+        }.count
+        if shown > stamped { stamped = shown }
+    }
+
+    private func play() async {
+        routeLocked = false
+        if reduceMotion {
+            progress = 1
+            counted = 1
+            stamped = L05ReplayData.stops.count
+            return
+        }
+        try? await Task.sleep(nanoseconds: 350_000_000)
+        if Task.isCancelled { return }
+        if routeLocked {
+            progress = 1
+            counted = 1
+            revealStamps()
+            return
+        }
+        progress = 0
+        counted = 0
+        stamped = 0
+        let steps = 42
+        for step in 1...steps {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            if Task.isCancelled { return }
+            let k = Double(step) / Double(steps)
+            let eased = k < 0.5 ? 2 * k * k : 1 - pow(-2 * k + 2, 2) / 2
+            if !routeLocked { progress = CGFloat(eased) }
+            let elapsed = min(1, (Double(step) * 0.1) / 0.9)
+            counted = 1 - pow(1 - elapsed, 3)
+            revealStamps()
+        }
+    }
+}
+
+enum L05RouteMath {
+    static func point(_ points: [(CGFloat, CGFloat)], at fraction: CGFloat, in size: CGSize) -> CGPoint {
+        let mapped = points.map { map($0, in: size) }
+        let lengths = segments(mapped)
+        let total = lengths.last ?? 1
+        let target = total * min(1, max(0, fraction))
+        for index in 1..<mapped.count {
+            let start = lengths[index - 1]
+            let end = lengths[index]
+            if target <= end || index == mapped.count - 1 {
+                let span = max(end - start, 0.001)
+                let local = min(1, max(0, (target - start) / span))
+                let a = mapped[index - 1]
+                let b = mapped[index]
+                return CGPoint(x: a.x + (b.x - a.x) * local, y: a.y + (b.y - a.y) * local)
+            }
+        }
+        return mapped.last ?? .zero
+    }
+
+    static func subpath(_ points: [(CGFloat, CGFloat)], from: CGFloat, to: CGFloat, in size: CGSize) -> Path {
+        var path = Path()
+        let lower = min(from, to)
+        let upper = max(from, to)
+        let samples = 48
+        for step in 0...samples {
+            let fraction = lower + (upper - lower) * CGFloat(step) / CGFloat(samples)
+            let point = point(points, at: fraction, in: size)
+            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        return path
+    }
+
+    private static func map(_ point: (CGFloat, CGFloat), in size: CGSize) -> CGPoint {
+        let x = (point.0 - 40) / 322 * size.width
+        let y = (point.1 - 60) / 190 * size.height
+        return CGPoint(x: x, y: y)
+    }
+
+    private static func segments(_ points: [CGPoint]) -> [CGFloat] {
+        var lengths = [CGFloat](repeating: 0, count: points.count)
+        for index in 1..<points.count {
+            let delta = hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y)
+            lengths[index] = lengths[index - 1] + delta
+        }
+        return lengths
     }
 }

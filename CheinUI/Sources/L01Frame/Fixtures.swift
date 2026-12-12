@@ -84,7 +84,13 @@ enum L01Fixtures {
     static let city = CheinCopy(zh: "上海", en: "Shanghai")
     static let meName = CheinCopy(zh: "探索者", en: "Explorer")
     static let meLevel = CheinCopy(zh: "Lv.6 城市探索者", en: "Lv.6 City Explorer")
-    static let meLevelEmpty = CheinCopy(zh: "Lv.1 新手探索者", en: "Lv.1 New explorer")
+    static let meLevelEmpty = CheinCopy(zh: "Lv.1 新手探索者", en: "Lv.1 New Explorer")
+    static let following = 12
+    static let fans = 34
+    static let streak = 5
+    static let exp = 1280
+    static let expNext = 1500
+    static let points = 2860
     static let playerCode = "CHEIN-7Q4K"
 
     static let topics: [Topic] = [
@@ -231,6 +237,139 @@ enum L01Fixtures {
 
     static let continueTitle = CheinCopy(zh: "外滩夜行计划", en: "Bund Night Walk")
     static let continueChapter = CheinCopy(zh: "继续游戏 · 第 3 章", en: "Continue game · Chapter 3")
+
+    struct PassStat: Identifiable {
+        let id: String
+        let value: String
+        let label: CheinCopy
+    }
+
+    struct PassTile: Identifiable {
+        let id: String
+        let title: CheinCopy
+        let detail: CheinCopy
+        let page: String
+    }
+
+    static let passportStats: [PassStat] = [
+        PassStat(id: "trips", value: "4", label: CheinCopy(zh: "漫游", en: "Roam")),
+        PassStat(id: "shops", value: "7", label: CheinCopy(zh: "探店", en: "Shop exploring")),
+        PassStat(id: "days", value: "5", label: CheinCopy(zh: "活跃日", en: "Active days")),
+        PassStat(id: "km", value: "12.6", label: CheinCopy(zh: "公里", en: "km"))
+    ]
+
+    static let passportTiles: [PassTile] = [
+        PassTile(id: "history", title: CheinCopy(zh: "漫游记录", en: "Roam history"), detail: CheinCopy(zh: "4 次已完成旅程", en: "4 journeys completed"), page: "roam-history"),
+        PassTile(id: "stamp", title: CheinCopy(zh: "集邮册", en: "Stamp album"), detail: CheinCopy(zh: "7 张本机邮票", en: "7 stamps on this device"), page: "p3-stamp-album"),
+        PassTile(id: "goals", title: CheinCopy(zh: "探索目标", en: "Exploration goal"), detail: CheinCopy(zh: "给自己定个小目标", en: "Set yourself a small goal"), page: "tools-goals")
+    ]
+
+    static let passportPlays: [PassTile] = [
+        PassTile(id: "event", title: CheinCopy(zh: "官方活动", en: "Official event"), detail: CheinCopy(zh: "限时任务与奖励", en: "Timed tasks and rewards"), page: "official-detail"),
+        PassTile(id: "routes", title: CheinCopy(zh: "官方路线", en: "Official route"), detail: CheinCopy(zh: "6 条路线", en: "6 routes"), page: "official-routes"),
+        PassTile(id: "discover", title: CheinCopy(zh: "发现附近店铺", en: "Discover nearby shops"), detail: CheinCopy(zh: "现在能去哪", en: "Where you can go now"), page: "roam-nearby")
+    ]
+
+    struct Room: Identifiable {
+        let id: String
+        let name: CheinCopy
+        /// text, announce, or voice
+        let kind: String
+        let unread: Int
+        let mention: Int
+        let speaking: [CheinCopy]
+    }
+
+    struct RoomGroup: Identifiable {
+        let id: String
+        let title: CheinCopy
+        let rooms: [Room]
+    }
+
+    struct Server: Identifiable {
+        let id: String
+        let mark: String
+        let name: CheinCopy
+        let members: Int
+        let online: Int
+        let hasClub: Bool
+        let blurb: CheinCopy
+        let boost: CheinCopy?
+        let events: Int
+        let groups: [RoomGroup]
+
+        var mention: Int { groups.flatMap(\.rooms).reduce(0) { $0 + $1.mention } }
+        var unread: Int { groups.flatMap(\.rooms).reduce(0) { $0 + $1.unread } }
+    }
+
+    struct Direct: Identifiable {
+        let id: String
+        let mark: String
+        let name: CheinCopy
+        let preview: CheinCopy
+        let time: CheinCopy
+        let unread: Int
+        let startsMuted: Bool
+    }
+
+    static let directs: [Direct] = [
+        Direct(id: "sys", mark: "助", name: CheinCopy(zh: "城瘾小助手", en: "Chein Assistant"), preview: CheinCopy(zh: "[系统卡片] 报名成功", en: "[Card] You're in"), time: CheinCopy(zh: "10:02", en: "10:02"), unread: 2, startsMuted: false),
+        Direct(id: "you", mark: "柚", name: CheinCopy(zh: "阿柚", en: "Ayou"), preview: CheinCopy(zh: "[位置] 四行仓库", en: "[Location] Sihang Warehouse"), time: CheinCopy(zh: "21:04", en: "21:04"), unread: 2, startsMuted: false),
+        Direct(id: "lin", mark: "林", name: CheinCopy(zh: "林野", en: "Lin Ye"), preview: CheinCopy(zh: "这个角度绝了", en: "This angle is perfect"), time: CheinCopy(zh: "昨天", en: "Yesterday"), unread: 0, startsMuted: false),
+        Direct(id: "hubdm", mark: "官", name: CheinCopy(zh: "城瘾官方", en: "Chein Official"), preview: CheinCopy(zh: "[路线] 高温末日逃生", en: "[Route] Heatwave Escape"), time: CheinCopy(zh: "周一", en: "Monday"), unread: 1, startsMuted: false),
+        Direct(id: "bei", mark: "北", name: CheinCopy(zh: "小北", en: "Xiaobei"), preview: CheinCopy(zh: "[语音]", en: "[Voice]"), time: CheinCopy(zh: "12月8日", en: "Dec 8"), unread: 4, startsMuted: true)
+    ]
+
+    static let invitees: [Contact] = [
+        Contact(id: "lin", name: CheinCopy(zh: "林野", en: "Lin Ye"), role: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), glyph: "林"),
+        Contact(id: "you", name: CheinCopy(zh: "阿柚", en: "Ayou"), role: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), glyph: "柚"),
+        Contact(id: "bei", name: CheinCopy(zh: "小北", en: "Xiaobei"), role: CheinCopy(zh: "杭州", en: "Hangzhou"), glyph: "北"),
+        Contact(id: "mo", name: CheinCopy(zh: "墨墨", en: "Momo"), role: CheinCopy(zh: "上海", en: "Shanghai"), glyph: "墨")
+    ]
+
+    static let servers: [Server] = [
+        Server(id: "c1", mark: "夜", name: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), members: 6, online: 4, hasClub: true, blurb: CheinCopy(zh: "城瘾俱乐部 · 每周夜行与骑行，欢迎新朋友。", en: "Chein Club · Weekly night walks and rides. New friends welcome."), boost: CheinCopy(zh: "俱乐部等级 2 · 再 3 次活动升级", en: "Club level 2 · 3 more events to level up"), events: 4, groups: [
+            RoomGroup(id: "c1-info", title: CheinCopy(zh: "信息", en: "Info"), rooms: [
+                Room(id: "c1~notice", name: CheinCopy(zh: "公告", en: "Announcements"), kind: "announce", unread: 0, mention: 0, speaking: []),
+                Room(id: "c1~events", name: CheinCopy(zh: "活动通知", en: "Event updates"), kind: "text", unread: 2, mention: 0, speaking: [])
+            ]),
+            RoomGroup(id: "c1-chat", title: CheinCopy(zh: "聊天", en: "Chat"), rooms: [
+                Room(id: "c1", name: CheinCopy(zh: "闲聊", en: "Chat"), kind: "text", unread: 3, mention: 1, speaking: []),
+                Room(id: "c1~meet", name: CheinCopy(zh: "集合点", en: "Meeting point"), kind: "text", unread: 1, mention: 1, speaking: []),
+                Room(id: "c1~photo", name: CheinCopy(zh: "照片墙", en: "Photo wall"), kind: "text", unread: 0, mention: 0, speaking: [])
+            ]),
+            RoomGroup(id: "c1-voice", title: CheinCopy(zh: "语音", en: "Voice"), rooms: [
+                Room(id: "c1~voice", name: CheinCopy(zh: "夜行语音", en: "Night Walk voice"), kind: "voice", unread: 0, mention: 0, speaking: [CheinCopy(zh: "群主·老陈", en: "Lao Chen"), CheinCopy(zh: "林野", en: "Lin Ye")])
+            ])
+        ]),
+        Server(id: "c2", mark: "摄", name: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), members: 4, online: 3, hasClub: true, blurb: CheinCopy(zh: "城瘾俱乐部 · 每周夜行与骑行，欢迎新朋友。", en: "Chein Club · Weekly night walks and rides. New friends welcome."), boost: CheinCopy(zh: "俱乐部等级 2 · 再 3 次活动升级", en: "Club level 2 · 3 more events to level up"), events: 2, groups: [
+            RoomGroup(id: "c2-info", title: CheinCopy(zh: "信息", en: "Info"), rooms: [
+                Room(id: "c2~notice", name: CheinCopy(zh: "公告", en: "Announcements"), kind: "announce", unread: 0, mention: 0, speaking: [])
+            ]),
+            RoomGroup(id: "c2-chat", title: CheinCopy(zh: "聊天", en: "Chat"), rooms: [
+                Room(id: "c2", name: CheinCopy(zh: "闲聊", en: "Chat"), kind: "text", unread: 0, mention: 0, speaking: []),
+                Room(id: "c2~gear", name: CheinCopy(zh: "器材交流", en: "Gear talk"), kind: "text", unread: 0, mention: 0, speaking: [])
+            ]),
+            RoomGroup(id: "c2-voice", title: CheinCopy(zh: "语音", en: "Voice"), rooms: [
+                Room(id: "c2~voice", name: CheinCopy(zh: "外拍语音", en: "Outdoor shoot voice"), kind: "voice", unread: 0, mention: 0, speaking: [])
+            ])
+        ]),
+        Server(id: "c3", mark: "圣", name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · city night"), members: 4, online: 3, hasClub: false, blurb: CheinCopy(zh: "城瘾官方服务器 · 活动与更新。", en: "Chein Official Server · Events and updates."), boost: nil, events: 1, groups: [
+            RoomGroup(id: "c3-act", title: CheinCopy(zh: "活动", en: "Events"), rooms: [
+                Room(id: "c3", name: CheinCopy(zh: "线索广播", en: "Clue broadcast"), kind: "text", unread: 1, mention: 0, speaking: []),
+                Room(id: "c3~team", name: CheinCopy(zh: "组队大厅", en: "Team lobby"), kind: "text", unread: 4, mention: 0, speaking: [])
+            ]),
+            RoomGroup(id: "c3-voice", title: CheinCopy(zh: "语音", en: "Voice"), rooms: [
+                Room(id: "c3~voice", name: CheinCopy(zh: "夜游语音", en: "Night tour voice"), kind: "voice", unread: 0, mention: 0, speaking: [CheinCopy(zh: "阿柚", en: "Ayou")])
+            ])
+        ]),
+        Server(id: "c4", mark: "印", name: CheinCopy(zh: "城瘾官方", en: "Chein Official"), members: 2, online: 2, hasClub: false, blurb: CheinCopy(zh: "城瘾官方服务器 · 活动与更新。", en: "Chein Official Server · Events and updates."), boost: nil, events: 0, groups: [
+            RoomGroup(id: "c4-off", title: CheinCopy(zh: "官方", en: "Official"), rooms: [
+                Room(id: "c4", name: CheinCopy(zh: "公告", en: "Announcements"), kind: "announce", unread: 0, mention: 0, speaking: []),
+                Room(id: "c4~news", name: CheinCopy(zh: "新主题上线", en: "New theme live"), kind: "announce", unread: 0, mention: 0, speaking: [])
+            ])
+        ])
+    ]
 
     static let homeMenu: [(title: CheinCopy, eyebrow: String, page: String, big: Bool)] = [
         (CheinCopy(zh: "推荐主题", en: "Featured themes"), "EDITOR'S PICKS", "topic-list", false),

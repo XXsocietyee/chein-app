@@ -6,6 +6,7 @@ struct AboutScreen: View {
     let state: String
     @State private var phase: String
     @State private var taps = 0
+    @State private var angle = 0.0
 
     init(state: String) {
         self.state = state
@@ -19,13 +20,14 @@ struct AboutScreen: View {
                 AccountLargeTitle(title: C("关于", "About"))
                 VStack(spacing: AccountMetrics.tight) {
                     Button(action: logoTap) {
-                        Text("瘾")
-                            .font(.chein(.largeTitle, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .frame(width: AccountMetrics.listPhoto + CheinSpace.side, height: AccountMetrics.listPhoto + CheinSpace.side)
+                        CheinMark()
+                            .stroke(CheinColor.primaryText, style: StrokeStyle(lineWidth: AccountMetrics.tight, lineCap: .round))
+                            .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                            .frame(width: AccountMetrics.personPhoto, height: AccountMetrics.personPhoto)
                             .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
-                            .rotationEffect(.degrees(Double(taps) * 30))
-                            .animation(CheinMotion.pop, value: taps)
+                            .rotationEffect(.degrees(angle))
+                            .animation(CheinMotion.pop, value: angle)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(hub.text(C("城瘾", "Chein"))))
@@ -40,6 +42,8 @@ struct AboutScreen: View {
                         .foregroundStyle(CheinColor.textTertiary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, CheinSpace.side)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, CheinSpace.sectionTop)
@@ -84,22 +88,27 @@ struct AboutScreen: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(hub.text(C("Lucide Contributors；部分图形源自 Feather · Cole Bemis · MIT License。完整版权与许可声明随图标文件保留。", "Lucide Contributors; some graphics derived from Feather · Cole Bemis · MIT License. Full copyright and license notices are kept with the icon files.")))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(hub.text(C("来源：lucide.dev · 许可：lucide.dev/license", "Source: lucide.dev · License: lucide.dev/license")))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(hub.text(C("龙藏体 Long Cang · SIL Open Font License 1.1", "Long Cang font · SIL Open Font License 1.1")))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(hub.text(C("Copyright 2018 The LongCang Project Authors · 设计：ZhongQi。故事正文所用字体。", "Copyright 2018 The LongCang Project Authors · Design: ZhongQi. The font used for story text.")))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(CheinSpace.side)
                 .padding(.bottom, CheinSpace.sectionTop)
@@ -113,10 +122,12 @@ struct AboutScreen: View {
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Text(hub.text(body))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 hub.say(outcome)
             } label: {
@@ -124,7 +135,7 @@ struct AboutScreen: View {
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             }
             .buttonStyle(.plain)
         }
@@ -132,6 +143,7 @@ struct AboutScreen: View {
 
     private func logoTap() {
         taps += 1
+        angle = Double(taps) * 30
         hub.pulse(.light)
         if taps >= 5 {
             taps = 0
@@ -154,5 +166,19 @@ struct AboutScreen: View {
             AccountAction(title: C("拨打 152 2902 0419", "Call 152 2902 0419")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
             AccountAction(title: C("复制客服邮箱", "Copy support email")) { hub.say(C("已复制", "Copied")) }
         ])
+    }
+}
+
+private struct CheinMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addArc(
+            center: CGPoint(x: rect.midX, y: rect.midY),
+            radius: min(rect.width, rect.height) * 0.34,
+            startAngle: .degrees(40),
+            endAngle: .degrees(320),
+            clockwise: false
+        )
+        return path
     }
 }

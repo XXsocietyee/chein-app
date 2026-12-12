@@ -21,8 +21,9 @@ struct ProfileEditScreen: View {
                             systemImage: "person",
                             title: C("登录后查看", "Log in to view"),
                             detail: C("登录后编辑头像、昵称和路线偏好", "Log in to edit your avatar, nickname, and route preferences"),
-                            actionTitle: C("登录", "Sign in")
+                            actionTitle: C("登录", "Log in")
                         ) { hub.go("login") }
+                        .padding(.top, CheinSpace.rowHeight)
                     } else if phase == "loading" {
                         VStack(spacing: AccountMetrics.tight) {
                             Circle().fill(CheinColor.surface).frame(width: AccountMetrics.profilePhoto, height: AccountMetrics.profilePhoto)
@@ -31,7 +32,7 @@ struct ProfileEditScreen: View {
                                 .font(.chein(.footnote))
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
-                        .padding(.top, CheinSpace.sectionTop)
+                        .padding(.top, CheinSpace.rowHeight)
                     } else if phase == "error" {
                         AccountStatus(
                             systemImage: "exclamationmark.triangle",
@@ -39,32 +40,54 @@ struct ProfileEditScreen: View {
                             detail: C("网络开小差了，你的资料没有丢失", "Network hiccup; your info isn’t lost"),
                             actionTitle: C("重新加载", "Reload")
                         ) { phase = "normal" }
+                        .padding(.top, CheinSpace.rowHeight)
                     } else {
                         form
                     }
                 }
                 AccountNav(trailing: AnyView(AccountIconButton(systemImage: "ellipsis", label: C("更多", "More"), action: more)))
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             if showsSave {
                 AccountPrimaryBar(
                     title: phase == "submitting" ? C("保存中…", "Saving…") : C("保存", "Save"),
                     enabled: phase != "submitting"
                 ) { phase = "submitting" }
+                .background(alignment: .top) {
+                    LinearGradient(
+                        colors: [CheinColor.ground.opacity(0), CheinColor.ground],
+                        startPoint: .top,
+                        endPoint: .center
+                    )
+                    .padding(.top, -CheinSpace.sectionTop)
+                    .allowsHitTesting(false)
+                }
             }
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
-            try? await Task.sleep(for: .seconds(CheinUndo.window))
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
             guard phase == "submitting" else { return }
             phase = "success"
-            hub.say(C("资料已保存", "Info saved"))
+        }
+        .task(id: hub.profile.uploading) {
+            guard hub.profile.uploading else { return }
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            guard hub.profile.uploading else { return }
+            hub.profile.uploading = false
+            hub.profile.avatarReview = true
+            hub.say(C("头像已上传，审核中", "Avatar uploaded, under review"))
         }
         .onAppear {
             guard !prepared else { return }
             prepared = true
-            if state == "empty" { hub.profile = .empty }
             if state == "editing" { intro() }
         }
+    }
+
+    /// Empty is a render of blank fields. The stored profile stays so leaving the page does not wipe it.
+    private var shown: AccountProfile {
+        phase == "empty" ? .empty : hub.profile
     }
 
     private var showsSave: Bool {
@@ -84,16 +107,22 @@ struct ProfileEditScreen: View {
                 }
             }
             AccountGroup {
-                AccountRow(title: C("昵称", "Nickname"), value: nameValue, action: nameSheet)
-                AccountRow(title: C("个人介绍", "Bio"), subtitle: introValue, showsChevron: true, action: intro)
+                ProfileLine(title: C("昵称", "Nickname"), trailing: nameValue, trailingEmpty: shown.name.isEmpty, action: nameSheet)
+                ProfileLine(
+                    title: C("个人介绍", "Bio"),
+                    detail: shown.intro.isEmpty ? nil : C(shown.intro, shown.intro),
+                    trailing: shown.intro.isEmpty ? C("未填写", "Not set") : nil,
+                    trailingEmpty: shown.intro.isEmpty,
+                    action: intro
+                )
             }
             AccountGroup {
-                AccountRow(title: C("手机号", "Phone number"), value: phoneValue, action: phoneSheet)
+                ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, action: phoneSheet)
             }
             AccountGroup {
-                AccountRow(title: C("探索作品", "Showcase"), value: picsValue, action: picsSheet)
-                AccountRow(title: C("联系二维码", "Contact QR code"), value: hub.profile.wechat ? C("已上传", "Uploaded") : C("未填写", "Not set"), action: wechatSheet)
-                AccountRow(title: C("路线偏好", "Route preferences"), value: prefsValue, action: prefsSheet)
+                ProfileLine(title: C("探索作品", "Showcase"), marks: min(shown.pics.count, 3), trailing: shown.pics.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.pics.isEmpty, action: picsSheet)
+                ProfileLine(title: C("联系二维码", "Contact QR code"), marks: shown.wechat ? 1 : 0, trailing: shown.wechat ? nil : C("未填写", "Not set"), trailingEmpty: !shown.wechat, action: wechatSheet)
+                ProfileLine(title: C("路线偏好", "Route preferences"), chips: prefChips, trailing: shown.prefs.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.prefs.isEmpty, action: prefsSheet)
             }
         }
         .padding(.bottom, CheinSpace.sectionTop)
@@ -101,10 +130,11 @@ struct ProfileEditScreen: View {
 
     private var hero: some View {
         VStack(spacing: AccountMetrics.tight) {
-            ZStack {
-                CheinColor.surface
-                CheinColor.accent.opacity(AccountMetrics.dim)
-            }
+            LinearGradient(
+                colors: [CheinColor.accent.opacity(AccountMetrics.scrim), CheinColor.surface, CheinColor.ground],
+                startPoint: .top,
+                endPoint: .bottom
+            )
             .frame(height: AccountMetrics.hero)
             .overlay(alignment: .bottom) {
                 VStack(spacing: AccountMetrics.tight) {
@@ -115,6 +145,15 @@ struct ProfileEditScreen: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .frame(width: AccountMetrics.profilePhoto, height: AccountMetrics.profilePhoto)
                                 .background(CheinColor.secondaryFill, in: Circle())
+                                .overlay {
+                                    if hub.profile.uploading {
+                                        Circle()
+                                            .stroke(CheinColor.success, lineWidth: AccountMetrics.rule)
+                                            .padding(-AccountMetrics.hair)
+                                        ProgressView()
+                                            .tint(CheinColor.success)
+                                    }
+                                }
                             Image(systemName: "pencil")
                                 .font(.chein(.footnote, weight: .bold))
                                 .foregroundStyle(CheinColor.primaryText)
@@ -129,7 +168,7 @@ struct ProfileEditScreen: View {
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if hub.profile.avatarReview {
+                    if shown.avatarReview {
                         Text(hub.text(C("新头像审核中，通过前他人仍看到旧头像", "New avatar under review. Others still see the old one until it passes")))
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.warning)
@@ -142,7 +181,7 @@ struct ProfileEditScreen: View {
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, CheinSpace.side)
@@ -154,32 +193,21 @@ struct ProfileEditScreen: View {
     }
 
     private var displayName: CheinCopy {
-        let name = hub.profile.name
+        let name = shown.name
         if name.isEmpty || name == "城瘾玩家" { return C("城瘾玩家", "Chein player") }
         return C(name, name)
     }
 
     private var nameValue: CheinCopy {
-        hub.profile.name.isEmpty ? C("未填写", "Not set") : C(hub.profile.name, hub.profile.name)
-    }
-
-    private var introValue: CheinCopy? {
-        hub.profile.intro.isEmpty ? C("未填写", "Not set") : C(hub.profile.intro, hub.profile.intro)
+        shown.name.isEmpty ? C("未填写", "Not set") : C(shown.name, shown.name)
     }
 
     private var phoneValue: CheinCopy {
-        hub.profile.phone.isEmpty ? C("未绑定", "Not linked") : C(hub.profile.maskedPhone, hub.profile.maskedPhone)
+        shown.phone.isEmpty ? C("未绑定", "Not linked") : C(shown.maskedPhone, shown.maskedPhone)
     }
 
-    private var picsValue: CheinCopy {
-        hub.profile.pics.isEmpty ? C("未填写", "Not set") : C("\(hub.profile.pics.count) 张", "\(hub.profile.pics.count)")
-    }
-
-    private var prefsValue: CheinCopy {
-        if hub.profile.prefs.isEmpty { return C("未填写", "Not set") }
-        let zh = hub.profile.prefs.joined(separator: " · ")
-        let en = hub.profile.prefs.map { ProfilePrefs.english[$0] ?? $0 }.joined(separator: " · ")
-        return C(zh, en)
+    private var prefChips: [CheinCopy] {
+        shown.prefs.map { C($0, ProfilePrefs.english[$0] ?? $0) }
     }
 
     private func more() {
@@ -197,8 +225,7 @@ struct ProfileEditScreen: View {
             AccountAction(title: C("拍照", "Take photo")) { hub.go("crop", params: ["round": "1", "from": "avatar"]) },
             AccountAction(title: C("从相册选择", "Choose from Photos")) { hub.go("crop", params: ["round": "1", "from": "avatar"]) },
             AccountAction(title: C("使用微信头像", "Use WeChat avatar")) {
-                hub.profile.avatarReview = true
-                hub.say(C("头像已上传，审核中", "Avatar uploaded, under review"))
+                hub.profile.uploading = true
             }
         ])
     }
@@ -213,7 +240,7 @@ struct ProfileEditScreen: View {
     }
 
     private func phoneSheet() {
-        if hub.profile.phone.isEmpty {
+        if shown.phone.isEmpty {
             hub.choose(C("手机号", "Phone number"), [
                 AccountAction(title: C("使用微信绑定的手机号", "Use the phone number linked to WeChat")) {
                     hub.profile.phone = AccountSample.devicePhone
@@ -315,17 +342,34 @@ private struct NameSheet: View {
         return AccountSample.nicknameIssue(text, current: hub.profile.name)
     }
 
-    private var suggestions: [String] {
-        guard issue != nil || batch > 0 else { return [] }
-        let base = AccountSample.suggestions(for: text)
-        return batch.isMultiple(of: 2) ? base : base.reversed()
+    private var taken: Bool {
+        issue == C("这个昵称已被使用", "This nickname is already taken")
     }
+
+    private var suggestions: [String] {
+        guard taken else { return [] }
+        let pool = AccountSample.suggestions(for: text)
+        guard !pool.isEmpty else { return [] }
+        let start = batch % pool.count
+        return (0..<min(3, pool.count)).map { pool[($0 + start) % pool.count] }
+    }
+
+    private var hint: CheinCopy {
+        if let issue { return issue }
+        if !trimmed.isEmpty, trimmed != hub.profile.name {
+            return C("昵称可以使用", "Nickname is available")
+        }
+        return C("2–24 个字，可用中英文、数字", "2–24 characters. Chinese, English, and numbers are fine.")
+    }
+
+    private var hintIsError: Bool { issue != nil }
+    private var hintIsReady: Bool { issue == nil && !trimmed.isEmpty && trimmed != hub.profile.name }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             AccountSheetHeader(
                 title: C("昵称", "Nickname"),
-                isComplete: issue == nil && !trimmed.isEmpty,
+                isComplete: issue == nil && trimmed.count >= 2,
                 missing: hub.text(issue ?? C("昵称至少 2 个字", "Nickname must be at least 2 characters"))
             ) {
                 let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -340,9 +384,9 @@ private struct NameSheet: View {
                 .padding(.horizontal, CheinSpace.side)
                 .background((issue == nil ? CheinColor.surface : CheinColor.destructive.opacity(AccountMetrics.dim)), in: CheinRadius.continuous(CheinRadius.m))
                 .padding(.horizontal, CheinSpace.side)
-            Text(hub.text(issue ?? (trimmed.isEmpty ? C("2–24 个字，可用中英文、数字", "2–24 characters. Chinese, English, and numbers are fine.") : C("昵称可以使用", "Nickname is available"))))
+            Text(hub.text(hint))
                 .font(.chein(.footnote))
-                .foregroundStyle(issue != nil ? CheinColor.destructive : (trimmed.isEmpty ? CheinColor.textTertiary : CheinColor.success))
+                .foregroundStyle(hintIsError ? CheinColor.destructive : (hintIsReady ? CheinColor.success : CheinColor.textTertiary))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
             if !suggestions.isEmpty {
@@ -362,7 +406,7 @@ private struct NameSheet: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.horizontal, CheinSpace.side)
-                FlowChips(titles: suggestions) { pick in
+                FlowChips(titles: suggestions, accent: true) { pick in
                     text = pick
                 }
             }
@@ -487,7 +531,7 @@ private struct WeChatSheet: View {
             } else {
                 Button {
                     on = true
-                    hub.say(C("已上传联系二维码", "Contact QR code updated"), haptic: .light)
+                    hub.say(C("已上传联系二维码", "Contact QR code uploaded"), haptic: .light)
                 } label: {
                     VStack(spacing: AccountMetrics.tight) {
                         Image(systemName: "qrcode")
@@ -561,6 +605,7 @@ private struct FlowChips: View {
     @EnvironmentObject private var hub: AccountHub
     let titles: [String]
     var selected: Set<String> = []
+    var accent: Bool = false
     let tap: (String) -> Void
 
     var body: some View {
@@ -570,15 +615,113 @@ private struct FlowChips: View {
                 Button { tap(title) } label: {
                     Text(hub.text(C(title, ProfilePrefs.english[title] ?? title)))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                        .foregroundStyle(on ? CheinColor.primaryText : (accent ? CheinColor.accent : CheinColor.textPrimary))
                         .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.center)
                         .frame(minHeight: CheinHit.minimum)
                         .padding(.horizontal, CheinSpace.side)
-                        .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                        .background(chipFill(on: on), in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func chipFill(on: Bool) -> Color {
+        if on { return CheinColor.primaryFill }
+        if accent { return CheinColor.accent.opacity(AccountMetrics.dim) }
+        return CheinColor.secondaryFill
+    }
+}
+
+private struct ProfileLine: View {
+    @EnvironmentObject private var hub: AccountHub
+    let title: CheinCopy
+    var detail: CheinCopy?
+    var chips: [CheinCopy] = []
+    var marks: Int = 0
+    var trailing: CheinCopy?
+    var trailingEmpty: Bool = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .center, spacing: AccountMetrics.tight) {
+                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                    Text(hub.text(title))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                    if let detail {
+                        Text(hub.text(detail))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if marks > 0 {
+                    HStack(spacing: AccountMetrics.hair) {
+                        ForEach(0..<marks, id: \.self) { _ in
+                            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                                .fill(CheinColor.secondaryFill)
+                                .frame(width: CheinRadius.l, height: CheinRadius.l)
+                                .overlay {
+                                    Image(systemName: "photo")
+                                        .font(.chein(.caption))
+                                        .foregroundStyle(CheinColor.textSecondary)
+                                }
+                        }
+                    }
+                } else if !chips.isEmpty {
+                    chipWrap
+                } else if let trailing {
+                    Text(hub.text(trailing))
+                        .font(.chein(.body))
+                        .foregroundStyle(trailingEmpty ? CheinColor.textTertiary : CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.trailing)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .frame(minHeight: CheinSpace.rowHeight)
+            .padding(.horizontal, CheinSpace.side)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var chipWrap: some View {
+        ViewThatFits(in: .horizontal) {
+            chipRow
+            VStack(alignment: .trailing, spacing: AccountMetrics.hair) {
+                ForEach(chips.indices, id: \.self) { index in
+                    chipLabel(chips[index])
+                }
+            }
+        }
+    }
+
+    private var chipRow: some View {
+        HStack(spacing: AccountMetrics.hair) {
+            ForEach(chips.indices, id: \.self) { index in
+                chipLabel(chips[index])
+            }
+        }
+    }
+
+    private func chipLabel(_ chip: CheinCopy) -> some View {
+        Text(hub.text(chip))
+            .font(.chein(.caption))
+            .foregroundStyle(CheinColor.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, AccountMetrics.tight)
+            .padding(.vertical, AccountMetrics.hair)
+            .background(CheinColor.secondaryFill, in: Capsule())
     }
 }

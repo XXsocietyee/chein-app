@@ -47,7 +47,8 @@ public struct L05JourneyFlow: View {
             badgeIndex: badgeIndex,
             chooseCity: { cityID = $0 },
             chooseBadge: { badgeIndex = $0 },
-            notice: { toast = $0 }
+            notice: { toast = $0 },
+            isRoot: stack.count <= 1
         )
     }
 

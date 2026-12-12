@@ -4,6 +4,7 @@ import SwiftUI
 struct L19ThemePicker: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var themes: [L19Theme] { L19Content.themes }
     private var selected: L19Theme { L19Content.theme(model.selectedTheme) }
@@ -11,21 +12,35 @@ struct L19ThemePicker: View {
     var body: some View {
         VStack(spacing: 0) {
             L19TopBar(
-                title: L19Games.title(for: "theme-picker"),
+                title: screenTitle("theme-picker"),
                 trailing: L19Copy.library.text(lang),
                 trailingAction: {
                     model.go("play-kit", outcome: CheinCopy(zh: "已打开组件库", en: "Opened the component library"))
                 },
                 back: { model.back() }
             )
-            ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    if model.state == "offline" {
-                        L19Banner(text: L19Copy.offline.text(lang))
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        Color.clear.frame(height: 0).id("theme-top")
+                        if model.state == "offline" {
+                            L19Banner(text: L19Copy.offline.text(lang))
+                        }
+                        content
                     }
-                    content
+                    .padding(CheinSpace.side)
+                    .padding(.bottom, CheinSpace.sectionTop)
                 }
-                .padding(CheinSpace.side)
+                .onChange(of: model.selectedTheme) { _, _ in
+                    guard model.pageID == "theme-picker" else { return }
+                    if reduceMotion || model.look.reduceMotion {
+                        proxy.scrollTo("theme-top", anchor: .top)
+                    } else {
+                        withAnimation(CheinMotion.push) {
+                            proxy.scrollTo("theme-top", anchor: .top)
+                        }
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -36,9 +51,9 @@ struct L19ThemePicker: View {
     private var content: some View {
         switch model.state {
         case "loading":
-            L19BlockSkeleton(height: CheinSpace.rowHeight * 6)
+            skeleton(height: CheinSpace.rowHeight * 6 + CheinSpace.side / 2, radius: CheinRadius.l)
             ForEach(0..<4, id: \.self) { _ in
-                L19BlockSkeleton()
+                skeleton(height: CheinSpace.fieldHeight, radius: CheinRadius.m)
             }
         case "empty":
             L19Empty(
@@ -49,123 +64,306 @@ struct L19ThemePicker: View {
                 model.go("city-picker", outcome: CheinCopy(zh: "去换一座城市", en: "Choosing another city"))
             }
         case "error":
-            L19Empty(
-                title: L19Copy.themeFailed.text(lang),
-                detail: L19Copy.networkBlip.text(lang),
-                actionTitle: L19Copy.retry.text(lang)
-            ) {
-                model.show("normal")
-                model.report(L19Copy.reloaded, haptic: .success)
-            }
+            errorBody
         default:
             hero(selected, index: model.selectedTheme)
             ForEach(Array(themes.enumerated()), id: \.offset) { index, theme in
                 if index != model.selectedTheme {
-                    strip(theme, index: index) {
+                    strip(
+                        title: theme.name.text(lang),
+                        detail: meta(theme),
+                        wash: wash(index)
+                    ) {
                         model.selectTheme(index)
                     }
                 }
             }
-            L19SectionTitle(text: L19Copy.cityGames.text(lang))
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: CheinSpace.cardGap), GridItem(.flexible(), spacing: CheinSpace.cardGap)], spacing: CheinSpace.cardGap) {
-                gameTile(title: L19Games.title(for: "xmas-intro"), detail: L19Copy.xmasBlurb.text(lang)) {
+            sectionTitle(L19Copy.cityGames.text(lang))
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: CheinSpace.cardGap),
+                    GridItem(.flexible(), spacing: CheinSpace.cardGap),
+                ],
+                spacing: CheinSpace.cardGap
+            ) {
+                gameTile(
+                    title: screenTitle("xmas-intro"),
+                    detail: L19Copy.xmasBlurb.text(lang),
+                    wash: CheinColor.sealInk
+                ) {
                     model.openXmas(city: "sh", state: "normal", outcome: CheinCopy(zh: "已进入圣诞寻树", en: "Entered the Christmas tree hunt"))
                 }
-                gameTile(title: L19Games.title(for: "monopoly"), detail: L19Copy.monopolyBlurb.text(lang)) {
+                gameTile(
+                    title: screenTitle("monopoly"),
+                    detail: L19Copy.monopolyBlurb.text(lang),
+                    wash: CheinColor.warning
+                ) {
                     model.go("monopoly", outcome: CheinCopy(zh: "已进入城市大富翁", en: "Entered City Monopoly"))
                 }
-                gameTile(title: L19Games.title(for: "city-fog"), detail: L19Copy.fogBlurb.text(lang)) {
+                gameTile(
+                    title: screenTitle("city-fog"),
+                    detail: L19Copy.fogBlurb.text(lang),
+                    wash: CheinColor.accent
+                ) {
                     model.go("city-fog", outcome: CheinCopy(zh: "已进入城市迷雾", en: "Entered City Mist"))
                 }
-                gameTile(title: L19Games.title(for: "orienteering"), detail: L19Copy.orientBlurb.text(lang)) {
+                gameTile(
+                    title: screenTitle("orienteering"),
+                    detail: L19Copy.orientBlurb.text(lang),
+                    wash: CheinColor.success
+                ) {
                     model.go("orienteering", outcome: CheinCopy(zh: "已进入城市定向", en: "Entered City Orienteering"))
                 }
             }
-            L19SectionTitle(text: L19Copy.freeExplore.text(lang))
-            stripTitle(L19Copy.nearbyFinds.text(lang), detail: L19Copy.cardPack.text(lang)) {
+            sectionTitle(L19Copy.freeExplore.text(lang))
+            strip(
+                title: L19Copy.nearbyFinds.text(lang),
+                detail: L19Copy.cardPack.text(lang),
+                wash: CheinColor.warning
+            ) {
                 model.packOpen = false
                 model.go("play-session", state: "free", outcome: CheinCopy(zh: "已进入城市附近发现", en: "Entered nearby finds"))
             }
-            stripTitle(L19Copy.perks.text(lang), detail: L19Copy.perksDetail.text(lang)) {
+            strip(
+                title: L19Copy.perks.text(lang),
+                detail: L19Copy.perksDetail.text(lang),
+                wash: CheinColor.accent
+            ) {
                 model.go("free-explore", outcome: CheinCopy(zh: "已打开自由探索权益", en: "Opened Free Explore perks"))
             }
         }
     }
 
-    private func hero(_ theme: L19Theme, index: Int) -> some View {
-        L19Card {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L19Text(text: String(format: "No.%03d", index + 1), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
-                L19Text(text: theme.name.text(lang), style: .title2, weight: .bold)
-                L19Text(text: "\(theme.city.text(lang)) · \(L19LookTable.familyName(theme.family).text(lang))", style: .footnote, color: CheinColor.textSecondary)
+    private var errorBody: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L19Text(text: L19Copy.themeFailed.text(lang), style: .title3, weight: .semibold)
+            L19Text(text: L19Copy.networkBlip.text(lang), style: .body, color: CheinColor.textSecondary)
+            if model.busy {
+                ProgressView()
+                    .tint(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            } else {
+                CheinButton(L19Copy.retry.text(lang), kind: .secondary) { retryThemes() }
             }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3, alignment: .bottomLeading)
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 4, alignment: .center)
+    }
+
+    private func retryThemes() {
+        guard !model.busy else { return }
+        model.busy = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard model.pageID == "theme-picker", model.state == "error" else {
+                model.busy = false
+                return
+            }
+            model.busy = false
+            model.show("normal")
+            model.report(L19Copy.reloaded, haptic: .success)
+        }
+    }
+
+    private func hero(_ theme: L19Theme, index: Int) -> some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(heroNumber(index))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
+                    .tracking(1)
+                Spacer(minLength: CheinSpace.side)
+                HStack(alignment: .bottom, spacing: CheinSpace.side) {
+                    Text(theme.name.text(lang))
+                        .font(.chein(.title2, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(meta(theme))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: CheinSpace.rowHeight * 2, alignment: .trailing)
+                }
+            }
             .padding(CheinSpace.side)
-            .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.m))
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3 + CheinSpace.side, alignment: .bottom)
+            .background { cover(wash(index), bottomHeavy: true) }
+            .contentShape(Rectangle())
             .onTapGesture {
                 model.go("template-detail", outcome: CheinCopy(zh: "已打开\(theme.name.zh)", en: "Opened \(theme.name.en)"))
             }
-            L19Text(text: theme.subtitle.text(lang), style: .footnote, color: CheinColor.textSecondary)
-            HStack(alignment: .top, spacing: CheinSpace.side) {
-                L19Stat(value: "\(theme.minutes)", label: L19Copy.minutes.text(lang))
-                L19Stat(value: theme.kilometers, label: L19Copy.kilometers.text(lang))
-                L19Stat(value: "\(theme.playable.count)", label: L19Copy.chapters.text(lang))
-                Button {
-                    model.editTheme(index)
-                } label: {
-                    L19Stat(value: L19LookTable.familyName(theme.family).text(lang), label: "\(L19Copy.appearance.text(lang)) ›")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(Text(theme.name.text(lang)))
+
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L19Text(text: theme.subtitle.text(lang), style: .footnote, color: CheinColor.textSecondary)
+                HStack(alignment: .top, spacing: CheinSpace.side) {
+                    centeredStat("\(theme.minutes)", L19Copy.minutes.text(lang))
+                    centeredStat(theme.kilometers, L19Copy.kilometers.text(lang))
+                    centeredStat("\(theme.playable.count)", L19Copy.chapters.text(lang))
+                    Button {
+                        model.editTheme(index)
+                    } label: {
+                        centeredStat(
+                            L19LookTable.familyName(theme.family).text(lang),
+                            "\(L19Copy.appearance.text(lang)) ›"
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
+            .padding(CheinSpace.side)
+
+            dash
             HStack(alignment: .center, spacing: CheinSpace.side) {
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    L19Text(text: L19Format.people(theme.live, lang), style: .footnote, weight: .semibold, color: CheinColor.success)
-                    L19Text(text: "\(L19Copy.walkingRoute.text(lang)) · \(theme.city.text(lang))", style: .caption, color: CheinColor.textSecondary)
+                VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
+                    L19Text(
+                        text: "● \(L19Format.people(theme.live, lang))",
+                        style: .footnote,
+                        weight: .semibold,
+                        color: CheinColor.success
+                    )
+                    L19Text(
+                        text: "\(L19Copy.walkingRoute.text(lang)) · \(theme.city.text(lang))",
+                        style: .caption,
+                        color: CheinColor.textSecondary
+                    )
                 }
                 CheinButton(L19Copy.choose.text(lang), haptic: .success) {
                     model.pickTheme(index)
                 }
-            }
-        }
-    }
-
-    private func strip(_ theme: L19Theme, index: Int, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L19Text(text: theme.name.text(lang), style: .body, weight: .semibold)
-                L19Text(text: "\(theme.city.text(lang)) · \(L19LookTable.familyName(theme.family).text(lang))", style: .footnote, color: CheinColor.textSecondary)
+                .frame(maxWidth: CheinSpace.rowHeight * 2)
             }
             .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        }
+        .background(CheinColor.surface)
+        .clipShape(CheinRadius.continuous(CheinRadius.l))
+    }
+
+    private func centeredStat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: CheinSpace.side / 4) {
+            L19Text(text: value, style: .title3, weight: .bold, align: .center)
+            L19Text(text: label, style: .caption, color: CheinColor.textSecondary, align: .center)
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+    }
+
+    private func strip(title: String, detail: String, wash: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(alignment: .center, spacing: CheinSpace.side) {
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(detail)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: CheinSpace.rowHeight * 2, alignment: .trailing)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinSpace.side / 2)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
+            .background { cover(wash, bottomHeavy: false) }
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(.plain)
     }
 
-    private func stripTitle(_ title: String, detail: String, action: @escaping () -> Void) -> some View {
+    private func gameTile(title: String, detail: String, wash: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L19Text(text: title, style: .body, weight: .semibold)
-                L19Text(text: detail, style: .footnote, color: CheinColor.textSecondary)
-            }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func gameTile(title: String, detail: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
                 Spacer(minLength: 0)
                 L19Text(text: title, style: .body, weight: .bold)
-                L19Text(text: detail, style: .caption, color: CheinColor.textSecondary)
+                L19Text(text: detail, style: .caption, color: CheinColor.textPrimary.opacity(0.8))
             }
             .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3, alignment: .bottomLeading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .frame(
+                maxWidth: .infinity,
+                minHeight: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent,
+                alignment: .bottomLeading
+            )
+            .background { cover(wash, bottomHeavy: true) }
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(.plain)
+    }
+
+    private func cover(_ tint: Color, bottomHeavy: Bool) -> some View {
+        ZStack {
+            LinearGradient(
+                colors: [tint.opacity(0.72), CheinColor.ground.opacity(0.35), CheinColor.ground],
+                startPoint: bottomHeavy ? .top : .leading,
+                endPoint: bottomHeavy ? .bottom : .trailing
+            )
+            LinearGradient(
+                colors: bottomHeavy
+                    ? [Color.clear, CheinColor.ground.opacity(0.78)]
+                    : [CheinColor.ground.opacity(0.75), CheinColor.ground.opacity(0.25)],
+                startPoint: bottomHeavy ? .top : .leading,
+                endPoint: bottomHeavy ? .bottom : .trailing
+            )
+        }
+    }
+
+    private func wash(_ index: Int) -> Color {
+        let colors = [CheinColor.sealInk, CheinColor.accent, CheinColor.warning, CheinColor.success, CheinColor.textSecondary]
+        return colors[index % colors.count]
+    }
+
+    private func meta(_ theme: L19Theme) -> String {
+        "\(theme.city.text(lang)) · \(L19LookTable.familyName(theme.family).text(lang))"
+    }
+
+    /// Prototype writes `No.00${i + 1}`, so the fifth theme is No.005 and a tenth would be No.0010.
+    private func heroNumber(_ index: Int) -> String {
+        "No.00\(index + 1)"
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        L19Text(text: text, style: .title3, weight: .bold)
+            .padding(.top, CheinSpace.titleToContent)
+    }
+
+    private func skeleton(height: CGFloat, radius: CGFloat) -> some View {
+        CheinRadius.continuous(radius)
+            .fill(CheinColor.surface)
+            .frame(maxWidth: .infinity, minHeight: height)
+    }
+
+    private var dash: some View {
+        GeometryReader { geo in
+            Path { path in
+                path.move(to: .zero)
+                path.addLine(to: CGPoint(x: geo.size.width, y: 0))
+            }
+            .stroke(
+                CheinColor.textTertiary,
+                style: StrokeStyle(lineWidth: 1, dash: [CheinSpace.side / 4, CheinSpace.side / 4])
+            )
+        }
+        .frame(height: 1)
+    }
+
+    private func screenTitle(_ id: String) -> String {
+        switch id {
+        case "theme-picker":
+            return CheinCopy(zh: "主题", en: "Themes").text(lang)
+        case "xmas-intro":
+            return CheinCopy(zh: "圣诞寻树", en: "Christmas Tree Hunt").text(lang)
+        case "monopoly":
+            return CheinCopy(zh: "城市大富翁", en: "City Monopoly").text(lang)
+        case "city-fog":
+            return CheinCopy(zh: "城市迷雾", en: "City Mist").text(lang)
+        case "orienteering":
+            return CheinCopy(zh: "城市定向", en: "City Orienteering").text(lang)
+        default:
+            return L19Games.title(for: id)
+        }
     }
 }
