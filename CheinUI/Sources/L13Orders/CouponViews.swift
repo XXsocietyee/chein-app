@@ -7,6 +7,7 @@ struct L13CouponWalletView: View {
     @Environment(\.cheinLang) private var lang
     @State private var live: String
     @State private var tab = 0
+    @State private var covers: [L13Cover] = []
 
     init(state: String) {
         self.state = state
@@ -40,7 +41,21 @@ struct L13CouponWalletView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .modifier(L13Chrome(title: L13Copy.coupons, showsHeading: false, trailing: .couponWalletMenu))
+        .modifier(L13Chrome(title: L13Copy.coupons, showsHeading: false, trailing: nil))
+        .modifier(L13EdgeBack(blocked: !covers.isEmpty))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { covers.append(L13Cover(body: .couponMenu)) } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.chein(.body, weight: .semibold))
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                }
+                .buttonStyle(L13PressStyle())
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityLabel(Text(L13Copy.more.text(lang)))
+            }
+        }
+        .overlay { L13CoverHost(stack: $covers) }
     }
 
     private var showsTabs: Bool {
@@ -93,13 +108,13 @@ struct L13CouponWalletView: View {
                             session.couponID = coupon.id
                             session.go(CheinLink.to("coupon-detail"), state: coupon.screenState)
                         } map: {
-                            if let shop = coupon.shop { session.openMap(shop) }
+                            if let shop = coupon.shop { covers.append(L13Cover(body: .map(shop))) }
                         }
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
-                .animation(CheinMotion.pop, value: tab)
+                .animation(CheinMotion.push, value: tab)
             }
         default:
             EmptyView()
@@ -143,7 +158,7 @@ private struct L13CouponTabs: View {
                             }
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13PressStyle())
                 .accessibilityAddTraits(selected == index ? .isSelected : AccessibilityTraits())
             }
         }
@@ -198,7 +213,7 @@ struct L13CouponCard: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L13PressStyle())
                     .accessibilityLabel(Text(L13Copy.openMap(shop.text(lang)).text(lang)))
                     Button(action: map) {
                         Label(L13Copy.directions.text(lang), systemImage: "mappin")
@@ -210,7 +225,7 @@ struct L13CouponCard: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L13PressStyle())
                 }
             }
             VStack(spacing: CheinRadius.s) {
@@ -247,7 +262,7 @@ struct L13CouponCard: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L13PressStyle())
             .accessibilityLabel(Text(coupon.name.text(lang)))
         }
         .overlay {
@@ -295,6 +310,7 @@ struct L13CouponDetailView: View {
     @State private var left = 60
     @State private var retrying = false
     @State private var live: String
+    @State private var covers: [L13Cover] = []
 
     init(state: String) {
         self.state = state
@@ -362,7 +378,21 @@ struct L13CouponDetailView: View {
                 present
             }
         }
-        .modifier(L13Chrome(title: L13Copy.showCoupon, trailing: .couponInfo, info: true))
+        .modifier(L13Chrome(title: L13Copy.showCoupon, trailing: nil))
+        .modifier(L13EdgeBack(blocked: !covers.isEmpty))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { covers.append(L13Cover(body: .couponInfo)) } label: {
+                    Image(systemName: "info.circle")
+                        .font(.chein(.body, weight: .semibold))
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                }
+                .buttonStyle(L13PressStyle())
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityLabel(Text(L13Copy.instructions.text(lang)))
+            }
+        }
+        .overlay { L13CoverHost(stack: $covers) }
         .task(id: live) { await tick() }
     }
 
@@ -421,7 +451,7 @@ struct L13CouponDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13PressStyle())
             }
             .padding(CheinSpace.side)
             .padding(.bottom, CheinSpace.sectionTop)
@@ -461,7 +491,7 @@ struct L13CouponDetailView: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.primaryText, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L13PressStyle())
                 }
                 .padding(CheinSpace.side)
             } else {
@@ -470,7 +500,7 @@ struct L13CouponDetailView: View {
                         .padding(CheinRadius.s)
                         .overlay { L13ScanBand() }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(L13Copy.refreshCode.text(lang)))
             }
         }
@@ -502,7 +532,7 @@ struct L13CouponDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L13PressStyle())
         }
     }
 
@@ -534,7 +564,7 @@ struct L13CouponDetailView: View {
                 }
                 if contact {
                     CheinButton(L13Copy.contact.text(lang), kind: .secondary, haptic: .light) {
-                        session.sheet = .customerService
+                        covers.append(L13Cover(body: .service))
                     }
                 }
                 CheinButton(L13Copy.backCoupons.text(lang), kind: .secondary, haptic: .selection) {
@@ -556,7 +586,7 @@ struct L13CouponDetailView: View {
     }
 
     private func openWallet() {
-        session.sheet = .walletPass
+        covers.append(L13Cover(body: .wallet))
         session.pulse(.light)
     }
 
