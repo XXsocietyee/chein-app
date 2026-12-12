@@ -13,6 +13,12 @@ enum L01Time {
     static let statusHold: TimeInterval = 0.45
     /// Row long-press in `proto/pages/core/zz-ix.js`.
     static let pressHold: TimeInterval = 0.48
+    /// Post button fan in `proto/pages/core/zz-ix.js`.
+    static let fanHold: TimeInterval = 0.42
+    /// Passport tile zoom in `proto/pages/roam-journey/passport.js`.
+    static let passportOpen: TimeInterval = 0.56
+    /// Follow-through after a sheet has travelled off with `CheinMotion.sheet`.
+    static let sheetTravel: TimeInterval = 0.33
     /// After a location grant, the prototype moves on by itself.
     static let allowAdvance: TimeInterval = 1.3
     static let allowAdvanceReduced: TimeInterval = 0.9
@@ -104,6 +110,13 @@ final class L01Session: ObservableObject {
     @Published var plusVisible = false
     @Published var outcome: CheinCopy?
     @Published var sheet: L01Sheet?
+    /// Sheets sitting under the top one. The top one scales these to 0.92.
+    @Published var coveredSheets: [L01Sheet] = []
+    @Published var sheetDismissing = false
+    /// The page on screen was opened from a card, so it zooms and the page behind scales.
+    @Published var cardOrigin = false
+    /// Set when a hold wins, so the button's tap does not also run.
+    var suppressTap = false
     @Published var menu: L01Menu?
     @Published var ask: L01Ask?
     @Published var undo: L01Undo?
@@ -272,11 +285,12 @@ final class L01Session: ObservableObject {
         }
     }
 
-    func open(_ id: String) {
+    func open(_ id: String, fromCard: Bool = false) {
         let linked = CheinLink.to(id)
         let dest = Self.tabPage[linked] ?? linked
         statusOpen = false
         if dest == "notifications" || dest == "im-list" {
+            cardOrigin = false
             channelFromClub = false
             channelServer = "dm"
             rootID = "channel"
@@ -287,6 +301,7 @@ final class L01Session: ObservableObject {
             return
         }
         if L01Frame.rootIDs.contains(dest) {
+            cardOrigin = false
             channelFromClub = dest == "channel" && rootID == "clubs"
             if ["home", "roam", "clubs", "post-feed"].contains(dest) { menuExpanded = false }
             rootID = dest
@@ -295,6 +310,7 @@ final class L01Session: ObservableObject {
             dockCollapsed = false
             return
         }
+        cardOrigin = fromCard
         stack.append(dest)
         if states[dest] == nil { states[dest] = "normal" }
         applyPageState(dest, state(for: dest))
@@ -303,6 +319,46 @@ final class L01Session: ObservableObject {
     func back() {
         guard !stack.isEmpty else { return }
         stack.removeLast()
+        cardOrigin = false
+    }
+
+    func consumeTap(_ action: () -> Void) {
+        if suppressTap {
+            suppressTap = false
+            return
+        }
+        action()
+    }
+
+    func presentSheet(_ next: L01Sheet) {
+        sheetDismissing = false
+        if sheet == next { return }
+        if let current = sheet {
+            coveredSheets.removeAll { $0 == next }
+            coveredSheets.append(current)
+        }
+        sheet = next
+    }
+
+    /// Starts the sheet-dismiss motion. The shell finishes the pop when the sheet is off screen.
+    func dismissSheet() {
+        guard sheet != nil, !sheetDismissing else { return }
+        sheetDismissing = true
+    }
+
+    func finishSheetDismiss() {
+        sheetDismissing = false
+        if let previous = coveredSheets.popLast() {
+            sheet = previous
+        } else {
+            sheet = nil
+        }
+    }
+
+    func closeSheets() {
+        sheetDismissing = false
+        coveredSheets.removeAll()
+        sheet = nil
     }
 
     func select(tab next: CheinTab) {
@@ -365,7 +421,7 @@ final class L01Session: ObservableObject {
 
     func toast(_ copy: CheinCopy) { outcome = copy }
 
-    func presentShare() { sheet = .share }
+    func presentShare() { presentSheet(.share) }
 
     func askConfirm(_ ask: L01Ask) { self.ask = ask }
 
@@ -574,6 +630,14 @@ final class L01Session: ObservableObject {
         ])
     }
 
+    func fabMenu() -> L01Menu {
+        L01Menu(items: [
+            L01MenuItem(title: CheinCopy(zh: "写帖文", en: "Write a post")) { [weak self] in self?.open("post-compose") },
+            L01MenuItem(title: CheinCopy(zh: "发照片", en: "Post photos")) { [weak self] in self?.open("post-compose") },
+            L01MenuItem(title: CheinCopy(zh: "发起投票", en: "Start a poll")) { [weak self] in self?.open("post-compose") }
+        ])
+    }
+
     func postHoldMenu() -> L01Menu {
         L01Menu(items: [
             L01MenuItem(title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
@@ -673,6 +737,16 @@ struct L01Button: View {
     }
 }
 
+struct L01PressStyle: ButtonStyle {
+    var scale: CGFloat = 0.96
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
 struct L01IconButton: View {
     let system: String
     var label: CheinCopy
@@ -691,7 +765,7 @@ struct L01IconButton: View {
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle(scale: 0.9))
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(haptic, trigger: taps)
@@ -739,7 +813,7 @@ struct L01WideTabs: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -774,7 +848,7 @@ struct L01FolderTabs: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     .background(index == i ? CheinColor.ground.opacity(0.55) : Color.clear, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
             }
         }
         .padding(CheinRadius.xs / 2)
@@ -786,53 +860,116 @@ struct L01FolderTabs: View {
 }
 
 struct L01Hold<Content: View>: View {
-    let make: () -> L01Menu
+    var hold: TimeInterval
+    private var make: (() -> L01Menu)?
+    private var action: (() -> Void)?
     @ViewBuilder var content: () -> Content
     @EnvironmentObject private var session: L01Session
-    @State private var taps = 0
+    @State private var down = false
+    @State private var cancelled = false
+    @State private var token = 0
+    @State private var lifts = 0
+
+    init(hold: TimeInterval = L01Time.pressHold, make: @escaping () -> L01Menu, @ViewBuilder content: @escaping () -> Content) {
+        self.hold = hold
+        self.make = make
+        self.action = nil
+        self.content = content
+    }
+
+    init(hold: TimeInterval = L01Time.pressHold, action: @escaping () -> Void, @ViewBuilder content: @escaping () -> Content) {
+        self.hold = hold
+        self.make = nil
+        self.action = action
+        self.content = content
+    }
 
     var body: some View {
         content()
-            .onLongPressGesture(minimumDuration: L01Time.pressHold) {
-                taps += 1
-                session.menu = make()
-            }
-            .cheinHaptic(.medium, trigger: taps)
+            .scaleEffect(down ? 0.98 : 1)
+            .animation(CheinMotion.press, value: down)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let moved = abs(value.translation.width) > 8 || abs(value.translation.height) > 8
+                        if moved {
+                            if !cancelled {
+                                cancelled = true
+                                down = false
+                                token += 1
+                            }
+                            return
+                        }
+                        if cancelled || down { return }
+                        down = true
+                        token += 1
+                        let mine = token
+                        let delay = hold
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                            guard mine == token, down else { return }
+                            down = false
+                            token += 1
+                            lifts += 1
+                            session.suppressTap = true
+                            if let make {
+                                session.menu = make()
+                            } else {
+                                action?()
+                            }
+                        }
+                    }
+                    .onEnded { _ in
+                        down = false
+                        cancelled = false
+                        token += 1
+                    }
+            )
+            .cheinHaptic(.medium, trigger: lifts)
     }
 }
 
 struct L01RowSwipe<Content: View>: View {
-    let onRead: () -> Void
-    let onPin: () -> Void
-    let onMute: () -> Void
+    let actions: [CheinCopy]
+    let onAction: (CheinCopy) -> Void
     let onDelete: () -> Void
     @ViewBuilder var content: () -> Content
     @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L01Session
     @State private var offset: CGFloat = 0
 
     var body: some View {
-        ZStack {
+        let width = CGFloat(max(actions.count, 1)) * CheinSpace.rowHeight
+        ZStack(alignment: .trailing) {
             HStack(spacing: 0) {
-                swipeButton(CheinCopy(zh: "已读", en: "Read"), fill: CheinColor.accent, action: onRead)
-                Spacer(minLength: 0)
-                swipeButton(CheinCopy(zh: "置顶", en: "Pin"), fill: CheinColor.secondaryFill, action: onPin)
-                swipeButton(CheinCopy(zh: "静音", en: "Mute"), fill: CheinColor.warning, action: onMute)
-                swipeButton(CheinCopy(zh: "删除", en: "Delete"), fill: CheinColor.destructive, action: onDelete)
+                ForEach(actions.indices, id: \.self) { index in
+                    let title = actions[index]
+                    let destructive = title.zh == "删除" || title.zh == "拒绝" || title.zh == "撤回"
+                    swipeButton(title, fill: destructive ? CheinColor.destructive : CheinColor.accent) {
+                        if title.zh == "删除" {
+                            onDelete()
+                        } else {
+                            onAction(title)
+                        }
+                    }
+                }
             }
             content()
                 .offset(x: offset)
                 .gesture(
                     DragGesture(minimumDistance: CheinSpace.side)
-                        .onChanged { value in offset = value.translation.width }
+                        .onChanged { value in
+                            let raw = value.translation.width
+                            offset = raw > 0 ? raw / 3 : raw
+                            if abs(raw) > 8 { session.suppressTap = true }
+                        }
                         .onEnded { value in
                             let travel = value.translation.width
-                            if travel < -CheinSpace.rowHeight * 3 {
+                            if travel < -width, actions.contains(where: { $0.zh == "删除" }) {
                                 onDelete()
                                 offset = 0
-                            } else if travel < -CheinSpace.rowHeight {
-                                withAnimation(CheinMotion.swipeBackFinish) { offset = -CheinSpace.rowHeight * 3 }
-                            } else if travel > CheinSpace.rowHeight {
-                                withAnimation(CheinMotion.swipeBackFinish) { offset = CheinSpace.rowHeight }
+                            } else if travel < -width * 0.4 {
+                                withAnimation(CheinMotion.swipeBackFinish) { offset = -width }
                             } else {
                                 withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
                             }
@@ -853,7 +990,7 @@ struct L01RowSwipe<Content: View>: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
         .background(fill)
     }
 }
@@ -926,7 +1063,7 @@ struct L01Banner: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
                 .cheinHaptic(.light, trigger: taps)
             }
         }
@@ -973,7 +1110,7 @@ struct L01SectionHead: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
                 .cheinHaptic(.selection, trigger: taps)
             }
         }
