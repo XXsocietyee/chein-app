@@ -235,7 +235,7 @@ struct CustomersScreen: View {
                             Divider()
                                 .padding(.leading, CheinSpace.rowHeight)
                         }
-                        customerRow(customer)
+                        OfficeSettle { customerRow(customer) }
                     }
                 }
                 .padding(.top, CheinSpace.side)
@@ -285,7 +285,7 @@ struct CustomersScreen: View {
             .frame(minHeight: CheinSpace.rowHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(OfficePressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(customer.openLabel.text(lang)))
         .accessibilityAddTraits(.isButton)

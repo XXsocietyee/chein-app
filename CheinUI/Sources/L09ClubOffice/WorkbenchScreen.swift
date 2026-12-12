@@ -46,7 +46,7 @@ struct WorkbenchScreen: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(OfficePressStyle())
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, CheinSpace.side)

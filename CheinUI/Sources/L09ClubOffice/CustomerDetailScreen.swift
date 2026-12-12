@@ -108,12 +108,10 @@ struct CustomerDetailScreen: View {
                     title: CheinCopy(zh: "联系 \(person.name.zh)", en: "Contact \(person.name.en)"),
                     actions: [
                         (CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)"), {
-                            showPhone = false
                             office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
                         }),
                         (CheinCopy(zh: "复制号码", en: "Copy number"), {
                             OfficePasteboard.copy(person.phone.zh)
-                            showPhone = false
                             office.report(CheinCopy(zh: "号码已复制", en: "Number copied"), .success)
                         })
                     ],
@@ -121,7 +119,6 @@ struct CustomerDetailScreen: View {
                 )
             }
         }
-        .animation(CheinMotion.sheet, value: showPhone)
         .onAppear(perform: seedDraft)
         .onChange(of: lang) { previous, _ in
             if draftRemark == remark.text(previous) {
@@ -260,7 +257,7 @@ struct CustomerDetailScreen: View {
                             .padding(CheinSpace.side)
                             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(OfficePressStyle())
                         .accessibilityLabel(Text(record.openLabel.text(lang)))
                     }
                 }
@@ -275,14 +272,14 @@ struct CustomerDetailScreen: View {
                         OfficeText(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, weight: .medium)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(OfficePressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "取消编辑标签与备注", en: "Cancel editing tags and notes").text(lang)))
                     .cheinHaptic(.light, trigger: cancelTaps)
                 }
             }
 
             if editing {
-                editor
+                OfficeSettle { editor }
             } else {
                 OfficeCard {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -417,7 +414,7 @@ struct CustomerDetailScreen: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(OfficePressStyle())
                     .accessibilityLabel(Text(removeLabel(tag).text(lang)))
                 } else {
                     Text(tag.text(lang))

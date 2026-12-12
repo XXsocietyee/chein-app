@@ -23,7 +23,6 @@ struct CheckinScreen: View {
     @State private var reloading = false
     @State private var reloaded = 0
     @State private var queried = 0
-    @State private var cancelTaps = 0
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -111,7 +110,6 @@ struct CheckinScreen: View {
                 refundCard
             }
         }
-        .animation(CheinMotion.sheet, value: sheet)
         .task(id: state) {
             guard state == "refunding" else { return }
             try? await Task.sleep(nanoseconds: OfficeWait.refund)
@@ -206,7 +204,7 @@ struct CheckinScreen: View {
                     }
                     .padding(CheinSpace.side)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(OfficePressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "查看活动", en: "View event").text(lang)))
 
                 Divider().padding(.horizontal, CheinSpace.side)
@@ -326,12 +324,10 @@ struct CheckinScreen: View {
                 title: CheinCopy(zh: "联系 林夏", en: "Contact Lin Xia"),
                 actions: [
                     (CheinCopy(zh: "呼叫 138****5621", en: "Call 138****5621"), {
-                        sheet = nil
                         office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
                     }),
                     (CheinCopy(zh: "复制号码", en: "Copy number"), {
                         OfficePasteboard.copy("138****5621")
-                        sheet = nil
                         office.report(CheinCopy(zh: "号码已复制", en: "Number copied"), .success)
                     })
                 ],
@@ -341,12 +337,10 @@ struct CheckinScreen: View {
             OfficeActionCard(
                 actions: [
                     (CheinCopy(zh: "查看客户", en: "View customer"), {
-                        sheet = nil
                         office.open(CheinLink.to("club-customer-detail") + "?memberId=41")
                     }),
                     (CheinCopy(zh: "复制单号", en: "Copy order number"), {
                         OfficePasteboard.copy("CY083101")
-                        sheet = nil
                         office.report(CheinCopy(zh: "单号已复制", en: "Order number copied"), .success)
                     })
                 ],
@@ -356,10 +350,7 @@ struct CheckinScreen: View {
     }
 
     private var refundCard: some View {
-        ZStack(alignment: .bottom) {
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture { sheet = nil }
+        OfficePresenter(onDismiss: { sheet = nil }) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 Capsule()
                     .fill(CheinColor.textTertiary)
@@ -378,29 +369,15 @@ struct CheckinScreen: View {
                         color: CheinColor.textSecondary
                     )
                 }
-                OfficeDangerButton(title: CheinCopy(zh: "退款并清退", en: "Refund and remove").text(lang)) {
-                    sheet = nil
+                OfficeDangerButton(
+                    title: CheinCopy(zh: "退款并清退", en: "Refund and remove").text(lang),
+                    closesSheet: true
+                ) {
                     state = "refunding"
                 }
-                Button(action: {
-                    cancelTaps += 1
-                    sheet = nil
-                }) {
-                    Text(CheinCopy(zh: "取消", en: "Cancel").text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(.plain)
-                .cheinHaptic(.light, trigger: cancelTaps)
+                OfficeSheetCancel()
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CheinColor.ground.opacity(0.72).ignoresSafeArea())
     }
 }
 
