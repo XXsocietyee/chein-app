@@ -120,7 +120,7 @@ struct RoamNearbyPage: View {
             HStack {
                 Spacer()
                 VStack(spacing: CheinSpace.cardGap) {
-                    L03GlassButton(symbol: "location", label: L03Text.radius.text(lang)) { sheet = .range }
+                    L03GlassButton(symbol: "location.north.line", label: L03Text.radius.text(lang)) { sheet = .range }
                     L03GlassButton(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
                     L03GlassButton(symbol: "person.2", label: L03Text.myTeams.text(lang), badge: "2") {
                         chrome.go(CheinLink.to("my-teams"))
@@ -128,10 +128,9 @@ struct RoamNearbyPage: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, L03Measure.railDrop)
             Spacer()
         }
-        .padding(.top, CheinSpace.side)
+        .padding(.top, CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + L03Measure.tight)
     }
 
     private var panel: some View {
@@ -186,13 +185,10 @@ struct RoamNearbyPage: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            if filter != 2 {
-                ForEach(L03Data.teams) { team in
-                    Button { sheet = .team(team.id) } label: { teamRow(team) }
-                        .buttonStyle(.plain)
-                }
+            ForEach(L03Data.teams) { team in
+                Button { sheet = .team(team.id) } label: { teamRow(team) }
+                    .buttonStyle(.plain)
             }
-            if filter != 1 {
                 Button { chrome.go(CheinLink.to("poi-detail")) } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                         L03HexBadge(symbol: "mappin")
@@ -213,9 +209,7 @@ struct RoamNearbyPage: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
                 .buttonStyle(.plain)
-            }
-            if filter == 0 {
-                Button { chrome.go(CheinLink.to("activity-detail")) } label: {
+            Button { chrome.go(CheinLink.to("activity-detail")) } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                         L03HexBadge(symbol: "ticket", gold: true)
                         VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
@@ -235,7 +229,6 @@ struct RoamNearbyPage: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
                 .buttonStyle(.plain)
-            }
         }
     }
 
@@ -244,11 +237,6 @@ struct RoamNearbyPage: View {
             CheinRadius.continuous(CheinRadius.s)
                 .fill(team.id == "tm1" ? CheinColor.accent.opacity(0.45) : CheinColor.warning.opacity(0.45))
                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                .overlay {
-                    Text("\(team.faces)")
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                }
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(team.name.text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -330,10 +318,10 @@ struct RoamNearbyPage: View {
                             }
                         ]))
                     }
-                    CheinButton(joining ? L03Text.processing.text(lang) : L03Text.join.text(lang), enabled: !joining) {
+                    CheinButton(L03Text.join.text(lang), enabled: !joining) {
                         joining = true
                         Task {
-                            try? await Task.sleep(for: .milliseconds(600))
+                            try? await Task.sleep(for: .milliseconds(900))
                             joining = false
                             chrome.say(L03Text.joined, lang)
                         }

@@ -36,23 +36,22 @@ struct OfficialRoutesPage: View {
             VStack(spacing: CheinSpace.cardGap) {
                 Button { chrome.go(CheinLink.to("journey-xmas")) } label: {
                     VStack(alignment: .leading, spacing: L03Measure.tight) {
-                        ZStack(alignment: .bottomLeading) {
-                            CheinColor.accent.opacity(0.55)
-                            Circle()
-                                .fill(CheinColor.textPrimary.opacity(0.8))
-                                .frame(width: L03Measure.tight / 2, height: L03Measure.tight / 2)
-                                .offset(x: CheinSpace.side, y: CheinSpace.side)
-                            Circle()
-                                .fill(CheinColor.textPrimary.opacity(0.7))
-                                .frame(width: L03Measure.tight / 2, height: L03Measure.tight / 2)
-                                .offset(x: CheinSpace.rowHeight, y: CheinSpace.sectionTop)
-                            Image(systemName: "snowflake")
-                                .font(.chein(.title2))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .padding(CheinSpace.side)
-                        }
-                        .frame(height: L03Measure.mapBand)
-                        .clipShape(CheinRadius.continuous(CheinRadius.m))
+                        LinearGradient(colors: [CheinColor.accent.opacity(0.85), CheinColor.ground], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .aspectRatio(686.0 / 320.0, contentMode: .fit)
+                            .overlay {
+                                GeometryReader { geo in
+                                    ForEach(0..<14, id: \.self) { index in
+                                        Circle()
+                                            .fill(CheinColor.textPrimary.opacity(0.8))
+                                            .frame(width: L03Measure.tight / 2, height: L03Measure.tight / 2)
+                                            .position(
+                                                x: geo.size.width * CGFloat((index * 37) % 100) / 100,
+                                                y: geo.size.height * CGFloat((index * 17) % 80 + 10) / 100
+                                            )
+                                    }
+                                }
+                            }
+                            .clipShape(CheinRadius.continuous(CheinRadius.m))
                         Text(L03Text.xmas.text(lang))
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -77,7 +76,7 @@ struct OfficialRoutesPage: View {
                             if index > 0 {
                                 (index == 1 ? CheinColor.warning : CheinColor.accent)
                                     .opacity(0.4)
-                                    .frame(height: L03Measure.mapBand)
+                                    .aspectRatio(686.0 / 320.0, contentMode: .fit)
                                     .clipShape(CheinRadius.continuous(CheinRadius.m))
                             }
                             Text(route.name.text(lang))
@@ -206,7 +205,7 @@ struct OfficialRoutePage: View {
                     ),
                     onPin: { sheet = .pin($0.id) }
                 )
-                .frame(height: L03Measure.mapBand)
+                .frame(height: CheinSpace.rowHeight * 3)
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                 .padding(.horizontal, CheinSpace.side)
                 Text(stopsTitle)
@@ -267,8 +266,10 @@ struct OfficialRoutePage: View {
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+        .padding(.horizontal, CheinSpace.side)
         .contentShape(Rectangle())
 
         return Group {
@@ -335,7 +336,7 @@ struct OfficialRoutePage: View {
                     sheet = .pin(picked.id)
                 }
             )
-            .frame(height: L03Measure.mapBand)
+            .frame(height: CheinSpace.rowHeight * 3)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             Text(stop.address.text(lang) + " · " + L03Text.suggested.text(lang) + " " + L03Data.stay(stop.stay, lang))
                 .font(.chein(.footnote))

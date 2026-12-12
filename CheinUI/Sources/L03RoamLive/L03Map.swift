@@ -95,11 +95,11 @@ struct L03Map: View {
                     Button { onCluster(cluster) } label: {
                         Text("\(cluster.count)")
                             .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
+                            .foregroundStyle(CheinColor.textPrimary)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .padding(.horizontal, L03Measure.tight)
                             .background(CheinColor.accent, in: Capsule())
-                            .overlay(Capsule().stroke(CheinColor.primaryFill, lineWidth: L03Measure.tight / 4))
+                            .overlay(Capsule().stroke(CheinColor.textPrimary, lineWidth: L03Measure.tight / 2))
                     }
                     .buttonStyle(.plain)
                     .position(point(cluster.x, cluster.y, size))
@@ -181,9 +181,8 @@ struct L03Map: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
                     .l03Fit()
-                    .padding(.horizontal, L03Measure.tight)
-                    .padding(.vertical, L03Measure.tight / 2)
-                    .background(CheinColor.ground.opacity(0.72), in: Capsule())
+                    .shadow(color: CheinColor.ground, radius: 0, x: 0, y: 1)
+                    .shadow(color: CheinColor.ground, radius: 1)
                     .frame(maxWidth: CheinSpace.rowHeight * 2)
             }
             ZStack {
@@ -304,6 +303,7 @@ struct L03RoamPinSheet: View {
     var onClose: () -> Void
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
+    @State private var castTaps = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -331,10 +331,23 @@ struct L03RoamPinSheet: View {
                     chrome.maps(for: poi.name.text(lang), lang: lang)
                 }
             }
-            CheinButton(L03Text.cast.text(lang), kind: .secondary) {
+            Button {
+                castTaps += 1
                 onClose()
                 chrome.go(CheinLink.to("city-stamp"))
+            } label: {
+                HStack(spacing: L03Measure.tight) {
+                    Image(systemName: "camera")
+                    Text(L03Text.cast.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .l03Fit()
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.secondaryFill, in: Capsule())
             }
+            .buttonStyle(.plain)
+            .cheinHaptic(.medium, trigger: castTaps)
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -477,7 +490,8 @@ struct L03MapList: View {
 
     private func runnerLine(_ runner: L03Runner) -> String {
         let meters = L03Data.approxMeters(runnerXPercent: runner.x * 100)
-        return "\(L03Text.about.text(lang))\(meters)\(L03Text.metersUnit.text(lang)) · \(runner.note.text(lang))"
+        let about = CheinCopy(zh: "约 ", en: "About ").text(lang)
+        return "\(about)\(meters)\(L03Text.metersUnit.text(lang)) · \(runner.note.text(lang))"
     }
 
     private var litText: String {

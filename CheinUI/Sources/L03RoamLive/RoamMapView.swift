@@ -27,6 +27,7 @@ struct RoamMapPage: View {
     @State private var routeOn = true
     @State private var dimDot = false
     @State private var segmentTaps = 0
+    @State private var startTaps = 0
 
     private var shown: String { mode ?? state }
     private var lit: Set<String> { shown == "empty" ? [] : L03Data.litCity }
@@ -42,10 +43,18 @@ struct RoamMapPage: View {
                 CheinColor.surface.ignoresSafeArea()
                 VStack {
                     Spacer()
-                    L03Skeleton(rows: 3)
-                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
-                        .padding(.horizontal, CheinRadius.s)
-                        .padding(.bottom, CheinSpace.side)
+                    VStack(spacing: CheinSpace.cardGap) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            Capsule()
+                                .fill(CheinColor.surface)
+                                .frame(height: CheinSpace.titleToContent)
+                        }
+                    }
+                    .padding(CheinSpace.side)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+                    .padding(.horizontal, CheinRadius.s)
+                    .padding(.bottom, CheinSpace.titleToContent)
                 }
                 zoomList
             } else {
@@ -92,6 +101,7 @@ struct RoamMapPage: View {
             sheetBody(item).l03DetentLarge(item == .list)
         }
         .cheinHaptic(.selection, trigger: segmentTaps)
+        .cheinHaptic(.medium, trigger: startTaps)
     }
 
     private var navBar: some View {
@@ -128,7 +138,7 @@ struct RoamMapPage: View {
             pill(shown == "zoomed-out" ? "＋ " + L03Text.zoomIn.text(lang) : "－ " + L03Text.zoomOut.text(lang))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(shown == "zoomed-out" ? L03Text.zoomIn.text(lang) : L03Text.zoomOut.text(lang))
+        .accessibilityLabel(shown == "zoomed-out" ? CheinCopy(zh: "放大地图", en: "Zoom in on the map").text(lang) : CheinCopy(zh: "缩小地图", en: "Zoom out on the map").text(lang))
     }
 
     private var listButton: some View {
@@ -136,7 +146,7 @@ struct RoamMapPage: View {
             pill(L03Text.list.text(lang), symbol: "line.3.horizontal.decrease")
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(L03Text.list.text(lang))
+        .accessibilityLabel(CheinCopy(zh: "用列表查看地图内容", en: "View the map as a list").text(lang))
     }
 
     private var topPills: some View {
@@ -180,15 +190,14 @@ struct RoamMapPage: View {
             HStack {
                 Spacer()
                 VStack(spacing: CheinSpace.cardGap) {
-                    L03GlassButton(symbol: "map", label: L03Text.layers.text(lang)) { sheet = .layers }
-                    L03GlassButton(symbol: "location", label: L03Text.locate.text(lang)) { locate() }
+                    L03GlassButton(symbol: "map", label: CheinCopy(zh: "图层", en: "Layers").text(lang)) { sheet = .layers }
+                    L03GlassButton(symbol: "location.north.line", label: L03Text.locate.text(lang)) { locate() }
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, L03Measure.railDrop)
             Spacer()
         }
-        .padding(.top, L03Measure.hudDrop)
+        .padding(.top, CheinSpace.rowHeight * 4 + CheinSpace.side)
     }
 
     private var offlineBanner: some View {
@@ -234,12 +243,26 @@ struct RoamMapPage: View {
                     }
                 }
             }
-            CheinButton(L03Text.start.text(lang)) { chrome.go(CheinLink.to("roam-start")) }
+            Button {
+                startTaps += 1
+                chrome.go(CheinLink.to("roam-start"))
+            } label: {
+                HStack(spacing: L03Measure.tight) {
+                    Image(systemName: "play.fill")
+                    Text(L03Text.start.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .l03Fit()
+                }
+                .foregroundStyle(CheinColor.primaryText)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
+            }
+            .buttonStyle(.plain)
         }
         .padding(CheinSpace.side)
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
         .padding(.horizontal, CheinRadius.s)
-        .padding(.bottom, CheinSpace.side)
+        .padding(.bottom, CheinSpace.titleToContent)
     }
 
     private var segmentControl: some View {
@@ -270,7 +293,7 @@ struct RoamMapPage: View {
 
     private func routeRow(_ route: L03Official) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            CheinRadius.continuous(CheinRadius.s)
+            CheinRadius.continuous(CheinRadius.xs)
                 .fill(route.id == "r1" ? CheinColor.warning.opacity(0.45) : CheinColor.accent.opacity(0.45))
                 .frame(width: CheinSpace.fieldHeight, height: CheinSpace.side + CheinSpace.titleToContent)
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
@@ -327,7 +350,7 @@ struct RoamMapPage: View {
                         status: { _ in L03Text.notArrived.text(lang) },
                         done: [],
                         runners: L03Data.runners,
-                        lit: lit
+                        lit: []
                     ) { poi in
                         sheet = .place(poi.id)
                     }
@@ -352,7 +375,7 @@ struct RoamMapPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
                     .background(L03Paint.color(poi.tone).opacity(0.2), in: Capsule())
-                Text(L03Text.about.text(lang) + "\(meters)" + L03Text.metersUnit.text(lang))
+                Text(L03Text.about.text(lang) + (lang == .en ? "" : " ") + "\(meters)" + L03Text.metersUnit.text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
