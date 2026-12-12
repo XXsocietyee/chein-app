@@ -5,6 +5,7 @@ struct SettingsScreen: View {
     @EnvironmentObject private var hub: AccountHub
     let state: String
     @State private var phase: String
+    @State private var refreshingPermission = false
 
     init(state: String) {
         self.state = state
@@ -95,16 +96,32 @@ struct SettingsScreen: View {
                 }
             }
         }
+        .task(id: refreshingPermission) {
+            guard refreshingPermission else { return }
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            guard refreshingPermission else { return }
+            phase = "normal"
+            refreshingPermission = false
+            hub.say(C("已刷新", "Refreshed"))
+        }
     }
 
     @ViewBuilder private var firstRow: some View {
         if phase == "signed-out" {
             AccountRow(title: C("登录后查看账号信息", "Sign in to see your account"), systemImage: "person", action: { hub.go("login") })
         } else if phase == "no-permission" {
-            AccountRow(title: C("当前身份不能查看账号信息", "This role cannot view account info"), subtitle: C("点击刷新并确认当前账号权限", "Tap to refresh permissions"), systemImage: "person", action: {
-                phase = "normal"
-                hub.say(C("已刷新", "Refreshed"))
-            })
+            ZStack(alignment: .trailing) {
+                AccountRow(title: C("当前身份不能查看账号信息", "This role cannot view account info"), subtitle: C("点击刷新并确认当前账号权限", "Tap to refresh permissions"), systemImage: "person", action: {
+                    guard !refreshingPermission else { return }
+                    refreshingPermission = true
+                })
+                if refreshingPermission {
+                    ProgressView()
+                        .tint(CheinColor.textSecondary)
+                        .padding(.trailing, CheinSpace.side + CheinHit.minimum)
+                        .allowsHitTesting(false)
+                }
+            }
         } else {
             AccountRow(title: C("个人资料", "Profile"), systemImage: "person", action: { hub.go("profile-edit") })
         }
@@ -208,9 +225,9 @@ private struct AIHistorySheet: View {
 
     private var rows: [(CheinCopy, CheinCopy)] {
         [
-            (C("外滩夜行 · 线索助手", "Bund Night Walk · Clue helper"), C("12月10日 21:40 · 6 条对话", "Dec 10, 21:40 · 6 messages")),
-            (C("寻味城市 · 店铺推荐", "Taste the City · Shop picks"), C("12月6日 13:12 · 3 条对话", "Dec 6, 13:12 · 3 messages")),
-            (C("发布主题 · 文案润色", "Publish theme · Copy polish"), C("11月29日 18:03 · 9 条对话", "Nov 29, 18:03 · 9 messages"))
+            (C("外滩夜行 · 线索助手", "Bund Night Walk · Clue helper"), C("12月10日 21:40 · 6 条对话", "Dec 10 21:40 · 6 messages")),
+            (C("寻味城市 · 店铺推荐", "Taste the City · Shop picks"), C("12月6日 13:12 · 3 条对话", "Dec 6 13:12 · 3 messages")),
+            (C("发布主题 · 文案润色", "Publish theme · Copy polish"), C("11月29日 18:03 · 9 条对话", "Nov 29 18:03 · 9 messages"))
         ]
     }
 
@@ -241,11 +258,11 @@ private struct AIHistorySheet: View {
                             hub.present(AIHistorySheet())
                         }
                     } label: {
-                        Text(hub.text(C("清空全部记录", "Clear all records")))
+                            Text(hub.text(C("清空全部记录", "Clear all records")))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.destructive)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                            .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, CheinSpace.side)
@@ -266,12 +283,12 @@ private struct GovernanceSheet: View {
                 AccountGroup {
                     AccountRow(
                         title: C("「昨晚的外滩夜行…」", "\"Last night's Bund Night Walk…\""),
-                        subtitle: C("12月3日 · 限制展示 · 可申诉至 12月10日", "Dec 3 · Visibility limited · Appeal by Dec 10"),
+                        subtitle: C("12月3日 · 限制展示 · 可申诉至 12月10日", "Dec 3 · limited visibility · appeal by Dec 10"),
                         action: { hub.go("appeal") }
                     )
                     AccountRow(
                         title: C("「胶片第二站…」", "\"Film, stop two…\""),
-                        subtitle: C("11月20日 · 申诉已通过，已恢复展示", "Nov 20 · Appeal accepted, visible again"),
+                        subtitle: C("11月20日 · 申诉已通过，已恢复展示", "Nov 20 · appeal approved, listing restored"),
                         action: { hub.go("post-detail", params: ["id": "p2"]) }
                     )
                 }

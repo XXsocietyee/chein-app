@@ -5,6 +5,7 @@ struct MarketingScreen: View {
     @EnvironmentObject private var hub: AccountHub
     let state: String
     @State private var phase: String
+    @State private var retrying = false
 
     init(state: String) {
         self.state = state
@@ -30,14 +31,21 @@ struct MarketingScreen: View {
                 content
             }
         }
+        .task(id: retrying) {
+            guard retrying else { return }
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            guard retrying else { return }
+            retrying = false
+            phase = "normal"
+        }
     }
 
     @ViewBuilder private var content: some View {
         if phase == "signed-out" {
             AccountStatus(
                 systemImage: "person",
-                title: C("登录后查看", "Log in to view"),
-                detail: C("登录城瘾，同步你的票夹、俱乐部和城市印记", "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
+                title: C("登录后查看", "Sign in to view"),
+                detail: C("登录城瘾，同步你的票夹、俱乐部和城市印记", "Sign in to Chein to sync your Tickets, clubs, and city stamps"),
                 actionTitle: C("登录", "Sign in")
             ) { hub.go("login") }
         } else if phase == "loading" {
@@ -51,8 +59,15 @@ struct MarketingScreen: View {
                 systemImage: "exclamationmark.triangle",
                 title: C("营销同意状态加载失败", "Couldn’t load marketing consent status"),
                 detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
-                actionTitle: C("重试", "Retry")
-            ) { phase = "normal" }
+                actionTitle: retrying ? nil : C("重试", "Retry")
+            ) {
+                if !retrying { retrying = true }
+            }
+            if retrying {
+                ProgressView()
+                    .tint(CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity)
+            }
         } else if phase == "empty" {
             AccountStatus(
                 systemImage: "storefront",
@@ -104,11 +119,11 @@ struct MarketingScreen: View {
             set: { hub.marketing[key] = $0 }
         )
         let onText = coupon
-            ? C("已接收 \(name.zh) 的优惠券", "Receiving coupons from \(name.en)")
-            : C("已接收 \(name.zh) 的活动消息", "Receiving event messages from \(name.en)")
+            ? C("已接收 \(name.zh) 的优惠券", "Received \(name.en) ’s coupons")
+            : C("已接收 \(name.zh) 的活动消息", "Received \(name.en) ’s event messages")
         let offText = coupon
-            ? C("不再接收 \(name.zh) 的优惠券", "No longer receiving coupons from \(name.en)")
-            : C("不再接收 \(name.zh) 的活动消息", "No longer receiving event messages from \(name.en)")
+            ? C("不再接收 \(name.zh) 的优惠券", "Stop receiving \(name.en) ’s coupons")
+            : C("不再接收 \(name.zh) 的活动消息", "Stop receiving \(name.en) ’s event messages")
         return AccountToggleRow(title: title, isOn: binding, onText: onText, offText: offText)
     }
 }

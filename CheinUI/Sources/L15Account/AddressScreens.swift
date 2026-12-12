@@ -27,16 +27,16 @@ struct AddressListScreen: View {
                 }
                 bodyContent
             }
-            if !["signed-out", "loading", "error"].contains(phase) {
+            if !["signed-out", "loading", "error", "retrying"].contains(phase) {
                 AccountPrimaryBar(title: C("新增参与人信息", "Add participant info"), enabled: true) {
                     hub.go("address-edit")
                 }
             }
         }
         .task(id: phase) {
-            guard phase == "refreshing" else { return }
-            try? await Task.sleep(for: .seconds(CheinUndo.window))
-            if phase == "refreshing" { phase = "normal" }
+            guard phase == "refreshing" || phase == "retrying" else { return }
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            if phase == "refreshing" || phase == "retrying" { phase = "normal" }
         }
     }
 
@@ -44,19 +44,28 @@ struct AddressListScreen: View {
         if phase == "signed-out" {
             AccountStatus(
                 systemImage: "person",
-                title: C("登录后查看", "Log in to view"),
-                detail: C("登录后管理常用参与人信息", "Log in to manage frequent participant info"),
+                title: C("登录后查看", "Sign in to view"),
+                detail: C("登录后管理常用参与人信息", "Sign in to manage frequent participant info"),
                 actionTitle: C("登录", "Sign in")
             ) { hub.go("login") }
         } else if phase == "loading" {
             AccountSkeleton()
+        } else if phase == "retrying" {
+            AccountStatus(
+                systemImage: "exclamationmark.triangle",
+                title: C("参与人信息加载失败", "Couldn't load attendee info"),
+                detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment.")
+            )
+            ProgressView()
+                .tint(CheinColor.textSecondary)
+                .frame(maxWidth: .infinity)
         } else if phase == "error" {
             AccountStatus(
                 systemImage: "exclamationmark.triangle",
                 title: C("参与人信息加载失败", "Couldn't load attendee info"),
                 detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                 actionTitle: C("重试", "Retry")
-            ) { phase = "normal" }
+            ) { phase = "retrying" }
         } else if phase == "empty" || hub.addresses.isEmpty {
             AccountStatus(
                 systemImage: "person",
@@ -77,7 +86,7 @@ struct AddressListScreen: View {
         HStack(spacing: AccountMetrics.tight) {
             Button {
                 picked = person.id
-                hub.say(C("已选择 \(person.name)", "Selected \(person.name)"), haptic: .selection)
+                hub.say(C("已选择 \(person.name)", "Selected \(participantEnglish(person.name))"), haptic: .selection)
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: AccountMetrics.tight) {
                     Text(person.name)
@@ -108,7 +117,7 @@ struct AddressListScreen: View {
             Button {
                 hub.ask(
                     C("删除参与人信息？", "Delete attendee info?"),
-                    message: C("删除「\(person.name)」后，报名时需要重新填写", "After deleting \(person.name), you'll need to fill this in again when you sign up"),
+                    message: C("删除「\(person.name)」后，报名时需要重新填写", "Delete “ \(participantEnglish(person.name))”, you'll need to fill it in again when signing up"),
                     confirm: C("删除", "Delete"),
                     destructive: true
                 ) {
@@ -142,6 +151,7 @@ struct AddressEditScreen: View {
     @State private var name = ""
     @State private var phone = ""
     @State private var seeded = false
+    @State private var saving = false
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -172,6 +182,16 @@ struct AddressEditScreen: View {
             if phase == "loading" {
                 AccountLargeTitle(title: heading)
                 AccountSkeleton(rows: 2)
+            } else if phase == "reloading" {
+                AccountLargeTitle(title: heading)
+                AccountStatus(
+                    systemImage: "exclamationmark.triangle",
+                    title: C("参与人信息读取失败", "Couldn't read attendee info"),
+                    detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment.")
+                )
+                ProgressView()
+                    .tint(CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity)
             } else if phase == "error" {
                 AccountLargeTitle(title: heading)
                 AccountStatus(
@@ -179,7 +199,7 @@ struct AddressEditScreen: View {
                     title: C("参与人信息读取失败", "Couldn't read attendee info"),
                     detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                     actionTitle: C("重新加载", "Reload")
-                ) { phase = editing ? "edit" : "normal" }
+                ) { phase = "reloading" }
             } else {
                 ScrollView {
                     AccountLargeTitle(title: heading)
@@ -187,9 +207,10 @@ struct AddressEditScreen: View {
                         title: C("姓名", "Name"),
                         placeholder: C("输入姓名", "Enter your name"),
                         text: $name,
-                        hint: nameError ? C("请填写姓名", "Enter your name") : C("", ""),
+                        hint: phase == "invalid" && !nameOK ? C("请填写姓名", "Enter your name") : C("", ""),
                         error: nameError,
-                        limit: 20
+                        limit: 20,
+                        focusEmptyHint: C("请填写姓名", "Enter your name")
                     )
                     ParticipantField(
                         title: C("手机号", "Phone number"),
@@ -219,7 +240,7 @@ struct AddressEditScreen: View {
                         }
                     }
                 }
-                if phase == "submitting" {
+                if phase == "submitting" || saving {
                     AccountBusyBar()
                 } else {
                     AccountPrimaryBar(
@@ -232,9 +253,19 @@ struct AddressEditScreen: View {
         }
         .onAppear(perform: seed)
         .task(id: phase) {
-            guard phase == "submitting", state == "submitting" || seeded else { return }
-            try? await Task.sleep(for: .seconds(CheinUndo.window))
-            if phase == "submitting" { phase = "success" }
+            if phase == "submitting", state == "submitting" {
+                try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+                if phase == "submitting" { phase = "success" }
+            } else if phase == "reloading" {
+                try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+                if phase == "reloading" { phase = editing ? "edit" : "normal" }
+            }
+        }
+        .task(id: saving) {
+            guard saving else { return }
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            guard saving else { return }
+            commitSave()
         }
     }
 
@@ -243,7 +274,8 @@ struct AddressEditScreen: View {
     }
 
     private var nameError: Bool {
-        !nameOK && (phase == "invalid" || !name.isEmpty)
+        if phase == "invalid" && !nameOK { return true }
+        return name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !name.isEmpty
     }
 
     private var phoneError: Bool {
@@ -285,6 +317,11 @@ struct AddressEditScreen: View {
             phase = "invalid"
             return
         }
+        guard !saving else { return }
+        saving = true
+    }
+
+    private func commitSave() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let digits = phone.filter(\.isNumber)
         if let id = existing?.id {
@@ -322,6 +359,15 @@ private struct ParticipantField: View {
     let error: Bool
     let limit: Int
     var phone = false
+    var focusEmptyHint: CheinCopy?
+    @FocusState private var focused: Bool
+
+    private var shownHint: CheinCopy {
+        if let focusEmptyHint, focused, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return focusEmptyHint
+        }
+        return hint
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: AccountMetrics.hair) {
@@ -334,6 +380,7 @@ private struct ParticipantField: View {
                     .foregroundStyle(CheinColor.destructive)
             }
             TextField(hub.text(placeholder), text: $text)
+                .focused($focused)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(minHeight: CheinSpace.fieldHeight)
@@ -347,13 +394,21 @@ private struct ParticipantField: View {
                         text = String(newValue.prefix(limit))
                     }
                 }
-            Text(hub.text(hint))
+            Text(hub.text(shownHint))
                 .font(.chein(.footnote))
                 .foregroundStyle(error ? CheinColor.destructive : CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+private func participantEnglish(_ name: String) -> String {
+    switch name {
+    case "林野": return "Lin Ye"
+    case "周小满": return "Zhou Xiaoman"
+    default: return name
     }
 }
 
