@@ -83,7 +83,7 @@ struct JourneySettlePage: View {
         case "not-ended":
             L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This game isn't over yet"))
         default:
-            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "结算暂未加载", en: "Settlement hasn’t loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload")) { state = "normal" }
+            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "结算暂未加载", en: "Settlement hasn’t loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) { state = "normal" }
         }
     }
 
@@ -123,9 +123,10 @@ struct JourneySettlePage: View {
                         height: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + CheinRadius.xs / 4
                     )
                     .scaleEffect(reduce ? 1 : (glow ? 1.06 : 1))
-                    .animation(reduce ? nil : .easeInOut(duration: 2.4).repeatForever(autoreverses: true), value: glow)
+                    .animation(reduce ? nil : CheinMotion.pop.repeatForever(autoreverses: true), value: glow)
                 Image(systemName: "medal")
-                    .font(.system(size: CheinSpace.rowHeight + CheinRadius.l, weight: .bold))
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .scaleEffect(CheinSpace.rowHeight / CheinSpace.titleToContent)
                     .foregroundStyle(CheinColor.warning)
             }
             L05Text(copy: CheinCopy(zh: "已通关", en: "Cleared"), style: .body, color: CheinColor.textSecondary)
@@ -247,7 +248,7 @@ struct JourneySettlePage: View {
                 TextField(CheinCopy(zh: "喜欢哪一站？", en: "Which stop did you like?").text(lang), text: $review, axis: .vertical)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(3...6)
+                    .lineLimit(3...)
                     .frame(minHeight: CheinSpace.fieldHeight)
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -290,10 +291,10 @@ struct JourneySettlePage: View {
 
     private var shareBody: some View {
         VStack(spacing: CheinSpace.cardGap) {
-            HStack(spacing: CheinRadius.xs) {
-                CheinChip(CheinCopy(zh: "帖文", en: "Posts").text(lang), isOn: !story) { story = false }
-                CheinChip(CheinCopy(zh: "故事", en: "Story").text(lang), isOn: story) { story = true }
-            }
+            L05FillTabs(
+                titles: [CheinCopy(zh: "帖文", en: "Posts"), CheinCopy(zh: "故事", en: "Story")],
+                index: Binding(get: { story ? 1 : 0 }, set: { story = $0 == 1 })
+            )
             if story {
                 storyCard
             } else {
@@ -396,7 +397,8 @@ struct JourneySettlePage: View {
             CheinColor.primaryText.opacity(0.6).ignoresSafeArea()
             VStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: "star.fill")
-                    .font(.system(size: CheinSpace.rowHeight + CheinRadius.l, weight: .bold))
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .scaleEffect(CheinSpace.rowHeight / CheinSpace.titleToContent)
                     .foregroundStyle(CheinColor.warning)
                     .frame(height: CheinSpace.rowHeight + CheinRadius.l)
                 L05Text(copy: CheinCopy(zh: "谢谢", en: "Thank you"), style: .title2, weight: .bold)
@@ -411,7 +413,7 @@ struct JourneySettlePage: View {
 
     private func playScore() {
         shownScore = 0
-        withAnimation(reduce ? nil : .easeOut(duration: 1.2)) { shownScore = 905 }
+        withAnimation(reduce ? nil : CheinMotion.push) { shownScore = 905 }
     }
 
     private func submit() {

@@ -145,6 +145,14 @@ struct JourneyXmasCityPage: View {
     private var city: L05City { L05Xmas.city(l05.cityID) ?? L05Xmas.cities[0] }
     private var picked: Bool { state == "picked" || state == "chosen" }
     private var route: L05Route { city.routes[min(routeIndex, max(city.routes.count - 1, 0))] }
+
+    private var walkLine: String {
+        let count = route.stops.count
+        if lang == .en {
+            return "Walk \(route.kilometers) km · about \(L05Format.hours(route.minutes, lang)) · \(count) \(count == 1 ? "tree" : "trees")"
+        }
+        return "走路 \(route.kilometers) 公里 · 约 \(L05Format.hours(route.minutes, lang)) · \(count) 棵树"
+    }
     private var navCopy: CheinCopy {
         CheinCopy(zh: "\(city.name.zh) · 圣诞寻树", en: "\(city.name.en) · Christmas Tree Hunt")
     }
@@ -330,9 +338,7 @@ struct JourneyXmasCityPage: View {
                     .background(L05Tone.color(routeIndex), in: Circle())
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L05Text(copy: route.name, style: .title3, weight: .bold)
-                    Text(lang == .en
-                         ? "Walk \(route.kilometers) km · about \(L05Format.hours(route.minutes, lang)) · \(route.stops.count) trees"
-                         : "走路 \(route.kilometers) 公里 · 约 \(L05Format.hours(route.minutes, lang)) · \(route.stops.count) 棵树")
+                    Text(walkLine)
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

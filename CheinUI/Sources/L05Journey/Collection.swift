@@ -83,11 +83,11 @@ struct BadgeWallPage: View {
                 L05Skeleton()
             }
         case "signed-out":
-            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看我的勋章", en: "Log in to view my badges"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) { l05.open(CheinLink.to("login")) }
+            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "登录后查看我的勋章", en: "Log in to view my badges"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) { l05.open(CheinLink.to("login")) }
         case "error":
-            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "勋章数据没有到达", en: "Badge data didn't arrive"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { state = "normal" }
+            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "勋章数据没有到达", en: "Badge data didn't arrive"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) { state = "normal" }
         case "partial":
-            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "部分勋章数据未到达，当前结果不完整", en: "Some badge data didn't arrive, so the result is incomplete"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { state = "normal" }
+            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "部分勋章数据未到达，当前结果不完整", en: "Some badge data didn't arrive, so the result is incomplete"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) { state = "normal" }
         default:
             L05Status(symbol: "star", title: CheinCopy(zh: "还没有点亮勋章", en: "No badges lit up yet"), actionTitle: CheinCopy(zh: "去探索", en: "Explore")) { l05.open(CheinLink.to("roam-start")) }
         }
@@ -124,11 +124,11 @@ struct BadgeWallPage: View {
                 let litDot = ringOn && index < on
                 Circle()
                     .fill(litDot ? CheinColor.sealInk : CheinColor.textPrimary.opacity(0.22))
-                    .frame(width: 5, height: 5)
+                    .frame(width: CheinRadius.xs / 2, height: CheinRadius.xs / 2)
                     .scaleEffect(litDot ? 1.3 : 1)
                     .offset(y: -ringSize * 0.46)
                     .rotationEffect(.degrees(Double(index) / Double(dots) * 360))
-                    .animation(.easeOut(duration: 0.4).delay(Double(index) * 0.04), value: ringOn)
+                    .animation(CheinMotion.push, value: ringOn)
             }
             VStack(spacing: 0) {
                 Text("\(lit)")
@@ -166,7 +166,7 @@ struct BadgeWallPage: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                 .rotationEffect(.degrees(index % 2 == 0 ? -1.5 : 1.5))
                 .grayscale(item.locked ? 1 : 0)
-                .colorMultiply(item.locked ? Color(white: 0.55) : .white)
+                .opacity(item.locked ? 0.55 : 1)
                 L05Text(copy: item.name, style: .subhead, weight: .semibold, align: .center)
                 L05Text(copy: item.locked ? item.condition : item.meta, style: .caption, color: CheinColor.textTertiary, align: .center)
             }
@@ -194,6 +194,7 @@ struct BadgeSheet: View {
                 L05Text(copy: badge.name, style: .title3, weight: .bold)
                 Spacer(minLength: CheinRadius.xs)
                 CheinGlassClose { dismiss() }
+                    .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
             }
             VStack(spacing: CheinRadius.s) {
                 Text(badge.glyph)
@@ -202,7 +203,7 @@ struct BadgeSheet: View {
                     .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
                     .background(L05Tone.color(badge.tone), in: Circle())
                     .grayscale(badge.locked ? 1 : 0)
-                    .colorMultiply(badge.locked ? Color(white: 0.55) : .white)
+                    .opacity(badge.locked ? 0.55 : 1)
                 Text(badge.rarity.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(L05Tone.color(badge.tone))
@@ -297,7 +298,7 @@ struct Badge3DPage: View {
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                                 .background(CheinColor.secondaryFill, in: Capsule())
                             }
-                            CheinButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang), kind: .secondary) {
+                            L05BusyButton(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary) {
                                 toast = CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
                             }
                         }
@@ -708,7 +709,8 @@ struct StampCameraPage: View {
                         L05Text(copy: CheinCopy(zh: "没有存进去", en: "Not saved"), style: .subhead, weight: .semibold, color: CheinColor.destructive)
                         L05Text(copy: CheinCopy(zh: "网络开小差了，照片还在", en: "Network hiccup; your photo is still here"), style: .caption, color: CheinColor.textSecondary)
                     }
-                    CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang), kind: .secondary) { state = "saving" }
+                    L05BusyButton(title: CheinCopy(zh: "重试", en: "Retry"), kind: .secondary) { state = "saving" }
+                        .frame(maxWidth: CheinSpace.rowHeight * 2)
                 }
                 .padding(CheinRadius.s)
                 .background(CheinColor.primaryText.opacity(0.75), in: CheinRadius.continuous(CheinRadius.s))
@@ -716,6 +718,7 @@ struct StampCameraPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
             CheinGlassClose { l05.back() }
+                .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
                 .padding(CheinRadius.s)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
@@ -1106,7 +1109,7 @@ struct RenameSheet: View {
         }
         .padding(CheinSpace.side)
         .background(CheinColor.ground)
-        .onAppear { name = object.title.text(lang) }
+        .onAppear { name = CheinCopy(zh: "外滩夜行票根", en: "Bund Night Walk ticket stub").text(lang) }
         .onDisappear { saveTask?.cancel() }
     }
 
