@@ -937,3 +937,61 @@ body.phone-only .hap-cue{bottom:auto;top:46px}
 .sheet.behind{transform:translateY(8px) scale(.92)!important;filter:brightness(.8)!important}
 .phone:has(.sheet.on) .tabbar,.phone:has(.dialog.on) .tabbar,.phone:has(.asheet.on) .tabbar{opacity:0;transform:translateY(20px);transition:opacity .15s,transform .2s;pointer-events:none}
 .tabbar{transition:opacity .25s .05s,transform .45s var(--spring)}
+
+/* ===================== Design standards P2 ===================== */
+/* Glass toggle (iOS 26): the knob stretches into a clear lens while pressed and travelling, then lands solid */
+.toggle::after{transition:transform .42s var(--spring),width .2s var(--ease),background .2s,box-shadow .2s!important}
+.toggle:active::after{width:36px;background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6),inset 0 4px 10px rgba(255,255,255,.25),0 4px 12px rgba(0,0,0,.35)}
+.toggle.on:active::after{transform:translateX(11px)}
+/* universal press feedback (one frame, scale + brighten) for every tappable element */
+:is(button,[data-push],[data-sheet],[data-asheet],[data-dialog],[data-tab],[role="button"],.lrow,.pcard,.cell){transition:transform .18s var(--ease),filter .18s,opacity .18s}
+:is(button,[data-push],[data-sheet],[data-asheet],[data-dialog],[data-tab],[role="button"],.lrow,.cell):active:not(:disabled){transform:scale(.97);filter:brightness(1.12)}
+.pcard:active,.th2-post:active{transform:scale(.985)}
+.cell:active,.lrow:active{background:rgba(255,255,255,.06)}
+button:disabled,.btn[disabled]{opacity:.38;filter:grayscale(.3)}
+/* focus is visible for keyboard / switch control */
+:focus-visible{outline:2px solid rgba(10,132,255,.85);outline-offset:2px;border-radius:12px}
+/* profile avatar sinks toward the Dynamic Island as the page scrolls */
+.screen[data-page="me"] .avatar{transition:transform .1s linear,opacity .1s linear;transform-origin:50% 0}
+
+/* ===================== Capsule geometry (owner 12-12, after the Dynamic Island) =====================
+   Apple's rule for capsules (Dynamic Island, iOS 26 "concentric" controls):
+   1. Concentric icon: a leading or trailing icon sits on the cap's centre line, so its inset = (H − I) / 2.
+   2. Text compensation: a text edge has no round mass, so its inset is the icon inset plus ~22 % of H.
+   3. Icon-text gap ≈ 0.35 × I.  4. Text is optically centred on cap height (trim to cap/alphabetic).
+   5. Asymmetric glyphs (play ▶) shift ~8 % toward their light side.
+   --h = capsule height, --i = icon size; every capsule below reads them. */
+:root{--cap-text:0.22}
+.chip{--h:26px;--i:12px}
+.btn.small,.cs-chip,.topic-template-pt-pill,.cz-chan{--h:36px;--i:16px}
+.home-city,.home-search-ccur .btn{--h:34px;--i:14px}
+.glass-btn:has(>span),.glass-btn:has(>b){--h:40px;--i:18px}
+.rv-btn,.btn:not(.small){--h:52px;--i:20px}
+.feh-st,.fe-tile .biz,.fe-tile .chap,.fe-sheet .op,.fe-sheet .tg{--h:26px;--i:8px}
+:is(.chip,.btn.small,.cs-chip,.topic-template-pt-pill,.cz-chan,.home-city,.glass-btn:has(>span),.glass-btn:has(>b),.feh-st,.fe-tile .biz,.fe-tile .chap,.fe-sheet .op,.fe-sheet .tg){
+  display:inline-flex;align-items:center;height:var(--h);min-height:var(--h);box-sizing:border-box;border-radius:calc(var(--h) / 2);
+  gap:calc(var(--i) * .35);
+  padding-inline:calc((var(--h) - var(--i)) / 2 + var(--h) * var(--cap-text))!important}
+/* concentric icon on whichever end has one */
+:is(.chip,.btn.small,.cs-chip,.topic-template-pt-pill,.cz-chan,.home-city,.glass-btn:has(>span),.glass-btn:has(>b),.feh-st,.fe-tile .biz,.fe-sheet .op):has(>svg:first-child,>i:first-child){padding-left:calc((var(--h) - var(--i)) / 2)!important}
+:is(.chip,.btn.small,.cs-chip,.topic-template-pt-pill,.cz-chan,.home-city,.glass-btn:has(>span),.glass-btn:has(>b)):has(>svg:last-child){padding-right:calc((var(--h) - var(--i)) / 2)!important}
+:is(.chip,.btn.small,.cs-chip,.topic-template-pt-pill,.cz-chan,.home-city,.glass-btn:has(>span),.glass-btn:has(>b))>svg{width:var(--i);height:var(--i);flex:0 0 var(--i)}
+/* optical vertical centring of the label on cap height (CJK and Latin alike) */
+:is(.chip,.btn,.rv-btn,.cs-chip,.topic-template-pt-pill,.cz-chan,.home-city,.glass-btn,.tgtabs button,.toast,.ti span,.di-c b,.di-c .r){text-box:trim-both cap alphabetic}
+/* full-width pills: an icon + label group is centred as a unit, the icon side pulled in by the gap so mass balances */
+:is(.rv-btn,.btn:not(.small)):has(>svg:first-child){gap:calc(var(--i) * .4);padding-right:calc(var(--i) * .4 + 18px)!important;padding-left:18px!important}
+/* asymmetric glyphs: play triangles shift toward their light side */
+.mp-btn svg,[aria-label="继续"] svg,[aria-label*="播放"] svg,[aria-label="Play"] svg{transform:translateX(8%)}
+/* Dynamic Island itself: H 36, icon 22 → icon inset 7, text inset 7 + 8 = 15; expanded cap radius 44 around a 52 ring → 18 */
+.di-c .l{left:7px!important;gap:8px!important}
+.di-c .r{right:15px!important}
+.di-exp{padding:18px 18px 12px!important}
+.di-ban{padding-left:18px!important;padding-right:18px!important}
+/* dock: the 54pt tab capsule's icon sits concentric in the 62pt bar (inset 4); avatar 40 in 54 → 7 */
+#tab-left{padding:4px!important}#tab-right{padding:4px!important}
+/* mini player: art and play button concentric with the capsule ends */
+.miniplayer{--h:56px}
+.miniplayer{padding-right:7px!important}.miniplayer .mp-btn{margin-right:0}
+.tabbar.mini .miniplayer{padding-right:5px!important}
+/* toasts: text-only capsule → H/2 insets */
+.toast{min-height:40px;display:flex;align-items:center;padding:0 20px!important;border-radius:20px!important}

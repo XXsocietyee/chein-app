@@ -418,7 +418,7 @@
       <div class="topic-template-fabu-entry" data-sheet="detail" data-full role="button" aria-label="打开主题详情"><div class="m"><b>主题详情</b><span class="s${dm.length ? ' topic-template-fabu-miss' : ''}" data-ttlive="detailSum">${dm.length ? '* 还有 ' + dm.length + ' 项未填' : '已填完'}</span></div>${I('chev', 15)}</div>
       <div class="topic-template-fabu-mcs">
         <button class="topic-template-fabu-mc"${act('mode-open')} aria-label="切换创作模式"><span class="ico">${I(S.mode === 2 ? 'compass' : 'flag', 18)}</span><span class="eb">模式</span><span class="nm">${S.mode === 2 ? '自由探索' : '城市定向'}</span><span class="ac">切换${I('chev', 11)}</span></button>
-        <button class="topic-template-fabu-mc" data-state="step3" aria-label="编辑票务设置"><span class="ico">${I('ticket', 18)}</span><span class="eb">票务</span><span class="nm">票务设置</span>${tm.total ? `<span class="ac topic-template-fabu-miss">* 还有 ${tm.total} 项未填</span>` : `<span class="ac">编辑${I('chev', 11)}</span>`}</button>
+        <button class="topic-template-fabu-mc" data-state="step3" aria-label="编辑票务设置"><span class="ico">${I('ticket', 18)}</span><span class="eb">票务</span><span class="nm">票务设置</span>${tm.total ? `<span class="ac topic-template-fabu-miss">* ${P.lang && P.lang() === 'en' ? `${tm.total} item${tm.total === 1 ? '' : 's'} to fill in` : `还有 ${tm.total} 项未填`}</span>` : `<span class="ac">编辑${I('chev', 11)}</span>`}</button>
       </div>
       ${S.mode === 1 ? `<div class="topic-template-fabu-entry"><div class="m" data-sheet="cast" role="button" aria-label="打开角色"><b>角色</b>${S.cast.length ? `<div class="topic-template-fabu-faces">${S.cast.slice(0, 4).map((r) => `<span class="topic-template-fabu-face" style="background:${r.color}">${esc((r.name || '?').slice(0, 1))}</span>`).join('')}<span class="n">${S.cast.length} 位${S.castOn ? '' : ' · 已隐藏'}</span></div>` : '<span class="s">还没有角色</span>'}</div>${toggle(S.castOn, 'tog', { k: 'castOn' }, '角色')}</div>` : ''}
       <div class="topic-template-fabu-h"><b>章节</b>${S.chapters.length ? `<span class="small faint">${S.chapters.length} 章 · ${S.chapters.reduce((n, c) => n + c.nodes.length, 0)} 个节点</span>` : ''}</div>
@@ -430,7 +430,7 @@
   function page2(S, mode, state, lock) {
     const tm = ticketMissing(S);
     const L = (name, extra) => (lock ? A({ dialog: LOCK_DIALOG }) : act(name, extra));
-    const miss = (n, k) => (n ? `<button class="m"${act('scroll', { to: k })} aria-label="还有 ${n} 项未填，去填写">* 还有 ${n} 项未填</button>` : '');
+    const miss = (n, k) => (n ? `<button class="m"${act('scroll', { to: k })} aria-label="还有 ${n} 项未填，去填写">* ${P.lang && P.lang() === 'en' ? `${n} item${n === 1 ? '' : 's'} to fill in` : `还有 ${n} 项未填`}</button>` : '');
     const drow = (key, label, icon) => row({ icon, k: `${label}<em> *</em>`, v: fmtDate(S.dates[key]), set: !!S.dates[key], on: L('date-open', { target: key }) });
     const tickets = S.tickets.map((t, i) => `<div class="topic-template-fabu-tk${ins(S, t.id)}" data-fabu-tk="${t.id}">
         <div class="between"><div style="min-width:0"><b>${esc(t.name || '未命名票种')}</b><div class="s">${money(t.price)} · ${S.mode === 1 ? '城市定向' : '自由探索'} · ${t.stock} 张${t.child ? ' · 1 大 1 小' : ''}</div></div><button class="btn secondary small"${act('tk-edit', { i })}>编辑</button></div>

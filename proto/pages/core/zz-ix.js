@@ -214,7 +214,7 @@
   /* ---------------- 6. Menus grow out of the button that opened them (iOS 26 / Telegram) ---------------- */
   const _asheet = P.openActionSheet;
   P.openActionSheet = function (cfg) {
-    const src = P._lastTap && P._lastTap.closest && P._lastTap.closest('.nav .glass-btn,.nav button,.th-meta .more,[data-pop]');
+    const src = P._lastTap && P._lastTap.closest && P._lastTap.closest('.nav .glass-btn,.nav button,.th-meta .more,.more,.th2-more,[aria-label="更多"],[aria-label="更多操作"],[data-pop]');
     if (!src || !src.isConnected) return _asheet(cfg);
     const r = rel(src); const items = (cfg.items || []).map((it) => (typeof it === 'string' ? { t: it, toast: it } : it));
     const W = 240; const left = Math.max(12, Math.min(phone.offsetWidth - W - 12, r.x + r.w - W)); const top = r.y + r.h + 8;

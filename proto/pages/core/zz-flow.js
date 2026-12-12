@@ -59,6 +59,13 @@
   window.addEventListener('mousemove', (e) => { if (pl) movePull(e.clientY); });
   window.addEventListener('mouseup', endPull);
 
+  /* P2: on 主页 the avatar sinks into the Dynamic Island as you scroll (shrinks, rises, fades into the island) */
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
+    if (n.nodeType !== 1 || n.dataset.page !== 'me') return;
+    const av = n.querySelector('.avatar'); if (!av) return;
+    n.addEventListener('scroll', () => { const y = Math.min(140, n.scrollTop); const p = y / 140; av.style.transform = `translateY(${-y * 0.55}px) scale(${1 - p * 0.75})`; av.style.opacity = String(1 - p * 1.1); }, { passive: true });
+  }))).observe(document.getElementById('stack'), { childList: true });
+
   /* Reduce Transparency */
   const box = document.getElementById('pp-a11y');
   if (box && !box.querySelector('[data-a11y="transparency"]')) { const b = document.createElement('button'); b.dataset.a11y = 'transparency'; b.textContent = '降低透明度'; b.addEventListener('click', () => { const on = phone.classList.toggle('reduce-transparency'); b.classList.toggle('sel', on); P.toast(on ? '已降低透明度' : '已恢复透明度'); }); box.appendChild(b); }
