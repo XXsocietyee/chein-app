@@ -9,13 +9,22 @@ struct L14SheetRouter: View {
         ZStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    HStack(alignment: .center, spacing: CheinRadius.s) {
+                    if plainHead {
                         Text(title)
-                            .font(.chein(.title3, weight: .bold))
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: CheinRadius.xs)
-                        CheinGlassClose { session.closeSheet() }
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        HStack(alignment: .center, spacing: CheinRadius.s) {
+                            Text(title)
+                                .font(.chein(.title3, weight: .bold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: CheinRadius.xs)
+                            CheinGlassClose { session.closeSheet() }
+                        }
                     }
                     content
                 }
@@ -24,6 +33,22 @@ struct L14SheetRouter: View {
             }
             .cheinGround(.content)
             L14DialogLayer(session: session)
+        }
+    }
+
+    /// Sheets that open with an h4 draw a centred title and no close button.
+    private var plainHead: Bool {
+        switch sheet {
+        case .pickTitle, .send: return true
+        case .support: return invoicePage
+        default: return false
+        }
+    }
+
+    private var invoicePage: Bool {
+        switch session.route.pageID {
+        case "invoice-list", "invoice-apply", "invoice-detail", "invoice-titles", "invoice-title-edit": true
+        default: false
         }
     }
 
@@ -45,30 +70,30 @@ struct L14SheetRouter: View {
     private var content: some View {
         switch sheet {
         case .more:
-            CheinButton(session.t(L14Copy.manageTitles), kind: .secondary) { session.go("invoice-titles") }
+            CheinButton(session.t(L14Copy.manageTitles), kind: .secondary) { session.go(CheinLink.to("invoice-titles")) }
             CheinButton(session.t(L14Copy.contactInvoiceSupport), kind: .secondary) { session.present(.support) }
             CheinButton(session.t(L14Copy.cancel), kind: .secondary) { session.closeSheet() }
         case .support:
-            supportRow(system: "bubble.left", title: session.t(L14Copy.liveSupport), detail: session.t(L14Copy.liveSupportDetail)) { session.go("channel-chat") }
-            supportRow(system: "phone", title: session.t(L14Copy.phoneSupport), detail: session.t(L14Copy.phoneNumber)) { session.dialog = .callSupport }
-            supportRow(system: "pencil", title: session.t(L14Copy.feedback), detail: session.t(L14Copy.feedbackDetail)) { session.go("complaint") }
+            supportRow(system: "bubble.left", title: session.t(L14Copy.liveSupport), detail: session.t(L14Copy.liveSupportDetail), chevron: !invoicePage) { session.go(CheinLink.to("channel-chat")) }
+            supportRow(system: "phone", title: session.t(L14Copy.phoneSupport), detail: session.t(L14Copy.phoneNumber), chevron: !invoicePage) { session.dialog = .callSupport }
+            supportRow(system: "pencil", title: session.t(L14Copy.feedback), detail: session.t(L14Copy.feedbackDetail), chevron: !invoicePage) { session.go(CheinLink.to("complaint")) }
         case .pickTitle:
             if session.titles.isEmpty {
-                L14StateBox(system: "doc.text", title: session.t(L14Copy.noTitles), detail: nil)
+                L14StateBox(system: "doc.text", title: session.t(L14Copy.noTitles), detail: nil, framed: true)
             } else {
-                L14Group {
+                L14Group(inset: false) {
                     ForEach(session.titles) { title in
                         Button { session.chooseTitle(title.id) } label: {
                             HStack(alignment: .center, spacing: CheinRadius.s) {
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                     Text(title.name(session.lang))
-                                        .font(.chein(.body, weight: .semibold))
+                                        .font(.chein(.body, weight: .medium))
                                         .foregroundStyle(CheinColor.textPrimary)
                                         .fixedSize(horizontal: false, vertical: true)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                     Text(session.titleLine(title))
-                                        .font(.chein(.footnote))
-                                        .foregroundStyle(CheinColor.textSecondary)
+                                        .font(.chein(.caption))
+                                        .foregroundStyle(CheinColor.textTertiary)
                                         .fixedSize(horizontal: false, vertical: true)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
@@ -90,7 +115,7 @@ struct L14SheetRouter: View {
                     }
                 }
             }
-            CheinButton(session.t(L14Copy.manageTitles), kind: .secondary) { session.go("invoice-titles") }
+            CheinButton(session.t(L14Copy.manageTitles), kind: .secondary) { session.go(CheinLink.to("invoice-titles")) }
         case .send:
             L14FieldBlock(
                 title: session.t(L14Copy.mailbox),
@@ -98,7 +123,8 @@ struct L14SheetRouter: View {
                 text: $session.email,
                 placeholder: session.t(L14Copy.mailbox),
                 hint: "",
-                counter: ""
+                counter: "",
+                inset: false
             )
             CheinButton(session.t(L14Copy.send)) { session.sendEmail() }
         case .rules:
@@ -138,7 +164,7 @@ struct L14SheetRouter: View {
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            CheinButton(session.t(L14Copy.openChat)) { session.go("channel-chat") }
+            CheinButton(session.t(L14Copy.openChat)) { session.go(CheinLink.to("channel-chat")) }
             CheinButton(session.t(L14Copy.gotIt), kind: .secondary) { session.closeSheet() }
         }
     }
@@ -186,7 +212,7 @@ struct L14SheetRouter: View {
         }
     }
 
-    private func supportRow(system: String, title: String, detail: String, action: @escaping () -> Void) -> some View {
+    private func supportRow(system: String, title: String, detail: String, chevron: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 Image(systemName: system)
@@ -194,7 +220,13 @@ struct L14SheetRouter: View {
                     .symbolRenderingMode(.monochrome)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background(CheinColor.secondaryFill, in: Circle())
+                    .background {
+                        if chevron {
+                            Circle().fill(CheinColor.secondaryFill)
+                        } else {
+                            CheinRadius.continuous(CheinRadius.s).fill(CheinColor.secondaryFill)
+                        }
+                    }
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(title)
                         .font(.chein(.body, weight: .semibold))
@@ -206,11 +238,13 @@ struct L14SheetRouter: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: CheinRadius.xs)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
+                if chevron {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                }
             }
-            .frame(minHeight: CheinSpace.rowHeight)
+            .frame(minHeight: chevron ? CheinSpace.rowHeight : CheinHit.minimum)
             .contentShape(Rectangle())
         }
         .buttonStyle(L14Press())
@@ -258,18 +292,9 @@ struct L14MoreMenu: View {
                 Capsule()
                     .fill(CheinColor.textTertiary)
                     .frame(width: CheinHit.minimum, height: CheinRadius.xs)
-                CheinButton(session.t(L14Copy.manageTitles), kind: .secondary) { session.go("invoice-titles") }
+                CheinButton(session.t(L14Copy.manageTitles), kind: .secondary) { session.go(CheinLink.to("invoice-titles")) }
                 CheinButton(session.t(L14Copy.contactInvoiceSupport), kind: .secondary) { session.present(.support) }
-                Button { session.closeSheet() } label: {
-                    Text(session.t(L14Copy.cancel))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.secondaryFill, in: Capsule())
-                }
-                .buttonStyle(L14Press())
+                CheinButton(session.t(L14Copy.cancel), kind: .secondary) { session.closeSheet() }
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity)
@@ -295,7 +320,6 @@ struct L14Host: View {
             }
             if let toast = session.toastText {
                 VStack {
-                    Spacer()
                     Text(toast)
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -305,7 +329,8 @@ struct L14Host: View {
                         .padding(.vertical, CheinRadius.s)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                         .padding(.horizontal, CheinSpace.side)
-                        .padding(.bottom, CheinSpace.sectionTop)
+                        .padding(.top, CheinSpace.rowHeight)
+                    Spacer()
                 }
                 .allowsHitTesting(false)
             }
@@ -328,7 +353,7 @@ struct L14Host: View {
         .task(id: session.toastID) {
             let token = session.toastID
             guard session.toastText != nil else { return }
-            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
             if session.toastID == token { session.toastText = nil }
         }
         .cheinHaptic(.success, trigger: session.successTick)

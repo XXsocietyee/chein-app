@@ -233,6 +233,8 @@ final class L14Session: ObservableObject {
     @Published var errorTick = 0
     @Published var selectionTick = 0
     @Published var didOpenCS = false
+    /// Prototype `data-busy` waits 900ms, then applies the outcome.
+    @Published var busyKey: String?
 
     private var routeSeq: Int
     private var titleSeq = 10
@@ -559,36 +561,73 @@ final class L14Session: ObservableObject {
         return "\(cleaned.prefix(4))********\(cleaned.suffix(4))"
     }
 
+    /// Matches prototype `data-busy` (900ms, then the outcome, and only if this page is still showing).
+    func afterBusy(_ key: String, _ work: @escaping () -> Void) {
+        guard busyKey == nil else { return }
+        busyKey = key
+        let pageID = route.pageID
+        let token = route.token
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard self.busyKey == key else { return }
+            guard self.route.pageID == pageID, self.route.token == token else {
+                self.busyKey = nil
+                return
+            }
+            self.busyKey = nil
+            work()
+        }
+    }
+
     func confirmList() {
-        setState("normal")
-        say(L14Copy.confirmedSubmitted, .success)
+        afterBusy("list-query") {
+            self.setState("normal")
+            self.say(L14Copy.confirmedSubmitted, .success)
+        }
     }
 
     func confirmApply() {
-        setState("success")
-        chime(.success)
+        afterBusy("apply-query") {
+            self.setState("success")
+            self.chime(.success)
+        }
     }
 
     func confirmTitles() {
-        setState("normal")
-        say(L14Copy.saveConfirmed, .success)
+        afterBusy("titles-query") {
+            self.setState("normal")
+            self.say(L14Copy.saveConfirmed, .success)
+        }
     }
 
     func confirmEdit() {
-        say(L14Copy.saveConfirmed, .success)
-        if routes.count > 1 { back() } else { setState("normal") }
+        afterBusy("edit-query") {
+            self.say(L14Copy.saveConfirmed, .success)
+            if self.routes.count > 1 { self.back() } else { self.setState("normal") }
+        }
     }
 
     func refreshPending() {
-        setState("cancelled")
-        say(L14Copy.withdrawConfirmed, .success)
+        afterBusy("refresh") {
+            self.setState("cancelled")
+            self.say(L14Copy.withdrawConfirmed, .success)
+        }
+    }
+
+    func retryPage() {
+        afterBusy("retry") {
+            self.setState("normal")
+            self.chime(.success)
+        }
     }
 
     func savePDF() { say(L14Copy.pdfSaved, .success) }
 
     func sendEmail() {
-        closeSheet()
-        say(L14Copy.emailSent, .success)
+        afterBusy("send") {
+            self.closeSheet()
+            self.say(L14Copy.emailSent, .success)
+        }
     }
 
     func placeCall() {

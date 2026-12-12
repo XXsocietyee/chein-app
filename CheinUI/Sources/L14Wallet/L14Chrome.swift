@@ -77,6 +77,8 @@ struct L14Footer<Content: View>: View {
 
 struct L14SectionTitle: View {
     let text: String
+    /// The apply page's first section sits 6pt under the nav title. xs (8) is the nearest token.
+    var compact = false
 
     var body: some View {
         Text(text)
@@ -84,13 +86,14 @@ struct L14SectionTitle: View {
             .foregroundStyle(CheinColor.textTertiary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, CheinSpace.titleToContent)
+            .padding(.top, compact ? CheinRadius.xs : CheinSpace.titleToContent)
             .padding(.horizontal, CheinSpace.sectionTop)
             .padding(.bottom, CheinRadius.xs)
     }
 }
 
 struct L14Group<Content: View>: View {
+    var inset = true
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -99,17 +102,19 @@ struct L14Group<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, inset ? CheinSpace.side : 0)
     }
 }
 
 struct L14FootNote: View {
     let text: String
+    /// Invoice group foot is ink3. Other notes stay secondary.
+    var faint = false
 
     var body: some View {
         Text(text)
             .font(.chein(.footnote))
-            .foregroundStyle(CheinColor.textSecondary)
+            .foregroundStyle(faint ? CheinColor.textTertiary : CheinColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CheinSpace.sectionTop)
@@ -128,7 +133,7 @@ struct L14Pill: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, CheinRadius.s)
             .padding(.vertical, CheinRadius.xs)
-            .background(color.opacity(0.2), in: Capsule())
+            .background(wash, in: Capsule())
     }
 
     private var color: Color {
@@ -136,7 +141,15 @@ struct L14Pill: View {
         case .ok: CheinColor.success
         case .warn: CheinColor.warning
         case .err: CheinColor.destructive
-        case .mute: CheinColor.textSecondary
+        case .mute: CheinColor.textPrimary
+        }
+    }
+
+    /// Cancelled uses the plain secondary fill. Other tones keep a light wash.
+    private var wash: Color {
+        switch tone {
+        case .mute: CheinColor.secondaryFill
+        default: color.opacity(0.2)
         }
     }
 }
@@ -149,14 +162,21 @@ struct L14StateBox: View {
     var secondaryTitle: String?
     var primaryAction: (() -> Void)?
     var secondaryAction: (() -> Void)?
+    /// Card from `.state-box`. Points and withdrawal keep the plain stack.
+    var framed = false
 
     var body: some View {
-        VStack(spacing: CheinSpace.side) {
+        let stack = VStack(spacing: framed ? CheinRadius.m : CheinSpace.side) {
             Image(systemName: system)
                 .font(.chein(.title2, weight: .semibold))
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(CheinColor.textSecondary)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .background {
+                    if framed {
+                        Circle().fill(CheinColor.secondaryFill)
+                    }
+                }
             Text(title)
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -164,7 +184,7 @@ struct L14StateBox: View {
                 .fixedSize(horizontal: false, vertical: true)
             if let detail {
                 Text(detail)
-                    .font(.chein(.body))
+                    .font(.chein(framed ? .subhead : .body))
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -176,8 +196,17 @@ struct L14StateBox: View {
                 CheinButton(secondaryTitle, kind: .secondary, action: secondaryAction)
             }
         }
-        .padding(CheinSpace.side)
+        .padding(framed ? CheinRadius.card : CheinSpace.side)
         .frame(maxWidth: .infinity)
+
+        if framed {
+            stack
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinSpace.sectionTop)
+        } else {
+            stack
+        }
     }
 }
 
@@ -186,6 +215,7 @@ struct L14Banner: View {
     var detail: String?
     var actionTitle: String?
     var tone: L14Tone = .warn
+    var busy = false
     var action: (() -> Void)?
 
     var body: some View {
@@ -209,15 +239,22 @@ struct L14Banner: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let actionTitle, let action {
-                Button(action: action) {
-                    Text(actionTitle)
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .multilineTextAlignment(.trailing)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: CheinHit.minimum)
+                Button(action: { if !busy { action() } }) {
+                    HStack(spacing: CheinRadius.xs) {
+                        if busy {
+                            ProgressView()
+                                .tint(ink)
+                        }
+                        Text(actionTitle)
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.trailing)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(L14Press())
+                .disabled(busy)
             }
         }
         .padding(CheinSpace.side)
@@ -401,6 +438,7 @@ struct L14MiniButton: View {
 struct L14IconButton: View {
     let system: String
     let label: String
+    var tint = CheinColor.textPrimary
     let action: () -> Void
     @State private var taps = 0
 
@@ -412,7 +450,7 @@ struct L14IconButton: View {
             Image(systemName: system)
                 .font(.chein(.body, weight: .semibold))
                 .symbolRenderingMode(.monochrome)
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(tint)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
@@ -515,23 +553,21 @@ struct L14FieldBlock: View {
     var locked = false
     var capital = false
 
+    /// Sheet content is already inset. The page field supplies its own 16pt margin.
+    var inset = true
+
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                (Text(title).foregroundStyle(CheinColor.textTertiary) + Text(required ? " *" : "").foregroundStyle(CheinColor.destructive))
-                    .font(.chein(.caption))
-                    .fixedSize(horizontal: false, vertical: true)
-                field
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.s)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .background(bad ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            (Text(title).foregroundStyle(CheinColor.textTertiary) + Text(required ? " *" : "").foregroundStyle(CheinColor.destructive))
+                .font(.chein(.footnote, weight: .medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinRadius.xs)
+            field
             if !hint.isEmpty || !counter.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                     Text(hint)
                         .font(.chein(.footnote))
-                        .foregroundStyle(bad ? CheinColor.destructive : CheinColor.textSecondary)
+                        .foregroundStyle(bad ? CheinColor.destructive : CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if !counter.isEmpty {
@@ -541,9 +577,10 @@ struct L14FieldBlock: View {
                             .fixedSize(horizontal: true, vertical: true)
                     }
                 }
+                .padding(.horizontal, CheinRadius.xs)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, inset ? CheinSpace.side : 0)
         .padding(.top, CheinSpace.side)
     }
 
@@ -555,7 +592,9 @@ struct L14FieldBlock: View {
             .l14Capital(capital)
             .autocorrectionDisabled()
             .disabled(locked)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
+            .background(bad ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
     }
 }
 
@@ -563,6 +602,8 @@ struct L14Choice: View {
     let titles: [String]
     let selected: Int
     var locked = false
+    /// Equal columns when the words fit. Intrinsic width when they must scroll instead of clipping.
+    var sharesWidth = true
     let onSelect: (Int) -> Void
     @State private var taps = 0
 
@@ -579,8 +620,8 @@ struct L14Choice: View {
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
                         .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .fixedSize(horizontal: !sharesWidth, vertical: true)
+                        .frame(maxWidth: sharesWidth ? .infinity : nil, minHeight: CheinHit.minimum)
                         .padding(.horizontal, CheinRadius.s)
                         .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
                 }

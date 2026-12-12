@@ -18,7 +18,8 @@ public enum L14Wallet {
     /// - The balance card is surface. The prototype is a blue gradient, and
     ///   there is no gradient token. Accent is reserved and is not used here.
     /// - Page ground is CheinColor.ground. There is no blurred-gradient token.
-    /// - Filters are CheinChip. There is no segmented control.
+    /// - Invoice filters are the prototype segmented pill (`ui.seg`). Words stay whole.
+    ///   When an English word does not fit, the pill scrolls instead of ellipsizing.
     /// - Hairlines are omitted. There is no hairline token.
     /// - The nav row is rowHeight. The prototype nav is about 76pt.
     /// - Dimmed primary buttons use opacity 0.35, matching CheinFormConfirm.
