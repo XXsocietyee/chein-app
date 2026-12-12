@@ -95,6 +95,7 @@ struct IMListView: View {
         .sheet(item: Binding(get: { sheetInvite.map { InviteID(id: $0) } }, set: { sheetInvite = $0?.id })) { item in
             inviteSheet(item.id)
         }
+        .accessibilityHint(Text(CheinCopy(zh: "频道与消息", en: "Channels and messages").text(lang)))
     }
 
     private var inboxCount: Int {
@@ -263,6 +264,7 @@ struct IMListView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text(CheinCopy(zh: "打开\(row.title.zh)的会话", en: "Open \(row.title.en)’s chat").text(lang)))
         }
+        .onLongPressGesture { confirmHide(row) }
         .padding(.horizontal, CheinRadius.xs)
     }
 
@@ -319,6 +321,18 @@ struct IMListView: View {
         guard let index = convs.firstIndex(where: { $0.id == id }) else { return }
         convs[index].muted.toggle()
         session.toast(convs[index].muted ? "已开启免打扰" : "已关闭免打扰", convs[index].muted ? "Do Not Disturb on" : "Do Not Disturb turned off", haptic: .selection)
+    }
+
+    private func confirmHide(_ row: L06ConvRow) {
+        session.ask(
+            CheinCopy(zh: "删除这个会话？", en: "Delete this conversation?"),
+            message: CheinCopy(zh: "删除后聊天记录将从你的设备上清除，无法恢复。", en: "Chat history will be removed from your device and can't be recovered."),
+            confirm: CheinCopy(zh: "删除", en: "Delete")
+        ) {
+            guard let index = convs.firstIndex(where: { $0.id == row.id }) else { return }
+            convs[index].gone = true
+            session.toast("已删除", "Deleted", haptic: .medium)
+        }
     }
 
     private func hide(_ id: String) {

@@ -46,7 +46,7 @@ public struct L06MessagesScreen: View {
         switch route.pageID {
         case "im-list": IMListView(state: route.state)
         case "im-chat": L06ChatView(kind: .direct, state: route.state)
-        case "im-new": IMNewView(state: route.state)
+        case "im-new": L06NewMessages(state: route.state)
         case "friend-profile": FriendProfileView(state: route.state)
         case "blocked-users": BlockedUsersView(state: route.state)
         case "social-privacy": SocialPrivacyView()

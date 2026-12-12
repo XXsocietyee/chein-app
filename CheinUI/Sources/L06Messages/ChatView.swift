@@ -352,6 +352,7 @@ struct L06ChatView: View {
                             .font(.chein(.body))
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(minHeight: CheinHit.minimum)
+                            .accessibilityLabel(Text(CheinCopy(zh: "消息内容", en: "Message content").text(lang)))
                             .onChange(of: model.draft) { _, value in
                                 guard value.contains("\n") else {
                                     if kind == .room, value.last == "@" { sheet = .mention }
@@ -395,6 +396,7 @@ struct L06ChatView: View {
             .foregroundStyle(CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             .background(model.holding ? CheinColor.secondaryFill : CheinColor.surface, in: Capsule())
+            .accessibilityLabel(Text(CheinCopy(zh: "按住说话，松开发送", en: "Hold to talk, release to send").text(lang)))
             .overlay {
                 if model.holding {
                     VStack(spacing: CheinRadius.xs) {
@@ -641,6 +643,7 @@ struct L06ChatView: View {
                         bubbleBody(bubble)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(accessLabel(bubble).text(lang)))
                     .onLongPressGesture {
                         contextID = bubble.id
                         session.bump(.medium)
@@ -688,9 +691,28 @@ struct L06ChatView: View {
         case .voice: body = CheinCopy(zh: "[语音]", en: "[Voice]")
         case .location: body = CheinCopy(zh: "[位置]", en: "[Location]")
         case .route: body = CheinCopy(zh: "[路线]", en: "[Route]")
-        default: body = bubble.text
+        default:
+            body = bubble.kind == .card && bubble.text.zh.isEmpty
+                ? CheinCopy(zh: "[报名卡]", en: "[Sign-up card]")
+                : bubble.text
         }
         return CheinCopy(zh: "\(who.zh)：\(body.zh)", en: "\(who.en): \(body.en)")
+    }
+
+    private func accessLabel(_ bubble: L06Bubble) -> CheinCopy {
+        switch bubble.kind {
+        case .location:
+            return CheinCopy(zh: "导航到\(bubble.text.zh)", en: "Navigate to \(bubble.text.en)")
+        case .route:
+            return CheinCopy(zh: "查看路线或报名详情", en: "View route or sign-up details")
+        default:
+            if !bubble.text.zh.isEmpty { return bubble.text }
+            switch bubble.kind {
+            case .image: return CheinCopy(zh: "图片", en: "Image")
+            case .voice: return CheinCopy(zh: "语音", en: "Voice")
+            default: return CheinCopy(zh: "消息", en: "Message")
+            }
+        }
     }
 
     private func quoteLabel(_ id: String) -> CheinCopy {
@@ -704,7 +726,10 @@ struct L06ChatView: View {
         case .voice: body = CheinCopy(zh: "[语音]", en: "[Voice]")
         case .location: body = CheinCopy(zh: "[位置]", en: "[Location]")
         case .route: body = CheinCopy(zh: "[路线]", en: "[Route]")
-        default: body = quoted.text
+        default:
+            body = quoted.kind == .card && quoted.text.zh.isEmpty
+                ? CheinCopy(zh: "[报名卡]", en: "[Sign-up card]")
+                : quoted.text
         }
         return CheinCopy(zh: "\(who.zh)：\(body.zh)", en: "\(who.en): \(body.en)")
     }
