@@ -1,7 +1,76 @@
 import CheinDesign
+import SwiftUI
 
 public enum L01Frame {
-    /// Fill this with one spec per id in the test contract, same order.
-    /// Read states from the prototype page registration. Do not invent ids.
-    public static let pages: [CheinPageSpec] = []
+    /// Prototype registration order. Titles and states are copied from `proto/pages`.
+    public static let pages: [CheinPageSpec] = [
+        CheinPageSpec(id: "home", title: "首页", states: ["normal", "loading", "error", "signed-out"]),
+        CheinPageSpec(id: "roam", title: "漫游", states: ["normal", "no-permission", "empty", "signed-out"]),
+        CheinPageSpec(id: "clubs", title: "俱乐部", states: ["normal", "loading", "empty", "signed-out"]),
+        CheinPageSpec(id: "post-feed", title: "帖文", states: ["normal", "loading", "empty", "signed-out"]),
+        CheinPageSpec(id: "template", title: "模板", states: ["normal", "loading", "empty"]),
+        CheinPageSpec(id: "me", title: "主页", states: ["normal", "empty", "loading", "signed-out"]),
+        CheinPageSpec(id: "channel", title: "频道", states: ["normal", "empty", "signed-out"]),
+        CheinPageSpec(id: "login", title: "登录", states: ["normal", "submitting", "error"]),
+        CheinPageSpec(id: "onb-hero", title: "欢迎", states: ["normal"]),
+        CheinPageSpec(id: "onb-location", title: "开启定位", states: ["normal", "loc-alert", "loc-allowed", "loc-reduced", "loc-precise", "loc-denied"]),
+        CheinPageSpec(id: "onb-stamp", title: "第一枚印", states: ["normal", "stamp-approx", "stamp-manual", "stamp-done"]),
+        CheinPageSpec(id: "onb-account", title: "延迟登录", states: ["normal", "acct-save", "acct-post", "acct-buy"]),
+        CheinPageSpec(id: "impact-month", title: "本月足迹", states: ["normal", "first-month", "empty"]),
+        CheinPageSpec(id: "impact-memory", title: "老城记忆", states: ["normal", "mine-empty"]),
+        CheinPageSpec(id: "safety-share", title: "夜行安全", states: ["normal", "sharing", "no-contacts"]),
+        CheinPageSpec(id: "privacy-nearby", title: "附近可见", states: ["normal", "visible", "signed-out"]),
+        CheinPageSpec(id: "widgets-gallery", title: "小组件", states: ["normal", "dawn", "dusk", "night", "clear", "tinted", "annotated"])
+    ]
+
+    public static let rootIDs: Set<String> = ["home", "roam", "clubs", "post-feed", "template", "me", "channel"]
+}
+
+public struct L01FrameShell: View {
+    @StateObject private var session = L01Session()
+    private let bootPage: String
+    private let bootState: String
+
+    public init(page: String = "home", state: String = "normal") {
+        bootPage = page
+        bootState = state
+    }
+
+    public var body: some View {
+        L01ShellBody()
+            .environmentObject(session)
+            .onAppear { session.boot(page: bootPage, state: bootState) }
+    }
+}
+
+struct L01Screen: View {
+    let id: String
+    let state: String
+
+    var body: some View {
+        switch id {
+        case "home": HomePage(state: state)
+        case "roam": RoamPage(state: state)
+        case "clubs": ClubsPage(state: state)
+        case "post-feed": PostFeedPage(state: state)
+        case "template": TemplatePage(state: state)
+        case "me": MePage(state: state)
+        case "channel": ChannelPage(state: state)
+        case "login": LoginPage(state: state)
+        case "onb-hero": OnbHeroPage()
+        case "onb-location": OnbLocationPage(state: state)
+        case "onb-stamp": OnbStampPage(state: state)
+        case "onb-account": OnbAccountPage(state: state)
+        case "impact-month": ImpactMonthPage(state: state)
+        case "impact-memory": ImpactMemoryPage(state: state)
+        case "safety-share": SafetySharePage(state: state)
+        case "privacy-nearby": PrivacyNearbyPage(state: state)
+        case "widgets-gallery": WidgetsGalleryPage(state: state)
+        default: L01LinkedPage(id: id)
+        }
+    }
+}
+
+#Preview("Frame") {
+    L01FrameShell()
 }
