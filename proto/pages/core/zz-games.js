@@ -21,6 +21,9 @@
     def('monopoly', 'monopoly');
     def('city-fog', 'mist', { title: '城市迷雾' });
     def('orient-world', 'orient');
+    // owner 12-12: the play screen IS the finished theme-world game (its text reveal + map effects), never the stand-in page
+    def('play-session', 'orient', { title: '城市定向' });
+    def('orienteering', 'orient', { title: '城市定向' });
     return start.apply(this, arguments);
   };
   // routes into the games

@@ -461,11 +461,15 @@
     const isCover = !!(cover || (res && res.cover));
     const ownClose = /data-close/.test(html.slice(0, 600)) || /data-close-own/.test(html) || /^\s*<h4/.test(html);
     sheetEl.innerHTML = isCover ? `<button class="glass-btn cover-x" data-close aria-label="关闭">${P.icon('xmark', 18)}</button>${html}` : `<div class="grab" role="button" aria-label="调整高度"></div>${ownClose ? '' : `<button class="sh-x" data-close aria-label="关闭">${P.icon('xmark', 16)}</button>`}${html}`;
-    sheetEl.classList.toggle('full', !!(full || (res && res.full)));
+    // owner 12-12: a form (or anything taller than the medium detent) is never shown cut off at half height — it opens full screen
+    const isPop = !!(pop || (res && res.pop));
+    const formy = !isPop && /<(input|textarea|select)\b/i.test(html);
+    sheetEl.classList.toggle('full', !!(full || (res && res.full) || formy));
     sheetEl.classList.toggle('cover', isCover);
     sheetEl.classList.toggle('pop', !!(pop || (res && res.pop)));
     sheetEl.scrollTop = 0;
     initControls(sheetEl); progressive(sheetEl); bindCreateTheme(sheetEl);
+    if (!isPop && !isCover && !sheetEl.classList.contains('full') && sheetEl.scrollHeight > sheetEl.clientHeight + 8) sheetEl.classList.add('full');
     scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => sheetEl.classList.add('on')));
   }
   // create-theme colour sheet behaviour
@@ -589,7 +593,13 @@
   });
 
   /* tab bar */
-  document.querySelectorAll('.ti').forEach((b) => b.addEventListener('click', () => { if (left._suppress) return; switchTab(b.dataset.tab); }));
+  document.querySelectorAll('.ti').forEach((b) => b.addEventListener('click', () => {
+    if (left._suppress) return;
+    // owner 12-12: in the collapsed dock, tapping the tab circle only expands the dock — the page keeps its place
+    if (tabbar.classList.contains('mini') || tabbar.classList.contains('expanded')) { tabbar.classList.remove('mini'); if (expanded) setExpanded(false); requestAnimationFrame(() => P.placeLens && P.placeLens(true)); return; }
+    if (b.dataset.tab === currentTab && stack.length === 1) return; // already here: stay put
+    switchTab(b.dataset.tab);
+  }));
   const statusPop = document.createElement('div'); statusPop.className = 'status-pop'; statusPop.setAttribute('role', 'menu');
   const STATUS = [['online', '在线', '#30D158'], ['idle', '闲置', '#FFD60A'], ['dnd', '请勿打扰', '#FF453A'], ['invisible', '隐身', '#8E8E93']];
   let status = 'online';

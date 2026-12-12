@@ -783,6 +783,10 @@ html[lang="en"] .gameplay-sub,html[lang="en"] .gameplay-k{font-family:var(--sys)
 .tgtabs .seg .thumb{display:block!important;top:4px!important;bottom:4px!important;height:auto!important;border-radius:21px!important;background:rgba(0,0,0,.55)!important;box-shadow:inset 0 1px 2px rgba(0,0,0,.5)!important;transition:left .3s cubic-bezier(.3,1.25,.5,1),width .3s cubic-bezier(.3,1.25,.5,1),transform .3s var(--spring),background .12s,box-shadow .12s!important;z-index:0}
 .tgtabs .seg .thumb.moving{background:rgba(255,255,255,.04)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.38),inset 0 6px 14px rgba(255,255,255,.1),0 6px 18px rgba(0,0,0,.35)!important;transform:scaleX(1.18) scaleY(1.08);backdrop-filter:saturate(1.6) brightness(1.15);-webkit-backdrop-filter:saturate(1.6) brightness(1.15)}
 .tgtabs .seg::after{display:none!important}
+/* 漫游护照 pane: plain black page (mini-program), the map and its pins step away */
+.screen[data-page="roam"].pp-on{background:#000!important}
+.screen[data-page="roam"].pp-on>.amb,.screen[data-page="roam"].pp-on .roam-pins{opacity:0;transition:opacity .25s}
+.screen[data-page="roam"]>.amb,.screen[data-page="roam"] .roam-pins{transition:opacity .25s}
 
 </style>
 
@@ -1319,11 +1323,15 @@ html[lang="en"] .gameplay-sub,html[lang="en"] .gameplay-k{font-family:var(--sys)
     const isCover = !!(cover || (res && res.cover));
     const ownClose = /data-close/.test(html.slice(0, 600)) || /data-close-own/.test(html) || /^\s*<h4/.test(html);
     sheetEl.innerHTML = isCover ? `<button class="glass-btn cover-x" data-close aria-label="关闭">${P.icon('xmark', 18)}</button>${html}` : `<div class="grab" role="button" aria-label="调整高度"></div>${ownClose ? '' : `<button class="sh-x" data-close aria-label="关闭">${P.icon('xmark', 16)}</button>`}${html}`;
-    sheetEl.classList.toggle('full', !!(full || (res && res.full)));
+    // owner 12-12: a form (or anything taller than the medium detent) is never shown cut off at half height — it opens full screen
+    const isPop = !!(pop || (res && res.pop));
+    const formy = !isPop && /<(input|textarea|select)\b/i.test(html);
+    sheetEl.classList.toggle('full', !!(full || (res && res.full) || formy));
     sheetEl.classList.toggle('cover', isCover);
     sheetEl.classList.toggle('pop', !!(pop || (res && res.pop)));
     sheetEl.scrollTop = 0;
     initControls(sheetEl); progressive(sheetEl); bindCreateTheme(sheetEl);
+    if (!isPop && !isCover && !sheetEl.classList.contains('full') && sheetEl.scrollHeight > sheetEl.clientHeight + 8) sheetEl.classList.add('full');
     scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => sheetEl.classList.add('on')));
   }
   // create-theme colour sheet behaviour
@@ -1447,7 +1455,13 @@ html[lang="en"] .gameplay-sub,html[lang="en"] .gameplay-k{font-family:var(--sys)
   });
 
   /* tab bar */
-  document.querySelectorAll('.ti').forEach((b) => b.addEventListener('click', () => { if (left._suppress) return; switchTab(b.dataset.tab); }));
+  document.querySelectorAll('.ti').forEach((b) => b.addEventListener('click', () => {
+    if (left._suppress) return;
+    // owner 12-12: in the collapsed dock, tapping the tab circle only expands the dock — the page keeps its place
+    if (tabbar.classList.contains('mini') || tabbar.classList.contains('expanded')) { tabbar.classList.remove('mini'); if (expanded) setExpanded(false); requestAnimationFrame(() => P.placeLens && P.placeLens(true)); return; }
+    if (b.dataset.tab === currentTab && stack.length === 1) return; // already here: stay put
+    switchTab(b.dataset.tab);
+  }));
   const statusPop = document.createElement('div'); statusPop.className = 'status-pop'; statusPop.setAttribute('role', 'menu');
   const STATUS = [['online', '在线', '#30D158'], ['idle', '闲置', '#FFD60A'], ['dnd', '请勿打扰', '#FF453A'], ['invisible', '隐身', '#8E8E93']];
   let status = 'online';
@@ -1768,7 +1782,7 @@ window.__EN={"A.points = 320; // 100 积分 = ¥1": "A.points = 320; // 100 poin
       if (P.roamPassportBind) P.roamPassportBind(root, { state: ctx.state === 'signed-out' ? 'guest' : 'normal' });
       // 漫游护照 is a fixed dark page: no 继续游戏 over it (owner 12-12)
       const tb = document.getElementById('tabbar');
-      root.querySelectorAll('[data-pane="roamseg"] button').forEach((b, i) => b.addEventListener('click', () => { if (tb) tb.classList.toggle('mp-off', i === 1); }));
+      root.querySelectorAll('[data-pane="roamseg"] button').forEach((b, i) => b.addEventListener('click', () => { if (tb) tb.classList.toggle('mp-off', i === 1); root.classList.toggle('pp-on', i === 1); })); // 漫游护照 sits on plain black, like the mini-program
     },
     states: ['normal', 'no-permission', 'empty', 'signed-out'],
     refs: { normal: 'B01-roam-intro', 'no-permission': 'B03-roam-noperm', empty: 'B04-roam-notrack' },
@@ -1783,7 +1797,7 @@ window.__EN={"A.points = 320; // 100 积分 = ¥1": "A.points = 320; // 100 poin
         : `<div class="hscroll">${data.topics.slice(0, 3).map((t, i) => `<div class="ticket" style="--tc:${['#62B26F', '#5B8DEF', '#E8A23A'][i]}" data-push="play-hub" data-params='{"id":"${t.id}"}'><div class="stub">${I(['route', 'compass', 'flag'][i], 26)}<small>NO.0${i + 1}</small></div><div class="body"><b>${t.title}</b><span>${t.sub}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>`;
       return `${pins}<div class="roam-c"><div class="lt">漫游</div>${perm}<div class="roam-tabs" style="display:flex;align-items:center;justify-content:space-between">${ui.seg(['开始漫游', '漫游护照'], 0, 'roamseg', 'plain').replace('margin:0 16px', '')}</div>${ui.pane('roamseg', 0, tickets)}${ui.pane('roamseg', 1, P.roamPassport ? P.roamPassport({ state, P, ui, data }, { state: state === 'signed-out' ? 'guest' : 'normal' }) : '')}
         ${ui.pane('roamseg', 0, `<div style="height:196px"></div>
-        <div class="sec"><h3>附近活动<span>本城推荐</span></h3><button class="link" data-push="activity-list">全部 ${I('chev', 14)}</button></div>
+        <div class="sec"><h3>附近活动</h3><button class="link" data-push="activity-list">全部 ${I('chev', 14)}</button></div>
         <div class="hscroll">${data.activities.map((a) => `<div class="pcard" style="width:250px;height:170px;background-image:url(${a.img})" data-push="activity-detail" data-params='{"id":"${a.id}"}'><div class="cap"><b>${a.title}</b><span>${a.when} · ${a.where}</span></div></div>`).join('')}</div>`)}</div>`;
     },
   });
@@ -2301,6 +2315,9 @@ html[lang="en"] [class*="-step"] span,html[lang="en"] [class*="steps"] span{hyph
     def('monopoly', 'monopoly');
     def('city-fog', 'mist', { title: '城市迷雾' });
     def('orient-world', 'orient');
+    // owner 12-12: the play screen IS the finished theme-world game (its text reveal + map effects), never the stand-in page
+    def('play-session', 'orient', { title: '城市定向' });
+    def('orienteering', 'orient', { title: '城市定向' });
     return start.apply(this, arguments);
   };
   // routes into the games
