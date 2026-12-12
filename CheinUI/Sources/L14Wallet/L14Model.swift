@@ -1,0 +1,692 @@
+import CheinDesign
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
+#if canImport(AppKit)
+import AppKit
+#endif
+
+enum L14Tone {
+    case ok, warn, err, mute
+}
+
+enum L14TitleKind: Equatable {
+    case company, personal
+}
+
+enum L14PointLink: Equatable {
+    case order(String)
+    case coupon
+    case dismiss
+}
+
+enum L14Sheet: String, Identifiable {
+    case more
+    case support
+    case pickTitle
+    case send
+    case rules
+    case point
+    case withdrawal
+    case stages
+    case withdrawCS
+    var id: String { rawValue }
+}
+
+enum L14Dialog: Identifiable, Equatable {
+    case withdrawInvoice(String)
+    case deleteTitle(String)
+    case callSupport
+
+    var id: String {
+        switch self {
+        case .withdrawInvoice(let id): return "wi-\(id)"
+        case .deleteTitle(let id): return "dt-\(id)"
+        case .callSupport: return "call"
+        }
+    }
+}
+
+struct L14Route: Equatable {
+    let token: Int
+    var pageID: String
+    var state: String
+    var invoiceID: String
+    var titleID: String?
+}
+
+struct L14Title: Identifiable, Equatable {
+    let id: String
+    var kind: L14TitleKind
+    var nameZH: String
+    var nameEN: String
+    var masked: String?
+    var isDefault: Bool
+
+    func name(_ lang: CheinLang) -> String { lang == .en ? nameEN : nameZH }
+}
+
+struct L14InvoiceOrder: Equatable {
+    let name: CheinCopy
+    let amount: Double
+}
+
+struct L14Invoice: Identifiable, Equatable {
+    let id: String
+    var status: String
+    var key: String
+    var titleID: String
+    var created: CheinCopy
+    var issuer: CheinCopy
+    var orders: [L14InvoiceOrder]
+    var total: Double
+    var invoiceNo: String?
+    var issued: CheinCopy?
+    var reason: CheinCopy?
+}
+
+struct L14ApplyOrder: Identifiable, Equatable {
+    let id: String
+    let name: CheinCopy
+    let amount: Double
+}
+
+struct L14ApplyGroup: Identifiable, Equatable {
+    let id: String
+    let name: CheinCopy?
+    let blocked: Bool
+    let rows: [L14ApplyOrder]
+}
+
+struct L14Point: Identifiable, Equatable {
+    let id: String
+    let reason: CheinCopy
+    let time: CheinCopy
+    let delta: Int
+    let after: Int
+    let link: L14PointLink
+}
+
+struct L14PointGroup: Identifiable, Equatable {
+    let id: String
+    let month: CheinCopy
+    var rows: [L14Point]
+}
+
+struct L14Withdrawal: Identifiable, Equatable {
+    let id: String
+    let time: String
+    let amount: Double
+    let status: Int
+}
+
+enum L14Money {
+    static func full(_ value: Double) -> String {
+        String(format: "¥%.2f", locale: Locale(identifier: "en_US_POSIX"), value)
+    }
+
+    static func trim(_ value: Double) -> String {
+        if value.rounded() == value {
+            return "¥\(Int(value))"
+        }
+        return full(value)
+    }
+}
+
+enum L14Fixture {
+    static let fallbackNumber = "26312000000041183572"
+    static let supportName = "城瘾客服"
+
+    static let titles: [L14Title] = [
+        L14Title(id: "h1", kind: .company, nameZH: L14Copy.companyName.zh, nameEN: L14Copy.companyName.en, masked: "9131********2X3X", isDefault: true),
+        L14Title(id: "h2", kind: .personal, nameZH: L14Copy.explorer.zh, nameEN: L14Copy.explorer.en, masked: nil, isDefault: false)
+    ]
+
+    static let invoices: [L14Invoice] = [
+        L14Invoice(id: "i1", status: "SUBMITTED", key: "ing", titleID: "h1", created: CheinCopy(zh: "12月10日 20:14", en: "Dec 10, 20:14"), issuer: L14Copy.bundClub, orders: [L14InvoiceOrder(name: L14Copy.adultBund, amount: 136)], total: 136, invoiceNo: nil, issued: nil, reason: nil),
+        L14Invoice(id: "i2", status: "ISSUED", key: "issued", titleID: "h1", created: CheinCopy(zh: "12月2日 18:30", en: "Dec 2, 18:30"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.adultMidlife, amount: 39), L14InvoiceOrder(name: L14Copy.foodPass, amount: 39)], total: 78, invoiceNo: fallbackNumber, issued: CheinCopy(zh: "12月3日 10:22", en: "Dec 3, 10:22"), reason: nil),
+        L14Invoice(id: "i3", status: "REJECTED", key: "rejected", titleID: "h2", created: CheinCopy(zh: "11月26日 09:12", en: "Nov 26, 09:12"), issuer: L14Copy.creekPhoto, orders: [L14InvoiceOrder(name: L14Copy.familyFilm, amount: 98)], total: 98, invoiceNo: nil, issued: nil, reason: L14Copy.fallbackReason),
+        L14Invoice(id: "i4", status: "CANCELLED", key: "cancelled", titleID: "h2", created: CheinCopy(zh: "11月20日 15:47", en: "Nov 20, 15:47"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.prefabPass, amount: 29)], total: 29, invoiceNo: nil, issued: nil, reason: nil),
+        L14Invoice(id: "i5", status: "PAUSED", key: "paused", titleID: "h1", created: CheinCopy(zh: "11月22日 11:05", en: "Nov 22, 11:05"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.heatTicket, amount: 59)], total: 59, invoiceNo: nil, issued: nil, reason: nil)
+    ]
+
+    static let applyGroups: [L14ApplyGroup] = [
+        L14ApplyGroup(id: "g1", name: L14Copy.bundClub, blocked: false, rows: [
+            L14ApplyOrder(id: "o1", name: L14Copy.adultBund, amount: 126)
+        ]),
+        L14ApplyGroup(id: "g2", name: L14Copy.cheinOfficial, blocked: false, rows: [
+            L14ApplyOrder(id: "o5", name: L14Copy.adultMidlife, amount: 39),
+            L14ApplyOrder(id: "o3x", name: L14Copy.foodPass, amount: 39),
+            L14ApplyOrder(id: "o10", name: L14Copy.filmPack, amount: 25)
+        ]),
+        L14ApplyGroup(id: "g3", name: nil, blocked: true, rows: [
+            L14ApplyOrder(id: "o4", name: L14Copy.heatTicket, amount: 59)
+        ])
+    ]
+
+    static let recentPoints: [L14PointGroup] = [
+        L14PointGroup(id: "2026-12", month: L14Copy.dec2026, rows: [
+            L14Point(id: "p1", reason: CheinCopy(zh: "完成「外滩夜行」通关奖励", en: "Completion reward for “Bund Night Walk”"), time: CheinCopy(zh: "12月10日 21:40", en: "Dec 10, 21:40"), delta: 120, after: 1280, link: .dismiss),
+            L14Point(id: "p2", reason: CheinCopy(zh: "订单抵扣 · 外滩夜行", en: "Order discount · Bund night walk"), time: CheinCopy(zh: "12月10日 19:01", en: "Dec 10, 19:01"), delta: -1000, after: 1160, link: .order("o1")),
+            L14Point(id: "p3", reason: CheinCopy(zh: "每日探索签到", en: "Daily explore check-in"), time: CheinCopy(zh: "12月9日 08:12", en: "Dec 9, 08:12"), delta: 5, after: 2160, link: .dismiss),
+            L14Point(id: "p4", reason: CheinCopy(zh: "邀请好友「阿柚」注册", en: "Invite friend \"A-You\" to sign up"), time: CheinCopy(zh: "12月6日 13:30", en: "Dec 6, 13:30"), delta: 200, after: 2155, link: .dismiss)
+        ]),
+        L14PointGroup(id: "2026-11", month: L14Copy.nov2026, rows: [
+            L14Point(id: "p5", reason: CheinCopy(zh: "退款返还 · 反预制人生实验", en: "Refund · Anti-Prefab Life Experiment"), time: CheinCopy(zh: "11月30日 16:20", en: "Nov 30, 16:20"), delta: 300, after: 1955, link: .order("o6")),
+            L14Point(id: "p6", reason: CheinCopy(zh: "兑换城市印章「外白渡桥」", en: "Redeem city stamp \"Waibaidu Bridge\""), time: CheinCopy(zh: "11月24日 19:44", en: "Nov 24, 19:44"), delta: -300, after: 1655, link: .coupon),
+            L14Point(id: "p7", reason: CheinCopy(zh: "帖文获得 10 个赞", en: "Post got 10 likes"), time: CheinCopy(zh: "11月21日 22:03", en: "Nov 21, 22:03"), delta: 10, after: 1955, link: .dismiss),
+            L14Point(id: "p8", reason: CheinCopy(zh: "首次完成城市定向", en: "First City Orienteering completed"), time: CheinCopy(zh: "11月18日 12:10", en: "Nov 18, 12:10"), delta: 500, after: 1945, link: .dismiss)
+        ])
+    ]
+
+    static let olderPoints = L14PointGroup(id: "2026-10", month: L14Copy.oct2026, rows: [
+        L14Point(id: "p9", reason: CheinCopy(zh: "新人注册礼", en: "New-user welcome gift"), time: CheinCopy(zh: "10月31日 09:00", en: "Oct 31, 09:00"), delta: 1000, after: 1445, link: .dismiss),
+        L14Point(id: "p10", reason: CheinCopy(zh: "完善个人资料", en: "Complete your profile"), time: CheinCopy(zh: "10月31日 09:06", en: "Oct 31, 09:06"), delta: 50, after: 1495, link: .dismiss),
+        L14Point(id: "p11", reason: CheinCopy(zh: "兑换「胶片冲洗 9 折」", en: "Redeem \"10% off film developing\""), time: CheinCopy(zh: "10月31日 20:10", en: "Oct 31, 20:10"), delta: -50, after: 1445, link: .coupon)
+    ])
+
+    static let withdrawals: [L14Withdrawal] = [
+        L14Withdrawal(id: "x1", time: "2026-12-08 14:22", amount: 320, status: 0),
+        L14Withdrawal(id: "x2", time: "2026-12-01 09:10", amount: 500, status: 1),
+        L14Withdrawal(id: "x3", time: "2026-11-20 18:45", amount: 88, status: 2),
+        L14Withdrawal(id: "x4", time: "2026-11-02 11:31", amount: 1200, status: 1)
+    ]
+
+    static let olderWithdrawals: [L14Withdrawal] = [
+        L14Withdrawal(id: "x5", time: "2026-10-15 10:02", amount: 260, status: 1),
+        L14Withdrawal(id: "x6", time: "2026-09-30 21:47", amount: 150, status: 1)
+    ]
+
+    static let withdrawable = 320.0
+    static let pendingSettlement = 128.5
+    static let lifetimeEarnings = 1688.0
+    static let successFallbackCount = 1
+    static let successFallbackAmount = 126.0
+}
+
+final class L14Session: ObservableObject {
+    @Published var lang: CheinLang
+    @Published var routes: [L14Route]
+    @Published var titles: [L14Title]
+    @Published var invoices: [L14Invoice]
+    @Published var selectedTitleID: String
+    @Published var selectedOrders: Set<String> = []
+    @Published var issuerID: String?
+    @Published var invoiceTab = 0
+    @Published var pointFilter = 0
+    @Published var showOlderPoints = false
+    @Published var loadingOlderPoints = false
+    @Published var showOlderWithdrawals = false
+    @Published var loadingOlderWithdrawals = false
+    @Published var pickedPointID: String?
+    @Published var pickedWithdrawID = "x1"
+    @Published var email = "tanxz@example.com"
+    @Published var sheet: L14Sheet?
+    @Published var dialog: L14Dialog?
+    @Published var toastText: String?
+    @Published var toastID = 0
+    @Published var lastLink = ""
+    @Published var submitNonce = 0
+    @Published var successTick = 0
+    @Published var warningTick = 0
+    @Published var errorTick = 0
+    @Published var selectionTick = 0
+    @Published var didOpenCS = false
+
+    private var routeSeq: Int
+    private var titleSeq = 10
+
+    init(pageID: String, state: String, lang: CheinLang) {
+        self.lang = lang
+        var titleID: String?
+        if pageID == "invoice-title-edit", state == "edit" {
+            titleID = "h1"
+        }
+        routeSeq = 1
+        routes = [L14Route(token: 1, pageID: pageID, state: state, invoiceID: "i1", titleID: titleID)]
+        titles = L14Fixture.titles
+        invoices = L14Fixture.invoices
+        selectedTitleID = "h1"
+    }
+
+    var route: L14Route { routes[routes.count - 1] }
+
+    func t(_ copy: CheinCopy) -> String { copy.text(lang) }
+
+    func say(_ copy: CheinCopy, _ haptic: CheinHaptic = .success) {
+        toastText = copy.text(lang)
+        toastID += 1
+        chime(haptic)
+    }
+
+    func chime(_ haptic: CheinHaptic) {
+        switch haptic {
+        case .warning: warningTick += 1
+        case .error: errorTick += 1
+        case .selection, .light: selectionTick += 1
+        default: successTick += 1
+        }
+    }
+
+    func go(_ pageID: String, state: String = "normal", invoiceID: String? = nil, titleID: String? = nil) {
+        lastLink = CheinLink.to(pageID)
+        sheet = nil
+        dialog = nil
+        guard L14Wallet.pages.contains(where: { $0.id == pageID }) else { return }
+        routeSeq += 1
+        routes.append(L14Route(token: routeSeq, pageID: pageID, state: state, invoiceID: invoiceID ?? "i1", titleID: titleID))
+    }
+
+    func back() {
+        guard routes.count > 1 else { return }
+        routes.removeLast()
+    }
+
+    func setState(_ state: String) {
+        guard !routes.isEmpty else { return }
+        var copy = routes
+        copy[copy.count - 1].state = state
+        routes = copy
+    }
+
+    func present(_ next: L14Sheet) { sheet = next }
+
+    func closeSheet() { sheet = nil }
+
+    func largeTitle() -> String {
+        switch route.pageID {
+        case "invoice-list": return t(L14Copy.myInvoices)
+        case "invoice-apply": return t(L14Copy.requestInvoice)
+        case "invoice-detail": return t(L14Copy.invoiceDetails)
+        case "invoice-titles": return t(L14Copy.invoiceTitles)
+        case "invoice-title-edit":
+            return t(editingTitle ? L14Copy.editTitle : L14Copy.addTitle)
+        case "points-history": return t(L14Copy.pointsHistory)
+        case "withdraw-history": return t(L14Copy.withdrawHistory)
+        case "withdraw-apply": return t(L14Copy.withdraw)
+        default: return ""
+        }
+    }
+
+    var editingTitle: Bool {
+        route.state == "edit" || route.titleID != nil
+    }
+
+    func titleLine(_ title: L14Title) -> String {
+        var parts = [title.kind == .company ? t(L14Copy.company) : t(L14Copy.personal)]
+        if let masked = title.masked, !masked.isEmpty { parts.append(masked) }
+        if title.isDefault { parts.append(t(L14Copy.defaultMark)) }
+        return parts.joined(separator: " · ")
+    }
+
+    func ordersPhrase(_ count: Int) -> String {
+        if lang == .en { return count == 1 ? "1 order" : "\(count) orders" }
+        return "\(count) 笔"
+    }
+
+    func ordersLong(_ count: Int) -> String {
+        if lang == .en { return count == 1 ? "1 order" : "\(count) orders" }
+        return "\(count) 笔订单"
+    }
+
+    func balanceLabel(_ value: Int) -> String {
+        "\(t(L14Copy.balanceWord)) \(value)"
+    }
+
+    func deltaText(_ value: Int) -> String {
+        value > 0 ? "+\(value)" : "\(value)"
+    }
+
+    func filteredInvoices() -> [L14Invoice] {
+        let keys: [String]?
+        switch invoiceTab {
+        case 1: keys = ["ing", "paused"]
+        case 2: keys = ["issued"]
+        case 3: keys = ["rejected"]
+        case 4: keys = ["cancelled"]
+        default: keys = nil
+        }
+        guard let keys else { return invoices }
+        return invoices.filter { keys.contains($0.key) }
+    }
+
+    func withdrawInvoice(_ id: String) {
+        guard let index = invoices.firstIndex(where: { $0.id == id }) else { return }
+        var copy = invoices
+        copy[index].status = "CANCELLED"
+        copy[index].key = "cancelled"
+        invoices = copy
+        dialog = nil
+        if route.state == "cancel-pending" { setState("normal") }
+        say(L14Copy.withdrawnDone, .warning)
+    }
+
+    func activeTitle() -> L14Title? {
+        if route.pageID == "invoice-apply", route.state == "no-title" { return nil }
+        if titles.isEmpty { return nil }
+        return titles.first { $0.id == selectedTitleID } ?? titles.first
+    }
+
+    var applyCount: Int {
+        L14Fixture.applyGroups.flatMap(\.rows).filter { selectedOrders.contains($0.id) }.count
+    }
+
+    var applyTotal: Double {
+        L14Fixture.applyGroups.flatMap(\.rows).filter { selectedOrders.contains($0.id) }.reduce(0) { $0 + $1.amount }
+    }
+
+    var successCount: Int { applyCount == 0 ? L14Fixture.successFallbackCount : applyCount }
+
+    var successTotal: Double { applyTotal == 0 ? L14Fixture.successFallbackAmount : applyTotal }
+
+    func successMessage() -> String {
+        let countLine = lang == .en
+            ? "\(ordersPhrase(successCount)) · invoice amount \(L14Money.full(successTotal))"
+            : "\(successCount) 笔订单 · 开票金额 \(L14Money.full(successTotal))"
+        return countLine + "\n" + t(L14Copy.successDetail)
+    }
+
+    func applyBlock() -> CheinCopy? {
+        switch route.state {
+        case "max": return L14Copy.maxMerge
+        case "failed": return L14Copy.orderChanged
+        case "unknown": return L14Copy.applyUnconfirmed
+        case "no-title": return L14Copy.noTitles
+        case "empty": return L14Copy.pickOrders
+        default: break
+        }
+        if activeTitle() == nil { return L14Copy.noTitles }
+        if applyCount == 0 { return L14Copy.pickOrders }
+        return nil
+    }
+
+    func toggleOrder(_ id: String, group: String, blocked: Bool) {
+        if blocked {
+            say(L14Copy.issuerLater, .warning)
+            return
+        }
+        if let issuerID, issuerID != group, !selectedOrders.isEmpty {
+            say(L14Copy.separateIssuer, .warning)
+            return
+        }
+        if selectedOrders.contains(id) { selectedOrders.remove(id) }
+        else { selectedOrders.insert(id) }
+        issuerID = selectedOrders.isEmpty ? nil : group
+        chime(.selection)
+    }
+
+    func toggleGroup(_ group: L14ApplyGroup) {
+        if let issuerID, issuerID != group.id, !selectedOrders.isEmpty {
+            say(L14Copy.separateIssuer, .warning)
+            return
+        }
+        let ids = Set(group.rows.map(\.id))
+        if ids.allSatisfy({ selectedOrders.contains($0) }) {
+            selectedOrders.subtract(ids)
+            issuerID = selectedOrders.isEmpty ? nil : issuerID
+        } else {
+            selectedOrders.formUnion(ids)
+            issuerID = group.id
+        }
+        chime(.selection)
+    }
+
+    func chooseTitle(_ id: String) {
+        selectedTitleID = id
+        closeSheet()
+        if route.state == "no-title" { setState("normal") }
+        say(L14Copy.titleChosen, .success)
+    }
+
+    func resetApplySelection() {
+        selectedOrders = []
+        issuerID = nil
+        setState("normal")
+        chime(.selection)
+    }
+
+    func beginApplySubmit() {
+        if let reason = applyBlock() {
+            say(reason, .warning)
+            return
+        }
+        submitNonce += 1
+        let nonce = submitNonce
+        setState("submitting")
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            guard self.submitNonce == nonce, self.route.pageID == "invoice-apply", self.route.state == "submitting" else { return }
+            self.setState("success")
+            self.chime(.success)
+        }
+    }
+
+    func detailInvoice() -> L14Invoice {
+        invoices.first { $0.id == route.invoiceID } ?? invoices[0]
+    }
+
+    func detailKey(for invoice: L14Invoice) -> String {
+        switch route.state {
+        case "issued": return "issued"
+        case "rejected": return "rejected"
+        case "paused": return "paused"
+        case "cancelled": return "cancelled"
+        default: return invoice.key
+        }
+    }
+
+    func displayedNumber(for invoice: L14Invoice, key: String) -> String? {
+        guard key == "issued" else { return nil }
+        return invoice.invoiceNo ?? L14Fixture.fallbackNumber
+    }
+
+    func displayedIssued(for invoice: L14Invoice, key: String) -> CheinCopy? {
+        guard key == "issued" else { return nil }
+        return invoice.issued ?? L14Copy.fallbackIssued
+    }
+
+    func copyText(_ text: String, outcome: CheinCopy) {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = text
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #endif
+        say(outcome, .success)
+    }
+
+    func deleteTitle(_ id: String) {
+        titles.removeAll { $0.id == id }
+        dialog = nil
+        say(L14Copy.deleted, .warning)
+        if route.pageID == "invoice-title-edit" {
+            if routes.count > 1 {
+                back()
+                if route.pageID == "invoice-titles" { setState("normal") }
+            }
+        }
+    }
+
+    func beginTitleSave(name: String, tax: String, company: Bool, isDefault: Bool, missing: CheinCopy?) {
+        if let missing {
+            say(missing, .warning)
+            return
+        }
+        submitNonce += 1
+        let nonce = submitNonce
+        let editing = editingTitle
+        let titleID = route.titleID
+        setState("submitting")
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard self.submitNonce == nonce, self.route.state == "submitting" else { return }
+            self.commitTitle(name: name, tax: tax, company: company, isDefault: isDefault, editing: editing, titleID: titleID)
+        }
+    }
+
+    func commitTitle(name: String, tax: String, company: Bool, isDefault: Bool, editing: Bool, titleID: String?) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isDefault {
+            for index in titles.indices { titles[index].isDefault = false }
+        }
+        let masked = maskTax(tax)
+        if editing, let titleID, let index = titles.firstIndex(where: { $0.id == titleID }) {
+            titles[index].kind = company ? .company : .personal
+            if lang == .en { titles[index].nameEN = trimmed } else { titles[index].nameZH = trimmed }
+            if company {
+                if let masked { titles[index].masked = masked }
+            } else {
+                titles[index].masked = nil
+            }
+            titles[index].isDefault = isDefault
+        } else {
+            titleSeq += 1
+            titles.append(L14Title(id: "h\(titleSeq)", kind: company ? .company : .personal, nameZH: trimmed, nameEN: trimmed, masked: company ? masked : nil, isDefault: isDefault))
+        }
+        say(L14Copy.saved, .success)
+        if routes.count > 1 {
+            back()
+            if route.pageID == "invoice-titles" { setState("normal") }
+        } else {
+            setState(editing ? "edit" : "normal")
+        }
+    }
+
+    func maskTax(_ tax: String) -> String? {
+        let cleaned = tax.uppercased().filter { $0.isNumber || ($0.isASCII && $0.isLetter) }
+        guard cleaned.count >= 8 else { return nil }
+        return "\(cleaned.prefix(4))********\(cleaned.suffix(4))"
+    }
+
+    func confirmList() {
+        setState("normal")
+        say(L14Copy.confirmedSubmitted, .success)
+    }
+
+    func confirmApply() {
+        setState("success")
+        chime(.success)
+    }
+
+    func confirmTitles() {
+        setState("normal")
+        say(L14Copy.saveConfirmed, .success)
+    }
+
+    func confirmEdit() {
+        say(L14Copy.saveConfirmed, .success)
+        if routes.count > 1 { back() } else { setState("normal") }
+    }
+
+    func refreshPending() {
+        setState("cancelled")
+        say(L14Copy.withdrawConfirmed, .success)
+    }
+
+    func savePDF() { say(L14Copy.pdfSaved, .success) }
+
+    func sendEmail() {
+        closeSheet()
+        say(L14Copy.emailSent, .success)
+    }
+
+    func placeCall() {
+        dialog = nil
+        say(L14Copy.calling, .success)
+    }
+
+    func pointGroups() -> [L14PointGroup] {
+        var groups = L14Fixture.recentPoints
+        if showOlderPoints { groups.append(L14Fixture.olderPoints) }
+        return groups.compactMap { group in
+            let rows = group.rows.filter { row in
+                switch pointFilter {
+                case 1: return row.delta > 0
+                case 2: return row.delta < 0
+                default: return true
+                }
+            }
+            guard !rows.isEmpty else { return nil }
+            var copy = group
+            copy.rows = rows
+            return copy
+        }
+    }
+
+    func pickedPoint() -> L14Point? {
+        let all = L14Fixture.recentPoints.flatMap(\.rows) + L14Fixture.olderPoints.rows
+        return all.first { $0.id == pickedPointID }
+    }
+
+    func loadOlderPoints() {
+        guard !showOlderPoints, !loadingOlderPoints else { return }
+        loadingOlderPoints = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            self.showOlderPoints = true
+            self.loadingOlderPoints = false
+            self.chime(.selection)
+        }
+    }
+
+    func withdrawals() -> [L14Withdrawal] {
+        showOlderWithdrawals ? L14Fixture.withdrawals + L14Fixture.olderWithdrawals : L14Fixture.withdrawals
+    }
+
+    func pickedWithdrawal() -> L14Withdrawal {
+        let all = L14Fixture.withdrawals + L14Fixture.olderWithdrawals
+        return all.first { $0.id == pickedWithdrawID } ?? L14Fixture.withdrawals[0]
+    }
+
+    func withdrawStatus(_ status: Int) -> (CheinCopy, L14Tone) {
+        switch status {
+        case 1: return (L14Copy.withdrawOK, .ok)
+        case 2: return (L14Copy.withdrawFail, .err)
+        default: return (L14Copy.withdrawing, .warn)
+        }
+    }
+
+    func withdrawStages(_ status: Int) -> [(CheinCopy, Bool)] {
+        let past = status != 0
+        let last = status == 2 ? L14Copy.returnedBalance : L14Copy.credited
+        return [
+            (L14Copy.stageRequest, true),
+            (L14Copy.stageReview, true),
+            (L14Copy.stageBank, past),
+            (last, past)
+        ]
+    }
+
+    func serial(for id: String) -> String { "TX\(id.uppercased())20261208" }
+
+    func loadOlderWithdrawals() {
+        guard !showOlderWithdrawals, !loadingOlderWithdrawals else { return }
+        loadingOlderWithdrawals = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            self.showOlderWithdrawals = true
+            self.loadingOlderWithdrawals = false
+            self.chime(.selection)
+        }
+    }
+
+    func invoiceStatus(_ key: String) -> CheinCopy {
+        switch key {
+        case "paused": return L14Copy.refundCheck
+        case "issued": return L14Copy.issued
+        case "rejected": return L14Copy.rejected
+        case "cancelled": return L14Copy.withdrawn
+        default: return L14Copy.issuing
+        }
+    }
+
+    func invoiceTone(_ key: String) -> L14Tone {
+        switch key {
+        case "issued": return .ok
+        case "rejected": return .err
+        case "cancelled": return .mute
+        default: return .warn
+        }
+    }
+}
