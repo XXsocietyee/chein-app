@@ -303,6 +303,7 @@ struct L03RoamPinSheet: View {
     var onClose: () -> Void
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
+    @State private var castTaps = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -330,10 +331,23 @@ struct L03RoamPinSheet: View {
                     chrome.maps(for: poi.name.text(lang), lang: lang)
                 }
             }
-            CheinButton(L03Text.cast.text(lang), kind: .secondary) {
+            Button {
+                castTaps += 1
                 onClose()
                 chrome.go(CheinLink.to("city-stamp"))
+            } label: {
+                HStack(spacing: L03Measure.tight) {
+                    Image(systemName: "camera")
+                    Text(L03Text.cast.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .l03Fit()
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.secondaryFill, in: Capsule())
             }
+            .buttonStyle(.plain)
+            .cheinHaptic(.medium, trigger: castTaps)
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)

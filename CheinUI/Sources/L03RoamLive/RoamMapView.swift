@@ -27,6 +27,7 @@ struct RoamMapPage: View {
     @State private var routeOn = true
     @State private var dimDot = false
     @State private var segmentTaps = 0
+    @State private var startTaps = 0
 
     private var shown: String { mode ?? state }
     private var lit: Set<String> { shown == "empty" ? [] : L03Data.litCity }
@@ -100,6 +101,7 @@ struct RoamMapPage: View {
             sheetBody(item).l03DetentLarge(item == .list)
         }
         .cheinHaptic(.selection, trigger: segmentTaps)
+        .cheinHaptic(.medium, trigger: startTaps)
     }
 
     private var navBar: some View {
@@ -133,7 +135,7 @@ struct RoamMapPage: View {
         Button {
             mode = shown == "zoomed-out" ? "normal" : "zoomed-out"
         } label: {
-            pill(shown == "zoomed-out" ? "＋ " + L03Text.zoomIn.text(lang) : "－ " + L03Text.zoomOut.text(lang))
+            pill((shown == "zoomed-out" ? CheinCopy(zh: "＋ 放大", en: "＋ Zoom in") : CheinCopy(zh: "－ 缩小", en: "－ Zoom out")).text(lang))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(shown == "zoomed-out" ? CheinCopy(zh: "放大地图", en: "Zoom map").text(lang) : CheinCopy(zh: "缩小地图", en: "Zoom out").text(lang))
@@ -241,7 +243,21 @@ struct RoamMapPage: View {
                     }
                 }
             }
-            CheinButton(L03Text.start.text(lang)) { chrome.go(CheinLink.to("roam-start")) }
+            Button {
+                startTaps += 1
+                chrome.go(CheinLink.to("roam-start"))
+            } label: {
+                HStack(spacing: L03Measure.tight) {
+                    Image(systemName: "play.fill")
+                    Text(L03Text.start.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .l03Fit()
+                }
+                .foregroundStyle(CheinColor.primaryText)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
+            }
+            .buttonStyle(.plain)
         }
         .padding(CheinSpace.side)
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
@@ -298,11 +314,18 @@ struct RoamMapPage: View {
         .contentShape(Rectangle())
     }
 
+    private func pastTitle(_ past: L03Past) -> String {
+        if past.id == "s2" {
+            return CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project").text(lang)
+        }
+        return past.title.text(lang)
+    }
+
     private func pastRow(_ past: L03Past) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
             L03HexBadge(symbol: "point.topleft.down.to.point.bottomright.curvepath")
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
-                Text(past.title.text(lang))
+                Text(pastTitle(past))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
@@ -359,7 +382,7 @@ struct RoamMapPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Capsule())
-                Text(L03Text.about.text(lang) + (lang == .en ? "" : " ") + "\(meters)" + L03Text.metersUnit.text(lang))
+                Text(CheinCopy(zh: "距你约", en: "About").text(lang) + " " + "\(meters)" + L03Text.metersUnit.text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()

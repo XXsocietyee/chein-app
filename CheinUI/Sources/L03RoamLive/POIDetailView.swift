@@ -27,6 +27,7 @@ struct POIDetailPage: View {
     @State private var sheet: POISheet?
     @State private var starTaps = 0
     @State private var photoTaps = 0
+    @State private var camTaps = 0
 
     private var shown: String { mode ?? state }
     private var poi: L03POI { L03Data.poi("p1") }
@@ -79,6 +80,7 @@ struct POIDetailPage: View {
         .overlay(alignment: .bottom) { L03UndoBar().padding(.bottom, CheinSpace.cta) }
         .cheinHaptic(.selection, trigger: starTaps)
         .cheinHaptic(.selection, trigger: photoTaps)
+        .cheinHaptic(.medium, trigger: camTaps)
     }
 
     private var catalog: some View {
@@ -324,7 +326,7 @@ struct POIDetailPage: View {
                 .l03Fit()
             ForEach(reviews) { review in
                 VStack(alignment: .leading, spacing: L03Measure.tight) {
-                    Text(review.name.text(lang) + " · " + L03Text.didChallenge.text(lang))
+                    Text(reviewHead(review))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l03Fit()
@@ -407,14 +409,21 @@ struct POIDetailPage: View {
     }
 
     private var cta: some View {
-        HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-            CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
-                maps(L03Text.navigate, tencent: false)
-            }
-            CheinButton(primaryTitle, enabled: shown != "completed" && shown != "pending", disabledReason: primaryReason) {
-                sheet = .challenge
+        GeometryReader { geo in
+            let gap = CheinSpace.cardGap
+            let unit = (geo.size.width - gap) / 2.4
+            HStack(alignment: .top, spacing: gap) {
+                CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
+                    maps(L03Text.navigate, tencent: false)
+                }
+                .frame(width: unit, alignment: .top)
+                CheinButton(primaryTitle, enabled: shown != "completed" && shown != "pending", disabledReason: primaryReason) {
+                    sheet = .challenge
+                }
+                .frame(width: unit * 1.4, alignment: .top)
             }
         }
+        .frame(height: primaryReason == nil ? CheinSpace.cta : CheinSpace.cta + CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, L03Measure.tight)
         .background(CheinColor.ground)
@@ -474,10 +483,22 @@ struct POIDetailPage: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l03Fit()
-                    CheinButton(L03Text.takePhoto.text(lang), kind: .secondary) {
+                    Button {
+                        camTaps += 1
                         sheet = nil
                         chrome.go(CheinLink.to("p3-stamp-camera"))
+                    } label: {
+                        HStack(spacing: L03Measure.tight) {
+                            Image(systemName: "camera")
+                            Text(L03Text.takePhoto.text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .l03Fit()
+                        }
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.secondaryFill, in: Capsule())
                     }
+                    .buttonStyle(.plain)
                 }
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -610,7 +631,7 @@ struct POIDetailPage: View {
     private func creditButton(_ source: String) -> some View {
         VStack(alignment: .leading, spacing: L03Measure.tight) {
             Button { credit.toggle() } label: {
-                Text(credit ? L03Text.sourceLess.text(lang) : L03Text.sourceMore.text(lang))
+                Text(credit ? CheinCopy(zh: "资料来源 收起", en: "Source Collapse").text(lang) : L03Text.sourceMore.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
@@ -630,8 +651,13 @@ struct POIDetailPage: View {
         String(repeating: "★", count: count) + String(repeating: "☆", count: 5 - count) + " \(count) / 5"
     }
 
+    private func reviewHead(_ review: L03Review) -> String {
+        if lang == .en { return review.name.en + "· " + L03Text.didChallenge.en }
+        return review.name.zh + " · 已完成挑战"
+    }
+
     private func photoLabel(_ index: Int) -> String {
-        lang == .en ? "Photo \(index + 1)" : "切换第\(index + 1)张照片"
+        lang == .en ? "Switch to # \(index + 1) photos" : "切换第\(index + 1)张照片"
     }
 
     private func maps(_ title: CheinCopy, tencent: Bool) {
