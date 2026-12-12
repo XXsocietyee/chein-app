@@ -6,21 +6,36 @@ struct AlbumChips<Tools: View>: View {
     @ViewBuilder var tools: () -> Tools
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
+    @State private var picks = 0
 
     var body: some View {
-        HStack(alignment: .center, spacing: CheinRadius.xs) {
-            chip("medal", CheinCopy(zh: "勋章", en: "Badges"), "p3-badge-wall")
-            chip("stamp", CheinCopy(zh: "邮票", en: "Stamps"), "p3-stamp-album")
-            chip("object", CheinCopy(zh: "藏品", en: "Collection"), "p3-object-cards")
-            Spacer(minLength: CheinRadius.xs)
-            tools()
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: CheinRadius.xs) {
+                chips
+                Spacer(minLength: CheinRadius.xs)
+                tools()
+            }
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                HStack(spacing: CheinRadius.xs) { chips }
+                tools()
+            }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
+        .cheinHaptic(.selection, trigger: picks)
+    }
+
+    private var chips: some View {
+        HStack(spacing: CheinRadius.xs) {
+            chip("medal", CheinCopy(zh: "勋章", en: "Badges"), "p3-badge-wall")
+            chip("stamp", CheinCopy(zh: "邮票", en: "Stamps"), "p3-stamp-album")
+            chip("object", CheinCopy(zh: "藏品", en: "Collection"), "p3-object-cards")
+        }
     }
 
     private func chip(_ key: String, _ title: CheinCopy, _ page: String) -> some View {
         CheinChip(title.text(lang), isOn: active == key) {
+            picks += 1
             l05.swap(CheinLink.to(page))
         }
     }
@@ -31,11 +46,13 @@ struct BadgeWallPage: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @State private var badge: BadgePick?
+    @State private var ringOn = false
 
     private var blocked: Bool { state != "normal" }
+    private var ringSize: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "收集册", en: "Collection"), overImage: true) {
+        L05Screen(title: CheinCopy(zh: "收集册", en: "Collection")) {
             VStack(spacing: 0) {
                 AlbumChips(active: "medal") { EmptyView() }
                 if blocked {
@@ -47,6 +64,12 @@ struct BadgeWallPage: View {
         }
         .sheet(item: $badge) { pick in
             BadgeSheet(index: pick.id).l05Detent(full: false)
+        }
+        .onAppear {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                ringOn = true
+            }
         }
     }
 
@@ -95,14 +118,17 @@ struct BadgeWallPage: View {
         let total = L05Badges.all.count
         let lit = L05Badges.litCount
         let dots = 24
-        let on = Int((Double(lit) / Double(total) * Double(dots)).rounded())
+        let on = Int((Double(lit) / Double(max(total, 1)) * Double(dots)).rounded())
         return ZStack {
             ForEach(0..<dots, id: \.self) { index in
+                let litDot = ringOn && index < on
                 Circle()
-                    .fill(index < on ? CheinColor.sealInk : CheinColor.textTertiary)
-                    .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                    .offset(y: -CheinSpace.rowHeight / 2)
+                    .fill(litDot ? CheinColor.sealInk : CheinColor.textPrimary.opacity(0.22))
+                    .frame(width: 5, height: 5)
+                    .scaleEffect(litDot ? 1.3 : 1)
+                    .offset(y: -ringSize * 0.46)
                     .rotationEffect(.degrees(Double(index) / Double(dots) * 360))
+                    .animation(.easeOut(duration: 0.4).delay(Double(index) * 0.04), value: ringOn)
             }
             VStack(spacing: 0) {
                 Text("\(lit)")
@@ -111,11 +137,14 @@ struct BadgeWallPage: View {
                 Text(lang == .en ? "of \(total)" : "共 \(total)")
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
+        .frame(width: ringSize, height: ringSize)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, CheinSpace.side)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total)" : "\(lit) 共 \(total)"))
     }
 
     private func badgeTile(_ item: L05Badge, index: Int) -> some View {
@@ -124,13 +153,20 @@ struct BadgeWallPage: View {
         } label: {
             VStack(spacing: CheinRadius.xs) {
                 ZStack {
-                    CheinRadius.continuous(CheinRadius.m)
-                        .fill(L05Tone.color(item.tone).opacity(item.locked ? 0.35 : 1))
-                        .aspectRatio(1, contentMode: .fit)
+                    L05Tone.color(item.tone).opacity(34.0 / 255.0)
                     Text(item.glyph)
-                        .font(.chein(.title2, weight: .bold))
-                        .foregroundStyle(item.locked ? CheinColor.textTertiary : CheinColor.textPrimary)
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(CheinSpace.side * 0.12)
+                        .background(L05Tone.color(item.tone), in: Circle())
+                        .padding(CheinSpace.side * 0.12)
                 }
+                .aspectRatio(1, contentMode: .fit)
+                .clipShape(CheinRadius.continuous(CheinRadius.m))
+                .rotationEffect(.degrees(index % 2 == 0 ? -1.5 : 1.5))
+                .grayscale(item.locked ? 1 : 0)
+                .colorMultiply(item.locked ? Color(white: 0.55) : .white)
                 L05Text(copy: item.name, style: .subhead, weight: .semibold, align: .center)
                 L05Text(copy: item.locked ? item.condition : item.meta, style: .caption, color: CheinColor.textTertiary, align: .center)
             }
@@ -156,18 +192,24 @@ struct BadgeSheet: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             HStack {
                 L05Text(copy: badge.name, style: .title3, weight: .bold)
-                Spacer()
+                Spacer(minLength: CheinRadius.xs)
                 CheinGlassClose { dismiss() }
             }
             VStack(spacing: CheinRadius.s) {
                 Text(badge.glyph)
                     .font(.chein(.largeTitle, weight: .bold))
-                    .foregroundStyle(badge.locked ? CheinColor.textTertiary : CheinColor.textPrimary)
+                    .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
-                    .background(L05Tone.color(badge.tone).opacity(badge.locked ? 0.35 : 1), in: Circle())
-                L05Text(copy: badge.rarity, style: .footnote, weight: .semibold, color: L05Tone.color(badge.tone))
+                    .background(L05Tone.color(badge.tone), in: Circle())
+                    .grayscale(badge.locked ? 1 : 0)
+                    .colorMultiply(badge.locked ? Color(white: 0.55) : .white)
+                Text(badge.rarity.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(L05Tone.color(badge.tone))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinRadius.s)
-                    .frame(minHeight: CheinSpace.hit)
+                    .padding(.vertical, CheinRadius.xs / 2)
                     .overlay { Capsule().stroke(L05Tone.color(badge.tone), lineWidth: 1) }
                 if !badge.detail.zh.isEmpty {
                     L05Text(copy: badge.detail, style: .subhead, color: CheinColor.textSecondary, align: .center)
@@ -191,10 +233,20 @@ struct BadgeSheet: View {
                     l05.open(CheinLink.to("roam-start"))
                 }
             } else {
-                CheinButton(CheinCopy(zh: "查看 3D 徽章", en: "View 3D badge").text(lang), kind: .secondary) {
+                L05HitButton(haptic: .medium) {
                     l05.chooseBadge(index)
                     dismiss()
                     l05.open(CheinLink.to("p3-badge-3d"))
+                } label: {
+                    HStack(spacing: CheinRadius.xs) {
+                        Text(CheinCopy(zh: "查看 3D 徽章", en: "View 3D badge").text(lang))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "chevron.right")
+                    }
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.secondaryFill, in: Capsule())
                 }
             }
         }
@@ -209,11 +261,17 @@ struct Badge3DPage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var angle = 0.0
+    @State private var dragBase = 0.0
+    @State private var dragging = false
+    @State private var moved = false
+    @State private var spinning = false
+    @State private var didIntro = false
     @State private var share = false
     @State private var toast: CheinCopy?
 
     private var badge: L05Badge { L05Badges.all[min(l05.badgeIndex, L05Badges.all.count - 1)] }
     private var interactive: Bool { state == "normal" || state == "reduced" }
+    private var animates: Bool { state == "normal" && !reduce && spinning }
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "徽章", en: "Badges")) {
@@ -228,7 +286,17 @@ struct Badge3DPage: View {
                         .padding(.horizontal, CheinSpace.side)
                     if interactive {
                         HStack(spacing: CheinSpace.cardGap) {
-                            CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang), kind: .secondary) { share = true }
+                            L05HitButton(haptic: .medium) { share = true } label: {
+                                HStack(spacing: CheinRadius.xs) {
+                                    Image(systemName: "square.and.arrow.up")
+                                    Text(CheinCopy(zh: "分享", en: "Share").text(lang))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                                .background(CheinColor.secondaryFill, in: Capsule())
+                            }
                             CheinButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang), kind: .secondary) {
                                 toast = CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
                             }
@@ -247,7 +315,8 @@ struct Badge3DPage: View {
             .l05Detent(full: false)
         }
         .l05Toast($toast)
-        .onAppear { spinIn() }
+        .onAppear { scheduleIntro() }
+        .onChange(of: state) { _ in scheduleIntro() }
     }
 
     @ViewBuilder
@@ -256,13 +325,12 @@ struct Badge3DPage: View {
             Circle()
                 .fill(CheinColor.surface)
                 .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: CheinSpace.rowHeight * 5)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
         } else if state == "fallback" {
             Text(badge.glyph)
                 .font(.chein(.largeTitle, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
+                .frame(width: CheinSpace.rowHeight * 3 + CheinSpace.side, height: CheinSpace.rowHeight * 3 + CheinSpace.side)
                 .background(L05Tone.color(badge.tone), in: Circle())
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
         } else {
@@ -270,34 +338,93 @@ struct Badge3DPage: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
                 .contentShape(Rectangle())
                 .gesture(drag)
-                .onTapGesture { spin() }
         }
     }
 
     private var medal: some View {
-        ZStack {
-            Circle()
-                .fill(CheinColor.warning)
-                .overlay {
-                    Text(angle.truncatingRemainder(dividingBy: 360) > 90 && angle.truncatingRemainder(dividingBy: 360) < 270
-                         ? "CHEIN\n\(badge.meta.text(lang))"
-                         : badge.glyph)
-                        .font(.chein(.largeTitle, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .multilineTextAlignment(.center)
-                }
+        let size = CheinSpace.rowHeight * 3
+        return ZStack {
+            medalFace(front: true, size: size)
+                .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+                .opacity(showingFront ? 1 : 0)
+            medalFace(front: false, size: size)
+                .rotation3DEffect(.degrees(angle + 180), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+                .opacity(showingFront ? 0 : 1)
         }
-        .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
-        .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0))
-        .animation(CheinMotion.push, value: angle)
+        .animation(animates ? CheinMotion.push : nil, value: angle)
+    }
+
+    private func medalFace(front: Bool, size: CGFloat) -> some View {
+        ZStack {
+            if front {
+                RadialGradient(
+                    colors: [CheinColor.warning, CheinColor.warning.opacity(0.72), CheinColor.ground],
+                    center: UnitPoint(x: 0.35, y: 0.3),
+                    startRadius: 0,
+                    endRadius: size
+                )
+                Circle()
+                    .stroke(CheinColor.textPrimary.opacity(0.25), lineWidth: CheinRadius.s)
+                    .padding(CheinRadius.s)
+                Text(badge.glyph)
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryText)
+            } else {
+                RadialGradient(
+                    colors: [CheinColor.primaryFill, CheinColor.secondaryFill, CheinColor.surface],
+                    center: UnitPoint(x: 0.6, y: 0.3),
+                    startRadius: 0,
+                    endRadius: size
+                )
+                VStack(spacing: CheinRadius.xs) {
+                    Text("CHEIN")
+                        .font(.chein(.body, weight: .bold))
+                    Text(badge.meta.text(lang))
+                        .font(.chein(.caption))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(CheinColor.primaryText)
+                .padding(CheinSpace.side)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+    }
+
+    private var showingFront: Bool {
+        var turn = angle.truncatingRemainder(dividingBy: 360)
+        if turn < 0 { turn += 360 }
+        return turn <= 90 || turn >= 270
     }
 
     private var drag: some Gesture {
-        DragGesture()
+        DragGesture(minimumDistance: 0)
             .onChanged { value in
-                angle = Double(value.translation.width)
+                if !dragging {
+                    dragging = true
+                    moved = false
+                    dragBase = angle
+                    spinning = false
+                }
+                if abs(value.translation.width) > 4 { moved = true }
+                angle = dragBase + Double(value.translation.width) * 0.8
+            }
+            .onEnded { _ in
+                dragging = false
+                if !moved {
+                    spinning = animatesTurn
+                    angle += 360
+                } else {
+                    spinning = animatesTurn
+                    angle = (angle / 180).rounded() * 180
+                }
+                dragBase = angle
+                moved = false
             }
     }
+
+    private var animatesTurn: Bool { state == "normal" && !reduce }
 
     private var hint: CheinCopy {
         switch state {
@@ -308,14 +435,16 @@ struct Badge3DPage: View {
         }
     }
 
-    private func spinIn() {
-        guard state == "normal", !reduce else { return }
-        angle = 360
-    }
-
-    private func spin() {
-        guard state != "reduced" else { return }
-        angle += 360
+    private func scheduleIntro() {
+        guard state == "normal", !reduce, !didIntro else { return }
+        didIntro = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard state == "normal", !reduce, !dragging else { return }
+            spinning = true
+            angle = 360
+            dragBase = 360
+        }
     }
 }
 
@@ -331,7 +460,7 @@ struct StampAlbumPage: View {
     }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "收集册", en: "Collection"), overImage: true) {
+        L05Screen(title: CheinCopy(zh: "收集册", en: "Collection")) {
             VStack(spacing: 0) {
                 AlbumChips(active: "stamp") { EmptyView() }
                 if blocked {
@@ -349,7 +478,8 @@ struct StampAlbumPage: View {
                             .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                             .background(CheinColor.primaryFill, in: Circle())
                     }
-                    .padding(CheinSpace.side)
+                    .padding(.trailing, CheinSpace.side + CheinRadius.xs)
+                    .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
                     .accessibilityLabel(Text(CheinCopy(zh: "打开集邮相机", en: "Open stamp camera").text(lang)))
                 }
             }
@@ -357,11 +487,18 @@ struct StampAlbumPage: View {
         .overlay {
             if let stamp = openStamp {
                 ZStack {
-                    Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                    CheinColor.primaryText.opacity(0.82).ignoresSafeArea()
                     VStack(spacing: CheinSpace.cardGap) {
-                        stampFace(stamp, large: true)
+                        PerfStamp(tone: L05Tone.color(stamp.tone))
+                            .frame(width: CheinSpace.rowHeight * 4 + CheinRadius.s, height: CheinSpace.rowHeight * 5 + CheinRadius.s)
+                            .rotationEffect(.degrees(-3))
                         L05Text(copy: stamp.place, style: .title3, weight: .bold, align: .center)
-                        L05Text(copy: CheinCopy(zh: "\(stamp.date) · 点任意处返回", en: "\(stamp.date) · Tap anywhere to go back"), style: .caption, color: CheinColor.textSecondary, align: .center)
+                        L05Text(
+                            copy: CheinCopy(zh: "\(stamp.date) · 点任意处返回", en: "\(stamp.date) · Tap anywhere to go back"),
+                            style: .caption,
+                            color: CheinColor.textSecondary,
+                            align: .center
+                        )
                     }
                     .padding(CheinSpace.side)
                 }
@@ -389,24 +526,32 @@ struct StampAlbumPage: View {
     }
 
     private var collage: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
                 Text("\(stamps.count)")
                     .font(.chein(.largeTitle, weight: .light))
                     .foregroundStyle(CheinColor.textPrimary)
                 L05Text(copy: CheinCopy(zh: "枚", en: "pcs"), style: .subhead, color: CheinColor.textSecondary)
             }
             .padding(.horizontal, CheinSpace.side)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 3), spacing: CheinSpace.cardGap) {
-                ForEach(Array(stamps.enumerated()), id: \.element.id) { index, stamp in
-                    L05HitButton { openStamp = stamp } label: {
-                        stampFace(stamp, large: false)
-                            .rotationEffect(.degrees(index % 2 == 0 ? -Double(CheinRadius.xs) : Double(CheinRadius.xs)))
+            GeometryReader { geo in
+                let width = geo.size.width
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(stamps.enumerated()), id: \.element.id) { index, stamp in
+                        let box = stampBox(index, width: width)
+                        L05HitButton { openStamp = stamp } label: {
+                            PerfStamp(tone: L05Tone.color(stamp.tone))
+                                .frame(width: box.width, height: box.height)
+                        }
+                        .rotationEffect(.degrees(box.turn))
+                        .offset(x: box.x, y: box.y)
+                        .zIndex(Double(index))
+                        .opacity(openStamp?.id == stamp.id ? 0 : 1)
+                        .accessibilityLabel(Text(lang == .en ? "Stamp from \(stamp.place.en)" : "\(stamp.place.zh) 的邮票"))
                     }
-                    .accessibilityLabel(Text(lang == .en ? "Stamp from \(stamp.place.en)" : "\(stamp.place.zh) 的邮票"))
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
+            .aspectRatio(390 / stageHeight(stamps.count), contentMode: .fit)
             if state == "next-page" {
                 L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Reading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity)
@@ -420,18 +565,50 @@ struct StampAlbumPage: View {
         .padding(.bottom, CheinSpace.rowHeight * 2)
     }
 
-    private func stampFace(_ stamp: L05Stamp, large: Bool) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                .fill(L05Tone.color(stamp.tone))
-                .frame(height: large ? CheinSpace.rowHeight * 3 : CheinSpace.rowHeight)
-            if !large {
-                L05Text(copy: stamp.place, style: .caption, color: CheinColor.primaryText, align: .leading)
+    private func stampBox(_ index: Int, width: CGFloat) -> (x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, turn: Double) {
+        let scale = width / 390
+        let x = (14 + CGFloat(index % 3) * 112 + CGFloat((index * 17) % 20)) * scale
+        let y = (10 + CGFloat(index / 3) * 150 + CGFloat((index * 29) % 24)) * scale
+        return (x, y, 100 * scale, 124 * scale, Double((index * 37) % 21) - 10)
+    }
+
+    private func stageHeight(_ count: Int) -> CGFloat {
+        CGFloat((count + 2) / 3) * 150 + 40
+    }
+}
+
+private struct PerfStamp: View {
+    let tone: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                CheinColor.primaryFill
+                tone.padding(7)
+                Canvas { context, size in
+                    let step: CGFloat = 10
+                    let radius: CGFloat = 3
+                    func punch(_ point: CGPoint) {
+                        let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
+                        context.fill(Path(ellipseIn: rect), with: .color(CheinColor.ground))
+                    }
+                    var x: CGFloat = 0
+                    while x <= size.width {
+                        punch(CGPoint(x: x, y: 0))
+                        punch(CGPoint(x: x, y: size.height))
+                        x += step
+                    }
+                    var y: CGFloat = step
+                    while y < size.height {
+                        punch(CGPoint(x: 0, y: y))
+                        punch(CGPoint(x: size.width, y: y))
+                        y += step
+                    }
+                }
+                .allowsHitTesting(false)
             }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
-        .padding(CheinRadius.xs)
-        .frame(maxWidth: .infinity)
-        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.s))
     }
 }
 
@@ -440,50 +617,61 @@ struct StampCameraPage: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @State private var ask: L05Ask?
+    @State private var flash = false
+    @State private var saveTask: Task<Void, Never>?
 
     private var shot: Bool { state == "shot" || state == "saving" || state == "save-error" }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "集邮相机", en: "Stamp camera"), showsLargeTitle: false, hidesNav: true) {
-            ZStack(alignment: .topLeading) {
+        ZStack {
+            RadialGradient(
+                colors: [CheinColor.surface, CheinColor.ground],
+                center: .top,
+                startRadius: 0,
+                endRadius: CheinSpace.rowHeight * 8
+            )
+            .ignoresSafeArea()
+            VStack(spacing: 0) {
                 finder
-                CheinGlassClose { l05.back() }
-                    .padding(CheinSpace.side)
+                    .frame(height: CheinSpace.rowHeight * 7)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.sectionTop)
                 if state == "normal" {
-                    VStack {
-                        Spacer()
-                        shutter
-                            .padding(.bottom, CheinSpace.sectionTop)
+                    Spacer(minLength: CheinSpace.side)
+                    shutter
+                    Spacer(minLength: CheinSpace.sectionTop)
+                } else if shot {
+                    HStack(spacing: CheinSpace.cardGap) {
+                        CheinButton(CheinCopy(zh: "重拍", en: "Retake").text(lang), kind: .secondary, enabled: state != "saving") { state = "normal" }
+                        CheinButton(
+                            state == "saving" ? CheinCopy(zh: "存入中…", en: "Saving…").text(lang) : CheinCopy(zh: "存入集邮册", en: "Save to stamp album").text(lang),
+                            enabled: state != "saving"
+                        ) { state = "saving" }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                if shot {
-                    VStack {
-                        Spacer()
-                        HStack(spacing: CheinSpace.cardGap) {
-                            CheinButton(CheinCopy(zh: "重拍", en: "Retake").text(lang), kind: .secondary, enabled: state != "saving") { state = "normal" }
-                            CheinButton(state == "saving" ? CheinCopy(zh: "存入中…", en: "Saving…").text(lang) : CheinCopy(zh: "存入集邮册", en: "Save to stamp album").text(lang), enabled: state != "saving") {
-                                state = "saving"
-                            }
-                        }
-                        .padding(CheinSpace.side)
-                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.cardGap)
+                    Spacer(minLength: 0)
+                } else {
+                    Spacer(minLength: 0)
                 }
             }
         }
         .l05AskOverlay($ask)
+        .onAppear { if state == "saving" { armSave() } }
         .onChange(of: state) { value in
-            guard value == "saving" else { return }
-            l05.notice(CheinCopy(zh: "已存入集邮册", en: "Saved to stamp album"))
-            l05.back()
+            guard value == "saving" else {
+                saveTask?.cancel()
+                return
+            }
+            armSave()
         }
+        .onDisappear { saveTask?.cancel() }
     }
 
     private var finder: some View {
-        ZStack(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
-                .fill(state == "cam-denied" ? CheinColor.surface : L05Tone.color(3))
-                .padding(CheinSpace.side)
+        ZStack {
+            CheinRadius.continuous(CheinRadius.l)
+                .fill(state == "cam-denied" ? CheinColor.ground : L05Tone.color(3))
             if state == "cam-denied" {
                 VStack(spacing: CheinSpace.cardGap) {
                     L05Text(copy: CheinCopy(zh: "相机没有打开", en: "Camera didn’t open"), style: .title3, weight: .bold, align: .center)
@@ -499,12 +687,21 @@ struct StampCameraPage: View {
                 }
                 .padding(CheinSpace.side)
             } else if state == "normal" {
-                L05Text(copy: CheinCopy(zh: "邮票比例 4 : 5 · 双指缩放", en: "Stamp ratio 4 : 5 · Pinch to zoom"), style: .caption, color: CheinColor.textPrimary, align: .center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, CheinSpace.sectionTop)
+                L05Text(
+                    copy: CheinCopy(zh: "邮票比例 4 : 5 · 双指缩放", en: "Stamp ratio 4 : 5 · Pinch to zoom"),
+                    style: .caption,
+                    color: CheinColor.textPrimary,
+                    align: .center
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.top, CheinRadius.s)
+            }
+            if flash {
+                CheinColor.textPrimary
+                    .allowsHitTesting(false)
             }
             if state == "save-error" {
-                HStack(spacing: CheinRadius.s) {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         L05Text(copy: CheinCopy(zh: "没有存进去", en: "Not saved"), style: .subhead, weight: .semibold, color: CheinColor.destructive)
                         L05Text(copy: CheinCopy(zh: "网络开小差了，照片还在", en: "Network hiccup; your photo is still here"), style: .caption, color: CheinColor.textSecondary)
@@ -512,20 +709,47 @@ struct StampCameraPage: View {
                     CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang), kind: .secondary) { state = "saving" }
                 }
                 .padding(CheinRadius.s)
-                .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.s))
-                .padding(CheinSpace.side)
+                .background(CheinColor.primaryText.opacity(0.75), in: CheinRadius.continuous(CheinRadius.s))
+                .padding(CheinRadius.s)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
+            CheinGlassClose { l05.back() }
+                .padding(CheinRadius.s)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .clipShape(CheinRadius.continuous(CheinRadius.l))
     }
 
     private var shutter: some View {
-        L05HitButton(haptic: .medium) { state = "shot" } label: {
-            Circle()
-                .stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs / 2)
-                .background(Circle().fill(CheinColor.primaryFill))
-                .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
+        let side = CheinSpace.rowHeight + CheinRadius.s
+        return L05HitButton(haptic: .medium) { shoot() } label: {
+            ZStack {
+                Circle().fill(CheinColor.textPrimary.opacity(0.25))
+                Circle().stroke(CheinColor.textPrimary, lineWidth: 5)
+                Circle().fill(CheinColor.textPrimary).padding(CheinRadius.s)
+            }
+            .frame(width: side, height: side)
         }
         .accessibilityLabel(Text(CheinCopy(zh: "拍照", en: "Take photo").text(lang)))
+    }
+
+    private func shoot() {
+        flash = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 420_000_000)
+            flash = false
+            state = "shot"
+        }
+    }
+
+    private func armSave() {
+        saveTask?.cancel()
+        saveTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            guard !Task.isCancelled, state == "saving" else { return }
+            l05.notice(CheinCopy(zh: "已存入集邮册", en: "Saved to stamp album"))
+            l05.back()
+        }
     }
 }
 
@@ -533,8 +757,10 @@ struct ObjectCardsPage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var sheet: ObjectSheet?
     @State private var toast: CheinCopy?
+    @State private var dropped = false
 
     private enum ObjectSheet: Identifiable {
         case categories
@@ -562,9 +788,10 @@ struct ObjectCardsPage: View {
         if state == "filtered" { return L05Objects.all.filter { $0.key == "food" } }
         return L05Objects.all
     }
+    private var tile: CGFloat { CheinSpace.rowHeight + CheinRadius.l }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "收集册", en: "Collection"), overImage: true) {
+        L05Screen(title: CheinCopy(zh: "收集册", en: "Collection")) {
             VStack(spacing: 0) {
                 AlbumChips(active: "object") { tools }
                 if blocked {
@@ -580,6 +807,7 @@ struct ObjectCardsPage: View {
             sheetBody(item).l05Detent(full: item.id.hasPrefix("rename"))
         }
         .l05Toast($toast)
+        .onAppear { dropped = true }
     }
 
     private var tools: some View {
@@ -615,16 +843,18 @@ struct ObjectCardsPage: View {
         case "no-permission":
             L05Status(symbol: "lock", title: CheinCopy(zh: "当前身份不能查看", en: "Your current role can't view this"))
         case "error":
-            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "藏品册无法打开", en: "Couldn’t open the collection"))
-            L05Text(copy: CheinCopy(zh: "正在返回…", en: "Going back…"), style: .caption, color: CheinColor.textTertiary, align: .center)
-                .frame(maxWidth: .infinity)
+            VStack(spacing: CheinRadius.xs) {
+                L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "藏品册无法打开", en: "Couldn’t open the collection"))
+                L05Text(copy: CheinCopy(zh: "正在返回…", en: "Going back…"), style: .caption, color: CheinColor.textTertiary, align: .center)
+                    .frame(maxWidth: .infinity)
+            }
         default:
             L05Skeleton(rows: 3)
         }
     }
 
     private var emptyPile: some View {
-        VStack {
+        ZStack {
             ground
             L05Status(
                 symbol: "bag",
@@ -633,19 +863,24 @@ struct ObjectCardsPage: View {
                     : CheinCopy(zh: "这一类还没收过东西", en: "You haven't collected anything in this category yet")
             )
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var pile: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
                 ground
+                    .frame(width: geo.size.width, height: geo.size.height)
                 ForEach(Array(objects.enumerated()), id: \.element.id) { index, object in
+                    let place = spot(index, in: geo.size)
+                    let drop = (dropped || reduce) ? 0 : -(geo.size.height + tile)
                     L05HitButton { sheet = .card(object.id) } label: {
                         objectTile(object)
                     }
-                    .position(spot(index, in: geo.size))
-                    .rotationEffect(.degrees(state == "gathered" ? Double(index) * Double(CheinRadius.s) : Double((index % 5) - 2) * Double(CheinRadius.xs)))
-                    .animation(CheinMotion.pop, value: state)
+                    .rotationEffect(.degrees(place.turn))
+                    .offset(x: place.point.x - tile / 2, y: place.point.y - tile / 2 + drop)
+                    .animation(reduce ? nil : CheinMotion.pop.delay(Double(index) * 0.12), value: dropped)
+                    .animation(reduce ? nil : CheinMotion.pop.delay(Double(index) * 0.12), value: state)
                     .accessibilityLabel(Text(object.title.text(lang)))
                 }
             }
@@ -656,28 +891,30 @@ struct ObjectCardsPage: View {
         VStack {
             Spacer()
             Rectangle()
-                .fill(CheinColor.textTertiary)
+                .fill(CheinColor.textPrimary.opacity(0.15))
                 .frame(height: 1)
                 .padding(.bottom, CheinSpace.sectionTop)
         }
     }
 
-    private func spot(_ index: Int, in size: CGSize) -> CGPoint {
+    private func spot(_ index: Int, in size: CGSize) -> (point: CGPoint, turn: Double) {
+        let scaleX = size.width / 360
+        let scaleY = max(size.height, 1) / 520
         if state == "gathered" {
-            return CGPoint(x: size.width / 2, y: size.height / 2)
+            let x = (130 + CGFloat((index * 13) % 40) - 20) * scaleX + tile / 2
+            let y = (200 + CGFloat((index * 17) % 40) - 20) * scaleY + tile / 2
+            return (CGPoint(x: x, y: y), Double(index * 51))
         }
-        let column = index % 3
-        let row = index / 3
-        let x = CheinSpace.side + CheinSpace.rowHeight / 2 + CGFloat(column) * (CheinSpace.rowHeight + CheinSpace.side)
-        let y = CheinSpace.sectionTop + CheinSpace.rowHeight + CGFloat(row) * (CheinSpace.rowHeight + CheinSpace.cardGap)
-        return CGPoint(x: min(x, size.width - CheinSpace.rowHeight), y: y)
+        let x = (10 + CGFloat((index * 97) % 260)) * scaleX + tile / 2
+        let y = (400 - CGFloat(index / 4) * 70 - CGFloat((index * 31) % 30)) * scaleY + tile / 2
+        return (CGPoint(x: x, y: y), Double((index * 53) % 50) - 25)
     }
 
     private func objectTile(_ object: L05Object) -> some View {
         Image(systemName: object.symbol)
             .font(.chein(.title2, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
-            .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+            .frame(width: tile, height: tile)
             .background(L05Tone.color(object.tone), in: CheinRadius.continuous(CheinRadius.m))
     }
 
@@ -715,6 +952,7 @@ struct ObjectCardsPage: View {
                         VStack(spacing: CheinRadius.xs) {
                             Image(systemName: category.symbol)
                                 .font(.chein(.title3))
+                                .foregroundStyle(selected(category) ? CheinColor.primaryText : CheinColor.textPrimary)
                             L05Text(
                                 copy: category.name,
                                 style: .caption,
@@ -755,18 +993,14 @@ struct ObjectDetailSheet: View {
             VStack(spacing: CheinRadius.xs) {
                 L05HitButton { flipped.toggle() } label: {
                     ZStack {
-                        Circle().fill(flipped ? CheinColor.surface : L05Tone.color(object.tone))
-                        if flipped {
-                            L05Text(copy: object.place, style: .subhead, weight: .semibold, align: .center)
-                                .padding(CheinSpace.side)
-                        } else {
-                            Image(systemName: object.symbol)
-                                .font(.chein(.largeTitle, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                        }
+                        cardFace(front: true)
+                            .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 0, y: 1, z: 0))
+                            .opacity(flipped ? 0 : 1)
+                        cardFace(front: false)
+                            .rotation3DEffect(.degrees(flipped ? 0 : -180), axis: (x: 0, y: 1, z: 0))
+                            .opacity(flipped ? 1 : 0)
                     }
                     .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
-                    .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 0, y: 1, z: 0))
                     .animation(CheinMotion.push, value: flipped)
                 }
                 L05Text(copy: CheinCopy(zh: "点一下翻面", en: "Tap to flip"), style: .caption, color: CheinColor.textTertiary)
@@ -787,12 +1021,32 @@ struct ObjectDetailSheet: View {
             }
             .padding(.horizontal, -CheinSpace.side)
             if object.generating {
-                L05Text(copy: CheinCopy(zh: "3D 生成中", en: "Generating 3D…"), style: .caption, color: CheinColor.textTertiary, align: .center)
+                L05Text(copy: CheinCopy(zh: "3D 生成中", en: "3D generating"), style: .caption, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity)
             }
         }
         .padding(CheinSpace.side)
         .background(CheinColor.ground)
+    }
+
+    private func cardFace(front: Bool) -> some View {
+        ZStack {
+            RadialGradient(
+                colors: [CheinColor.surface, CheinColor.ground],
+                center: .center,
+                startRadius: 0,
+                endRadius: CheinSpace.rowHeight * 2
+            )
+            if front {
+                Image(systemName: object.symbol)
+                    .font(.chein(.largeTitle, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+            } else {
+                L05Text(copy: object.place, style: .subhead, weight: .semibold, align: .center)
+                    .padding(CheinSpace.side)
+            }
+        }
+        .clipShape(Circle())
     }
 
     private func infoRow(symbol: String, tone: Color, title: CheinCopy, value: CheinCopy) -> some View {
@@ -814,23 +1068,16 @@ struct ObjectDetailSheet: View {
 struct RenameSheet: View {
     let object: L05Object
     var onDone: (CheinCopy) -> Void
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.cheinLang) private var lang
     @State private var name = ""
     @State private var note = ""
-
-    private var complete: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
+    @State private var saving = false
+    @State private var saveTask: Task<Void, Never>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            ZStack {
-                L05Text(copy: CheinCopy(zh: "改名", en: "Rename"), style: .title3, weight: .bold, align: .center)
-                HStack {
-                    CheinGlassClose { dismiss() }
-                    Spacer()
-                    CheinFormConfirm(isComplete: complete, missing: CheinCopy(zh: "名字不能为空", en: "Name can't be empty").text(lang)) { save() }
-                }
-            }
+            L05Text(copy: CheinCopy(zh: "改名", en: "Rename"), style: .title3, weight: .bold, align: .center)
+                .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L05Text(copy: CheinCopy(zh: "卡名", en: "Card name"), style: .footnote, color: CheinColor.textSecondary)
                 TextField(CheinCopy(zh: "给这张卡起个名字", en: "Name this card").text(lang), text: $name)
@@ -841,33 +1088,41 @@ struct RenameSheet: View {
                     .background(note.isEmpty ? CheinColor.surface : CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.m))
                     .onChange(of: name) { value in
                         if value.count > 64 { name = String(value.prefix(64)) }
+                        if !note.isEmpty { note = "" }
                     }
-                HStack {
+                HStack(alignment: .top) {
                     Text(note)
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.destructive)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer()
+                    Spacer(minLength: CheinRadius.xs)
                     Text("\(name.count)/64")
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                 }
             }
-            CheinButton(CheinCopy(zh: "保存", en: "Save").text(lang)) { save() }
+            CheinButton(CheinCopy(zh: "保存", en: "Save").text(lang), enabled: !saving) { save() }
             Spacer(minLength: 0)
         }
         .padding(CheinSpace.side)
         .background(CheinColor.ground)
         .onAppear { name = object.title.text(lang) }
+        .onDisappear { saveTask?.cancel() }
     }
 
     private func save() {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             note = CheinCopy(zh: "名字不能为空", en: "Name can't be empty").text(lang)
             return
         }
         note = ""
-        onDone(CheinCopy(zh: "已改名为「\(trimmed)」", en: "Renamed to “\(trimmed)”"))
+        saving = true
+        saveTask?.cancel()
+        saveTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled else { return }
+            onDone(CheinCopy(zh: "已改名为「\(trimmed)」", en: "Renamed to “\(trimmed)”"))
+        }
     }
 }
