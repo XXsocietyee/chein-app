@@ -695,6 +695,55 @@ struct L03ShareButton: View {
     }
 }
 
+/// A CheinButton with the prototype's line icon beside the title.
+struct L03IconButton: View {
+    let title: String
+    var symbol: String
+    var kind: CheinButton.Kind = .primary
+    var enabled = true
+    var disabledReason: String? = nil
+    var haptic: CheinHaptic = .medium
+    let action: () -> Void
+    @State private var taps = 0
+
+    private var filled: Bool {
+        if case .primary = kind { return true }
+        return false
+    }
+
+    var body: some View {
+        VStack(spacing: L03Measure.tight) {
+            Button {
+                taps += 1
+                action()
+            } label: {
+                HStack(spacing: L03Measure.tight) {
+                    Image(systemName: symbol)
+                        .font(.chein(.body, weight: .semibold))
+                    Text(title)
+                        .font(.chein(.body, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .padding(.horizontal, CheinSpace.side)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(filled ? CheinColor.primaryText : CheinColor.textPrimary)
+            .background(filled ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .disabled(!enabled)
+            .cheinHaptic(haptic, trigger: taps)
+            if !enabled, let disabledReason, !disabledReason.isEmpty {
+                Text(disabledReason)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
 struct L03SpotSheet: View {
     let poi: L03POI
     var session = false
@@ -711,10 +760,13 @@ struct L03SpotSheet: View {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L03SheetHeader(title: poi.name.text(lang)) { dismiss() }
                 HStack(spacing: CheinSpace.cardGap) {
-                    Circle().fill(L03Paint.color(poi.tone)).frame(width: CheinRadius.m, height: CheinRadius.m)
                     Text(poi.kind.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(L03Paint.color(poi.tone))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(L03Paint.color(poi.tone).opacity(0.2), in: Capsule())
                     Text(status)
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
@@ -743,7 +795,7 @@ struct L03SpotSheet: View {
                             chrome.maps(for: poi.name.text(lang), lang: lang)
                         }
                     }
-                    CheinButton(L03Text.cast.text(lang), kind: .secondary) {
+                    L03IconButton(title: L03Text.cast.text(lang), symbol: "camera", kind: .secondary) {
                         dismiss()
                         chrome.go(CheinLink.to("city-stamp"))
                     }
@@ -756,9 +808,9 @@ struct L03SpotSheet: View {
 
     @ViewBuilder private var sessionActions: some View {
         if checked {
-            CheinButton(L03Text.checked.text(lang), enabled: false) {}
+            CheinButton(L03Text.checked.text(lang), enabled: false, disabledReason: L03Text.stampIn.text(lang)) {}
         } else if arrived {
-            CheinButton(L03Text.checkIn.text(lang), haptic: .heavy) {
+            L03IconButton(title: L03Text.checkIn.text(lang), symbol: "checkmark", haptic: .heavy) {
                 dismiss()
                 onCheckIn?()
             }

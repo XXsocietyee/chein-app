@@ -74,7 +74,9 @@ struct RoamStartPage: View {
                     ForEach(Array(L03Data.choices.enumerated()), id: \.element.id) { index, choice in
                         Button {
                             picked = index
-                            chrome.say(L03Text.selected.text(lang) + choice.name.text(lang))
+                            let name = choice.name.text(lang)
+                            let prefix = L03Text.selected.text(lang)
+                            chrome.say(lang == .en ? prefix + " " + name : prefix + name)
                         } label: {
                             HStack(spacing: CheinSpace.cardGap) {
                                 Image(systemName: choice.symbol)
@@ -144,7 +146,7 @@ struct RoamStartPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            CheinButton(L03Text.start.text(lang), enabled: !blocked && !starting, disabledReason: blocked ? L03Text.locationBlocks.text(lang) : nil) {
+            L03IconButton(title: L03Text.start.text(lang), symbol: "play", enabled: !blocked && !starting, disabledReason: blocked ? L03Text.locationBlocks.text(lang) : nil) {
                 starting = true
                 Task {
                     try? await Task.sleep(for: .milliseconds(700))
@@ -274,16 +276,16 @@ struct RoamStartPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     L03SheetHeader(title: L03Text.safety.text(lang)) { sheet = nil }
-                    Text("· " + L03Text.safety1.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
-                    Text("· " + L03Text.safety2.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
-                    Text("· " + L03Text.safety3.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    Text(L03Text.safety1.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    Text(L03Text.safety2.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    Text(L03Text.safety3.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
                     CheinButton(L03Text.gotIt.text(lang)) { sheet = nil }
                 }
                 .padding(CheinSpace.side)
             }
             .background(CheinColor.ground.ignoresSafeArea())
         case .pin(let id):
-            L03RoamPinSheet(poi: L03Data.poi(id)) { sheet = nil }
+            L03SpotSheet(poi: L03Data.poi(id))
         }
     }
 }
