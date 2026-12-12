@@ -9,6 +9,7 @@ struct L08Role {
         case "admin": return "admin"
         case "guest", "guest-review", "rejected": return "guest"
         case "pending": return "pending"
+        case "normal", "posts-empty", "posts-error", "events-empty", "offline": return "member"
         default: return "member"
         }
     }
