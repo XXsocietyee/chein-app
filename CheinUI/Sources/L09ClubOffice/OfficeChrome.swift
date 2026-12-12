@@ -259,6 +259,7 @@ struct OfficeCard<Content: View>: View {
 struct OfficeDangerButton: View {
     let title: String
     var enabled: Bool = true
+    var busy: Bool = false
     let action: () -> Void
     @State private var taps = 0
 
@@ -267,15 +268,22 @@ struct OfficeDangerButton: View {
             taps += 1
             action()
         }) {
-            Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryFill)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            HStack(spacing: CheinSpace.side) {
+                if busy {
+                    ProgressView()
+                        .tint(CheinColor.destructive)
+                }
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.destructive)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
         }
         .buttonStyle(.plain)
-        .background(CheinColor.destructive, in: Capsule())
+        .background(CheinColor.destructive.opacity(0.16), in: Capsule())
+        .opacity(enabled ? 1 : 0.4)
         .disabled(!enabled)
         .cheinHaptic(.warning, trigger: taps)
     }
@@ -406,12 +414,16 @@ struct OfficeKV: View {
     var valueColor: Color = CheinColor.textPrimary
     var strike: Bool = false
     var strong: Bool = false
+    /// Check-in rows follow the prototype's 9pt key-value padding. Other office rows stay 44pt.
+    var tall: Bool = true
+    /// Check-in keys use the faint ink. Other office rows keep the secondary ink.
+    var keyColor: Color = CheinColor.textSecondary
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
             Text(key)
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(keyColor)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: CheinSpace.side)
             Text(value)
@@ -421,7 +433,8 @@ struct OfficeKV: View {
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(minHeight: CheinHit.minimum)
+        .padding(.vertical, tall ? 0 : CheinRadius.xs)
+        .frame(minHeight: tall ? CheinHit.minimum : 0)
     }
 }
 
@@ -478,27 +491,36 @@ struct OfficeLoading: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             switch kind {
             case .list:
-                ForEach(0..<4, id: \.self) { _ in
-                    bar(minHeight: CheinSpace.rowHeight)
+                ForEach(0..<5, id: \.self) { _ in
+                    HStack(alignment: .center, spacing: CheinSpace.side) {
+                        bar(minHeight: CheinSpace.rowHeight + CheinRadius.xs)
+                            .frame(width: CheinSpace.rowHeight + CheinSpace.fieldHeight - CheinRadius.xs)
+                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                            bar(minHeight: CheinSpace.side)
+                            bar(minHeight: CheinRadius.s)
+                        }
+                    }
                 }
             case .cards:
                 ForEach(0..<3, id: \.self) { _ in
-                    bar(minHeight: CheinSpace.rowHeight + CheinSpace.fieldHeight)
+                    bar(minHeight: CheinSpace.rowHeight + CheinSpace.fieldHeight + CheinSpace.sectionTop + CheinSpace.sectionTop)
                 }
             case .profile:
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     Circle()
                         .fill(CheinColor.surface)
-                        .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        .frame(width: CheinSpace.fieldHeight + CheinSpace.side, height: CheinSpace.fieldHeight + CheinSpace.side)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        bar(minHeight: CheinSpace.side + CheinRadius.xs)
+                            .frame(maxWidth: .infinity)
                         bar(minHeight: CheinSpace.side)
-                        bar(minHeight: CheinSpace.side)
+                            .frame(maxWidth: .infinity)
                     }
                 }
-                bar(minHeight: CheinSpace.fieldHeight)
-                bar(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop)
+                bar(minHeight: CheinSpace.cta)
+                bar(minHeight: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.side)
             }
-            OfficeText(copy: label, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+            OfficeText(copy: label, style: .caption, color: CheinColor.textTertiary, alignment: .center)
                 .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, CheinSpace.side)
@@ -520,8 +542,11 @@ struct OfficeStatus: View {
     var actionTitle: CheinCopy?
     var primary: Bool = true
     var busy: Bool = false
+    /// State-box actions hug their label at 44pt. Full-width 52pt stays the default for other office pages.
+    var hugAction: Bool = false
     var action: (() -> Void)?
     @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
 
     var body: some View {
         VStack(spacing: CheinSpace.side) {
@@ -535,12 +560,39 @@ struct OfficeStatus: View {
                 OfficeText(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             }
             if busy {
-                ProgressView()
-                    .tint(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                HStack(spacing: CheinSpace.side) {
+                    if hugAction, let actionTitle {
+                        Text(actionTitle.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    ProgressView()
+                        .tint(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                }
+                .frame(maxWidth: hugAction ? nil : .infinity, minHeight: hugAction ? CheinHit.minimum : CheinSpace.cta)
+                .padding(.horizontal, hugAction ? CheinSpace.titleToContent : 0)
+                .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
             } else if let actionTitle, let action {
-                if primary {
+                if hugAction {
+                    Button(action: {
+                        taps += 1
+                        action()
+                    }) {
+                        Text(actionTitle.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinSpace.titleToContent)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize(horizontal: true, vertical: true)
+                    .cheinHaptic(.medium, trigger: taps)
+                } else if primary {
                     CheinButton(actionTitle.text(lang), action: action)
                 } else {
                     CheinButton(actionTitle.text(lang), kind: .secondary, action: action)
@@ -598,12 +650,9 @@ struct OfficeInlineError: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if busy {
-                ProgressView()
-                    .tint(warning ? CheinColor.warning : CheinColor.destructive)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            } else if let actionTitle, let action {
-                OfficeMiniButton(title: actionTitle.text(lang), prominent: false, action: action)
+            if let actionTitle, let action {
+                OfficeMiniButton(title: actionTitle.text(lang), prominent: false, enabled: !busy, action: action)
+                    .opacity(busy ? 0.4 : 1)
             }
         }
         .padding(CheinSpace.side)
@@ -848,7 +897,7 @@ struct OfficeCallButton: View {
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.success)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Circle())
+                .background(CheinColor.success.opacity(0.16), in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label.text(lang)))
@@ -890,7 +939,7 @@ struct OfficeActionCard: View {
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.secondaryFill, in: Capsule())
+                        .background(CheinColor.primaryFill.opacity(0.07), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .cheinHaptic(.light, trigger: cancelTaps)

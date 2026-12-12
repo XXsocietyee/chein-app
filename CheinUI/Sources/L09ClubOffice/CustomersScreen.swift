@@ -19,7 +19,7 @@ struct ClubCustomer: Identifiable {
         if pending > 0 {
             let head = CheinCopy(zh: "待核销 \(pending) 张", en: "Awaiting redemption \(pending)").text(lang)
             if last.zh.isEmpty { return head }
-            let joined = CheinCopy(zh: "最近参加「\(last.zh)」", en: "Recently joined “\(last.en)”").text(lang)
+            let joined = CheinCopy(zh: "最近参加「\(last.zh)」", en: "Recently joined \"\(last.en)\"").text(lang)
             return head + " · " + joined
         }
         let times: String
@@ -28,7 +28,7 @@ struct ClubCustomer: Identifiable {
         case 2: times = "twice"
         default: times = "\(verified) times"
         }
-        let head = CheinCopy(zh: "核销 \(verified) 次", en: "Redeemed \(times)").text(lang)
+        let head = CheinCopy(zh: "核销 \(verified) 次", en: "Redeem \(times)").text(lang)
         if day.isEmpty { return head }
         return head + " · " + CheinCopy(zh: "最近 \(day)", en: "Recent \(day)").text(lang)
     }
@@ -39,7 +39,7 @@ struct ClubCustomer: Identifiable {
         if filter == 3 && remark.zh.isEmpty { return false }
         let needle = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         if needle.isEmpty { return true }
-        let hay = [name.zh, name.en, remark.zh, remark.en, last.zh, last.en].joined()
+        let hay = name.zh + remark.zh + last.zh
         return hay.contains(needle)
     }
 }
@@ -111,6 +111,7 @@ struct CustomersScreen: View {
                     detail: CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back"),
                     primary: false,
+                    hugAction: true,
                     action: { office.back() }
                 )
             case "no-permission":
@@ -119,6 +120,7 @@ struct CustomersScreen: View {
                     title: CheinCopy(zh: "当前身份不能查看客户", en: "Your current role can't view customers"),
                     detail: CheinCopy(zh: "请联系主理人调整角色权限", en: "Contact the club host to adjust role permissions"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                    hugAction: true,
                     action: { office.back() }
                 )
             case "error":
@@ -128,6 +130,7 @@ struct CustomersScreen: View {
                     detail: CheinCopy(zh: "客户名单暂时不可用", en: "Customer list is temporarily unavailable"),
                     actionTitle: CheinCopy(zh: "重试加载", en: "Retry loading"),
                     busy: reloading,
+                    hugAction: true,
                     action: { reloading = true }
                 )
             case "offline":
@@ -139,6 +142,7 @@ struct CustomersScreen: View {
                         detail: CheinCopy(zh: "检查网络后重新加载客户名单", en: "Check your network, then reload the customer list"),
                         actionTitle: CheinCopy(zh: "重试加载", en: "Retry loading"),
                         busy: reloading,
+                        hugAction: true,
                         action: { reloading = true }
                     )
                 }
@@ -228,6 +232,7 @@ struct CustomersScreen: View {
                     symbol: "magnifyingglass",
                     title: CheinCopy(zh: "没有符合条件的客户", en: "No matching customers"),
                     actionTitle: CheinCopy(zh: "查看全部客户", en: "View all customers"),
+                    hugAction: true,
                     action: clearFilters
                 )
                 .padding(.top, CheinSpace.side)
@@ -265,8 +270,8 @@ struct CustomersScreen: View {
                             Text(CheinCopy(zh: "备注", en: "Note").text(lang))
                                 .font(.chein(.caption, weight: .semibold))
                                 .foregroundStyle(CheinColor.textSecondary)
-                                .padding(.horizontal, CheinSpace.side)
-                                .padding(.vertical, CheinRadius.xs)
+                                .padding(.horizontal, CheinRadius.s)
+                                .padding(.vertical, CheinRadius.xs / 2)
                                 .background(CheinColor.secondaryFill, in: Capsule())
                         }
                     }

@@ -78,6 +78,7 @@ struct CheckinScreen: View {
                     title: CheinCopy(zh: "核销记录不可见", en: "Redemption history not visible"),
                     detail: CheinCopy(zh: "当前身份不能查看核销记录", en: "Your current role can't view redemption records"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                    hugAction: true,
                     action: { office.back() }
                 )
             case "expired":
@@ -86,6 +87,7 @@ struct CheckinScreen: View {
                     title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back"),
                     primary: false,
+                    hugAction: true,
                     action: { office.back() }
                 )
             case "error":
@@ -95,6 +97,7 @@ struct CheckinScreen: View {
                     detail: CheinCopy(zh: "网络不稳定，请检查连接后重试", en: "Unstable network. Check your connection and try again"),
                     actionTitle: CheinCopy(zh: "重新加载", en: "Reload"),
                     busy: reloading,
+                    hugAction: true,
                     action: { reloading = true }
                 )
             default:
@@ -104,10 +107,9 @@ struct CheckinScreen: View {
         .overlay {
             if showsActionCard {
                 actionCard
+            } else if sheet == .refund {
+                refundCard
             }
-        }
-        .sheet(isPresented: refundPresented) {
-            refundSheet.officeFullSheet()
         }
         .animation(CheinMotion.sheet, value: sheet)
         .task(id: state) {
@@ -140,18 +142,11 @@ struct CheckinScreen: View {
         .cheinHaptic(.success, trigger: queried)
     }
 
-    private var refundPresented: Binding<Bool> {
-        Binding(
-            get: { sheet == .refund },
-            set: { if !$0 { sheet = nil } }
-        )
-    }
-
     private var detail: some View {
         let current = stage
         let masked = current.text.zh == "已退款"
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(alignment: .top, spacing: CheinSpace.side) {
+            HStack(alignment: .top, spacing: CheinRadius.s) {
                 OfficeMark(name: CheinCopy(zh: "林夏", en: "Lin Xia").text(lang), diameter: CheinSpace.cta)
                 VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
                     OfficeText(copy: CheinCopy(zh: "林夏", en: "Lin Xia"), style: .subhead, weight: .semibold)
@@ -217,24 +212,27 @@ struct CheckinScreen: View {
                 Divider().padding(.horizontal, CheinSpace.side)
 
                 VStack(alignment: .leading, spacing: 0) {
-                    OfficeKV(key: CheinCopy(zh: "票种", en: "Ticket type").text(lang), value: CheinCopy(zh: "标准单人票 ×1", en: "Standard single ticket ×1").text(lang))
-                    OfficeKV(key: CheinCopy(zh: "下单时间", en: "Order time").text(lang), value: "08-28 20:16")
+                    OfficeKV(key: CheinCopy(zh: "票种", en: "Ticket type").text(lang), value: CheinCopy(zh: "标准单人票 ×1", en: "Standard single ticket ×1").text(lang), tall: false, keyColor: CheinColor.textTertiary)
+                    OfficeKV(key: CheinCopy(zh: "下单时间", en: "Order time").text(lang), value: "08-28 20:16", tall: false, keyColor: CheinColor.textTertiary)
                     OfficeKV(
                         key: CheinCopy(zh: "实付", en: "Paid").text(lang),
                         value: "¥128.00",
                         valueColor: masked ? CheinColor.textTertiary : CheinColor.textPrimary,
                         strike: masked,
-                        strong: !masked
+                        strong: !masked,
+                        tall: false, keyColor: CheinColor.textTertiary
                     )
                     OfficeKV(
                         key: CheinCopy(zh: "核销时间", en: "Redemption time").text(lang),
                         value: current.verify.text(lang),
-                        valueColor: current.verifyOK ? CheinColor.success : CheinColor.textPrimary
+                        valueColor: current.verifyOK ? CheinColor.success : CheinColor.textPrimary,
+                        tall: false, keyColor: CheinColor.textTertiary
                     )
-                    OfficeKV(key: CheinCopy(zh: "核销门店", en: "Redemption store").text(lang), value: CheinCopy(zh: "巷屿咖啡 · 老城店", en: "Xiangyu Coffee · Old Town store").text(lang))
+                    OfficeKV(key: CheinCopy(zh: "核销门店", en: "Redemption store").text(lang), value: CheinCopy(zh: "巷屿咖啡 · 老城店", en: "Xiangyu Coffee · Old Town store").text(lang), tall: false, keyColor: CheinColor.textTertiary)
                     OfficeKV(
                         key: CheinCopy(zh: "操作人", en: "Operator").text(lang),
-                        value: current.step >= 2 ? CheinCopy(zh: "阿沐", en: "A-Mu").text(lang) : "—"
+                        value: current.step >= 2 ? CheinCopy(zh: "阿沐", en: "A-Mu").text(lang) : "—",
+                        tall: false, keyColor: CheinColor.textTertiary
                     )
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -255,7 +253,9 @@ struct CheckinScreen: View {
 
     private func railView(step: Int) -> some View {
         ZStack(alignment: .top) {
-            Divider()
+            OfficeRailDash()
+                .stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [CheinRadius.xs, CheinRadius.xs]))
+                .frame(height: 1)
                 .padding(.horizontal, CheinSpace.sectionTop)
                 .padding(.top, CheinRadius.xs)
             HStack(alignment: .top, spacing: 0) {
@@ -311,6 +311,7 @@ struct CheckinScreen: View {
                     ? CheinCopy(zh: "正在退款…", en: "Refunding…").text(lang)
                     : CheinCopy(zh: "清退并退款", en: "Remove and refund").text(lang),
                 enabled: !locked,
+                busy: busy,
                 action: { sheet = .refund }
             )
             .padding(.horizontal, CheinSpace.side)
@@ -354,35 +355,61 @@ struct CheckinScreen: View {
         }
     }
 
-    private var refundSheet: some View {
-        OfficeSheet(title: CheinCopy(zh: "取消「林夏」的报名？", en: "Cancel Lin Xia's sign-up?"), onClose: { sheet = nil }) {
-            HStack(alignment: .top, spacing: CheinSpace.side) {
-                Image(systemName: "ticket")
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                OfficeText(
-                    copy: CheinCopy(zh: "原路退还 ¥128.00，对方从本团名册移出。此操作不可撤销。", en: "Refund ¥128.00 to the original method, and remove them from this group's roster. This can't be undone."),
-                    style: .subhead,
-                    color: CheinColor.textSecondary
-                )
+    private var refundCard: some View {
+        ZStack(alignment: .bottom) {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { sheet = nil }
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: CheinHit.minimum, height: CheinRadius.xs)
+                    .frame(maxWidth: .infinity)
+                OfficeText(copy: CheinCopy(zh: "取消「林夏」的报名？", en: "Cancel Lin Xia's sign-up?"), style: .body, weight: .semibold, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    Image(systemName: "ticket")
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .frame(width: CheinSpace.side, height: CheinSpace.side)
+                    OfficeText(
+                        copy: CheinCopy(zh: "原路退还 ¥128.00，对方从本团名册移出。此操作不可撤销。", en: "Refund ¥128.00 to the original method, and remove them from this group's roster. This can't be undone."),
+                        style: .subhead,
+                        color: CheinColor.textSecondary
+                    )
+                }
+                OfficeDangerButton(title: CheinCopy(zh: "退款并清退", en: "Refund and remove").text(lang)) {
+                    sheet = nil
+                    state = "refunding"
+                }
+                Button(action: {
+                    cancelTaps += 1
+                    sheet = nil
+                }) {
+                    Text(CheinCopy(zh: "取消", en: "Cancel").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+                .cheinHaptic(.light, trigger: cancelTaps)
             }
-            OfficeDangerButton(title: CheinCopy(zh: "退款并清退", en: "Refund and remove").text(lang)) {
-                sheet = nil
-                state = "refunding"
-            }
-            Button(action: {
-                cancelTaps += 1
-                sheet = nil
-            }) {
-                Text(CheinCopy(zh: "取消", en: "Cancel").text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            }
-            .buttonStyle(.plain)
-            .cheinHaptic(.light, trigger: cancelTaps)
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .padding(CheinSpace.side)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CheinColor.ground.opacity(0.72).ignoresSafeArea())
+    }
+}
+
+private struct OfficeRailDash: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
     }
 }
 
