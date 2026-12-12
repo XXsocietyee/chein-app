@@ -133,7 +133,7 @@ struct FollowListScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(AccountPressStyle())
             followButton(person, fans: fans)
                 .layoutPriority(1)
         }
@@ -174,6 +174,6 @@ struct FollowListScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 .background(on ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AccountPressStyle())
     }
 }

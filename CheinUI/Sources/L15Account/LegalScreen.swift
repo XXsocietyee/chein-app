@@ -70,7 +70,7 @@ struct LegalScreen: View {
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(AccountPressStyle())
             .accessibilityLabel(Text(hub.text(section.heading)))
             if open {
                 bodyText(section.body)

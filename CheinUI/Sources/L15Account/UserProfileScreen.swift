@@ -157,7 +157,7 @@ struct UserProfileScreen: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AccountPressStyle())
     }
 
     private var actions: some View {
@@ -189,33 +189,7 @@ struct UserProfileScreen: View {
             } else {
                 VStack(spacing: AccountMetrics.tight) {
                     ForEach(AccountSample.posts, id: \.id) { post in
-                        Button {
-                            hub.go("post-detail", params: ["id": post.id])
-                        } label: {
-                            VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-                                Text(hub.text(post.whereWhen))
-                                    .font(.chein(.caption))
-                                    .foregroundStyle(CheinColor.textTertiary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Text(hub.text(post.text))
-                                    .font(.chein(.body))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .multilineTextAlignment(.leading)
-                                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                                    .fill(CheinColor.secondaryFill)
-                                    .frame(height: CheinSpace.sectionTop * 5)
-                                    .overlay {
-                                        Image(systemName: "photo")
-                                            .font(.chein(.title2))
-                                            .foregroundStyle(CheinColor.textSecondary)
-                                    }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(CheinSpace.side)
-                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                        }
-                        .buttonStyle(.plain)
+                        PostCard(post: post)
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -324,6 +298,71 @@ struct UserProfileScreen: View {
             .padding(.horizontal, AccountMetrics.tight)
             .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AccountPressStyle())
+    }
+}
+
+private final class PostHold {
+    var menu = false
+}
+
+private struct PostCard: View {
+    @EnvironmentObject private var hub: AccountHub
+    @Environment(\.accountZoom) private var zoom
+    let post: (id: String, whereWhen: CheinCopy, text: CheinCopy)
+    @State private var hold = PostHold()
+
+    var body: some View {
+        Button {
+            DispatchQueue.main.async {
+                if hold.menu {
+                    hold.menu = false
+                    return
+                }
+                hub.cardZoom = post.id
+                hub.go("post-detail", params: ["id": post.id])
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                Text(hub.text(post.whereWhen))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(hub.text(post.text))
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                    .fill(CheinColor.secondaryFill)
+                    .frame(height: CheinSpace.sectionTop * 5)
+                    .overlay {
+                        Image(systemName: "photo")
+                            .font(.chein(.title2))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        }
+        .buttonStyle(AccountPressStyle())
+        .modifier(AccountCardZoom(id: zoom == nil ? nil : "post-\(post.id)", namespace: zoom))
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs)
+                .onEnded { _ in
+                    hold.menu = true
+                    hub.pulse(.medium)
+                    hub.choose(nil, [
+                        AccountAction(title: C("分享", "Share")) { hub.share() },
+                        AccountAction(title: C("收藏", "Save")) {
+                            hub.say(C("已收藏，可在 我的 → 收藏 查看", "Saved. Find it under Me → Saved"))
+                        },
+                        AccountAction(title: C("复制链接", "Copy link")) { hub.say(C("已复制链接", "Link copied")) },
+                        AccountAction(title: C("预览", "Preview")) { hub.go("post-detail", params: ["id": post.id]) },
+                        AccountAction(title: C("不感兴趣", "Not interested")) { hub.say(C("将减少类似内容", "We'll show less like this")) }
+                    ])
+                }
+        )
     }
 }

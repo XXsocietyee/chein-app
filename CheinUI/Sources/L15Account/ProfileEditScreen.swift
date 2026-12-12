@@ -169,7 +169,7 @@ struct ProfileEditScreen: View {
                         }
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AccountPressStyle())
                     .accessibilityLabel(Text(hub.text(C("修改头像", "Change avatar"))))
                     Text(hub.text(displayName))
                         .font(.chein(.title3, weight: .bold))
@@ -191,7 +191,7 @@ struct ProfileEditScreen: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AccountPressStyle())
                     .padding(.horizontal, CheinSpace.side)
                 }
                 .offset(y: CheinSpace.sectionTop)
@@ -305,7 +305,7 @@ private struct IntroSheet: View {
             AccountSheetHeader(title: C("个人介绍", "Bio"), isComplete: true, missing: "") {
                 let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 hub.profile.intro = value
-                hub.sheet = nil
+                hub.dismissOverlays()
                 hub.say(value.isEmpty ? C("已清空个人介绍", "Bio cleared") : C("个人介绍已更新", "Bio updated"))
             }
             TextField(hub.text(C("介绍一下你自己", "Introduce yourself")), text: $text, axis: .vertical)
@@ -382,7 +382,7 @@ private struct NameSheet: View {
             ) {
                 let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 hub.profile.name = value
-                hub.sheet = nil
+                hub.dismissOverlays()
                 hub.say(C("昵称已更新", "Nickname updated"))
             }
             TextField(hub.text(C("请输入昵称", "Enter a nickname")), text: $text)
@@ -411,7 +411,7 @@ private struct NameSheet: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AccountPressStyle())
                 }
                 .padding(.horizontal, CheinSpace.side)
                 FlowChips(titles: suggestions) { pick in
@@ -441,7 +441,7 @@ private struct PicsSheet: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             AccountSheetHeader(title: C("探索作品", "Showcase"), isComplete: true, missing: "") {
                 hub.profile.pics = pics
-                hub.sheet = nil
+                hub.dismissOverlays()
                 hub.say(C("探索作品已更新", "Exploration work updated"))
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: AccountMetrics.tight), count: 3), spacing: AccountMetrics.tight) {
@@ -462,7 +462,7 @@ private struct PicsSheet: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(AccountPressStyle())
                         .accessibilityLabel(Text(hub.text(C("删除这张作品图", "Delete this work image"))))
                     }
                     .aspectRatio(1, contentMode: .fit)
@@ -485,7 +485,7 @@ private struct PicsSheet: View {
                         .aspectRatio(1, contentMode: .fit)
                         .overlay(CheinRadius.continuous(CheinRadius.m).stroke(CheinColor.textTertiary, lineWidth: 1))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AccountPressStyle())
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -514,7 +514,7 @@ private struct WeChatSheet: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             AccountSheetHeader(title: C("联系二维码", "Contact QR code"), isComplete: true, missing: "") {
                 hub.profile.wechat = on
-                hub.sheet = nil
+                hub.dismissOverlays()
                 hub.say(C("联系二维码已更新", "Contact QR code updated"))
             }
             if on {
@@ -532,7 +532,7 @@ private struct WeChatSheet: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AccountPressStyle())
                     .accessibilityLabel(Text(hub.text(C("清除联系二维码", "Remove contact QR code"))))
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -552,7 +552,7 @@ private struct WeChatSheet: View {
                     .frame(maxWidth: .infinity, minHeight: AccountMetrics.profilePhoto)
                     .overlay(CheinRadius.continuous(CheinRadius.m).stroke(CheinColor.textTertiary, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AccountPressStyle())
                 .padding(.horizontal, CheinSpace.side)
             }
             Text(hub.text(C("仅互相关注的玩家可以看到", "Visible only to players who follow each other")))
@@ -580,7 +580,7 @@ private struct PrefsSheet: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             AccountSheetHeader(title: C("路线偏好", "Route preferences"), isComplete: true, missing: "") {
                 hub.profile.prefs = selected
-                hub.sheet = nil
+                hub.dismissOverlays()
                 hub.say(C("路线偏好已更新", "Route preferences updated"))
             }
             FlowChips(titles: AccountSample.prefOptions, selected: Set(selected)) { title in
@@ -629,7 +629,7 @@ private struct FlowChips: View {
                         .padding(.horizontal, CheinSpace.side)
                         .background(chipFill(on: on), in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AccountPressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -698,7 +698,7 @@ private struct ProfileLine: View {
             .padding(.horizontal, CheinSpace.side)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AccountPressStyle())
     }
 
     private var chipWrap: some View {

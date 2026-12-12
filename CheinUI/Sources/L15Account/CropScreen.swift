@@ -164,7 +164,7 @@ struct CropScreen: View {
                     height: min(lim, max(-lim, next.height))
                 )
                 base = clamped
-                withAnimation(CheinMotion.glass) { offset = clamped }
+                withAnimation(CheinMotion.push) { offset = clamped }
             }
     }
 
@@ -202,7 +202,7 @@ struct CropScreen: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text(hub.text(label)))
     }
 
@@ -217,11 +217,11 @@ struct CropScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(AccountPressStyle())
             Spacer(minLength: 0)
             if ["normal", "failed", "submitting"].contains(phase) {
                 Button {
-                    withAnimation(CheinMotion.glass) {
+                    withAnimation(CheinMotion.push) {
                         offset = .zero
                         base = .zero
                         scale = AccountMetrics.cropMin
@@ -234,7 +234,7 @@ struct CropScreen: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AccountPressStyle())
             }
             if phase == "error" {
                 confirm(C("使用原图", "Use original")) { finish() }
@@ -265,7 +265,7 @@ struct CropScreen: View {
                 .background(CheinColor.primaryFill, in: Capsule())
                 .opacity(phase == "submitting" ? AccountMetrics.dim : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AccountPressStyle())
         .disabled(phase == "submitting")
     }
 
