@@ -35,9 +35,7 @@ struct RoamStartPage: View {
         .navigationTitle(L03Text.start.text(lang))
         .l03LargeNav()
         .l03Back(isRoot: isRoot)
-        .sheet(item: $sheet) { item in
-            sheetView(item).l03DetentLarge(item == .safety)
-        }
+        .l03Sheet(item: $sheet, tall: { $0 == .safety }) { sheetView($0) }
         .onAppear {
             guard !applied else { return }
             applied = true
@@ -106,7 +104,7 @@ struct RoamStartPage: View {
                             .frame(minHeight: CheinSpace.rowHeight)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L03PressStyle())
                     }
                 }
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -261,7 +259,7 @@ struct RoamStartPage: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L03PressStyle())
     }
 
     private func askEnd() {
@@ -285,7 +283,7 @@ struct RoamStartPage: View {
             }
             .background(CheinColor.ground.ignoresSafeArea())
         case .pin(let id):
-            L03SpotSheet(poi: L03Data.poi(id))
+            L03SpotSheet(poi: L03Data.poi(id), onClose: { sheet = nil }, onLeave: { sheet = nil })
         }
     }
 }

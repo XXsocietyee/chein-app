@@ -33,6 +33,7 @@ struct RoamSessionPage: View {
     @StateObject private var live = L03Live()
     @State private var mode: String?
     @State private var sheet: SessionSheet?
+    @State private var cover: SessionSheet?
     @State private var prepared = false
     @State private var stamp: String?
     @State private var stampTaps = 0
@@ -70,9 +71,8 @@ struct RoamSessionPage: View {
         }
         .l03HideBar()
         .l03HideSystemBack()
-        .sheet(item: $sheet) { item in
-            sheetBody(item).l03DetentLarge(item.tall)
-        }
+        .l03Sheet(item: $sheet, tall: { $0.tall }, recessed: cover != nil) { sheetBody($0) }
+        .l03Sheet(item: $cover, tall: { $0.tall }) { sheetBody($0) }
         .onAppear(perform: prepare)
         .onChange(of: shown) { _, value in syncHold(value) }
         .onChange(of: live.challengeAccepted) { _, _ in syncHold(shown) }
@@ -92,8 +92,8 @@ struct RoamSessionPage: View {
                 done: live.done,
                 dot: shown == "no-permission" ? nil : dotPoint,
                 runners: (live.visible && shown != "no-permission") ? L03Data.runners : [],
-                onPin: { sheet = .poi($0.id) },
-                onRunner: { sheet = .runner($0.id) }
+                onPin: { openSheet(.poi($0.id)) },
+                onRunner: { openSheet(.runner($0.id)) }
             )
             .ignoresSafeArea()
             VStack(spacing: CheinSpace.cardGap) {
@@ -157,7 +157,7 @@ struct RoamSessionPage: View {
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: L03Measure.tight) {
-                Button { sheet = .people } label: {
+                Button { openSheet(.people) } label: {
                     HStack(spacing: L03Measure.tight) {
                         HStack(spacing: -(L03Measure.tight / 2)) {
                             ForEach(L03Data.runners) { runner in
@@ -178,7 +178,7 @@ struct RoamSessionPage: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(.ultraThinMaterial, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L03PressStyle())
                 .accessibilityLabel(nearbyA11y)
                 Button { mode = "challenge" } label: {
                     Text(challengeChip)
@@ -191,7 +191,7 @@ struct RoamSessionPage: View {
                             Capsule().fill(live.challengeAccepted || shown == "challenge" ? AnyShapeStyle(CheinColor.warning) : AnyShapeStyle(.ultraThinMaterial))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L03PressStyle())
                 .accessibilityLabel((live.challengeAccepted || shown == "challenge" ? L03Text.challengeOn : L03Text.challenge).text(lang))
                 Button { mode = "event" } label: {
                     Text(L03Text.festival.text(lang))
@@ -202,8 +202,8 @@ struct RoamSessionPage: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(.ultraThinMaterial, in: Capsule())
                 }
-                .buttonStyle(.plain)
-                Button { sheet = .list } label: {
+                .buttonStyle(L03PressStyle())
+                Button { openSheet(.list) } label: {
                     Label(L03Text.list.text(lang), systemImage: "line.3.horizontal.decrease")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -211,7 +211,7 @@ struct RoamSessionPage: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(.ultraThinMaterial, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L03PressStyle())
                 .accessibilityLabel(L03Text.listSee.text(lang))
                 if !live.visible {
                     Text(L03Text.hiddenChip.text(lang))
@@ -372,7 +372,7 @@ struct RoamSessionPage: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minHeight: CheinHit.minimum)
-                        .buttonStyle(.plain)
+                        .buttonStyle(L03PressStyle())
                     }
                 }
             }
@@ -410,8 +410,9 @@ struct RoamSessionPage: View {
                             }
                         }
                         .scaleEffect(live.rewardID == reward.id ? 1.04 : 1)
+                        .animation(reduceMotion ? nil : CheinMotion.pop, value: live.rewardID)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
                     .accessibilityLabel(reward.title.text(lang))
                 }
             }
@@ -461,7 +462,7 @@ struct RoamSessionPage: View {
             .frame(minHeight: CheinHit.minimum)
             .padding(.horizontal, CheinSpace.side)
             .background(CheinColor.secondaryFill, in: Capsule())
-            .buttonStyle(.plain)
+            .buttonStyle(L03PressStyle())
             .disabled(live.greeted.contains(runner.id))
         }
     }
@@ -572,8 +573,8 @@ struct RoamSessionPage: View {
             HStack {
                 Spacer()
                 VStack(spacing: CheinSpace.cardGap) {
-                    L03GlassButton(symbol: "shield", label: (sharing ? L03Text.manageA11y : L03Text.safetyA11y).text(lang), lit: sharing) { sheet = .safety }
-                    L03GlassButton(symbol: "map", label: L03Text.layers.text(lang)) { sheet = .layers }
+                    L03GlassButton(symbol: "shield", label: (sharing ? L03Text.manageA11y : L03Text.safetyA11y).text(lang), lit: sharing) { openSheet(.safety) }
+                    L03GlassButton(symbol: "map", label: L03Text.layers.text(lang)) { openSheet(.layers) }
                     L03GlassButton(symbol: "location", label: L03Text.locate.text(lang)) {
                         chrome.say(L03Text.backHere, lang)
                     }
@@ -588,7 +589,7 @@ struct RoamSessionPage: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             .background(.ultraThinMaterial, in: Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
                     .accessibilityLabel(L03Text.speedUp.text(lang))
                     .cheinHaptic(.selection, trigger: speedTaps)
                 }
@@ -603,12 +604,13 @@ struct RoamSessionPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .bottom) {
-                    L03Map(lit: recapLit, showRoute: true, routeProgress: 1, pins: L03Data.livePOIs.map(L03Data.poi), done: recapDone, viewport: L03Viewport(x: 0.1, y: 0.275, w: 0.8, h: 0.59), onPin: { sheet = .poi($0.id) })
+                    L03Map(lit: recapLit, showRoute: true, routeProgress: 1, pins: L03Data.livePOIs.map(L03Data.poi), done: recapDone, viewport: L03Viewport(x: 0.1, y: 0.275, w: 0.8, h: 0.59), onPin: { openSheet(.poi($0.id)) })
                         .frame(height: L03Measure.recapMap)
                     LinearGradient(colors: [.clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
                         .frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent)
                         .allowsHitTesting(false)
                 }
+                VStack(alignment: .leading, spacing: 0) {
                 VStack(spacing: CheinSpace.cardGap) {
                     HStack(spacing: L03Measure.tight) {
                         Image(systemName: "checkmark")
@@ -665,7 +667,7 @@ struct RoamSessionPage: View {
                                 }
                                 .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L03PressStyle())
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -683,10 +685,10 @@ struct RoamSessionPage: View {
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L03PressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 VStack(spacing: CheinSpace.cardGap) {
-                    CheinButton(L03Text.shareCard.text(lang)) { sheet = .shareCard }
+                    CheinButton(L03Text.shareCard.text(lang)) { openSheet(.shareCard) }
                     HStack(spacing: CheinSpace.cardGap) {
                         CheinButton(L03Text.viewRecord.text(lang), kind: .secondary) { chrome.go(CheinLink.to("roam-record")) }
                         CheinButton(L03Text.done.text(lang), kind: .secondary) {
@@ -704,6 +706,8 @@ struct RoamSessionPage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
+                }
+                .modifier(L03Rise())
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
@@ -716,12 +720,12 @@ struct RoamSessionPage: View {
                 if !isRoot { CheinBackButton { chrome.pop() } }
             }
             ToolbarItem(placement: .l03Trail) {
-                Button { sheet = .shareCard } label: {
+                Button { openSheet(.shareCard) } label: {
                     Image(systemName: "square.and.arrow.up")
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .foregroundStyle(CheinColor.textPrimary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L03PressStyle())
                 .accessibilityLabel(L03Text.share.text(lang))
             }
         }
@@ -752,7 +756,7 @@ struct RoamSessionPage: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.surface, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L03PressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -764,6 +768,7 @@ struct RoamSessionPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
+            .modifier(L03Rise())
     }
 
     private func progressBar(_ amount: Double) -> some View {
@@ -781,7 +786,7 @@ struct RoamSessionPage: View {
     private func stampView(_ poi: L03POI) -> some View {
         ZStack {
             CheinColor.ground.opacity(0.72).ignoresSafeArea()
-            VStack(spacing: L03Measure.tight) {
+            L03StampPop { VStack(spacing: L03Measure.tight) {
                 Text(poi.name.text(lang))
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.sealInk)
@@ -796,11 +801,22 @@ struct RoamSessionPage: View {
             .background(CheinColor.primaryFill, in: Circle())
             .overlay(Circle().strokeBorder(CheinColor.sealInk, style: StrokeStyle(lineWidth: L03Measure.tight / 2, dash: [1, 0])))
             .overlay(Circle().stroke(CheinColor.sealInk, lineWidth: L03Measure.tight / 4).padding(L03Measure.tight / 2))
-            .rotationEffect(.degrees(reduceMotion ? 0 : -12))
-            .scaleEffect(reduceMotion ? 1 : 1)
-            .animation(reduceMotion ? nil : CheinMotion.pop, value: stamp)
+            }
         }
         .allowsHitTesting(false)
+    }
+
+    private func openSheet(_ next: SessionSheet) {
+        if sheet == nil { sheet = next } else { cover = next }
+    }
+
+    private func closeSheet() {
+        if cover != nil { cover = nil } else { sheet = nil }
+    }
+
+    private func closeAllSheets() {
+        cover = nil
+        sheet = nil
     }
 
     @ViewBuilder private func sheetBody(_ item: SessionSheet) -> some View {
@@ -814,11 +830,9 @@ struct RoamSessionPage: View {
             shareMenuSheet
         case .poi(let id):
             if shown == "recap" {
-                L03SpotSheet(poi: L03Data.poi(id))
+                L03SpotSheet(poi: L03Data.poi(id), onClose: { closeSheet() }, onLeave: { closeAllSheets() })
             } else {
-                L03SpotSheet(poi: L03Data.poi(id), session: true, arrived: live.arrived.contains(id), checked: live.done.contains(id), meters: L03Data.meters(progress: live.progress, along: L03Data.poi(id).along)) {
-                    checkIn(id)
-                }
+                L03SpotSheet(poi: L03Data.poi(id), session: true, arrived: live.arrived.contains(id), checked: live.done.contains(id), meters: L03Data.meters(progress: live.progress, along: L03Data.poi(id).along), onCheckIn: { checkIn(id) }, onClose: { closeSheet() }, onLeave: { closeAllSheets() })
             }
         case .runner(let id):
             runnerSheet(L03Data.runners.first { $0.id == id } ?? L03Data.runners[0])
@@ -834,12 +848,12 @@ struct RoamSessionPage: View {
             (L03Text.saveImage, "arrow.down", L03Text.savedAlbum)
         ]
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: L03Text.share.text(lang)) { sheet = nil }
+            L03SheetHeader(title: L03Text.share.text(lang)) { closeSheet() }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                     ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
                         Button {
-                            sheet = nil
+                            closeAllSheets()
                             chrome.say(action.2, lang)
                         } label: {
                             VStack(spacing: L03Measure.tight) {
@@ -856,7 +870,7 @@ struct RoamSessionPage: View {
                             }
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L03PressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                     }
                 }
@@ -869,7 +883,7 @@ struct RoamSessionPage: View {
 
     private var layersSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: L03Text.layers.text(lang)) { sheet = nil }
+            L03SheetHeader(title: L03Text.layers.text(lang)) { closeSheet() }
             layerRow(L03Text.fog.text(lang), on: Binding(get: { live.layers.fog }, set: { live.layers.fog = $0; chrome.say($0 ? L03Text.showFog : L03Text.hideFog, lang) }))
             layerRow(L03Text.pins.text(lang), on: Binding(get: { live.layers.pins }, set: { live.layers.pins = $0; chrome.say($0 ? L03Text.showPins : L03Text.hidePins, lang) }))
             layerRow(L03Text.names.text(lang), on: Binding(get: { live.layers.labels }, set: { live.layers.labels = $0; chrome.say($0 ? L03Text.showNames : L03Text.hideNames, lang) }))
@@ -895,7 +909,7 @@ struct RoamSessionPage: View {
     private var peopleSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L03SheetHeader(title: L03Text.explorers.text(lang)) { sheet = nil }
+                L03SheetHeader(title: L03Text.explorers.text(lang)) { closeSheet() }
                 ForEach(L03Data.runners) { runner in
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                         Text(runner.mark)
@@ -927,7 +941,7 @@ struct RoamSessionPage: View {
                             .padding(.horizontal, CheinSpace.side)
                             .background(CheinColor.secondaryFill, in: Capsule())
                             .foregroundStyle(CheinColor.textPrimary)
-                            .buttonStyle(.plain)
+                            .buttonStyle(L03PressStyle())
                             .disabled(live.greeted.contains(runner.id))
                     }
                     .frame(minHeight: CheinSpace.rowHeight)
@@ -950,7 +964,7 @@ struct RoamSessionPage: View {
 
     private func runnerSheet(_ runner: L03Runner) -> some View {
         VStack(spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: runner.name.text(lang)) { sheet = nil }
+            L03SheetHeader(title: runner.name.text(lang)) { closeSheet() }
             Text(runner.mark)
                 .font(.chein(.title2, weight: .bold))
                 .frame(width: CheinSpace.rowHeight + CheinRadius.s, height: CheinSpace.rowHeight + CheinRadius.s)
@@ -963,7 +977,7 @@ struct RoamSessionPage: View {
             }
             HStack(spacing: CheinSpace.cardGap) {
                 CheinButton(L03Text.profile.text(lang), kind: .secondary) {
-                    sheet = nil
+                    closeAllSheets()
                     chrome.go(CheinLink.to("friend-profile"))
                 }
                 CheinButton(live.greeted.contains(runner.id) ? L03Text.saidHi.text(lang) : L03Text.sayHiWave.text(lang), enabled: !live.greeted.contains(runner.id), disabledReason: live.greeted.contains(runner.id) ? L03Text.saidHi.text(lang) : nil) {
@@ -980,13 +994,13 @@ struct RoamSessionPage: View {
     private var listSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L03SheetHeader(title: L03Text.mapContent.text(lang)) { sheet = nil }
+                L03SheetHeader(title: L03Text.mapContent.text(lang)) { closeSheet() }
                 L03MapList(pois: L03Data.livePOIs.map(L03Data.poi), status: { poi in
                     if live.done.contains(poi.id) { return L03Text.checked.text(lang) }
                     if live.arrived.contains(poi.id) { return L03Text.canCheck.text(lang) }
                     return L03Text.notArrived.text(lang)
                 }, done: live.done, runners: L03Data.runners, lit: live.lit) { poi in
-                    sheet = .poi(poi.id)
+                    openSheet(.poi(poi.id))
                 }
             }
             .padding(CheinSpace.side)
@@ -996,7 +1010,7 @@ struct RoamSessionPage: View {
 
     private var shareSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: L03Text.shareCard.text(lang)) { sheet = nil }
+            L03SheetHeader(title: L03Text.shareCard.text(lang)) { closeSheet() }
             L03Map(lit: recapLit, showLabels: false, showRoute: true, routeProgress: 1)
                 .frame(height: L03Measure.hero)
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
@@ -1018,7 +1032,7 @@ struct RoamSessionPage: View {
                     }
                 }
                 L03IconButton(title: L03Text.wechat.text(lang), symbol: "square.and.arrow.up", kind: .secondary) {
-                    sheet = .shareMenu
+                    openSheet(.shareMenu)
                 }
             }
         }
@@ -1067,7 +1081,7 @@ struct RoamSessionPage: View {
     private var safetySheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L03SheetHeader(title: (sharing ? L03Text.sharingNow : L03Text.nightTitle).text(lang)) { sheet = nil }
+                L03SheetHeader(title: (sharing ? L03Text.sharingNow : L03Text.nightTitle).text(lang)) { closeSheet() }
                 if sharing {
                     sharingManage
                 } else {
@@ -1110,7 +1124,7 @@ struct RoamSessionPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 CheinButton(L03Text.addContact.text(lang), kind: .secondary) {
-                    sheet = nil
+                    closeAllSheets()
                     chrome.go(CheinLink.to("im-new"))
                 }
             } else {
@@ -1147,10 +1161,10 @@ struct RoamSessionPage: View {
                             }
                             .frame(minWidth: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L03PressStyle())
                     }
                     Button {
-                        sheet = nil
+                        closeAllSheets()
                         chrome.go(CheinLink.to("im-new"))
                     } label: {
                         VStack(spacing: L03Measure.tight) {
@@ -1169,7 +1183,7 @@ struct RoamSessionPage: View {
                         }
                         .frame(minWidth: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
                 }
             }
             }
@@ -1190,7 +1204,7 @@ struct RoamSessionPage: View {
                                 if duration == index { Capsule().fill(CheinColor.primaryFill) }
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
                 }
             }
             .padding(L03Measure.tight / 2)
@@ -1238,7 +1252,7 @@ struct RoamSessionPage: View {
                     shareLeft = 60
                     let title = lang == .en ? "Sharing your live route with \(name)" : "正在与\(name)共享实时路线"
                     chrome.say(title + " " + L03Text.islandBody.text(lang))
-                    sheet = nil
+                    closeAllSheets()
                 }
             }
             Text(L03Text.privacyFoot.text(lang))
@@ -1296,7 +1310,7 @@ struct RoamSessionPage: View {
             .background(CheinColor.success.opacity(0.16), in: CheinRadius.continuous(CheinRadius.card))
             L03IconButton(title: L03Text.gotThere.text(lang), symbol: "checkmark", haptic: .success) {
                 sharing = false
-                sheet = nil
+                closeAllSheets()
                 chrome.say(lang == .en ? "Told \(who) you got there safely" : "已告诉\(who)：你安全到达了")
             }
             if duration == 1 {
@@ -1308,7 +1322,7 @@ struct RoamSessionPage: View {
             L03DangerButton(L03Text.stopShare.text(lang)) {
                 chrome.ask(L03Dialog(title: L03Text.stopShareTitle, message: L03Text.stopShareMsg, confirm: L03Text.stopShare, destructive: true) {
                     sharing = false
-                    sheet = nil
+                    closeAllSheets()
                     chrome.say(lang == .en ? "Stopped sharing with \(who)" : "已停止与\(who)共享")
                 })
             }
@@ -1335,7 +1349,7 @@ struct RoamSessionPage: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.sealInk, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L03PressStyle())
         }
         .padding(CheinSpace.side)
         .background(CheinColor.destructive.opacity(0.1), in: CheinRadius.continuous(CheinRadius.m))
@@ -1451,8 +1465,8 @@ struct RoamSessionPage: View {
 
     private func openMore() {
         chrome.showMenu(L03Menu(title: L03Text.more, items: [
-            .init(title: L03Text.settings, destructive: false) { sheet = .layers },
-            .init(title: L03Text.shareLive, destructive: false) { sheet = .safety },
+            .init(title: L03Text.settings, destructive: false) { openSheet(.layers) },
+            .init(title: L03Text.shareLive, destructive: false) { openSheet(.safety) },
             .init(title: L03Text.endRoam, destructive: true) { askEnd(L03Text.endRecap) }
         ]))
     }
