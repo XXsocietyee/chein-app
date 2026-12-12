@@ -5,22 +5,28 @@ struct JourneyXmasPage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
+    @State private var offset: CGFloat = 0
+
+    private var heroHeight: CGFloat { CheinSpace.rowHeight * 5 + CheinRadius.s }
+    private var titleShown: Bool { offset < -(CheinSpace.rowHeight * 3 + CheinRadius.s) }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "圣诞寻树", en: "Christmas Tree Hunt"), showsLargeTitle: false, overImage: true) {
+        ZStack(alignment: .top) {
+            L05Ground().ignoresSafeArea()
+            hero
+                .frame(height: heroHeight)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
             ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    ZStack(alignment: .bottomLeading) {
-                        RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                            .fill(state == "cover-failed" ? CheinColor.surface : L05Tone.color(2))
-                            .frame(height: CheinSpace.rowHeight * 4)
-                            .overlay(alignment: .bottom) {
-                                LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                VStack(alignment: .leading, spacing: 0) {
+                    Color.clear
+                        .frame(height: 0)
+                        .background(
+                            GeometryReader { proxy in
+                                Color.clear.preference(key: XmasScrollKey.self, value: proxy.frame(in: .named("xmas")).minY)
                             }
-                        if state != "cover-failed" {
-                            snow
-                        }
-                    }
+                        )
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         L05Text(copy: CheinCopy(zh: "选一座城", en: "Pick a city"), style: .title2, weight: .bold)
                         L05Text(
@@ -30,7 +36,8 @@ struct JourneyXmasPage: View {
                         )
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: CheinSpace.cardGap), GridItem(.flexible())], spacing: CheinSpace.cardGap) {
+                    .padding(.bottom, CheinSpace.side)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: CheinRadius.s), GridItem(.flexible())], spacing: CheinRadius.s) {
                         ForEach(Array(L05Xmas.cities.enumerated()), id: \.element.id) { index, city in
                             cityCard(city, index: index)
                         }
@@ -44,10 +51,41 @@ struct JourneyXmasPage: View {
                     )
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.sectionTop)
+                    .padding(.top, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
                 }
+                .padding(.top, CheinSpace.hit)
+            }
+            .coordinateSpace(name: "xmas")
+            .onPreferenceChange(XmasScrollKey.self) { offset = $0 }
+            nav
+        }
+    }
+
+    private var hero: some View {
+        ZStack {
+            if state == "cover-failed" {
+                CheinColor.accent.opacity(0.45)
+            } else {
+                L05Tone.color(2).opacity(0.55)
+            }
+            LinearGradient(colors: [.clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            SnowField()
+        }
+    }
+
+    private var nav: some View {
+        ZStack {
+            L05Text(copy: CheinCopy(zh: "圣诞寻树", en: "Christmas Tree Hunt"), style: .title3, weight: .semibold, align: .center)
+                .padding(.horizontal, CheinSpace.hit + CheinRadius.s)
+                .opacity(titleShown ? 1 : 0)
+            HStack {
+                L05Back(overImage: true) { l05.back() }
+                Spacer(minLength: 0)
             }
         }
+        .padding(.horizontal, CheinRadius.xs)
+        .frame(minHeight: CheinSpace.hit)
     }
 
     private func cityCard(_ city: L05City, index: Int) -> some View {
@@ -57,12 +95,12 @@ struct JourneyXmasPage: View {
             l05.open(CheinLink.to("journey-xmas-city"))
         } label: {
             ZStack(alignment: .bottomLeading) {
-                CheinRadius.continuous(CheinRadius.m)
-                    .fill(knit ? CheinColor.sealInk : L05Tone.color(index))
-                    .frame(minHeight: CheinSpace.rowHeight * 2 + CheinSpace.sectionTop)
-                    .overlay(alignment: .bottom) {
-                        LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .center, endPoint: .bottom)
-                    }
+                if knit {
+                    KnitFill()
+                } else {
+                    L05Tone.color(index)
+                }
+                LinearGradient(colors: [.clear, CheinColor.ground.opacity(0.85)], startPoint: .center, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L05Text(copy: city.name, style: .title3, weight: .bold)
                     L05Text(
@@ -76,29 +114,22 @@ struct JourneyXmasPage: View {
                 }
                 .padding(CheinRadius.s)
                 if index == 0 {
-                    L05Text(copy: CheinCopy(zh: "已点亮 2", en: "Lit up 2"), style: .caption, weight: .bold, color: CheinColor.primaryText)
+                    Text(CheinCopy(zh: "已点亮 2", en: "Lit up 2").text(lang))
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
                         .padding(.horizontal, CheinRadius.xs)
-                        .padding(.vertical, CheinRadius.xs)
-                        .background(CheinColor.warning, in: Capsule())
+                        .padding(.vertical, CheinRadius.xs / 2)
+                        .background(CheinColor.warning.opacity(0.9), in: Capsule())
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .padding(CheinRadius.xs)
+                        .padding(CheinRadius.s)
                 }
             }
+            .aspectRatio(1 / 0.92, contentMode: .fit)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
-        .accessibilityLabel(Text(city.name.text(lang)))
-    }
-
-    private var snow: some View {
-        HStack {
-            ForEach(0..<6, id: \.self) { _ in
-                Circle()
-                    .fill(CheinColor.textPrimary)
-                    .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(CheinSpace.side)
+        .accessibilityLabel(Text(lang == .en
+            ? "\(city.name.en), \(city.trees.count) trees, \(city.routes.count) routes"
+            : "\(city.name.zh)，\(city.trees.count) 棵树，\(city.routes.count) 条路线"))
     }
 }
 
@@ -109,16 +140,19 @@ struct JourneyXmasCityPage: View {
     @State private var routeIndex = 0
     @State private var book = false
     @State private var ask: L05Ask?
-    @State private var toast: CheinCopy?
+    @State private var bookToast: CheinCopy?
 
     private var city: L05City { L05Xmas.city(l05.cityID) ?? L05Xmas.cities[0] }
     private var picked: Bool { state == "picked" || state == "chosen" }
-    private var route: L05Route { city.routes[min(routeIndex, city.routes.count - 1)] }
+    private var route: L05Route { city.routes[min(routeIndex, max(city.routes.count - 1, 0))] }
+    private var navCopy: CheinCopy {
+        CheinCopy(zh: "\(city.name.zh) · 圣诞寻树", en: "\(city.name.en) · Christmas Tree Hunt")
+    }
 
     var body: some View {
         Group {
             if state == "notfound" {
-                L05Screen(title: CheinCopy(zh: "圣诞寻树", en: "Christmas Tree Hunt"), showsLargeTitle: false) {
+                L05Screen(title: CheinCopy(zh: "", en: ""), showsLargeTitle: false) {
                     L05Status(symbol: "mappin", title: CheinCopy(zh: "没有这座城", en: "No such city"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { l05.back() }
                 }
             } else {
@@ -127,67 +161,45 @@ struct JourneyXmasCityPage: View {
         }
         .sheet(isPresented: $book) { bookSheet.l05Detent(full: true) }
         .l05AskOverlay($ask)
-        .l05Toast($toast)
     }
 
     private var mapScreen: some View {
-        ZStack(alignment: .topLeading) {
-            map
-            VStack {
-                Spacer(minLength: 0)
-                sheet
-                    .padding(CheinRadius.xs)
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                XmasMap(
+                    routeCount: min(city.routes.count, 4),
+                    selected: picked ? routeIndex : nil,
+                    failed: state == "nomap",
+                    pick: pick
+                )
+                .frame(width: geo.size.width, height: geo.size.height)
+                .ignoresSafeArea()
+                VStack(spacing: 0) {
+                    nav
+                    Spacer(minLength: 0)
+                    sheet
+                        .frame(maxHeight: geo.size.height * 0.62)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .padding(.bottom, CheinRadius.xs)
+                }
+                if state == "chosen" { flip }
             }
-            L05Back(overImage: true) { l05.back() }
-                .padding(.leading, CheinRadius.xs)
-                .padding(.top, CheinSpace.side)
-            if state == "chosen" { flip }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.ground)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(navTitle))
     }
 
-    private var navTitle: String {
-        lang == .en ? "\(city.name.en) · Christmas Tree Hunt" : "\(city.name.zh) · 圣诞寻树"
-    }
-
-    private var map: some View {
+    private var nav: some View {
         ZStack {
-            CheinColor.surface
-            if state == "nomap" {
-                L05Text(
-                    copy: CheinCopy(zh: "地图加载失败，仍可直接选路线出发", en: "Couldn't load the map. You can still pick a route and start."),
-                    style: .subhead,
-                    color: CheinColor.textSecondary,
-                    align: .center
-                )
-                .padding(CheinSpace.side)
-            } else {
-                VStack(spacing: CheinSpace.cardGap) {
-                    Capsule()
-                        .fill(CheinColor.accent.opacity(0.35))
-                        .frame(height: CheinSpace.side)
-                        .padding(.horizontal, CheinSpace.sectionTop)
-                    HStack(spacing: CheinSpace.cardGap) {
-                        ForEach(Array(city.routes.enumerated()), id: \.offset) { index, item in
-                            let dim = picked && routeIndex != index
-                            L05HitButton { pick(index) } label: {
-                                Text(letter(index))
-                                    .font(.chein(.body, weight: .bold))
-                                    .foregroundStyle(CheinColor.primaryText)
-                                    .frame(width: CheinSpace.hit, height: CheinSpace.hit)
-                                    .background(L05Tone.color(index), in: Circle())
-                                    .opacity(dim ? 0.35 : 1)
-                            }
-                            .accessibilityLabel(Text(item.name.text(lang)))
-                        }
-                    }
-                }
+            L05Text(copy: navCopy, style: .title3, weight: .semibold, align: .center)
+                .padding(.horizontal, CheinSpace.hit + CheinRadius.s)
+            HStack {
+                L05Back(overImage: true) { l05.back() }
+                Spacer(minLength: 0)
             }
         }
-        .ignoresSafeArea()
+        .padding(.horizontal, CheinRadius.xs)
+        .frame(minHeight: CheinSpace.hit)
     }
 
     private var sheet: some View {
@@ -201,57 +213,37 @@ struct JourneyXmasCityPage: View {
             }
             .padding(CheinSpace.side)
         }
-        .frame(maxHeight: CheinSpace.rowHeight * 6)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+        .background {
+            CheinRadius.continuous(CheinRadius.l)
+                .fill(.ultraThinMaterial)
+                .background(CheinColor.ground.opacity(0.86), in: CheinRadius.continuous(CheinRadius.l))
+        }
+        .overlay {
+            CheinRadius.continuous(CheinRadius.l)
+                .stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
+        }
     }
 
     @ViewBuilder
     private var overview: some View {
         if state == "resume" {
-            HStack(spacing: CheinRadius.s) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    L05Text(copy: CheinCopy(zh: "上次走到", en: "Last reached"), style: .caption, color: CheinColor.textTertiary)
-                    L05Text(copy: resumeCopy, style: .subhead, weight: .semibold)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
+                    resumeText
+                    resumeButtons
                 }
-                CheinButton(CheinCopy(zh: "重新开始", en: "Start over").text(lang), kind: .secondary) {
-                    ask = L05Ask(
-                        title: CheinCopy(zh: "重新开始？", en: "Start over?"),
-                        message: CheinCopy(zh: "上次的进度会清空", en: "Your last progress will be cleared"),
-                        confirm: CheinCopy(zh: "重新开始", en: "Start over"),
-                        destructive: true
-                    ) { state = "normal" }
-                }
-                CheinButton(CheinCopy(zh: "继续", en: "Continue").text(lang)) {
-                    l05.open(CheinLink.to("xmas-hunt"))
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    resumeText
+                    resumeButtons
                 }
             }
         }
         L05Text(copy: city.blurb, style: .subhead, weight: .bold)
         L05Text(copy: city.best, style: .caption, color: CheinColor.textSecondary)
         ForEach(Array(city.routes.enumerated()), id: \.offset) { index, item in
-            L05HitButton { pick(index) } label: {
-                HStack(alignment: .top, spacing: CheinRadius.s) {
-                    Text(letter(index))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinSpace.hit, height: CheinSpace.hit)
-                        .background(L05Tone.color(index), in: Circle())
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        L05Text(copy: item.name, style: .body, weight: .semibold)
-                        Text(L05Format.routeLine(item, lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        L05Text(copy: item.fit, style: .caption, color: CheinColor.accent)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(CheinRadius.s)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.hit, alignment: .leading)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-            }
+            routeRow(item, index: index)
         }
-        HStack(spacing: CheinRadius.s) {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
             L05HitButton { book = true } label: {
                 VStack(spacing: 0) {
                     Text("2 / \(city.trees.count)")
@@ -259,11 +251,35 @@ struct JourneyXmasCityPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                     L05Text(copy: CheinCopy(zh: "图鉴", en: "Collection"), style: .caption, color: CheinColor.textSecondary)
                 }
-                .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
                 .padding(.horizontal, CheinRadius.s)
+                .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
                 .background(CheinColor.secondaryFill, in: Capsule())
             }
             L05Text(copy: CheinCopy(zh: "点地图上的路线，或下面的一条", en: "Tap a route on the map, or one below"), style: .caption, color: CheinColor.textSecondary)
+        }
+    }
+
+    private var resumeText: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L05Text(copy: CheinCopy(zh: "上次走到", en: "Last reached"), style: .caption, color: CheinColor.textTertiary)
+            L05Text(copy: resumeCopy, style: .subhead, weight: .semibold)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var resumeButtons: some View {
+        HStack(spacing: CheinRadius.xs) {
+            CheinButton(CheinCopy(zh: "重新开始", en: "Start over").text(lang), kind: .secondary) {
+                ask = L05Ask(
+                    title: CheinCopy(zh: "重新开始？", en: "Start over?"),
+                    message: CheinCopy(zh: "上次的进度会清空", en: "Your last progress will be cleared"),
+                    confirm: CheinCopy(zh: "重新开始", en: "Start over"),
+                    destructive: true
+                ) { state = "normal" }
+            }
+            CheinButton(CheinCopy(zh: "继续", en: "Continue").text(lang)) {
+                l05.open(CheinLink.to("xmas-hunt"))
+            }
         }
     }
 
@@ -273,12 +289,43 @@ struct JourneyXmasCityPage: View {
         return CheinCopy(zh: "\(first.name.zh) · \(tree.name.zh)", en: "\(first.name.en) · \(tree.name.en)")
     }
 
+    private func routeRow(_ item: L05Route, index: Int) -> some View {
+        L05HitButton { pick(index) } label: {
+            HStack(alignment: .top, spacing: CheinRadius.s) {
+                Text(letter(index))
+                    .font(.chein(.footnote, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.titleToContent + CheinRadius.xs, height: CheinSpace.titleToContent + CheinRadius.xs)
+                    .background(L05Tone.color(index), in: Circle())
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    L05Text(copy: item.name, style: .body, weight: .semibold)
+                    Text(L05Format.routeLine(item, lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    L05Text(copy: item.fit, style: .caption, color: CheinColor.accent)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(CheinRadius.s)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.hit, alignment: .leading)
+            .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.m))
+            .overlay(alignment: .leading) {
+                Rectangle()
+                    .fill(L05Tone.color(index))
+                    .frame(width: CheinRadius.xs / 2)
+            }
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
+        }
+        .accessibilityLabel(Text(lang == .en ? "Route \(letter(index)): \(item.name.en)" : "路线 \(letter(index))：\(item.name.zh)"))
+    }
+
     private var detail: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 Text(letter(routeIndex))
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.primaryText)
+                    .font(.chein(.footnote, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinSpace.hit, height: CheinSpace.hit)
                     .background(L05Tone.color(routeIndex), in: Circle())
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -297,12 +344,12 @@ struct JourneyXmasCityPage: View {
             )
             fact(CheinCopy(
                 zh: "故事约 \(L05Format.hours(route.story, .zh))，比走路长，可以坐下来听；中途可「今天先到这儿」，改天接着走",
-                en: "About \(L05Format.hours(route.story, .en)) of story, longer than a walk. You can sit and listen, pause with \"Stop here for today,\" and pick it up another day"
+                en: "About \(L05Format.hours(route.story, .en)) of story, longer than the walk. Sit and listen, or stop with “That's enough for today” and pick it up another day"
             ), paid: false)
             if route.rests > 0 {
                 fact(CheinCopy(
                     zh: "\(route.rests) 处可以歇脚、上洗手间、暖和一下",
-                    en: "\(route.rests) places where you can rest, use the restroom, and warm up"
+                    en: "\(route.rests) places to rest, use the restroom, and warm up"
                 ), paid: false)
             }
             fact(CheinCopy(zh: "建议：\(city.best.zh)", en: "Tip: \(city.best.en)"), paid: false)
@@ -312,23 +359,12 @@ struct JourneyXmasCityPage: View {
                     en: "Fee: " + route.paid.map(\.en).joined(separator: "; ")
                 ), paid: true)
             }
-            ForEach(Array(route.stops.enumerated()), id: \.offset) { index, treeIndex in
-                let tree = city.trees[treeIndex]
-                HStack(alignment: .top, spacing: CheinRadius.s) {
-                    Text("\(index + 1)")
-                        .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                        .background(L05Tone.color(routeIndex), in: Circle())
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        L05Text(copy: tree.name, style: .subhead, weight: .semibold)
-                        Text(stopLine(tree))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(route.stops.enumerated()), id: \.offset) { index, treeIndex in
+                    stopRow(index: index, tree: city.trees[treeIndex], last: index == route.stops.count - 1)
                 }
             }
+            .padding(.top, CheinRadius.xs)
             HStack(spacing: CheinSpace.cardGap) {
                 CheinButton(CheinCopy(zh: "返回", en: "Back").text(lang), kind: .secondary) { state = "normal" }
                 CheinButton(CheinCopy(zh: "选择这条路线", en: "Choose this route").text(lang)) { state = "chosen" }
@@ -336,11 +372,42 @@ struct JourneyXmasCityPage: View {
         }
     }
 
+    private func stopRow(index: Int, tree: L05Tree, last: Bool) -> some View {
+        HStack(alignment: .top, spacing: CheinRadius.s) {
+            VStack(spacing: 0) {
+                Text("\(index + 1)")
+                    .font(.chein(.caption, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                    .background(L05Tone.color(routeIndex), in: Circle())
+                if !last {
+                    Rectangle()
+                        .fill(CheinColor.textPrimary.opacity(0.15))
+                        .frame(width: 2)
+                        .frame(maxHeight: .infinity)
+                }
+            }
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                L05Text(copy: tree.name, style: .subhead, weight: .semibold)
+                Text(stopLine(tree))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.bottom, CheinRadius.s)
+            Spacer(minLength: 0)
+        }
+    }
+
     private func fact(_ copy: CheinCopy, paid: Bool) -> some View {
         L05Text(copy: copy, style: .caption, color: paid ? CheinColor.warning : CheinColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(CheinRadius.s)
-            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+            .padding(.horizontal, CheinRadius.s)
+            .padding(.vertical, CheinRadius.xs)
+            .background(
+                (paid ? CheinColor.warning : CheinColor.textPrimary).opacity(paid ? 0.12 : 0.05),
+                in: CheinRadius.continuous(CheinRadius.xs)
+            )
     }
 
     private func stopLine(_ tree: L05Tree) -> String {
@@ -353,27 +420,37 @@ struct JourneyXmasCityPage: View {
 
     private var flip: some View {
         L05HitButton { l05.open(CheinLink.to("xmas-hunt")) } label: {
-            VStack(spacing: CheinSpace.cardGap) {
-                L05Text(copy: route.name, style: .title2, weight: .bold, align: .center)
-                L05Text(
-                    copy: CheinCopy(
-                        zh: "\(city.name.zh) · \(route.stops.count) 棵树 · 一个狄更斯的圣诞故事",
-                        en: "\(city.name.en) · \(route.stops.count) trees · A Dickens Christmas story"
-                    ),
-                    style: .subhead,
-                    align: .center
-                )
-                L05Text(copy: CheinCopy(zh: "出发", en: "Go"), style: .body, weight: .bold, color: CheinColor.primaryText)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.hit)
-                    .background(CheinColor.primaryFill, in: Capsule())
+            ZStack {
+                CheinColor.primaryText.opacity(0.4).ignoresSafeArea()
+                VStack(spacing: CheinRadius.s) {
+                    L05Text(copy: route.name, style: .title2, weight: .bold, align: .center)
+                    L05Text(
+                        copy: CheinCopy(
+                            zh: "\(city.name.zh) · \(route.stops.count) 棵树 · 一个狄更斯的圣诞故事",
+                            en: "\(city.name.en) · \(route.stops.count) trees · one Dickens Christmas story"
+                        ),
+                        style: .subhead,
+                        align: .center
+                    )
+                    Text(CheinCopy(zh: "出发", en: "Go").text(lang))
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinSpace.hit)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                        .padding(.top, CheinRadius.xs)
+                }
+                .padding(CheinSpace.side)
+                .frame(width: CheinSpace.rowHeight * 4 + CheinSpace.cta, height: CheinSpace.rowHeight * 6 + CheinRadius.xs)
+                .background {
+                    ZStack {
+                        KnitFill()
+                        SnowField(count: 16)
+                    }
+                }
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 4)
-            .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CheinColor.ground.opacity(0.4))
         }
         .accessibilityLabel(Text(CheinCopy(zh: "出发", en: "Go").text(lang)))
     }
@@ -381,7 +458,7 @@ struct JourneyXmasCityPage: View {
     private var bookSheet: some View {
         ScrollView {
             VStack(spacing: CheinSpace.cardGap) {
-                L05Text(copy: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree codex"), style: .title3, weight: .bold, align: .center)
+                L05Text(copy: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree Collection"), style: .title3, weight: .bold, align: .center)
                     .frame(maxWidth: .infinity)
                 L05Text(
                     copy: CheinCopy(zh: "2 / \(city.trees.count) 棵已点亮", en: "2 / \(city.trees.count) trees lit"),
@@ -394,15 +471,22 @@ struct JourneyXmasCityPage: View {
                     ForEach(Array(city.trees.enumerated()), id: \.offset) { index, tree in
                         let lit = index < 2
                         L05HitButton {
-                            toast = CheinCopy(
+                            bookToast = CheinCopy(
                                 zh: "\(tree.name.zh) · \(lit ? "已点亮" : "还没去过")",
                                 en: "\(tree.name.en) · \(lit ? "Lit up" : "Haven't been")"
                             )
                         } label: {
                             VStack(spacing: CheinRadius.xs) {
-                                CheinRadius.continuous(CheinRadius.s)
-                                    .fill(lit ? L05Tone.color(index) : CheinColor.surface)
-                                    .frame(height: CheinSpace.rowHeight)
+                                ZStack {
+                                    if index % 4 == 3 {
+                                        KnitFill()
+                                    } else {
+                                        L05Tone.color(index)
+                                    }
+                                }
+                                .aspectRatio(1, contentMode: .fit)
+                                .grayscale(lit ? 0 : 1)
+                                .brightness(lit ? 0 : -0.35)
                                 L05Text(copy: tree.name, style: .caption, weight: .semibold, align: .center)
                                 L05Text(
                                     copy: lit ? CheinCopy(zh: "已点亮", en: "Lit up") : (tree.paid ? CheinCopy(zh: "需购票", en: "Ticket required") : CheinCopy(zh: "未点亮", en: "Not lit")),
@@ -411,9 +495,10 @@ struct JourneyXmasCityPage: View {
                                     align: .center
                                 )
                             }
-                            .padding(CheinRadius.xs)
+                            .padding(.bottom, CheinRadius.xs)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
-                            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                            .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.s))
+                            .clipShape(CheinRadius.continuous(CheinRadius.s))
                         }
                     }
                 }
@@ -422,7 +507,7 @@ struct JourneyXmasCityPage: View {
             .padding(CheinSpace.side)
         }
         .background(CheinColor.ground)
-        .l05Toast($toast)
+        .l05Toast($bookToast)
     }
 
     private func pick(_ index: Int) {
@@ -431,6 +516,238 @@ struct JourneyXmasCityPage: View {
     }
 
     private func letter(_ index: Int) -> String {
-        String(UnicodeScalar(65 + index) ?? "A")
+        String(UnicodeScalar(65 + index)!)
+    }
+}
+
+private struct XmasScrollKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+struct SnowField: View {
+    var count: Int = 24
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: reduce ? 10 : 1.0 / 30.0, paused: reduce)) { timeline in
+            Canvas { context, size in
+                let time = timeline.date.timeIntervalSinceReferenceDate
+                let flake = CheinRadius.xs / 2
+                for index in 0..<count {
+                    let duration = 5.0 + Double(index % 6)
+                    let progress = ((time + Double(index) * 0.6).truncatingRemainder(dividingBy: duration)) / duration
+                    let x = size.width * CGFloat((index * 41) % 100) / 100
+                    let y = reduce ? size.height * 0.35 : CGFloat(progress) * (size.height + flake * 4) - flake * 2
+                    let rect = CGRect(x: x, y: y, width: flake, height: flake)
+                    let alpha = 0.4 + Double(index % 4) / 6
+                    context.fill(Path(ellipseIn: rect), with: .color(CheinColor.textPrimary.opacity(alpha)))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+struct KnitFill: View {
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(CheinColor.sealInk))
+            let stripe = CheinRadius.s
+            var start = -size.height
+            while start < size.width + size.height {
+                var path = Path()
+                path.move(to: CGPoint(x: start, y: 0))
+                path.addLine(to: CGPoint(x: start + stripe, y: 0))
+                path.addLine(to: CGPoint(x: start + stripe + size.height, y: size.height))
+                path.addLine(to: CGPoint(x: start + size.height, y: size.height))
+                path.closeSubpath()
+                context.fill(path, with: .color(CheinColor.ground.opacity(0.28)))
+                start += stripe * 2
+            }
+        }
+    }
+}
+
+private enum XmasGeo {
+    static let width: CGFloat = 400
+    static let height: CGFloat = 800
+    static let columns = 4
+    static let rows = 6
+    static let paths: [[(Int, Int)]] = [
+        [(4, 1), (4, 2), (3, 2), (3, 3), (2, 3)],
+        [(2, 2), (2, 3), (3, 3), (4, 3), (4, 2)],
+        [(5, 2), (4, 2), (4, 1), (3, 1), (3, 2), (2, 2)],
+        [(3, 1), (3, 2), (4, 2)]
+    ]
+
+    static func vertex(column: Int, row: Int) -> CGPoint {
+        let edge = column == 0 || column == columns || row == 0 || row == rows
+        let jx = edge ? 0.0 : Double((column * 37 + row * 91) % 23 - 11) * 2.2
+        let jy = edge ? 0.0 : Double((column * 53 + row * 29) % 19 - 9) * 2.4
+        let x = Double(column) * Double(width) / Double(columns) + jx
+        let y = Double(row) * Double(height) / Double(rows) + jy
+        return CGPoint(x: x.rounded(), y: y.rounded())
+    }
+
+    static func route(_ index: Int) -> [CGPoint] {
+        guard index < paths.count else { return [] }
+        return paths[index].map { vertex(column: $0.1, row: $0.0) }
+    }
+}
+
+private struct MapRibbon: Shape {
+    var points: [CGPoint]
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        for point in points.dropFirst() {
+            path.addLine(to: point)
+        }
+        return path
+    }
+}
+
+private struct RibbonHit: Shape {
+    var points: [CGPoint]
+    var width: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard points.count > 1 else { return path }
+        let half = width / 2
+        for index in points.indices.dropLast() {
+            let start = points[index]
+            let end = points[index + 1]
+            let dx = end.x - start.x
+            let dy = end.y - start.y
+            let length = max(hypot(dx, dy), 1)
+            let nx = -dy / length * half
+            let ny = dx / length * half
+            path.move(to: CGPoint(x: start.x + nx, y: start.y + ny))
+            path.addLine(to: CGPoint(x: end.x + nx, y: end.y + ny))
+            path.addLine(to: CGPoint(x: end.x - nx, y: end.y - ny))
+            path.addLine(to: CGPoint(x: start.x - nx, y: start.y - ny))
+            path.closeSubpath()
+        }
+        return path
+    }
+}
+
+private struct XmasMap: View {
+    let routeCount: Int
+    let selected: Int?
+    let failed: Bool
+    var pick: (Int) -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let scale = max(geo.size.width / XmasGeo.width, geo.size.height / XmasGeo.height)
+            let origin = CGPoint(
+                x: (geo.size.width - XmasGeo.width * scale) / 2,
+                y: (geo.size.height - XmasGeo.height * scale) / 2
+            )
+            ZStack(alignment: .topLeading) {
+                Canvas { context, _ in
+                    context.fill(Path(CGRect(origin: .zero, size: geo.size)), with: .color(CheinColor.surface))
+                    for row in 0..<XmasGeo.rows {
+                        for column in 0..<XmasGeo.columns {
+                            var path = Path()
+                            let corners = [
+                                XmasGeo.vertex(column: column, row: row),
+                                XmasGeo.vertex(column: column + 1, row: row),
+                                XmasGeo.vertex(column: column + 1, row: row + 1),
+                                XmasGeo.vertex(column: column, row: row + 1)
+                            ].map { placed($0, scale: scale, origin: origin) }
+                            path.addLines(corners)
+                            path.closeSubpath()
+                            context.fill(path, with: .color(CheinColor.ground.opacity(0.92)))
+                            context.stroke(path, with: .color(CheinColor.surface), lineWidth: 5 * scale)
+                        }
+                    }
+                    var river = Path()
+                    river.move(to: placed(CGPoint(x: -10, y: 318), scale: scale, origin: origin))
+                    river.addCurve(
+                        to: placed(CGPoint(x: 210, y: 352), scale: scale, origin: origin),
+                        control1: placed(CGPoint(x: 80, y: 300), scale: scale, origin: origin),
+                        control2: placed(CGPoint(x: 140, y: 360), scale: scale, origin: origin)
+                    )
+                    river.addCurve(
+                        to: placed(CGPoint(x: 410, y: 330), scale: scale, origin: origin),
+                        control1: placed(CGPoint(x: 280, y: 344), scale: scale, origin: origin),
+                        control2: placed(CGPoint(x: 330, y: 300), scale: scale, origin: origin)
+                    )
+                    context.stroke(river, with: .color(CheinColor.accent.opacity(0.55)), style: StrokeStyle(lineWidth: 24 * scale, lineCap: .round))
+                }
+                .allowsHitTesting(false)
+                if failed {
+                    L05Text(
+                        copy: CheinCopy(zh: "地图加载失败，仍可直接选路线出发", en: "Couldn't load the map. You can still pick a route and start."),
+                        style: .subhead,
+                        color: CheinColor.textSecondary,
+                        align: .center
+                    )
+                    .padding(CheinSpace.side)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ForEach(0..<routeCount, id: \.self) { index in
+                        let points = XmasGeo.route(index).map { placed($0, scale: scale, origin: origin) }
+                        let dim = selected != nil && selected != index
+                        Button {
+                            taps += 1
+                            pick(index)
+                        } label: {
+                            ZStack {
+                                RibbonHit(points: points, width: CheinSpace.hit)
+                                    .fill(CheinColor.textPrimary.opacity(0.001))
+                                MapRibbon(points: points)
+                                    .stroke(L05Tone.color(index), style: StrokeStyle(lineWidth: max(CheinRadius.xs, 7 * scale), lineCap: .round, lineJoin: .round))
+                            }
+                            .frame(width: geo.size.width, height: geo.size.height)
+                            .contentShape(RibbonHit(points: points, width: CheinSpace.hit))
+                            .opacity(dim ? 0.25 : 1)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(lang == .en ? "Route \(letter(index))" : "路线 \(letter(index))"))
+                    }
+                    ForEach(0..<routeCount, id: \.self) { index in
+                        let start = XmasGeo.route(index).first ?? .zero
+                        let point = placed(start, scale: scale, origin: origin)
+                        let dim = selected != nil && selected != index
+                        Button {
+                            taps += 1
+                            pick(index)
+                        } label: {
+                            Text(letter(index))
+                                .font(.chein(.footnote, weight: .bold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                                .background(L05Tone.color(index), in: Circle())
+                                .opacity(dim ? 0.25 : 1)
+                        }
+                        .buttonStyle(.plain)
+                        .offset(x: point.x - CheinSpace.hit / 2, y: point.y - CheinSpace.hit / 2)
+                        .accessibilityLabel(Text(lang == .en ? "Route \(letter(index))" : "路线 \(letter(index))"))
+                    }
+                    CheinColor.accent.opacity(0.35)
+                        .blendMode(.multiply)
+                        .allowsHitTesting(false)
+                }
+            }
+            .cheinHaptic(.selection, trigger: taps)
+            .accessibilityLabel(Text(lang == .en ? "City map" : "城市地图"))
+        }
+    }
+
+    private func placed(_ point: CGPoint, scale: CGFloat, origin: CGPoint) -> CGPoint {
+        CGPoint(x: origin.x + point.x * scale, y: origin.y + point.y * scale)
+    }
+
+    private func letter(_ index: Int) -> String {
+        String(UnicodeScalar(65 + index)!)
     }
 }

@@ -218,7 +218,7 @@ struct MePage: View {
             .accessibilityLabel(Text(CheinCopy(zh: "头像", en: "Avatar").text(lang)))
             VStack(alignment: .leading, spacing: 0) {
                 L01Text(L01Fixtures.meName).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
-                L01Text(empty ? L01Fixtures.meLevelEmpty : L01Fixtures.meLevel)
+                L01Text(empty ? CheinCopy(zh: "Lv.1 新手探索者", en: "Lv.1 New Explorer") : L01Fixtures.meLevel)
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                 L01Text(CheinCopy(
@@ -255,13 +255,13 @@ struct MePage: View {
             if empty {
                 L01Empty(
                     title: CheinCopy(zh: "还没有订单和项目", en: "No orders or projects yet"),
-                    detail: CheinCopy(zh: "去发现一个感兴趣的主题吧", en: "Find a theme you like"),
+                    detail: CheinCopy(zh: "去发现一个感兴趣的主题吧", en: "Discover a theme you like"),
                     actionTitle: CheinCopy(zh: "去逛逛", en: "Browse")
                 ) { session.open("template") }
             } else {
                 L01SectionHead(title: CheinCopy(zh: "我的订单", en: "My orders")) { session.open("order-list") }
                 Button { session.open("order-detail") } label: {
-                    L01Text(CheinCopy(zh: "外滩夜行路线", en: "Bund Night Walk"))
+                    L01Text(CheinCopy(zh: "外滩夜行路线", en: "Bund Night Walk route"))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2, alignment: .bottomLeading)
@@ -283,12 +283,12 @@ struct MePage: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L01Card {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    L01Text(empty ? L01Fixtures.meLevelEmpty : L01Fixtures.meLevel)
+                    L01Text(empty ? CheinCopy(zh: "Lv.1 新手探索者", en: "Lv.1 New Explorer") : L01Fixtures.meLevel)
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     L01Text(empty
-                        ? CheinCopy(zh: "再 100 经验升级", en: "100 XP to the next level")
-                        : CheinCopy(zh: "再 220 经验升级", en: "220 XP to the next level"))
+                        ? CheinCopy(zh: "再 100 经验升级", en: "100 XP to next level")
+                        : CheinCopy(zh: "再 220 经验升级", en: "220 XP to next level"))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                     GeometryReader { geo in
@@ -298,11 +298,43 @@ struct MePage: View {
                         }
                     }
                     .frame(height: CheinRadius.s)
-                    Text(empty ? "0 / 100 EXP" : "1,280 / 1,500 EXP")
+                    L01Text(empty ? CheinCopy(zh: "0 / 100 EXP", en: "0 / 100 XP") : CheinCopy(zh: "1,280 / 1,500 EXP", en: "1,280 / 1,500 XP"))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)
+                    if !empty {
+                        HStack(spacing: CheinSpace.cardGap) {
+                            ForEach(Array(["一", "二", "三", "四", "五", "六", "日"].enumerated()), id: \.offset) { i, day in
+                                let on = i < 5
+                                VStack(spacing: CheinRadius.xs) {
+                                    Text(on ? "✓" : "")
+                                        .font(.chein(.caption, weight: .bold))
+                                        .foregroundStyle(CheinColor.primaryText)
+                                        .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                                        .background(on ? CheinColor.warning : CheinColor.secondaryFill, in: Circle())
+                                    Text(lang == .en ? ["M", "T", "W", "T", "F", "S", "S"][i] : day)
+                                        .font(.chein(.caption))
+                                        .foregroundStyle(CheinColor.textTertiary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .accessibilityLabel(Text(CheinCopy(zh: on ? "已探索" : "未探索", en: on ? "Explored" : "Not explored").text(lang)))
+                            }
+                        }
+                        L01Text(CheinCopy(zh: "🔥 连续探索 5 天 · 今天再走 1 站就能保持", en: "🔥 5-day streak · walk 1 more stop today to keep it"))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    }
                 }
             }
+            HStack(spacing: CheinSpace.cardGap) {
+                if empty {
+                    tile(CheinCopy(zh: "积分", en: "pts"), "0", CheinCopy(zh: "完成第一站得 20", en: "+20 for your first stop")) { session.open("points-history") }
+                    tile(CheinCopy(zh: "上海总榜", en: "Shanghai leaderboard"), CheinCopy(zh: "未上榜", en: "Not ranked").text(lang), CheinCopy(zh: "走完一站就上榜", en: "Finish one stop to get ranked").text(lang)) { session.open("leaderboard") }
+                } else {
+                    tile(CheinCopy(zh: "积分", en: "pts"), "2,860", CheinCopy(zh: "本周 +180", en: "+180 this week")) { session.open("points-history") }
+                    tile(CheinCopy(zh: "上海总榜", en: "Shanghai leaderboard"), CheinCopy(zh: "第 2 名", en: "2nd place").text(lang), CheinCopy(zh: "比上周 ↑ 3", en: "Up 3 from last week").text(lang)) { session.open("leaderboard") }
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
             if empty {
                 L01Empty(
                     title: CheinCopy(zh: "开始第一次漫游", en: "Start your first roam"),
@@ -310,20 +342,15 @@ struct MePage: View {
                     actionTitle: CheinCopy(zh: "开始第一次漫游", en: "Start your first roam")
                 ) { session.open("play-hub") }
             } else {
-                HStack(spacing: CheinSpace.cardGap) {
-                    tile(CheinCopy(zh: "积分", en: "Points"), "2,860", CheinCopy(zh: "本周 +180", en: "+180 this week")) { session.open("points-history") }
-                    tile(CheinCopy(zh: "上海总榜", en: "Shanghai leaderboard"), CheinCopy(zh: "第 2 名", en: "No. 2").text(lang), CheinCopy(zh: "比上周 ↑ 3", en: "Up 3 from last week").text(lang)) { session.open("leaderboard") }
-                }
-                .padding(.horizontal, CheinSpace.side)
                 L01SectionHead(title: CheinCopy(zh: "收集册", en: "Collection"), actionTitle: CheinCopy(zh: "全部", en: "All")) {
                     session.open("collection-book")
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: CheinSpace.cardGap) {
-                        deck(CheinCopy(zh: "印章", en: "Stamps"), "18")
-                        deck(CheinCopy(zh: "徽章", en: "Badges"), "6")
-                        deck(CheinCopy(zh: "明信片", en: "Postcards"), "9")
-                        deck(CheinCopy(zh: "角色卡", en: "Characters"), "4")
+                        deck(CheinCopy(zh: "印章", en: "Stamps"), CheinCopy(zh: "18 枚", en: "18"))
+                        deck(CheinCopy(zh: "徽章", en: "Badges"), CheinCopy(zh: "6 枚", en: "6"))
+                        deck(CheinCopy(zh: "明信片", en: "Postcards"), CheinCopy(zh: "9 张", en: "9"))
+                        deck(CheinCopy(zh: "角色卡", en: "Role card"), CheinCopy(zh: "4 张", en: "4"))
                     }
                     .padding(.horizontal, CheinSpace.side)
                 }
@@ -363,14 +390,25 @@ struct MePage: View {
         .buttonStyle(.plain)
     }
 
-    private func deck(_ title: CheinCopy, _ count: String) -> some View {
+    private func deck(_ title: CheinCopy, _ count: CheinCopy) -> some View {
         Button { session.open("collection-book") } label: {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .fill(CheinColor.secondaryFill)
-                    .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
+                ZStack {
+                    RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                        .fill(CheinColor.secondaryFill)
+                        .rotationEffect(.degrees(-7))
+                        .offset(x: -6, y: 4)
+                    RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                        .fill(CheinColor.surface)
+                        .rotationEffect(.degrees(5))
+                        .offset(x: 6, y: 2)
+                    RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                        .fill(CheinColor.secondaryFill)
+                        .overlay(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous).stroke(CheinColor.textPrimary.opacity(0.4), lineWidth: 1))
+                }
+                .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
                 L01Text(title).font(.chein(.footnote, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
-                Text(count).font(.chein(.caption)).foregroundStyle(CheinColor.textSecondary)
+                L01Text(count).font(.chein(.caption)).foregroundStyle(CheinColor.textSecondary)
             }
             .frame(minHeight: CheinHit.minimum)
         }
@@ -382,7 +420,7 @@ struct MePage: View {
             if empty {
                 L01Empty(
                     title: CheinCopy(zh: "还没有帖文和草稿", en: "No posts or drafts yet"),
-                    detail: CheinCopy(zh: "在帖文里发布后，会出现在这里", en: "After you publish in Posts, they show up here")
+                    detail: CheinCopy(zh: "在帖文里发布后，会出现在这里", en: "Posts you publish will show up here")
                 )
             } else {
                 L01SectionHead(title: CheinCopy(zh: "草稿 2", en: "Drafts 2"))
@@ -402,9 +440,9 @@ struct MePage: View {
         VStack(alignment: .leading, spacing: 0) {
             L01LinkRow(title: CheinCopy(zh: "个人简介", en: "Bio"), subtitle: CheinCopy(zh: "喜欢在城市里慢慢走的人。", en: "For people who like to wander the city slowly.")) { session.open("profile-edit") }
             L01LinkRow(title: CheinCopy(zh: "常驻城市", en: "Home city"), value: L01Fixtures.city) { session.open("city-picker") }
-            CheinRow(CheinCopy(zh: "加入城瘾", en: "Joined Chein").text(lang), value: CheinCopy(zh: "2026 年 8 月", en: "August 2026").text(lang))
-            L01LinkRow(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), subtitle: CheinCopy(zh: "好友用你的玩家码注册，你们各得 200 积分", en: "Friends who sign up with your player code each earn 200 points")) { session.sheet = .playerCode }
-            L01LinkRow(title: CheinCopy(zh: "分享我的主页", en: "Share my profile"), subtitle: CheinCopy(zh: "生成主页卡片", en: "Make a profile card")) { session.sheet = .shareProfile }
+            CheinRow(CheinCopy(zh: "加入城瘾", en: "Join Chein").text(lang), value: CheinCopy(zh: "2026 年 8 月", en: "August 2026").text(lang))
+            L01LinkRow(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), subtitle: CheinCopy(zh: "好友用你的玩家码注册，你们各得 200 积分", en: "Friends who sign up with your player code each get 200 points")) { session.sheet = .playerCode }
+            L01LinkRow(title: CheinCopy(zh: "分享我的主页", en: "Share my profile"), subtitle: CheinCopy(zh: "生成主页卡片", en: "Create profile card")) { session.sheet = .shareProfile }
         }
     }
 }

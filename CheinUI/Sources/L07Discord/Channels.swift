@@ -54,8 +54,34 @@ struct DiscordChannelCreatePage: View {
                 }
 
                 DiscordSectionTitle(copy: CheinCopy(zh: "分类", en: "Category"))
-                DiscordSegments(titles: categories + [CheinCopy(zh: "新分类", en: "New category")], selection: categorySelection)
-                    .padding(.top, CheinRadius.s)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CheinRadius.s) {
+                        ForEach(categories.indices, id: \.self) { index in
+                            CheinChip(categories[index].text(lang), isOn: session.channelCategory == index) {
+                                session.channelCategory = index
+                            }
+                        }
+                        Button {
+                            session.open("dc-category-create")
+                        } label: {
+                            HStack(spacing: CheinRadius.xs) {
+                                Image(systemName: "plus")
+                                    .font(.chein(.footnote, weight: .bold))
+                                Text(CheinCopy(zh: "新分类", en: "New category").text(lang))
+                                    .font(.chein(.footnote, weight: .semibold))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.secondaryFill, in: Capsule())
+                        }
+                        .buttonStyle(DiscordPress())
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                }
+                .padding(.top, CheinRadius.s)
+                .cheinHaptic(.selection, trigger: session.channelCategory)
 
                 DiscordGroup {
                     DiscordRow(
@@ -70,7 +96,7 @@ struct DiscordChannelCreatePage: View {
         }
         .safeAreaInset(edge: .bottom) {
             DiscordPrimaryBar(title: CheinCopy(zh: "创建频道", en: "Create channel"), isComplete: ready, missing: missing, saving: saving, onIncomplete: { session.channelNameError = true }) {
-                session.createChannel()
+                submitChannel()
             }
             .padding(CheinSpace.side)
             .background(CheinColor.ground)
@@ -79,7 +105,7 @@ struct DiscordChannelCreatePage: View {
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    session.createChannel()
+                    submitChannel()
                 }
             }
         }
@@ -89,17 +115,14 @@ struct DiscordChannelCreatePage: View {
         }
     }
 
-    private var categorySelection: Binding<Int> {
-        Binding(
-            get: { min(session.channelCategory, categories.count) },
-            set: { newValue in
-                if newValue >= categories.count {
-                    session.open("dc-category-create")
-                } else {
-                    session.channelCategory = newValue
-                }
-            }
-        )
+    private func submitChannel() {
+        let name = session.channelName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            session.channelNameError = true
+            return
+        }
+        session.createChannel()
+        session.pop()
     }
 }
 
@@ -141,7 +164,7 @@ struct DiscordCategoryCreatePage: View {
         }
         .safeAreaInset(edge: .bottom) {
             DiscordPrimaryBar(title: CheinCopy(zh: "创建分类", en: "Create category"), isComplete: ready, missing: missing, saving: saving, onIncomplete: { session.categoryNameError = true }) {
-                session.createCategory()
+                submitCategory()
             }
             .padding(CheinSpace.side)
             .background(CheinColor.ground)
@@ -150,10 +173,22 @@ struct DiscordCategoryCreatePage: View {
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    session.createCategory()
+                    submitCategory()
                 }
             }
         }
+    }
+
+    private func submitCategory() {
+        let name = session.categoryName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            session.categoryNameError = true
+            return
+        }
+        session.extraCategories.append(CheinCopy(zh: name, en: name))
+        session.show(CheinCopy(zh: "已创建分类「\(name)」", en: "Created category “\(name)”"))
+        session.categoryName = ""
+        session.pop()
     }
 }
 
@@ -172,8 +207,8 @@ struct DiscordChannelSettingsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordSubtitle(copy: CheinCopy(
-                    zh: "#\(session.settingsName.isEmpty ? DiscordData.channelTitle.zh : session.settingsName) · \(DiscordData.server.zh)",
-                    en: "#\(session.settingsName.isEmpty ? DiscordData.channelTitle.en : session.settingsName) · \(DiscordData.server.en)"
+                    zh: "#\(channelNameZH) · \(DiscordData.server.zh)",
+                    en: "#\(channelNameEN) · \(DiscordData.server.en)"
                 ))
                 DiscordField(
                     label: CheinCopy(zh: "频道名称", en: "Channel name"),
@@ -200,7 +235,7 @@ struct DiscordChannelSettingsPage: View {
                     .discordInput()
                 }
                 DiscordGroup {
-                    DiscordRow(title: CheinCopy(zh: "已标记消息", en: "Marked messages"), value: "2", symbol: "pin", chevron: true) {
+                    DiscordRow(title: CheinCopy(zh: "已标记消息", en: "Message marked"), value: "2", symbol: "pin", chevron: true) {
                         session.show(CheinCopy(zh: "打开已标记消息", en: "Open marked message"))
                     }
                     DiscordHairline()
@@ -219,9 +254,9 @@ struct DiscordChannelSettingsPage: View {
                 }
                 DiscordSectionTitle(copy: CheinCopy(zh: "慢速模式冷却", en: "Slow mode cooldown"))
                 DiscordGroup {
-                    ForEach(DiscordData.slowOptions.indices, id: \.self) { index in
+                    ForEach(slowTitles.indices, id: \.self) { index in
                         if index > 0 { DiscordHairline() }
-                        DiscordRadioRow(title: DiscordData.slowOptions[index], selected: session.slowIndex == index) {
+                        DiscordRadioRow(title: slowTitles[index], selected: session.slowIndex == index) {
                             session.slowIndex = index
                         }
                     }
@@ -241,7 +276,7 @@ struct DiscordChannelSettingsPage: View {
                 }
                 DiscordGroup {
                     DiscordRow(title: CheinCopy(zh: "删除频道", en: "Delete channel"), symbol: "trash", destructive: true) {
-                        session.presentDeleteChannel()
+                        askDelete()
                     }
                 }
                 Color.clear.frame(height: CheinSpace.sectionTop)
@@ -268,19 +303,50 @@ struct DiscordChannelSettingsPage: View {
             }
             if state == "delete-confirm", !session.didAutoDelete {
                 session.didAutoDelete = true
-                session.presentDeleteChannel()
+                askDelete()
             }
         }
+    }
+
+    private var slowTitles: [CheinCopy] {
+        DiscordData.slowOptions.enumerated().map { index, item in
+            index == 0 ? CheinCopy(zh: "关闭", en: "Close") : item
+        }
+    }
+
+    private var channelNameZH: String {
+        let typed = session.settingsName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if typed.isEmpty || typed == DiscordData.channelTitle.en { return DiscordData.channelTitle.zh }
+        return typed
+    }
+
+    private var channelNameEN: String {
+        let typed = session.settingsName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if typed.isEmpty || typed == DiscordData.channelTitle.zh { return DiscordData.channelTitle.en }
+        return typed
+    }
+
+    private func askDelete() {
+        session.dialog = DiscordDialog(
+            title: CheinCopy(zh: "删除 #\(channelNameZH)？", en: "Delete #\(channelNameEN)?"),
+            message: CheinCopy(zh: "删除后频道里的所有消息都会消失，无法恢复。", en: "All messages in the channel will disappear and can't be recovered."),
+            confirm: CheinCopy(zh: "删除频道", en: "Delete channel"),
+            destructive: true,
+            action: .deleteChannel
+        )
     }
 }
 
 struct DiscordInviteSheet: View {
     @EnvironmentObject private var session: DiscordSession
+    @State private var inviting: Set<String> = []
 
     private var friends: [DiscordPerson] {
+        let order = ["lin", "you", "bei", "mo"]
+        let ranked = order.compactMap { id in DiscordData.friends.first { $0.id == id } }
         let query = session.inviteQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return DiscordData.friends }
-        return DiscordData.friends.filter {
+        guard !query.isEmpty else { return ranked }
+        return ranked.filter {
             $0.name.zh.contains(query) || $0.name.en.localizedCaseInsensitiveContains(query)
         }
     }
@@ -294,12 +360,13 @@ struct DiscordInviteSheet: View {
                         DiscordAvatar(letter: friend.letter, tint: friend.tint, size: DiscordMeasure.avatar)
                         DiscordText(copy: friend.name, style: .body, weight: .semibold)
                         Spacer(minLength: CheinRadius.s)
-                        if session.inviteSent.contains(friend.id) {
-                            DiscordText(copy: CheinCopy(zh: "已发送邀请", en: "Invite sent"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
-                                .frame(minHeight: CheinHit.minimum)
+                        if inviting.contains(friend.id) {
+                            ProgressView()
+                                .tint(CheinColor.textPrimary)
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         } else {
                             DiscordPill(title: CheinCopy(zh: "邀请", en: "Invite"), kind: .secondary) {
-                                session.sendInvite(friend.id)
+                                invite(friend.id)
                             }
                         }
                     }
@@ -315,16 +382,20 @@ struct DiscordInviteSheet: View {
                         session.show(CheinCopy(zh: "已复制链接", en: "Link copied"))
                     }
                 }
-                HStack(spacing: CheinRadius.xs) {
-                    DiscordText(copy: CheinCopy(zh: "邀请链接 7 天后失效", en: "Invite link expires in 7 days"), style: .footnote, color: CheinColor.textTertiary)
-                    Button {
-                        session.show(CheinCopy(zh: "已设为永不过期", en: "Set to never expire"))
-                    } label: {
-                        DiscordText(copy: CheinCopy(zh: "设为永久", en: "Make permanent"), style: .footnote, weight: .semibold, color: CheinColor.textPrimary)
-                            .frame(minHeight: CheinHit.minimum)
-                    }
-                    .buttonStyle(DiscordPress())
+                Button {
+                    session.show(CheinCopy(zh: "已设为永不过期", en: "Set to never expire"))
+                } label: {
+                    (Text(CheinCopy(zh: "邀请链接 7 天后失效 · ", en: "Invite link expires in 7 days · ").text(lang))
+                        .foregroundColor(CheinColor.textTertiary)
+                    + Text(CheinCopy(zh: "设为永久", en: "Make permanent").text(lang))
+                        .foregroundColor(CheinColor.textPrimary)
+                        .fontWeight(.semibold))
+                    .font(.chein(.footnote))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 }
+                .buttonStyle(DiscordPress())
                 .padding(.horizontal, CheinSpace.side)
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -332,4 +403,14 @@ struct DiscordInviteSheet: View {
     }
 
     @Environment(\.cheinLang) private var lang
+
+    private func invite(_ id: String) {
+        guard !inviting.contains(id) else { return }
+        inviting.insert(id)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            inviting.remove(id)
+            session.show(CheinCopy(zh: "已发送邀请", en: "Invite sent"))
+        }
+    }
 }

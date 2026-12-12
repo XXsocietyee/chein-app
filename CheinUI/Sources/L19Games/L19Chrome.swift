@@ -1,5 +1,10 @@
 import CheinDesign
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 struct L19Text: View {
     let text: String
@@ -13,6 +18,7 @@ struct L19Text: View {
             .font(.chein(style, weight: weight))
             .foregroundStyle(color)
             .multilineTextAlignment(align)
+            .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: align == .center ? .center : (align == .trailing ? .trailing : .leading))
     }
@@ -182,15 +188,19 @@ struct L19DialogCard: View {
     var body: some View {
         if let dialog = model.dialog {
             ZStack {
-                CheinColor.settingsGround.ignoresSafeArea()
+                CheinColor.settingsGround.opacity(0.55)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
                 L19Card {
                     L19Text(text: dialog.title.text(lang), style: .title3, weight: .semibold)
                     L19Text(text: dialog.message.text(lang), style: .body, color: CheinColor.textSecondary)
                     CheinButton(dialog.confirm.text(lang), haptic: .success) {
                         model.confirmDialog()
                     }
-                    CheinButton(dialog.cancel.text(lang), kind: .secondary) {
-                        model.cancelDialog()
+                    if !dialog.cancel.zh.isEmpty || !dialog.cancel.en.isEmpty {
+                        CheinButton(dialog.cancel.text(lang), kind: .secondary) {
+                            model.cancelDialog()
+                        }
                     }
                 }
                 .padding(CheinSpace.side)
@@ -264,6 +274,7 @@ struct L19HUD: View {
                     }
                 }
                 L19Text(text: title, style: .footnote, weight: .semibold)
+                    .layoutPriority(1)
                 L19IconButton(system: "music.note", label: L19Copy.music.text(lang)) {
                     model.sheet = .music
                     model.pulse()
@@ -289,14 +300,17 @@ struct L19HUD: View {
                     model.sheet = .guide
                     model.pulse()
                 } label: {
-                    Text(L19Copy.catName.text(lang).prefix(1).description)
+                    Text(L19Copy.catMark.text(lang))
                         .font(.chein(.footnote, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Circle())
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .background(.ultraThinMaterial, in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(L19Copy.catName.text(lang)))
+                .accessibilityLabel(Text(L19Copy.hearCat.text(lang)))
                 L19IconButton(system: "ellipsis", label: L19Copy.tools.text(lang)) {
                     model.sheet = .tools
                     model.pulse()
@@ -305,6 +319,70 @@ struct L19HUD: View {
             }
         }
         .padding(CheinSpace.side)
+    }
+}
+
+enum L19Media {
+    static let stills = ["ch-9914611", "ch-9914612", "ch-9914613"]
+    static let map = "map-9914601-dark"
+
+    static func still(_ index: Int) -> String {
+        stills[abs(index) % stills.count]
+    }
+
+    static func file(_ name: String) -> URL? {
+        locate("proto/assets/gameplay/\(name).jpg")
+    }
+
+    static func locate(_ relative: String) -> URL? {
+        let starts = [
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent(),
+            URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+        ]
+        for start in starts {
+            var directory = start
+            for _ in 0..<8 {
+                let candidate = directory.appendingPathComponent(relative)
+                if FileManager.default.fileExists(atPath: candidate.path) { return candidate }
+                directory.deleteLastPathComponent()
+            }
+        }
+        return nil
+    }
+}
+
+struct L19Photo: View {
+    let name: String
+
+    var body: some View {
+        ZStack {
+            CheinColor.surface
+            shot
+        }
+        .clipped()
+    }
+
+    @ViewBuilder
+    private var shot: some View {
+        #if canImport(UIKit)
+        if let url = L19Media.file(name), let image = UIImage(contentsOfFile: url.path) {
+            Image(uiImage: image).resizable().scaledToFill()
+        }
+        #elseif canImport(AppKit)
+        if let url = L19Media.file(name), let image = NSImage(contentsOf: url) {
+            Image(nsImage: image).resizable().scaledToFill()
+        }
+        #endif
+    }
+}
+
+struct L19BottomFade: View {
+    var body: some View {
+        LinearGradient(
+            colors: [CheinColor.settingsGround.opacity(0), CheinColor.settingsGround],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 }
 

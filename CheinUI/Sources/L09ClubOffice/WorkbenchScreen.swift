@@ -3,7 +3,10 @@ import SwiftUI
 
 struct WorkbenchScreen: View {
     @State private var state: String
-    @State private var left = false
+    @State private var departed = false
+    @State private var retrying = false
+    @State private var backTaps = 0
+    @State private var arrived = 0
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -14,7 +17,7 @@ struct WorkbenchScreen: View {
     var body: some View {
         OfficePage(
             title: CheinCopy(zh: "俱乐部管理", en: "Club management"),
-            onBack: { left = true }
+            onBack: leave
         ) {
             if state == "error" {
                 OfficeStatus(
@@ -22,12 +25,32 @@ struct WorkbenchScreen: View {
                     title: CheinCopy(zh: "没能进入俱乐部管理", en: "Couldn't open club management"),
                     detail: CheinCopy(zh: "暂时无法进入俱乐部管理，请重试或返回俱乐部", en: "Can't open club management right now. Retry or go back to the club"),
                     actionTitle: CheinCopy(zh: "重试进入", en: "Retry joining"),
-                    action: enterClub
+                    busy: retrying,
+                    action: { retrying = true }
                 )
-                CheinButton(CheinCopy(zh: "返回俱乐部", en: "Back to club").text(lang), kind: .secondary) {
-                    left = true
+                HStack {
+                    Spacer(minLength: 0)
+                    Button(action: {
+                        backTaps += 1
+                        leave()
+                    }) {
+                        HStack(spacing: CheinSpace.xsSpace) {
+                            Image(systemName: "chevron.left")
+                            Text(CheinCopy(zh: "返回俱乐部", en: "Back to club").text(lang))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.secondaryFill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    Spacer(minLength: 0)
                 }
                 .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+                .cheinHaptic(.selection, trigger: backTaps)
             } else {
                 OfficeLoading(label: CheinCopy(
                     zh: "正在进入俱乐部管理…（站内管理已统一进俱乐部详情）",
@@ -43,13 +66,29 @@ struct WorkbenchScreen: View {
         .task(id: state) {
             guard state == "normal" else { return }
             try? await Task.sleep(nanoseconds: OfficeWait.redirect)
-            guard !Task.isCancelled, state == "normal" else { return }
+            guard !Task.isCancelled, state == "normal", !departed else { return }
             enterClub()
         }
+        .task(id: retrying) {
+            guard retrying else { return }
+            try? await Task.sleep(nanoseconds: OfficeWait.save)
+            guard !Task.isCancelled, retrying, !departed else { return }
+            arrived += 1
+            enterClub()
+        }
+        .cheinHaptic(.success, trigger: arrived)
+    }
+
+    private func leave() {
+        departed = true
+        retrying = false
+        office.back()
     }
 
     private func enterClub() {
-        office.open(CheinLink.to("club-detail"))
+        guard !departed else { return }
+        departed = true
+        office.open(CheinLink.to("club-detail") + "?id=c1&tab=manage")
     }
 }
 
