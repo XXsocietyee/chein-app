@@ -85,7 +85,7 @@ enum L16Library {
             L16Badge(name: CheinCopy(zh: "主理人", en: "Host"), glyph: "主", tone: .warning, earned: nil, rarity: epic, about: CheinCopy(zh: "创建俱乐部并完成第一场活动。", en: "Create a club and finish your first event."), condition: CheinCopy(zh: "成为俱乐部主理人", en: "Become a club host")),
         ]),
         L16BadgeGroup(title: CheinCopy(zh: "节日限定", en: "Holiday limited"), items: [
-            L16Badge(name: CheinCopy(zh: "圣诞颂歌", en: "Christmas Carol"), glyph: "圣", tone: .destructive, earned: nil, rarity: limited, about: CheinCopy(zh: "在 12 月完成圣诞颂歌城市夜游。", en: "Complete the Christmas Carol city night walk in December."), condition: CheinCopy(zh: "12月31日前完成圣诞颂歌", en: "Finish Christmas Carol before Dec 31")),
+            L16Badge(name: CheinCopy(zh: "圣诞颂歌", en: "Christmas Carol"), glyph: "圣", tone: .destructive, earned: nil, rarity: limited, about: CheinCopy(zh: "在 12 月完成圣诞颂歌城市夜游。", en: "Complete the Christmas Carol city night walk in December."), condition: CheinCopy(zh: "12月31日前完成圣诞颂歌", en: "By Dec 31 Done Christmas Carol")),
         ]),
     ]
 

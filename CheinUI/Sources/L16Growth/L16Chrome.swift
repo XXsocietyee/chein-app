@@ -260,6 +260,7 @@ struct L16ActionButton: View {
     let title: String
     var systemName: String?
     var kind: CheinButton.Kind = .secondary
+    var trailing = false
     let action: () -> Void
     @State private var taps = 0
 
@@ -269,7 +270,7 @@ struct L16ActionButton: View {
             action()
         }) {
             HStack(spacing: CheinRadius.xs) {
-                if let systemName {
+                if let systemName, !trailing {
                     Image(systemName: systemName)
                         .font(.chein(.body, weight: .semibold))
                 }
@@ -277,6 +278,10 @@ struct L16ActionButton: View {
                     .font(.chein(.body, weight: .semibold))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                if let systemName, trailing {
+                    Image(systemName: systemName)
+                        .font(.chein(.footnote, weight: .semibold))
+                }
             }
             .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)

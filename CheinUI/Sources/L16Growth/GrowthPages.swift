@@ -54,7 +54,7 @@ struct GrowthCenterPage: View {
                 L16Section(title: CheinCopy(zh: "我的徽章", en: "My badges").text(lang), trailing: empty ? "0" : "\(featured.count)")
                 badgesBlock
                 if phase == "celebrate" {
-                    L16Banner(text: CheinCopy(zh: "新徽章「夜行者」已点亮！", en: "New badge \"Night Walker\" lit up!").text(lang), systemName: "sparkles", tone: CheinColor.accent)
+                    L16Banner(text: CheinCopy(zh: "新徽章「夜行者」已点亮！", en: "New badge “Night Walker” lit up!").text(lang), systemName: "sparkles", tone: CheinColor.accent)
                         .transition(.scale)
                 }
             default:
@@ -86,7 +86,7 @@ struct GrowthCenterPage: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(CheinCopy(zh: "Lv.6 城市探索者", en: "Lv.6 City Explorer").text(lang))
                     .font(.chein(.title3, weight: .bold))
-                    .accessibilityLabel(Text(CheinCopy(zh: "等级 6，1280 / 1500 经验，连续探索 5 天", en: "Level 6, 1280 / 1500 XP, 5-day streak").text(lang)))
+                    .accessibilityLabel(Text(CheinCopy(zh: "等级 6，1280 / 1500 经验，连续探索 5 天", en: "Level 6, 1280 / 1500 XP, streak explore 5 days").text(lang)))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CheinSpace.side)
@@ -123,7 +123,7 @@ struct GrowthCenterPage: View {
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text(CheinCopy(zh: "本周已探索 5 天", en: "Explored 5 days this week").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "本周已探索 5 天", en: "Explored this week 5 days").text(lang)))
             Text(CheinCopy(zh: "🔥 连续探索 5 天 · 今天再走 1 站就能保持", en: "🔥 5-day streak · walk 1 more stop today to keep it").text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)

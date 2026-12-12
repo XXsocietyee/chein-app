@@ -217,7 +217,7 @@ struct CharacterPage: View {
             HStack {
                 Text(attr.scope.text(lang))
                 Spacer(minLength: CheinSpace.side)
-                Text(CheinCopy(zh: "范围 \(attr.min)–\(attr.max)", en: "Radius \(attr.min)–\(attr.max)").text(lang))
+                Text(rangeCopy(attr).text(lang))
             }
             .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textSecondary)
@@ -230,6 +230,19 @@ struct CharacterPage: View {
             }
         }
         .accessibilityLabel(Text(attr.label.text(lang)))
+    }
+
+    private func rangeCopy(_ attr: L16Attr) -> CheinCopy {
+        switch (attr.min, attr.max) {
+        case (0, 100):
+            CheinCopy(zh: "范围 0–100", en: "Radius 0–100")
+        case (0, 5):
+            CheinCopy(zh: "范围 0–5", en: "Radius 0–5")
+        case (0, 20):
+            CheinCopy(zh: "范围 0–20", en: "Radius 0–20")
+        default:
+            CheinCopy(zh: "范围 \(attr.min)–\(attr.max)", en: "Radius \(attr.min)–\(attr.max)")
+        }
     }
 
     private var momentum: some View {

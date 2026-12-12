@@ -34,7 +34,7 @@ struct L16BadgeDetail: View {
                     bus.push(CheinLink.to("roam"), lang: lang)
                 }
             } else {
-                CheinButton(CheinCopy(zh: "查看 3D 徽章", en: "View 3D badge").text(lang)) {
+                L16ActionButton(title: CheinCopy(zh: "查看 3D 徽章", en: "View 3D badge").text(lang), systemName: "chevron.right", kind: .primary, trailing: true) {
                     onClose()
                     bus.push(CheinLink.to("badge-3d"), param: badge.name.zh, lang: lang)
                 }
@@ -269,7 +269,7 @@ struct BadgesPage: View {
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            CheinButton(action.text(lang), kind: .secondary, action: go)
+            L16ActionButton(title: action.text(lang), systemName: "chevron.right", kind: .secondary, trailing: true, action: go)
         }
     }
 }
