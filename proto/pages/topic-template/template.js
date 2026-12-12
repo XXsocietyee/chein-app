@@ -653,7 +653,7 @@
       const groups = chs.map((c, ci) => ({ no: ci + 1, name: c.title, stops: c.nodes.map((n, ni) => { no += 1; const g = tplByTitle(n.game); return { no, name: n.name, game: n.game, g, doText: TEASERS[(no - 1) % TEASERS.length], dur: '约 ' + n.mins + ' 分钟' }; }) }));
       const stops = groups.reduce((a, gr) => a.concat(gr.stops), []);
       const total = fmtMin(t.mins);
-      const opening = `${t.sub}。这是一份可以整包复制的主题模板：${chs.length} 章剧情、${stops.length} 个节点，每个节点挂一个现成的小玩法。复制后你可以换掉任何一站的地点和玩法，剧情会跟着你的路线重新串起来。\n第一章从一扇老门开始——门牌上刻着建成的年份，那是整条线索的第一个数字。`;
+      const opening = P.lang && P.lang() === 'en' ? `A theme template you can copy whole: ${chs.length} chapters of story and ${stops.length} stops, each with a ready-made mini game. After copying, swap any stop's place or game, and the story re-threads itself along your route.\nChapter one starts at an old door — the year carved on its plaque is the first number of the whole trail.` : `${t.sub}。这是一份可以整包复制的主题模板：${chs.length} 章剧情、${stops.length} 个节点，每个节点挂一个现成的小玩法。复制后你可以换掉任何一站的地点和玩法，剧情会跟着你的路线重新串起来。\n第一章从一扇老门开始——门牌上刻着建成的年份，那是整条线索的第一个数字。`;
       const sec = (img, title) => `<div class="topic-template-xb-st">${img ? `<img src="${img}" alt="" aria-hidden="true">` : `<span style="color:#FFD60A">${I('star', 19)}</span>`}<span>${title}</span></div>`;
       const stat = (v, l) => `<div class="topic-template-xb-stat"><b>${esc(v)}</b><span>${l}</span></div>`;
       const details = `

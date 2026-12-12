@@ -191,7 +191,7 @@
       };
       ta.addEventListener('input', sync);
       sync();
-      if (ctx.state === 'normal') setTimeout(() => ta.focus(), 450);
+      if (ctx.state === 'normal') setTimeout(() => ta.focus({ preventScroll: true }), 450);
       if (ctx.state === 'submitting') setTimeout(() => { if (root.isConnected) CH.acts.cmpDone(ctx.params.edit); }, 1100);
     },
   });

@@ -427,15 +427,20 @@
   }
   sheetEl.addEventListener('scroll', () => { if (!sheetEl.classList.contains('large') && sheetEl.scrollTop > 12 && sheetEl.scrollHeight > sheetEl.clientHeight + 40) sheetEl.classList.add('large'); }, { passive: true });
   sheetEl.addEventListener('click', (e) => { if (e.target.closest('.grab')) sheetEl.classList.toggle('large'); });
+  // Revolut-style pop-ups: no blue text buttons — a dark rounded card, bold title, grey explanation, full-width pills (white primary, grey secondary)
+  const RV_IC = { ok: '<path d="M5 12.5l4.5 4.5L19 7.5" stroke="#5E9BFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>', error: '<path d="M6 6l12 12M18 6L6 18" stroke="#FF6B6B" stroke-width="2.6" stroke-linecap="round" fill="none"/>', warn: '<path d="M12 4l9 16H3z" stroke="#FFB340" stroke-width="2.2" stroke-linejoin="round" fill="none"/><path d="M12 10v4.5M12 17.2v.3" stroke="#FFB340" stroke-width="2.2" stroke-linecap="round"/>' };
+  const rvIcon = (k) => (k && RV_IC[k] ? `<svg class="rv-ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true">${RV_IC[k]}</svg>` : '');
   function openActionSheet(cfg) {
     const items = (cfg.items || []).map((it) => typeof it === 'string' ? { t: it, toast: it } : it);
-    asheetEl.innerHTML = `<div class="grp">${cfg.title ? `<div class="hd">${esc(cfg.title)}</div>` : ''}${items.map((it) => `<button class="${it.destructive ? 'destructive' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('')}</div><div class="grp"><button class="cancel" data-close>取消</button></div>`;
+    const solo = items.length === 1;
+    asheetEl.innerHTML = `<div class="rv-card"><span class="rv-grab"></span>${rvIcon(cfg.icon)}${cfg.title ? `<b class="rv-t">${esc(cfg.title)}</b>` : ''}${cfg.msg ? `<p class="rv-p">${esc(cfg.msg)}</p>` : ''}<div class="rv-acts">${items.map((it) => `<button class="rv-btn ${solo && !it.destructive ? 'pri' : ''} ${it.destructive ? 'danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('')}<button class="rv-btn ghost" data-close>取消</button></div></div>`;
     scrim.classList.add('on'); requestAnimationFrame(() => asheetEl.classList.add('on'));
   }
   function openDialog(cfg) {
     const ok = cfg.ok || '确定';
     const okOn = Object.assign({}, cfg.then || { toast: ok });
-    dialogEl.innerHTML = `<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts">${cfg.cancel === false ? '' : `<button class="btn secondary" style="height:46px" data-close>${esc(cfg.cancel || '取消')}</button>`}<button class="btn ${cfg.danger ? 'danger' : 'primary'}" style="height:46px"${attrs(okOn)}>${esc(ok)}</button></div>`;
+    const icon = cfg.icon || (cfg.danger ? 'warn' : '');
+    dialogEl.innerHTML = `${rvIcon(icon)}<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts"><button class="rv-btn pri ${cfg.danger ? 'danger' : ''}"${attrs(okOn)}>${esc(ok)}</button>${cfg.cancel === false ? '' : `<button class="rv-btn" data-close>${esc(cfg.cancel || '取消')}</button>`}</div>`;
     scrim.classList.add('on'); requestAnimationFrame(() => dialogEl.classList.add('on'));
   }
   let tt;
@@ -697,6 +702,9 @@
     if (P.pages['post-feed']) { P.pages['post-feed'].large = true; P.pages['post-feed'].dockHide = true; }
     ['post-detail', 'post-compose'].forEach((k) => { if (P.pages[k]) P.pages[k].dockHide = true; });
     if (/[?&]phone\b/.test(location.search)) document.body.classList.add('phone-only');
+    // QA: ?pop=asheet | dialog | done — show the Revolut-style pop-ups
+    const pq = location.search.match(/[?&]pop=(\w+)/);
+    if (pq) setTimeout(() => { if (pq[1] === 'asheet') openActionSheet({ title: '这条帖文', items: ['分享到…', '复制链接', '不感兴趣', { t: '举报', destructive: true }] }); else if (pq[1] === 'dialog') openDialog({ title: '退出外滩夜行俱乐部？', msg: '退出后你将看不到俱乐部频道，已报名的活动会保留。', ok: '退出俱乐部', cancel: '再想想', danger: true }); else openActionSheet({ icon: 'ok', title: '报名成功', msg: '活动开始前 2 小时会提醒你，票已放进票夹。', items: ['查看票夹'] }); }, 1500);
     if (/[?&]offline\b/.test(location.search)) setTimeout(() => P.setOnline(false), 300);
     if (/[?&]expand\b/.test(location.search)) setTimeout(() => setExpanded(true), 300);
     const sh = location.search.match(/[?&]sheet=([\w-]+)/); if (sh) setTimeout(() => openSheet(sh[1], false, /[?&]cover\b/.test(location.search)), 700);

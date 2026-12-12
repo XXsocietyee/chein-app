@@ -763,12 +763,12 @@
         ${gameSettings()}`;
     }
     if (k === 'story') {
-      return `${ED.beats.map((b, bi) => `<div class="${C}beat${ins(b.id)}" data-ptid="${b.id}"><div class="${C}beathd"><span><span class="no">${bi + 1}</span>时间节点</span>${ED.beats.length > 1 ? `<button class="${C}ib del" aria-label="删除时间节点 ${bi + 1}"${act('beatrm', { i: bi })}>${I('xmark', 15)}</button>` : ''}</div>
+      return `<div data-dnd="pt-beats">${ED.beats.map((b, bi) => `<div class="${C}beat${ins(b.id)}" data-ptid="${b.id}" data-dnd-slot="${bi}" data-dnd-grab><div class="${C}beathd"><span><span class="no">${bi + 1}</span>时间节点</span></div>
         ${field(`ed.beats.${bi}.text`, b.text, '这一刻发生了什么？写下玩家此时读到的片段…', { ta: true, errk: 'story', label: '时间节点内容' })}
         <div style="height:8px"></div>${field(`ed.beats.${bi}.tag`, b.tag, '时刻标签，如「此刻」', { label: '时刻标签' })}
         <div class="${C}lbl" style="margin-top:10px">配图（最多 6 张）<i>${b.imgs.length}/6</i></div>
-        <div class="${C}grid">${b.imgs.map((src, ii) => `<div class="${C}cell"><img src="${src}" alt=""><button class="x" aria-label="删除剧情配图 ${ii + 1}"${act('beatimgrm', { i: bi, ii })}>${I('xmark', 11)}</button></div>`).join('')}${b.imgs.length < 6 ? `<button class="${C}cell add" aria-label="添加图片"${act('beatimg', { i: bi })}>${I('plus', 16)}加图</button>` : ''}</div></div>`).join('')}
-        <button class="${C}add"${act('beatadd')}>${I('plus', 15)}添加时间节点 · 延长时间线</button>${errMsg(ED.errors.story)}`;
+        <div class="${C}grid" data-dnd="pt-img-${bi}">${b.imgs.map((src, ii) => `<div class="${C}cell" data-dnd-slot="${ii}" data-dnd-grab><img src="${src}" alt="剧情配图 ${ii + 1}，长按拖动"></div>`).join('')}${b.imgs.length < 6 ? `<button class="${C}cell add" aria-label="添加图片"${act('beatimg', { i: bi })}>${I('plus', 16)}加图</button>` : ''}</div></div>`).join('')}
+        </div><button class="${C}add"${act('beatadd')}>${I('plus', 15)}添加时间节点 · 延长时间线</button>${errMsg(ED.errors.story)}`;
     }
     if (k === 'reward') {
       const cp = COUPONS.find((c) => c.key === ED.coupon);
@@ -796,23 +796,20 @@
   function modCard(k, i) {
     const m = MODS[k]; const n = ED.modules.length;
     const err = ED.errors[k];
-    return `<section class="${C}mod${ins('mod-' + k)}${err ? ' is-err' : ''}" data-ptid="mod-${k}" id="pt-mod-${k}">
+    return `<section class="${C}mod${ins('mod-' + k)}${err ? ' is-err' : ''}" data-ptid="mod-${k}" id="pt-mod-${k}" data-dnd-slot="${i}" data-dnd-grab>
       <div class="${C}modhd"><span class="ic" style="background:${m.tint}">${I(m.icon, 19)}</span>
         <div class="nm" role="button" aria-label="编辑${m.name}"${act('modsheet', { k })}><b>${m.name}</b><span>${esc(modSummary(k))}</span></div>
-        <button class="${C}ib" aria-label="上移${m.name}"${i === 0 ? ' disabled' : ''}${act('modmv', { k, d: -1 })}>${I('up', 15)}</button>
-        <button class="${C}ib" aria-label="下移${m.name}"${i === n - 1 ? ' disabled' : ''}${act('modmv', { k, d: 1 })}>${I('down', 15)}</button>
         <button class="${C}ib" aria-label="在弹层里编辑${m.name}"${act('modsheet', { k })}>${I('pencil', 14)}</button>
-        <button class="${C}ib del" aria-label="移除${m.name}"${act('modrm', { k })}>${I('trash', 14)}</button>
       </div><div class="${C}modbd">${modBody(k)}</div></section>`;
   }
   function editorMain(state) {
     const e = ED.errors;
     const hero = `<div class="${C}hero${e.title ? ' is-err' : ''}" id="pt-sec-title">
-      <div class="${C}cover" role="button" aria-label="${ED.cover ? '更换玩法封面' : '上传玩法封面'}"${act('cover')}>${ED.cover ? `<img src="${ED.cover}" alt=""><span class="glass-btn x" role="button" aria-label="删除玩法封面"${act('coverrm')}>${I('xmark', 16)}</span><span class="chg topic-template-pill">${I('camera', 13)} 更换封面</span>` : `<div><div class="plus">${I('plus', 24)}</div><div class="c1">上传玩法封面</div></div>`}</div>
+      <div class="${C}cover" role="button" aria-label="${ED.cover ? '更换玩法封面' : '上传玩法封面'}"${act('cover')}>${ED.cover ? `<img src="${ED.cover}" alt=""><span class="chg topic-template-pill">${I('camera', 13)} 更换封面</span>` : `<div><div class="plus">${I('plus', 24)}</div><div class="c1">上传玩法封面</div></div>`}</div>
       <div class="${C}namerow"><span class="${C}req">*</span><input data-ptf="ed.title" data-errk="title" maxlength="20" value="${esc(ED.title)}" placeholder="给这个玩法起个名字" aria-label="玩法标题"><i data-ptcount="ed.title" data-max="20">${ED.title.length}/20</i></div>
       <div class="${C}namefoot">${errMsg(e.title)}</div></div>`;
     const mods = ED.modules.length
-      ? ED.modules.map(modCard).join('')
+      ? `<div data-dnd="pt-mods">${ED.modules.map(modCard).join('')}</div><p class="pt-dnd-hint">长按模块可拖动排序，拖到底部删除</p>`
       : `<div class="state-box" style="margin:0 16px"><span class="ico">${I('tray', 26)}</span><b>还没有添加玩法模块</b><button class="btn primary"${act('addsheet')}>添加模块</button></div>`;
     const fb = hasMod('finish') && ED.game ? `<div class="${C}sec"><b>结果反馈</b></div><div class="${C}box">
       <div class="${C}fbsteps">${feedbackSteps().map((s, i) => `<div><i>${i + 1}</i>${esc(s)}</div>`).join('')}</div>
@@ -821,8 +818,7 @@
       ${isOnce() ? '' : `<div class="${C}line"><span>失败反馈</span>${toggleBtn(ED.fbFail, 'tog', { k: 'ed.fbFail' }, '失败反馈')}</div>${ED.fbFail ? `<div class="topic-template-insert" style="padding-bottom:4px">${field('ed.fbFailText', ED.fbFailText, '失败反馈的文字', { ta: true, max: 2000 })}</div>` : ''}`}
     </div>` : '';
     const rules = `<div class="${C}sec" id="pt-sec-rules"><b>玩法规则<span class="req">*</span></b><span class="small faint">${ED.rules.length} 步</span></div><div class="${C}box${e.rules ? ' is-err' : ''}">
-      ${ED.rules.map((r, i) => `<div class="${C}step${ins(r.id)}" data-ptid="${r.id}"><span class="no">${i + 1}</span><div class="fld">${field(`ed.rules.${i}.t`, r.t, `第 ${i + 1} 步要玩家做什么`, { ta: true, max: 60, errk: 'rules', rows: 1, label: `第 ${i + 1} 步` })}
-        <div class="opsr"><button class="${C}ib" aria-label="上移第 ${i + 1} 步"${i === 0 ? ' disabled' : ''}${act('rulemv', { i, d: -1 })}>${I('up', 14)}</button><button class="${C}ib" aria-label="下移第 ${i + 1} 步"${i === ED.rules.length - 1 ? ' disabled' : ''}${act('rulemv', { i, d: 1 })}>${I('down', 14)}</button>${ED.rules.length > 1 ? `<button class="${C}ib del" aria-label="删除第 ${i + 1} 步"${act('rulerm', { i })}>${I('trash', 13)}</button>` : ''}</div></div></div>`).join('')}
+      <div data-dnd="pt-rules">${ED.rules.map((r, i) => `<div class="${C}step${ins(r.id)}" data-ptid="${r.id}" data-dnd-slot="${i}" data-dnd-grab><span class="no">${i + 1}</span><div class="fld">${field(`ed.rules.${i}.t`, r.t, `第 ${i + 1} 步要玩家做什么`, { ta: true, max: 60, errk: 'rules', rows: 1, label: `第 ${i + 1} 步` })}</div></div>`).join('')}</div>
       ${ED.rules.length < 10 ? `<button class="${C}add"${act('ruleadd')}>${I('plus', 15)}添加一步</button>` : ''}${errMsg(e.rules)}</div>`;
     const info = `<div class="${C}sec" id="pt-sec-info"><b>模板信息</b></div><div class="${C}box">
       <div class="${C}lbl">玩法看点 <span class="${C}req" style="margin-right:auto">*</span><i data-ptcount="ed.desc" data-max="30">${ED.desc.length}/30</i></div>
@@ -875,6 +871,14 @@
 
   /* ---- editor actions ---- */
   const rerender = () => { ED.dirty = true; paintED(); };
+  // long-press drag to reorder; drag to the bottom to delete (owner review 5: no ↑/↓ or ✕)
+  if (P.tt && P.tt.dnd && !P.tt.__ptDnd) { P.tt.__ptDnd = true; P.tt.dnd.on('pt-', ({ group, from, to, del }) => {
+    const mv = (arr) => { const snap = arr.slice(); if (del) { if (group !== 'pt-mods' && arr.length <= 1) { P.toast('至少保留一项'); return; } arr.splice(from, 1); } else { const [x] = arr.splice(from, 1); arr.splice(to, 0, x); } rerender(); return () => { arr.splice(0, arr.length, ...snap); rerender(); }; };
+    if (group === 'pt-mods') return mv(ED.modules);
+    if (group === 'pt-rules') return mv(ED.rules);
+    if (group === 'pt-beats') return mv(ED.beats);
+    const m = group.match(/^pt-img-(\d+)$/); if (m && ED.beats[+m[1]]) { const imgs = ED.beats[+m[1]].imgs; const snap = imgs.slice(); if (del) imgs.splice(from, 1); else { const [x] = imgs.splice(from, 1); imgs.splice(to, 0, x); } rerender(); return () => { imgs.splice(0, imgs.length, ...snap); rerender(); }; }
+  }); }
   ACTS.set = (el) => { setPath(el.dataset.k, el.dataset.v); if (el.dataset.clr) delete ED.errors[el.dataset.clr]; rerender(); };
   ACTS.tog = (el) => { setPath(el.dataset.k, !getPath(el.dataset.k)); if (el.dataset.clr) delete ED.errors[el.dataset.clr]; rerender(); };
   ACTS.step = (el) => { const v = Math.max(+el.dataset.min, Math.min(+el.dataset.max, (+getPath(el.dataset.k) || 0) + +el.dataset.d)); setPath(el.dataset.k, v); rerender(); };

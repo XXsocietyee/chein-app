@@ -148,7 +148,7 @@
 .fe-tile .p{display:block;margin-top:3px;font-size:12px;color:rgba(255,255,255,.66)}
 .fe-tile.done .im{filter:grayscale(.85) brightness(.55)}
 .fe-tile.done .n{color:#B7BBC2}
-.fe-tile .stamp{position:absolute;right:10px;bottom:10px;width:46px;height:46px;border-radius:50%;border:2px solid #B07CFF;color:#D8C2FF;display:grid;place-items:center;font:800 12px var(--sys);transform:rotate(-14deg);background:rgba(176,124,255,.12)}
+.fe-tile .stamp{position:absolute;right:10px;top:10px;bottom:auto;width:46px;height:46px;border-radius:50%;border:2px solid #B07CFF;color:#D8C2FF;display:grid;place-items:center;font:800 12px var(--sys);transform:rotate(-14deg);background:rgba(176,124,255,.12)}
 .fe-tile.just .stamp{animation:feStamp .55s cubic-bezier(.3,1.6,.5,1)}
 @keyframes feStamp{0%{transform:rotate(-14deg) scale(2.2);opacity:0}60%{transform:rotate(-14deg) scale(.92);opacity:1}100%{transform:rotate(-14deg) scale(1)}}
 .fe-tile.flip{animation:feFlip .6s ease-in-out}

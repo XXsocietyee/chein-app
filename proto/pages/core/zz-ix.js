@@ -82,7 +82,7 @@
   };
   P.island.demo = (k) => { if (k !== 'route' && !DEMOS[k]) return; if (k === 'route') { if (P.play && !P.play.active && P.play.start) P.play.start('orient', { title: '外滩夜行计划', chapter: '第 3 章', progress: 0.42 }); refreshActs(); di.mode = 'expanded'; render(); return; } P.island.notify(DEMOS[k]); };
   setTimeout(() => { refreshActs(); if (P.play && P.play.onChange) P.play.onChange(refreshActs); }, 300);
-  setTimeout(() => { if (!/[?&](tour|sheet|di)=/.test(location.search)) P.island.notify(DEMOS.message); }, 6000);
+  // no unsolicited demo banner: it covered page titles (owner 12-12). Demos run from the review panel or ?di=…
   const qd = location.search.match(/[?&]di=(\w+)/); if (qd) setTimeout(() => P.island.demo(qd[1]), 1600);
   const pp = document.getElementById('pp-island');
   if (pp) pp.addEventListener('click', (e) => { const b = e.target.closest('[data-di]'); if (b) P.island.demo(b.dataset.di); });

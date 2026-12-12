@@ -6,6 +6,7 @@
   P.page({
     id: 'home', title: '首页', area: '核心', route: '/pages/index/index', nav: false,
     bind: (root, ctx) => {
+      root.addEventListener('scroll', () => root.classList.toggle('scrolled', root.scrollTop > 8), { passive: true });
       const down = root.querySelector('[data-home-down]');
       if (down) { const place = () => { down.style.bottom = 'auto'; down.style.top = (root.clientHeight - 196) + 'px'; }; place(); requestAnimationFrame(place); root.addEventListener('scroll', () => down.classList.toggle('hid', root.scrollTop > 40), { passive: true }); }
       if (down) down.addEventListener('click', () => { const f = root.querySelector('.home-feedwrap'); if (f) root.scrollTo({ top: f.offsetTop - 8, behavior: 'smooth' }); });
@@ -21,7 +22,7 @@
       else if (state === 'error') body = `<div class="banner err" style="margin:20px 0">${I('warn', 16)}首页内容加载失败 <button class="link" data-state="normal" style="margin-left:auto">重试</button></div>${menu.map((m) => item(m)).join('')}`;
       else body = menu.map((m) => item(m)).join('') + `<div style="height:48px"></div>${item(['开始探索', 'START EXPLORING', { tab: 'roam' }], true)}${state === 'signed-out' ? item(['登录城瘾', 'SIGN IN', { push: 'login' }], true) : item(['我的票夹', 'MY TICKETS', { push: 'ticket-wallet' }], true)}`;
       const feed = P.pages['home-feed'] && !/loading|error/.test(state) ? P.pages['home-feed'].render({ state: 'normal', params: {}, P, ui, data, icon: I, esc: P.esc }) : '';
-      return `<section class="home-hero"><div class="home-bg"></div><div class="home-c"><div class="between"><span class="row" style="gap:10px">${I('logo', 30)}<button class="home-city" data-push="city-picker" aria-label="切换城市">${I('pin', 14)}${data.me.city || '上海'}${I('down', 14)}</button></span><button class="avatar-btn" ${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="我的"><img src="${data.me.avatar}" alt="" style="width:40px;height:40px"></button></div><div class="wordmark">CHEIN</div>${body}</div><button class="glass-btn down" data-home-down aria-label="往下看更多">${I('down', 20)}</button></section><div class="home-feedwrap">${feed}</div>`;
+      return `<div class="home-top" aria-hidden="true"></div><section class="home-hero"><div class="home-bg"></div><div class="home-c"><div class="between"><span class="row" style="gap:10px">${I('logo', 30)}<button class="home-city" data-push="city-picker" aria-label="切换城市">${I('pin', 14)}${data.me.city || '上海'}${I('down', 14)}</button></span><button class="avatar-btn" ${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="我的"><img src="${data.me.avatar}" alt="" style="width:40px;height:40px"></button></div><div class="wordmark">CHEIN</div>${body}</div></section><div class="home-feedwrap">${feed}</div>`;
     },
   });
 
@@ -136,7 +137,7 @@
     states: ['normal', 'loading', 'empty'],
     refs: { normal: 'B59-template-index', empty: 'B45-template-intro' },
     bg: () => data.topics[0] && data.topics[0].img,
-    nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>`, right: [{ icon: 'plus', label: '发布', on: { sheet: 'publish' } }] },
+    nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>`, right: [{ icon: 'plus', label: '发布', on: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }] } } }] },
     bind: (root) => {
       // the top carousel auto-advances every 3s and the page's blurred background follows the current cover
       const rail = root.querySelector('.hscroll'); const amb = root.querySelector('.amb > i');
@@ -160,7 +161,7 @@
     render: ({ state }) => {
       const top = `<div class="row" style="margin:2px 16px 14px;gap:16px;align-items:flex-end">${ui.seg([{ t: '主题', icon: 'assets/core/tpl-tab-topic.svg' }, { t: '玩法', icon: 'assets/core/tpl-tab-game.svg' }], 0, 'tm', 'icon')}<div class="searchf" style="flex:1;margin:0 0 10px" data-push="search">${P.icon('search', 16)}搜索主题与玩法</div></div>`;
       if (state === 'loading') return top + ui.skeleton('cards');
-      if (state === 'empty') return top + ui.empty({ icon: 'sparkle', title: '还没有可用的模板', detail: '换个分类看看，或者自己发布一个', action: { label: '发布模板', on: { sheet: 'publish' } } });
+      if (state === 'empty') return top + ui.empty({ icon: 'sparkle', title: '还没有可用的模板', detail: '换个分类看看，或者自己发布一个', action: { label: '发布模板', on: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }] } } } });
       const list = (arr) => arr.map((t) => `<div class="lrow" data-push="template-detail" data-params='{"id":"${t.id}"}'><img src="${t.img}" alt=""><div class="tx"><b>${t.title}</b><div class="s">${t.sub}</div><div class="m"><span class="chip green">${t.tag}</span>${t.meta}</div></div></div>`).join('');
       return `${top}<div class="hscroll">${data.topics.slice(0, 3).map((t) => `<div class="pcard" style="width:300px;height:190px;background-image:url(${t.img})" data-push="template-detail" data-params='{"id":"${t.id}"}'><div class="cap"><span class="chip green">${t.tag}</span><b style="margin-top:6px">${t.title}</b><span>${t.meta}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>
         ${ui.chips(['全部', '城市探索', '生存逃脱', '怀旧', '约会'])}

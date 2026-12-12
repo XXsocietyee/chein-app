@@ -107,7 +107,7 @@
         if (state === 'empty') return `<div style="height:10px"></div>${M.ring(0, 0)}${ui.empty({ icon: 'star', title: '还没有点亮勋章', detail: '完成第一次打卡就能点亮「开始在场」', action: { label: '去探索', on: { tab: 'roam' } } })}`;
         const all = M.badges.flatMap((g) => g.items); const n = all.filter((b) => !b.locked).length;
         let idx = 0;
-        return `${M.ring(n, all.length)}${M.badges.map((g) => `<div class="member-gtitle">${g.group}</div><div class="member-bgrid">${g.items.map((b) => `<div class="member-medal${b.locked ? ' locked' : ''}" data-mact="badge" data-n="${esc(b.n)}" style="animation-delay:${(idx++) * 40}ms"><div class="m"><div class="g" style="background:${b.c}">${b.locked ? I('lock', 22) : b.g}</div></div><b>${esc(b.n)}</b><span>${b.locked ? esc(b.cond) : esc(b.t)}</span></div>`).join('')}</div>`).join('')}<div style="height:40px"></div>`;
+        return `${M.ring(n, all.length)}${M.badges.map((g) => `<div class="member-gtitle">${g.group}</div><div class="member-bgrid">${g.items.map((b) => `<div class="member-medal${b.locked ? ' locked' : ''}" data-mact="badge" data-n="${esc(b.n)}" style="animation-delay:${(idx++) * 40}ms"><div class="m"><div class="g" translate="no" data-no-tr style="background:${b.c}">${b.locked ? I('lock', 22) : b.g}</div></div><b>${esc(b.n)}</b><span>${b.locked ? esc(b.cond) : esc(b.t)}</span></div>`).join('')}</div>`).join('')}<div style="height:40px"></div>`;
       })();
       return `${head}${ui.pane('alb', 0, medal)}${ui.pane('alb', 1, `<div style="height:16px"></div><div class="member-card" data-push="city-stamp" style="cursor:pointer"><h4>城市邮票 · 6 枚</h4><p>上海 4 · 杭州 1 · 苏州 1</p><button class="btn secondary small">打开邮票册 ${I('chev', 12)}</button></div>`)}${ui.pane('alb', 2, `<div style="height:16px"></div><div class="member-card" data-push="roam-passport" style="cursor:pointer"><h4>藏品 · 3 件</h4><p>旧码头铜钥匙 · 胶片盒 · 夜行灯</p><button class="btn secondary small">查看藏品 ${I('chev', 12)}</button></div>`)}`;
     },
@@ -123,7 +123,7 @@
       if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
       const b = M.badges.flatMap((g) => g.items).find((x) => x.n === params.n) || M.badges[0].items[2];
       const status = state === 'loading' ? '正在准备 3D 徽章…' : state === 'fallback' ? '静态预览' : '拖动可以转动徽章';
-      return `<div class="member-3d${state === 'fallback' ? ' fallback' : ''}" data-b3d>${state === 'loading' ? '<span class="member-spin"></span>' : `<div class="coin"><div class="face">${b.g}</div><div class="face back">${esc(b.n)}<br>${esc(b.t || '')}</div></div>`}</div>
+      return `<div class="member-3d${state === 'fallback' ? ' fallback' : ''}" data-b3d>${state === 'loading' ? '<span class="member-spin"></span>' : `<div class="coin"><div class="face" translate="no" data-no-tr>${b.g}</div><div class="face back">${esc(b.n)}<br>${esc(b.t || '')}</div></div>`}</div>
         <div style="text-align:center"><b style="font:700 24px var(--sysd)">${esc(b.n)}</b><div class="small muted" style="margin-top:4px">${esc(b.rar)} · ${esc(b.t || '未点亮')}</div><div class="tiny faint" style="margin-top:14px">${status}</div></div>
         <div class="pad row" style="margin-top:26px"><button class="btn secondary" data-mact="b3dFlip">翻面</button><button class="btn primary" data-sheet="share">分享</button></div>`;
     },

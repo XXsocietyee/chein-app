@@ -62,7 +62,7 @@
     bind: (root, ctx) => {
       root.style.scrollSnapType = 'y proximity';
       // splash / promo cover the tab bar; deferred so it runs after the framework's own updateTabbar on push
-      const hideTab = () => { if (root.isConnected) document.getElementById('tabbar').classList.toggle('hide', ctx.state === 'splash' || ctx.state === 'promo'); };
+      const hideTab = () => { if (root.isConnected && (ctx.state === 'splash' || ctx.state === 'promo')) document.getElementById('tabbar').classList.add('hide'); };
       hideTab(); setTimeout(hideTab, 0);
       const alive = () => root.isConnected;
       // carousel progress bar
