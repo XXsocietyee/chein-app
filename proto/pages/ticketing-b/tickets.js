@@ -151,7 +151,7 @@
   /* ======================= 入场码全屏 ticket-detail ======================= */
   function presentTools(bright, land) {
     return `<div class="ticketing-b-tools">
-      <button class="glass-btn${bright ? ' on' : ''}" data-tb="pr-bright" aria-pressed="${bright}">${I('tb-sun', 17)}调亮屏幕</button>
+      <button class="glass-btn${bright ? ' on' : ''}" data-tb="pr-bright" aria-pressed="${bright}">${I('tb-sun', 17)}调亮</button>
       <button class="glass-btn${land ? ' on' : ''}" data-tb="pr-rotate" aria-pressed="${land}">${I('tb-rotate', 17)}横屏出示</button>
       <button class="glass-btn" data-tb="pr-wallet">${I('tb-wallet', 17)}钱包</button></div>`;
   }

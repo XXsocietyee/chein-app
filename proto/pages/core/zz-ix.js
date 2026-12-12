@@ -171,7 +171,16 @@
     if (!reduce()) clone.animate([{ top: r.y + 'px', transform: 'scale(1)' }, { top: top + 'px', transform: 'scale(1.035)', offset: 0.6 }, { top: top + 'px', transform: 'scale(1.02)' }], { duration: 380, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'forwards' });
     else clone.style.top = top + 'px';
   }
-  function closeCtx() { ctx.classList.remove('on'); setTimeout(() => { if (!ctx.classList.contains('on')) ctx.innerHTML = ''; }, 260); }
+  function closeCtx() {
+    const mo = ctx._morph; ctx._morph = null;
+    if (mo) { // shrink back into the button it came from
+      mo.kids.forEach((a) => { a.cancel(); }); [...(mo.shape.effect.target.children)].forEach((k) => k.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, fill: 'forwards' }));
+      mo.shape.playbackRate = 1.35; mo.shape.reverse(); mo.shape.onfinish = () => { mo.src.style.opacity = ''; ctx.classList.remove('on'); ctx.innerHTML = ''; };
+      const bg = ctx.querySelector('.ctx-bg'); if (bg) bg.style.opacity = '0';
+      return;
+    }
+    ctx.classList.remove('on'); setTimeout(() => { if (!ctx.classList.contains('on')) ctx.innerHTML = ''; }, 260);
+  }
   ctx.addEventListener('click', (e) => {
     const it = e.target.closest('[data-ctx-item]'); const rc = e.target.closest('[data-react]');
     if (it) { P.toast(it.dataset.ctxItem === '删除' ? '已删除' : it.dataset.ctxItem === '举报' ? '已提交举报' : it.dataset.ctxItem.replace(/^(分享|转发)$/, '已打开分享').replace(/^复制(链接)?$/, '已复制')); closeCtx(); return; }
@@ -212,6 +221,21 @@
     ctx.innerHTML = `<div class="ctx-bg pop" data-ctx-close></div><div class="ctx-menu pop" style="left:${left}px;top:${top}px;width:${W}px;transform-origin:${r.x + r.w / 2 - left}px -10px">${cfg.title ? `<div class="pop-h">${esc(cfg.title)}</div>` : ''}${items.map((it, i) => `<button class="${it.destructive ? 'danger' : ''}" data-pop-i="${i}"><span>${esc(it.t)}</span></button>`).join('')}</div>`;
     ctx.classList.add('on');
     ctx._pop = items;
+    // morph: the button itself stretches into the menu (FLIP from the button's rect), items arrive after the shape settles
+    const m = ctx.querySelector('.ctx-menu.pop');
+    if (m && m.animate && !phone.classList.contains('reduce-motion') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      m.style.animation = 'none';
+      const mh = m.offsetHeight; const sx = r.w / W; const sy = r.h / mh;
+      const dx = r.x - left; const dy = r.y - top;
+      const shape = m.animate([
+        { transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})`, borderRadius: `${r.h / 2 / sx}px / ${r.h / 2 / sy}px`, opacity: 0.6 },
+        { transform: 'none', borderRadius: '22px', opacity: 1 },
+      ], { duration: 460, easing: 'cubic-bezier(.32,1.25,.5,1)', transformOrigin: '0 0' });
+      m.style.transformOrigin = '0 0';
+      const kids = [...m.children].map((k, i) => k.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 140 + i * 28, easing: 'ease-out', fill: 'backwards' }));
+      src.style.transition = 'opacity .18s'; src.style.opacity = '0';
+      ctx._morph = { shape, kids, src };
+    }
   };
   ctx.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pop-i]'); if (!b) return;

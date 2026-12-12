@@ -105,7 +105,7 @@
       L.lit.forEach((id) => RJ.light(root, id));
       const showArrive = (id) => {
         const p = RJ.poi(id); L.wait = id;
-        slot.innerHTML = X(`<div class="§arrive"><span style="width:40px;height:40px;border-radius:12px;background:${p.tone};display:grid;place-items:center">${I('pin', 20)}</span><div style="flex:1"><b>到达 ${esc(p.name)}</b><div class="tiny muted">${esc(p.sub)}</div></div><button class="btn small secondary" data-rjact="liveSkip">稍后</button><button class="btn small" style="background:#F8F8F8;color:#000" data-rjact="checkin" data-arg="${id}">打卡</button></div>`);
+        slot.innerHTML = X(`<div class="§arrive"><span style="width:40px;height:40px;border-radius:12px;background:${p.tone};display:grid;place-items:center">${I('pin', 20)}</span><div style="flex:1;min-width:0"><b>到达 ${esc(p.name)}</b><div class="tiny muted">${esc(p.sub)}</div></div><div class="§arracts"><button class="rv-btn" data-rjact="liveSkip">稍后</button><button class="rv-btn pri" data-rjact="checkin" data-arg="${id}">打卡</button></div></div>`);
         const pin = root.querySelector(`[data-pin="${id}"]`); if (pin) pin.classList.add('arrive');
       };
       if (L.wait) showArrive(L.wait);

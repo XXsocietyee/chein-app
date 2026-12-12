@@ -313,12 +313,15 @@
     stackEl.appendChild(el); entry.el = el;
     if (origin && !reduce() && el.animate) {
       const o = originRect(origin); entry.origin = origin;
-      el.animate([
+      // kept on the entry so a Back mid-flight can catch the zoom and run it backwards from where it is (interruptible)
+      const za = el.animate([
         { clipPath: `inset(${o.t}px ${o.r}px ${o.b}px ${o.l}px round 20px)` },
         { clipPath: 'inset(0px 0px 0px 0px round 0px)' },
       ], { duration: 400, easing: 'cubic-bezier(.22,.8,.2,1)' });
-      [...el.children].forEach((ch) => { if (!ch.classList.contains('amb')) ch.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: 560, easing: 'ease-out' }); });
-      if (prev) prev.el.animate([{ transform: 'none', filter: 'brightness(1)' }, { transform: 'scale(.94)', filter: 'brightness(.55)' }], { duration: 520, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' }).onfinish = function () { this.cancel(); prev.el.classList.add('under', 'zoomed'); };
+      const ca = [...el.children].filter((ch) => !ch.classList.contains('amb')).map((ch) => ch.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: 560, easing: 'ease-out' }));
+      const pa = prev ? prev.el.animate([{ transform: 'none', filter: 'brightness(1)' }, { transform: 'scale(.94)', filter: 'brightness(.55)' }], { duration: 520, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' }) : null;
+      if (pa) pa.onfinish = function () { this.cancel(); if (!entry.caught) prev.el.classList.add('under', 'zoomed'); };
+      entry.zoom = { za, ca, pa };
     } else {
       el.classList.add('enter');
       requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.remove('enter'); el.classList.add('jelly'); setTimeout(() => el.classList.remove('jelly'), 700); if (prev) prev.el.classList.add('under'); }));
@@ -329,6 +332,13 @@
   function pop() {
     if (stack.length < 2) return;
     const top = stack.pop(); const prev = stack[stack.length - 1];
+    if (top.zoom && top.zoom.za.playState === 'running') { // caught mid-open: reverse from the current frame
+      top.caught = true; const { za, ca, pa } = top.zoom;
+      za.onfinish = () => top.el.remove(); za.reverse(); ca.forEach((a) => a.reverse());
+      if (pa) { pa.onfinish = function () { this.cancel(); }; pa.reverse(); }
+      prev.el.classList.remove('under', 'zoomed');
+      updateTabbar(); syncHash(); return;
+    }
     if (top.origin && top.origin.isConnected && !reduce() && top.el.animate) {
       const o = originRect(top.origin);
       prev.el.classList.remove('under', 'zoomed');
@@ -492,9 +502,9 @@
   let lensX = null;
   function placeLens(animate) {
     const sel = left.querySelector('.ti.sel');
-    if (!sel || sel.offsetWidth === 0) { lens.style.opacity = '0'; return; }
+    if (!sel || sel.offsetWidth === 0) { lens.style.opacity = '0'; lens.style.visibility = 'hidden'; lens.classList.remove('moving'); left.classList.remove('swell'); clearTimeout(lens._t); return; }
     const x = sel.offsetLeft; const w = sel.offsetWidth;
-    lens.style.opacity = '1'; lens.style.setProperty('--lw', w + 'px');
+    lens.style.opacity = '1'; lens.style.visibility = ''; lens.style.setProperty('--lw', w + 'px');
     if (animate && lensX != null && Math.abs(lensX - x) > 2) {
       lens.classList.add('moving'); left.classList.add('swell'); clearTimeout(lens._t);
       lens._t = setTimeout(() => { lens.classList.remove('moving'); left.classList.remove('swell'); sel.classList.add('land'); setTimeout(() => sel.classList.remove('land'), 360); }, 250);

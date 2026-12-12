@@ -3,16 +3,16 @@
    They live in games/ and open full screen from the play platform; the prototype only adds a back button and the session link. */
 (function (P) {
   const GAMES = {
-    monopoly: { src: 'games/monopoly.html', title: '城市大富翁', mode: 'monopoly', sub: '徐汇梧桐区' },
-    mist: { src: 'games/mist.html', title: '城市迷雾', mode: 'roam', sub: '迷雾漫游' },
-    orient: { src: 'games/world/index.html', title: '城市定向', mode: 'orient', sub: '主题路线' },
+    monopoly: { src: 'games/monopoly.html?v=19', title: '城市大富翁', mode: 'monopoly', sub: '徐汇梧桐区' },
+    mist: { src: 'games/mist.html?v=19', title: '城市迷雾', mode: 'roam', sub: '迷雾漫游' },
+    orient: { src: 'games/world/index.html?v=19', title: '城市定向', mode: 'orient', sub: '主题路线' },
   };
   const frame = (g) => `<div class="gm-wrap"><iframe class="gm-frame" src="${g.src}" title="${g.title}" allow="autoplay; fullscreen; clipboard-write" loading="eager"></iframe>
     <button class="glass-btn gm-back" data-back aria-label="返回">${P.icon('back', 20)}</button></div>`;
   function def(id, key, extra) {
     const g = GAMES[key];
     const base = { id, title: g.title, area: '玩法', route: null, nav: false, large: false, states: ['normal'], render: () => frame(g),
-      bind: () => { if (P.play && P.play.start && (!P.play.active || P.play.active.mode !== g.mode)) P.play.start(g.mode, { title: g.title, chapter: g.sub, progress: 0.1 }); } };
+      bind: () => { if (P.play && P.play.start && !P.play.active) P.play.start(g.mode, { title: g.title, chapter: g.sub, progress: 0.1 }); } };
     if (P.pages[id]) Object.assign(P.pages[id], base, extra || {}); else P.page(Object.assign(base, extra || {}));
   }
   // replace the re-created versions with the originals — after every lane has registered its pages
