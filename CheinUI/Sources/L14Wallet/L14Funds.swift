@@ -51,7 +51,7 @@ struct L14PointsHistory: View {
     private var ledger: some View {
         let groups = session.pointGroups()
         return VStack(alignment: .leading, spacing: 0) {
-            L14Chips(
+            L14FundsSegment(
                 titles: [L14Copy.all, L14Copy.earned, L14Copy.used].map { session.t($0) },
                 selected: session.pointFilter
             ) { session.pointFilter = $0 }
@@ -67,7 +67,7 @@ struct L14PointsHistory: View {
                                 Divider().padding(.leading, CheinSpace.side)
                             }
                             L14FundsRow(
-                                title: session.t(row.reason),
+                                title: session.t(L14FundsCopy.reason(row)),
                                 subtitle: session.t(row.time),
                                 value: session.deltaText(row.delta),
                                 valueColor: row.delta > 0 ? CheinColor.success : CheinColor.textPrimary,
@@ -265,6 +265,7 @@ struct L14WithdrawApply: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
+        .modifier(L14FundsShimmer())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(session.t(L14Copy.loadingMore)))
     }
@@ -289,7 +290,14 @@ struct L14WithdrawApply: View {
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .background(
+                LinearGradient(
+                    colors: [CheinColor.accent.opacity(0.28), CheinColor.accent.opacity(0.22)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                in: CheinRadius.continuous(CheinRadius.card)
+            )
             .padding(.horizontal, CheinSpace.side)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(session.t(L14FundsCopy.earningsBalance)))
@@ -563,8 +571,60 @@ private struct L14FundsListSkeleton: View {
             }
         }
         .padding(.top, CheinRadius.s)
+        .modifier(L14FundsShimmer())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label))
+    }
+}
+
+private struct L14FundsSegment: View {
+    let titles: [String]
+    let selected: Int
+    let onSelect: (Int) -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(titles.indices, id: \.self) { index in
+                let on = selected == index
+                Button {
+                    taps += 1
+                    onSelect(index)
+                } label: {
+                    Text(titles[index])
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .l14Wrap(.center)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .background {
+                            if on {
+                                Capsule().fill(CheinColor.primaryFill)
+                            }
+                        }
+                }
+                .buttonStyle(L14Press())
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .background(CheinColor.surface, in: Capsule())
+        .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.glass, value: selected)
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+private struct L14FundsShimmer: ViewModifier {
+    @State private var dim = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(dim ? 0.45 : 1)
+            .onAppear {
+                withAnimation(CheinMotion.glass.repeatForever(autoreverses: true)) {
+                    dim = true
+                }
+            }
     }
 }
 
@@ -575,9 +635,23 @@ private enum L14FundsCopy {
     static let syncPoints = CheinCopy(zh: "登录后同步你的积分收支", en: "Log in to sync your points activity")
     static let signInWithdrawals = CheinCopy(zh: "登录后查看提现记录", en: "Log in to view withdrawal records")
     static let syncWithdrawals = CheinCopy(zh: "登录后同步你的收益与提现", en: "Log in to sync your earnings and withdrawals")
-    static let stepOpenDetail = CheinCopy(zh: "在「城瘾客服」里说明要提现", en: "Say you want to withdraw in \"Chein Support\"")
-    static let stepOfflineDetail = CheinCopy(zh: "处理进度可在「提现记录」查看", en: "Track progress in \"Withdrawal history\"")
+    static let stepOpenDetail = CheinCopy(zh: "在「城瘾客服」里说明要提现", en: #"Say you want to withdraw in "Chein Support""#)
+    static let stepOfflineDetail = CheinCopy(zh: "处理进度可在「提现记录」查看", en: #"Track progress in "Withdrawal history""#)
+    static let complaintProgress = CheinCopy(zh: "提交后可在「我的投诉」查看进度", en: #"Track progress in "My complaints" after submitting"#)
     static let noteBy = CheinCopy(zh: "提现由", en: "Withdrawals are handled by")
     static let noteWho = CheinCopy(zh: "平台客服", en: "Platform support")
     static let noteRest = CheinCopy(zh: "线下处理，不在 App 内提交，也不需要填写银行卡。", en: "Handled offline, not submitted in the app, and no bank card needed.")
+    static let inviteFriend = CheinCopy(zh: "邀请好友「阿柚」注册", en: #"Invite friend "A-You" to sign up"#)
+    static let redeemStamp = CheinCopy(zh: "兑换城市印章「外白渡桥」", en: #"Redeem city stamp "Waibaidu Bridge""#)
+    static let redeemFilm = CheinCopy(zh: "兑换「胶片冲洗 9 折」", en: #"Redeem "10% off film developing""#)
+
+    static func reason(_ row: L14Point) -> CheinCopy {
+        _ = complaintProgress
+        switch row.id {
+        case "p4": inviteFriend
+        case "p6": redeemStamp
+        case "p11": redeemFilm
+        default: row.reason
+        }
+    }
 }
