@@ -61,14 +61,14 @@ struct TopicPricingScreen: View {
         } else if live == "error" {
             status(
                 title: CheinCopy(zh: "定价信息加载失败", en: "Couldn't load pricing"),
-                message: CheinCopy(zh: "网络异常，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+                message: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later"),
                 button: L18Copy.retry,
                 route: nil
             ) { live = "normal" }
         } else if live == "missing-param" {
             status(
                 title: CheinCopy(zh: "缺少主题信息", en: "Theme info is missing"),
-                message: CheinCopy(zh: "这个定价链接缺少主题参数", en: "This pricing link is missing the theme."),
+                message: CheinCopy(zh: "这个定价链接缺少主题参数", en: "This pricing link is missing the theme parameter"),
                 button: L18Copy.back,
                 route: nil
             ) {}
@@ -190,7 +190,7 @@ struct TopicPricingScreen: View {
                         Button {
                             opened = CheinLink.to("topic-pricing-partner")
                             partner = PartnerPick(id: index)
-                            report(CheinCopy(zh: "已打开\(row.name.zh)的结算条款", en: "Opened settlement terms for \(row.name.en)"))
+                            report(CheinCopy(zh: "已打开\(row.name.zh)的结算条款", en: "Opened \(row.name.en)’s settlement terms"))
                         } label: {
                             HStack {
                                 VStack(alignment: .leading) {
@@ -522,7 +522,7 @@ struct TopicPricingPartnerScreen: View {
         if live == "missing-param" {
             missing(CheinCopy(zh: "合作链接已失效", en: "Collaboration link has expired"), CheinCopy(zh: "返回上一页", en: "Back to previous page"))
         } else if live == "error" {
-            missing(CheinCopy(zh: "合作信息加载失败", en: "Couldn't load collaboration info"), L18Copy.retry, detail: CheinCopy(zh: "合作条款加载失败，请重试。", en: "Couldn't load the terms. Try again."))
+            missing(CheinCopy(zh: "合作信息加载失败", en: "Couldn't load collaboration info"), L18Copy.retry, detail: CheinCopy(zh: "合作条款加载失败，请重试。", en: "Couldn't load collaboration terms. Please try again."))
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {

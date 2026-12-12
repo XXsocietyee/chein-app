@@ -79,8 +79,8 @@ struct TopicEditorScreen: View {
                     } else if live == "no-permission" {
                         block(
                             pageTitle,
-                            c("当前请求无法读取主题", "This theme can't be read"),
-                            c("这份主题不属于当前账号，或已被转交给其他主理人", "This theme isn't on this account, or it was handed to another host"),
+                            c("当前请求无法读取主题", "This request can't read the theme"),
+                            c("这份主题不属于当前账号，或已被转交给其他主理人", "This theme doesn't belong to the current account, or was handed to another club manager"),
                             c("返回我的项目", "Back to My projects")
                         ) {
                             opened = CheinLink.to("my-projects")
@@ -505,7 +505,7 @@ struct TopicEditorScreen: View {
                 L18Card {
                     dateRow("start", c("开始日期", "Start date"))
                     dateRow("end", c("结束日期", "End date"))
-                    if form.merchantOpen { dateRow("recruit", c("招商截止日期", "Recruiting deadline")) }
+                    if form.merchantOpen { dateRow("recruit", c("招商截止日期", "Recruitment deadline")) }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .id("fabu-dates")
@@ -535,7 +535,7 @@ struct TopicEditorScreen: View {
                         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                             L18Label(copy: c("入口时机", "When the team opens"), style: .body)
                                 .padding(.horizontal, CheinSpace.side)
-                            segment([c("报名时", "At sign-up"), c("报名后", "After sign-up")], selected: form.teamWhen) { form.teamWhen = $0 }
+                            segment([c("报名时", "When signing up"), c("报名后", "After signing up")], selected: form.teamWhen) { form.teamWhen = $0 }
                                 .padding(.horizontal, CheinSpace.side)
                             HStack {
                                 L18Label(copy: c("队伍人数上限", "Team size limit"), style: .body)
@@ -630,8 +630,8 @@ struct TopicEditorScreen: View {
         if live == "failed" {
             result(
                 tone: .bad,
-                title: c("这次还没有保存", "This one wasn't saved"),
-                message: c("网络开小差了，发布没有完成。", "The network hiccuped and publishing didn't finish."),
+                title: c("这次还没有保存", "Not saved yet"),
+                message: c("网络开小差了，发布没有完成。", "Network hiccup; publishing didn’t finish."),
                 buttons: AnyView(CheinButton(L18Copy.retry.text(lang)) {
                     live = "submitting"
                     report(c("正在重新发布", "Publishing again"))
@@ -651,7 +651,7 @@ struct TopicEditorScreen: View {
             result(
                 tone: .bad,
                 title: c("审核未通过", "Not approved"),
-                message: c("内容仍保留，可以修改后重新提交。", "Your work is still here. Edit it and submit again."),
+                message: c("内容仍保留，可以修改后重新提交。", "Your content is saved. Edit it and resubmit."),
                 why: c("原因：封面图包含第三方商标，请替换后重新提交", "Reason: the cover uses a third-party trademark. Replace it and submit again."),
                 buttons: AnyView(HStack(spacing: CheinSpace.cardGap) {
                     smallButton(c("去修改", "Edit it")) { goIssue("detail") }
@@ -665,7 +665,7 @@ struct TopicEditorScreen: View {
             result(
                 tone: .wait,
                 title: c("已提交审核", "Submitted for review"),
-                message: c("主题与引用的玩法将一起审核。审核通过后会出现在你的项目里，可以去招商家承接节点、找俱乐部带团。", "The theme and the games it uses are reviewed together. Once it passes, it shows up in your projects, and you can recruit merchants and clubs."),
+                message: c("主题与引用的玩法将一起审核。审核通过后会出现在你的项目里，可以去招商家承接节点、找俱乐部带团。", "The theme and its referenced games are reviewed together. Once approved, it appears in your projects, and you can recruit merchants to take on nodes or find clubs to lead groups."),
                 buttons: AnyView(HStack(spacing: CheinSpace.cardGap) {
                     smallButton(L18Copy.projects) {
                         opened = CheinLink.to("my-projects")
@@ -678,7 +678,7 @@ struct TopicEditorScreen: View {
             result(
                 tone: .bad,
                 title: c("已下架", "Unlisted"),
-                message: c("玩家已无法购买；已售出的票需要先处理退款。修改后可重新提交上架。", "Players can no longer buy it. Refund tickets already sold, then you can submit it again."),
+                message: c("玩家已无法购买；已售出的票需要先处理退款。修改后可重新提交上架。", "Players can no longer buy; tickets already sold must be refunded first. After editing, you can resubmit to list it again."),
                 buttons: AnyView(HStack(spacing: CheinSpace.cardGap) {
                     smallButton(c("重新上架", "List again"), primary: true) {
                         live = "review"
@@ -693,8 +693,8 @@ struct TopicEditorScreen: View {
         } else if live == "published" {
             result(
                 tone: .ok,
-                title: c("已上架 · 正在售票", "Listed · on sale"),
-                message: c("主题已过审开卖，开始/结束日期、章节节点结构、票种与价格都不能再改了。其余文案与图片的修改可以正常保存。", "It's approved and on sale, so the dates, chapter structure, ticket types, and prices stay as they are. You can still save other words and pictures."),
+                title: c("已上架 · 正在售票", "Listed · Tickets on sale"),
+                message: c("主题已过审开卖，开始/结束日期、章节节点结构、票种与价格都不能再改了。其余文案与图片的修改可以正常保存。", "This theme is approved and on sale. Start/end dates, chapter and node structure, ticket types and prices can no longer be changed. Other text and image edits can still be saved."),
                 buttons: AnyView(HStack(spacing: CheinSpace.cardGap) {
                     smallButton(c("查看项目", "View project")) {
                         opened = CheinLink.to("project-detail")
@@ -930,7 +930,7 @@ struct TopicEditorScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .gesture(reorderGesture(onMove: { delta in moveBlock(ci, bi, delta) }, onDelete: {
-                rememberUndo(c("已删除", "Deleted"))
+                rememberUndo(c("已删除，可在 5 秒内撤销", "Deleted. Undo within 5 seconds"))
                 form.chapters[ci].blocks.remove(at: bi)
                 markDirty()
             }))
@@ -1064,7 +1064,7 @@ struct TopicEditorScreen: View {
                         HStack {
                             if form.coverV {
                                 coverThumb(wide: false) { form.coverV = false }
-                                    .accessibilityLabel(c("删除竖版封面", "Delete the portrait cover").text(lang))
+                                    .accessibilityLabel(c("删除竖版封面", "Delete portrait cover").text(lang))
                             }
                             Button { sheet = .covers } label: {
                                 Image(systemName: "plus").frame(width: 72, height: 96).background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
@@ -1207,14 +1207,16 @@ struct TopicEditorScreen: View {
                             HStack(alignment: .top) {
                                 Image(systemName: "line.3.horizontal").frame(width: CheinHit.minimum, height: CheinHit.minimum).accessibilityHidden(true)
                                 VStack {
-                                    CheinField(c("身份，如：记者", "A role, such as reporter").text(lang), text: identNameBinding(index))
-                                    TextField(c("一句话：来做什么", "One line: why they're here").text(lang), text: identNoteBinding(index), axis: .vertical)
+                                    CheinField(c("身份，如：记者", "Identity, e.g. Reporter").text(lang), text: identNameBinding(index))
+                                        .accessibilityLabel(c("第 \(index + 1) 个身份", "Identity \(index + 1)").text(lang))
+                                    TextField(c("一句话：来做什么", "One line: what to come for").text(lang), text: identNoteBinding(index), axis: .vertical)
                                         .font(.chein(.body))
                                         .foregroundStyle(CheinColor.textPrimary)
                                         .lineLimit(1...4)
+                                        .accessibilityLabel(c("第 \(index + 1) 个身份的说明", "Identity \(index + 1), identities explained").text(lang))
                                 }
                             }
-                            .accessibilityLabel(c("第 \(index + 1) 个身份，长按拖动，拖到底部删除", "Role \(index + 1). Long-press to move, drag to the bottom to delete").text(lang))
+                            .accessibilityLabel(c("第 \(index + 1) 个身份，长按拖动，拖到底部删除", "Identity \(index + 1), identities · long-press to drag, drag to bottom to delete").text(lang))
                             .gesture(reorderGesture(onMove: { delta in moveIdent(index, delta) }, onDelete: {
                                 let snap = form.idents
                                 form.idents.remove(at: index)
@@ -1319,7 +1321,7 @@ struct TopicEditorScreen: View {
                         L18Label(copy: c("依次为 信任低 / 信任中 / 信任高", "Low trust, then mid, then high"), style: .caption, color: CheinColor.textTertiary)
                     }
                     if roleIndex >= 0 {
-                        CheinButton(c("删除角色", "Delete character").text(lang), kind: .secondary) { askDeleteRole() }
+                        CheinButton(c("删除角色", "Delete role").text(lang), kind: .secondary) { askDeleteRole() }
                             .padding(.horizontal, CheinSpace.side)
                     }
                 }
@@ -1361,7 +1363,7 @@ struct TopicEditorScreen: View {
                         }
                     }
                     labeled(c("配色", "Palette")) {
-                        chipWrap(Self.paletteNames.enumerated().map { (c($0.element.0, $0.element.1), form.lookPalette == $0.offset) }, label: { c("配色：\($0.zh)", "Palette: \($0.en)") }) {
+                        chipWrap(Self.paletteNames.enumerated().map { (c($0.element.0, $0.element.1), form.lookPalette == $0.offset) }, label: { c("配色：\($0.zh)", "Colors: \($0.en)") }) {
                             form.lookPalette = $0
                             form.lookPreset = ""
                         }
@@ -1471,7 +1473,7 @@ struct TopicEditorScreen: View {
                                         Image(systemName: "xmark").frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                     }
                                     .buttonStyle(.plain)
-                                    .accessibilityLabel(c("删除节点照片 \(index + 1)", "Delete stop photo \(index + 1)").text(lang))
+                                    .accessibilityLabel(c("删除节点照片 \(index + 1)", "Delete node photo \(index + 1)").text(lang))
                                 }
                             }
                             Button {
@@ -1677,7 +1679,7 @@ struct TopicEditorScreen: View {
                         .padding(.horizontal, CheinSpace.side)
                     if ticketIndex >= 0 {
                         Button { askDeleteTicket() } label: {
-                            L18Label(copy: c("删除这个票种", "Delete this ticket"), style: .body, weight: .semibold, color: CheinColor.destructive)
+                            L18Label(copy: c("删除这个票种", "Delete this ticket type"), style: .body, weight: .semibold, color: CheinColor.destructive)
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         }
                         .buttonStyle(.plain)
@@ -1691,9 +1693,9 @@ struct TopicEditorScreen: View {
 
     private var dateSheet: some View {
         let titles = [
-            "start": c("选择开始时间", "Choose a start"),
-            "end": c("选择结束时间", "Choose an end"),
-            "recruit": c("招商截止日期", "Recruiting deadline"),
+            "start": c("选择开始时间", "Choose a start time"),
+            "end": c("选择结束时间", "Choose an end time"),
+            "recruit": c("招商截止日期", "Recruitment deadline"),
             "saleStart": c("售票开始", "Sales start"),
             "saleEnd": c("售票结束", "Sales end")
         ]
@@ -2057,8 +2059,8 @@ struct TopicEditorScreen: View {
     }
 
     private var withdrawSheet: some View {
-        L18MenuSheet(title: c("撤回后可以继续修改", "After you withdraw, you can keep editing"), items: [
-            L18MenuItem(id: "withdraw", title: c("撤回审核", "Withdraw the review"), destructive: true)
+        L18MenuSheet(title: c("撤回后可以继续修改", "You can keep editing after withdrawing"), items: [
+            L18MenuItem(id: "withdraw", title: c("撤回审核", "Withdraw from review"), destructive: true)
         ]) { _ in
             askWithdraw(backTo: "normal")
         }
@@ -2354,7 +2356,7 @@ struct TopicEditorScreen: View {
         case "divider": c("分割线", "Divider")
         case "image": c("图片", "Image")
         case "audio": c("音频", "Audio")
-        case "branch": c("分支任务", "Branch")
+        case "branch": c("分支任务", "Branch quest")
         default: c("玩法节点", "Game stop")
         }
     }
@@ -2386,7 +2388,7 @@ struct TopicEditorScreen: View {
     private func askWithdraw(backTo: String) {
         ask = L18Ask(
             title: c("撤回这次提交？", "Withdraw this submission?"),
-            message: c("撤回后主题回到草稿，可以修改后重新提交。", "After you withdraw, the theme is a draft again. Edit it and submit again."),
+            message: c("撤回后主题回到草稿，可以修改后重新提交。", "After withdrawing, the theme returns to draft. Edit it and resubmit."),
             confirm: c("撤回", "Withdraw"),
             cancel: L18Copy.cancel,
             danger: true,
@@ -2618,8 +2620,8 @@ struct TopicEditorScreen: View {
     private func askDeleteTicket() {
         guard ticketIndex >= 0 else { return }
         ask = L18Ask(
-            title: c("删除这个票种？", "Delete this ticket?"),
-            message: c("删除后玩家将看不到这个票种。", "Players won't see this ticket after it's deleted."),
+            title: c("删除这个票种？", "Delete this ticket type?"),
+            message: c("删除后玩家将看不到这个票种。", "Once deleted, players can no longer see this ticket type."),
             confirm: L18Copy.delete,
             cancel: L18Copy.cancel,
             danger: true,
@@ -2650,9 +2652,9 @@ struct TopicEditorScreen: View {
 
     private func askDeleteRole() {
         ask = L18Ask(
-            title: c("删除这个角色？", "Delete this character?"),
-            message: c("故事流里这个角色的对白会改为旁白。", "Their lines in the story become narration."),
-            confirm: c("删除角色", "Delete character"),
+            title: c("删除这个角色？", "Delete this role?"),
+            message: c("故事流里这个角色的对白会改为旁白。", "This character's dialogue in the story flow will become narration."),
+            confirm: c("删除角色", "Delete role"),
             cancel: L18Copy.cancel,
             danger: true,
             action: .deleteRole(roleIndex)
@@ -3392,10 +3394,10 @@ extension TopicEditorScreen {
         "简单": "Easy", "中等": "Medium", "困难": "Hard",
         "1-4 人": "1–4 people", "1-6 人": "1–6 people", "2-6 人": "2–6 people", "1-8 人": "1–8 people", "4-12 人": "4–12 people",
         "记者": "Reporter", "来调查钟楼停摆的真相": "Here to find out why the bell tower stopped",
-        "苏禾": "Suhe", "老周": "Lao Zhou", "未命名角色": "Unnamed character", "还没有身份": "No role yet",
+        "苏禾": "Suhe", "老周": "Lao Zhou", "未命名角色": "Untitled role", "还没有身份": "No identities yet",
         "主唱，三年前先走的人": "Lead singer, who left three years ago", "钟表铺老板": "Owner of the clock shop",
         "你走吧，别回头。": "Go. Don't look back.", "下次再一起唱吧。": "Let's sing together again.", "谢谢你今晚来了。": "Thank you for coming tonight.",
-        "早鸟票": "Early bird", "标准票": "Standard", "亲子票": "Family ticket", "未命名票种": "Untitled ticket",
+        "早鸟票": "Early bird", "标准票": "Standard", "亲子票": "Family ticket", "未命名票种": "Untitled ticket type",
         "建议穿着运动鞋，自备饮用水": "Wear walking shoes and bring water",
         "未上传": "Not uploaded", "老城厢钟声.mp3": "Old town bells.mp3", "钟楼的第十三声": "The bell tower's thirteenth chime",
         "添加": "Add", "未选择": "Not chosen", "往哪边走？": "Which way?", "钟声采样.m4a": "Bell sample.m4a",

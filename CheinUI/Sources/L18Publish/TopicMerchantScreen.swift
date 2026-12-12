@@ -157,7 +157,7 @@ struct TopicMerchantInfoScreen: View {
                 HStack(spacing: CheinSpace.cardGap) {
                     qa("bubble.left", CheinCopy(zh: "联系主办", en: "Contact organizer")) {
                         opened = CheinLink.to("im-chat")
-                        report(CheinCopy(zh: "已打开和主办的对话", en: "Opened the chat with the host"))
+                        report(CheinCopy(zh: "已打开和城瘾官方的对话", en: "Opened the chat with Chein Official"))
                     }
                     qa("doc.text", CheinCopy(zh: "玩法规则", en: "Gameplay rules")) { sheet = .rules }
                     qa(live == "done" ? "camera.viewfinder" : "qrcode", live == "done" ? CheinCopy(zh: "扫码核销", en: "Scan to redeem") : CheinCopy(zh: "打卡码", en: "Check-in code")) {
@@ -251,13 +251,14 @@ struct TopicMerchantInfoScreen: View {
     private var supplyActions: some View {
         if live == "normal" {
             CheinButton(CheinCopy(zh: "接受邀请", en: "Accept invitation").text(lang)) {
-                ask = L18Ask(title: CheinCopy(zh: "接受合作邀请？", en: "Accept collaboration invite?"), message: CheinCopy(zh: "接受后按「章节供给 · ¥8/核销人次」结算，开售后条款锁定。", en: "After acceptance, settled at \"chapter supply · ¥8 per redeemed visitor.\" Terms lock once sales open."), confirm: CheinCopy(zh: "接受邀请", en: "Accept invitation"), cancel: L18Copy.cancel, danger: false, action: .accept)
+                ask = L18Ask(title: CheinCopy(zh: "接受合作邀请？", en: "Accept collaboration invite?"), message: CheinCopy(zh: "接受后按「章节供给 · ¥8/核销人次」结算，开售后条款锁定。", en: #"After acceptance, settled at "chapter supply · ¥8 per redeemed visitor." Terms lock once sales open."#), confirm: CheinCopy(zh: "接受邀请", en: "Accept invitation"), cancel: L18Copy.cancel, danger: false, action: .accept)
             }
             CheinButton(CheinCopy(zh: "拒绝邀请", en: "Decline invitation").text(lang), kind: .secondary) {
                 ask = L18Ask(title: CheinCopy(zh: "拒绝这条邀请？", en: "Decline this invitation?"), message: CheinCopy(zh: "拒绝后主办方会邀请其他商家承接本章。", en: "If declined, the organizer will invite other merchants to take this chapter."), confirm: CheinCopy(zh: "拒绝邀请", en: "Decline invitation"), cancel: L18Copy.cancel, danger: true, action: .decline)
             }
         } else if live == "done" {
             CheinButton(CheinCopy(zh: "填写实际供给", en: "Enter actual supply").text(lang), kind: .secondary) {
+                ApplyEdit.requested = true
                 opened = CheinLink.to("topic-merchant-apply")
                 report(CheinCopy(zh: "已打开报名，可以改供给", en: "Opened sign-up so you can edit the supply"))
             }
@@ -268,10 +269,11 @@ struct TopicMerchantInfoScreen: View {
                     : CheinCopy(zh: "已关闭暂停新售", en: "Pause on new sales is off"))
             }
             CheinButton(CheinCopy(zh: "退出供给", en: "Leave supply").text(lang), kind: .secondary) {
-                ask = L18Ask(title: CheinCopy(zh: "退出供给？", en: "Leave supply?"), message: CheinCopy(zh: "退出后玩家将不能在本站核销权益。", en: "After you leave, players can't redeem perks at this stop."), confirm: CheinCopy(zh: "退出供给", en: "Leave supply"), cancel: L18Copy.cancel, danger: true, action: .leave)
+                ask = L18Ask(title: CheinCopy(zh: "退出供给？", en: "Leave supply?"), message: CheinCopy(zh: "退出后玩家将不能在本站核销权益。", en: "After leaving, players can no longer redeem benefits at this stop."), confirm: CheinCopy(zh: "退出供给", en: "Leave supply"), cancel: L18Copy.cancel, danger: true, action: .leave)
             }
         } else if live == "rejected" {
-            CheinButton(CheinCopy(zh: "修改并重新提交", en: "Resubmit after editing").text(lang)) {
+            CheinButton(CheinCopy(zh: "修改并重新提交", en: "Edit and resubmit").text(lang)) {
+                ApplyEdit.requested = true
                 opened = CheinLink.to("topic-merchant-apply")
                 report(CheinCopy(zh: "已打开报名，可以修改后重交", en: "Opened sign-up so you can edit and resubmit"))
             }
@@ -378,7 +380,8 @@ struct TopicMerchantInfoScreen: View {
             } else if live == "closed" {
                 CheinButton(CheinCopy(zh: "申请承接", en: "Apply to host").text(lang)) { sheet = .pick }
             } else if live == "rejected" {
-                CheinButton(CheinCopy(zh: "修改并重新提交", en: "Resubmit after editing").text(lang)) {
+                CheinButton(CheinCopy(zh: "修改并重新提交", en: "Edit and resubmit").text(lang)) {
+                    ApplyEdit.requested = true
                     opened = CheinLink.to("topic-merchant-apply")
                     report(CheinCopy(zh: "已打开报名，可以修改后重交", en: "Opened sign-up so you can edit and resubmit"))
                 }
@@ -458,9 +461,9 @@ struct TopicMerchantInfoScreen: View {
     private var qaMore: some View {
         L18MenuSheet(title: L18Copy.more, items: [
             L18MenuItem(id: "progress", title: CheinCopy(zh: "承接进度", en: "Taker progress")),
-            L18MenuItem(id: "ledger", title: CheinCopy(zh: "分润明细", en: "Payout detail")),
+            L18MenuItem(id: "ledger", title: CheinCopy(zh: "分润明细", en: "Payout details")),
             L18MenuItem(id: "earn", title: CheinCopy(zh: "全部收益", en: "All earnings")),
-            L18MenuItem(id: "leave", title: CheinCopy(zh: "退出承接", en: "Leave this hosting"), destructive: true)
+            L18MenuItem(id: "leave", title: CheinCopy(zh: "退出承接", en: "Leave hosting"), destructive: true)
         ]) { item in
             switch item.id {
             case "progress": sheet = .progress
@@ -587,16 +590,16 @@ struct TopicMerchantInfoScreen: View {
         let rows: [(CheinCopy, CheinCopy)] = live == "done"
             ? [(CheinCopy(zh: "报名已提交", en: "Sign-up submitted"), CheinCopy(zh: "12月1日", en: "1 Dec")),
                (CheinCopy(zh: "审核通过", en: "Approved"), CheinCopy(zh: "12月3日", en: "3 Dec")),
-               (CheinCopy(zh: "开始接待", en: "Hosting starts"), CheinCopy(zh: "12月13日", en: "13 Dec")),
+               (CheinCopy(zh: "开始接待", en: "Start hosting"), CheinCopy(zh: "12月13日", en: "13 Dec")),
                (CheinCopy(zh: "结束", en: "Ends"), CheinCopy(zh: "12月31日", en: "31 Dec"))]
             : live == "rejected"
             ? [(CheinCopy(zh: "报名已提交", en: "Sign-up submitted"), CheinCopy(zh: "12月1日", en: "1 Dec")),
                (CheinCopy(zh: "审核未通过", en: "Not approved"), CheinCopy(zh: "12月2日", en: "2 Dec")),
-               (CheinCopy(zh: "开始接待", en: "Hosting starts"), CheinCopy(zh: "—", en: "—"))]
-            : [(CheinCopy(zh: "主办方发出邀请", en: "The host sent an invite"), CheinCopy(zh: "12月9日", en: "9 Dec")),
-               (CheinCopy(zh: "等你接受", en: "Waiting for you"), CheinCopy(zh: "进行中", en: "In progress")),
-               (CheinCopy(zh: "开始接待", en: "Hosting starts"), CheinCopy(zh: "待定", en: "To be set")),
-               (CheinCopy(zh: "结束", en: "Ends"), CheinCopy(zh: "待定", en: "To be set"))]
+               (CheinCopy(zh: "开始接待", en: "Start hosting"), CheinCopy(zh: "—", en: "—"))]
+            : [(CheinCopy(zh: "主办方发出邀请", en: "Host sent an invitation"), CheinCopy(zh: "12月9日", en: "9 Dec")),
+               (CheinCopy(zh: "等你接受", en: "Waiting for you to accept"), CheinCopy(zh: "进行中", en: "In progress")),
+               (CheinCopy(zh: "开始接待", en: "Start hosting"), CheinCopy(zh: "待定", en: "TBD")),
+               (CheinCopy(zh: "结束", en: "Ends"), CheinCopy(zh: "待定", en: "TBD"))]
         return VStack(alignment: .leading) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack {
@@ -753,6 +756,10 @@ struct TopicMerchantInfoScreen: View {
     ]
 }
 
+private enum ApplyEdit {
+    static var requested = false
+}
+
 extension CheinCopy: Identifiable {
     public var id: String { zh + "|" + en }
 }
@@ -774,6 +781,7 @@ struct TopicMerchantApplyScreen: View {
     @State private var sheet: Sheet?
     @State private var calA: Int?
     @State private var calB: Int?
+    @State private var editing = false
 
     enum Sheet: String, Identifiable { case poi, cal, time; var id: String { rawValue } }
 
@@ -792,6 +800,9 @@ struct TopicMerchantApplyScreen: View {
     init(state: String) {
         self.state = state
         _live = State(initialValue: state)
+        let edit = ApplyEdit.requested && (state == "normal" || state == "submitting")
+        _editing = State(initialValue: edit)
+        if edit { ApplyEdit.requested = false }
     }
 
     private var missing: CheinCopy? {
@@ -806,7 +817,22 @@ struct TopicMerchantApplyScreen: View {
         switch live {
         case "success": CheinCopy(zh: "提交成功", en: "Submitted")
         case "review": CheinCopy(zh: "修改已保存", en: "Changes saved")
-        default: CheinCopy(zh: "商家报名", en: "Merchant sign-up")
+        default: editing
+            ? CheinCopy(zh: "修改报名", en: "Edit sign-up")
+            : CheinCopy(zh: "商家报名", en: "Merchant sign-up")
+        }
+    }
+
+    private var submitTitle: CheinCopy {
+        editing
+            ? CheinCopy(zh: "保存修改", en: "Save changes")
+            : CheinCopy(zh: "提交报名", en: "Submit sign-up")
+    }
+
+    private func takeEditRequest() {
+        if ApplyEdit.requested {
+            editing = true
+            ApplyEdit.requested = false
         }
     }
 
@@ -826,12 +852,15 @@ struct TopicMerchantApplyScreen: View {
         }
         .overlay(alignment: .bottom) { if let toast { L18Toast(copy: toast).padding(.bottom, CheinSpace.sectionTop) } }
         .sheet(item: $sheet) { sheetContent($0) }
-        .onChange(of: state) { _, _ in live = state }
+        .onChange(of: state) { _, next in
+            live = next
+            takeEditRequest()
+        }
         .task(id: live) {
             guard live == "submitting" else { return }
             try? await Task.sleep(for: .milliseconds(1300))
             guard !Task.isCancelled, live == "submitting" else { return }
-            live = "success"
+            live = editing ? "review" : "success"
         }
         .accessibilityIdentifier(opened ?? "topic-merchant-apply")
     }
@@ -979,10 +1008,10 @@ struct TopicMerchantApplyScreen: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.primaryFill, in: Capsule())
                         .padding(.horizontal, CheinSpace.side)
-                        .accessibilityLabel(CheinCopy(zh: "提交报名", en: "Submit sign-up").text(lang))
+                        .accessibilityLabel(submitTitle.text(lang))
                 } else {
                     L18GateButton(
-                        title: CheinCopy(zh: "提交报名", en: "Submit sign-up"),
+                        title: submitTitle,
                         ready: missing == nil,
                         missing: missing ?? CheinCopy(zh: "请先填完必填项", en: "Fill in the required fields first"),
                         action: { live = "submitting" },
