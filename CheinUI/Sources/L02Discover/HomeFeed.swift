@@ -14,6 +14,7 @@ struct L02HomeFeed: View {
     @State private var splashAd = 0
     @State private var recoID: String?
     @State private var xmasID: String?
+    @State private var promoTaps = 0
 
     private var live: String { mode.isEmpty ? state : mode }
 
@@ -136,6 +137,7 @@ struct L02HomeFeed: View {
     private var splash: some View {
         ZStack(alignment: .topLeading) {
             splashWash.ignoresSafeArea()
+                .accessibilityLabel(Text(CheinCopy(zh: "开屏广告", en: "Splash ad").text(lang)))
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 HStack(spacing: CheinSpace.cardGap / 2) {
                     ForEach(0..<3, id: \.self) { index in
@@ -159,13 +161,13 @@ struct L02HomeFeed: View {
                 HStack {
                     Spacer()
                     L02Pill(title: CheinCopy(zh: "跳过", en: "Skip").text(lang), filled: false) { mode = "normal" }
+                        .accessibilityLabel(Text(CheinCopy(zh: "跳过开屏", en: "Skip splash screen").text(lang)))
                 }
                 Spacer()
             }
             .padding(CheinSpace.side)
             .padding(.top, CheinSpace.rowHeight)
         }
-        .accessibilityElement(children: .contain)
     }
 
     private var splashWash: some View {
@@ -202,19 +204,29 @@ struct L02HomeFeed: View {
                             .font(.chein(.title3, weight: .bold))
                             .foregroundStyle(CheinColor.primaryText)
                             .l02Wrap()
+                        Button {
+                            promoTaps += 1
+                            mode = "normal"
+                            session.open(CheinLink.to("xmas-intro"))
+                        } label: {
+                            Text(CheinCopy(zh: "去看看", en: "Take a look").text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .l02Wrap()
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                                .background(CheinColor.sealInk, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .cheinHaptic(.medium, trigger: promoTaps)
                     }
                     .padding(CheinSpace.side)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(CheinColor.primaryFill)
-                    CheinButton(CheinCopy(zh: "去看看", en: "Take a look").text(lang)) {
-                        mode = "normal"
-                        session.open(CheinLink.to("xmas-intro"))
-                    }
-                    .padding(CheinSpace.side)
                 }
                 .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.l))
                 .padding(.horizontal, CheinSpace.sectionTop)
                 CheinGlassClose { mode = "normal" }
+                    .accessibilityLabel(Text(L02Copy.close.text(lang)))
             }
             .padding(CheinSpace.side)
         }
@@ -760,14 +772,14 @@ struct L02HomeFeed: View {
             .buttonStyle(.plain)
             meta(L02Copy.price, card.priceText(lang), bold: true, chevron: false) { session.open(CheinLink.to(card.page)) }
             meta(L02Copy.time, card.time.text(lang), bold: false, chevron: false) { session.open(CheinLink.to(card.page)) }
-            meta(L02Copy.place, card.place.text(lang), bold: false, chevron: true) {
+            meta(L02Copy.place, card.place.text(lang), bold: false, chevron: true, map: true) {
                 address = (card.name.text(lang), card.place.text(lang))
             }
         }
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private func meta(_ key: CheinCopy, _ value: String, bold: Bool, chevron: Bool, action: @escaping () -> Void) -> some View {
+    private func meta(_ key: CheinCopy, _ value: String, bold: Bool, chevron: Bool, map: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline) {
                 Text(key.text(lang))
@@ -790,6 +802,9 @@ struct L02HomeFeed: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(map
+            ? CheinCopy(zh: "在地图中打开 \(value)", en: "Open in Maps \(value)").text(lang)
+            : "\(key.text(lang)) \(value)"))
     }
 
     private func tag(_ title: String, fill: Color, ink: Color) -> some View {

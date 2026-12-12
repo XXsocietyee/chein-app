@@ -227,7 +227,6 @@ struct L02Square: View {
                     countButton(liked ? "heart.fill" : "heart", count: likeCount, label: CheinCopy(zh: "点赞，当前 \(likeCount)", en: "Like, currently \(likeCount)"), tint: liked ? CheinColor.destructive : CheinColor.textPrimary) {
                         liked.toggle()
                         likeCount += liked ? 1 : -1
-                        session.say(liked ? CheinCopy(zh: "已点赞", en: "Liked") : L02Copy.unliked, lang)
                     }
                     countButton("bubble.left", count: comments.filter { !$0.removed }.count, label: CheinCopy(zh: "评论，当前 \(comments.filter { !$0.removed }.count)", en: "Comment, currently \(comments.filter { !$0.removed }.count)"), tint: CheinColor.textPrimary) {
                         withAnimation(CheinMotion.push) { proxy.scrollTo("composer", anchor: .bottom) }
@@ -312,8 +311,6 @@ struct L02Square: View {
                         countButton(item.liked ? "heart.fill" : "heart", count: item.likes + (item.liked ? 1 : 0), label: CheinCopy(zh: "点赞评论，当前 \(item.likes)", en: "Like comment, currently \(item.likes)"), tint: item.liked ? CheinColor.destructive : CheinColor.textTertiary) {
                             if let index = comments.firstIndex(where: { $0.id == item.id }) {
                                 comments[index].liked.toggle()
-                                let on = comments[index].liked
-                                session.say(on ? CheinCopy(zh: "已点赞", en: "Liked") : L02Copy.unliked, lang)
                             }
                         }
                         L02IconButton(system: "bubble.left", label: CheinCopy(zh: "回复评论", en: "Reply to comment")) {
@@ -322,8 +319,10 @@ struct L02Square: View {
                         }
                         if item.mine {
                             L02TextButton(title: CheinCopy(zh: "删除", en: "Delete").text(lang)) { pendingComment = item.id }
+                                .accessibilityLabel(Text(CheinCopy(zh: "删除评论", en: "Delete comment").text(lang)))
                         } else {
                             L02TextButton(title: CheinCopy(zh: "举报", en: "Report").text(lang)) { sheet = .report }
+                                .accessibilityLabel(Text(CheinCopy(zh: "举报评论", en: "Report comment").text(lang)))
                         }
                     }
                 }
@@ -429,40 +428,60 @@ struct L02Square: View {
         )
     }
 
+    private func submitReport() {
+        guard !reason.isEmpty else { return }
+        sheet = nil
+        reason = ""
+        session.say(CheinCopy(zh: "举报已提交，我们会尽快处理", en: "Report submitted. We'll handle it soon"), lang)
+    }
+
+    private func submitReply() {
+        guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        sheet = nil
+        reply = ""
+        session.say(CheinCopy(zh: "回复已发送", en: "Reply sent"), lang)
+    }
+
+    private func submitEdit() {
+        guard !editText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        sheet = nil
+        session.say(CheinCopy(zh: "已保存修改", en: "Changes saved"), lang)
+    }
+
     @ViewBuilder
     private func sheetView(_ kind: Sheet) -> some View {
         switch kind {
         case .report:
-            L02Cover(title: CheinCopy(zh: "选择举报原因", en: "Choose a report reason").text(lang), onClose: { sheet = nil }) {
+            L02Cover(
+                title: CheinCopy(zh: "选择举报原因", en: "Choose a report reason").text(lang),
+                confirm: { submitReport() },
+                confirmReady: !reason.isEmpty,
+                missing: CheinCopy(zh: "请选择举报原因", en: "Choose a report reason").text(lang),
+                onClose: { sheet = nil }
+            ) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     ForEach(L02SquareCopy.reasons) { item in
                         CheinRow(item.text(lang), value: reason == item.zh ? "✓" : nil) { reason = item.zh }
                     }
-                    CheinButton(CheinCopy(zh: "提交举报", en: "Submit report").text(lang)) {
-                        guard !reason.isEmpty else {
-                            session.say(CheinCopy(zh: "请选择举报原因", en: "Choose a report reason"), lang)
-                            return
-                        }
-                        sheet = nil
-                        reason = ""
-                        session.say(CheinCopy(zh: "举报已提交，我们会尽快处理", en: "Report submitted. We'll handle it soon"), lang)
+                    CheinButton(CheinCopy(zh: "提交举报", en: "Submit report").text(lang), enabled: !reason.isEmpty, disabledReason: CheinCopy(zh: "请选择举报原因", en: "Choose a report reason").text(lang)) {
+                        submitReport()
                     }
                     .padding(.horizontal, CheinSpace.side)
                 }
             }
         case .reply:
-            L02Cover(title: CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang), onClose: { sheet = nil }) {
+            L02Cover(
+                title: CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang),
+                confirm: { submitReply() },
+                confirmReady: !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                missing: CheinCopy(zh: "先写点什么吧", en: "Write something first").text(lang),
+                onClose: { sheet = nil }
+            ) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     CheinField(CheinCopy(zh: "回复 \(replyWho)", en: "Reply to \(replyWho)").text(lang), text: $reply)
                         .accessibilityLabel(Text(CheinCopy(zh: "回复内容", en: "Reply content").text(lang)))
-                    CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang)) {
-                        guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                            session.say(CheinCopy(zh: "先写点什么吧", en: "Write something first"), lang)
-                            return
-                        }
-                        sheet = nil
-                        reply = ""
-                        session.say(CheinCopy(zh: "回复已发送", en: "Reply sent"), lang)
+                    CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang), enabled: !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, disabledReason: CheinCopy(zh: "先写点什么吧", en: "Write something first").text(lang)) {
+                        submitReply()
                     }
                 }
                 .padding(CheinSpace.side)
@@ -491,9 +510,15 @@ struct L02Square: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(CheinColor.ground)
         case .edit:
-            L02Cover(title: CheinCopy(zh: "编辑帖文", en: "Edit post").text(lang), onClose: { sheet = nil }) {
+            L02Cover(
+                title: CheinCopy(zh: "编辑帖文", en: "Edit post").text(lang),
+                confirm: { submitEdit() },
+                confirmReady: !editText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                missing: CheinCopy(zh: "先写点什么吧", en: "Write something first").text(lang),
+                onClose: { sheet = nil }
+            ) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    CheinField(CheinCopy(zh: "正文", en: "正文").text(lang), text: $editText)
+                    CheinField(CheinCopy(zh: "正文", en: "Body").text(lang), text: $editText)
                     HStack(alignment: .firstTextBaseline) {
                         Text(CheinCopy(zh: "只改正文，图片、地点和关联保留", en: "Edits text only. Images, places, and links are kept").text(lang))
                             .font(.chein(.footnote))
@@ -504,13 +529,8 @@ struct L02Square: View {
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.textTertiary)
                     }
-                    CheinButton(L02Copy.save.text(lang)) {
-                        guard !editText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                            session.say(CheinCopy(zh: "先写点什么吧", en: "Write something first"), lang)
-                            return
-                        }
-                        sheet = nil
-                        session.say(CheinCopy(zh: "已保存修改", en: "Changes saved"), lang)
+                    CheinButton(L02Copy.save.text(lang), enabled: !editText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, disabledReason: CheinCopy(zh: "先写点什么吧", en: "Write something first").text(lang)) {
+                        submitEdit()
                     }
                 }
                 .padding(CheinSpace.side)

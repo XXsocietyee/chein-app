@@ -195,6 +195,7 @@ struct L02ActivityList: View {
                         TextField(CheinCopy(zh: "搜索活动名称或城市", en: "Search event name or city").text(lang), text: $query)
                             .font(.chein(.body))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .accessibilityLabel(Text(CheinCopy(zh: "搜索活动", en: "Search events").text(lang)))
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.fieldHeight)

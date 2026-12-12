@@ -224,15 +224,25 @@ struct L02UndoBar: View {
 
 struct L02RefreshPill: View {
     let text: String
+    @State private var spin = false
 
     var body: some View {
         HStack {
             Spacer(minLength: CheinSpace.side)
             HStack(spacing: CheinSpace.cardGap / 2) {
-                Circle()
-                    .fill(CheinColor.textSecondary)
-                    .frame(width: CheinRadius.s, height: CheinRadius.s)
-                    .accessibilityHidden(true)
+                ZStack {
+                    Circle()
+                        .fill(CheinColor.textTertiary)
+                        .frame(width: CheinRadius.s, height: CheinRadius.s)
+                    Circle()
+                        .fill(CheinColor.textSecondary)
+                        .frame(width: CheinRadius.xs, height: CheinRadius.xs)
+                        .offset(y: -CheinRadius.xs)
+                        .rotationEffect(.degrees(spin ? 360 : 0))
+                        .animation(CheinMotion.push.repeatForever(autoreverses: false), value: spin)
+                }
+                .onAppear { spin = true }
+                .accessibilityHidden(true)
                 Text(text)
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -512,13 +522,33 @@ struct L02AddressPanel: View {
         L02Cover(title: name, onClose: onClose) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 ZStack {
-                    CheinColor.surface
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                            mapLabel(CheinCopy(zh: "北京西路", en: "West Beijing Road"))
+                            Spacer(minLength: CheinSpace.side)
+                            mapLabel(CheinCopy(zh: "苏州河", en: "Suzhou Creek"))
+                        }
+                        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                            mapLabel(CheinCopy(zh: "延安中路", en: "Yan'an Middle Road"))
+                            Spacer(minLength: CheinSpace.side)
+                            mapLabel(CheinCopy(zh: "黄浦江", en: "Huangpu River"))
+                        }
+                        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                            mapLabel(CheinCopy(zh: "复兴公园", en: "Fuxing Park"))
+                            Spacer(minLength: CheinSpace.side)
+                            mapLabel(CheinCopy(zh: "人民路", en: "Renmin Road"))
+                        }
+                        mapLabel(CheinCopy(zh: "淮海中路", en: "Huaihai Middle Road"))
+                    }
+                    .padding(CheinSpace.side)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     Image(systemName: "mappin")
                         .font(.chein(.title2))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
-                .clipShape(CheinRadius.continuous(CheinRadius.m))
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 Text(address)
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -538,5 +568,13 @@ struct L02AddressPanel: View {
             }
             .padding(CheinSpace.side)
         }
+    }
+
+    private func mapLabel(_ copy: CheinCopy) -> some View {
+        Text(copy.text(lang))
+            .font(.chein(.caption))
+            .foregroundStyle(CheinColor.textTertiary)
+            .l02Wrap()
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
