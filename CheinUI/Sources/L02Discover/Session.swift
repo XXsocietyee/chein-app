@@ -2,6 +2,7 @@ import SwiftUI
 import CheinDesign
 
 struct L02Frame: Equatable {
+    var token = UUID()
     var id: String
     var state: String
 }
@@ -54,12 +55,18 @@ final class L02Session: ObservableObject {
     func open(_ id: String, state: String = "normal") {
         let dest = CheinLink.to(id)
         route = dest
-        stack.append(L02Frame(id: dest, state: state))
+        withAnimation(CheinMotion.push) {
+            stack.append(L02Frame(id: dest, state: state))
+        }
     }
 
-    func pop() {
+    func pop(animated: Bool = true) {
         guard stack.count > 1 else { return }
-        stack.removeLast()
+        if animated {
+            withAnimation(CheinMotion.push) { stack.removeLast() }
+        } else {
+            stack.removeLast()
+        }
     }
 
     func replaceState(_ state: String) {

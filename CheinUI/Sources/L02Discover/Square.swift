@@ -52,13 +52,14 @@ struct L02Square: View {
             }
             if menu { menuSheet }
             if person { personSheet }
-            if let sheet { sheetView(sheet) }
+            if let sheet { sheetView(sheet, covered: shareFlag) }
             if confirmDeletePost {
                 L02ConfirmCard(
                     title: CheinCopy(zh: "删除这条帖文？", en: "Delete this post?").text(lang),
                     message: CheinCopy(zh: "删除后其他人将看不到它，评论也会一起移除。", en: "Once deleted, others can no longer see it, and its comments are removed too.").text(lang),
                     confirm: L02Copy.delete.text(lang),
                     cancel: L02Copy.cancel.text(lang),
+                    danger: true,
                     onConfirm: {
                         confirmDeletePost = false
                         mode = "unavailable"
@@ -78,6 +79,7 @@ struct L02Square: View {
                     message: CheinCopy(zh: "删除后无法恢复。", en: "This can't be undone.").text(lang),
                     confirm: L02Copy.delete.text(lang),
                     cancel: L02Copy.cancel.text(lang),
+                    danger: true,
                     onConfirm: {
                         if let index = comments.firstIndex(where: { $0.id == id }) {
                             comments[index].removed = true
@@ -194,7 +196,7 @@ struct L02Square: View {
                                                 .padding(CheinSpace.side)
                                         }
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(L02PressStyle())
                             }
                         }
                         .padding(.leading, CheinHit.minimum + CheinSpace.cardGap)
@@ -332,26 +334,7 @@ struct L02Square: View {
     }
 
     private func countButton(_ system: String, count: Int, label: CheinCopy, tint: Color, action: @escaping () -> Void) -> some View {
-        Button {
-            actionTaps += 1
-            action()
-        } label: {
-            HStack(spacing: CheinSpace.cardGap / 4) {
-                Image(systemName: system)
-                    .font(.chein(.body))
-                if count > 0 {
-                    Text("\(count)")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .l02Wrap()
-                }
-            }
-            .foregroundStyle(tint)
-            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(label.text(lang)))
-        .cheinHaptic(.selection, trigger: actionTaps)
+        L02BurstButton(system: system, count: count, label: label.text(lang), tint: tint, action: action)
     }
 
     private var composer: some View {
@@ -368,6 +351,9 @@ struct L02Square: View {
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             } else {
                 L02IconButton(system: "paperplane", label: CheinCopy(zh: "发送", en: "Send"), haptic: .medium) { send() }
+                    .scaleEffect(comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.6 : 1)
+                    .opacity(comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0 : 1)
+                    .animation(CheinMotion.pop, value: comment.isEmpty)
                     .accessibilityLabel(Text(CheinCopy(zh: "发送", en: "Send").text(lang)))
             }
         }
@@ -449,7 +435,7 @@ struct L02Square: View {
     }
 
     @ViewBuilder
-    private func sheetView(_ kind: Sheet) -> some View {
+    private func sheetView(_ kind: Sheet, covered: Bool) -> some View {
         switch kind {
         case .report:
             L02Cover(
@@ -457,6 +443,7 @@ struct L02Square: View {
                 confirm: { submitReport() },
                 confirmReady: !reason.isEmpty,
                 missing: CheinCopy(zh: "请选择举报原因", en: "Choose a report reason").text(lang),
+                covered: covered,
                 onClose: { sheet = nil }
             ) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -475,6 +462,7 @@ struct L02Square: View {
                 confirm: { submitReply() },
                 confirmReady: !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                 missing: CheinCopy(zh: "先写点什么吧", en: "Write something first").text(lang),
+                covered: covered,
                 onClose: { sheet = nil }
             ) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -487,34 +475,30 @@ struct L02Square: View {
                 .padding(CheinSpace.side)
             }
         case .viewer:
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                HStack {
-                    Text(CheinCopy(zh: "\(viewer + 1) / \(pics.count)", en: "\(viewer + 1) / \(pics.count)").text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .l02Wrap()
-                    Spacer(minLength: CheinSpace.side)
-                    CheinGlassClose { sheet = nil }
-                        .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+            L02Cover(
+                title: CheinCopy(zh: "\(viewer + 1) / \(pics.count)", en: "\(viewer + 1) / \(pics.count)").text(lang),
+                covered: covered,
+                onClose: { sheet = nil }
+            ) {
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    CheinColor.surface
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
+                        .clipShape(CheinRadius.continuous(CheinRadius.card))
+                        .accessibilityLabel(Text(CheinCopy(zh: "大图", en: "Large image").text(lang)))
+                    CheinButton(CheinCopy(zh: "保存", en: "Save").text(lang), kind: .secondary) {
+                        session.say(L02Copy.savedPhotos, lang)
+                    }
+                    CheinButton(L02Copy.share.text(lang), kind: .secondary) { shareFlag = true }
                 }
-                CheinColor.surface
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
-                    .clipShape(CheinRadius.continuous(CheinRadius.card))
-                    .accessibilityLabel(Text(CheinCopy(zh: "大图", en: "Large image").text(lang)))
-                CheinButton(CheinCopy(zh: "保存", en: "Save").text(lang), kind: .secondary) {
-                    session.say(L02Copy.savedPhotos, lang)
-                }
-                CheinButton(L02Copy.share.text(lang), kind: .secondary) { shareFlag = true }
+                .padding(CheinSpace.side)
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(CheinColor.ground)
         case .edit:
             L02Cover(
                 title: CheinCopy(zh: "编辑帖文", en: "Edit post").text(lang),
                 confirm: { submitEdit() },
                 confirmReady: !editText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                 missing: CheinCopy(zh: "先写点什么吧", en: "Write something first").text(lang),
+                covered: covered,
                 onClose: { sheet = nil }
             ) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -536,5 +520,45 @@ struct L02Square: View {
                 .padding(CheinSpace.side)
             }
         }
+    }
+}
+
+private struct L02BurstButton: View {
+    let system: String
+    let count: Int
+    let label: String
+    let tint: Color
+    let action: () -> Void
+    @State private var pulse = false
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            pulse = true
+            action()
+            Task {
+                try? await Task.sleep(nanoseconds: L02Timing.beat)
+                pulse = false
+            }
+        } label: {
+            HStack(spacing: CheinSpace.cardGap / 4) {
+                Image(systemName: system)
+                    .font(.chein(.body))
+                if count > 0 {
+                    Text("\(count)")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .l02Wrap()
+                }
+            }
+            .foregroundStyle(tint)
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+            .scaleEffect(pulse ? 1.35 : 1)
+            .animation(CheinMotion.pop, value: pulse)
+        }
+        .buttonStyle(L02PressStyle())
+        .accessibilityLabel(Text(label))
+        .cheinHaptic(.light, trigger: taps)
     }
 }

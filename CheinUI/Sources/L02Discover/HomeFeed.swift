@@ -15,6 +15,8 @@ struct L02HomeFeed: View {
     @State private var recoID: String?
     @State private var xmasID: String?
     @State private var promoTaps = 0
+    @State private var promoIn = false
+    @State private var locateIn = false
 
     private var live: String { mode.isEmpty ? state : mode }
 
@@ -142,8 +144,15 @@ struct L02HomeFeed: View {
                 HStack(spacing: CheinSpace.cardGap / 2) {
                     ForEach(0..<3, id: \.self) { index in
                         Capsule()
-                            .fill(index <= splashAd ? CheinColor.primaryFill : CheinColor.secondaryFill)
+                            .fill(CheinColor.secondaryFill)
+                            .overlay(alignment: .leading) {
+                                Capsule()
+                                    .fill(CheinColor.primaryFill)
+                                    .scaleEffect(x: index <= splashAd ? 1 : 0.02, anchor: .leading)
+                                    .animation(CheinMotion.push, value: splashAd)
+                            }
                             .frame(height: CheinRadius.xs / 2)
+                            .clipShape(Capsule())
                     }
                 }
                 .padding(.top, CheinSpace.rowHeight)
@@ -180,7 +189,11 @@ struct L02HomeFeed: View {
 
     private var promo: some View {
         ZStack {
-            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .opacity(promoIn ? 1 : 0)
+                .animation(CheinMotion.glass, value: promoIn)
+                .ignoresSafeArea()
             VStack(spacing: CheinSpace.sectionTop) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: CheinSpace.cardGap) {
@@ -216,14 +229,18 @@ struct L02HomeFeed: View {
                                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                                 .background(CheinColor.sealInk, in: Capsule())
                         }
-                        .buttonStyle(.plain)
-                        .cheinHaptic(.medium, trigger: promoTaps)
+                        .buttonStyle(L02PressStyle())
+                        .cheinHaptic(.heavy, trigger: promoTaps)
                     }
                     .padding(CheinSpace.side)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(CheinColor.primaryFill)
                 }
                 .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.l))
+                .scaleEffect(promoIn ? 1 : 0.9)
+                .offset(y: promoIn ? 0 : CheinSpace.sectionTop)
+                .opacity(promoIn ? 1 : 0)
+                .onAppear { withAnimation(CheinMotion.push) { promoIn = true } }
                 .padding(.horizontal, CheinSpace.sectionTop)
                 CheinGlassClose { mode = "normal" }
                     .accessibilityLabel(Text(L02Copy.close.text(lang)))
@@ -256,6 +273,9 @@ struct L02HomeFeed: View {
             }
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .offset(y: locateIn ? 0 : CheinSpace.side)
+            .opacity(locateIn ? 1 : 0)
+            .onAppear { withAnimation(CheinMotion.push) { locateIn = true } }
             .padding(CheinSpace.side)
             .padding(.top, CheinSpace.rowHeight + CheinSpace.sectionTop)
             Spacer()
@@ -282,6 +302,7 @@ struct L02HomeFeed: View {
         L02IconButton(system: "chevron.down", label: CheinCopy(zh: "下一屏", en: "Next screen")) {
             withAnimation(CheinMotion.push) { proxy.scrollTo(next, anchor: .top) }
         }
+        .l02Bob()
         .frame(maxWidth: .infinity)
     }
 
@@ -298,7 +319,7 @@ struct L02HomeFeed: View {
             .foregroundStyle(CheinColor.textPrimary)
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L02PressStyle())
     }
 
     private func reco(_ proxy: ScrollViewProxy, height: CGFloat) -> some View {
@@ -344,7 +365,8 @@ struct L02HomeFeed: View {
                                 Button { session.open(CheinLink.to("topic-detail")) } label: {
                                     recoCard(topic)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(L02PressStyle())
+                                .l02Rise()
                                 .id(topic.id)
                             }
                         }
@@ -510,7 +532,8 @@ struct L02HomeFeed: View {
                     .frame(width: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop, alignment: .leading)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L02PressStyle())
+        .l02Rise()
     }
 
     private func story(_ title: CheinCopy, _ eyebrow: String, _ lead: CheinCopy, _ body: CheinCopy, _ button: CheinCopy, _ page: String, _ proxy: ScrollViewProxy, _ index: Int, _ height: CGFloat, _ tint: Color) -> some View {
@@ -569,7 +592,8 @@ struct L02HomeFeed: View {
                     Button { session.open(CheinLink.to("xmas-intro")) } label: {
                         xmasIntro
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L02PressStyle())
+                    .l02Rise()
                     .accessibilityLabel(Text(CheinCopy(zh: "圣诞寻树，选一座城", en: "Christmas Tree Hunt: pick a city").text(lang)))
                     .id("intro")
                     ForEach(L02XmasCities.all) { city in
@@ -769,13 +793,14 @@ struct L02HomeFeed: View {
                     in: CheinRadius.continuous(CheinRadius.m)
                 )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L02PressStyle())
             meta(L02Copy.price, card.priceText(lang), bold: true, chevron: false) { session.open(CheinLink.to(card.page)) }
             meta(L02Copy.time, card.time.text(lang), bold: false, chevron: false) { session.open(CheinLink.to(card.page)) }
             meta(L02Copy.place, card.place.text(lang), bold: false, chevron: true, map: true) {
                 address = (card.name.text(lang), card.place.text(lang))
             }
         }
+        .l02Rise()
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -801,7 +826,7 @@ struct L02HomeFeed: View {
             .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L02PressStyle())
         .accessibilityLabel(Text(map
             ? CheinCopy(zh: "在地图中打开 \(value)", en: "Open in Maps \(value)").text(lang)
             : "\(key.text(lang)) \(value)"))
@@ -820,6 +845,7 @@ struct L02HomeFeed: View {
 
 private struct L02PacDots: View {
     @State private var step = 0
+    @State private var chomp = false
     private let count = 9
 
     var body: some View {
@@ -832,15 +858,21 @@ private struct L02PacDots: View {
                             width: index % 4 == 3 ? CheinSpace.side : CheinRadius.xs,
                             height: index % 4 == 3 ? CheinSpace.side : CheinRadius.xs
                         )
+                        .opacity(index < step ? 0 : 1)
+                        .animation(CheinMotion.push, value: step)
                 }
             }
             Circle()
                 .fill(CheinColor.warning)
                 .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                .scaleEffect(chomp ? 0.72 : 1, anchor: .leading)
                 .offset(x: CGFloat(step) * (CheinSpace.side + CheinRadius.xs))
+                .animation(CheinMotion.pop.repeatForever(autoreverses: true), value: chomp)
+                .animation(CheinMotion.push, value: step)
         }
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
         .task {
+            chomp = true
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: L02Timing.beat)
                 step = (step + 1) % (count + 2)
@@ -853,44 +885,72 @@ private struct L02PacDots: View {
 private struct L02Confetti: View {
     var body: some View {
         ZStack {
-            speck(CheinColor.sealInk, -CheinSpace.rowHeight, -CheinSpace.sectionTop)
-            speck(CheinColor.warning, CheinSpace.rowHeight, CheinSpace.side)
-            speck(CheinColor.success, CheinSpace.sectionTop, CheinSpace.rowHeight)
-            speck(CheinColor.accent, -CheinSpace.sectionTop, CheinSpace.rowHeight)
-            speck(CheinColor.warning, CheinSpace.side, -CheinSpace.rowHeight)
-            speck(CheinColor.success, -CheinSpace.side, CheinSpace.sectionTop)
+            speck(CheinColor.sealInk, -CheinSpace.rowHeight, -CheinSpace.sectionTop, false)
+            speck(CheinColor.warning, CheinSpace.rowHeight, CheinSpace.side, true)
+            speck(CheinColor.success, CheinSpace.sectionTop, CheinSpace.rowHeight, false)
+            speck(CheinColor.accent, -CheinSpace.sectionTop, CheinSpace.rowHeight, true)
+            speck(CheinColor.warning, CheinSpace.side, -CheinSpace.rowHeight, false)
+            speck(CheinColor.success, -CheinSpace.side, CheinSpace.sectionTop, true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
     }
 
-    private func speck(_ color: Color, _ x: CGFloat, _ y: CGFloat) -> some View {
+    private func speck(_ color: Color, _ x: CGFloat, _ y: CGFloat, _ late: Bool) -> some View {
+        L02Speck(color: color, x: x, y: y, late: late)
+    }
+}
+
+private struct L02Speck: View {
+    let color: Color
+    let x: CGFloat
+    let y: CGFloat
+    let late: Bool
+    @State private var popped = false
+
+    var body: some View {
         Circle()
             .fill(color)
             .frame(width: CheinRadius.s, height: CheinRadius.s)
+            .scaleEffect(popped ? 1 : 0.4)
+            .opacity(popped ? 0.9 : 0.2)
             .offset(x: x, y: y)
+            .animation(late ? CheinMotion.pop.repeatForever(autoreverses: true) : CheinMotion.push.repeatForever(autoreverses: true), value: popped)
+            .onAppear { popped = true }
     }
 }
 
 private struct L02Snow: View {
     var body: some View {
         ZStack {
-            flake(-CheinSpace.rowHeight, CheinSpace.side)
-            flake(CheinSpace.sectionTop, CheinSpace.rowHeight)
-            flake(CheinSpace.rowHeight, -CheinSpace.sectionTop)
-            flake(-CheinSpace.sectionTop, CheinSpace.rowHeight)
-            flake(CheinSpace.side, CheinSpace.sectionTop)
-            flake(-CheinSpace.side, -CheinSpace.rowHeight)
+            flake(-CheinSpace.rowHeight, false)
+            flake(CheinSpace.sectionTop, true)
+            flake(CheinSpace.rowHeight, false)
+            flake(-CheinSpace.sectionTop, true)
+            flake(CheinSpace.side, false)
+            flake(-CheinSpace.side, true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private func flake(_ x: CGFloat, _ y: CGFloat) -> some View {
+    private func flake(_ x: CGFloat, _ late: Bool) -> some View {
+        L02Flake(x: x, late: late)
+    }
+}
+
+private struct L02Flake: View {
+    let x: CGFloat
+    let late: Bool
+    @State private var falling = false
+
+    var body: some View {
         Circle()
             .fill(CheinColor.primaryFill)
             .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-            .offset(x: x, y: y)
+            .offset(x: x, y: falling ? CheinSpace.rowHeight * 8 : -CheinSpace.rowHeight)
+            .animation(late ? CheinMotion.glass.repeatForever(autoreverses: false) : CheinMotion.push.repeatForever(autoreverses: false), value: falling)
+            .onAppear { falling = true }
     }
 }

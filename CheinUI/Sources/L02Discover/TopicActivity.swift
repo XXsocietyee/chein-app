@@ -109,7 +109,8 @@ struct L02TopicList: View {
                             .padding(CheinSpace.side)
                             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L02PressStyle())
+                        .l02Rise()
                         .padding(.horizontal, CheinSpace.side)
                     }
                     Text(L02Copy.noMoreDot.text(lang))
@@ -288,12 +289,7 @@ struct L02ActivityList: View {
                                     .l02Wrap()
                                 if event.pct >= 0 {
                                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                                        GeometryReader { geo in
-                                            ZStack(alignment: .leading) {
-                                                Capsule().fill(CheinColor.secondaryFill)
-                                                Capsule().fill(CheinColor.success).frame(width: geo.size.width * CGFloat(event.pct) / 100)
-                                            }
-                                        }
+                                        L02GrowBar(fraction: CGFloat(event.pct) / 100)
                                         .frame(height: CheinRadius.xs)
                                         Text(CheinCopy(zh: "全城已点亮 \(event.pct)%", en: "Whole city lit \(event.pct)%").text(lang))
                                             .font(.chein(.caption))
@@ -304,7 +300,8 @@ struct L02ActivityList: View {
                             .padding(CheinSpace.side)
                             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L02PressStyle())
+                        .l02Rise()
                         .accessibilityLabel(Text(CheinCopy(zh: "查看活动 \(event.title.zh)", en: "View event \(event.title.en)").text(lang)))
                         .padding(.horizontal, CheinSpace.side)
                     }
@@ -338,5 +335,21 @@ struct L02ActivityList: View {
             people = lang == .en ? "— joined" : "—参与"
         }
         return "\(event.time.text(lang)) · \(event.city.text(lang)) · \(people)"
+    }
+}
+
+private struct L02GrowBar: View {
+    let fraction: CGFloat
+    @State private var grown = false
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(CheinColor.secondaryFill)
+                Capsule().fill(CheinColor.success).frame(width: geo.size.width * (grown ? fraction : 0))
+            }
+        }
+        .frame(height: CheinRadius.xs)
+        .onAppear { withAnimation(CheinMotion.push) { grown = true } }
     }
 }
