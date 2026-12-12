@@ -776,8 +776,10 @@ struct TopicEditorScreen: View {
                         CheinButton(c("保存修改", "Save changes").text(lang), kind: .secondary) { askSave() }
                     } else {
                         CheinButton(c("保存草稿", "Save draft").text(lang), kind: .secondary) { saveDraft() }
+                            .accessibilityLabel(c("保存草稿到云端，不发布", "Save a draft to the cloud, without publishing").text(lang))
                     }
                     CheinButton(c("下一步", "Next").text(lang)) { live = "step3" }
+                        .accessibilityLabel(c("下一步：票务设置", "Next: ticketing").text(lang))
                 }
             }
         }
@@ -1186,6 +1188,7 @@ struct TopicEditorScreen: View {
                     report(modePick == 2 ? c("已切换为自由探索", "Switched to free explore") : c("已切换为城市定向", "Switched to city orienteering"))
                 }
             }
+            .accessibilityLabel(c("确认创作模式", "Confirm the creation mode").text(lang))
             .padding(CheinSpace.side)
         }
     }
@@ -1492,7 +1495,7 @@ struct TopicEditorScreen: View {
                     }
                     if form.playMode == 2 {
                         labeled(c("到访方式", "How they arrive")) {
-                            segment([c("GPS（默认）", "GPS (default)"), c("扫码", "Scan a code"), c("仅线上", "Online only")], selected: node.visit) { nodeEdit?.visit = $0 }
+                            segment([c("GPS（默认）", "GPS (default)"), c("扫码", "Scan a code"), c("仅线上", "Online only")], selected: node.visit, label: { c("到访方式选\($0.zh)", "Arrival: \($0.en)") }) { nodeEdit?.visit = $0 }
                             if node.visit == 0 {
                                 HStack {
                                     L18Label(copy: c("范围（米）", "Radius (meters)"), style: .footnote, color: CheinColor.textSecondary)
@@ -1697,7 +1700,16 @@ struct TopicEditorScreen: View {
         let title = titles[dateEdit.target] ?? c("选择时间", "Choose a time")
         let ready = dateEdit.day > 0
         return VStack(spacing: 0) {
-            header(title, complete: ready, missing: c("请选择日期", "Choose a date"), close: { sheet = dateEdit.backTicket ? .ticket : nil }) { confirmDate() }
+            HStack {
+                CheinGlassClose { sheet = dateEdit.backTicket ? .ticket : nil }
+                Spacer(minLength: CheinSpace.side)
+                L18Label(copy: title, style: .body, weight: .semibold, align: .center)
+                Spacer(minLength: CheinSpace.side)
+                CheinFormConfirm(isComplete: ready, missing: c("请选择日期", "Choose a date").text(lang)) { confirmDate() }
+                    .accessibilityLabel(c("确定", "Confirm").text(lang))
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     HStack {
@@ -1778,6 +1790,7 @@ struct TopicEditorScreen: View {
         VStack(spacing: 0) {
             HStack {
                 CheinGlassClose { sheet = nil }
+                    .accessibilityLabel(c("退出预览，回到配置", "Leave the preview and return to setup").text(lang))
                 Spacer(minLength: CheinSpace.side)
                 L18Label(copy: c("玩家看到的样子", "What players see"), style: .footnote, color: CheinColor.textSecondary)
                 Spacer(minLength: CheinSpace.side)

@@ -141,7 +141,7 @@ struct PublishMapScreen: View {
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .background(CheinColor.primaryFill, in: Circle())
                     VStack(alignment: .leading) {
-                        L18Label(copy: stop.name, style: .body, weight: .semibold)
+                        L18Label(copy: stop.name.zh.isEmpty ? CheinCopy(zh: "未命名节点", en: "Untitled stop") : stop.name, style: .body, weight: .semibold)
                         L18Label(
                             copy: CheinCopy(zh: "\(stop.chapter.zh) · \(stop.place.zh)", en: "\(stop.chapter.en) · \(stop.place.en)"),
                             style: .footnote,

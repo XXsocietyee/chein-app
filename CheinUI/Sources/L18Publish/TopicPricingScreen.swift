@@ -528,6 +528,7 @@ struct TopicPricingPartnerScreen: View {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     if live == "loading" {
                         L18Skeleton(rows: 2)
+                            .accessibilityLabel(CheinCopy(zh: "合作信息加载中", en: "Loading the collaboration").text(lang))
                     } else {
                         profileCard
                     }
@@ -594,6 +595,9 @@ struct TopicPricingPartnerScreen: View {
             .padding(.horizontal, CheinSpace.side)
             if let blurb = partner.blurb {
                 L18Label(copy: blurb, style: .body, color: CheinColor.textSecondary)
+                    .padding(.horizontal, CheinSpace.side)
+            } else if partner.rows.isEmpty {
+                L18Label(copy: CheinCopy(zh: "暂无档案", en: "No profile yet"), style: .body, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
             }
             ForEach(Array(partner.rows.enumerated()), id: \.offset) { _, row in

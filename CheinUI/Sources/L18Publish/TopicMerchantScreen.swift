@@ -957,6 +957,7 @@ struct TopicMerchantApplyScreen: View {
                         icon: "calendar",
                         framed: false
                     ) { sheet = .cal }
+                    .accessibilityLabel(CheinCopy(zh: "选择可配合日期区间", en: "Choose the date range you can host").text(lang))
                     fieldButton(
                         CheinCopy(zh: "每日可接待时段", en: "Daily hosting window"),
                         slot.isEmpty ? CheinCopy(zh: "点击选择时段", en: "Tap to choose a time") : CheinCopy(zh: slot, en: slot),
@@ -1060,6 +1061,7 @@ struct TopicMerchantApplyScreen: View {
                         }
                         .buttonStyle(.plain)
                         .foregroundStyle(CheinColor.textPrimary)
+                        .accessibilityLabel(CheinCopy(zh: "添加场地照片", en: "Add a venue photo").text(lang))
                     }
                 }
             }
