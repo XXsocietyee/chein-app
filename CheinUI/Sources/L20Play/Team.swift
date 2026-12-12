@@ -43,41 +43,21 @@ struct PlayLeadPage: View {
         }
     }
 
-    private var map: some View {
-        ZStack {
-            CheinColor.surface
-            ForEach(Array(Squad.people.enumerated()), id: \.offset) { index, mate in
-                VStack(spacing: CheinSpace.cardGap) {
-                    Text(String(mate.name.prefix(1)))
-                        .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                        .background(CheinColor.secondaryFill, in: Circle())
-                    Txt(mate.name, style: .caption, weight: .semibold)
-                }
-                .position(x: PlayMeasure.map * (0.36 + CGFloat(index) * 0.08), y: PlayMeasure.map * (0.44 + CGFloat(index) * 0.06))
-            }
-        }
-        .frame(height: PlayMeasure.map)
-        .frame(maxWidth: .infinity)
-        .accessibilityLabel(Text(L20Copy.s("队伍足迹地图").text(lang)))
-    }
-
     private var notStarted: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            map
+            SquadMap()
             PlayCard {
                 Txt("还没开局", style: .title3, weight: .bold)
                 Txt("4 人里 3 人已到集合点。开局后计时开始，第一章对全队放出。")
             }
             .padding(.horizontal, CheinSpace.side)
-            roster(showTicket: false)
+            roster
         }
     }
 
     private var member: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            map
+            SquadMap()
             PlayCard {
                 Txt("第三章 · 老码头的灯", style: .footnote, weight: .semibold, role: .success)
                 Txt("领队 老周 · 4 人同行。领队放出的站会出现在你的故事里。")
@@ -89,15 +69,15 @@ struct PlayLeadPage: View {
                 Txt("老周 · 2 分钟前", style: .footnote, role: .secondary)
             }
             .padding(.horizontal, CheinSpace.side)
-            roster(showTicket: false)
+            roster
         }
     }
 
     private var leader: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            map
+            SquadMap()
             PlayCard {
-                HStack {
+                HStack(alignment: .firstTextBaseline) {
                     Txt("外滩夜行小队 · 4 人", weight: .bold)
                     Spacer(minLength: CheinSpace.side)
                     Txt("第三章进行中", style: .caption, weight: .semibold, role: .success)
@@ -106,7 +86,7 @@ struct PlayLeadPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 3), spacing: CheinSpace.cardGap) {
-                tile("flag.checkered", session.roundStarted ? "已开局" : "开局", on: session.roundStarted) {
+                tile("play.fill", session.roundStarted ? "已开局" : "开局", on: session.roundStarted) {
                     session.roundStarted = true
                     session.report("已开局")
                 }
@@ -116,14 +96,14 @@ struct PlayLeadPage: View {
                 tile("flag", "放出站点", on: false) { session.sheet = .releaseStops }
                 tile("ticket", "核销门票", on: false) { session.setState("verify") }
                 tile("megaphone", "广播", on: false) { session.sheet = .broadcast }
-                tile("checkmark.seal", "集体结算", on: false) { session.setState("settle") }
+                tile("checkmark", "集体结算", on: false) { session.setState("settle") }
             }
             .padding(.horizontal, CheinSpace.side)
             PlayCard {
                 ForEach(Squad.people, id: \.name) { mate in
                     HStack(spacing: CheinSpace.cardGap) {
                         avatar(mate.name)
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                             Txt(mate.role.isEmpty ? mate.name : "\(mate.name) · \(mate.role)", en: mate.role.isEmpty ? L20Copy.s(mate.name).en : "\(L20Copy.s(mate.name).en) · \(L20Copy.s(mate.role).en)", weight: .semibold)
                             Txt("\(mate.status) · 门票\(mate.ticket)", en: "\(L20Copy.s(mate.status).en) · ticket \(L20Copy.s(mate.ticket).en)", style: .footnote, role: .secondary)
                         }
@@ -151,7 +131,7 @@ struct PlayLeadPage: View {
                 ForEach(Squad.people, id: \.name) { mate in
                     HStack(spacing: CheinSpace.cardGap) {
                         avatar(mate.name)
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                             Txt(mate.name, weight: .semibold)
                             Txt("标准票 · ¥39", style: .footnote, role: .secondary)
                         }
@@ -187,12 +167,12 @@ struct PlayLeadPage: View {
         }
     }
 
-    private func roster(showTicket: Bool) -> some View {
+    private var roster: some View {
         PlayCard {
             ForEach(Squad.people, id: \.name) { mate in
                 HStack(spacing: CheinSpace.cardGap) {
                     avatar(mate.name)
-                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                         Txt(mate.role.isEmpty ? mate.name : "\(mate.name) · \(mate.role)", en: mate.role.isEmpty ? L20Copy.s(mate.name).en : "\(L20Copy.s(mate.name).en) · \(L20Copy.s(mate.role).en)", weight: .semibold)
                         Txt(mate.status, style: .footnote, role: .secondary)
                     }
@@ -208,26 +188,118 @@ struct PlayLeadPage: View {
     }
 
     private func avatar(_ name: String) -> some View {
-        Text(String(name.prefix(1)))
+        Text(String(L20Copy.s(name).text(lang).prefix(1)))
             .font(.chein(.caption, weight: .bold))
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             .background(CheinColor.secondaryFill, in: Circle())
+            .overlay { Circle().stroke(SquadMap.ink(name), lineWidth: 2) }
     }
 
     private func tile(_ system: String, _ title: String, on: Bool, action: @escaping () -> Void) -> some View {
         Tap(action: action, haptic: .medium) {
-            VStack(spacing: CheinSpace.cardGap) {
+            VStack(spacing: CheinSpace.cardGap / 2) {
                 Image(systemName: system)
                     .font(.chein(.title3, weight: .semibold))
                 Txt(title, style: .footnote, weight: .semibold, role: on ? .success : .primary, align: .center)
             }
             .foregroundStyle(on ? CheinColor.success : CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.cardGap + CheinRadius.xs)
             .padding(CheinSpace.side)
-            .background(on ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .background(on ? CheinColor.success.opacity(0.16) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
         .accessibilityLabel(Text(L20Copy.s(title).text(lang)))
+    }
+}
+
+private struct SquadMap: View {
+    @Environment(\.cheinLang) private var lang
+    private let spots: [(String, CGFloat, CGFloat)] = [
+        ("老周", 0.58, 0.44),
+        ("阿柚", 0.46, 0.58),
+        ("林野", 0.36, 0.70),
+        ("探索者", 0.52, 0.52)
+    ]
+
+    @ViewBuilder var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            ZStack {
+                CheinColor.surface
+                LinearGradient(colors: [CheinColor.ground.opacity(0.35), CheinColor.surface, CheinColor.ground.opacity(0.2)], startPoint: .top, endPoint: .bottom)
+                trail(w, h)
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [CheinColor.ground.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: h * 0.3)
+                    Spacer(minLength: 0)
+                    LinearGradient(colors: [.clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                        .frame(height: h * 0.3)
+                }
+                .allowsHitTesting(false)
+                ForEach(spots, id: \.0) { name, x, y in
+                    VStack(spacing: 2) {
+                        Text(String(L20Copy.s(name).text(lang).prefix(1)))
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                            .background(CheinColor.secondaryFill, in: Circle())
+                            .overlay { Circle().stroke(Self.ink(name), lineWidth: 2) }
+                        Text(L20Copy.s(name).text(lang))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 6)
+                            .background(CheinColor.ground.opacity(0.6), in: Capsule())
+                    }
+                    .position(x: x * w, y: y * h)
+                }
+            }
+        }
+        .frame(height: PlayMeasure.map)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
+    }
+
+    private var label: String {
+        let people = Squad.people.map { mate in
+            lang == .en ? "\(L20Copy.s(mate.name).en) \(L20Copy.s(mate.status).en)" : "\(mate.name) \(mate.status)"
+        }.joined(separator: lang == .en ? ", " : "，")
+        let title = L20Copy.s("队伍足迹地图").text(lang)
+        let mark = lang == .en ? ": " : "："
+        return "\(title)\(mark)\(people)"
+    }
+
+    private func trail(_ w: CGFloat, _ h: CGFloat) -> some View {
+        ZStack {
+            Path { path in
+                path.move(to: pt(18, 88, w, h))
+                path.addCurve(to: pt(36, 70, w, h), control1: pt(28, 76, w, h), control2: pt(30, 70, w, h))
+                path.addCurve(to: pt(46, 58, w, h), control1: pt(42, 70, w, h), control2: pt(44, 60, w, h))
+                path.addCurve(to: pt(58, 44, w, h), control1: pt(48, 56, w, h), control2: pt(54, 48, w, h))
+            }
+            .stroke(CheinColor.warning, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [6, 4]))
+            Path { path in
+                path.move(to: pt(20, 90, w, h))
+                path.addCurve(to: pt(52, 52, w, h), control1: pt(30, 80, w, h), control2: pt(40, 66, w, h))
+            }
+            .stroke(CheinColor.success, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func pt(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGPoint {
+        CGPoint(x: x / 100 * w, y: y / 100 * h)
+    }
+
+    static func ink(_ name: String) -> Color {
+        switch name {
+        case "老周": CheinColor.warning
+        case "阿柚": CheinColor.accent
+        case "林野": CheinColor.sealInk
+        default: CheinColor.success
+        }
     }
 }
 
@@ -262,11 +334,16 @@ struct ReleaseSheet: View {
             ForEach(Array(Squad.stops.enumerated()), id: \.offset) { index, name in
                 let open = session.released.contains(index)
                 Tap(action: {
-                    if open { session.released.remove(index); session.report(L20Copy.both("已收回 \(name)", "\(L20Copy.s(name).en) is held back")) }
-                    else { session.released.insert(index); session.report(L20Copy.both("已放出 \(name)", "\(L20Copy.s(name).en) is released")) }
+                    if open {
+                        session.released.remove(index)
+                        session.report(L20Copy.both("已收回 \(name)", "\(L20Copy.s(name).en) is held back"))
+                    } else {
+                        session.released.insert(index)
+                        session.report(L20Copy.both("已放出 \(name)", "\(L20Copy.s(name).en) is released"))
+                    }
                 }, haptic: .selection) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+                        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                             Txt("第 \(index + 1) 站 · \(name)", en: "Stop \(index + 1) · \(L20Copy.s(name).en)", weight: .semibold)
                             Txt(open ? "已放出" : "未放出 · 队员看不到", style: .footnote, role: .secondary)
                         }
@@ -284,8 +361,8 @@ struct ReleaseSheet: View {
 }
 
 struct PlaySensorPage: View {
-    @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
+    @State private var cleared = 0
 
     @ViewBuilder var body: some View {
         PlayScreen(navTitle: nav) {
@@ -301,22 +378,22 @@ struct PlaySensorPage: View {
             default: list
             }
         } bottom: {
-            bar
+            if session.state == "done" {
+                VStack(spacing: CheinSpace.cardGap) {
+                    PButton("再玩一个") { session.setState("list") }
+                    PButton("回到故事", kind: .secondary) { session.open("play-session", state: "story", outcome: "已打开故事") }
+                }
+            }
         }
+        .onChange(of: session.state) { _, next in
+            if next == "done" { cleared += 1 }
+        }
+        .cheinHaptic(.success, trigger: cleared)
     }
 
     private var nav: String {
         if session.state == "list" { return "体感小游戏" }
         return Sensors.kits.first { $0.id == session.state }?.title ?? "完成"
-    }
-
-    @ViewBuilder private var bar: some View {
-        if session.state == "done" {
-            VStack(spacing: CheinSpace.cardGap) {
-                PButton("再玩一个") { session.setState("list") }
-                PButton("回到故事", kind: .secondary) { session.open("play-session", state: "story", outcome: "已打开故事") }
-            }
-        }
     }
 
     private var list: some View {
@@ -326,17 +403,17 @@ struct PlaySensorPage: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 2), spacing: CheinSpace.cardGap) {
                 ForEach(Sensors.kits, id: \.id) { kit in
                     Tap(action: { session.setState(kit.id) }, haptic: .selection) {
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
                             Spacer(minLength: 0)
                             Txt(kit.title, weight: .semibold)
                             Txt(kit.detail, style: .footnote, role: .secondary)
                             if session.sensorDone.contains(kit.id) {
-                                Txt("已完成", style: .caption, weight: .semibold, role: .success)
+                                Txt("✓ 已完成", en: "✓ Completed", style: .caption, weight: .semibold, role: .success)
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop, alignment: .bottomLeading)
                         .padding(CheinSpace.side)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                     }
                 }
             }
@@ -346,10 +423,10 @@ struct PlaySensorPage: View {
 
     private var done: some View {
         VStack(spacing: CheinSpace.cardGap) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.chein(.largeTitle))
+            Text("✓")
+                .font(.chein(.largeTitle, weight: .bold))
                 .foregroundStyle(CheinColor.success)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             Txt("这一关过了", style: .title2, weight: .bold, align: .center)
             Txt("线索已放进本局线索。", role: .secondary, align: .center)
         }
@@ -359,70 +436,96 @@ struct PlaySensorPage: View {
 }
 
 struct CompassTask: View {
+    @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     @State private var heading = 130
 
+    private var head: Int { ((360 - heading) % 360 + 360) % 360 }
+    private var off: Int { abs(((head + 540) % 360) - 180) }
+
     @ViewBuilder var body: some View {
-        let head = ((360 - heading) % 360 + 360) % 360
-        let off = abs(((head + 540) % 360) - 180)
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             brief("指南针", "转到正北，找到钟楼的方向")
             ZStack {
-                Circle().fill(CheinColor.surface)
-                Text("北").font(.chein(.footnote, weight: .bold)).foregroundStyle(CheinColor.textSecondary).offset(y: -CheinSpace.rowHeight)
-                Text("东").font(.chein(.footnote, weight: .bold)).foregroundStyle(CheinColor.textSecondary).offset(x: CheinSpace.rowHeight)
-                Text("南").font(.chein(.footnote, weight: .bold)).foregroundStyle(CheinColor.textSecondary).offset(y: CheinSpace.rowHeight)
-                Text("西").font(.chein(.footnote, weight: .bold)).foregroundStyle(CheinColor.textSecondary).offset(x: -CheinSpace.rowHeight)
-                Capsule().fill(CheinColor.sealInk).frame(width: CheinRadius.xs, height: CheinSpace.rowHeight)
-                Txt("钟楼", style: .caption, weight: .bold, role: .success).offset(y: CheinSpace.rowHeight + CheinSpace.side)
+                dial.rotationEffect(.degrees(Double(heading)))
+                Capsule()
+                    .fill(LinearGradient(colors: [CheinColor.sealInk, CheinColor.primaryFill], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 6, height: CheinSpace.rowHeight * 3 + CheinSpace.side)
             }
-            .rotationEffect(.degrees(Double(heading)))
-            .frame(width: PlayMeasure.tile, height: PlayMeasure.tile)
             .frame(maxWidth: .infinity)
+            .frame(height: CheinSpace.rowHeight * 5)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(L20Copy.both("当前朝向", "Current heading").text(lang)))
             .accessibilityValue(Text("\(head)"))
-            Txt(off <= 10 ? "朝向正北 · 对准钟楼了" : "朝向 \(head)° · 离目标还差 \(off)°", en: off <= 10 ? "Facing north · the clock tower is ahead" : "Heading \(head)° · \(off)° off the target")
-                .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            Txt(
+                off <= 10 ? "朝向正北 · 对准钟楼了" : "朝向 \(head)° · 离目标还差 \(off)°",
+                en: off <= 10 ? nil : "Heading \(head)° · \(off)° off target"
+            )
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             HStack(spacing: CheinSpace.cardGap) {
-                PButton("向左转", kind: .secondary, haptic: .selection) { turn(-30, off: off) }
-                PButton("向右转", kind: .secondary, haptic: .selection) { turn(30, off: off) }
+                PButton("向左转", kind: .secondary, haptic: .selection) { heading -= 30 }
+                PButton("向右转", kind: .secondary, haptic: .selection) { heading += 30 }
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        .task(id: heading) {
+            guard off <= 10 else { return }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if Task.isCancelled { return }
+            session.sensorDone.insert("compass")
+            session.report("找到钟楼的方向")
+            session.setState("done")
+        }
     }
 
-    private func turn(_ delta: Int, off: Int) {
-        heading += delta
-        let head = ((360 - heading) % 360 + 360) % 360
-        let next = abs(((head + 540) % 360) - 180)
-        if next <= 10 { finish("找到钟楼的方向") }
-    }
-
-    private func finish(_ title: String) {
-        session.sensorDone.insert("compass")
-        session.report(title)
-        session.setState("done")
+    private var dial: some View {
+        let rose = [("北", "N"), ("东", "E"), ("南", "S"), ("西", "W")]
+        let radius = CheinSpace.rowHeight * 2
+        return ZStack {
+            Circle().fill(CheinColor.surface)
+            Circle().stroke(CheinColor.textTertiary, lineWidth: 2)
+            ForEach(Array(rose.enumerated()), id: \.offset) { index, pair in
+                Text(L20Copy.both(pair.0, pair.1).text(lang))
+                    .font(.chein(.footnote, weight: .bold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize()
+                    .rotationEffect(.degrees(-Double(index) * 90))
+                    .offset(y: -radius + CheinSpace.sectionTop)
+                    .rotationEffect(.degrees(Double(index) * 90))
+            }
+            Txt("钟楼", style: .caption, weight: .bold, role: .success)
+                .offset(y: radius - CheinSpace.sectionTop)
+        }
+        .frame(width: radius * 2, height: radius * 2)
     }
 }
 
 struct ShakeTask: View {
+    @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     @State private var power = 0
+    @State private var shaking = false
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             brief("摇一摇", "用力摇，把信从瓶里摇出来")
             Circle()
-                .fill(CheinColor.sealInk)
+                .fill(RadialGradient(colors: [CheinColor.primaryFill, CheinColor.sealInk], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: CheinSpace.rowHeight))
                 .frame(width: CheinSpace.rowHeight + CheinSpace.sectionTop, height: CheinSpace.rowHeight + CheinSpace.sectionTop)
+                .offset(x: shaking ? 14 : 0)
+                .rotationEffect(.degrees(shaking ? 8 : 0))
                 .frame(maxWidth: .infinity, minHeight: PlayMeasure.tile)
+                .animation(CheinMotion.press, value: shaking)
             ProgressView(value: Double(power), total: 100)
                 .tint(CheinColor.success)
                 .frame(minHeight: CheinHit.minimum)
-                .accessibilityLabel(Text(L20Copy.s("摇晃进度").zh))
+                .accessibilityLabel(Text(L20Copy.s("摇晃进度").text(lang)))
+                .accessibilityValue(Text("\(power)"))
             PButton("摇（连点）", haptic: .light) {
                 power = min(100, power + 14)
+                shaking.toggle()
                 if power >= 100 {
                     session.sensorDone.insert("shake")
                     session.report("信摇出来了")
@@ -439,56 +542,78 @@ struct QuietTask: View {
     @EnvironmentObject private var session: L20Session
     @State private var left = 10
     @State private var holding = false
-    @State private var note = "保持安静 · 10"
+    @State private var noisy = false
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             brief("静默", "保持安静 10 秒，听见老码头的钟")
-            HStack(alignment: .bottom, spacing: CheinSpace.cardGap) {
-                ForEach(0..<8, id: \.self) { _ in
-                    Capsule()
-                        .fill(CheinColor.accent)
-                        .frame(width: CheinRadius.xs, height: holding ? CheinSpace.side : CheinSpace.rowHeight)
+            TimelineView(.periodic(from: .now, by: 0.16)) { context in
+                let tick = Int(context.date.timeIntervalSinceReferenceDate / 0.16)
+                HStack(alignment: .bottom, spacing: 5) {
+                    ForEach(0..<16, id: \.self) { index in
+                        Capsule()
+                            .fill(CheinColor.accent)
+                            .frame(width: 6, height: wave(tick, index))
+                    }
                 }
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2 + CheinSpace.side, alignment: .bottom)
             }
-            .frame(maxWidth: .infinity, minHeight: PlayMeasure.tile, alignment: .center)
-            .animation(CheinMotion.press, value: holding)
-            Txt(note, en: holding ? "Stay quiet · \(left)" : L20Copy.s(note).en)
+            .accessibilityHidden(true)
+            Txt(noteZh, en: noteEn)
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             Text(L20Copy.s("按住保持安静").text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.primaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(CheinColor.primaryFill, in: Capsule())
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { _ in
-                            if !holding { holding = true; left = 10; note = "保持安静 · 10" }
+                            if !holding {
+                                holding = true
+                                noisy = false
+                                left = 10
+                            }
                         }
                         .onEnded { _ in
                             if left > 0 {
                                 holding = false
                                 left = 10
-                                note = "有声音，重新开始 · 10"
+                                noisy = true
                             }
                         }
                 )
+                .accessibilityLabel(Text(L20Copy.s("按住保持安静").text(lang)))
         }
         .padding(.horizontal, CheinSpace.side)
         .task(id: holding) {
             guard holding else { return }
-            while left > 0 {
+            var n = 10
+            while n > 0 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 if Task.isCancelled || !holding { return }
-                left -= 1
-                note = "保持安静 · \(left)"
+                n -= 1
+                left = n
             }
             session.sensorDone.insert("quiet")
             session.report("听见了钟声")
             session.setState("done")
         }
+    }
+
+    private var noteZh: String { noisy ? "有声音，重新开始 · 10" : "保持安静 · \(left)" }
+    private var noteEn: String { noisy ? L20Copy.s("有声音，重新开始 · 10").en : "Stay quiet · \(left)" }
+
+    private func wave(_ tick: Int, _ index: Int) -> CGFloat {
+        var x = UInt64(bitPattern: Int64(tick &* 16 &+ index &+ 1))
+        x = x &* 6364136223846793005 &+ 1
+        let unit = CGFloat(x % 1000) / 1000
+        let loud = CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side
+        return holding ? 6 + unit * 10 : 20 + unit * loud
     }
 }
 
@@ -499,29 +624,33 @@ struct StepsTask: View {
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             brief("数步数", "沿河走 120 步")
-            VStack {
+            VStack(spacing: CheinSpace.cardGap / 2) {
                 Txt("\(count)", en: "\(count)", style: .largeTitle, weight: .bold, align: .center)
-                Txt("/ 120 步", en: "/ 120 steps", role: .secondary, align: .center)
+                Txt("/ 120 步", role: .secondary, align: .center)
             }
             .frame(maxWidth: .infinity, minHeight: PlayMeasure.tile)
             PButton("走几步（模拟）", haptic: .light) {
                 count = min(120, count + 24)
-                if count >= 120 {
-                    session.sensorDone.insert("steps")
-                    session.report("沿河走完 120 步")
-                    session.setState("done")
-                }
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        .task(id: count) {
+            guard count >= 120 else { return }
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            if Task.isCancelled { return }
+            session.sensorDone.insert("steps")
+            session.report("沿河走完 120 步")
+            session.setState("done")
+        }
     }
 }
 
 struct FacedownTask: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @EnvironmentObject private var session: L20Session
     @State private var down = false
     @State private var left = 15
-    @State private var note = "把手机扣下 · 15 秒"
+    @State private var arrived = false
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -532,7 +661,7 @@ struct FacedownTask: View {
                 .frame(maxWidth: .infinity, minHeight: PlayMeasure.tile)
                 .rotation3DEffect(.degrees(down ? 180 : 0), axis: (x: 1, y: 0, z: 0))
                 .animation(CheinMotion.pop, value: down)
-            Txt(note)
+            Txt(arrived ? "信到了" : (down ? "等信中 · \(left)" : "把手机扣下 · 15 秒"), en: arrived ? nil : (down ? "Waiting on the letter · \(left)" : nil))
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -542,16 +671,20 @@ struct FacedownTask: View {
         .task(id: down) {
             guard down else { return }
             var n = 15
-            while n > 0 {
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            let step: UInt64 = reduce ? 200_000_000 : 600_000_000
+            while n > 10 {
+                try? await Task.sleep(nanoseconds: step)
                 if Task.isCancelled { return }
                 n -= 1
                 left = n
-                note = n == 0 ? "信到了" : "等信中 · \(n)"
+                if n <= 10 {
+                    arrived = true
+                    session.sensorDone.insert("facedown")
+                    session.report("等到一封信")
+                    session.setState("done")
+                    return
+                }
             }
-            session.sensorDone.insert("facedown")
-            session.report("等到一封信")
-            session.setState("done")
         }
     }
 }
@@ -561,30 +694,36 @@ struct TiltTask: View {
     @State private var flipped = false
 
     @ViewBuilder var body: some View {
+        let width = CheinSpace.rowHeight * 3 + CheinSpace.side
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             brief("翻转卡片", "把手机翻过来，看卡的背面")
             ZStack {
-                CheinColor.surface
-                if flipped {
-                    Txt("印", style: .largeTitle, weight: .bold, role: .inverse)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(CheinColor.sealInk)
-                } else {
-                    Txt("正面", role: .secondary)
-                }
+                LinearGradient(colors: [CheinColor.surface, CheinColor.accent.opacity(0.65), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                    .opacity(flipped ? 0 : 1)
+                Text("印")
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryFill)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(CheinColor.sealInk)
+                    .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+                    .opacity(flipped ? 1 : 0)
             }
-            .frame(height: PlayMeasure.tile)
+            .frame(width: width, height: width * 1.4)
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 0, y: 1, z: 0))
             .animation(CheinMotion.pop, value: flipped)
-            PButton("翻转手机（模拟）", haptic: .rigid) {
-                flipped = true
-                session.sensorDone.insert("tilt")
-                session.report("看见卡的背面")
-                session.setState("done")
-            }
+            .frame(maxWidth: .infinity)
+            PButton("翻转手机（模拟）", haptic: .rigid) { flipped = true }
         }
         .padding(.horizontal, CheinSpace.side)
+        .task(id: flipped) {
+            guard flipped else { return }
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            if Task.isCancelled { return }
+            session.sensorDone.insert("tilt")
+            session.report("看见卡的背面")
+            session.setState("done")
+        }
     }
 }
 
