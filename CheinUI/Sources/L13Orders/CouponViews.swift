@@ -55,9 +55,9 @@ struct L13CouponWalletView: View {
                 session.go("login")
             }
         case "no-permission":
-            L13StatusBlock(title: L13Copy.couponNoPerm, detail: L13Copy.switchPlayer, symbol: "lock", actionTitle: L13Copy.retry) {
+            L13BusyStatus(title: L13Copy.couponNoPerm, detail: L13Copy.switchPlayer, symbol: "lock", actionTitle: L13Copy.retry) {
                 live = "normal"
-                session.pulse(.light)
+                session.pulse(.success)
             }
         case "loading":
             VStack(spacing: CheinSpace.cardGap) {
@@ -72,9 +72,9 @@ struct L13CouponWalletView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(L13Copy.coupons.text(lang)))
         case "error":
-            L13StatusBlock(title: L13Copy.couponError, detail: L13Copy.walletErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
+            L13BusyStatus(title: L13Copy.couponError, detail: L13Copy.walletErrorDetail, actionTitle: L13Copy.retry) {
                 live = "normal"
-                session.pulse(.light)
+                session.pulse(.success)
             }
         case "empty":
             L13StatusBlock(title: L13Copy.noCoupons, detail: L13Copy.noCouponsDetail, symbol: "gift", actionTitle: L13Copy.seeEvents) {
@@ -161,7 +161,7 @@ struct L13CouponCard: View {
     private var usable: Bool { coupon.status == .ready }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
                 Text(coupon.name.text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -201,17 +201,17 @@ struct L13CouponCard: View {
                     Button(action: map) {
                         Label(L13Copy.directions.text(lang), systemImage: "mappin")
                             .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .foregroundStyle(CheinColor.textSecondary)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                            .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            VStack(spacing: CheinSpace.side) {
+            VStack(spacing: CheinRadius.s) {
                 L13Dash(color: CheinColor.textPrimary.opacity(0.12))
                 HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
                     Text(coupon.date.text(lang))
@@ -227,7 +227,7 @@ struct L13CouponCard: View {
                     if usable {
                         Image(systemName: "chevron.right")
                             .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(CheinColor.textTertiary)
+                            .foregroundStyle(CheinColor.textPrimary)
                     }
                 }
             }
@@ -261,7 +261,7 @@ struct L13CouponCard: View {
         if coupon.notStarted { return CheinColor.accent.opacity(0.2) }
         switch coupon.status {
         case .ready: return CheinColor.success.opacity(0.2)
-        case .used: return CheinColor.secondaryFill
+        case .used: return CheinColor.textPrimary.opacity(0.14)
         case .expired, .voided: return CheinColor.destructive.opacity(0.2)
         }
     }
@@ -270,7 +270,7 @@ struct L13CouponCard: View {
         if coupon.notStarted { return CheinColor.accent }
         switch coupon.status {
         case .ready: return CheinColor.success
-        case .used: return CheinColor.textSecondary
+        case .used: return CheinColor.textPrimary
         case .expired, .voided: return CheinColor.destructive
         }
     }
@@ -315,8 +315,8 @@ struct L13CouponDetailView: View {
                     session.back()
                 }
             case "not-started":
-                L13StatusBlock(title: L13Copy.notYet, detail: L13Copy.notYetDetail, symbol: "clock", actionTitle: L13Copy.fetchAgain) {
-                    session.toast(L13Copy.notYet, haptic: .warning)
+                L13BusyStatus(title: L13Copy.notYet, detail: L13Copy.notYetDetail, symbol: "clock", actionTitle: L13Copy.fetchAgain) {
+                    session.toast(L13Copy.notYet, haptic: .success)
                 }
             case "loading":
                 RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
@@ -373,7 +373,7 @@ struct L13CouponDetailView: View {
                 if live == "poll-error" {
                     L13ErrBanner(copy: L13Copy.pollError, actionTitle: L13Copy.retry) {
                         live = "normal"
-                        session.pulse(.light)
+                        session.pulse(.success)
                     }
                 }
                 VStack(spacing: CheinSpace.side) {
@@ -401,7 +401,7 @@ struct L13CouponDetailView: View {
                 .shadow(color: CheinColor.textPrimary.opacity(bright ? 0.25 : 0), radius: bright ? 30 : 0)
                 .rotationEffect(.degrees(land ? 90 : 0))
                 .scaleEffect(land ? 0.8 : 1)
-                .padding(.vertical, land ? CheinSpace.sectionTop : 0)
+                .padding(.vertical, land ? L13PresentMetrics.landMargin : 0)
                 .animation(CheinMotion.push, value: land)
                 .animation(CheinMotion.push, value: bright)
                 L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet)
@@ -468,12 +468,16 @@ struct L13CouponDetailView: View {
     private var countdown: some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
             if live != "error" {
-                Text(L13Copy.couponSeconds(left).text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.primaryText.opacity(0.55))
-                    .multilineTextAlignment(.center)
-                    .monospacedDigit()
-                    .fixedSize(horizontal: false, vertical: true)
+                (
+                    Text(lang == .en ? "QR code refreshes in " : "二维码 ")
+                    + Text("\(left)").fontWeight(.bold)
+                    + Text(lang == .en ? " s" : "s 后自动刷新")
+                )
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.primaryText.opacity(0.55))
+                .multilineTextAlignment(.center)
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
             }
             Button(action: refresh) {
                 Label(L13Copy.refreshCode.text(lang), systemImage: "arrow.clockwise")
