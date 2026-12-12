@@ -108,13 +108,14 @@ struct OfficialDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: CheinHit.minimum, alignment: .bottomTrailing)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L11PressStyle())
             }
             .padding(CheinSpace.side)
             .padding(.bottom, CheinRadius.s)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 250)
+        .l11CoverZoom()
     }
 
     private var officialMark: Text {
@@ -179,7 +180,7 @@ struct OfficialDetailView: View {
         return Group {
             if let action {
                 Button(action: action) { column }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
             } else {
                 column
             }
@@ -239,7 +240,8 @@ struct OfficialDetailView: View {
             .frame(width: CheinHit.minimum * 4 + CheinSpace.titleToContent, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L11PressStyle())
+        .l11Settle()
     }
 
     private var tasks: some View {
@@ -314,7 +316,8 @@ struct OfficialDetailView: View {
                         .frame(minHeight: CheinSpace.rowHeight)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
+                    .l11Settle()
                 }
             }
         }
@@ -399,7 +402,7 @@ struct OfficialDetailView: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L11PressStyle())
     }
 
     private var rewards: some View {
@@ -433,7 +436,8 @@ struct OfficialDetailView: View {
                     .strokeBorder(CheinColor.textTertiary.opacity(0.35))
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L11PressStyle())
+        .l11Settle()
     }
 
     @ViewBuilder

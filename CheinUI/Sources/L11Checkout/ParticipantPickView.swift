@@ -131,7 +131,7 @@ struct ParticipantPickView: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L11PressStyle())
                         .accessibilityAddTraits(store.picked.contains(person.id) ? .isSelected : [])
                         Button {
                             store.beginEditParticipant(person.id)
@@ -141,11 +141,12 @@ struct ParticipantPickView: View {
                                 .foregroundStyle(CheinColor.textTertiary)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L11PressStyle())
                         .accessibilityLabel(editLabel(person.name))
                     }
                     .padding(.leading, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
+                    .l11Settle()
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -226,6 +227,7 @@ struct L11ParticipantForm: View {
                     Spacer(minLength: CheinRadius.s)
                     CheinGlassClose { store.sheet = nil }
                 }
+                .l11SheetHeader()
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(t("姓名", "Name"))
                         .font(.chein(.footnote))

@@ -131,6 +131,7 @@ struct ActivityDetailView: View {
         }
         .frame(height: 200)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .l11CoverZoom()
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
     }
@@ -247,7 +248,7 @@ struct ActivityDetailView: View {
                 }
                 .frame(minHeight: CheinSpace.rowHeight)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L11PressStyle())
         }
     }
 
@@ -265,7 +266,8 @@ struct ActivityDetailView: View {
                     } label: {
                         L11Avatar(name: person.name.text(lang), index: index)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
+                    .l11Settle()
                     .accessibilityLabel(profileLabel(person))
                 }
                 if extra > 0 {
@@ -278,7 +280,7 @@ struct ActivityDetailView: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
                 }
             }
         }
@@ -312,7 +314,8 @@ struct ActivityDetailView: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L11PressStyle())
+                .l11Settle()
             }
         }
     }
@@ -352,7 +355,7 @@ struct ActivityDetailView: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L11PressStyle())
             Button {
                 store.openTicket = store.openTicket == ticket.id ? nil : ticket.id
                 store.pulse(.selection)
@@ -367,10 +370,11 @@ struct ActivityDetailView: View {
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textTertiary)
                         .rotationEffect(.degrees(store.openTicket == ticket.id ? 180 : 0))
+                        .animation(CheinMotion.push, value: store.openTicket == ticket.id)
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L11PressStyle())
             .accessibilityAddTraits(store.openTicket == ticket.id ? .isSelected : [])
             if store.openTicket == ticket.id {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
@@ -399,6 +403,8 @@ struct ActivityDetailView: View {
                 .strokeBorder(selected ? CheinColor.primaryFill : (store.ticketAttention && off == false ? CheinColor.destructive : Color.clear), lineWidth: selected || store.ticketAttention ? 1.5 : 0)
         }
         .opacity(off ? 0.52 : 1)
+        .l11Settle()
+        .animation(CheinMotion.push, value: store.openTicket)
         .accessibilityElement(children: .contain)
     }
 
@@ -436,7 +442,7 @@ struct ActivityDetailView: View {
                         }
                         .frame(minWidth: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
                 }
                 Spacer(minLength: 0)
             }
@@ -508,6 +514,7 @@ struct ActivityDetailView: View {
                     .padding(CheinSpace.side)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    .l11Settle()
                 }
             }
         }
@@ -531,7 +538,7 @@ struct ActivityDetailView: View {
                         .foregroundStyle(CheinColor.textSecondary)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L11PressStyle())
             }
             Text(pair("未核销报名全额退款并下架，不可撤销", "Unredeemed sign-ups will be fully refunded and taken down. This can't be undone"))
                 .font(.chein(.footnote))
@@ -568,6 +575,7 @@ struct ActivityDetailView: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop)
+        .l11Settle()
     }
 
     @ViewBuilder
@@ -697,6 +705,7 @@ struct L11ReviewSheet: View {
                     Spacer(minLength: CheinRadius.s)
                     CheinGlassClose { store.sheet = nil }
                 }
+                .l11SheetHeader()
                 Text(t("未参与本次活动的评价不计首评积分", "Reviews for events you didn't attend don't earn first-review points"))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -714,8 +723,9 @@ struct L11ReviewSheet: View {
                                 .foregroundStyle(star <= store.reviewRating ? CheinColor.warning : CheinColor.textTertiary)
                                 .frame(width: 46, height: 46)
                                 .scaleEffect(star <= store.reviewRating ? 1.12 : 1)
+                                .animation(CheinMotion.pop, value: store.reviewRating)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L11PressStyle())
                         .accessibilityLabel(starName(star))
                     }
                 }
@@ -763,7 +773,7 @@ struct L11ReviewSheet: View {
                             .frame(width: 64, height: 64)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
                     .accessibilityLabel(t("查看评论大图", "View comment image"))
                     Button {
                         store.reviewImages = max(0, store.reviewImages - 1)
@@ -774,7 +784,7 @@ struct L11ReviewSheet: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
                     .accessibilityLabel(t("删除这张评论图", "Delete this comment image"))
                 }
                 .frame(width: 64, height: 64, alignment: .topTrailing)
@@ -796,7 +806,7 @@ struct L11ReviewSheet: View {
                     .frame(width: 64, height: 64)
                     .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L11PressStyle())
             }
         }
     }
