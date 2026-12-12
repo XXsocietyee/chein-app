@@ -25,34 +25,34 @@ struct ParticipationListScreen: View {
 
     var body: some View {
         L12Nav(title: "", showsBack: showsBack) {
-            ZStack {
-                L12Wash()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
-                        L12LargeTitle(text: L12Copy.myParticipation.text(lang))
-                            .padding(.horizontal, CheinSpace.side)
-                        if live == "signed-out" {
-                            L12Status(
-                                symbol: "person",
-                                title: L12Copy.signInTitle.text(lang),
-                                detail: L12Copy.participationSigned.text(lang),
-                                actionTitle: L12Copy.login.text(lang)
-                            ) { session.open("login") }
-                        } else {
-                            L12FillTabs(
-                                titles: [
-                                    L12Copy.all.text(lang),
-                                    L12Copy.notStarted.text(lang),
-                                    L12Copy.inProgress.text(lang),
-                                    L12Copy.completed.text(lang)
-                                ],
-                                selection: $tab
-                            )
-                            list
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: L12Metric.none) {
+                    L12LargeTitle(text: L12Copy.myParticipation.text(lang))
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, L12Metric.tight)
+                        .padding(.bottom, CheinSpace.titleToContent)
+                    if live == "signed-out" {
+                        L12Status(
+                            symbol: "person",
+                            title: L12Copy.signInTitle.text(lang),
+                            detail: L12Copy.participationSigned.text(lang),
+                            actionTitle: L12Copy.login.text(lang)
+                        ) { session.open("login") }
+                    } else {
+                        L12FillTabs(
+                            titles: [
+                                L12Copy.all.text(lang),
+                                L12Copy.notStarted.text(lang),
+                                L12Copy.inProgress.text(lang),
+                                L12Copy.completed.text(lang)
+                            ],
+                            selection: $tab
+                        )
+                        list
+                            .padding(.top, L12PassMetric.tilePad)
                     }
-                    .padding(.bottom, CheinSpace.sectionTop)
                 }
+                .padding(.bottom, CheinSpace.sectionTop)
             }
         }
         .task(id: live) {
@@ -71,13 +71,13 @@ struct ParticipationListScreen: View {
     @ViewBuilder
     private var list: some View {
         if live == "loading" {
-            L12Skeleton()
+            L12RowSkeleton()
         } else if live == "error" {
-            L12Status(
+            L12RetryStatus(
                 symbol: "exclamationmark.triangle",
                 title: L12Copy.historyFailed.text(lang),
                 detail: L12Copy.networkLater.text(lang),
-                actionTitle: L12Copy.retry.text(lang)
+                retryTitle: L12Copy.retry.text(lang)
             ) { live = "normal" }
         } else if records.isEmpty {
             L12Status(
@@ -136,7 +136,10 @@ struct ParticipationListScreen: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                            .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                            .overlay {
+                                Capsule().stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: L12Metric.hair / 8)
+                            }
                     }
                     .buttonStyle(.plain)
                 }
@@ -163,7 +166,7 @@ struct ParticipationListScreen: View {
         return L12TintChip(
             title: record.status.text(lang),
             tint: record.tone == .neutral ? CheinColor.textPrimary : tint,
-            fill: record.tone == .neutral ? CheinColor.secondaryFill : tint.opacity(0.2)
+            fill: record.tone == .neutral ? CheinColor.textPrimary.opacity(0.16) : tint.opacity(0.2)
         )
     }
 
@@ -187,10 +190,28 @@ struct ParticipationListScreen: View {
         .foregroundStyle(CheinColor.textTertiary)
     }
 
+    private var agreeLine: some View {
+        Text(L12Copy.continueAgree.text(lang))
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func agreeLink(_ title: String, fills: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: fills ? .infinity : nil, minHeight: CheinHit.minimum, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+    }
+
     private var privacy: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L12SheetTitle(title: L12Copy.privacy.text(lang), symbol: "lock") { sheet = nil }
+                L12SheetTitle(title: L12Copy.privacy.text(lang), symbol: "lock")
                 VStack(alignment: .leading, spacing: L12Metric.tight) {
                     Text("• \(L12Copy.privacyCollect.text(lang))")
                     Text("• \(L12Copy.privacyWithdraw.text(lang))")
@@ -201,34 +222,30 @@ struct ParticipationListScreen: View {
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-                VStack(alignment: .leading, spacing: L12Metric.none) {
-                    Text(L12Copy.continueAgree.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
-                    Button {
-                        sheet = nil
-                        session.open("legal")
-                    } label: {
-                        Text(L12Copy.terms.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: L12Metric.tight) {
+                        agreeLine
+                        agreeLink(L12Copy.terms.text(lang)) {
+                            sheet = nil
+                            session.open("legal")
+                        }
+                        agreeLink(L12Copy.privacyGuide.text(lang)) {
+                            sheet = nil
+                            session.open("privacy")
+                        }
                     }
-                    .buttonStyle(.plain)
-                    Button {
-                        sheet = nil
-                        session.open("privacy")
-                    } label: {
-                        Text(L12Copy.privacyGuide.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: L12Metric.none) {
+                        agreeLine
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                        agreeLink(L12Copy.terms.text(lang), fills: true) {
+                            sheet = nil
+                            session.open("legal")
+                        }
+                        agreeLink(L12Copy.privacyGuide.text(lang), fills: true) {
+                            sheet = nil
+                            session.open("privacy")
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
                 CheinButton(L12Copy.agreeContinue.text(lang)) {
                     live = "normal"

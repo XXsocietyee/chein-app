@@ -55,6 +55,7 @@ struct PassRevealScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(edges: .top)
     }
 
     private var backdrop: some View {
@@ -80,7 +81,7 @@ struct PassRevealScreen: View {
                 .foregroundStyle(CheinColor.warning)
                 .rotationEffect(.degrees(-24))
                 .offset(y: bob ? -L12Metric.tight : L12Metric.tight)
-                .frame(width: CheinSpace.rowHeight * 5, height: CheinSpace.rowHeight * 7)
+                .frame(width: CheinSpace.rowHeight * 5 + CheinSpace.side, height: CheinSpace.rowHeight * 7)
                 .mask {
                     LinearGradient(
                         colors: [.clear, CheinColor.textPrimary, CheinColor.textPrimary, .clear],
@@ -88,7 +89,7 @@ struct PassRevealScreen: View {
                         endPoint: .bottom
                     )
                 }
-                .padding(.top, CheinSpace.sectionTop)
+                .padding(.top, CheinSpace.rowHeight + L12Metric.tight)
                 .onAppear {
                     guard !reduceMotion, !active else { return }
                     withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
@@ -176,8 +177,8 @@ struct PassRevealScreen: View {
             }
             Spacer(minLength: L12Metric.none)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
+        .padding(.trailing, CheinSpace.side + L12Metric.hair)
+        .padding(.top, CheinSpace.rowHeight + CheinSpace.fieldHeight - L12Metric.tight)
     }
 
     private func play() async {

@@ -24,20 +24,20 @@ struct MarketLibraryScreen: View {
 
     var body: some View {
         L12Nav(title: "", showsBack: showsBack) {
-            ZStack {
-                L12Wash()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
-                        L12LargeTitle(text: L12Copy.themeLibrary.text(lang))
-                            .padding(.horizontal, CheinSpace.side)
-                        L12FillTabs(
-                            titles: [L12Copy.all.text(lang), L12Copy.orienteering.text(lang), L12Copy.freeExplore.text(lang)],
-                            selection: $tab
-                        )
-                        bodyContent
-                    }
-                    .padding(.bottom, CheinSpace.sectionTop)
+            ScrollView {
+                VStack(alignment: .leading, spacing: L12Metric.none) {
+                    L12LargeTitle(text: L12Copy.themeLibrary.text(lang))
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, L12Metric.tight)
+                        .padding(.bottom, CheinSpace.titleToContent)
+                    L12FillTabs(
+                        titles: [L12Copy.all.text(lang), L12Copy.orienteering.text(lang), L12Copy.freeExplore.text(lang)],
+                        selection: $tab
+                    )
+                    bodyContent
+                        .padding(.top, L12PassMetric.tilePad)
                 }
+                .padding(.bottom, CheinSpace.sectionTop)
             }
         }
     }
@@ -45,13 +45,13 @@ struct MarketLibraryScreen: View {
     @ViewBuilder
     private var bodyContent: some View {
         if live == "loading" {
-            L12Skeleton(rows: 3, tall: true)
+            L12CardSkeleton()
         } else if live == "error" {
-            L12Status(
+            L12RetryStatus(
                 symbol: "exclamationmark.triangle",
                 title: L12Copy.libraryFailed.text(lang),
                 detail: L12Copy.networkRetry.text(lang),
-                actionTitle: L12Copy.retry.text(lang)
+                retryTitle: L12Copy.retry.text(lang)
             ) { live = "normal" }
         } else if themes.isEmpty {
             L12Status(symbol: "flag", title: L12Copy.emptyKind.text(lang))
@@ -107,6 +107,7 @@ struct MarketLibraryScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .foregroundStyle(CheinColor.textSecondary)
+                .padding(.top, L12PassMetric.gap)
                 Spacer(minLength: L12Metric.none)
                 Text(theme.title.text(lang))
                     .font(.chein(.title3, weight: .bold))
@@ -133,8 +134,9 @@ struct MarketLibraryScreen: View {
                 }
                 .padding(.top, L12Metric.tight)
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, L12PassMetric.tilePad)
+            .padding(.bottom, L12PassMetric.gap)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
         .frame(maxWidth: .infinity, minHeight: L12PassMetric.cover, alignment: .leading)
         .clipShape(CheinRadius.continuous(CheinRadius.card))
@@ -142,8 +144,8 @@ struct MarketLibraryScreen: View {
 
     private func tagRow(_ theme: L12Theme) -> some View {
         HStack(spacing: L12Metric.tight) {
-            ForEach(theme.tags, id: \.zh) { tag in
-                L12TintChip(title: tag.text(lang), tint: CheinColor.textPrimary, fill: CheinColor.secondaryFill)
+                ForEach(theme.tags, id: \.zh) { tag in
+                L12TintChip(title: tag.text(lang), tint: CheinColor.textPrimary, fill: CheinColor.textPrimary.opacity(0.12))
             }
         }
     }
@@ -157,7 +159,7 @@ struct MarketLibraryScreen: View {
 }
 
 enum L12PassMetric {
-    static let cover = CheinSpace.cta * 4 - L12Metric.tight
+    static let cover = CheinSpace.rowHeight * 3 + CheinSpace.side
     static let mark = CheinSpace.titleToContent + L12Metric.hair / 2
     static let gift = CheinSpace.rowHeight * 2 + L12Metric.hair
     static let thumb = CheinSpace.rowHeight * 2 - L12Metric.hair
@@ -168,33 +170,97 @@ enum L12PassMetric {
     static let tilePad = CheinSpace.side - L12Metric.hair / 2
 }
 
-struct L12Wash: View {
+struct L12CardSkeleton: View {
+    @Environment(\.cheinLang) private var lang
+
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                CheinColor.ground
-                RadialGradient(
-                    colors: [CheinColor.accent.opacity(0.16), .clear],
-                    center: .topLeading,
-                    startRadius: L12Metric.none,
-                    endRadius: geo.size.width
-                )
-                RadialGradient(
-                    colors: [CheinColor.warning.opacity(0.14), .clear],
-                    center: .topTrailing,
-                    startRadius: L12Metric.none,
-                    endRadius: geo.size.width
-                )
-                RadialGradient(
-                    colors: [CheinColor.accent.opacity(0.12), .clear],
-                    center: .bottom,
-                    startRadius: L12Metric.none,
-                    endRadius: geo.size.width
-                )
+        VStack(spacing: L12PassMetric.gap) {
+            ForEach(0..<3, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                    .fill(CheinColor.surface)
+                    .frame(height: CheinSpace.rowHeight * 3 - L12Metric.tight)
             }
         }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityLabel(L12Copy.processing.text(lang))
+    }
+}
+
+struct L12RowSkeleton: View {
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(spacing: L12PassMetric.gap) {
+            ForEach(0..<5, id: \.self) { _ in
+                HStack(alignment: .center, spacing: L12PassMetric.gap) {
+                    RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                        .fill(CheinColor.surface)
+                        .frame(
+                            width: CheinSpace.rowHeight + CheinSpace.fieldHeight - L12Metric.tight,
+                            height: CheinSpace.rowHeight + L12Metric.tight
+                        )
+                    VStack(alignment: .leading, spacing: L12Metric.tight) {
+                        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                            .fill(CheinColor.surface)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: CheinSpace.side)
+                        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                            .fill(CheinColor.surface)
+                            .frame(height: CheinSpace.side - L12Metric.hair)
+                            .padding(.trailing, CheinSpace.rowHeight)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityLabel(L12Copy.processing.text(lang))
+    }
+}
+
+struct L12RetryStatus: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    let retryTitle: String
+    let retry: () -> Void
+    @State private var busy = false
+    @State private var finished = 0
+
+    var body: some View {
+        VStack(spacing: CheinSpace.side) {
+            Image(systemName: symbol)
+                .font(.chein(.title1))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            Text(title)
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(detail)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if busy {
+                L12BusyButton()
+            } else {
+                CheinButton(retryTitle, action: run)
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity)
+        .cheinHaptic(.success, trigger: finished)
+    }
+
+    private func run() {
+        busy = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            busy = false
+            finished += 1
+            retry()
+        }
     }
 }
 
@@ -225,7 +291,7 @@ struct L12FillTabs: View {
                 }
             }
             Rectangle()
-                .fill(CheinColor.secondaryFill)
+                .fill(CheinColor.textPrimary.opacity(0.08))
                 .frame(height: L12Metric.hair / 4)
         }
         .overlay(alignment: .bottomLeading) {
@@ -307,7 +373,6 @@ struct L12Rise: ViewModifier {
 struct L12SheetTitle: View {
     let title: String
     var symbol: String? = nil
-    let close: () -> Void
 
     var body: some View {
         HStack(spacing: L12Metric.tight) {
@@ -318,15 +383,11 @@ struct L12SheetTitle: View {
                     .accessibilityHidden(true)
             }
             Text(title)
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-        .padding(.horizontal, CheinHit.minimum)
-        .overlay(alignment: .leading) {
-            CheinGlassClose(action: close)
-        }
     }
 }

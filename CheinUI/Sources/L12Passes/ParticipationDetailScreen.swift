@@ -30,8 +30,7 @@ struct ParticipationDetailScreen: View {
     @ViewBuilder
     var body: some View {
         L12Nav(title: "", showsBack: showsBack) {
-            ZStack {
-                L12Wash()
+            Group {
                 if live == "missing-param" {
                     issue(
                         title: L12Copy.missingRecord.text(lang),
@@ -39,14 +38,17 @@ struct ParticipationDetailScreen: View {
                         action: L12Copy.backToList.text(lang)
                     ) { session.back() }
                 } else if live == "loading" {
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
-                        pageTitle
-                        L12Skeleton(rows: 3, tall: true)
-                        Spacer(minLength: L12Metric.none)
-                    }
+                    loading
                 } else if live == "error" {
-                    issue(title: L12Copy.detailFailed.text(lang), detail: L12Copy.networkBlip.text(lang), action: L12Copy.retry.text(lang)) {
-                        live = "normal"
+                    VStack(alignment: .leading, spacing: L12Metric.none) {
+                        pageTitle
+                            .padding(.bottom, CheinSpace.titleToContent)
+                        L12RetryStatus(
+                            symbol: "exclamationmark.triangle",
+                            title: L12Copy.detailFailed.text(lang),
+                            detail: L12Copy.networkBlip.text(lang),
+                            retryTitle: L12Copy.retry.text(lang)
+                        ) { live = "normal" }
                     }
                 } else if live == "cancelled" {
                     issue(
@@ -100,11 +102,42 @@ struct ParticipationDetailScreen: View {
     private var pageTitle: some View {
         L12LargeTitle(text: L12Copy.detailTitle.text(lang))
             .padding(.horizontal, CheinSpace.side)
+            .padding(.top, L12Metric.tight)
+    }
+
+    private var loading: some View {
+        VStack(alignment: .leading, spacing: L12Metric.none) {
+            pageTitle
+                .padding(.bottom, CheinSpace.titleToContent)
+            Rectangle()
+                .fill(CheinColor.surface)
+                .frame(height: CheinSpace.cta * 5)
+            VStack(alignment: .leading, spacing: L12PassMetric.gap) {
+                skeletonBar(fraction: 0.7, height: CheinSpace.titleToContent + L12Metric.hair)
+                skeletonBar(fraction: 0.5, height: CheinSpace.side)
+                skeletonBar(fraction: 1, height: L12PassMetric.thumb)
+                skeletonBar(fraction: 1, height: L12PassMetric.thumb)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+            Spacer(minLength: L12Metric.none)
+        }
+    }
+
+    private func skeletonBar(fraction: CGFloat, height: CGFloat) -> some View {
+        GeometryReader { geo in
+            RoundedRectangle(cornerRadius: fraction == 1 ? CheinRadius.s : CheinRadius.xs, style: .continuous)
+                .fill(CheinColor.surface)
+                .frame(width: geo.size.width * fraction, height: height, alignment: .leading)
+        }
+        .frame(height: height)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func issue(title: String, detail: String?, symbol: String = "exclamationmark.triangle", action: String, run: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: L12Metric.none) {
             pageTitle
+                .padding(.bottom, CheinSpace.titleToContent)
             L12Status(symbol: symbol, title: title, detail: detail, actionTitle: action, action: run)
             Spacer(minLength: L12Metric.none)
         }
@@ -112,11 +145,12 @@ struct ParticipationDetailScreen: View {
 
     private var detail: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: L12Metric.none) {
                 pageTitle
-                HStack(alignment: .center, spacing: CheinSpace.side) {
+                    .padding(.bottom, CheinSpace.titleToContent)
+                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
                     Text(record.shortName.text(lang))
-                        .font(.chein(.title2, weight: .bold))
+                        .font(.system(size: CheinSpace.titleToContent, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: CheinSpace.side)
@@ -129,34 +163,38 @@ struct ParticipationDetailScreen: View {
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
                 .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
                 progressCard
+                    .padding(.bottom, CheinSpace.side)
                 L12Group {
                     L12Cell(title: L12Copy.clues.text(lang), subtitle: (done ? L12Copy.cluesAll : L12Copy.cluesSome).text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", chevron: true) {
                         session.open("roam-session")
                     }
-                    Divider().padding(.leading, CheinSpace.side)
+                    Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
                     L12Cell(title: L12Copy.receipt.text(lang), subtitle: L12Copy.standardTicket.text(lang), symbol: "ticket", chevron: true) {
                         session.open("ticket-detail", params: ["id": "k1"])
                     }
-                    Divider().padding(.leading, CheinSpace.side)
+                    Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
                     L12Cell(title: L12Copy.orderDetail.text(lang), symbol: "bag", chevron: true) {
                         session.open("order-detail", params: ["id": "o1"])
                     }
                     if done {
-                        Divider().padding(.leading, CheinSpace.side)
+                        Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
                         L12Cell(title: L12Copy.badges.text(lang), subtitle: L12Copy.nightWalker.text(lang), symbol: "medal", chevron: true) {
                             session.open("badges")
                         }
                     }
                 }
-                if done { score }
+                if done { score.padding(.top, CheinSpace.side) }
                 Text(L12Copy.onSite.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, L12Metric.tight)
+                    .padding(.horizontal, CheinSpace.side + L12Metric.hair)
+                    .padding(.top, CheinSpace.sectionTop)
+                    .padding(.bottom, CheinSpace.side)
                 actions
+                    .padding(.bottom, CheinSpace.titleToContent)
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
@@ -167,7 +205,7 @@ struct ParticipationDetailScreen: View {
         Button {
             session.open("activity-detail", params: ["id": record.activityID])
         } label: {
-            VStack(alignment: .leading, spacing: L12Metric.tight) {
+            VStack(alignment: .leading, spacing: L12Metric.none) {
                 HStack(spacing: L12Metric.tight) {
                     L12TintChip(title: L12Copy.classic.text(lang), tint: CheinColor.accent, fill: CheinColor.accent.opacity(0.2))
                     Text(done ? L12Copy.completed.text(lang) : L12Copy.inProgress.text(lang))
@@ -179,11 +217,14 @@ struct ParticipationDetailScreen: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, L12Metric.tight + L12Metric.hair / 2)
+                    .padding(.bottom, L12PassMetric.gap)
                 L12Progress(fraction: grown ? (done ? 1 : 0.4) : 0, fill: done ? CheinColor.success : CheinColor.primaryFill)
                 Text(done ? L12Copy.nodesDone.text(lang) : L12Copy.nodesOpen.text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, L12Metric.tight - L12Metric.hair / 2)
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -194,10 +235,9 @@ struct ParticipationDetailScreen: View {
     }
 
     private var score: some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
-            Image(systemName: "person.fill.viewfinder")
-                .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textPrimary)
+        HStack(alignment: .center, spacing: L12PassMetric.tilePad) {
+            Text("🕵️")
+                .font(.system(size: CheinSpace.titleToContent + L12Metric.hair))
                 .frame(width: L12PassMetric.avatar, height: L12PassMetric.avatar)
                 .background(CheinColor.ground.opacity(0.35), in: CheinRadius.continuous(CheinRadius.m))
                 .accessibilityHidden(true)
@@ -253,7 +293,7 @@ struct ParticipationDetailScreen: View {
 
     private func tile(symbol: String, title: CheinCopy, subtitle: CheinCopy, label: CheinCopy? = nil, danger: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: L12Metric.tight) {
+            VStack(alignment: .leading, spacing: L12Metric.tight - L12Metric.hair / 2) {
                 Image(systemName: symbol)
                     .font(.chein(.title3))
                     .foregroundStyle(danger ? CheinColor.destructive : CheinColor.textPrimary)
@@ -270,7 +310,7 @@ struct ParticipationDetailScreen: View {
             }
             .frame(maxWidth: .infinity, minHeight: L12Metric.tile, alignment: .leading)
             .padding(L12PassMetric.tilePad)
-            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+            .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L12PressStyle(scale: 0.97))
         .modifier(L12SpokenLabel(text: label?.text(lang)))
@@ -290,7 +330,7 @@ struct ParticipationDetailScreen: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, L12Metric.tight)
+        .padding(.top, L12PassMetric.gap)
         .padding(.bottom, CheinSpace.side)
         .background {
             LinearGradient(
@@ -305,7 +345,7 @@ struct ParticipationDetailScreen: View {
     private var codeSheet: some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
-                L12SheetTitle(title: L12Copy.showCodeTitle.text(lang)) { sheet = nil }
+                L12SheetTitle(title: L12Copy.showCodeTitle.text(lang))
                 Image(systemName: "qrcode")
                     .resizable()
                     .scaledToFit()
@@ -336,7 +376,7 @@ struct ParticipationDetailScreen: View {
     private var scanSheet: some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
-                L12SheetTitle(title: L12Copy.scanTitle.text(lang)) { sheet = nil }
+                L12SheetTitle(title: L12Copy.scanTitle.text(lang))
                 Image(systemName: "camera")
                     .font(.system(size: CheinSpace.fieldHeight))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -367,7 +407,7 @@ struct ParticipationDetailScreen: View {
     private var editSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L12SheetTitle(title: L12Copy.editSignup.text(lang)) { sheet = nil }
+                L12SheetTitle(title: L12Copy.editSignup.text(lang))
                 L12Group {
                     L12Cell(title: L12Copy.attendee.text(lang), value: L12Copy.linYe.text(lang), chevron: true) {
                         sheet = nil
@@ -402,13 +442,13 @@ struct ParticipationDetailScreen: View {
 
     private var supportSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L12SheetTitle(title: L12Copy.support.text(lang)) { sheet = nil }
+            L12SheetTitle(title: L12Copy.support.text(lang))
             L12Group {
                 L12Cell(title: L12Copy.liveSupport.text(lang), subtitle: L12Copy.replyTime.text(lang), symbol: "bubble.left", chevron: true) {
                     sheet = nil
                     session.open("im-chat", params: ["id": "sys"])
                 }
-                Divider().padding(.leading, CheinSpace.side)
+                Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
                 L12Cell(title: L12Copy.supportPhone.text(lang), subtitle: L12Copy.supportNumber.text(lang), symbol: "phone", chevron: true) {
                     session.clipboard = L12Data.supportDial
                     session.report(L12Copy.phoneCopied, lang: lang, haptic: .success)
