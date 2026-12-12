@@ -153,7 +153,7 @@ enum L19Copy {
     static let unknownRoad = CheinCopy(zh: "前路未知", en: "The road ahead is unknown")
     static let unknownRoadMessage = CheinCopy(zh: "走到附近 300 米内，或扫店里的码解锁。", en: "Come within 300 meters, or scan the code in the shop to unlock it.")
     static let scanUnlock = CheinCopy(zh: "扫码解锁", en: "Scan to unlock")
-    static let noCode = CheinCopy(zh: "没有识别到门店码", en: "No shop code was recognized")
+    static let noCode = CheinCopy(zh: "（演示）没有识别到门店码", en: "(Demo) No shop code was recognized")
     static let doneCount = CheinCopy(zh: "已完成", en: "Done")
     static let myPerks = CheinCopy(zh: "我的权益", en: "My perks")
     static let entryCode = CheinCopy(zh: "入场码", en: "Entry code")
@@ -521,5 +521,12 @@ enum L19ChapterWords {
 
     static func stop(_ number: Int, lang: CheinLang) -> String {
         lang == .en ? "Stop \(number)" : "第 \(number) 站"
+    }
+
+    static func mark(_ index: Int, lang: CheinLang) -> String {
+        let n = index + 1
+        if lang == .en { return "\(n)" }
+        let marks = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+        return n < marks.count ? marks[n] : "\(n)"
     }
 }

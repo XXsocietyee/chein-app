@@ -12,13 +12,14 @@ struct L19Text: View {
     var weight: Font.Weight? = nil
     var color: Color = CheinColor.textPrimary
     var align: TextAlignment = .leading
+    var lines: Int? = nil
 
     var body: some View {
         Text(text)
             .font(.chein(style, weight: weight))
             .foregroundStyle(color)
             .multilineTextAlignment(align)
-            .lineLimit(nil)
+            .lineLimit(lines)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: align == .center ? .center : (align == .trailing ? .trailing : .leading))
     }
@@ -281,6 +282,7 @@ struct L19HUD: View {
                 }
             }
             HStack(spacing: CheinSpace.side) {
+                Spacer(minLength: 0)
                 Button {
                     model.sheet = .record
                     model.pulse()
@@ -315,10 +317,16 @@ struct L19HUD: View {
                     model.sheet = .tools
                     model.pulse()
                 }
-                Spacer(minLength: 0)
             }
         }
         .padding(CheinSpace.side)
+        .background(
+            LinearGradient(
+                colors: [CheinColor.ground.opacity(0.92), CheinColor.ground.opacity(0)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
     }
 }
 
