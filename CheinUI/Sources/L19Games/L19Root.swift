@@ -22,9 +22,16 @@ struct L19Stage: View {
     var body: some View {
         page
             .sheet(item: $model.sheet) { sheet in
-                L19SheetHost(sheet: sheet)
-                    .presentationDetents(sheet.prefersLarge ? Set([.large]) : Set([.medium, .large]))
-                    .presentationDragIndicator(.visible)
+                Group {
+                    if sheet == .stop, model.arrived, let stop = model.currentStop {
+                        L19NodeKit(stop: stop)
+                            .id(stop.id)
+                    } else {
+                        L19SheetHost(sheet: sheet)
+                    }
+                }
+                .presentationDetents(sheet.prefersLarge || (sheet == .stop && model.arrived) ? Set([.large]) : Set([.medium, .large]))
+                .presentationDragIndicator(.visible)
             }
             .overlay {
                 if model.sheet == nil, model.dialog != nil {

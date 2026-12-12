@@ -100,6 +100,17 @@ enum L19Prizes {
         CheinCopy(zh: "梧桐叶书签", en: "A plane-leaf bookmark"),
         CheinCopy(zh: "胶片一卷", en: "A roll of film"),
     ]
+    /// Prototype backpack labels. The bag shows the name. The leading mark is an icon, not a picture.
+    static let marked: [CheinCopy] = [
+        CheinCopy(zh: "🍡 一块桂花糕", en: "A piece of osmanthus cake"),
+        CheinCopy(zh: "📮 旧明信片", en: "An old postcard"),
+        CheinCopy(zh: "🐾 猫爪贴纸", en: "A paw-print sticker"),
+        CheinCopy(zh: "🍵 一杯热茶", en: "A cup of hot tea"),
+        CheinCopy(zh: "🔑 铜钥匙", en: "A brass key"),
+        CheinCopy(zh: "🎫 老电影票", en: "An old cinema ticket"),
+        CheinCopy(zh: "🌿 梧桐叶书签", en: "A plane-leaf bookmark"),
+        CheinCopy(zh: "📷 胶片一卷", en: "A roll of film"),
+    ]
 }
 
 enum L19Shops {
@@ -140,6 +151,8 @@ final class L19Session: ObservableObject {
     @Published var chapterIndex = 0
     @Published var doneStops: Set<String> = []
     @Published var solved: Set<String> = []
+    @Published var kitResults: [String: CheinCopy] = [:]
+    @Published var pendingPrize: CheinCopy?
     @Published var items: [L19Item] = []
     @Published var points = 0
     @Published var packOpen = false
@@ -684,9 +697,33 @@ final class L19Session: ObservableObject {
     }
 
     func resultCopy(for stop: L19Stop, ended: Bool) -> CheinCopy {
+        if let stored = kitResults[stop.id] { return stored }
         if solved.contains(stop.id) { return L19Copy.solved }
         if doneStops.contains(stop.id) { return L19Copy.skipped }
         return ended ? L19Copy.skipped : L19Copy.solved
+    }
+
+    /// Marks the stop the way the prototype does when a kit verdict lands, before 继续 closes the sheet.
+    func recordKit(stopID: String, result: CheinCopy, points: Int, grantItem: Bool) {
+        guard !doneStops.contains(stopID) else { return }
+        doneStops.insert(stopID)
+        solved.insert(stopID)
+        self.points += points
+        kitResults[stopID] = result
+        guard grantItem else { return }
+        let prize = L19Prizes.all[items.count % L19Prizes.all.count]
+        items.append(L19Item(name: prize))
+        pendingPrize = prize
+    }
+
+    func continueKit() {
+        let prize = pendingPrize
+        pendingPrize = nil
+        sheet = nil
+        show("normal")
+        if let prize {
+            report(CheinCopy(zh: "背包 +1 · \(prize.zh)", en: "Backpack +1 · \(prize.en)"), haptic: .success)
+        }
     }
 }
 

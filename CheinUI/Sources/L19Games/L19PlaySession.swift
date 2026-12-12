@@ -88,7 +88,7 @@ struct L19PlaySession: View {
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L19Text(
-                    text: "\(L19Copy.beforeYouGo.text(lang)) · \(L19Copy.afternoon.text(lang)) · \(theme.city.text(lang))",
+                    text: "\(L19Copy.beforeAfternoon.text(lang)) · \(theme.city.text(lang))",
                     style: .caption,
                     weight: .semibold,
                     color: CheinColor.textSecondary
@@ -254,7 +254,14 @@ struct L19PlaySession: View {
                 L19Card(fill: CheinColor.surface) {
                     HStack(alignment: .top, spacing: CheinSpace.side) {
                         VStack(alignment: .leading, spacing: CheinSpace.side) {
-                            L19Text(text: "\(L19ChapterWords.title(model.chapterIndex, lang: lang)) · \(L19Copy.nextStop.text(lang))", style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+                            L19Text(
+                                text: lang == .en
+                                    ? "Chapter \(L19ChapterWords.mark(model.chapterIndex, lang: lang)) · \(L19Copy.nextStop.text(lang))"
+                                    : "第\(L19ChapterWords.mark(model.chapterIndex, lang: lang))\(L19Copy.chapterNext.text(lang))",
+                                style: .caption,
+                                weight: .semibold,
+                                color: CheinColor.textSecondary
+                            )
                             L19Text(text: stop?.name.text(lang) ?? "", style: .title3, weight: .bold)
                         }
                         VStack(alignment: .trailing, spacing: CheinSpace.side) {
@@ -263,7 +270,7 @@ struct L19PlaySession: View {
                         }
                     }
                     L19Text(text: stop?.address.text(lang) ?? "", style: .footnote, color: CheinColor.textSecondary)
-                    CheinButton(lang == .en ? "Start \(L19ChapterWords.title(model.chapterIndex, lang: lang).lowercased())" : "开始\(L19ChapterWords.title(model.chapterIndex, lang: lang))", haptic: .success) {
+                    CheinButton(lang == .en ? "\(L19Copy.startThe.text(lang)) \(L19ChapterWords.mark(model.chapterIndex, lang: lang))" : "\(L19Copy.startThe.text(lang))\(L19ChapterWords.mark(model.chapterIndex, lang: lang))章", haptic: .success) {
                         model.show("gate")
                         model.report(CheinCopy(zh: "这一章可以开始了", en: "This chapter can start"))
                     }
@@ -456,7 +463,7 @@ struct L19PlaySession: View {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         L19Text(
                             text: done
-                                ? "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(L19Copy.finished.text(lang))"
+                                ? "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(L19Copy.stopDoneMark.text(lang).replacingOccurrences(of: lang == .en ? "Stop · " : "站 · ", with: ""))"
                                 : L19Format.walkMinutes(stop.number, lang),
                             style: .caption,
                             weight: .semibold,
@@ -521,7 +528,7 @@ struct L19PlaySession: View {
     private var journal: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L19HUD(title: "\(model.theme.name.text(lang)) · \(L19Copy.journal.text(lang))")
+                L19HUD(title: lang == .en ? "\(model.theme.name.text(lang)) · \(L19Copy.journal.en)" : "\(model.theme.name.text(lang)) · 旅程手记")
                 L19Card {
                     HStack {
                         L19Text(text: L19Copy.journal.text(lang), style: .title3, weight: .bold)
@@ -581,7 +588,7 @@ struct L19PlaySession: View {
                         model.report(L19Copy.backToStory)
                     }
                 }
-                L19Text(text: "\(L19ChapterWords.stop(stop?.number ?? 1, lang: lang)) · \(L19Copy.storyWord.text(lang))", style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+                L19Text(text: "\(L19ChapterWords.stop(stop?.number ?? 1, lang: lang)) · \(L19Copy.stopStory.text(lang).replacingOccurrences(of: lang == .en ? "Stop · " : "站 · ", with: ""))", style: .caption, weight: .semibold, color: CheinColor.textSecondary)
                 L19Text(text: stop?.name.text(lang) ?? "", style: .title3, weight: .bold)
                 L19Text(text: stop?.story.text(lang) ?? "")
                 L19Text(text: stop?.passed.text(lang) ?? "", color: CheinColor.textSecondary)
@@ -805,7 +812,7 @@ struct L19PlaySession: View {
                         }
                         .buttonStyle(.plain)
                         .padding(.horizontal, CheinSpace.side)
-                        .accessibilityLabel(Text(L19Copy.packTitle.text(lang)))
+                        .accessibilityLabel(Text(L19Copy.openPackLabel.text(lang)))
                         L19Text(text: L19Copy.packHint.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
                         Spacer()
                     }

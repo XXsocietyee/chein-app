@@ -409,3 +409,321 @@ extension L19Look {
         family == "paper" && background == "auto" ? CheinColor.primaryText : CheinColor.textPrimary
     }
 }
+
+private struct L19KitVerdict {
+    let title: CheinCopy
+    let body: CheinCopy
+    let points: Int
+    let item: CheinCopy?
+    let result: CheinCopy
+    let grantItem: Bool
+    let success: Bool
+}
+
+struct L19NodeKit: View {
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    let stop: L19Stop
+
+    @State private var picked: Int?
+    @State private var tries = 0
+    @State private var hintLevel = 0
+    @State private var revealed = false
+    @State private var shot = false
+    @State private var stepID = ""
+    @State private var verdict: L19KitVerdict?
+    @State private var recorded = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L19Text(
+                    text: "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(stop.name.text(lang))",
+                    style: .caption,
+                    weight: .semibold,
+                    color: CheinColor.textSecondary
+                )
+                if let kit = L19KitTable.kit(for: stop.id) {
+                    switch kit {
+                    case .qa(let quiz): quizView(quiz)
+                    case .photo(let photo): photoView(photo)
+                    case .branch(let branch): branchView(branch)
+                    }
+                } else {
+                    L19Text(text: stop.story.text(lang))
+                    CheinButton(L19Copy.continueWalk.text(lang), haptic: .success) {
+                        model.recordKit(stopID: stop.id, result: L19Copy.solved, points: 30, grantItem: true)
+                        model.continueKit()
+                    }
+                }
+                if let verdict {
+                    verdictView(verdict)
+                }
+            }
+            .padding(CheinSpace.side)
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .cheinGround(.content)
+        .onAppear {
+            if stepID.isEmpty, case .branch(let branch) = L19KitTable.kit(for: stop.id) {
+                stepID = branch.start
+            }
+        }
+        .onDisappear {
+            if recorded, model.pendingPrize != nil, model.sheet == nil {
+                model.continueKit()
+            }
+        }
+    }
+
+    private func quizView(_ quiz: L19QAKit) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L19Text(text: L19Copy.choiceQA.text(lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+            L19Text(text: quiz.title.text(lang), style: .title3, weight: .bold)
+            if !quiz.lead.text(lang).isEmpty {
+                L19Text(text: quiz.lead.text(lang), style: .footnote, color: CheinColor.textSecondary)
+            }
+            ForEach(Array(quiz.options.enumerated()), id: \.offset) { index, option in
+                optionButton(index: index, title: option.text.text(lang), mark: ["A", "B", "C", "D"][min(index, 3)])
+            }
+            if hintLevel > 0, quiz.hints.indices.contains(hintLevel - 1) {
+                L19Text(
+                    text: hintLine(hintLevel, quiz.hints.count, quiz.hints[hintLevel - 1].text(lang)),
+                    style: .footnote
+                )
+            }
+            if !quiz.hints.isEmpty, verdict == nil {
+                HStack(alignment: .center, spacing: CheinSpace.side) {
+                    Button {
+                        if hintLevel >= quiz.hints.count {
+                            revealed = true
+                            show(
+                                L19KitVerdict(
+                                    title: L19Copy.sawAnswer,
+                                    body: quiz.fail.text(lang).isEmpty ? L19Copy.sawAnswerNote : quiz.fail,
+                                    points: 15,
+                                    item: nil,
+                                    result: L19Copy.sawAnswer,
+                                    grantItem: false,
+                                    success: true
+                                )
+                            )
+                        } else {
+                            hintLevel += 1
+                        }
+                    } label: {
+                        Text((hintLevel >= quiz.hints.count ? L19Copy.revealAnswer : L19Copy.wantHint).text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    L19Text(text: L19Copy.topPuzzle.text(lang), style: .caption, color: CheinColor.textSecondary)
+                }
+            }
+            if verdict == nil {
+                CheinButton(L19Copy.confirmAnswer.text(lang)) {
+                    guard let picked else {
+                        model.report(L19Copy.pickFirst, haptic: .warning)
+                        return
+                    }
+                    let option = quiz.options[picked]
+                    tries += 1
+                    let ok = option.ok
+                    show(
+                        L19KitVerdict(
+                            title: ok ? L19Copy.correct : L19Copy.notQuite,
+                            body: ok ? quiz.pass : (option.feedback.text(lang).isEmpty ? quiz.fail : option.feedback),
+                            points: tries == 1 ? 90 : 60,
+                            item: ok && tries == 1 ? L19Copy.oldPostcard : nil,
+                            result: tries == 1 ? L19Copy.solved : CheinCopy(zh: "\(L19Copy.solvedTry.zh) \(tries) 次", en: "\(L19Copy.solvedTry.en) \(tries)"),
+                            grantItem: ok && tries == 1,
+                            success: ok
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private func photoView(_ photo: L19PhotoKit) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L19Text(text: L19Copy.photoCheck.text(lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+            L19Text(text: photo.title.text(lang), style: .title3, weight: .bold)
+            L19Text(text: photo.note.text(lang), style: .footnote, color: CheinColor.textSecondary)
+            ZStack {
+                if shot {
+                    L19Photo(name: L19Media.still(0))
+                } else {
+                    CheinColor.surface
+                    L19Text(text: photo.requirement.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: CheinSpace.rowHeight * 4)
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
+            HStack(spacing: CheinSpace.side) {
+                CheinButton(shot ? L19Copy.retake.text(lang) : L19Copy.takeUpload.text(lang), kind: .secondary) {
+                    shot = true
+                }
+                Button {
+                    guard shot else {
+                        model.report(photo.requirement, haptic: .warning)
+                        return
+                    }
+                    show(
+                        L19KitVerdict(
+                            title: L19Copy.photoPassed,
+                            body: L19Copy.photoPassedBody,
+                            points: 30,
+                            item: L19Copy.cornerCard,
+                            result: L19Copy.solved,
+                            grantItem: true,
+                            success: true
+                        )
+                    )
+                } label: {
+                    Text(L19Copy.submitPhoto.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                        .opacity(shot ? 1 : 0.5)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func branchView(_ branch: L19BranchKit) -> some View {
+        let step = branch.steps[stepID.isEmpty ? branch.start : stepID] ?? branch.steps[branch.start]
+        return VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L19Text(text: L19Copy.branchStory.text(lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+            L19Text(text: step?.title.text(lang) ?? "", style: .title3, weight: .bold)
+            L19Text(text: step?.body.text(lang) ?? "")
+            if verdict == nil {
+                ForEach(Array((step?.options ?? []).enumerated()), id: \.offset) { _, option in
+                    Button {
+                        choose(branch, option)
+                    } label: {
+                        Text(option.text.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                            .padding(CheinSpace.side)
+                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    }
+                    .buttonStyle(.plain)
+                }
+                L19Text(text: L19Copy.noRightWrong.text(lang), style: .footnote, color: CheinColor.textSecondary)
+            }
+        }
+    }
+
+    private func choose(_ branch: L19BranchKit, _ option: L19BranchOption) {
+        guard let next = branch.steps[option.next] else { return }
+        stepID = option.next
+        if next.end || next.options.isEmpty {
+            show(
+                L19KitVerdict(
+                    title: next.title,
+                    body: next.body,
+                    points: 30,
+                    item: next.label.text(lang).isEmpty ? nil : next.label,
+                    result: L19Copy.choseBranch,
+                    grantItem: false,
+                    success: true
+                )
+            )
+        } else {
+            stepID = option.next
+        }
+    }
+
+    private func optionButton(index: Int, title: String, mark: String) -> some View {
+        let on = picked == index
+        return Button {
+            guard verdict == nil else { return }
+            picked = index
+        } label: {
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                Text(mark)
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            }
+            .padding(.trailing, CheinSpace.side)
+            .background(on ? CheinColor.primaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func verdictView(_ verdict: L19KitVerdict) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L19Text(text: verdict.title.text(lang), style: .title3, weight: .bold, align: .center)
+            L19Text(text: verdict.body.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+            if verdict.success {
+                HStack(spacing: CheinSpace.side) {
+                    Text(puzzlePoints(verdict.points))
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .lineLimit(nil)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                    if let item = verdict.item {
+                        Text("\(L19Copy.gotItem.text(lang)) \(item.text(lang))")
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.surface, in: Capsule())
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .center)
+                CheinButton(L19Copy.resume.text(lang), haptic: .success) { model.continueKit() }
+            } else {
+                CheinButton(L19Copy.tryAgain.text(lang), kind: .secondary) {
+                    self.verdict = nil
+                    picked = nil
+                }
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+    }
+
+    private func show(_ next: L19KitVerdict) {
+        verdict = next
+        guard next.success, !recorded else { return }
+        recorded = true
+        model.recordKit(stopID: stop.id, result: next.result, points: next.points, grantItem: next.grantItem)
+        model.pulse(next.success ? .success : .warning)
+    }
+
+    private func hintLine(_ level: Int, _ total: Int, _ text: String) -> String {
+        lang == .en ? "Hint \(level)/\(total)  \(text)" : "提示 \(level)/\(total)　\(text)"
+    }
+
+    private func puzzlePoints(_ points: Int) -> String {
+        lang == .en ? "+\(points) puzzle points" : "+\(points) 解谜分"
+    }
+}
