@@ -361,6 +361,7 @@ struct L03GlassButton: View {
     let symbol: String
     let label: String
     var badge: String?
+    var lit = false
     let action: () -> Void
     @State private var taps = 0
 
@@ -383,8 +384,10 @@ struct L03GlassButton: View {
                 }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(CheinColor.textPrimary)
-        .background(.ultraThinMaterial, in: Circle())
+        .foregroundStyle(lit ? CheinColor.success : CheinColor.textPrimary)
+        .background {
+            Circle().fill(lit ? AnyShapeStyle(CheinColor.success.opacity(0.22)) : AnyShapeStyle(.ultraThinMaterial))
+        }
         .accessibilityLabel(label)
         .cheinHaptic(.light, trigger: taps)
     }
@@ -753,7 +756,7 @@ struct L03SpotSheet: View {
 
     @ViewBuilder private var sessionActions: some View {
         if checked {
-            CheinButton(L03Text.checked.text(lang), enabled: false, disabledReason: L03Text.stampReason.text(lang)) {}
+            CheinButton(L03Text.checked.text(lang), enabled: false) {}
         } else if arrived {
             CheinButton(L03Text.checkIn.text(lang), haptic: .heavy) {
                 dismiss()

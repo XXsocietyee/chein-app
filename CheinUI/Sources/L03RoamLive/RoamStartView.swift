@@ -66,7 +66,7 @@ struct RoamStartPage: View {
                     .padding(CheinSpace.side)
                 }
                 map
-                    .frame(height: L03Measure.mapBand)
+                    .frame(height: L03Measure.mapBand + CheinRadius.s)
                     .clipShape(CheinRadius.continuous(CheinRadius.card))
                     .padding(CheinSpace.side)
                 L03SectionTitle(text: L03Text.pickRoute.text(lang))
@@ -80,8 +80,8 @@ struct RoamStartPage: View {
                                 Image(systemName: choice.symbol)
                                     .font(.chein(.body, weight: .semibold))
                                     .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.side * 2, height: CheinSpace.side * 2)
-                                    .background(L03Paint.color(choice.tone), in: CheinRadius.continuous(CheinRadius.xs))
+                                    .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
+                                    .background(CheinColor.secondaryFill, in: Circle())
                                 VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                                     Text(choice.name.text(lang))
                                         .font(.chein(.body, weight: .semibold))
@@ -121,7 +121,7 @@ struct RoamStartPage: View {
                 .padding(.top, CheinSpace.side)
                 L03SectionTitle(text: L03Text.checks.text(lang))
                 VStack(spacing: 0) {
-                    check(L03Text.permission.text(lang), symbol: "location.fill", sub: nil, value: blocked ? L03Text.off.text(lang) : L03Text.on.text(lang), tint: blocked ? CheinColor.destructive : CheinColor.success) {
+                    check(L03Text.permission.text(lang), symbol: "location.fill", sub: nil, value: blocked ? L03Text.off.text(lang) : L03Text.on.text(lang)) {
                         if blocked {
                             chrome.ask(L03Dialog(title: L03Text.allowTitle, message: L03Text.allowMap, confirm: L03Text.allow, destructive: false) {
                                 mode = "normal"
@@ -130,10 +130,10 @@ struct RoamStartPage: View {
                             chrome.say(L03Text.locationOn, lang)
                         }
                     }
-                    check(L03Text.camera.text(lang), symbol: "camera.fill", sub: nil, value: L03Text.on.text(lang), tint: CheinColor.success) {
+                    check(L03Text.camera.text(lang), symbol: "camera.fill", sub: nil, value: L03Text.on.text(lang)) {
                         chrome.say(L03Text.cameraOn, lang)
                     }
-                    check(L03Text.safety.text(lang), symbol: "flag.fill", sub: L03Text.safetySub.text(lang), value: nil, tint: nil) {
+                    check(L03Text.safety.text(lang), symbol: "flag.fill", sub: L03Text.safetySub.text(lang), value: nil) {
                         sheet = .safety
                     }
                 }
@@ -219,19 +219,19 @@ struct RoamStartPage: View {
                 }
             }
         }
-        .tint(CheinColor.accent)
+        .tint(CheinColor.success)
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
-    private func check(_ title: String, symbol: String, sub: String?, value: String?, tint: Color?, action: @escaping () -> Void) -> some View {
+    private func check(_ title: String, symbol: String, sub: String?, value: String?, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: symbol)
-                    .font(.chein(.footnote, weight: .semibold))
+                    .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.side * 2, height: CheinSpace.side * 2)
-                    .background(tint ?? CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                    .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
+                    .background(CheinColor.secondaryFill, in: Circle())
                 VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                     Text(title)
                         .font(.chein(.body))
@@ -283,7 +283,7 @@ struct RoamStartPage: View {
             }
             .background(CheinColor.ground.ignoresSafeArea())
         case .pin(let id):
-            L03SpotSheet(poi: L03Data.poi(id))
+            L03RoamPinSheet(poi: L03Data.poi(id)) { sheet = nil }
         }
     }
 }
