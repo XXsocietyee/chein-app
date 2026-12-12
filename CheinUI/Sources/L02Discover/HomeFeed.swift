@@ -14,7 +14,6 @@ struct L02HomeFeed: View {
     @State private var splashAd = 0
     @State private var recoID: String?
     @State private var xmasID: String?
-    @State private var promoTaps = 0
 
     private var live: String { mode.isEmpty ? state : mode }
 
@@ -33,7 +32,7 @@ struct L02HomeFeed: View {
                                 CheinCopy(zh: "把同好聚在一起。", en: "Bring like-minded people together."),
                                 CheinCopy(zh: "建一个俱乐部，带成员去走城市主题、办线下活动。成员报名、签到和结算都在城瘾里完成。", en: "Create a club to lead members on city themes and offline events. Member sign-ups, check-ins, and settlement all happen in Chein."),
                                 CheinCopy(zh: "创建俱乐部", en: "Create club"),
-                                "clubs",
+                                CheinLink.to("clubs"),
                                 proxy,
                                 2,
                                 geo.size.height,
@@ -45,7 +44,7 @@ struct L02HomeFeed: View {
                                 CheinCopy(zh: "让你的店成为城市据点。", en: "Make your store a city hub."),
                                 CheinCopy(zh: "玩家沿着路线走到你店门口，打卡、停留、消费。入驻后你的店会出现在附近玩家的地图和主题里。", en: "Players follow the route to your door to check in, stay, and spend. Once you join, your shop appears on nearby players’ maps and in themes."),
                                 CheinCopy(zh: "申请入驻", en: "Apply to join"),
-                                "merchant-intro",
+                                CheinLink.to("merchant-intro"),
                                 proxy,
                                 3,
                                 geo.size.height,
@@ -86,7 +85,7 @@ struct L02HomeFeed: View {
 
     private var wash: some View {
         Circle()
-            .fill(CheinColor.sealInk.opacity(0.45))
+            .fill(CheinColor.sealInk)
             .frame(width: CheinSpace.rowHeight * 6, height: CheinSpace.rowHeight * 6)
             .blur(radius: CheinSpace.sectionTop)
             .offset(y: -CheinSpace.rowHeight)
@@ -96,10 +95,10 @@ struct L02HomeFeed: View {
     private var nav: some View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
-            L02IconButton(system: "magnifyingglass", label: L02Copy.search) { session.open("search") }
+            L02IconButton(system: "magnifyingglass", label: L02Copy.search) { session.open(CheinLink.to("search")) }
             ZStack(alignment: .topTrailing) {
                 L02IconButton(system: "bell", label: CheinCopy(zh: "通知", en: "Notifications")) {
-                    session.open("notifications")
+                    session.open(CheinLink.to("notifications"))
                 }
                 if session.unread > 0 {
                     Text("\(session.unread)")
@@ -171,7 +170,7 @@ struct L02HomeFeed: View {
 
     private var splashWash: some View {
         LinearGradient(
-            colors: splashAd == 0 ? [CheinColor.sealInk, CheinColor.ground] : splashAd == 1 ? [CheinColor.surface, CheinColor.ground] : [CheinColor.warning.opacity(0.8), CheinColor.ground],
+            colors: splashAd == 0 ? [CheinColor.sealInk, CheinColor.ground] : splashAd == 1 ? [CheinColor.surface, CheinColor.ground] : [CheinColor.warning, CheinColor.ground],
             startPoint: .top,
             endPoint: .bottom
         )
@@ -203,24 +202,15 @@ struct L02HomeFeed: View {
                             .font(.chein(.title3, weight: .bold))
                             .foregroundStyle(CheinColor.primaryText)
                             .l02Wrap()
-                        Button {
-                            promoTaps += 1
-                            mode = "normal"
-                            session.open("xmas-intro")
-                        } label: {
-                            Text(CheinCopy(zh: "去看看", en: "Take a look").text(lang))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.primaryFill)
-                                .l02Wrap()
-                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                                .background(CheinColor.sealInk, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .cheinHaptic(.medium, trigger: promoTaps)
                     }
                     .padding(CheinSpace.side)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(CheinColor.primaryFill)
+                    CheinButton(CheinCopy(zh: "去看看", en: "Take a look").text(lang)) {
+                        mode = "normal"
+                        session.open(CheinLink.to("xmas-intro"))
+                    }
+                    .padding(CheinSpace.side)
                 }
                 .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.l))
                 .padding(.horizontal, CheinSpace.sectionTop)
@@ -308,7 +298,7 @@ struct L02HomeFeed: View {
                     title: CheinCopy(zh: "这个城市还没有推荐主题", en: "No recommended themes in this city yet").text(lang),
                     detail: CheinCopy(zh: "换个城市看看，或者去搜索", en: "Try another city, or search").text(lang),
                     symbol: "point.topleft.down.curvedto.point.bottomright.up",
-                    action: { session.open("city-picker") },
+                    action: { session.open(CheinLink.to("city-picker")) },
                     actionTitle: L02Copy.switchCity.text(lang)
                 )
                 .padding(.top, CheinSpace.rowHeight * 2)
@@ -319,7 +309,7 @@ struct L02HomeFeed: View {
                         .foregroundStyle(CheinColor.textSecondary)
                         .l02Wrap()
                     Spacer(minLength: CheinSpace.side)
-                    link(L02Copy.all.text(lang)) { session.open("topic-list") }
+                    link(L02Copy.all.text(lang)) { session.open(CheinLink.to("topic-list")) }
                 }
                 if live == "refreshing" {
                     L02RefreshPill(text: CheinCopy(zh: "正在更新推荐主题…", en: "Updating recommended themes…").text(lang))
@@ -339,7 +329,7 @@ struct L02HomeFeed: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: CheinSpace.cardGap) {
                             ForEach(L02Topics.reco) { topic in
-                                Button { session.open("topic-detail") } label: {
+                                Button { session.open(CheinLink.to("topic-detail")) } label: {
                                     recoCard(topic)
                                 }
                                 .buttonStyle(.plain)
@@ -412,7 +402,7 @@ struct L02HomeFeed: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .l02Wrap()
                 Spacer(minLength: CheinSpace.side)
-                link(CheinCopy(zh: "官方活动", en: "Official events").text(lang)) { session.open("activity-list") }
+                link(CheinCopy(zh: "官方活动", en: "Official events").text(lang)) { session.open(CheinLink.to("activity-list")) }
             }
             if live == "refreshing" {
                 L02RefreshPill(text: CheinCopy(zh: "正在更新附近活动…", en: "Updating nearby events…").text(lang))
@@ -436,7 +426,7 @@ struct L02HomeFeed: View {
                     title: CheinCopy(zh: "附近暂时没有主题", en: "No themes nearby right now").text(lang),
                     detail: CheinCopy(zh: "换个城市看看，或者去搜索", en: "Try another city, or search").text(lang),
                     symbol: "mappin",
-                    action: { session.open("city-picker") },
+                    action: { session.open(CheinLink.to("city-picker")) },
                     actionTitle: L02Copy.switchCity.text(lang)
                 )
             } else {
@@ -464,7 +454,7 @@ struct L02HomeFeed: View {
     }
 
     private func nearCard(badge: String, dist: String?, title: String, page: String) -> some View {
-        Button { session.open(page) } label: {
+        Button { session.open(CheinLink.to(page)) } label: {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 ZStack(alignment: .top) {
                     CheinColor.surface
@@ -494,7 +484,7 @@ struct L02HomeFeed: View {
                                 .l02Wrap()
                                 .padding(.horizontal, CheinSpace.side)
                                 .frame(minHeight: CheinHit.minimum)
-                                .background(CheinColor.ground.opacity(0.55), in: Capsule())
+                                .background(CheinColor.secondaryFill, in: Capsule())
                                 .padding(CheinSpace.side)
                         }
                     }
@@ -513,7 +503,7 @@ struct L02HomeFeed: View {
 
     private func story(_ title: CheinCopy, _ eyebrow: String, _ lead: CheinCopy, _ body: CheinCopy, _ button: CheinCopy, _ page: String, _ proxy: ScrollViewProxy, _ index: Int, _ height: CGFloat, _ tint: Color) -> some View {
         ZStack(alignment: .bottomLeading) {
-            LinearGradient(colors: [tint.opacity(0.55), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [tint, CheinColor.ground], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 head(title, eyebrow)
                     .padding(.top, CheinSpace.rowHeight)
@@ -526,7 +516,7 @@ struct L02HomeFeed: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l02Wrap()
-                L02Pill(title: button.text(lang)) { session.open(page) }
+                CheinButton(button.text(lang)) { session.open(CheinLink.to(page)) }
                 chevron(proxy, index + 1)
             }
         }
@@ -547,7 +537,8 @@ struct L02HomeFeed: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l02Wrap()
-                L02Pill(title: CheinCopy(zh: "去发布", en: "Post").text(lang)) { session.open("publish") }
+                CheinButton(CheinCopy(zh: "去发布", en: "Post").text(lang)) { session.open(CheinLink.to("publish")) }
+                    .accessibilityLabel(Text(CheinCopy(zh: "去发布", en: "Post").text(lang)))
                 chevron(proxy, 5)
             }
         }
@@ -563,7 +554,7 @@ struct L02HomeFeed: View {
                 .padding(.horizontal, CheinSpace.side)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: CheinSpace.cardGap) {
-                    Button { session.open("xmas-intro") } label: {
+                    Button { session.open(CheinLink.to("xmas-intro")) } label: {
                         xmasIntro
                     }
                     .buttonStyle(.plain)
@@ -592,7 +583,7 @@ struct L02HomeFeed: View {
         .frame(minHeight: height, alignment: .top)
         .background {
             ZStack {
-                LinearGradient(colors: [CheinColor.sealInk.opacity(0.85), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [CheinColor.sealInk, CheinColor.ground], startPoint: .top, endPoint: .bottom)
                 L02Snow()
             }
         }
@@ -623,15 +614,15 @@ struct L02HomeFeed: View {
     }
 
     private func xmasCity(_ city: L02Xmas) -> some View {
-        Button { session.open("xmas-hunt") } label: {
+        VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
-                LinearGradient(colors: [CheinColor.sealInk.opacity(0.45), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [CheinColor.sealInk, CheinColor.ground], startPoint: .top, endPoint: .bottom)
                 Text("\(city.no) / \(L02XmasCities.all.count)")
                     .font(.chein(.caption, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .padding(.horizontal, CheinSpace.cardGap / 2)
                     .padding(.vertical, CheinSpace.cardGap / 4)
-                    .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
+                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(CheinSpace.side)
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -649,28 +640,22 @@ struct L02HomeFeed: View {
                     }
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
-                    Button { session.open("xmas-hunt") } label: {
-                        Text(CheinCopy(zh: "进入", en: "Enter").text(lang))
-                            .font(.chein(.subhead, weight: .bold))
-                            .foregroundStyle(CheinColor.sealInk)
-                            .l02Wrap()
-                            .padding(.horizontal, CheinSpace.sectionTop)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.primaryFill, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
                 }
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.85)], startPoint: .top, endPoint: .bottom)
-                )
+                .background(CheinColor.ground)
             }
-            .frame(width: CheinSpace.rowHeight * 5)
-            .frame(maxHeight: .infinity)
-            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onTapGesture { session.open(CheinLink.to("xmas-hunt")) }
+            CheinButton(CheinCopy(zh: "进入", en: "Enter").text(lang)) { session.open(CheinLink.to("xmas-hunt")) }
+                .padding(CheinSpace.side)
+                .accessibilityLabel(Text(CheinCopy(zh: "进入\(city.name.zh)", en: "Enter \(city.name.en)").text(lang)))
         }
-        .buttonStyle(.plain)
+        .frame(width: CheinSpace.rowHeight * 5)
+        .frame(maxHeight: .infinity)
+        .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.card))
+        .clipShape(CheinRadius.continuous(CheinRadius.card))
     }
 
     private var feed: some View {
@@ -695,7 +680,7 @@ struct L02HomeFeed: View {
                     action: nil,
                     actionTitle: nil
                 )
-            } else {
+            } else if live == "normal" || live == "refreshing" || live == "load-more-error" || live == "offline" || live == "locate" || live == "splash" || live == "promo" {
                 let cards = segment == 0 ? L02Feed.topics + extra : L02Feed.activities
                 ForEach(cards) { card in
                     feedCard(card)
@@ -748,7 +733,7 @@ struct L02HomeFeed: View {
 
     private func feedCard(_ card: L02FeedCard) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { session.open(card.page) } label: {
+            Button { session.open(CheinLink.to(card.page)) } label: {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     Spacer(minLength: 0)
                     Text(card.eyebrow.text(lang))
@@ -773,8 +758,8 @@ struct L02HomeFeed: View {
                 )
             }
             .buttonStyle(.plain)
-            meta(L02Copy.price, card.priceText(lang), bold: true, chevron: false) { session.open(card.page) }
-            meta(L02Copy.time, card.time.text(lang), bold: false, chevron: false) { session.open(card.page) }
+            meta(L02Copy.price, card.priceText(lang), bold: true, chevron: false) { session.open(CheinLink.to(card.page)) }
+            meta(L02Copy.time, card.time.text(lang), bold: false, chevron: false) { session.open(CheinLink.to(card.page)) }
             meta(L02Copy.place, card.place.text(lang), bold: false, chevron: true) {
                 address = (card.name.text(lang), card.place.text(lang))
             }
@@ -827,12 +812,11 @@ private struct L02PacDots: View {
             HStack(spacing: CheinSpace.side) {
                 ForEach(0..<count, id: \.self) { index in
                     Circle()
-                        .fill(index % 4 == 3 ? CheinColor.success : CheinColor.warning)
+                        .fill(index < step ? CheinColor.ground : (index % 4 == 3 ? CheinColor.success : CheinColor.warning))
                         .frame(
                             width: index % 4 == 3 ? CheinSpace.side : CheinRadius.xs,
                             height: index % 4 == 3 ? CheinSpace.side : CheinRadius.xs
                         )
-                        .opacity(index < step ? 0 : 1)
                 }
             }
             Circle()
@@ -852,37 +836,46 @@ private struct L02PacDots: View {
 }
 
 private struct L02Confetti: View {
-    private let colors = [CheinColor.sealInk, CheinColor.warning, CheinColor.success, CheinColor.accent]
-
     var body: some View {
-        GeometryReader { geo in
-            ForEach(0..<18, id: \.self) { index in
-                Circle()
-                    .fill(colors[index % colors.count].opacity(0.85))
-                    .frame(width: CheinRadius.s, height: CheinRadius.s)
-                    .position(
-                        x: geo.size.width * CGFloat((index * 37) % 100) / 100,
-                        y: geo.size.height * CGFloat((index * 53) % 100) / 100
-                    )
-            }
+        ZStack {
+            speck(CheinColor.sealInk, -CheinSpace.rowHeight, -CheinSpace.sectionTop)
+            speck(CheinColor.warning, CheinSpace.rowHeight, CheinSpace.side)
+            speck(CheinColor.success, CheinSpace.sectionTop, CheinSpace.rowHeight)
+            speck(CheinColor.accent, -CheinSpace.sectionTop, CheinSpace.rowHeight)
+            speck(CheinColor.warning, CheinSpace.side, -CheinSpace.rowHeight)
+            speck(CheinColor.success, -CheinSpace.side, CheinSpace.sectionTop)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+    }
+
+    private func speck(_ color: Color, _ x: CGFloat, _ y: CGFloat) -> some View {
+        Circle()
+            .fill(color)
+            .frame(width: CheinRadius.s, height: CheinRadius.s)
+            .offset(x: x, y: y)
     }
 }
 
 private struct L02Snow: View {
     var body: some View {
-        GeometryReader { geo in
-            ForEach(0..<12, id: \.self) { index in
-                Circle()
-                    .fill(CheinColor.primaryFill.opacity(0.45))
-                    .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                    .position(
-                        x: geo.size.width * CGFloat((index * 41) % 100) / 100,
-                        y: geo.size.height * CGFloat((index * 17) % 80) / 100
-                    )
-            }
+        ZStack {
+            flake(-CheinSpace.rowHeight, CheinSpace.side)
+            flake(CheinSpace.sectionTop, CheinSpace.rowHeight)
+            flake(CheinSpace.rowHeight, -CheinSpace.sectionTop)
+            flake(-CheinSpace.sectionTop, CheinSpace.rowHeight)
+            flake(CheinSpace.side, CheinSpace.sectionTop)
+            flake(-CheinSpace.side, -CheinSpace.rowHeight)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func flake(_ x: CGFloat, _ y: CGFloat) -> some View {
+        Circle()
+            .fill(CheinColor.primaryFill)
+            .frame(width: CheinRadius.xs, height: CheinRadius.xs)
+            .offset(x: x, y: y)
     }
 }

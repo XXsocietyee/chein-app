@@ -27,8 +27,8 @@ struct L02TopicList: View {
                 HStack {
                     CheinBackButton { session.pop() }
                     Spacer()
-                    L02IconButton(system: "magnifyingglass", label: L02Copy.search) { session.open("search") }
-                    L02IconButton(system: "map", label: CheinCopy(zh: "地图", en: "Map")) { session.open("search-map") }
+                    L02IconButton(system: "magnifyingglass", label: L02Copy.search) { session.open(CheinLink.to("search")) }
+                    L02IconButton(system: "map", label: CheinCopy(zh: "地图", en: "Map")) { session.open(CheinLink.to("search-map")) }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 L02LargeTitle(
@@ -60,10 +60,10 @@ struct L02TopicList: View {
                         title: CheinCopy(zh: "暂时没有主题", en: "No themes right now").text(lang),
                         detail: CheinCopy(zh: "这个城市还没有推荐主题，换个城市看看", en: "This city has no featured themes yet. Try another city.").text(lang),
                         symbol: "point.topleft.down.curvedto.point.bottomright.up",
-                        action: { session.open("city-picker") },
+                        action: { session.open(CheinLink.to("city-picker")) },
                         actionTitle: L02Copy.switchCity.text(lang)
                     )
-                } else if shown.isEmpty {
+                } else if state == "normal" || state == "refreshing" || state == "offline", shown.isEmpty {
                     L02StateBox(
                         title: CheinCopy(zh: "暂时没有主题", en: "No themes right now").text(lang),
                         detail: lang == .en ? "「 \(chips[chip].en) 」 No themes under yet" : "「\(chips[chip].zh)」下还没有主题",
@@ -71,9 +71,9 @@ struct L02TopicList: View {
                         action: nil,
                         actionTitle: nil
                     )
-                } else {
+                } else if state == "normal" || state == "refreshing" || state == "offline" {
                     ForEach(shown) { topic in
-                        Button { session.open("topic-detail") } label: {
+                        Button { session.open(CheinLink.to("topic-detail")) } label: {
                             VStack(alignment: .leading, spacing: CheinSpace.side) {
                                 ZStack(alignment: .topLeading) {
                                     CheinColor.secondaryFill
@@ -83,7 +83,7 @@ struct L02TopicList: View {
                                         .l02Wrap()
                                         .padding(.horizontal, CheinSpace.cardGap / 2)
                                         .padding(.vertical, CheinSpace.cardGap / 4)
-                                        .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
+                                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                                         .padding(CheinSpace.side)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
@@ -222,10 +222,10 @@ struct L02ActivityList: View {
                         title: CheinCopy(zh: "登录后查看我的活动", en: "Log in to view my events").text(lang),
                         detail: CheinCopy(zh: "你参与过的官方活动会出现在这里", en: "Official events you've joined will show here").text(lang),
                         symbol: "person",
-                        action: { session.open("login") },
+                        action: { session.open(CheinLink.to("login")) },
                         actionTitle: L02Copy.login.text(lang)
                     )
-                } else if shown.isEmpty {
+                } else if state == "normal" || state == "refreshing" || (state == "signed-out" && tab != 3), shown.isEmpty {
                     L02StateBox(
                         title: query.isEmpty ? emptyTitles[tab].text(lang) : CheinCopy(zh: "没有找到相关活动", en: "No matching events found").text(lang),
                         detail: query.isEmpty ? nil : CheinCopy(zh: "换个关键词试试，当前：「\(query)」", en: "Try another keyword. Current: “\(query)”").text(lang),
@@ -233,14 +233,14 @@ struct L02ActivityList: View {
                         action: nil,
                         actionTitle: nil
                     )
-                } else {
+                } else if state == "normal" || state == "refreshing" || (state == "signed-out" && tab != 3) {
                     Text(summary)
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textTertiary)
                         .l02Wrap()
                         .padding(.horizontal, CheinSpace.side)
                     ForEach(shown) { event in
-                        Button { session.open("activity-detail") } label: {
+                        Button { session.open(CheinLink.to("activity-detail")) } label: {
                             VStack(alignment: .leading, spacing: CheinSpace.side) {
                                 ZStack {
                                     CheinColor.secondaryFill
@@ -304,6 +304,7 @@ struct L02ActivityList: View {
                             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(Text(CheinCopy(zh: "查看活动 \(event.title.zh)", en: "View event \(event.title.en)").text(lang)))
                         .padding(.horizontal, CheinSpace.side)
                     }
                 }

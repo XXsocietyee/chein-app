@@ -224,19 +224,14 @@ struct L02UndoBar: View {
 
 struct L02RefreshPill: View {
     let text: String
-    @State private var spin = false
 
     var body: some View {
         HStack {
             Spacer(minLength: CheinSpace.side)
             HStack(spacing: CheinSpace.cardGap / 2) {
                 Circle()
-                    .trim(from: 0.15, to: 0.85)
-                    .stroke(CheinColor.textSecondary, lineWidth: 2)
+                    .fill(CheinColor.textSecondary)
                     .frame(width: CheinRadius.s, height: CheinRadius.s)
-                    .rotationEffect(.degrees(spin ? 360 : 0))
-                    .animation(.linear(duration: CheinUndo.window / 5).repeatForever(autoreverses: false), value: spin)
-                    .onAppear { spin = true }
                     .accessibilityHidden(true)
                 Text(text)
                     .font(.chein(.caption))

@@ -46,7 +46,7 @@ struct L02Square: View {
                     }
                 } else if let gone = goneCopy {
                     L02StateBox(title: gone.0.text(lang), detail: nil, action: { session.pop() }, actionTitle: gone.1.text(lang), primary: false)
-                } else {
+                } else if live == "normal" || live == "no-media" || live == "long-value" || live == "owner" || live == "comments-empty" || live == "comments-error" || live == "submitting" {
                     thread
                 }
             }
@@ -62,7 +62,6 @@ struct L02Square: View {
                     onConfirm: {
                         confirmDeletePost = false
                         mode = "unavailable"
-                        session.say(L02Copy.deleted, lang)
                     },
                     onCancel: { confirmDeletePost = false }
                 )
@@ -155,6 +154,7 @@ struct L02Square: View {
                             .background(CheinColor.secondaryFill, in: Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(CheinCopy(zh: "打开用户主页", en: "Open user profile").text(lang)))
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         Text(author.text(lang))
                             .font(.chein(.body, weight: .semibold))
@@ -213,15 +213,15 @@ struct L02Square: View {
                             .foregroundStyle(CheinColor.textSecondary)
                             .l02Wrap()
                         HStack(spacing: CheinSpace.cardGap) {
-                            L02Pill(title: CheinCopy(zh: "用这个模板", en: "Use this template").text(lang), filled: false) { session.open("template-detail") }
-                            L02Pill(title: CheinCopy(zh: "去玩", en: "Play").text(lang)) { session.open("roam-start") }
+                            L02Pill(title: CheinCopy(zh: "用这个模板", en: "Use this template").text(lang), filled: false) { session.open(CheinLink.to("template-detail")) }
+                            L02Pill(title: CheinCopy(zh: "去玩", en: "Play").text(lang)) { session.open(CheinLink.to("roam-start")) }
                         }
                     }
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                     .padding(.leading, CheinHit.minimum + CheinSpace.cardGap)
                     .padding(.trailing, CheinSpace.side)
-                    .onTapGesture { session.open("topic-detail") }
+                    .onTapGesture { session.open(CheinLink.to("topic-detail")) }
                 }
                 HStack(spacing: CheinSpace.side) {
                     countButton(liked ? "heart.fill" : "heart", count: likeCount, label: CheinCopy(zh: "点赞，当前 \(likeCount)", en: "Like, currently \(likeCount)"), tint: liked ? CheinColor.destructive : CheinColor.textPrimary) {
@@ -360,6 +360,7 @@ struct L02Square: View {
             Circle().fill(CheinColor.secondaryFill).frame(width: CheinHit.minimum, height: CheinHit.minimum)
             CheinField(sending ? CheinCopy(zh: "正在发送…", en: "Sending…").text(lang) : CheinCopy(zh: "留下你的评论", en: "Leave your comment").text(lang), text: $comment)
                 .disabled(sending)
+                .accessibilityLabel(Text(CheinCopy(zh: "评论内容，输入后按发送键提交", en: "Comment text. Press Send to submit").text(lang)))
             if sending {
                 Text(CheinCopy(zh: "发送中", en: "Sending").text(lang))
                     .font(.chein(.footnote))
@@ -368,7 +369,7 @@ struct L02Square: View {
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             } else {
                 L02IconButton(system: "paperplane", label: CheinCopy(zh: "发送", en: "Send"), haptic: .medium) { send() }
-                    .opacity(comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.35 : 1)
+                    .accessibilityLabel(Text(CheinCopy(zh: "发送", en: "Send").text(lang)))
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -420,8 +421,8 @@ struct L02Square: View {
         L02Menu(
             title: author.text(lang),
             rows: [
-                (CheinCopy(zh: "查看主页", en: "View profile").text(lang), false, { person = false; session.open("friend-profile") }),
-                (CheinCopy(zh: "发私信", en: "Send direct message").text(lang), false, { person = false; session.open("im-chat") }),
+                (CheinCopy(zh: "查看主页", en: "View profile").text(lang), false, { person = false; session.open(CheinLink.to("friend-profile")) }),
+                (CheinCopy(zh: "发私信", en: "Send direct message").text(lang), false, { person = false; session.open(CheinLink.to("im-chat")) }),
                 (L02Copy.follow.text(lang), false, { person = false; session.say(CheinCopy(zh: "已关注 \(author.zh)", en: "Following \(author.en)"), lang) })
             ],
             onClose: { person = false }
@@ -453,6 +454,7 @@ struct L02Square: View {
             L02Cover(title: CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang), onClose: { sheet = nil }) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     CheinField(CheinCopy(zh: "回复 \(replyWho)", en: "Reply to \(replyWho)").text(lang), text: $reply)
+                        .accessibilityLabel(Text(CheinCopy(zh: "回复内容", en: "Reply content").text(lang)))
                     CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang)) {
                         guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                             session.say(CheinCopy(zh: "先写点什么吧", en: "Write something first"), lang)
@@ -474,10 +476,12 @@ struct L02Square: View {
                         .l02Wrap()
                     Spacer(minLength: CheinSpace.side)
                     CheinGlassClose { sheet = nil }
+                        .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
                 }
                 CheinColor.surface
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
                     .clipShape(CheinRadius.continuous(CheinRadius.card))
+                    .accessibilityLabel(Text(CheinCopy(zh: "大图", en: "Large image").text(lang)))
                 CheinButton(CheinCopy(zh: "保存", en: "Save").text(lang), kind: .secondary) {
                     session.say(L02Copy.savedPhotos, lang)
                 }
