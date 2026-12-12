@@ -70,6 +70,8 @@ struct DiscordSearchPage: View {
             }
         }
         .discordChrome(title: CheinCopy(zh: "搜索", en: "Search").text(lang), showsBack: showsBack)
+        .discordEdgeBack(enabled: showsBack) { session.pop() }
+        .animation(CheinMotion.push, value: session.searchTab)
         .onAppear {
             switch state {
             case "no-results":
@@ -402,6 +404,8 @@ struct DiscordNotifyPage: View {
             }
         }
         .discordChrome(title: CheinCopy(zh: "通知", en: "Notifications").text(lang), showsBack: showsBack)
+        .discordEdgeBack(enabled: showsBack) { session.pop() }
+        .animation(CheinMotion.push, value: session.notifyTab)
         .onAppear {
             switch state {
             case "mentions":
@@ -549,12 +553,97 @@ private extension View {
                     .tint(CheinColor.warning)
             }
         #else
-        self.contextMenu {
-            Button(readTitle, action: read)
-            Button(pinTitle, action: pin)
-            Button(muteTitle, action: mute)
-            Button(deleteTitle, role: .destructive, action: delete)
-        }
+        self.modifier(DiscordNoticeDrag(
+            readTitle: readTitle,
+            pinTitle: pinTitle,
+            muteTitle: muteTitle,
+            deleteTitle: deleteTitle,
+            read: read,
+            pin: pin,
+            mute: mute,
+            delete: delete
+        ))
         #endif
+    }
+}
+
+private struct DiscordNoticeDrag: ViewModifier {
+    let readTitle: String
+    let pinTitle: String
+    let muteTitle: String
+    let deleteTitle: String
+    let read: () -> Void
+    let pin: () -> Void
+    let mute: () -> Void
+    let delete: () -> Void
+
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+    @State private var width: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        ZStack {
+            HStack(spacing: 0) {
+                if drag > 0 {
+                    swipeButton(readTitle, action: read)
+                }
+                Spacer(minLength: 0)
+                if drag < 0 {
+                    swipeButton(pinTitle, action: pin)
+                    swipeButton(muteTitle, action: mute)
+                    swipeButton(deleteTitle, action: delete)
+                }
+            }
+            content
+                .offset(x: drag)
+        }
+        .animation(dragging ? nil : CheinMotion.push, value: drag)
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { width = max(geo.size.width, 1) }
+                    .onChange(of: geo.size.width) { width = max($0, 1) }
+            }
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: CheinRadius.s, coordinateSpace: .local)
+                .onChanged { value in
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    dragging = true
+                    drag = value.translation.width
+                }
+                .onEnded { value in
+                    dragging = false
+                    let projected = value.predictedEndTranslation.width
+                    if projected < -width * 0.5 {
+                        withAnimation(CheinMotion.push) { drag = -width }
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 320_000_000)
+                            delete()
+                            drag = 0
+                        }
+                    } else if projected > width * 0.5 {
+                        withAnimation(CheinMotion.push) { drag = 0 }
+                        read()
+                    } else if projected < -CheinSpace.rowHeight {
+                        withAnimation(CheinMotion.push) { drag = -CheinSpace.rowHeight * 3 }
+                    } else if projected > CheinSpace.rowHeight {
+                        withAnimation(CheinMotion.push) { drag = CheinSpace.rowHeight }
+                    } else {
+                        withAnimation(CheinMotion.push) { drag = 0 }
+                    }
+                }
+        )
+    }
+
+    private func swipeButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.primaryText)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinSpace.rowHeight)
+                .padding(.horizontal, CheinRadius.s)
+        }
+        .buttonStyle(DiscordPress())
     }
 }

@@ -7,6 +7,8 @@ struct DiscordServerCreatePage: View {
 
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
+    @State private var showSetup = false
+    @State private var sealed = false
 
     private var phase: String { session.phase(for: state) }
     private var saving: Bool { phase == "saving" }
@@ -44,6 +46,9 @@ struct DiscordServerCreatePage: View {
             title: CheinCopy(zh: "创建服务器", en: "Create server").text(lang),
             showsBack: showsBack && !steppedBack
         )
+        .discordEdgeBack(enabled: showsBack && !steppedBack) { session.pop() }
+        .animation(CheinMotion.push, value: phase)
+        .overlay { DiscordSetupSheet(presented: $showSetup) }
         .toolbar { toolbar }
         .onAppear {
             switch state {
@@ -54,16 +59,12 @@ struct DiscordServerCreatePage: View {
                     session.serverName = DiscordData.serverName(template: session.serverTemplateID).text(lang)
                 }
             case "step3":
-                if !session.didAutoSetup {
-                    session.didAutoSetup = true
-                    session.sheet = .setup
-                }
+                openSetup()
             default:
                 session.serverNameError = false
             }
-            if phase == "step3", !session.didAutoSetup {
-                session.didAutoSetup = true
-                session.sheet = .setup
+            if phase == "step3" {
+                openSetup()
             }
         }
     }
@@ -230,11 +231,21 @@ struct DiscordServerCreatePage: View {
         }
     }
 
+    private func openSetup() {
+        guard !session.didAutoSetup else { return }
+        session.didAutoSetup = true
+        session.sheet = nil
+        showSetup = true
+    }
+
     private func submitServer() {
         if session.serverName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             session.serverName = CheinCopy(zh: "我的服务器", en: "My servers").text(lang)
         }
-        session.createServer(lang: lang)
+        session.serverPhase = "step3"
+        session.sheet = nil
+        session.didAutoSetup = true
+        showSetup = true
     }
 
     private var created: some View {
@@ -244,6 +255,9 @@ struct DiscordServerCreatePage: View {
                 .foregroundStyle(CheinColor.primaryText)
                 .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                 .background(CheinColor.success, in: Circle())
+                .scaleEffect(sealed ? 1 : 0.6)
+                .onAppear { withAnimation(CheinMotion.pop) { sealed = true } }
+                .cheinHaptic(.heavy, trigger: sealed)
             DiscordText(copy: CheinCopy(zh: "服务器已创建", en: "Server created"), style: .title3, weight: .bold, alignment: .center)
                 .frame(maxWidth: .infinity)
             DiscordText(
@@ -254,7 +268,8 @@ struct DiscordServerCreatePage: View {
             )
             .frame(maxWidth: .infinity)
             CheinButton(CheinCopy(zh: "继续设置", en: "Continue setup").text(lang)) {
-                session.sheet = .setup
+                session.sheet = nil
+                showSetup = true
             }
         }
         .padding(CheinSpace.side)
@@ -264,9 +279,13 @@ struct DiscordServerCreatePage: View {
 
 struct DiscordSetupSheet: View {
     @EnvironmentObject private var session: DiscordSession
-    @Environment(\.dismiss) private var dismiss
     @State private var busyID: String?
-    @State private var sheetFull = false
+    @State private var ringSealed = false
+    private var presented: Binding<Bool>
+
+    init(presented: Binding<Bool> = .constant(true)) {
+        self.presented = presented
+    }
 
     private var done: Int { session.setupDone.count }
     private var total: Int { DiscordData.setupSteps.count }
@@ -279,14 +298,8 @@ struct DiscordSetupSheet: View {
     }
 
     var body: some View {
-        DiscordSheetFrame(
-            title: finished
-                ? CheinCopy(zh: "一切就绪", en: "All set")
-                : CheinCopy(zh: "开始设置服务器", en: "Start setting up the server"),
-            full: sheetFull
-        ) {
+        DiscordFingerSheet(presented: presented, startsFull: false, onClose: close) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                DiscordSheetSizeControl(expanded: $sheetFull)
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     HStack {
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -306,10 +319,9 @@ struct DiscordSetupSheet: View {
                         Spacer(minLength: CheinRadius.s)
                         setupRing
                     }
+                    .discordSheetHandle()
                     if finished {
-                        DiscordWideButton(title: CheinCopy(zh: "进入服务器", en: "Enter server"), symbol: "chevron.right") {
-                            dismiss()
-                        }
+                        DiscordSheetFinish(title: CheinCopy(zh: "进入服务器", en: "Enter server"), symbol: "chevron.right")
                     } else {
                         ForEach(pending.indices, id: \.self) { index in
                             let step = pending[index]
@@ -365,15 +377,18 @@ struct DiscordSetupSheet: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
 
-                DiscordWideButton(title: CheinCopy(zh: "稍后再说", en: "Maybe later"), kind: .secondary) {
-                    dismiss()
-                }
+                DiscordSheetFinish(title: CheinCopy(zh: "稍后再说", en: "Maybe later"), kind: .secondary)
                 .padding(.horizontal, CheinSpace.side)
             }
             .padding(.vertical, CheinSpace.side)
             .animation(CheinMotion.sheet, value: session.setupDone)
-            .animation(CheinMotion.sheet, value: session.setupFold)
+            .animation(CheinMotion.push, value: session.setupFold)
         }
+    }
+
+    private func close() {
+        presented.wrappedValue = false
+        if session.sheet == .setup { session.sheet = nil }
     }
 
     private var setupRing: some View {
@@ -390,8 +405,20 @@ struct DiscordSetupSheet: View {
                     .font(.chein(.caption, weight: .bold))
                     .foregroundStyle(CheinColor.primaryText)
             }
+            .scaleEffect(ringSealed ? 1 : 0.6)
+            .onAppear {
+                guard finished else { return }
+                withAnimation(CheinMotion.pop) { ringSealed = true }
+            }
+            .onChange(of: finished) { value in
+                guard value else { return }
+                withAnimation(CheinMotion.pop) { ringSealed = true }
+            }
         }
         .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinSpace.titleToContent + CheinRadius.s)
+        .animation(CheinMotion.push, value: done)
+        .animation(CheinMotion.pop, value: finished)
+        .cheinHaptic(.heavy, trigger: finished)
         .accessibilityHidden(true)
     }
 
@@ -542,6 +569,7 @@ struct DiscordJoinPage: View {
             .background(CheinColor.ground)
         }
         .discordChrome(title: CheinCopy(zh: "加入服务器", en: "Join server").text(lang), showsBack: showsBack)
+        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !joining, missing: missing) {

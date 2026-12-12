@@ -135,6 +135,7 @@ struct DiscordRolesPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .discordChrome(title: CheinCopy(zh: "频道和身份组", en: "Channels and roles").text(lang), showsBack: showsBack, settings: true)
+        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .onAppear {
             guard session.rootPage == "dc-roles", session.rootState == "normal" else { return }
             session.editingCategory = nil
@@ -166,6 +167,8 @@ struct DiscordRoleEditPage: View {
 
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
+    @State private var removing: DiscordPerson?
+    @State private var confirmDelete = false
 
     private var roleKey: String { state == "new" ? "" : session.editingRole }
     private var locked: Bool { state == "owner-locked" || roleKey == "群主" }
@@ -263,13 +266,7 @@ struct DiscordRoleEditPage: View {
                                 subtitle: CheinCopy(zh: "点按移除", en: "Tap to remove"),
                                 chevron: true
                             ) {
-                                session.dialog = DiscordDialog(
-                                    title: CheinCopy(zh: "从这个身份组移除？", en: "Remove from this role?"),
-                                    message: nil,
-                                    confirm: CheinCopy(zh: "移除", en: "Remove"),
-                                    destructive: true,
-                                    action: .removeMember(person.id)
-                                )
+                                removing = person
                             }
                         }
                         if !members.isEmpty { DiscordHairline() }
@@ -280,13 +277,7 @@ struct DiscordRoleEditPage: View {
                 }
                 if !roleKey.isEmpty, !locked, category == nil {
                     DiscordDangerButton(title: CheinCopy(zh: "删除身份组", en: "Delete role")) {
-                        session.dialog = DiscordDialog(
-                            title: deleteTitle,
-                            message: CheinCopy(zh: "成员会回到「成员」身份组。", en: "Members will go back to the \"Members\" role."),
-                            confirm: CheinCopy(zh: "删除", en: "Delete"),
-                            destructive: true,
-                            action: .deleteRole
-                        )
+                        confirmDelete = true
                     }
                     .padding(CheinSpace.side)
                 }
@@ -303,6 +294,31 @@ struct DiscordRoleEditPage: View {
             }
         }
         .discordChrome(title: navTitle.text(lang), showsBack: showsBack, settings: true)
+        .discordEdgeBack(enabled: showsBack) { session.pop() }
+        .overlay {
+            DiscordPopConfirm(
+                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                title: CheinCopy(zh: "从这个身份组移除？", en: "Remove from this role?"),
+                message: nil,
+                confirm: CheinCopy(zh: "移除", en: "Remove")
+            ) {
+                if let person = removing {
+                    session.removedMembers.insert(person.id)
+                    session.show(CheinCopy(zh: "已移除", en: "Removed"))
+                }
+                removing = nil
+            }
+        }
+        .overlay {
+            DiscordPopConfirm(
+                isPresented: $confirmDelete,
+                title: deleteTitle,
+                message: CheinCopy(zh: "成员会回到「成员」身份组。", en: "Members will go back to the \"Members\" role."),
+                confirm: CheinCopy(zh: "删除", en: "Delete")
+            ) {
+                session.pop()
+            }
+        }
         .toolbar {
             if !locked {
                 ToolbarItem(placement: DiscordBar.trailing) {
@@ -311,10 +327,6 @@ struct DiscordRoleEditPage: View {
                     }
                 }
             }
-        }
-        .onChange(of: session.removedMembers) { value in
-            guard !value.isEmpty else { return }
-            session.show(CheinCopy(zh: "已移除", en: "Removed"))
         }
         .onAppear(perform: seed)
     }
@@ -479,6 +491,7 @@ struct DiscordServerProfilePage: View {
             .background(CheinColor.settingsGround)
         }
         .discordChrome(title: CheinCopy(zh: "服务器个人资料", en: "Server profile").text(lang), showsBack: showsBack, settings: true)
+        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
