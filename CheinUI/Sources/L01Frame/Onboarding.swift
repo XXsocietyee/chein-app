@@ -215,8 +215,8 @@ struct OnbLocationPage: View {
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text((mode == "denied"
-            ? CheinCopy(zh: "地图仍在雾中", en: "The map is still in the fog")
-            : CheinCopy(zh: "预览：你走过的街道上，雾慢慢散开", en: "Preview: the fog lifts along the streets you walk")
+            ? CheinCopy(zh: "地图仍在雾中", en: "The map is still under fog")
+            : CheinCopy(zh: "预览：你走过的街道上，雾慢慢散开", en: "Preview: the fog slowly lifts from the streets you walk")
         ).text(lang)))
     }
 
@@ -273,13 +273,15 @@ struct OnbLocationPage: View {
                 .foregroundStyle(ok ? CheinColor.success : CheinColor.textSecondary)
                 .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
                 .accessibilityHidden(true)
-            L01Text(CheinCopy(
-                zh: (ok ? "可以：" : "暂时不行：") + text.zh,
-                en: (ok ? "Yes: " : "Not yet: ") + text.en
-            ))
-            .font(.chein(.body))
-            .foregroundStyle(ok ? CheinColor.textPrimary : CheinColor.textSecondary)
+            L01Text(text)
+                .font(.chein(.body))
+                .foregroundStyle(ok ? CheinColor.textPrimary : CheinColor.textSecondary)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(CheinCopy(
+            zh: (ok ? "可以：" : "暂时不行：") + text.zh,
+            en: (ok ? "Works: " : "Not yet: ") + text.en
+        ).text(lang)))
     }
 
     private var systemAlert: some View {
@@ -355,7 +357,6 @@ struct OnbLocationPage: View {
         case "deny":
             session.setState("onb-location", "loc-denied")
         case "precise-no":
-            session.preciseOn = false
             session.setState("onb-location", "loc-reduced")
         case "precise-once":
             session.preciseOn = true
@@ -544,7 +545,7 @@ struct OnbStampPage: View {
                 )
                 L01Segments(titles: L01Fixtures.districts.map(\.name), index: $session.districtIndex)
                     .padding(.horizontal, -CheinSpace.side)
-                    .accessibilityLabel(Text(CheinCopy(zh: "选择你现在所在的区", en: "Choose the district you're in").text(lang)))
+                    .accessibilityLabel(Text(CheinCopy(zh: "选择你现在所在的区", en: "Choose the district you're in now").text(lang)))
             }
             .padding(.horizontal, CheinSpace.side)
         } else if state == "stamp-approx" {

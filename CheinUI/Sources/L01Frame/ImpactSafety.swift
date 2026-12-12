@@ -762,6 +762,7 @@ struct SafetySharePage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @State private var shareEnds: Date?
 
     private var noContacts: Bool { state == "no-contacts" }
     private var contact: L01Fixtures.Contact { L01Fixtures.contacts[min(session.safetyPick, L01Fixtures.contacts.count - 1)] }
@@ -776,13 +777,15 @@ struct SafetySharePage: View {
         }
         .onAppear {
             if state == "sharing" {
-                if session.safetyDur != 1 {
-                    session.safetyDur = 1
+                session.safetyDur = 1
+                session.sharing = true
+                if shareEnds == nil {
+                    shareEnds = Date().addingTimeInterval(58 * 60)
                     session.shareMinutes = 58
                 }
-                session.sharing = true
             }
         }
+        .task(id: shareEnds) { await watchShareEnd() }
     }
 
     private var form: some View {
@@ -887,6 +890,12 @@ struct SafetySharePage: View {
                 disabledReason: noContacts ? CheinCopy(zh: "还没有可以分享的好友。加一位好友，或设置一位紧急联系人。", en: "You don't have anyone to share with yet. Add a friend or set an emergency contact.") : nil,
                 haptic: .success
             ) {
+                if session.safetyDur == 1 {
+                    shareEnds = Date().addingTimeInterval(60 * 60)
+                    session.shareMinutes = 60
+                } else {
+                    shareEnds = nil
+                }
                 session.sharing = true
                 session.toast(CheinCopy(zh: "已开始与\(contact.name.zh)共享", en: "Sharing with \(contact.name.en)"))
             }
@@ -1022,12 +1031,15 @@ struct SafetySharePage: View {
             L01Button(title: CheinCopy(zh: "我已安全到达", en: "I got there safely"), haptic: .success) {
                 let name = contact.name
                 session.sharing = false
+                shareEnds = nil
                 session.toast(CheinCopy(zh: "已告诉\(name.zh)：你安全到达了", en: "Told \(name.en) you got there safely"))
             }
             .padding(.horizontal, CheinSpace.side)
             if session.safetyDur == 1 {
                 L01Button(title: CheinCopy(zh: "延长 30 分钟", en: "Add 30 minutes"), kind: .secondary) {
-                    session.shareMinutes += 30
+                    let base = shareEnds ?? Date().addingTimeInterval(TimeInterval(session.shareMinutes * 60))
+                    shareEnds = base.addingTimeInterval(30 * 60)
+                    session.shareMinutes = max(1, Int(ceil((shareEnds ?? base).timeIntervalSinceNow / 60)))
                     session.toast(CheinCopy(zh: "已延长 30 分钟", en: "Extended by 30 minutes"))
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -1041,6 +1053,7 @@ struct SafetySharePage: View {
                 ) {
                     let name = contact.name
                     session.sharing = false
+                    shareEnds = nil
                     session.toast(CheinCopy(zh: "已停止与\(name.zh)共享", en: "Stopped sharing with \(name.en)"))
                 }
             } label: {
@@ -1093,15 +1106,35 @@ struct SafetySharePage: View {
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
         default:
-            HStack(alignment: .firstTextBaseline, spacing: CheinSpace.cardGap) {
-                Text("\(session.shareMinutes)")
-                    .font(.chein(.title2, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                L01Text(CheinCopy(zh: "分钟后结束", en: "min left"))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+            TimelineView(.periodic(from: .now, by: 5)) { context in
+                let left = minutesLeft(at: context.date)
+                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.cardGap) {
+                    Text("\(left)")
+                        .font(.chein(.title2, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    L01Text(CheinCopy(zh: "分钟后结束", en: "min left"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
             }
         }
+    }
+
+    private func minutesLeft(at date: Date) -> Int {
+        guard let shareEnds else { return session.shareMinutes }
+        return max(0, Int(ceil(shareEnds.timeIntervalSince(date) / 60)))
+    }
+
+    private func watchShareEnd() async {
+        guard session.sharing, session.safetyDur == 1, let ends = shareEnds else { return }
+        let wait = ends.timeIntervalSinceNow
+        if wait > 0 {
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+        }
+        guard !Task.isCancelled, session.sharing, session.safetyDur == 1, shareEnds == ends else { return }
+        session.sharing = false
+        shareEnds = nil
+        session.toast(CheinCopy(zh: "已共享满 1 小时，自动结束", en: "Sharing ended after 1 hour"))
     }
 
     private var sos: some View {
@@ -1156,7 +1189,7 @@ struct PrivacyNearbyPage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L01PushedHeader(title: CheinCopy(zh: "附近可见", en: "Nearby visibility"))
+                L01PushedHeader(title: CheinCopy(zh: "附近可见", en: "Nearby Visibility"))
                 if state == "signed-out" {
                     L01SignedOut(detail: CheinCopy(zh: "登录后管理谁能在附近看到你", en: "Sign in to choose who can see you nearby"))
                 } else {

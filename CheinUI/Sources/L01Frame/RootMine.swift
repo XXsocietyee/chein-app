@@ -423,17 +423,57 @@ struct MePage: View {
                     detail: CheinCopy(zh: "在帖文里发布后，会出现在这里", en: "Posts you publish will show up here")
                 )
             } else {
-                L01SectionHead(title: CheinCopy(zh: "草稿 2", en: "Drafts 2"))
+                counted(CheinCopy(zh: "草稿", en: "Drafts"), "2")
                 L01LinkRow(title: CheinCopy(zh: "外滩夜行 · 第三站的灯", en: "Bund Night Walk · the lights at stop 3"), subtitle: CheinCopy(zh: "草稿 · 昨天 22:14 · 2 张图", en: "Draft · yesterday 22:14 · 2 photos")) { session.open("post-compose") }
                 L01LinkRow(title: CheinCopy(zh: "周末胶片散步记录", en: "Weekend film walk notes"), subtitle: CheinCopy(zh: "草稿 · 12月8日", en: "Draft · Dec 8")) { session.open("post-compose") }
-                L01SectionHead(title: CheinCopy(zh: "已发布 \(min(3, L01Fixtures.posts.count))", en: "Published \(min(3, L01Fixtures.posts.count))"))
-                ForEach(L01Fixtures.posts) { post in
-                    CheinThreadPost(name: post.name.text(lang), body: post.body.text(lang), meta: post.when.text(lang))
-                        .padding(.horizontal, CheinSpace.side)
-                        .onTapGesture { session.open("post-detail") }
+                counted(CheinCopy(zh: "已发布", en: "Published"), "\(published.count)")
+                ForEach(published.indices, id: \.self) { index in
+                    let post = published[index]
+                    CheinThreadPost(
+                        name: post.name.text(lang),
+                        body: post.body.text(lang),
+                        meta: post.meta.text(lang)
+                    )
+                    .padding(.horizontal, CheinSpace.side)
+                    .onTapGesture { session.open("post-detail") }
                 }
             }
         }
+    }
+
+    /// The me tab rewrites the first three threads to the signed-in player when fewer than two posts are theirs.
+    private var published: [MinePost] {
+        [
+            MinePost(
+                name: CheinCopy(zh: "探索者", en: "Explorer"),
+                meta: CheinCopy(zh: "外滩夜行俱乐部 · 2小时 · 23 赞 · 5 回复 · 4 转发 · 3 分享", en: "Bund Night Walk Club · 2 h · 23 Like · 5 Reply · 4 Repost · 3 Share"),
+                body: CheinCopy(zh: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", en: "Last night's Bund Night Walk route was so much fun. The third clue was at Old Dock.")
+            ),
+            MinePost(
+                name: CheinCopy(zh: "探索者", en: "Explorer"),
+                meta: CheinCopy(zh: "苏州河摄影社 · 昨天 · 41 赞 · 9 回复 · 7 转发 · 5 分享", en: "Suzhou Creek Photo Club · Yesterday · 41 Like · 9 Reply · 7 Repost · 5 Share"),
+                body: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Film plan stop 2, the light is just right.")
+            ),
+            MinePost(
+                name: CheinCopy(zh: "探索者", en: "Explorer"),
+                meta: CheinCopy(zh: "城市夜行 · 23小时 · 2935 赞 · 50 回复 · 136 转发 · 476 分享", en: "City night walk · 23 h · 2935 Like · 50 Reply · 136 Repost · 476 Share"),
+                body: CheinCopy(zh: "外滩夜行本周更新：第 3 站换到老码头，夜里江面的灯最好看。你还记得第一次走这条线是哪天吗？", en: "Bund Night Walk update this week: stop 3 moves to Old Dock, where the river lights look best at night. Remember what day you first walked this route?")
+            )
+        ]
+    }
+
+    private func counted(_ title: CheinCopy, _ count: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.cardGap) {
+            L01Text(title)
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+            Text(count)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
     }
 
     private var about: some View {
@@ -441,10 +481,18 @@ struct MePage: View {
             L01LinkRow(title: CheinCopy(zh: "个人简介", en: "Bio"), subtitle: CheinCopy(zh: "喜欢在城市里慢慢走的人。", en: "For people who like to wander the city slowly.")) { session.open("profile-edit") }
             L01LinkRow(title: CheinCopy(zh: "常驻城市", en: "Home city"), value: L01Fixtures.city) { session.open("city-picker") }
             CheinRow(CheinCopy(zh: "加入城瘾", en: "Join Chein").text(lang), value: CheinCopy(zh: "2026 年 8 月", en: "August 2026").text(lang))
-            L01LinkRow(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), subtitle: CheinCopy(zh: "好友用你的玩家码注册，你们各得 200 积分", en: "Friends who sign up with your player code each get 200 points")) { session.sheet = .playerCode }
-            L01LinkRow(title: CheinCopy(zh: "分享我的主页", en: "Share my profile"), subtitle: CheinCopy(zh: "生成主页卡片", en: "Create profile card")) { session.sheet = .shareProfile }
+            if !empty {
+                L01LinkRow(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), subtitle: CheinCopy(zh: "好友用你的玩家码注册，你们各得 200 积分", en: "Friends who sign up with your player code each get 200 points")) { session.sheet = .playerCode }
+                L01LinkRow(title: CheinCopy(zh: "分享我的主页", en: "Share my profile"), subtitle: CheinCopy(zh: "生成主页卡片", en: "Create profile card")) { session.sheet = .shareProfile }
+            }
         }
     }
+}
+
+private struct MinePost {
+    let name: CheinCopy
+    let meta: CheinCopy
+    let body: CheinCopy
 }
 
 struct L01LinkRow: View {
@@ -475,7 +523,7 @@ struct ChannelPage: View {
                     L01IconButton(system: "plus", label: CheinCopy(zh: "新建", en: "New")) {
                         session.menu = L01Menu(items: [
                             L01MenuItem(title: CheinCopy(zh: "新建群聊", en: "New group chat")) { session.open("channel-create") },
-                            L01MenuItem(title: CheinCopy(zh: "扫一扫加入", en: "Scan to join")) { session.toast(CheinCopy(zh: "打开扫码", en: "Scanner opened")) }
+                            L01MenuItem(title: CheinCopy(zh: "扫一扫加入", en: "Scan to join")) { session.toast(CheinCopy(zh: "打开扫码", en: "Open scanner")) }
                         ])
                     }
                 }

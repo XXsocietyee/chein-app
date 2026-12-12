@@ -109,7 +109,7 @@ struct WidgetsGalleryPage: View {
             eventSlot
                 .padding(.horizontal, CheinSpace.side)
             appRow
-            slot("passport", CheinCopy(zh: "漫游护照", en: "Roam passport"), CheinCopy(zh: "大", en: "Large"), page: "p3-stamp-album", ann: passportAnn) { passportWidget }
+            slot("passport", CheinCopy(zh: "漫游护照", en: "Roam Passport"), CheinCopy(zh: "大", en: "Large"), page: "p3-stamp-album", ann: passportAnn) { passportWidget }
                 .padding(.horizontal, CheinSpace.side)
             HStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: "magnifyingglass")
