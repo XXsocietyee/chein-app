@@ -11,7 +11,6 @@ struct TeamCreateView: View {
     @State private var inviteOnly: Bool
     @State private var size: Int
     @State private var sheet: CreateSheet?
-    @State private var inviteTaps = 0
 
     private let tickets: [Ticket] = [
         Ticket(
@@ -177,7 +176,7 @@ struct TeamCreateView: View {
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.success)
                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                    .background(CheinColor.success.opacity(0.18), in: Circle())
+                    .background(CheinColor.secondaryFill, in: Circle())
                 L10Text(copy: CheinCopy(zh: "队伍已创建", en: "Team created"), style: .title3, weight: .bold, alignment: .center)
                 L10Text(copy: successDetail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             }
@@ -204,32 +203,16 @@ struct TeamCreateView: View {
                             L10Pasteboard.copy(L10Word.teamCode)
                             session.say(L10Word.codeCopied, lang)
                         }
+                        .accessibilityLabel(Text(CheinCopy(zh: "复制邀请码", en: "Copy invite code").text(lang)))
                     }
                 }
                 .padding(CheinSpace.side)
             }
 
             VStack(spacing: CheinRadius.s) {
-                Button {
-                    inviteTaps += 1
-                    sheet = .invite
-                } label: {
-                    HStack(spacing: CheinRadius.xs) {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.chein(.body, weight: .semibold))
-                        Text(L10Word.invite.text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .foregroundStyle(CheinColor.primaryText)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
-                }
-                .buttonStyle(L10Press())
-                .cheinHaptic(.medium, trigger: inviteTaps)
+                CheinButton(L10Word.invite.text(lang)) { sheet = .invite }
                 CheinButton(CheinCopy(zh: "进入队伍", en: "Join team").text(lang), kind: .secondary) {
-                    router.to("team-detail", state: "normal")
+                    router.to(CheinLink.to("team-detail"), state: "normal")
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -243,7 +226,7 @@ struct TeamCreateView: View {
             systemImage: "person",
             primary: L10Word.login,
             boxed: true,
-            onPrimary: { router.to("login") }
+            onPrimary: { router.to(CheinLink.to("login")) }
         )
     }
 
@@ -254,7 +237,7 @@ struct TeamCreateView: View {
             systemImage: "ticket",
             primary: CheinCopy(zh: "去看看活动", en: "See events"),
             boxed: true,
-            onPrimary: { router.to("activity-list") }
+            onPrimary: { router.to(CheinLink.to("activity-list")) }
         )
     }
 

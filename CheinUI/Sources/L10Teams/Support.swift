@@ -1187,7 +1187,7 @@ struct L10PosterSheet: View {
                     posterAct("pencil", CheinCopy(zh: "发到帖文", en: "Post to Posts"), false) {
                         dismiss()
                         onLeave()
-                        router.to("post-compose")
+                        router.to(CheinLink.to("post-compose"))
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -1211,7 +1211,7 @@ struct L10PosterSheet: View {
                     .padding(.vertical, CheinRadius.xs)
                     .background(night ? CheinColor.textPrimary : CheinColor.primaryText, in: Capsule())
                 Spacer(minLength: CheinRadius.xs)
-                L10Text(copy: CheinCopy(zh: "城瘾 · CITY SEAL", en: "Chein · CITY SEAL"), style: .caption, color: ink.opacity(0.6))
+                L10Text(copy: CheinCopy(zh: "城瘾 · CITY SEAL", en: "Chein · CITY SEAL"), style: .caption, color: CheinColor.textSecondary)
             }
             L10Text(copy: L10Word.comeTeam, style: .title2, weight: .bold, color: ink)
             HStack(alignment: .center, spacing: CheinRadius.s) {
@@ -1229,16 +1229,16 @@ struct L10PosterSheet: View {
                     L10Text(
                         copy: CheinCopy(zh: "扫码查看主题，一起走一趟", en: "Scan to see the theme and walk it together"),
                         style: .caption,
-                        color: ink.opacity(0.8)
+                        color: CheinColor.textSecondary
                     )
                     L10Text(
                         copy: CheinCopy(zh: "探索者 邀请你 · 新人首单立减 10 元", en: "Explorer invites you · ¥10 off a new user's first order"),
                         style: .caption,
-                        color: ink.opacity(0.55)
+                        color: CheinColor.textTertiary
                     )
                 }
                 Text("印")
-                    .font(.chein(.title3, weight: .black))
+                    .font(.chein(.title3, weight: .heavy))
                     .foregroundStyle(CheinColor.sealInk)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .overlay(CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.sealInk))

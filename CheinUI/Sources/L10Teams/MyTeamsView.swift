@@ -61,7 +61,7 @@ struct MyTeamsView: View {
             CheinBackButton { router.back() }
             Spacer(minLength: CheinRadius.xs)
             Button {
-                router.to("team-join", state: "code-entry")
+                router.to(CheinLink.to("team-join"), state: "code-entry")
             } label: {
                 Text(CheinCopy(zh: "加入码", en: "Join code").text(lang))
                     .font(.chein(.subhead, weight: .semibold))
@@ -75,7 +75,7 @@ struct MyTeamsView: View {
             .buttonStyle(L10Press())
             .accessibilityLabel(Text(CheinCopy(zh: "输入加入码", en: "Enter a join code").text(lang)))
             Button {
-                router.to("roam-map")
+                router.to(CheinLink.to("roam-map"))
             } label: {
                 HStack(spacing: CheinRadius.xs) {
                     Image(systemName: "map")
@@ -144,7 +144,7 @@ struct MyTeamsView: View {
                 systemImage: "person",
                 primary: L10Word.login,
                 boxed: true,
-                onPrimary: { router.to("login") }
+                onPrimary: { router.to(CheinLink.to("login")) }
             )
         } else if phase == "loading" {
             L10Skeleton()
@@ -170,7 +170,7 @@ struct MyTeamsView: View {
                 }
                 .padding(CheinRadius.s)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
             }
@@ -184,8 +184,8 @@ struct MyTeamsView: View {
                 primary: CheinCopy(zh: "去地图找队伍", en: "Find teams on the map"),
                 secondary: CheinCopy(zh: "发起组队", en: "Start a team"),
                 boxed: true,
-                onPrimary: { router.to("roam-map") },
-                onSecondary: { router.to("team-create") }
+                onPrimary: { router.to(CheinLink.to("roam-map")) },
+                onSecondary: { router.to(CheinLink.to("team-create")) }
             )
         } else {
             mineList
@@ -206,7 +206,7 @@ struct MyTeamsView: View {
             }
             Button {
                 createTaps += 1
-                router.to("team-create")
+                router.to(CheinLink.to("team-create"))
             } label: {
                 HStack(spacing: CheinRadius.xs) {
                     Image(systemName: "plus")
@@ -248,7 +248,7 @@ struct MyTeamsView: View {
                 }
                 .padding(CheinRadius.s)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
             }
@@ -334,7 +334,7 @@ struct MyTeamsView: View {
                 L10Text(copy: team.members, style: .footnote, color: CheinColor.textSecondary)
                 Spacer(minLength: CheinRadius.xs)
                 Button {
-                    router.to("roam-map")
+                    router.to(CheinLink.to("roam-map"))
                 } label: {
                     L10Text(copy: CheinCopy(zh: "在地图上看", en: "View on map"), style: .subhead, color: CheinColor.textPrimary)
                         .frame(minHeight: CheinHit.minimum)
@@ -367,18 +367,18 @@ struct MyTeamsView: View {
     private func open(_ row: MyTeam, group: String) {
         switch row.kind {
         case .nearby:
-            router.to("roam-map")
+            router.to(CheinLink.to("roam-map"))
         case .withdraw:
-            router.to("team-detail", state: "visitor")
+            router.to(CheinLink.to("team-detail"), state: "visitor")
         case .enter:
-            router.to("team-detail", state: group == "lead" ? "normal" : "member")
+            router.to(CheinLink.to("team-detail"), state: group == "lead" ? "normal" : "member")
         }
     }
 
     private func act(_ row: MyTeam, group _: String) {
         switch row.kind {
         case .enter:
-            router.to("team-detail", state: row.id == 31 ? "normal" : "member")
+            router.to(CheinLink.to("team-detail"), state: row.id == 31 ? "normal" : "member")
         case .nearby:
             phase = "nearby"
         case .withdraw:

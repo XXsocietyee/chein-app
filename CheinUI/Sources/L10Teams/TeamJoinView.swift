@@ -204,34 +204,35 @@ struct TeamJoinView: View {
         switch phase {
         case "joined":
             CheinButton(CheinCopy(zh: "查看队伍", en: "View team").text(lang)) {
-                router.to("team-detail", state: "member")
+                router.to(CheinLink.to("team-detail"), state: "member")
             }
             .accessibilityLabel(Text(CheinCopy(zh: "查看已加入的队伍", en: "View joined teams").text(lang)))
         case "ticket-required":
             CheinButton(CheinCopy(zh: "去买这一场的票", en: "Buy tickets for this session").text(lang)) {
-                router.to("activity-detail")
+                router.to(CheinLink.to("activity-detail"))
             }
         case "full":
-            CheinButton(CheinCopy(zh: "队伍已满", en: "Team is full").text(lang), kind: .secondary, enabled: false) {}
-                .opacity(0.4)
-                .accessibilityHint(Text(CheinCopy(zh: "队伍已满", en: "Team is full").text(lang)))
+            CheinButton(
+                CheinCopy(zh: "队伍已满", en: "Team is full").text(lang),
+                kind: .secondary,
+                enabled: false,
+                disabledReason: CheinCopy(zh: "队伍已满", en: "Team is full").text(lang)
+            ) {}
         case "ended":
-            CheinButton(CheinCopy(zh: "队伍已结束", en: "Team ended").text(lang), kind: .secondary, enabled: false) {}
-                .opacity(0.4)
-                .accessibilityHint(Text(CheinCopy(zh: "队伍已结束", en: "Team ended").text(lang)))
+            CheinButton(
+                CheinCopy(zh: "队伍已结束", en: "Team ended").text(lang),
+                kind: .secondary,
+                enabled: false,
+                disabledReason: CheinCopy(zh: "队伍已结束", en: "Team ended").text(lang)
+            ) {}
         case "joining":
-            Text(CheinCopy(zh: "加入中…", en: "Joining…").text(lang))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryText)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.primaryFill, in: Capsule())
-                .opacity(0.7)
-                .accessibilityLabel(Text(CheinCopy(zh: "加入中…", en: "Joining…").text(lang)))
+            CheinButton(CheinCopy(zh: "加入中…", en: "Joining…").text(lang), enabled: false) {}
         case "join-error":
-            CheinButton(CheinCopy(zh: "接受邀请并加入", en: "Accept invitation and join").text(lang), enabled: false) {}
-                .opacity(0.4)
+            CheinButton(
+                CheinCopy(zh: "接受邀请并加入", en: "Accept invitation and join").text(lang),
+                enabled: false,
+                disabledReason: CheinCopy(zh: "你的申请已被拒绝", en: "Your request was declined").text(lang)
+            ) {}
         default:
             CheinButton(CheinCopy(zh: "接受邀请并加入", en: "Accept invitation and join").text(lang)) {
                 phase = "joining"
