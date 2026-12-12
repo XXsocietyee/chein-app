@@ -24,6 +24,12 @@ struct TopicDetailView: View {
     @State private var roleMember = 0
     @State private var role = 0
     @State private var busy = false
+    @State private var reloading = false
+    @State private var unlocking = false
+    @State private var assigning = false
+    @State private var handling = false
+    @State private var copying = false
+    @State private var settling = false
     @State private var scanDown = false
     @State private var sheet: TopicSheet?
     @State private var dialog: TopicDialog?
@@ -38,15 +44,22 @@ struct TopicDetailView: View {
         L10Scaffold(share: true, bleeds: live) {
             Group {
                 if phase == "loading" {
-                    L10Skeleton(rows: 4).padding(.top, CheinSpace.side)
-                    L10Foot(copy: CheinCopy(zh: "正在加载活动详情", en: "Loading event details"))
+                    detailLoading
                 } else if phase == "error" {
-                    L10Status(
+                    outcomeStatus(
                         title: CheinCopy(zh: "活动无法打开", en: "Event can't be opened"),
                         detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
-                        systemImage: "wifi.slash",
-                        primary: L10Word.reload
-                    ) { phase = "normal" }
+                        systemImage: "exclamationmark.triangle",
+                        primary: L10Word.reload,
+                        spinning: reloading
+                    ) {
+                        guard !reloading else { return }
+                        reloading = true
+                        hold {
+                            reloading = false
+                            phase = "normal"
+                        }
+                    }
                 } else if phase == "missing-param" {
                     L10Status(
                         title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
@@ -96,6 +109,7 @@ struct TopicDetailView: View {
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
             .buttonStyle(L10Press())
+            .accessibilityLabel(Text(CheinCopy(zh: "查看退出与暂停规则", en: "View leave and pause rules").text(lang)))
             .padding(.top, CheinSpace.sectionTop)
             cta
                 .padding(.horizontal, CheinSpace.side)
@@ -160,6 +174,35 @@ struct TopicDetailView: View {
         .accessibilityLabel(Text(CheinCopy(zh: "活动快捷入口", en: "Event shortcut").text(lang)))
     }
 
+    private var detailLoading: some View {
+        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            Rectangle()
+                .fill(CheinColor.surface)
+                .frame(height: L10Layout.hero)
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                    .fill(CheinColor.surface)
+                    .frame(height: CheinSpace.titleToContent)
+                    .padding(.trailing, CheinSpace.sectionTop)
+                RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                    .fill(CheinColor.surface)
+                    .frame(height: CheinRadius.s)
+                    .padding(.trailing, L10Layout.mark)
+                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                    .fill(CheinColor.surface)
+                    .frame(height: L10Layout.poster)
+                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                    .fill(CheinColor.surface)
+                    .frame(height: L10Layout.poster)
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载活动详情", en: "Loading event details").text(lang)))
+        L10Foot(copy: CheinCopy(zh: "正在加载活动详情", en: "Loading event details"))
+        }
+    }
+
     private var rejectBanner: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             L10Text(copy: CheinCopy(zh: "未通过原因", en: "Reason for rejection"), style: .body, weight: .bold, color: CheinColor.destructive)
@@ -169,12 +212,12 @@ struct TopicDetailView: View {
                     en: "The meet-up point for Chapter 2 is in a construction zone. Please change it to a place where people can gather safely and resubmit."
                 ),
                 style: .subhead,
-                color: CheinColor.textSecondary
+                color: CheinColor.destructive
             )
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .accessibilityElement(children: .combine)
@@ -182,9 +225,10 @@ struct TopicDetailView: View {
 
     private var verifyBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L10SectionTitle(
-                title: CheinCopy(zh: "核销", en: "Redeem"),
-                trailing: CheinCopy(zh: "台账", en: "Ledger")
+            sectionLink(
+                CheinCopy(zh: "核销", en: "Redeem"),
+                trailing: CheinCopy(zh: "台账", en: "Ledger"),
+                label: CheinCopy(zh: "打开核销台账", en: "Open redemption ledger")
             ) { router.to("club-checkin") }
             HStack(spacing: CheinRadius.s) {
                 stat("13", CheinCopy(zh: "待核销", en: "Awaiting redemption"))
@@ -238,9 +282,10 @@ struct TopicDetailView: View {
 
     private var sessions: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L10SectionTitle(
-                title: CheinCopy(zh: "接下来", en: "Up next"),
-                trailing: CheinCopy(zh: "管理场次", en: "Manage sessions")
+            sectionLink(
+                CheinCopy(zh: "接下来", en: "Up next"),
+                trailing: CheinCopy(zh: "管理场次", en: "Manage sessions"),
+                label: CheinCopy(zh: "管理场次", en: "Manage sessions")
             ) { router.to("club-event-ops") }
             L10Card {
                 VStack(spacing: 0) {
@@ -343,6 +388,7 @@ struct TopicDetailView: View {
                         lang
                     )
                 }
+                .accessibilityLabel(Text(CheinCopy(zh: "调整排行榜可见性", en: "Adjust leaderboard visibility").text(lang)))
             }
             .padding(.horizontal, CheinSpace.side)
             L10Card {
@@ -364,10 +410,29 @@ struct TopicDetailView: View {
             HStack {
                 L10Text(copy: CheinCopy(zh: "活动复盘", en: "Event recap"), style: .title3, weight: .bold)
                 Spacer(minLength: CheinRadius.xs)
-                L10MiniButton(title: CheinCopy(zh: "复制复盘数据", en: "Copy recap data").text(lang)) {
-                    session.feel(.success)
-                    session.say(CheinCopy(zh: "复盘数据已复制", en: "Recap data copied"), lang)
+                Button {
+                    guard !copying else { return }
+                    copying = true
+                    hold {
+                        copying = false
+                        session.say(CheinCopy(zh: "复盘数据已复制", en: "Recap data copied"), lang)
+                    }
+                } label: {
+                    HStack(spacing: CheinRadius.xs) {
+                        if copying {
+                            ProgressView().tint(CheinColor.textPrimary)
+                        }
+                        Text(CheinCopy(zh: "复制复盘数据", en: "Copy recap data").text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.secondaryFill, in: Capsule())
                 }
+                .buttonStyle(L10Press())
+                .disabled(copying)
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
@@ -394,15 +459,10 @@ struct TopicDetailView: View {
 
     @ViewBuilder
     private var cta: some View {
-        if spec.disabled || busy {
-            if busy {
-                ProgressView()
-                    .tint(CheinColor.primaryText)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
-            } else {
-                CheinButton(spec.primary.text(lang), enabled: false) {}
-            }
+        if busy {
+            SpinButton(title: spec.primary.text(lang), spinning: true) {}
+        } else if spec.disabled {
+            CheinButton(spec.primary.text(lang), enabled: false) {}
         } else {
             CheinButton(spec.primary.text(lang)) { primaryTap() }
         }
@@ -434,16 +494,70 @@ struct TopicDetailView: View {
         }
     }
 
-    private func settle(_ copy: CheinCopy) {
-        sheet = nil
-        busy = true
+    private func hold(_ work: @escaping () -> Void) {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
-            busy = false
-            phase = "ended"
             session.feel(.success)
-            session.say(copy, lang)
+            work()
         }
+    }
+
+    private func finish(_ copy: CheinCopy) {
+        settling = false
+        phase = "ended"
+        session.say(copy, lang)
+    }
+
+    private func sectionLink(_ title: CheinCopy, trailing: CheinCopy, label: CheinCopy, action: @escaping () -> Void) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+            L10Text(copy: title, style: .title3, weight: .bold)
+            Spacer(minLength: CheinRadius.xs)
+            Button(action: action) {
+                HStack(spacing: CheinRadius.xs) {
+                    L10Text(copy: trailing, style: .footnote, color: CheinColor.textSecondary)
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                }
+                .frame(minHeight: CheinHit.minimum)
+            }
+            .buttonStyle(L10Press())
+            .accessibilityLabel(Text(label.text(lang)))
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
+    }
+
+    private func outcomeStatus(
+        title: CheinCopy,
+        detail: CheinCopy,
+        systemImage: String,
+        primary: CheinCopy,
+        spinning: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: CheinSpace.side) {
+            Image(systemName: systemImage)
+                .font(.chein(.title2, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                .background(CheinColor.secondaryFill, in: Circle())
+            L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
+            L10Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+            SpinButton(title: primary.text(lang), spinning: spinning, action: action)
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func dangerSheet(
+        title: CheinCopy,
+        message: CheinCopy?,
+        rows: [(String, CheinCopy)],
+        confirm: CheinCopy,
+        onConfirm: @escaping () -> Void
+    ) -> some View {
+        TopicDanger(title: title, message: message, rows: rows, confirm: confirm, spinning: settling, onConfirm: onConfirm)
     }
 
     @ViewBuilder
@@ -547,9 +661,15 @@ struct TopicDetailView: View {
                 }
                 L10Card(raised: true) {
                     Button { sheet = .endTopic } label: {
-                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                            L10Text(copy: CheinCopy(zh: "结束主题", en: "End theme"), style: .body, weight: .semibold, color: CheinColor.destructive)
-                            L10Text(copy: CheinCopy(zh: "未核销票原价退回", en: "Unredeemed tickets refunded at full price"), style: .footnote, color: CheinColor.textSecondary)
+                        HStack(alignment: .center, spacing: CheinRadius.s) {
+                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                L10Text(copy: CheinCopy(zh: "结束主题", en: "End theme"), style: .body, weight: .semibold, color: CheinColor.destructive)
+                                L10Text(copy: CheinCopy(zh: "未核销票原价退回", en: "Unredeemed tickets refunded at full price"), style: .footnote, color: CheinColor.textSecondary)
+                            }
+                            Spacer(minLength: CheinRadius.xs)
+                            Image(systemName: "chevron.right")
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textTertiary)
                         }
                         .padding(CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
@@ -725,18 +845,22 @@ struct TopicDetailView: View {
     }
 
     private var endSessionSheet: some View {
-        L10DangerSheet(
+        dangerSheet(
             title: CheinCopy(zh: "结束这场活动？", en: "End this event?"),
             message: CheinCopy(zh: "结束后不能再核销、不能再改队伍与角色；已产生的结算事实会保留。此操作不可撤销。", en: "After it ends, you can no longer redeem, or change teams and roles; settlement facts already generated are kept. This can’t be undone."),
+            rows: [],
             confirm: CheinCopy(zh: "结束活动", en: "End event")
         ) {
-            settle(CheinCopy(zh: "活动已结束", en: "Event ended"))
+            guard !settling else { return }
+            settling = true
+            hold { finish(CheinCopy(zh: "活动已结束", en: "Event ended")) }
         }
     }
 
     private var endTopicSheet: some View {
-        L10DangerSheet(
+        dangerSheet(
             title: CheinCopy(zh: "结束「外滩夜行 · 霓虹拾光」？", en: "End “Bund Night Walk · Neon Glow”?"),
+            message: nil,
             rows: [
                 ("ticket", CheinCopy(zh: "主题下架停售，未核销的票原价退回", en: "When a theme is unpublished, unredeemed tickets are refunded in full")),
                 ("info.circle", CheinCopy(zh: "已核销订单转平台处理", en: "Redeemed orders go to platform handling")),
@@ -744,7 +868,9 @@ struct TopicDetailView: View {
             ],
             confirm: CheinCopy(zh: "结束主题", en: "End theme")
         ) {
-            settle(CheinCopy(zh: "主题已结束 · 退款处理中", en: "Theme ended · Refund in progress"))
+            guard !settling else { return }
+            settling = true
+            hold { finish(CheinCopy(zh: "主题已结束 · 退款处理中", en: "Theme ended · Refund in progress")) }
         }
     }
 
@@ -863,10 +989,13 @@ struct TopicDetailView: View {
                     if next.count > broadcastLimit { reason = String(next.prefix(broadcastLimit)) }
                 }
                 L10Foot(copy: CheinCopy(zh: "玩家进度与发放状态保持不变", en: "Player progress and reward status stay unchanged"))
-                CheinButton(CheinCopy(zh: "放行", en: "Allow").text(lang)) {
-                    sheet = nil
-                    session.feel(.success)
-                    session.say(CheinCopy(zh: "已放行 · 全部队伍可进入下一章", en: "Released · All teams can move on to the next chapter"), lang)
+                SpinButton(title: CheinCopy(zh: "放行", en: "Allow").text(lang), spinning: unlocking) {
+                    guard !unlocking else { return }
+                    unlocking = true
+                    hold {
+                        unlocking = false
+                        session.say(CheinCopy(zh: "已放行 · 全部队伍可进入下一章", en: "Released · All teams can move on to the next chapter"), lang)
+                    }
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
@@ -963,16 +1092,17 @@ struct TopicDetailView: View {
                     }
                     .padding(.horizontal, CheinSpace.side)
                 }
-                CheinButton(CheinCopy(zh: "确认分配", en: "Confirm assignment").text(lang)) {
-                    sheet = nil
-                    session.feel(.success)
-                    session.say(
-                        CheinCopy(
-                            zh: "已分配：\(people[roleMember].zh) · \(roles[role].zh)",
-                            en: "Assigned: \(people[roleMember].en) · \(roles[role].en)"
-                        ),
-                        lang
+                SpinButton(title: CheinCopy(zh: "确认分配", en: "Confirm assignment").text(lang), spinning: assigning) {
+                    guard !assigning else { return }
+                    assigning = true
+                    let copy = CheinCopy(
+                        zh: "已分配：\(people[roleMember].zh) · \(roles[role].zh)",
+                        en: "Assigned: \(people[roleMember].en) · \(roles[role].en)"
                     )
+                    hold {
+                        assigning = false
+                        session.say(copy, lang)
+                    }
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
@@ -1022,18 +1152,25 @@ struct TopicDetailView: View {
                     }
                     .buttonStyle(L10Press())
                 }
-                L10FormButton(
-                    title: CheinCopy(zh: "确认处理", en: "Confirm handling"),
-                    isComplete: ready,
-                    missing: incident < 0
-                        ? CheinCopy(zh: "先选择一件现场事件", en: "Select an on-site event first")
-                        : CheinCopy(zh: "先选择处理方式", en: "Select a resolution first")
-                ) {
-                    sheet = nil
-                    session.feel(.success)
-                    session.say(CheinCopy(zh: "现场事件已处理", en: "On-site event handled"), lang)
+                if handling {
+                    SpinButton(title: CheinCopy(zh: "确认处理", en: "Confirm handling").text(lang), spinning: true) {}
+                        .padding(.horizontal, CheinSpace.side)
+                } else {
+                    L10FormButton(
+                        title: CheinCopy(zh: "确认处理", en: "Confirm handling"),
+                        isComplete: ready,
+                        missing: incident < 0
+                            ? CheinCopy(zh: "先选择一件现场事件", en: "Select an on-site event first")
+                            : CheinCopy(zh: "先选择处理方式", en: "Select a resolution first")
+                    ) {
+                        handling = true
+                        hold {
+                            handling = false
+                            session.say(CheinCopy(zh: "现场事件已处理", en: "On-site event handled"), lang)
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
                 }
-                .padding(.horizontal, CheinSpace.side)
             }
         }
         .background(CheinColor.ground)
@@ -1176,7 +1313,7 @@ struct TopicDetailView: View {
                 )
             }
             Spacer(minLength: CheinRadius.xs)
-            if let phone {
+            if phone != nil {
                 L10MiniButton(title: L10Word.copy.text(lang)) {
                     session.say(CheinCopy(zh: "手机号已复制", en: "Phone number copied"), lang)
                     session.feel(.success)
@@ -1345,6 +1482,82 @@ private enum RowNote {
     case pair
     case none
     case text(CheinCopy)
+}
+
+private struct SpinButton: View {
+    let title: String
+    var spinning = false
+    var danger = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: CheinRadius.xs) {
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(danger ? CheinColor.textPrimary : CheinColor.primaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                if spinning {
+                    ProgressView()
+                        .tint(danger ? CheinColor.textPrimary : CheinColor.primaryText)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(danger ? CheinColor.destructive : CheinColor.primaryFill, in: Capsule())
+        }
+        .buttonStyle(L10Press())
+        .disabled(spinning)
+    }
+}
+
+private struct TopicDanger: View {
+    let title: CheinCopy
+    var message: CheinCopy?
+    var rows: [(String, CheinCopy)]
+    let confirm: CheinCopy
+    var spinning: Bool
+    let onConfirm: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L10SheetTitle(title: title)
+                if let message {
+                    L10Text(copy: message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, CheinSpace.side)
+                }
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        HStack(alignment: .top, spacing: CheinRadius.s) {
+                            Image(systemName: row.0)
+                                .font(.chein(.body))
+                                .foregroundStyle(row.0 == "exclamationmark.triangle" ? CheinColor.destructive : CheinColor.textTertiary)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            L10Text(copy: row.1, style: .subhead, color: CheinColor.textSecondary)
+                        }
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                VStack(spacing: CheinRadius.s) {
+                    SpinButton(title: confirm.text(lang), spinning: spinning, danger: true, action: onConfirm)
+                    Button {
+                        dismiss()
+                    } label: {
+                        L10Text(copy: L10Word.cancel, style: .body, color: CheinColor.textSecondary, alignment: .center)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L10Press())
+                }
+                .padding(CheinSpace.side)
+            }
+        }
+        .background(CheinColor.ground)
+    }
 }
 
 private struct TopicActionCard: View {
