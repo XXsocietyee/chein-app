@@ -5,6 +5,8 @@ struct ImpactMonthPage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @StateObject private var deck = L01Deck()
+    @State private var shownWhole = 0
 
     private var month: L01Fixtures.Month { state == "first-month" ? L01Fixtures.monthFirst : L01Fixtures.monthNormal }
 
@@ -13,7 +15,7 @@ struct ImpactMonthPage: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L01PushedHeader(title: CheinCopy(zh: "本月足迹", en: "This month")) {
                     L01IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享本月足迹卡", en: "Share this month's card")) {
-                        session.sheet = .impactCard
+                        deck.present(ImpactCardSheet())
                     }
                 }
                 L01Text(CheinCopy(zh: "2026 年 12 月 · 上海", en: "December 2026 · Shanghai"))
@@ -32,7 +34,7 @@ struct ImpactMonthPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L01PressStyle())
                     .padding(.horizontal, CheinSpace.side)
                 } else {
                     hero
@@ -52,7 +54,7 @@ struct ImpactMonthPage: View {
                     heritage
                     club
                     HStack(spacing: CheinSpace.cardGap) {
-                        Button { session.sheet = .impactCard } label: {
+                        Button { deck.present(ImpactCardSheet()) } label: {
                             Label(CheinCopy(zh: "分享本月足迹卡", en: "Share this month's card").text(lang), systemImage: "square.and.arrow.up")
                                 .font(.chein(.footnote, weight: .semibold))
                                 .foregroundStyle(CheinColor.primaryText)
@@ -60,7 +62,7 @@ struct ImpactMonthPage: View {
                                 .padding(.horizontal, CheinSpace.cardGap)
                                 .background(CheinColor.primaryFill, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L01PressStyle())
                         Button { session.open(CheinLink.to("roam-history")) } label: {
                             Label(CheinCopy(zh: "本月路线", en: "This month's routes").text(lang), systemImage: "map")
                                 .font(.chein(.footnote, weight: .semibold))
@@ -69,7 +71,7 @@ struct ImpactMonthPage: View {
                                 .padding(.horizontal, CheinSpace.cardGap)
                                 .background(CheinColor.secondaryFill, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L01PressStyle())
                     }
                     .padding(.horizontal, CheinSpace.side)
                     Button { session.open(CheinLink.to("tools-monthly-recap")) } label: {
@@ -78,11 +80,12 @@ struct ImpactMonthPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L01PressStyle())
                     .padding(.horizontal, CheinSpace.side)
                 }
             }
         }
+        .overlay { L01DeckHost(deck: deck) }
     }
 
     private var hero: some View {
@@ -93,9 +96,10 @@ struct ImpactMonthPage: View {
                 .font(.chein(.title3))
                 .foregroundStyle(CheinColor.textSecondary)
             HStack(alignment: .firstTextBaseline, spacing: CheinSpace.cardGap) {
-                Text("\(whole)")
+                Text("\(shownWhole)")
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .animation(CheinMotion.push, value: shownWhole)
                 Text(".\(dec)")
                     .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -107,6 +111,7 @@ struct ImpactMonthPage: View {
                 zh: "光顾了 \(month.shops) 家独立小店",
                 en: "and supported \(month.shops) independent \(month.shops == 1 ? "shop" : "shops")"
             ))
+            .task(id: month.km) { await countUp(to: whole) }
             .font(.chein(.title3))
             .foregroundStyle(CheinColor.textPrimary)
         }
@@ -195,7 +200,7 @@ struct ImpactMonthPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
             }
             L01Text(CheinCopy(zh: "「独立小店」指非连锁、由店主自己经营的门店：入驻时由商家申报，城瘾到店核实后才会标注。", en: "\"Independent\" means a non-chain shop run by its owner. Shops declare it when they join, and Chein only shows the label after checking in person."))
                 .font(.chein(.footnote))
@@ -258,7 +263,7 @@ struct ImpactMonthPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L01PressStyle())
             .padding(.horizontal, CheinSpace.side)
             .accessibilityLabel(Text(CheinCopy(zh: "打开老城记忆地图", en: "Open the Old City Memory map").text(lang)))
         }
@@ -292,7 +297,7 @@ struct ImpactMonthPage: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L01PressStyle())
                 }
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -337,7 +342,7 @@ struct ImpactMonthPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club").text(lang)))
             }
@@ -351,6 +356,16 @@ struct ImpactMonthPage: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinHit.minimum)
             .background(CheinColor.secondaryFill, in: Capsule())
+    }
+
+    private func countUp(to target: Int) async {
+        shownWhole = 0
+        guard target > 0 else { return }
+        for step in 1...target {
+            if Task.isCancelled { return }
+            shownWhole = step
+            try? await Task.sleep(nanoseconds: 30_000_000)
+        }
     }
 
     private func openShop(_ page: String) {
@@ -432,7 +447,7 @@ struct ImpactCardSheet: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L01PressStyle())
                 }
             }
             L01Text(CheinCopy(zh: "卡片不显示具体路线、家附近的位置和时间，只显示本月总数。", en: "The card shows only this month's totals — no exact routes, nothing near your home, no times."))
@@ -455,6 +470,7 @@ struct ImpactMemoryPage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @StateObject private var deck = L01Deck()
 
     private let eras: [(Int, Int)] = [(0, 9999), (0, 1899), (1900, 1929), (1930, 9999)]
     private let decades = [1860, 1870, 1880, 1890, 1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970]
@@ -495,12 +511,13 @@ struct ImpactMemoryPage: View {
             if state != "mine-empty", session.memoryID == nil { session.memoryID = "m8" }
         }
         .onChange(of: session.memoryEra) { _, _ in session.memoryID = nil }
+        .overlay { L01DeckHost(deck: deck) }
     }
 
     private var creditControls: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             CheinRow(CheinCopy(zh: "署名方式", en: "Credit as").text(lang), value: creditValue.text(lang)) {
-                    session.menu = L01Menu(
+                    deck.menu = L01Menu(
                         title: CheinCopy(zh: "在地图上怎么署名", en: "How should we credit you on the map?"),
                         items: [
                             L01MenuItem(title: CheinCopy(zh: "显示我的昵称", en: "Show my nickname")) {
@@ -515,7 +532,7 @@ struct ImpactMemoryPage: View {
                     )
                 }
                 Button {
-                    session.ask = L01Ask(
+                    deck.ask = L01Ask(
                         title: CheinCopy(zh: "撤回全部贡献？", en: "Withdraw all contributions?"),
                         message: CheinCopy(zh: "你发现的年份会从地图上移除；已经被其他玩家确认的年份会保留，但不再显示你的署名。", en: "Years you found will be removed from the map. Years other players have also confirmed will stay, but without your name."),
                         confirm: CheinCopy(zh: "撤回", en: "Withdraw"),
@@ -531,7 +548,7 @@ struct ImpactMemoryPage: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
         }
     }
 
@@ -550,7 +567,7 @@ struct ImpactMemoryPage: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             .opacity(dim ? 0.22 : 1)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L01PressStyle())
                     .position(x: geo.size.width * dot.x, y: geo.size.height * dot.y)
                     .accessibilityLabel(Text(CheinCopy(zh: "社区贡献：\(dot.year) 年", en: "Community find: \(dot.year)").text(lang)))
                 }
@@ -564,7 +581,7 @@ struct ImpactMemoryPage: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             .opacity(dim ? 0.22 : 1)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L01PressStyle())
                     .position(x: geo.size.width * building.x, y: geo.size.height * building.y)
                     .accessibilityLabel(Text(CheinCopy(zh: "你的发现：\(building.name.zh) \(building.year) 年", en: "Your find: \(building.name.en) \(building.year)").text(lang)))
                 }
@@ -771,6 +788,7 @@ struct SafetySharePage: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @State private var shareEnds: Date?
+    @StateObject private var deck = L01Deck()
 
     private var noContacts: Bool { state == "no-contacts" }
     private var contact: L01Fixtures.Contact { L01Fixtures.contacts[min(session.safetyPick, L01Fixtures.contacts.count - 1)] }
@@ -794,6 +812,7 @@ struct SafetySharePage: View {
             }
         }
         .task(id: shareEnds) { await watchShareEnd() }
+        .overlay { L01DeckHost(deck: deck) }
     }
 
     private var form: some View {
@@ -849,7 +868,7 @@ struct SafetySharePage: View {
                             }
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L01PressStyle())
                     }
                     .padding(.horizontal, CheinSpace.side)
                 }
@@ -947,7 +966,7 @@ struct SafetySharePage: View {
             }
             .frame(minWidth: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -978,7 +997,7 @@ struct SafetySharePage: View {
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
                 .accessibilityLabel(Text(title.text(lang)))
             }
         }
@@ -1024,10 +1043,14 @@ struct SafetySharePage: View {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: CheinSpace.cardGap) {
                             Circle().fill(CheinColor.success).frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                            L01Text(CheinCopy(zh: "正在与\(contact.name.zh)共享", en: "Sharing with \(contact.name.en)"))
+                            L01Text(CheinCopy(zh: "正在与\(contact.name.zh)共享实时路线", en: "Sharing your live route with \(contact.name.en)"))
                                 .font(.chein(.body, weight: .bold))
                                 .foregroundStyle(CheinColor.textPrimary)
                         }
+                        L01Text(CheinCopy(zh: "点按时间旁的蓝色胶囊可以管理或停止", en: "Tap the blue pill by the clock to manage or stop"))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .accessibilityLabel(Text(CheinCopy(zh: "正在共享实时路线，点按管理", en: "Sharing your live route. Tap to manage").text(lang)))
                         L01Text(CheinCopy(zh: "\(contact.name.zh) 2 分钟前看过你的路线", en: "\(contact.name.en) viewed your route 2 min ago"))
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinColor.textSecondary)
@@ -1053,7 +1076,7 @@ struct SafetySharePage: View {
                 .padding(.horizontal, CheinSpace.side)
             }
             Button {
-                session.ask = L01Ask(
+                deck.ask = L01Ask(
                     title: CheinCopy(zh: "停止共享？", en: "Stop sharing?"),
                     message: CheinCopy(zh: "对方会立刻看不到你的位置，并收到一条「已停止共享」的通知。", en: "They'll stop seeing your location right away and get a \"Sharing stopped\" notification."),
                     confirm: CheinCopy(zh: "停止共享", en: "Stop sharing"),
@@ -1071,7 +1094,7 @@ struct SafetySharePage: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.destructive, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L01PressStyle())
             .padding(.horizontal, CheinSpace.side)
             sos
         }
@@ -1157,7 +1180,7 @@ struct SafetySharePage: View {
             }
             Spacer(minLength: CheinSpace.side)
             Button {
-                session.ask = L01Ask(
+                deck.ask = L01Ask(
                     title: CheinCopy(zh: "拨打 110？", en: "Call 110?"),
                     message: CheinCopy(zh: "将用电话拨打 110。通话时，你的实时路线会继续分享给已选的朋友。", en: "This will call 110. During the call, your live route keeps being shared with the friend you chose."),
                     confirm: CheinCopy(zh: "拨打 110", en: "Call 110"),
@@ -1173,7 +1196,7 @@ struct SafetySharePage: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.destructive, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L01PressStyle())
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -1368,7 +1391,7 @@ struct PrivacyNearbyPage: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -1389,7 +1412,7 @@ struct PrivacyNearbyPage: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
     }
 
     private func explain(_ symbol: String, _ title: CheinCopy, _ lead: CheinCopy, _ bullets: [CheinCopy], _ foot: CheinCopy) -> some View {

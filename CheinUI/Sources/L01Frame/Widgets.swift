@@ -8,6 +8,9 @@ struct WidgetsGalleryPage: View {
     @State private var eventAt = Date().addingTimeInterval((9 * 60 + 49) * 60 + 12)
     @State private var roamStart: Date?
     @State private var interestTick = 0
+    @State private var standbyOpen = false
+    @State private var standbyLanded = false
+    @StateObject private var deck = L01Deck()
 
     private let skies = ["dawn", "day", "dusk", "night"]
     private let looks = ["default", "dark", "clear", "tinted"]
@@ -26,7 +29,7 @@ struct WidgetsGalleryPage: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(session.widgetNotes ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L01PressStyle())
                     .accessibilityAddTraits(session.widgetNotes ? .isSelected : [])
                 }
                 L01Text(CheinCopy(zh: "天色", en: "Sky"))
@@ -66,6 +69,14 @@ struct WidgetsGalleryPage: View {
             }
         }
         .background(skyWash.ignoresSafeArea())
+        .accessibilityAction {
+            deck.ask = nil
+            deck.menu = nil
+            standbyOpen = false
+            standbyLanded = false
+        }
+        .overlay { L01DeckHost(deck: deck) }
+        .overlay { standbyZoom }
         .onAppear {
             switch state {
             case "dawn", "dusk", "night": session.widgetSky = state
@@ -218,6 +229,12 @@ struct WidgetsGalleryPage: View {
         let name = CheinCopy(zh: "下一场活动", en: "Next event")
         let family = CheinCopy(zh: "中", en: "Medium")
         return slotShell(key, name, family, ann: eventAnn) {
+            L01PressHold(tap: {
+                guard !session.jiggling else { return }
+                session.open(CheinLink.to("dc-event"))
+            }, hold: {
+                widgetMenu(key, name, family)
+            }) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 Label(CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club").text(lang), systemImage: "person.2.fill")
                     .font(.chein(.caption, weight: .semibold))
@@ -247,12 +264,6 @@ struct WidgetsGalleryPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .onTapGesture {
-                guard !session.jiggling else { return }
-                session.open(CheinLink.to("dc-event"))
-            }
-            .onLongPressGesture(minimumDuration: L01Time.statusHold) {
-                widgetMenu(key, name, family)
             }
         } accessory: {
             Button {
@@ -270,7 +281,7 @@ struct WidgetsGalleryPage: View {
                 .frame(minHeight: CheinHit.minimum)
                 .background(session.interested ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L01PressStyle())
             .accessibilityAddTraits(session.interested ? .isSelected : [])
             .cheinHaptic(.success, trigger: interestTick)
         }
@@ -364,7 +375,7 @@ struct WidgetsGalleryPage: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
     }
 
     private var lock: some View {
@@ -494,9 +505,13 @@ struct WidgetsGalleryPage: View {
                 CheinCopy(zh: "待机 StandBy", en: "StandBy"),
                 CheinCopy(zh: "横屏充电时显示 · 夜间整屏变红 · 轻点横过来看", en: "Shows while charging in landscape · turns red at night · tap to rotate")
             )
-            Button { session.sheet = .standby } label: {
+            Button {
+                standbyOpen = true
+                withAnimation(CheinMotion.push) { standbyLanded = true }
+            } label: {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     L01StandbyPair(night: session.standbyNight)
+                    L01Text(CheinCopy(zh: "待机 · 护照", en: "StandBy · Passport"))
                     L01Text(CheinCopy(zh: "横屏查看待机", en: "View StandBy in landscape"))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
@@ -506,7 +521,7 @@ struct WidgetsGalleryPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(session.standbyNight ? CheinColor.sealInk.opacity(0.35) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L01PressStyle())
             .padding(.horizontal, CheinSpace.side)
             .accessibilityLabel(Text(CheinCopy(zh: "横屏查看待机", en: "View StandBy in landscape").text(lang)))
             HStack {
@@ -524,7 +539,7 @@ struct WidgetsGalleryPage: View {
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .background(session.standbyNight ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "夜间模式", en: "Night Mode").text(lang)))
             }
             .padding(.horizontal, CheinSpace.side)
@@ -548,6 +563,16 @@ struct WidgetsGalleryPage: View {
                 HStack {
                     Image(systemName: "music.note")
                     L01Text(CheinCopy(zh: "未在播放", en: "Not Playing"))
+                }
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                .accessibilityHidden(true)
+                HStack(spacing: CheinSpace.cardGap) {
+                    Image(systemName: "moon")
+                    L01Text(CheinCopy(zh: "专注模式", en: "Focus"))
                 }
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -600,7 +625,7 @@ struct WidgetsGalleryPage: View {
             .frame(maxWidth: wide ? .infinity : CheinHit.minimum, minHeight: CheinHit.minimum)
             .background(session.widgetRoaming ? CheinColor.primaryFill : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
         .accessibilityLabel(Text(CheinCopy(zh: wide ? "开始漫游" : "开始漫游 · 小", en: wide ? "Start roaming" : "Start Roaming · small").text(lang)))
         .accessibilityAddTraits(session.widgetRoaming ? .isSelected : [])
     }
@@ -635,11 +660,39 @@ struct WidgetsGalleryPage: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop)
+    }
+
+    @ViewBuilder
+    private var standbyZoom: some View {
+        if standbyOpen {
+            ZStack {
+                CheinColor.ground.opacity(standbyLanded ? 0.72 : 0).ignoresSafeArea()
+                VStack(spacing: CheinSpace.side) {
+                    L01StandbyPair(night: session.standbyNight)
+                        .scaleEffect(standbyLanded ? 1 : 0.42)
+                        .rotationEffect(.degrees(standbyLanded ? 90 : 0))
+                        .animation(CheinMotion.push, value: standbyLanded)
+                    L01Text(CheinCopy(zh: "待机 · 横屏", en: "StandBy · landscape"))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    L01Text(CheinCopy(zh: "轻点任意处返回", en: "Tap anywhere to go back"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+                .padding(CheinSpace.side)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                withAnimation(CheinMotion.push) { standbyLanded = false }
+                standbyOpen = false
+            }
+            .accessibilityAddTraits(.isModal)
+        }
     }
 
     private func openWidget(_ page: String) {
@@ -654,16 +707,16 @@ struct WidgetsGalleryPage: View {
 
     private func slot<Content: View>(_ key: String, _ name: CheinCopy, _ family: CheinCopy, page: String, ann: [CheinCopy], @ViewBuilder content: () -> Content) -> some View {
         slotShell(key, name, family, ann: ann) {
-            content()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    guard !session.jiggling else { return }
-                    openWidget(page)
-                }
-                .onLongPressGesture(minimumDuration: L01Time.statusHold) {
-                    widgetMenu(key, name, family)
-                }
+            L01PressHold(tap: {
+                guard !session.jiggling else { return }
+                openWidget(page)
+            }, hold: {
+                widgetMenu(key, name, family)
+            }) {
+                content()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
         } accessory: {
             EmptyView()
         }
@@ -690,7 +743,7 @@ struct WidgetsGalleryPage: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
                         .background(CheinColor.surface.opacity(0.4), in: CheinRadius.continuous(CheinRadius.card))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L01PressStyle())
                 } else {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         content()
@@ -707,7 +760,7 @@ struct WidgetsGalleryPage: View {
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                 .background(CheinColor.destructive, in: Circle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L01PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "移除小组件", en: "Remove Widget").text(lang)))
                     }
                 }
@@ -749,10 +802,10 @@ struct WidgetsGalleryPage: View {
 
     private func widgetMenu(_ key: String, _ name: CheinCopy, _ family: CheinCopy) {
         session.widgetEditKey = key
-        session.menu = L01Menu(
+        deck.menu = L01Menu(
             title: CheinCopy(zh: "\(name.zh) · \(family.zh)号小组件", en: "\(name.en) · \(family.en) widget"),
             items: [
-                L01MenuItem(title: CheinCopy(zh: "编辑小组件", en: "Edit Widget")) { session.sheet = .widgetEdit },
+                L01MenuItem(title: CheinCopy(zh: "编辑小组件", en: "Edit Widget")) { deck.present(WidgetEditSheet(), pop: true) },
                 L01MenuItem(title: CheinCopy(zh: "编辑主屏幕", en: "Edit Home Screen")) { session.jiggling = true },
                 L01MenuItem(title: CheinCopy(zh: "移除小组件", en: "Remove Widget"), destructive: true) {
                     confirmRemove(key, name)
@@ -762,7 +815,7 @@ struct WidgetsGalleryPage: View {
     }
 
     private func confirmRemove(_ key: String, _ name: CheinCopy) {
-        session.ask = L01Ask(
+        deck.ask = L01Ask(
             title: CheinCopy(zh: "移除「\(name.zh)」小组件？", en: "Remove “\(name.en)”?"),
             message: CheinCopy(zh: "移除后主屏幕不再显示，你的印章和进度不受影响。", en: "It will disappear from your Home Screen. Your stamps and progress stay safe."),
             confirm: CheinCopy(zh: "移除", en: "Remove"),
@@ -864,6 +917,7 @@ struct WidgetsGalleryPage: View {
 
 struct WidgetEditSheet: View {
     @EnvironmentObject private var session: L01Session
+    @Environment(\.l01Dismiss) private var l01Dismiss
     @State private var picks: [Int] = [0, 0]
 
     private var spec: (title: CheinCopy, family: CheinCopy, rows: [(CheinCopy, [CheinCopy])]) {
@@ -923,6 +977,7 @@ struct WidgetEditSheet: View {
                 chipRow(spec.rows[row].1, index: row)
             }
             L01Button(title: CheinCopy(zh: "完成", en: "Done"), haptic: .light) {
+                l01Dismiss()
                 session.sheet = nil
             }
         }
@@ -956,6 +1011,7 @@ struct WidgetEditSheet: View {
 
 struct StandbySheet: View {
     @EnvironmentObject private var session: L01Session
+    @Environment(\.l01Dismiss) private var l01Dismiss
 
     var body: some View {
         VStack(spacing: CheinSpace.side) {
@@ -971,7 +1027,10 @@ struct StandbySheet: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(session.standbyNight ? CheinColor.sealInk.opacity(0.45) : CheinColor.ground)
         .contentShape(Rectangle())
-        .onTapGesture { session.sheet = nil }
+        .onTapGesture {
+            l01Dismiss()
+            session.sheet = nil
+        }
     }
 }
 

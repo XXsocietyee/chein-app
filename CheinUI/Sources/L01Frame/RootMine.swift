@@ -6,6 +6,7 @@ struct TemplatePage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @StateObject private var deck = L01Deck()
 
     var body: some View {
         L01Scroll {
@@ -38,6 +39,7 @@ struct TemplatePage: View {
             }
         }
         .onAppear { session.startCarousel() }
+        .overlay { L01DeckHost(deck: deck) }
     }
 
     private var allow: [String]? { L01Fixtures.templateAllow[min(session.templateChip, L01Fixtures.templateAllow.count - 1)] }
@@ -67,7 +69,7 @@ struct TemplatePage: View {
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .animation(CheinMotion.push, value: session.carousel)
             }
@@ -134,11 +136,11 @@ struct TemplatePage: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
     }
 
     private func publishMenu() {
-        session.menu = L01Menu(
+        deck.menu = L01Menu(
             title: CheinCopy(zh: "发布模板", en: "Publish"),
             message: CheinCopy(zh: "选择你要发布的内容", en: "What would you like to publish?"),
             items: [
@@ -155,6 +157,9 @@ struct MePage: View {
     @Environment(\.cheinLang) private var lang
 
     private var empty: Bool { state == "empty" }
+    @StateObject private var deck = L01Deck()
+    @State private var likedPosts = Set<Int>()
+    @State private var repostedPosts = Set<Int>()
 
     var body: some View {
         L01Scroll {
@@ -166,7 +171,7 @@ struct MePage: View {
                         .font(.chein(.largeTitle, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     Spacer()
-                    L01IconButton(system: "qrcode", label: CheinCopy(zh: "我的二维码", en: "My QR code")) { session.sheet = .qr }
+                    L01IconButton(system: "qrcode", label: CheinCopy(zh: "我的二维码", en: "My QR code")) { deck.present(meSheetBody(.qr)) }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 if state == "signed-out" {
@@ -195,6 +200,7 @@ struct MePage: View {
                 }
             }
         }
+        .overlay { L01DeckHost(deck: deck) }
     }
 
     private var profile: some View {
@@ -212,7 +218,7 @@ struct MePage: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L01PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "头像", en: "Avatar").text(lang)))
             VStack(alignment: .leading, spacing: 0) {
                 L01Text(L01Fixtures.meName).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
@@ -245,7 +251,7 @@ struct MePage: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
     }
 
     private var mine: some View {
@@ -266,7 +272,7 @@ struct MePage: View {
                         .padding(CheinSpace.side)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 L01SectionHead(title: CheinCopy(zh: "我的项目", en: "My projects"), actionTitle: CheinCopy(zh: "管理全部", en: "Manage all")) {
                     session.open(CheinLink.to("my-projects"))
@@ -380,7 +386,7 @@ struct MePage: View {
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
     }
 
     private func tile(_ title: CheinCopy, _ value: String, _ note: String, action: @escaping () -> Void) -> some View {
@@ -394,7 +400,7 @@ struct MePage: View {
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
     }
 
     private func deck(_ title: CheinCopy, _ count: CheinCopy) -> some View {
@@ -419,7 +425,7 @@ struct MePage: View {
             }
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
     }
 
     private var posts: some View {
@@ -436,13 +442,16 @@ struct MePage: View {
                 counted(CheinCopy(zh: "已发布", en: "Published"), "\(published.count)")
                 ForEach(published.indices, id: \.self) { index in
                     let post = published[index]
-                    CheinThreadPost(
-                        name: post.name.text(lang),
-                        body: post.body.text(lang),
-                        meta: post.meta.text(lang)
-                    )
-                    .padding(.horizontal, CheinSpace.side)
-                    .onTapGesture { session.open(CheinLink.to("post-detail")) }
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        CheinThreadPost(
+                            name: post.name.text(lang),
+                            body: post.body.text(lang),
+                            meta: post.meta.text(lang)
+                        )
+                        .padding(.horizontal, CheinSpace.side)
+                        .onTapGesture { session.open(CheinLink.to("post-detail")) }
+                        postActions(index, post)
+                    }
                 }
             }
         }
@@ -453,18 +462,21 @@ struct MePage: View {
         [
             MinePost(
                 name: CheinCopy(zh: "探索者", en: "Explorer"),
-                meta: CheinCopy(zh: "外滩夜行俱乐部 · 2小时 · 23 赞 · 5 回复 · 4 转发 · 3 分享", en: "Bund Night Walk Club · 2 h · 23 Like · 5 Reply · 4 Repost · 3 Share"),
-                body: CheinCopy(zh: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", en: "Last night's Bund Night Walk route was so much fun. The third clue was at Old Dock.")
+                meta: CheinCopy(zh: "外滩夜行俱乐部 · 2小时", en: "Bund Night Walk Club · 2 h"),
+                body: CheinCopy(zh: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", en: "Last night's Bund Night Walk route was so much fun. The third clue was at Old Dock."),
+                likes: 23, comments: 5, reposts: 4, shares: 3
             ),
             MinePost(
                 name: CheinCopy(zh: "探索者", en: "Explorer"),
-                meta: CheinCopy(zh: "苏州河摄影社 · 昨天 · 41 赞 · 9 回复 · 7 转发 · 5 分享", en: "Suzhou Creek Photo Club · Yesterday · 41 Like · 9 Reply · 7 Repost · 5 Share"),
-                body: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Film plan stop 2, the light is just right.")
+                meta: CheinCopy(zh: "苏州河摄影社 · 昨天", en: "Suzhou Creek Photo Club · Yesterday"),
+                body: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Film plan stop 2, the light is just right."),
+                likes: 41, comments: 9, reposts: 7, shares: 5
             ),
             MinePost(
                 name: CheinCopy(zh: "探索者", en: "Explorer"),
-                meta: CheinCopy(zh: "城市夜行 · 23小时 · 2935 赞 · 50 回复 · 136 转发 · 476 分享", en: "City night walk · 23 h · 2935 Like · 50 Reply · 136 Repost · 476 Share"),
-                body: CheinCopy(zh: "外滩夜行本周更新：第 3 站换到老码头，夜里江面的灯最好看。你还记得第一次走这条线是哪天吗？", en: "Bund Night Walk update this week: stop 3 moves to Old Dock, where the river lights look best at night. Remember what day you first walked this route?")
+                meta: CheinCopy(zh: "城市夜行 · 23小时", en: "City night walk · 23 h"),
+                body: CheinCopy(zh: "外滩夜行本周更新：第 3 站换到老码头，夜里江面的灯最好看。你还记得第一次走这条线是哪天吗？", en: "Bund Night Walk update this week: stop 3 moves to Old Dock, where the river lights look best at night. Remember what day you first walked this route?"),
+                likes: 2935, comments: 50, reposts: 136, shares: 476
             )
         ]
     }
@@ -489,17 +501,212 @@ struct MePage: View {
             L01LinkRow(title: CheinCopy(zh: "常驻城市", en: "Home city"), value: L01Fixtures.city) { session.open(CheinLink.to("city-picker")) }
             CheinRow(CheinCopy(zh: "加入城瘾", en: "Join Chein").text(lang), value: CheinCopy(zh: "2026 年 8 月", en: "August 2026").text(lang))
             if !empty {
-                L01LinkRow(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), subtitle: CheinCopy(zh: "好友用你的玩家码注册，你们各得 200 积分", en: "Friends who sign up with your player code each get 200 points")) { session.sheet = .playerCode }
-                L01LinkRow(title: CheinCopy(zh: "分享我的主页", en: "Share my profile"), subtitle: CheinCopy(zh: "生成主页卡片", en: "Create profile card")) { session.sheet = .shareProfile }
+                L01LinkRow(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), subtitle: CheinCopy(zh: "好友用你的玩家码注册，你们各得 200 积分", en: "Friends who sign up with your player code each get 200 points")) { deck.present(meSheetBody(.player)) }
+                L01LinkRow(title: CheinCopy(zh: "分享我的主页", en: "Share my profile"), subtitle: CheinCopy(zh: "生成主页卡片", en: "Create profile card")) { deck.present(meSheetBody(.profile)) }
             }
         }
     }
+
+    private func postActions(_ index: Int, _ post: MinePost) -> some View {
+        let liked = likedPosts.contains(index)
+        let reposted = repostedPosts.contains(index)
+        return HStack(spacing: CheinSpace.cardGap) {
+            postAct(CheinCopy(zh: "赞", en: "Like"), count: post.likes + (liked ? 1 : 0), on: liked) {
+                if liked { likedPosts.remove(index) } else { likedPosts.insert(index) }
+            }
+            postAct(CheinCopy(zh: "回复", en: "Reply"), count: post.comments, on: false) {
+                session.open(CheinLink.to("post-detail"))
+            }
+            postAct(CheinCopy(zh: "转发", en: "Repost"), count: post.reposts + (reposted ? 1 : 0), on: reposted) {
+                if reposted {
+                    repostedPosts.remove(index)
+                    session.toast(CheinCopy(zh: "已取消转发", en: "Repost canceled"))
+                } else {
+                    repostedPosts.insert(index)
+                    deck.menu = L01Menu(items: [
+                        L01MenuItem(title: CheinCopy(zh: "转发", en: "Repost")) {
+                            session.toast(CheinCopy(zh: "已转发", en: "Reposted"))
+                        },
+                        L01MenuItem(title: CheinCopy(zh: "引用", en: "Quote")) {
+                            session.open(CheinLink.to("post-compose"))
+                        }
+                    ])
+                }
+            }
+            postAct(CheinCopy(zh: "分享", en: "Share"), count: post.shares, on: false) { deck.present(meSheetBody(.share)) }
+            postAct(CheinCopy(zh: "更多", en: "More"), count: nil, on: false) {
+                deck.menu = L01Menu(items: [
+                    L01MenuItem(title: CheinCopy(zh: "保存", en: "Save")) { session.toast(CheinCopy(zh: "已保存", en: "Saved")) },
+                    L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { session.toast(CheinCopy(zh: "链接已复制", en: "Link copied")) },
+                    L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { session.toast(CheinCopy(zh: "将减少此类内容", en: "You'll see less of this")) },
+                    L01MenuItem(title: CheinCopy(zh: "屏蔽", en: "Block")) { session.toast(CheinCopy(zh: "已屏蔽", en: "Blocked")) },
+                    L01MenuItem(title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { session.open(CheinLink.to("report")) }
+                ])
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func postAct(_ title: CheinCopy, count: Int?, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 0) {
+                L01Text(title)
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+                if let count {
+                    Text("\(count)")
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+        }
+        .buttonStyle(L01PressStyle())
+        .accessibilityLabel(Text(title.text(lang)))
+    }
+
+    @ViewBuilder
+    private func meSheetBody(_ which: MeSheet) -> some View {
+        VStack(spacing: CheinSpace.side) {
+            switch which {
+            case .qr:
+                L01Text(CheinCopy(zh: "我的城瘾码", en: "My Chein code"))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                Image(systemName: "qrcode")
+                    .font(.chein(.largeTitle))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
+                    .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
+                    .accessibilityLabel(Text(CheinCopy(zh: "城瘾二维码", en: "Chein QR code").text(lang)))
+                L01Text(CheinCopy(zh: "让朋友扫一扫，加你为好友", en: "Let a friend scan to add you"))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                L01Button(title: CheinCopy(zh: "保存图片", en: "Save image"), haptic: .success) {
+                    session.toast(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
+                    deck.closeTop()
+                }
+            case .player:
+                L01Text(CheinCopy(zh: "我的玩家码", en: "My player code"))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                Image(systemName: "qrcode")
+                    .font(.chein(.largeTitle))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
+                    .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
+                    .accessibilityLabel(Text(CheinCopy(zh: "玩家二维码", en: "Player QR code").text(lang)))
+                Text(L01Fixtures.playerCode)
+                    .font(.chein(.title2, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                L01Text(CheinCopy(zh: "好友扫码或输入玩家码注册，你们各得 200 积分。已邀请 3 人。", en: "Friends who sign up by scanning your code or entering your player code each get 200 points. 3 invited."))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                L01Button(title: CheinCopy(zh: "复制玩家码", en: "Copy player code"), kind: .secondary, haptic: .success) {
+                    session.toast(CheinCopy(zh: "玩家码已复制", en: "Player code copied"))
+                }
+                L01Button(title: CheinCopy(zh: "发给好友", en: "Send to friends")) { deck.present(meSheetBody(.share)) }
+            case .profile:
+                L01Text(CheinCopy(zh: "分享我的主页", en: "Share my profile"))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    L01Text(L01Fixtures.meName).font(.chein(.title3, weight: .bold))
+                    L01Text(CheinCopy(zh: "Lv.6 城市探索者 · 上海", en: "Lv.6 City Explorer · Shanghai"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: CheinSpace.side) {
+                        profileStat("18", CheinCopy(zh: "印章", en: "Stamps"))
+                        profileStat("12.9%", CheinCopy(zh: "城市点亮", en: "City lit"))
+                        profileStat("42.6", CheinCopy(zh: "公里", en: "km"))
+                    }
+                    L01Text(CheinCopy(zh: "\(L01Fixtures.playerCode) · 城瘾 CHEIN", en: "\(L01Fixtures.playerCode) · CHEIN"))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text(CheinCopy(zh: "主页分享卡片", en: "Profile share card").text(lang)))
+                L01Button(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary, haptic: .success) {
+                    session.toast(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
+                }
+                L01Button(title: CheinCopy(zh: "分享", en: "Share")) { deck.present(meSheetBody(.share)) }
+            case .share:
+                L01Text(CheinCopy(zh: "分享", en: "Share"))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                shareTargets
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity)
+        .cheinGround(.content)
+    }
+
+    private var shareTargets: some View {
+        let items: [(CheinCopy, CheinCopy, String)] = [
+            (CheinCopy(zh: "微信好友", en: "WeChat friends"), CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"), "bubble.left"),
+            (CheinCopy(zh: "朋友圈", en: "Moments"), CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments"), "sparkles"),
+            (CheinCopy(zh: "复制链接", en: "Copy link"), CheinCopy(zh: "已复制链接", en: "Link copied"), "link"),
+            (CheinCopy(zh: "生成海报", en: "Create poster"), CheinCopy(zh: "海报已生成，长按可保存", en: "Poster is ready. Long-press to save"), "photo"),
+            (CheinCopy(zh: "保存图片", en: "Save image"), CheinCopy(zh: "已保存到相册", en: "Saved to Photos"), "square.and.arrow.down")
+        ]
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                ForEach(items.indices, id: \.self) { i in
+                    Button {
+                        session.toast(items[i].1)
+                        deck.closeTop()
+                    } label: {
+                        VStack(spacing: CheinSpace.cardGap) {
+                            Image(systemName: items[i].2)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                            Text(items[i].0.text(lang))
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(minWidth: CheinSpace.rowHeight, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L01PressStyle())
+                }
+            }
+        }
+    }
+
+    private func profileStat(_ value: String, _ label: CheinCopy) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
+            L01Text(label).font(.chein(.caption)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private enum MeSheet: String, Identifiable {
+    case qr, player, profile, share
+    var id: String { rawValue }
 }
 
 private struct MinePost {
     let name: CheinCopy
     let meta: CheinCopy
     let body: CheinCopy
+    let likes: Int
+    let comments: Int
+    let reposts: Int
+    let shares: Int
 }
 
 struct L01LinkRow: View {
@@ -520,6 +727,7 @@ struct ChannelPage: View {
     @Environment(\.cheinLang) private var lang
     @State private var preferDM = false
     @StateObject private var box = ChannelInbox()
+    @StateObject private var deck = L01Deck()
 
     private var showDM: Bool {
         state == "dm" || session.channelServer == "dm" || (state == "empty" && preferDM)
@@ -540,6 +748,7 @@ struct ChannelPage: View {
                 }
             }
         }
+        .overlay { L01DeckHost(deck: deck) }
     }
 
     private var loading: some View {
@@ -612,7 +821,7 @@ struct ChannelPage: View {
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
         .accessibilityLabel(Text(label.text(lang)))
     }
 
@@ -636,7 +845,7 @@ struct ChannelPage: View {
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
         .accessibilityLabel(Text(server.name.text(lang)))
     }
 
@@ -673,7 +882,7 @@ struct ChannelPage: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 HStack(alignment: .bottom) {
-                    Button { session.sheet = .server } label: {
+                    Button { deck.present(ServerInfoSheet()) } label: {
                         VStack(alignment: .leading, spacing: 0) {
                             HStack(spacing: CheinSpace.cardGap) {
                                 L01Text(server.name).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
@@ -688,16 +897,16 @@ struct ChannelPage: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L01PressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "服务器信息", en: "Server info").text(lang)))
                     L01IconButton(system: "ellipsis", label: CheinCopy(zh: "服务器菜单", en: "Server menu")) {
-                        session.menu = serverMenu(server)
+                        deck.menu = serverMenu(server)
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 HStack(spacing: CheinSpace.cardGap) {
                     shortcut("magnifyingglass", CheinCopy(zh: "搜索", en: "Search")) { session.open(CheinLink.to("dc-search")) }
-                    shortcut("person.badge.plus", CheinCopy(zh: "邀请", en: "Invite")) { session.sheet = .invite }
+                    shortcut("person.badge.plus", CheinCopy(zh: "邀请", en: "Invite")) { deck.present(InviteSheet()) }
                     shortcut("calendar", CheinCopy(zh: "活动", en: "Events")) { session.open(CheinLink.to("dc-events")) }
                     if server.hasClub {
                         shortcut("person.2", CheinCopy(zh: "俱乐部", en: "Club")) { session.open(CheinLink.to("club-detail")) }
@@ -715,7 +924,7 @@ struct ChannelPage: View {
                             .padding(.horizontal, CheinSpace.side)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L01PressStyle())
                     .padding(.horizontal, CheinSpace.side)
                 }
                 if state == "offline" { offlineBanner }
@@ -773,12 +982,12 @@ struct ChannelPage: View {
                     .foregroundStyle(CheinColor.textTertiary)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
                 Button { session.open(CheinLink.to("dc-channel-create")) } label: {
                     Image(systemName: "plus")
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "在\(group.title.zh)中创建频道", en: "Create a channel in \(group.title.en)").text(lang)))
             }
             .padding(.horizontal, CheinSpace.side)
@@ -794,7 +1003,7 @@ struct ChannelPage: View {
     private func roomRow(_ room: L01Fixtures.Room) -> some View {
         if room.kind == "voice" {
             Button { joinVoice(room) } label: { roomLabel(room, symbol: "speaker.wave.2") }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
             if !room.speaking.isEmpty {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     ForEach(room.speaking.indices, id: \.self) { index in
@@ -821,7 +1030,7 @@ struct ChannelPage: View {
             Button { session.open(CheinLink.to("channel-chat")) } label: {
                 roomLabel(room, symbol: room.kind == "announce" ? "megaphone" : "number")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L01PressStyle())
         }
     }
 
@@ -855,7 +1064,7 @@ struct ChannelPage: View {
     private func joinVoice(_ room: L01Fixtures.Room) {
         let namesZh = room.speaking.map(\.zh).joined(separator: "、")
         let namesEn = room.speaking.map(\.en).joined(separator: ", ")
-        session.ask = L01Ask(
+        deck.ask = L01Ask(
             title: CheinCopy(zh: "加入「\(room.name.zh)」？", en: "Join “\(room.name.en)”?"),
             message: room.speaking.isEmpty
                 ? CheinCopy(zh: "现在没有人，开个头吧", en: "No one’s here yet. Start it off")
@@ -875,7 +1084,7 @@ struct ChannelPage: View {
             L01MenuItem(title: CheinCopy(zh: "创建频道", en: "Create channel")) { session.open(CheinLink.to("dc-channel-create")) },
             L01MenuItem(title: CheinCopy(zh: "创建分类", en: "Create category")) { session.open(CheinLink.to("dc-category-create")) },
             L01MenuItem(title: CheinCopy(zh: "活动与日历", en: "Events and calendar")) { session.open(CheinLink.to("dc-events")) },
-            L01MenuItem(title: CheinCopy(zh: "邀请好友", en: "Invite friends")) { session.sheet = .invite },
+            L01MenuItem(title: CheinCopy(zh: "邀请好友", en: "Invite friends")) { deck.present(InviteSheet()) },
             L01MenuItem(title: session.mutedServers.contains(server.id) ? CheinCopy(zh: "恢复通知", en: "Restore notifications") : CheinCopy(zh: "服务器免打扰", en: "Server Do Not Disturb")) {
                 session.toggleServerMute(server.id)
             },
@@ -883,7 +1092,7 @@ struct ChannelPage: View {
             L01MenuItem(title: CheinCopy(zh: "服务器设置", en: "Server settings")) { session.open(CheinLink.to("channel-info")) },
             L01MenuItem(title: CheinCopy(zh: "通知中心", en: "Notification center")) { session.open(CheinLink.to("dc-notify")) },
             L01MenuItem(title: CheinCopy(zh: "退出服务器", en: "Leave server"), destructive: true) {
-                session.ask = L01Ask(
+                deck.ask = L01Ask(
                     title: CheinCopy(zh: "退出「\(server.name.zh)」？", en: "Leave “\(server.name.en)”?"),
                     message: CheinCopy(zh: "退出后不会再收到这个服务器的消息，可以随时重新加入。", en: "After leaving, you won't get messages from this server. You can rejoin anytime."),
                     confirm: CheinCopy(zh: "退出", en: "Leave"),
@@ -903,7 +1112,7 @@ struct ChannelPage: View {
             .foregroundStyle(CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L01PressStyle())
     }
 
     private var offlineBanner: some View {
@@ -934,7 +1143,7 @@ struct ChannelPage: View {
                     L01IconButton(system: "square.and.pencil", label: CheinCopy(zh: "新消息", en: "New messages")) {
                         session.open(CheinLink.to("im-new"))
                     }
-                    L01IconButton(system: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { session.menu = inboxMore }
+                    L01IconButton(system: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { deck.menu = inboxMore }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 if state == "offline" { offlineBanner }
@@ -971,8 +1180,7 @@ struct ChannelPage: View {
     private func inboxRow(_ item: InboxItem) -> some View {
         let unread = item.unread && !box.read.contains(item.id)
         let muted = itemMuted(item)
-        return InboxSwipe(actions: swipeActions(item)) {
-            Button { openItem(item) } label: {
+        return InboxSwipe(actions: swipeActions(item), onTap: { openItem(item) }, onHold: { deck.menu = inboxHold(item) }) {
                 HStack(alignment: .top, spacing: CheinSpace.side) {
                     Text(String(item.title.zh.prefix(1)))
                         .font(.chein(.body, weight: .bold))
@@ -1007,16 +1215,13 @@ struct ChannelPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinSpace.rowHeight)
-            }
-            .buttonStyle(.plain)
-            .onLongPressGesture { session.menu = inboxHold(item) }
         }
     }
 
     private func openItem(_ item: InboxItem) {
         switch item.kind {
         case "pending":
-            session.menu = L01Menu(
+            deck.menu = L01Menu(
                 title: CheinCopy(zh: "服务器邀请 · 外滩夜行俱乐部", en: "Server invite · Bund Night Walk Club"),
                 message: CheinCopy(zh: "林野还没有接受，邀请 48 小时内有效。", en: "Lin Ye hasn't accepted yet. The invite is valid for 48 hours."),
                 items: [
@@ -1029,7 +1234,7 @@ struct ChannelPage: View {
                 ]
             )
         case "failed":
-            session.menu = L01Menu(
+            deck.menu = L01Menu(
                 title: CheinCopy(zh: "这条消息没有发送成功", en: "This message wasn't sent"),
                 items: [
                     L01MenuItem(title: CheinCopy(zh: "重新发送", en: "Resend")) { markDelivered(item) },
@@ -1038,7 +1243,7 @@ struct ChannelPage: View {
                 ]
             )
         case "invite", "outvite":
-            session.menu = L01Menu(
+            deck.menu = L01Menu(
                 title: CheinCopy(zh: "合作邀请", en: "Collaboration invite"),
                 message: inviteMessage(item),
                 items: inviteMenu(item)
@@ -1055,6 +1260,8 @@ struct ChannelPage: View {
             return CheinCopy(zh: "12月20日 起。想邀请你作为第 3 站的 NPC，一起把这条线跑起来。", en: "From Dec 20. I'd like you to be the NPC for stop 3 so we can get this route running together.")
         case "iv2":
             return CheinCopy(zh: "12月27日 起。一起办一场胶片夜拍吧。", en: "From Dec 27. Let's hold a film-photo night shoot together.")
+        case "iv3":
+            return CheinCopy(zh: "12月2日 起。分成 7:3 · 承接第 3 站 · 有效期 48 小时", en: "From Dec 2. Split 7:3 · Continues from stop 3 · Valid for 48 hours")
         default:
             return CheinCopy(zh: "分成 7:3 · 承接第 3 站 · 有效期 48 小时", en: "Split 7:3 · Continues from stop 3 · Valid for 48 hours")
         }
@@ -1183,7 +1390,7 @@ struct ChannelPage: View {
     }
 
     private func confirmDelete(_ item: InboxItem) {
-        session.ask = L01Ask(
+        deck.ask = L01Ask(
             title: CheinCopy(zh: "删除这个会话？", en: "Delete this conversation?"),
             message: CheinCopy(zh: "删除后聊天记录将从你的设备上清除，无法恢复。", en: "Chat history will be removed from your device and can't be recovered."),
             confirm: CheinCopy(zh: "删除", en: "Delete"),
@@ -1330,9 +1537,16 @@ private struct InboxSwipeAction: Identifiable {
 
 private struct InboxSwipe<Content: View>: View {
     let actions: [InboxSwipeAction]
+    let onTap: () -> Void
+    let onHold: () -> Void
     @ViewBuilder var content: () -> Content
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var offset: CGFloat = 0
+    @State private var dragging = false
+    @State private var held = false
+    @State private var down = false
+    @State private var wait: Task<Void, Never>?
 
     private var revealed: CGFloat { CheinHit.minimum * CGFloat(max(actions.count, 1)) }
 
@@ -1342,7 +1556,7 @@ private struct InboxSwipe<Content: View>: View {
                 ForEach(actions) { action in
                     Button {
                         action.run()
-                        offset = 0
+                        withAnimation(reduce ? nil : CheinMotion.swipeBackCancel) { offset = 0 }
                     } label: {
                         Text(action.title.text(lang))
                             .font(.chein(.caption, weight: .bold))
@@ -1350,25 +1564,58 @@ private struct InboxSwipe<Content: View>: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .padding(.horizontal, CheinRadius.xs)
                     }
+                    .buttonStyle(L01PressStyle())
                     .frame(width: CheinHit.minimum)
                     .background(action.deletes ? CheinColor.destructive : CheinColor.secondaryFill)
                 }
             }
             content()
+                .scaleEffect(reduce || !down ? 1 : 0.94)
+                .animation(reduce ? nil : CheinMotion.press, value: down)
                 .offset(x: offset)
                 .gesture(
-                    DragGesture(minimumDistance: CheinSpace.side)
+                    DragGesture(minimumDistance: 0)
                         .onChanged { value in
-                            offset = min(0, value.translation.width)
+                            let dx = value.translation.width
+                            let dy = value.translation.height
+                            if wait == nil && !dragging {
+                                down = true
+                                held = false
+                                wait = Task {
+                                    try? await Task.sleep(nanoseconds: UInt64(L01Time.pressHold * 1_000_000_000))
+                                    guard !Task.isCancelled, !dragging else { return }
+                                    held = true
+                                    down = false
+                                    onHold()
+                                }
+                            }
+                            if abs(dx) > CheinSpace.side && abs(dx) > abs(dy) {
+                                dragging = true
+                                wait?.cancel()
+                                down = false
+                                offset = min(0, dx)
+                            }
                         }
                         .onEnded { value in
-                            if value.translation.width < -revealed, let deleting = actions.last(where: \.deletes) {
-                                deleting.run()
-                                offset = 0
-                            } else if value.translation.width < -CheinSpace.hit {
-                                withAnimation(CheinMotion.swipeBackFinish) { offset = -revealed }
-                            } else {
-                                withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
+                            let wasHold = held
+                            let wasDrag = dragging
+                            wait?.cancel()
+                            wait = nil
+                            down = false
+                            held = false
+                            dragging = false
+                            if wasHold { return }
+                            if wasDrag {
+                                if value.translation.width < -revealed, let deleting = actions.last(where: \.deletes) {
+                                    deleting.run()
+                                    offset = 0
+                                } else if value.translation.width < -CheinSpace.hit {
+                                    withAnimation(reduce ? nil : CheinMotion.swipeBackFinish) { offset = -revealed }
+                                } else {
+                                    withAnimation(reduce ? nil : CheinMotion.swipeBackCancel) { offset = 0 }
+                                }
+                            } else if abs(value.translation.width) < CheinSpace.side {
+                                onTap()
                             }
                         }
                 )
@@ -1495,7 +1742,7 @@ struct LoginPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
                 Text(CheinCopy(zh: "和", en: "and").text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -1505,9 +1752,245 @@ struct LoginPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L01PressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+final class L01Deck: ObservableObject {
+    struct Card: Identifiable {
+        let id = UUID()
+        let pop: Bool
+        let body: AnyView
+    }
+
+    @Published var cards: [Card] = []
+    @Published var menu: L01Menu?
+    @Published var ask: L01Ask?
+
+    func present<V: View>(_ view: V, pop: Bool = false) {
+        cards.append(Card(pop: pop, body: AnyView(view)))
+    }
+
+    func closeTop() {
+        if menu != nil { menu = nil; return }
+        if ask != nil { ask = nil; return }
+        if !cards.isEmpty { cards.removeLast() }
+    }
+}
+
+private struct L01DismissKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
+extension EnvironmentValues {
+    var l01Dismiss: () -> Void {
+        get { self[L01DismissKey.self] }
+        set { self[L01DismissKey.self] = newValue }
+    }
+}
+
+struct L01PressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(reduce || !configuration.isPressed ? 1 : 0.94)
+            .animation(reduce ? nil : CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L01PressHold<Content: View>: View {
+    let tap: () -> Void
+    let hold: () -> Void
+    @ViewBuilder var content: () -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var down = false
+    @State private var held = false
+    @State private var moved = false
+    @State private var wait: Task<Void, Never>?
+
+    var body: some View {
+        content()
+            .scaleEffect(reduce || !down ? 1 : 0.94)
+            .animation(reduce ? nil : CheinMotion.press, value: down)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if wait == nil {
+                            down = true
+                            moved = false
+                            held = false
+                            wait = Task {
+                                try? await Task.sleep(nanoseconds: UInt64(L01Time.pressHold * 1_000_000_000))
+                                guard !Task.isCancelled, !moved else { return }
+                                held = true
+                                down = false
+                                hold()
+                            }
+                        } else if hypot(value.translation.width, value.translation.height) > CheinSpace.cardGap {
+                            moved = true
+                            wait?.cancel()
+                            down = false
+                        }
+                    }
+                    .onEnded { _ in
+                        let fireTap = !held && !moved
+                        wait?.cancel()
+                        wait = nil
+                        down = false
+                        held = false
+                        moved = false
+                        if fireTap { tap() }
+                    }
+            )
+    }
+}
+
+struct L01DeckHost: View {
+    var deck: L01Deck
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.cheinLang) private var lang
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+
+    private var open: Bool { deck.menu != nil || deck.ask != nil || !deck.cards.isEmpty }
+
+    var body: some View {
+        GeometryReader { geo in
+            let travel = geo.size.height
+            ZStack {
+                if open {
+                    CheinColor.ground
+                        .opacity(0.72 * max(0, 1 - Double(drag) / Double(max(travel * 0.5, 1))))
+                        .ignoresSafeArea()
+                        .onTapGesture { close() }
+                        .animation(reduce ? nil : CheinMotion.sheet, value: drag)
+                }
+                ForEach(Array(deck.cards.enumerated()), id: \.element.id) { index, card in
+                    let top = index == deck.cards.count - 1
+                    sheet(card, top: top, travel: travel)
+                        .scaleEffect(!top && !card.pop ? 0.92 : 1)
+                        .offset(y: !top && !card.pop ? -CheinSpace.side : 0)
+                        .zIndex(Double(index))
+                }
+                if let menu = deck.menu {
+                    menuCard(menu)
+                        .transition(.scale(scale: 0.6))
+                        .zIndex(40)
+                }
+                if let ask = deck.ask {
+                    askCard(ask)
+                        .transition(.scale(scale: 0.6))
+                        .zIndex(50)
+                }
+            }
+            .animation(reduce ? nil : CheinMotion.sheet, value: deck.cards.map(\.id))
+            .animation(reduce ? nil : CheinMotion.pop, value: deck.menu?.id)
+            .animation(reduce ? nil : CheinMotion.pop, value: deck.ask?.id)
+            .animation(reduce ? nil : CheinMotion.glass, value: open)
+        }
+        .environment(\.l01Dismiss, { deck.closeTop() })
+        .allowsHitTesting(open)
+    }
+
+    private func sheet(_ card: L01Deck.Card, top: Bool, travel: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            if !card.pop {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: CheinSpace.cta, height: CheinRadius.xs)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                    .gesture(dragGesture(travel, enabled: top))
+                HStack {
+                    Spacer()
+                    CheinGlassClose { close() }
+                }
+                .padding(.horizontal, CheinSpace.side)
+            }
+            ScrollView { card.body.padding(CheinSpace.side) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: card.pop ? nil : travel * 0.92, alignment: .top)
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: card.pop ? .center : .bottom)
+        .offset(y: top && !card.pop ? max(0, drag) : 0)
+        .animation(dragging || reduce ? nil : CheinMotion.sheet, value: drag)
+        .transition(card.pop ? .scale(scale: 0.6) : .move(edge: .bottom))
+    }
+
+    private func dragGesture(_ travel: CGFloat, enabled: Bool) -> some Gesture {
+        DragGesture()
+            .onChanged { value in
+                guard enabled else { return }
+                dragging = true
+                drag = max(0, value.translation.height)
+            }
+            .onEnded { value in
+                guard enabled else { return }
+                dragging = false
+                if value.translation.height > travel * 0.5 {
+                    withAnimation(reduce ? nil : CheinMotion.sheet) { drag = travel }
+                    deck.closeTop()
+                    drag = 0
+                } else {
+                    withAnimation(reduce ? nil : CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    private func close() {
+        drag = 0
+        withAnimation(reduce ? nil : CheinMotion.sheet) { deck.closeTop() }
+    }
+
+    private func menuCard(_ menu: L01Menu) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            Capsule().fill(CheinColor.textTertiary).frame(width: CheinSpace.cta, height: CheinRadius.xs).frame(maxWidth: .infinity)
+            if let title = menu.title {
+                L01Text(title).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
+            }
+            if let message = menu.message {
+                L01Text(message).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(menu.items) { item in
+                Button {
+                    deck.menu = nil
+                    item.action()
+                } label: {
+                    L01Text(item.title)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(item.destructive ? CheinColor.destructive : CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.secondaryFill, in: Capsule())
+                }
+                .buttonStyle(L01PressStyle())
+            }
+            L01Button(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary, haptic: .light) { close() }
+        }
+        .padding(CheinSpace.side)
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+    }
+
+    private func askCard(_ ask: L01Ask) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L01Text(ask.title).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary).fixedSize(horizontal: false, vertical: true)
+            L01Text(ask.message).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+            L01Button(title: ask.confirm, haptic: ask.destructive ? .warning : .success) {
+                deck.ask = nil
+                ask.action()
+            }
+            L01Button(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary, haptic: .light) { close() }
+        }
+        .padding(CheinSpace.side)
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 }
