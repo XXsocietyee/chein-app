@@ -470,6 +470,8 @@
     sheetEl.scrollTop = 0;
     initControls(sheetEl); progressive(sheetEl); bindCreateTheme(sheetEl);
     if (!isPop && !isCover && !sheetEl.classList.contains('full') && sheetEl.scrollHeight > sheetEl.clientHeight + 8) sheetEl.classList.add('full');
+    // owner 12-12: no scrolling centred pop-ups — a centred card that would scroll becomes the full-screen style
+    if (isPop && sheetEl.scrollHeight > sheetEl.clientHeight + 8) { sheetEl.classList.remove('pop'); sheetEl.classList.add('full'); }
     scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => sheetEl.classList.add('on')));
   }
   // create-theme colour sheet behaviour
@@ -607,6 +609,7 @@
   drawStatus(); phone.appendChild(statusPop);
   statusPop.addEventListener('click', (e) => { const b = e.target.closest('[data-st-k]'); if (!b) return; e.stopPropagation(); const k = b.dataset.stK;
     if (k !== 'me') { status = k; const c = STATUS.find((x) => x[0] === k); avatar.querySelector('.presence').style.background = c[2]; avatar.querySelector('.presence').setAttribute('aria-label', c[1]); drawStatus(); toast('状态：' + c[1]); }
+    else { statusPop.classList.remove('on'); if (expanded) setExpanded(false); if (stack.length > 1 || currentTab !== 'me') switchTab('me'); return; } // 查看我的主页 opens 我的
     statusPop.classList.remove('on'); });
   let pressT;
   avatar.addEventListener('pointerdown', () => { pressT = setTimeout(() => { pressT = 'fired'; statusPop.classList.add('on'); }, 450); });

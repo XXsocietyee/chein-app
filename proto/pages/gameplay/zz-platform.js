@@ -113,7 +113,9 @@
 
 /* ---- 自由探索 mode2 (mini-program pages/play .fx-*) ---- */
 .fe{position:relative;min-height:100%;padding:0 0 40px;isolation:isolate}
-.fe-bg{position:absolute;inset:-60px 0 auto;height:760px;z-index:-1;overflow:hidden;pointer-events:none}
+.fe-cover{position:relative;height:300px;margin-bottom:-110px;background:center/cover;z-index:0}.fe-cover i{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,11,.25) 0%,rgba(10,10,11,0) 30%,rgba(10,10,11,.55) 70%,#0A0A0B 100%)}
+.fe-pass{position:relative;z-index:1}
+.fe-bg{position:absolute;inset:0 0 auto;height:900px;z-index:-1;overflow:hidden;pointer-events:none}
 .fe-bg b{position:absolute;inset:-40px;background:center/cover;filter:blur(36px) saturate(1.2);transform:scale(1.2)}
 .fe-bg i{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,11,.35),rgba(10,10,11,.7) 60%,#0A0A0B);transition:opacity .6s}
 .fe.pack .fe-bg i{opacity:.45}
@@ -333,7 +335,7 @@
       const n = FE.done.size, total = FE.nodes.length;
       return `<div class="fe${pack ? ' pack' : ''}" data-fe>
         <div class="fe-bg"><b style="background-image:url(${FE.cover})"></b><i></i></div>
-        <div style="height:100px"></div>
+        <div class="fe-cover" style="background-image:url(${FE.cover})"><i></i></div>
         ${state === 'offline' ? `<div style="margin:0 16px 10px">${ui.offline().replace('显示的是上次缓存的内容', '核销要联网，卡包照常可看')}</div>` : ''}
         ${state === 'expired' ? '<div class="banner" style="margin:0 16px 10px">这包权益已过期 · 只能翻看集章记录</div>' : ''}
         <div class="fe-pass"><div class="fe-claim">${esc(FE.title)}</div><div class="fe-sub">${esc(FE.sub)}</div>
@@ -378,8 +380,8 @@
         });
       }
       const ring = () => { const n = FE.done.size, total = FE.nodes.length; const r = root.querySelector('[data-fe-ring]'); if (!r) return; r.querySelector('svg').outerHTML = feRing(n, total); root.querySelector('[data-fe-n]').textContent = `${n}/${total}`; if (S.active) S.active.progress = n / total; };
-      grid.addEventListener('click', (e) => { const t = e.target.closest('[data-fe-tile]'); if (!t) return; e.stopPropagation(); P.feNode = t.dataset.feTile; P.openSheet('feStation', false, false, true); });
-      if (st === 'station' || st === 'station-done') { P.feNode = 'n1'; setTimeout(() => { if (root.isConnected) P.openSheet('feStation', false, false, true); }, 450); }
+      grid.addEventListener('click', (e) => { const t = e.target.closest('[data-fe-tile]'); if (!t) return; e.stopPropagation(); P.feNode = t.dataset.feTile; const nd = FE.nodes.find((x) => x.id === P.feNode); if (P.feHero) P.feHero(t, nd, { done: FE.done.has(nd.id) }); else P.openSheet('feStation', false, false, true); });
+      if (st === 'station' || st === 'station-done') { P.feNode = 'n1'; setTimeout(() => { if (!root.isConnected) return; const t = grid.querySelector('[data-fe-tile="n1"]'); const nd = FE.nodes.find((x) => x.id === 'n1'); if (P.feHero && t) P.feHero(t, nd, { done: FE.done.has('n1') }); else P.openSheet('feStation', false, false, true); }, 650); }
       const fin = root.querySelector('[data-fe-finish]');
       if (fin) fin.addEventListener('click', () => { P.play.finish({ km: 2.6, line: `${FE.nodes.length} 家全部体验 · 集满 ${FE.nodes.length} 枚印章`, stamps: FE.nodes.length }); P.nav.push('play-recap', {}, 'explore'); });
       // a station task is finished from its sheet (outside this screen's DOM)

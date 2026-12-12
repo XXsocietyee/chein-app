@@ -31,7 +31,6 @@
     nav: {
       title: '', clear: true,
       right: [
-        { icon: 'plus', label: '去探索拿票', on: { push: 'activity-list' } },
         { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '我的订单', push: 'order-list' }, { t: '优惠券', push: 'coupon-wallet' }, { t: '我的发票', push: 'invoice-list' }, { t: '刷新票夹', toast: '票夹已是最新' }] } } },
       ],
     },
