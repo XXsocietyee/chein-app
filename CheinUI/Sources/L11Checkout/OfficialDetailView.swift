@@ -26,7 +26,7 @@ struct OfficialDetailView: View {
         [
             L11Mission(id: 0, title: CheinCopy(zh: "到达外滩源集合点", en: "Reach the Rockbund meeting point"), topic: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive"), detail: CheinCopy(zh: "到达后自动验证", en: "Auto-verify on arrival"), done: true, arrive: false, unsupported: false),
             L11Mission(id: 1, title: CheinCopy(zh: "点亮老码头街区", en: "Light up the Old Dock district"), topic: nil, detail: CheinCopy(zh: "在漫游中点亮该街区", en: "Light up this block while roaming"), done: false, arrive: true, unsupported: false),
-            L11Mission(id: 2, title: CheinCopy(zh: "完成外滩夜行档案", en: "Complete the Bund Night Walk file"), topic: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive"), detail: CheinCopy(zh: "完成全部 5 个节点", en: "Complete all 5 nodes"), done: false, arrive: false, unsupported: false),
+            L11Mission(id: 2, title: CheinCopy(zh: "完成外滩夜行档案", en: "Complete the Bund Night Walk file"), topic: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive"), detail: CheinCopy(zh: "完成全部 5 个节点", en: "Complete all 5 stops"), done: false, arrive: false, unsupported: false),
             L11Mission(id: 3, title: CheinCopy(zh: "上传一张夜景照片", en: "Upload a night photo"), topic: nil, detail: CheinCopy(zh: "小程序暂不支持该任务", en: "The mini program doesn't support this task yet"), done: false, arrive: false, unsupported: true)
         ]
     }
@@ -114,7 +114,7 @@ struct OfficialDetailView: View {
             .padding(.bottom, CheinRadius.s)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: CheinSpace.rowHeight * 4)
+        .frame(height: 250)
     }
 
     private var officialMark: Text {
@@ -153,7 +153,7 @@ struct OfficialDetailView: View {
     private var hairline: some View {
         Rectangle()
             .fill(CheinColor.textTertiary.opacity(0.35))
-            .frame(width: 1, height: CheinSpace.sectionTop)
+            .frame(width: 0.5, height: CheinSpace.sectionTop)
     }
 
     private func stat(_ title: String, _ value: String, caption: String? = nil, action: (() -> Void)? = nil) -> some View {
@@ -229,7 +229,7 @@ struct OfficialDetailView: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(t("第 \(index + 1) 段 · 约 30 分钟", "Part \(index + 1) · about 30 min"))
+                    Text(chapterLine(index))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -267,7 +267,7 @@ struct OfficialDetailView: View {
                     if index > 0 {
                         Rectangle()
                             .fill(CheinColor.textTertiary.opacity(0.35))
-                            .frame(height: 1)
+                            .frame(height: 0.5)
                             .padding(.leading, CheinSpace.side + CheinRadius.l + CheinRadius.s)
                     }
                     Button {
@@ -292,8 +292,8 @@ struct OfficialDetailView: View {
                                     .font(.chein(.body, weight: .semibold))
                                     .foregroundStyle(CheinColor.textPrimary)
                                     .fixedSize(horizontal: false, vertical: true)
-                                if let topic = mission.topic {
-                                    Text(t("绑定主题：\(topic.text(lang))", "Linked theme: \(topic.text(lang))"))
+                                if mission.topic != nil {
+                                    Text(t("绑定主题：外滩夜行档案", "Linked theme: Bund Night Walk archive"))
                                         .font(.chein(.footnote))
                                         .foregroundStyle(CheinColor.textTertiary)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -371,7 +371,7 @@ struct OfficialDetailView: View {
     private var boardLine: some View {
         Rectangle()
             .fill(CheinColor.textTertiary.opacity(0.35))
-            .frame(height: 1)
+            .frame(height: 0.5)
             .padding(.leading, CheinSpace.side)
     }
 
@@ -443,18 +443,21 @@ struct OfficialDetailView: View {
                 store.openShare()
             }
             if ended {
-                CheinButton(
-                    t("活动已结束", "Event ended"),
-                    enabled: false,
-                    disabledReason: t("本期活动已于 12月8日 结束，下一期开放后会通知你", "This round ended on Dec 8. We'll let you know when the next one opens.")
-                ) {}
-                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .center, spacing: CheinRadius.xs) {
+                    CheinButton(t("活动已结束", "Event ended"), enabled: false) {}
+                    Text(t("本期活动已于 12月8日 结束，下一期开放后会通知你", "This round ended on Dec 8. We'll let you know when the next one opens."))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                }
             } else if joined {
                 CheinButton(t("去漫游 · 验证到达", "Go Roam · Verify arrival")) {
                     store.go(CheinLink.to("roam"))
                 }
             } else {
-                CheinButton(t("立即报名", "Sign up now")) {
+                L11Pill(title: t("立即报名", "Sign up now"), busy: joining) {
                     guard joining == false else { return }
                     joining = true
                     Task {
@@ -472,6 +475,15 @@ struct OfficialDetailView: View {
         .background(
             LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .center)
         )
+    }
+
+    private func chapterLine(_ index: Int) -> String {
+        switch index {
+        case 0: t("第 1 段 · 约 30 分钟", "Part 1 · about 30 min")
+        case 1: t("第 2 段 · 约 30 分钟", "Part 2 · about 30 min")
+        case 2: t("第 3 段 · 约 30 分钟", "Part 3 · about 30 min")
+        default: t("第 \(index + 1) 段 · 约 30 分钟", "Part \(index + 1) · about 30 min")
+        }
     }
 
     private func t(_ zh: String, _ en: String) -> String {

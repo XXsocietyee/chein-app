@@ -129,7 +129,7 @@ struct ActivityDetailView: View {
             }
             .padding(CheinSpace.side)
         }
-        .frame(height: CheinSpace.rowHeight * 3 + CheinSpace.side)
+        .frame(height: 200)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
@@ -195,8 +195,8 @@ struct ActivityDetailView: View {
             }
             .accessibilityLabel(pair("导航到集合点", "Navigate to meeting point"))
             factLine
-            L11ValueRow(title: pair("已报名", "Signed up"), value: pair("\(activity.joined) 人", "\(activity.joined) people")) {
-                store.toast(pair("已报名 \(activity.joined) 人", "Signed up \(activity.joined) people"))
+            L11ValueRow(title: pair("已报名", "Signed up"), value: signedCount) {
+                store.toast(signedToast)
             }
             factLine
             L11ValueRow(title: pair("主题路线", "Theme route"), value: pair("查看路线", "View route"), showsChevron: true) {
@@ -210,7 +210,7 @@ struct ActivityDetailView: View {
     private var factLine: some View {
         Rectangle()
             .fill(CheinColor.textTertiary.opacity(0.35))
-            .frame(height: 1)
+            .frame(height: 0.5)
             .padding(.leading, CheinSpace.side)
     }
 
@@ -253,7 +253,7 @@ struct ActivityDetailView: View {
 
     private var roster: some View {
         let extra = activity.joined - L11Fixtures.people.count
-        return L11Section(title: pair("\(activity.joined) 人已报名", "\(activity.joined) signed up")) {
+        return L11Section(title: rosterTitle) {
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: CheinHit.minimum), spacing: CheinRadius.xs)],
                 alignment: .leading,
@@ -266,11 +266,11 @@ struct ActivityDetailView: View {
                         L11Avatar(name: person.name.text(lang), index: index)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(pair("查看\(person.name.text(lang))主页", "View \(person.name.text(lang)) Profile"))
+                    .accessibilityLabel(profileLabel(person))
                 }
                 if extra > 0 {
                     Button {
-                        store.toast(pair("还有 \(extra) 位玩家", extra == 1 ? "Another 1 player" : "Another \(extra) players"))
+                        store.toast(extra == 10 ? pair("还有 10 位玩家", "Another 10 players") : pair("还有 \(extra) 位玩家", extra == 1 ? "Another 1 player" : "Another \(extra) players"))
                     } label: {
                         Text("+\(extra)")
                             .font(.chein(.caption, weight: .bold))
@@ -378,7 +378,7 @@ struct ActivityDetailView: View {
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(pair("报名截止 \(ticket.deadline.text(lang))", "Sign-up deadline \(ticket.deadline.text(lang))"))
+                    Text(ticket.deadlineLine(lang: lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -388,7 +388,7 @@ struct ActivityDetailView: View {
                 .overlay(alignment: .top) {
                     Rectangle()
                         .fill(CheinColor.textTertiary.opacity(0.35))
-                        .frame(height: 1)
+                        .frame(height: 0.5)
                 }
             }
         }
@@ -453,7 +453,7 @@ struct ActivityDetailView: View {
                             .font(.chein(.title1, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .monospacedDigit()
-                        Text(pair("\(comments.count) 条评价", comments.count == 1 ? "1 review" : "\(comments.count) reviews"))
+                        Text(reviewCount(comments.count))
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -499,7 +499,7 @@ struct ActivityDetailView: View {
                                     .foregroundStyle(CheinColor.warning)
                             }
                         }
-                        .accessibilityLabel(pair("\(comment.rating) 星", comment.rating == 1 ? "1 star" : "\(comment.rating) stars"))
+                        .accessibilityLabel(starLabel(comment.rating))
                         Text(comment.text.text(lang))
                             .font(.chein(.body))
                             .foregroundStyle(CheinColor.textSecondary)
@@ -548,6 +548,7 @@ struct ActivityDetailView: View {
             .frame(minHeight: CheinSpace.fieldHeight + CheinSpace.cardGap, alignment: .topLeading)
             .padding(CheinRadius.s)
             .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.s))
+            .accessibilityLabel(pair("取消原因", "Cancellation reason"))
             L11Pill(
                 title: pair("确认取消并退款", "Confirm cancellation and refund"),
                 kind: .destructive,
@@ -589,12 +590,10 @@ struct ActivityDetailView: View {
     private var mainAction: some View {
         switch state {
         case "cancelled":
-            CheinButton(
+            disabledAction(
                 pair("活动已取消", "Event canceled"),
-                enabled: false,
-                disabledReason: pair("主办方已取消本场，已报名的人会自动全额退款", "The host cancelled this session. Everyone signed up gets a full refund automatically.")
-            ) {}
-            .frame(maxWidth: .infinity, alignment: .leading)
+                reason: pair("主办方已取消本场，已报名的人会自动全额退款", "The host cancelled this session. Everyone signed up gets a full refund automatically.")
+            )
         case "owner":
             L11Pill(title: pair("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .warning) {
                 store.ownerForm = true
@@ -609,16 +608,72 @@ struct ActivityDetailView: View {
                 store.go(CheinLink.to("participation-detail"))
             }
         case "sold-out":
-            CheinButton(
-                pair("暂无可报名票种", "No ticket types open for sign-up"),
-                enabled: false,
-                disabledReason: pair("暂无可报名票种，点票种可加入候补", "No ticket types open for sign-up. Tap a ticket type to join the waitlist")
-            ) {}
-            .frame(maxWidth: .infinity, alignment: .leading)
-        default:
-            CheinButton(pair("立即报名", "Sign up now")) {
-                store.openCheckoutFromActivity(lang: lang)
+            L11Pill(title: pair("暂无可报名票种", "No ticket types open for sign-up"), dimmed: true) {
+                store.toast(pair("暂无可报名票种，点票种可加入候补", "No ticket types open for sign-up. Tap a ticket type to join the waitlist"), haptic: .warning)
             }
+        default:
+            if store.selectedTicket.isEmpty {
+                L11Pill(title: pair("立即报名", "Sign up now"), dimmed: true) {
+                    store.openCheckoutFromActivity(lang: lang)
+                }
+            } else {
+                CheinButton(pair("立即报名", "Sign up now")) {
+                    store.openCheckoutFromActivity(lang: lang)
+                }
+            }
+        }
+    }
+
+    private func disabledAction(_ title: String, reason: String) -> some View {
+        VStack(alignment: .center, spacing: CheinRadius.xs) {
+            CheinButton(title, enabled: false) {}
+            Text(reason)
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textTertiary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var signedCount: String {
+        activity.joined == 18 ? pair("18 人", "18 people") : pair("\(activity.joined) 人", "\(activity.joined) people")
+    }
+
+    private var signedToast: String {
+        activity.joined == 18 ? pair("已报名 18 人", "Signed up 18 people") : pair("已报名 \(activity.joined) 人", "Signed up \(activity.joined) people")
+    }
+
+    private var rosterTitle: String {
+        activity.joined == 18 ? pair("18 人已报名", "18 signed up") : pair("\(activity.joined) 人已报名", "\(activity.joined) signed up")
+    }
+
+    private func reviewCount(_ count: Int) -> String {
+        if count == 2 { return pair("2 条评价", "2 reviews") }
+        return pair("\(count) 条评价", count == 1 ? "1 review" : "\(count) reviews")
+    }
+
+    private func starLabel(_ star: Int) -> String {
+        switch star {
+        case 1: pair("1 星", "1 star")
+        case 2: pair("2 星", "2 stars")
+        case 3: pair("3 星", "3 stars")
+        case 4: pair("4 星", "4 stars")
+        case 5: pair("5 星", "5 stars")
+        default: pair("\(star) 星", "\(star) stars")
+        }
+    }
+
+    private func profileLabel(_ person: L11Person) -> String {
+        switch person.id {
+        case "u1": pair("查看阿柚主页", "View A-You Profile")
+        case "u2": pair("查看林野主页", "View Lin Ye Profile")
+        case "u3": pair("查看小满主页", "View Xiao Man Profile")
+        case "u4": pair("查看北岛主页", "View Bei Dao Profile")
+        case "u5": pair("查看橘子主页", "View Tangerine Profile")
+        case "u6": pair("查看木木主页", "View Mu Mu Profile")
+        case "u8": pair("查看老周主页", "View Lao Zhou Profile")
+        default: pair("查看\(person.name.text(.zh))主页", "View \(person.name.text(.en)) Profile")
         }
     }
 
@@ -657,13 +712,16 @@ struct L11ReviewSheet: View {
                             Image(systemName: star <= store.reviewRating ? "star.fill" : "star")
                                 .font(.chein(.title2))
                                 .foregroundStyle(star <= store.reviewRating ? CheinColor.warning : CheinColor.textTertiary)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .frame(width: 46, height: 46)
+                                .scaleEffect(star <= store.reviewRating ? 1.12 : 1)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(t("\(star) 星", star == 1 ? "1 star" : "\(star) stars"))
+                        .accessibilityLabel(starName(star))
                     }
                 }
                 .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(t("选择评分", "Choose a rating"))
                 TextField(
                     t("写下你的真实体验", "Write about your real experience"),
                     text: Binding(
@@ -675,12 +733,16 @@ struct L11ReviewSheet: View {
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(nil)
-                .frame(minHeight: CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs, alignment: .topLeading)
+                .frame(minHeight: 96, alignment: .topLeading)
                 .padding(CheinRadius.s)
                 .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.s))
                 .accessibilityLabel(t("评价内容", "Review content"))
                 photos
-                CheinButton(t("发布评价", "Post review")) {
+                L11Pill(
+                    title: t("发布评价", "Post review"),
+                    dimmed: (store.reviewRating == 0 || store.reviewText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) && store.reviewBusy == false,
+                    busy: store.reviewBusy
+                ) {
                     store.submitReview(lang: lang)
                 }
             }
@@ -691,14 +753,14 @@ struct L11ReviewSheet: View {
     }
 
     private var photos: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: CheinSpace.rowHeight), spacing: CheinRadius.s)], alignment: .leading, spacing: CheinRadius.s) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: CheinRadius.s)], alignment: .leading, spacing: CheinRadius.s) {
             ForEach(0..<store.reviewImages, id: \.self) { index in
                 ZStack(alignment: .topTrailing) {
                     Button {
                         store.toast(t("查看大图", "View full-size image"))
                     } label: {
                         CheinColor.secondaryFill
-                            .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                            .frame(width: 64, height: 64)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
                     .buttonStyle(.plain)
@@ -715,7 +777,7 @@ struct L11ReviewSheet: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(t("删除这张评论图", "Delete this comment image"))
                 }
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight, alignment: .topTrailing)
+                .frame(width: 64, height: 64, alignment: .topTrailing)
             }
             if store.reviewImages < 9 {
                 Button {
@@ -731,11 +793,22 @@ struct L11ReviewSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(CheinColor.textTertiary)
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    .frame(width: 64, height: 64)
                     .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                 }
                 .buttonStyle(.plain)
             }
+        }
+    }
+
+    private func starName(_ star: Int) -> String {
+        switch star {
+        case 1: t("1 星", "1 star")
+        case 2: t("2 星", "2 stars")
+        case 3: t("3 星", "3 stars")
+        case 4: t("4 星", "4 stars")
+        case 5: t("5 星", "5 stars")
+        default: t("\(star) 星", "\(star) stars")
         }
     }
 

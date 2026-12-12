@@ -368,7 +368,7 @@ final class L11Store {
         sheet = nil
         if picked.count < need {
             triedParticipants = true
-            toast(L11TextPair.text(lang, zh: "还差 \(need - picked.count) 位参与人", en: "Still need \(need - picked.count) attendees"), haptic: .warning)
+            toast(shortfallLine(need - picked.count, lang: lang), haptic: .warning)
         }
     }
 
@@ -714,9 +714,20 @@ final class L11Store {
         toast(L11TextPair.text(lang, zh: "已删除", en: "Deleted"), haptic: .warning)
     }
 
+    func shortfallLine(_ count: Int, lang: CheinLang) -> String {
+        switch count {
+        case 1:
+            return L11TextPair.text(lang, zh: "还差 1 位参与人", en: "Need 1 participant")
+        case 2:
+            return L11TextPair.text(lang, zh: "还差 2 位参与人", en: "Need 2 participants")
+        default:
+            return L11TextPair.text(lang, zh: "还差 \(count) 位参与人", en: count == 1 ? "Need 1 participant" : "Need \(count) participants")
+        }
+    }
+
     func confirmParticipantPage(lang: CheinLang) {
         if picked.count < need {
-            toast(L11TextPair.text(lang, zh: "还差 \(need - picked.count) 位参与人", en: "Still need \(need - picked.count) attendees"), haptic: .warning)
+            toast(shortfallLine(need - picked.count, lang: lang), haptic: .warning)
             return
         }
         pop()

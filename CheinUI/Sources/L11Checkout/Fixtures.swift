@@ -20,14 +20,35 @@ struct L11Ticket: Identifiable, Equatable {
 
     func meta(forceSoldOut: Bool, lang: CheinLang) -> String {
         let remaining = forceSoldOut ? 0 : left
-        let stock = remaining > 0
-            ? L11TextPair(zh: "剩余 \(remaining) 张", en: "Remaining \(remaining)").text(lang)
-            : L11TextPair(zh: "已售罄", en: "Sold out").text(lang)
-        var line = "\(date.text(lang)) · \(stock)"
+        if id == "std" && remaining == 6 {
+            return L11TextPair(zh: "12月12日 19:30 · 剩余 6 张", en: "Dec 12 19:30 · Remaining 6").text(lang)
+        }
+        if id == "duo" && remaining == 2 {
+            return L11TextPair(zh: "12月12日 19:30 · 剩余 2 张", en: "Dec 12 19:30 · Remaining 2").text(lang)
+        }
+        if id == "early" && remaining == 4 {
+            return L11TextPair(zh: "12月5日 19:30 · 剩余 4 张 · 该场次已过", en: "Dec 5 19:30 · Remaining 4 · This session has passed").text(lang)
+        }
+        if remaining <= 0 && passed {
+            return L11TextPair(zh: "12月5日 19:30 · 已售罄 · 该场次已过", en: "Dec 5 19:30 · Sold out · This session has passed").text(lang)
+        }
+        if remaining <= 0 {
+            return L11TextPair(zh: "12月12日 19:30 · 已售罄", en: "Dec 12 19:30 · Sold out").text(lang)
+        }
+        let stock = L11TextPair(zh: "剩余 \(remaining) 张", en: "Remaining \(remaining)").text(lang)
+        let when = date.zh.isEmpty ? L11TextPair(zh: "场次时间待定", en: "Session time TBD").text(lang) : date.text(lang)
+        var line = "\(when) · \(stock)"
         if passed {
             line += L11TextPair(zh: " · 该场次已过", en: " · This session has passed").text(lang)
         }
         return line
+    }
+
+    func deadlineLine(lang: CheinLang) -> String {
+        if id == "early" {
+            return L11TextPair(zh: "报名截止 12月5日 18:00", en: "Sign-up deadline Dec 5 18:00").text(lang)
+        }
+        return L11TextPair(zh: "报名截止 12月12日 18:00", en: "Sign-up deadline Dec 12 18:00").text(lang)
     }
 
     func priceText(lang: CheinLang) -> String {

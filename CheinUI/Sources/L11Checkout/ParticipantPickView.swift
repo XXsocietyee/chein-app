@@ -42,7 +42,7 @@ struct ParticipantPickView: View {
         }
         .safeAreaInset(edge: .bottom) {
             if showsList {
-                CheinButton(t("确认（已选 \(store.picked.count)/\(store.need)）", "Confirm (selected \(store.picked.count)/\(store.need))")) {
+                CheinButton(confirmTitle) {
                     store.confirmParticipantPage(lang: lang)
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -85,10 +85,7 @@ struct ParticipantPickView: View {
                     Image(systemName: "info.circle")
                         .font(.chein(.body))
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    Text(t(
-                        "已选满 \(store.need) 位参与人，取消一位后可换人",
-                        "Selection full \(store.need) participants; cancel one to swap in someone else"
-                    ))
+                    Text(fullBanner)
                     .font(.chein(.footnote, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 }
@@ -111,7 +108,7 @@ struct ParticipantPickView: View {
                     if index > 0 {
                         Rectangle()
                             .fill(CheinColor.textTertiary.opacity(0.35))
-                            .frame(height: 1)
+                            .frame(height: 0.5)
                             .padding(.leading, CheinSpace.rowHeight)
                     }
                     HStack(spacing: CheinRadius.s) {
@@ -145,7 +142,7 @@ struct ParticipantPickView: View {
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(t("编辑\(person.name)", "Edit \(person.name)"))
+                        .accessibilityLabel(editLabel(person.name))
                     }
                     .padding(.leading, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
@@ -169,10 +166,44 @@ struct ParticipantPickView: View {
 
     private var needLine: String {
         let count = store.picked.count
-        if store.need == 1 {
+        switch (store.need, count) {
+        case (1, 1):
+            return t("本单需要 1 位参与人 · 已选 1", "This order needs 1 participant · Selected 1")
+        case (2, 0):
+            return t("本单需要 2 位参与人 · 已选 0", "This order needs 2 participants · Selected 0")
+        case (2, 2):
+            return t("本单需要 2 位参与人 · 已选 2", "This order needs 2 participants · Selected 2")
+        case (1, _):
             return t("本单需要 1 位参与人 · 已选 \(count)", "This order needs 1 participant · Selected \(count)")
+        default:
+            return t("本单需要 \(store.need) 位参与人 · 已选 \(count)", "This order needs \(store.need) participants · Selected \(count)")
         }
-        return t("本单需要 \(store.need) 位参与人 · 已选 \(count)", "This order needs \(store.need) participants · Selected \(count)")
+    }
+
+    private var fullBanner: String {
+        if store.need == 2 {
+            return t("已选满 2 位参与人，取消一位后可换人", "Selection full 2 participants; cancel one to swap in someone else")
+        }
+        return t("已选满 \(store.need) 位参与人，取消一位后可换人", "Selection full \(store.need) participants; cancel one to swap in someone else")
+    }
+
+    private var confirmTitle: String {
+        switch (store.picked.count, store.need) {
+        case (0, 2): t("确认（已选 0/2）", "Confirm (selected 0/2)")
+        case (1, 2): t("确认（已选 1/2）", "Confirm (selected 1/2)")
+        case (2, 2): t("确认（已选 2/2）", "Confirm (selected 2/2)")
+        case (1, 1): t("确认（已选 1/1）", "Confirm (selected 1/1)")
+        default: t("确认（已选 \(store.picked.count)/\(store.need)）", "Confirm (selected \(store.picked.count)/\(store.need))")
+        }
+    }
+
+    private func editLabel(_ name: String) -> String {
+        switch name {
+        case "林野": t("编辑林野", "Edit Lin Ye")
+        case "阿柚": t("编辑阿柚", "Edit A-You")
+        case "小满": t("编辑小满", "Edit Xiao Man")
+        default: t("编辑\(name)", "Edit \(name)")
+        }
     }
 
     private func t(_ zh: String, _ en: String) -> String {
@@ -209,7 +240,7 @@ struct L11ParticipantForm: View {
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                     CheinField(
-                        t("11 位手机号", "11-digit phone number"),
+                        t("11 位手机号", "11 people Phone number"),
                         text: Binding(get: { store.formPhone }, set: { store.formPhone = String($0.filter(\.isNumber).prefix(11)) })
                     )
                 }

@@ -52,6 +52,8 @@ public struct L11CheckoutRoot: View {
                 L11ReviewSheet(store: store)
             } else if item == .participantForm {
                 L11ParticipantForm(store: store)
+            } else if item == .share {
+                L11ShareSheet(store: store)
             } else {
                 L11SheetHost(store: store, sheet: item)
             }

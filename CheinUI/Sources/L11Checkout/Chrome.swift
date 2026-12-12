@@ -731,3 +731,61 @@ enum L11Pages {
         }
     }
 }
+
+struct L11ShareSheet: View {
+    var store: L11Store
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        L11Scroll {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                HStack(alignment: .center) {
+                    Text(t("分享", "Share"))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: CheinRadius.s)
+                    CheinGlassClose { store.sheet = nil }
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CheinSpace.side) {
+                        target("bubble.left", "微信好友", "WeChat friends", "已发送给微信好友", "Sent to WeChat friend")
+                        target("sparkle", "朋友圈", "Moments", "已分享到朋友圈", "Shared to Moments")
+                        target("link", "复制链接", "Copy link", "已复制链接", "Link copied")
+                        target("camera", "生成海报", "Create poster", "海报已生成，长按可保存", "Poster created. Long-press to save")
+                        target("arrow.down", "保存图片", "Save image", "已保存到相册", "Saved to Photos")
+                    }
+                }
+            }
+            .padding(CheinSpace.side)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func target(_ symbol: String, _ zh: String, _ en: String, _ toastZh: String, _ toastEn: String) -> some View {
+        Button {
+            store.sheet = nil
+            store.toast(t(toastZh, toastEn))
+        } label: {
+            VStack(spacing: CheinRadius.s) {
+                Image(systemName: symbol)
+                    .font(.chein(.title3))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                Text(t(zh, en))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side, minHeight: CheinHit.minimum)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func t(_ zh: String, _ en: String) -> String {
+        L11TextPair.text(lang, zh: zh, en: en)
+    }
+}
