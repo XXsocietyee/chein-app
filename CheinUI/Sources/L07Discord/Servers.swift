@@ -46,8 +46,20 @@ struct DiscordServerCreatePage: View {
         )
         .toolbar { toolbar }
         .onAppear {
-            if phase == "step2" || phase == "saving", session.serverName.isEmpty {
-                session.serverName = DiscordData.serverName(template: session.serverTemplateID).text(lang)
+            switch state {
+            case "normal":
+                session.serverNameError = false
+            case "step2", "saving":
+                if session.serverName.isEmpty {
+                    session.serverName = DiscordData.serverName(template: session.serverTemplateID).text(lang)
+                }
+            case "step3":
+                if !session.didAutoSetup {
+                    session.didAutoSetup = true
+                    session.sheet = .setup
+                }
+            default:
+                session.serverNameError = false
             }
             if phase == "step3", !session.didAutoSetup {
                 session.didAutoSetup = true
@@ -80,15 +92,18 @@ struct DiscordServerCreatePage: View {
             ))
             ForEach(DiscordData.templates) { template in
                 Button {
-                    session.pickTemplate(template.id)
-                    session.serverName = DiscordData.serverName(template: template.id).text(lang)
+                    let page = CheinLink.to("dc-server-create")
+                    if page == "dc-server-create" {
+                        session.pickTemplate(template.id)
+                        session.serverName = DiscordData.serverName(template: template.id).text(lang)
+                    }
                 } label: {
-                    let mark = templateMark(template.id)
                     HStack(spacing: CheinRadius.s) {
-                        Text(mark.glyph)
-                            .font(.system(size: 20))
+                        Image(systemName: template.symbol)
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(discordInk(on: template.tint))
                             .frame(width: DiscordMeasure.tile, height: DiscordMeasure.tile)
-                            .background(mark.fill, in: CheinRadius.continuous(CheinRadius.s))
+                            .background(discordTint(template.tint), in: CheinRadius.continuous(CheinRadius.s))
                         DiscordText(copy: template.name, style: .body, weight: .semibold)
                         Spacer(minLength: CheinRadius.s)
                         Image(systemName: "chevron.right")
@@ -115,7 +130,7 @@ struct DiscordServerCreatePage: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
             DiscordWideButton(title: CheinCopy(zh: "通过邀请链接加入服务器", en: "Join a server with an invite link"), kind: .secondary) {
-                session.open("dc-join")
+                session.open(CheinLink.to("dc-join"))
             }
             .padding(CheinSpace.side)
         }
@@ -142,7 +157,7 @@ struct DiscordServerCreatePage: View {
                         .overlay(
                             Circle().strokeBorder(
                                 CheinColor.textTertiary,
-                                style: StrokeStyle(lineWidth: 2, dash: [6, 4])
+                                style: StrokeStyle(lineWidth: CheinRadius.xs / 4, dash: [CheinRadius.xs, CheinRadius.xs / 2])
                             )
                         )
                     Image(systemName: "plus")
@@ -175,15 +190,15 @@ struct DiscordServerCreatePage: View {
 
     private var agreement: some View {
         Button {
-            session.open("legal")
+            session.open(CheinLink.to("legal"))
         } label: {
             (Text(CheinCopy(zh: "创建即表示你同意城瘾的 ", en: "By creating, you agree to Chein's ").text(lang))
-                .foregroundColor(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textSecondary)
             + Text(CheinCopy(zh: "社区准则", en: "Community guidelines").text(lang))
-                .foregroundColor(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.textPrimary)
                 .fontWeight(.semibold)
             + Text(lang == .en ? "." : "。")
-                .foregroundColor(CheinColor.textSecondary))
+                .foregroundStyle(CheinColor.textSecondary))
             .font(.chein(.footnote))
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -192,17 +207,6 @@ struct DiscordServerCreatePage: View {
         .buttonStyle(DiscordPress())
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
-    }
-
-    private func templateMark(_ id: Int) -> (glyph: String, fill: Color) {
-        switch id {
-        case 0: ("🎒", Color(red: 88 / 255, green: 101 / 255, blue: 242 / 255))
-        case 1: ("🌃", Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255))
-        case 2: ("📷", Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255))
-        case 3: ("🚲", Color(red: 122 / 255, green: 90 / 255, blue: 47 / 255))
-        case 4: ("🎲", Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255))
-        default: ("🏠", Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255))
-        }
     }
 
     private func submitServer() {
@@ -352,10 +356,10 @@ struct DiscordSetupSheet: View {
     private var setupRing: some View {
         ZStack {
             Circle()
-                .stroke(CheinColor.textTertiary, lineWidth: 3.5)
+                .stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: CheinRadius.xs / 2, lineCap: .round))
             Circle()
                 .trim(from: 0, to: total == 0 ? 0 : CGFloat(done) / CGFloat(total))
-                .stroke(CheinColor.success, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                .stroke(CheinColor.success, style: StrokeStyle(lineWidth: CheinRadius.xs / 2, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             if finished {
                 Circle().fill(CheinColor.success)
@@ -371,12 +375,17 @@ struct DiscordSetupSheet: View {
     private func setupRow(_ step: DiscordSetupStep, current: Bool) -> some View {
         let busy = busyID == step.id
         return HStack(spacing: CheinRadius.s) {
-            Circle()
-                .trim(from: busy ? 0.15 : 0, to: 1)
-                .stroke(busy ? CheinColor.success : CheinColor.textTertiary, lineWidth: 1.5)
-                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                .rotationEffect(.degrees(busy ? 360 : 0))
-                .animation(busy ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: busy)
+            Group {
+                if busy {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(CheinColor.success)
+                } else {
+                    Circle()
+                        .stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: CheinRadius.xs / 4, lineCap: .round))
+                }
+            }
+            .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 DiscordText(copy: step.title, style: .body, weight: .semibold)
                 if current {
@@ -466,7 +475,7 @@ struct DiscordJoinPage: View {
                     }
                     DiscordHairline()
                     DiscordRow(title: CheinCopy(zh: "去发现俱乐部", en: "Discover clubs"), symbol: "location.north.line", chevron: true) {
-                        session.open("clubs")
+                        session.open(CheinLink.to("clubs"))
                     }
                 }
                 Color.clear.frame(height: CheinSpace.sectionTop)
@@ -494,10 +503,17 @@ struct DiscordJoinPage: View {
             }
         }
         .onAppear {
-            if state != "normal", session.joinLink.isEmpty {
-                session.joinLink = "chein.cn/i/xx"
+            switch state {
+            case "invalid":
+                if session.joinLink.isEmpty { session.joinLink = "chein.cn/i/xx" }
+                session.joinTried = true
+            case "joining":
+                if session.joinLink.isEmpty { session.joinLink = "chein.cn/i/xx" }
+            case "normal":
+                session.joinTried = false
+            default:
+                session.joinTried = false
             }
-            if state == "invalid" { session.joinTried = true }
         }
     }
 

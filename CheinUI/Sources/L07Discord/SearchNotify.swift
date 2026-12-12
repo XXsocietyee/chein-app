@@ -70,6 +70,18 @@ struct DiscordSearchPage: View {
             }
         }
         .discordChrome(title: CheinCopy(zh: "搜索", en: "Search").text(lang), showsBack: showsBack)
+        .onAppear {
+            switch state {
+            case "no-results":
+                session.searchQuery = "火星"
+            case "loading":
+                session.searchTab = 0
+            case "normal":
+                if session.searchQuery.isEmpty { session.searchTab = 0 }
+            default:
+                session.searchTab = session.searchTab
+            }
+        }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordIconButton(systemName: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) {
@@ -109,18 +121,18 @@ struct DiscordSearchPage: View {
                 VStack(spacing: 0) {
                     ForEach(hits) { hit in
                         Button {
-                            session.open("channel-chat")
+                            session.open(CheinLink.to("channel-chat"))
                         } label: {
                             HStack(alignment: .top, spacing: CheinRadius.s) {
                                 DiscordAvatar(letter: hit.letter, tint: hit.tint, size: DiscordMeasure.avatar)
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                     (Text(hit.name.text(lang))
                                         .font(.chein(.body, weight: .semibold))
-                                        .foregroundColor(CheinColor.textPrimary)
+                                        .foregroundStyle(CheinColor.textPrimary)
                                     + Text("  ")
                                     + Text(channelLine(hit).text(lang))
                                         .font(.chein(.footnote))
-                                        .foregroundColor(CheinColor.textTertiary))
+                                        .foregroundStyle(CheinColor.textTertiary))
                                     .fixedSize(horizontal: false, vertical: true)
                                     DiscordText(copy: hit.body, style: .subhead, color: CheinColor.textSecondary)
                                 }
@@ -149,12 +161,12 @@ struct DiscordSearchPage: View {
         VStack(spacing: 0) {
             ForEach(DiscordData.people) { person in
                 Button {
-                    if !person.isMe { session.open("friend-profile") }
+                    if !person.isMe { session.open(CheinLink.to("friend-profile")) }
                 } label: {
                     HStack(spacing: CheinRadius.s) {
                         DiscordAvatar(letter: person.letter, tint: person.tint, size: DiscordMeasure.avatar)
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                            DiscordText(copy: person.name, style: .body, weight: .semibold, color: memberColor(person))
+                            DiscordText(copy: person.name, style: .body, weight: .semibold, color: personInk(person))
                             DiscordText(copy: personLine(person), style: .footnote, color: CheinColor.textSecondary)
                         }
                         Spacer(minLength: 0)
@@ -217,7 +229,7 @@ struct DiscordSearchPage: View {
         .accessibilityLabel(CheinCopy(zh: "加载中", en: "Loading").text(lang))
     }
 
-    private func memberColor(_ person: DiscordPerson) -> Color {
+    private func personInk(_ person: DiscordPerson) -> Color {
         switch person.role.zh {
         case "群主": roleSwatch(0)
         case "管理员": roleSwatch(1)
@@ -390,10 +402,22 @@ struct DiscordNotifyPage: View {
             }
         }
         .discordChrome(title: CheinCopy(zh: "通知", en: "Notifications").text(lang), showsBack: showsBack)
+        .onAppear {
+            switch state {
+            case "mentions":
+                session.notifyTab = 1
+            case "empty":
+                session.notifyTab = 0
+            case "normal":
+                session.notifyTab = 0
+            default:
+                session.notifyTab = 0
+            }
+        }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordIconButton(systemName: "gearshape", label: CheinCopy(zh: "通知设置", en: "Notification settings")) {
-                    session.open("notify-settings")
+                    session.open(CheinLink.to("notify-settings"))
                 }
             }
         }
@@ -401,12 +425,12 @@ struct DiscordNotifyPage: View {
 
     private func noticeRow(_ notice: DiscordNotice) -> some View {
         Button {
-            session.open("channel-chat")
+            session.open(CheinLink.to("channel-chat"))
         } label: {
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 Text(notice.letter)
                     .font(.chein(.footnote, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(notice.id == "n4" || notice.id == "n5" ? CheinColor.textPrimary : CheinColor.primaryText)
                     .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
                     .background(serverFill(notice.id), in: CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -466,11 +490,11 @@ struct DiscordNotifyPage: View {
     private func serverFill(_ id: String) -> Color {
         switch id {
         case "n1", "n2", "n3":
-            Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255)
+            CheinColor.success
         case "n4":
-            Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255)
+            CheinColor.accent
         default:
-            Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255)
+            CheinColor.sealInk
         }
     }
 

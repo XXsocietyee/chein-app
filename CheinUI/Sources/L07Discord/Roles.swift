@@ -8,13 +8,13 @@ private func shownRole(_ name: String) -> CheinCopy {
 
 func roleSwatch(_ index: Int) -> Color {
     switch index {
-    case 0: Color(red: 1, green: 179 / 255, blue: 64 / 255)
-    case 1: Color(red: 100 / 255, green: 168 / 255, blue: 1)
+    case 0: CheinColor.warning
+    case 1: CheinColor.accent
     case 2: CheinColor.success
-    case 3: Color(red: 199 / 255, green: 199 / 255, blue: 199 / 255)
-    case 4: Color(red: 191 / 255, green: 90 / 255, blue: 242 / 255)
-    case 5: Color(red: 1, green: 105 / 255, blue: 97 / 255)
-    default: Color(red: 90 / 255, green: 200 / 255, blue: 250 / 255)
+    case 3: CheinColor.textSecondary
+    case 4: CheinColor.sealInk
+    case 5: CheinColor.destructive
+    default: CheinColor.accent
     }
 }
 
@@ -43,7 +43,7 @@ struct DiscordRolesPage: View {
                         let row = DiscordData.roleRows[index]
                         if index > 0 { DiscordHairline() }
                         Button {
-                            session.openRole(name: row.name)
+                            openRole(name: row.name)
                         } label: {
                             HStack(spacing: CheinRadius.s) {
                                 Circle()
@@ -89,7 +89,7 @@ struct DiscordRolesPage: View {
                             symbol: "tray",
                             chevron: true
                         ) {
-                            session.openRole(name: "成员", category: group.title)
+                            openRole(name: "成员", category: group.title)
                         }
                     }
                 }
@@ -97,13 +97,28 @@ struct DiscordRolesPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .discordChrome(title: CheinCopy(zh: "频道和身份组", en: "Channels and roles").text(lang), showsBack: showsBack, settings: true)
+        .onAppear {
+            guard session.rootPage == "dc-roles", session.rootState == "normal" else { return }
+            session.editingCategory = nil
+        }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordIconButton(systemName: "plus", label: CheinCopy(zh: "新建身份组", en: "New role group")) {
-                    session.openRole(name: "")
+                    openRole(name: "")
                 }
             }
         }
+    }
+
+    private func openRole(name: String, category: CheinCopy? = nil) {
+        session.editingRole = name
+        session.editingCategory = category
+        session.rolePerms = DiscordData.permDefaults(name)
+        session.roleColor = DiscordData.colorIndex(for: name)
+        session.roleNameSeeded = false
+        session.roleNameText = ""
+        session.removedMembers = []
+        session.open(CheinLink.to("dc-role-edit"))
     }
 }
 
@@ -168,7 +183,7 @@ struct DiscordRoleEditPage: View {
                                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                     .overlay {
                                         if session.roleColor == index {
-                                            Circle().strokeBorder(CheinColor.textPrimary, lineWidth: 3)
+                                            Circle().strokeBorder(CheinColor.textPrimary, lineWidth: CheinRadius.xs / 2)
                                         }
                                     }
                             }
@@ -180,6 +195,8 @@ struct DiscordRoleEditPage: View {
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.vertical, CheinRadius.s)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(CheinCopy(zh: "身份组颜色", en: "Role color").text(lang))
                     .cheinHaptic(.selection, trigger: session.roleColor)
                 }
                 DiscordSectionTitle(copy: CheinCopy(zh: "权限", en: "Permissions"))
@@ -294,19 +311,31 @@ struct DiscordRoleEditPage: View {
     private func seed() {
         guard !session.roleNameSeeded else { return }
         session.roleNameSeeded = true
-        if state == "new" {
+        switch state {
+        case "new":
             session.editingRole = ""
             session.editingCategory = nil
             session.roleNameText = ""
             session.rolePerms = DiscordData.permDefaults("")
-            return
-        }
-        if state == "owner-locked" {
+            session.roleColor = DiscordData.colorIndex(for: "")
+        case "owner-locked":
             session.rolePerms = DiscordData.permDefaults(session.editingRole)
-        }
-        session.roleNameText = shownRole(session.editingRole).text(lang)
-        if session.rolePerms.count != DiscordData.perms.count {
-            session.rolePerms = DiscordData.permDefaults(session.editingRole)
+            session.roleNameText = shownRole(session.editingRole).text(lang)
+        case "saving":
+            if session.roleNameText.isEmpty { session.roleNameText = shownRole(session.editingRole).text(lang) }
+            if session.rolePerms.count != DiscordData.perms.count {
+                session.rolePerms = DiscordData.permDefaults(session.editingRole)
+            }
+        case "normal":
+            session.roleNameText = shownRole(session.editingRole).text(lang)
+            if session.rolePerms.count != DiscordData.perms.count {
+                session.rolePerms = DiscordData.permDefaults(session.editingRole)
+            }
+        default:
+            session.roleNameText = shownRole(session.editingRole).text(lang)
+            if session.rolePerms.count != DiscordData.perms.count {
+                session.rolePerms = DiscordData.permDefaults(session.editingRole)
+            }
         }
     }
 
@@ -416,9 +445,16 @@ struct DiscordServerProfilePage: View {
             }
         }
         .onAppear {
-            guard !session.profileSeeded else { return }
-            session.profileSeeded = true
-            session.profileName = CheinCopy(zh: "探索者", en: "Explorer").text(lang)
+            switch state {
+            case "saving", "normal":
+                guard !session.profileSeeded else { return }
+                session.profileSeeded = true
+                session.profileName = CheinCopy(zh: "探索者", en: "Explorer").text(lang)
+            default:
+                guard !session.profileSeeded else { return }
+                session.profileSeeded = true
+                session.profileName = CheinCopy(zh: "探索者", en: "Explorer").text(lang)
+            }
         }
     }
 }

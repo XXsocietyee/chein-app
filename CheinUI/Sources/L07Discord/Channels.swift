@@ -62,7 +62,7 @@ struct DiscordChannelCreatePage: View {
                             }
                         }
                         Button {
-                            session.open("dc-category-create")
+                            session.open(CheinLink.to("dc-category-create"))
                         } label: {
                             HStack(spacing: CheinRadius.xs) {
                                 Image(systemName: "plus")
@@ -110,8 +110,18 @@ struct DiscordChannelCreatePage: View {
             }
         }
         .onAppear {
-            if state == "private" { session.channelPrivate = true }
-            if state == "error" { session.channelNameError = true }
+            switch state {
+            case "private":
+                session.channelPrivate = true
+            case "error":
+                session.channelNameError = true
+            case "saving":
+                session.channelNameError = false
+            case "normal":
+                session.channelNameError = false
+            default:
+                session.channelNameError = false
+            }
         }
     }
 
@@ -170,6 +180,16 @@ struct DiscordCategoryCreatePage: View {
             .background(CheinColor.ground)
         }
         .discordChrome(title: CheinCopy(zh: "创建分类", en: "Create category").text(lang), showsBack: showsBack)
+        .onAppear {
+            switch state {
+            case "saving":
+                session.categoryNameError = false
+            case "normal":
+                session.categoryNameError = false
+            default:
+                session.categoryNameError = false
+            }
+        }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
@@ -249,7 +269,7 @@ struct DiscordChannelSettingsPage: View {
                         symbol: "shield",
                         chevron: true
                     ) {
-                        session.open("dc-roles")
+                        session.open(CheinLink.to("dc-roles"))
                     }
                 }
                 DiscordSectionTitle(copy: CheinCopy(zh: "慢速模式冷却", en: "Slow mode cooldown"))
@@ -298,12 +318,27 @@ struct DiscordChannelSettingsPage: View {
             }
         }
         .onAppear {
-            if session.settingsName.isEmpty {
-                session.settingsName = DiscordData.channelTitle.text(lang)
-            }
-            if state == "delete-confirm", !session.didAutoDelete {
-                session.didAutoDelete = true
-                askDelete()
+            switch state {
+            case "delete-confirm":
+                if session.settingsName.isEmpty {
+                    session.settingsName = DiscordData.channelTitle.text(lang)
+                }
+                if !session.didAutoDelete {
+                    session.didAutoDelete = true
+                    askDelete()
+                }
+            case "saving":
+                if session.settingsName.isEmpty {
+                    session.settingsName = DiscordData.channelTitle.text(lang)
+                }
+            case "normal":
+                if session.settingsName.isEmpty {
+                    session.settingsName = DiscordData.channelTitle.text(lang)
+                }
+            default:
+                if session.settingsName.isEmpty {
+                    session.settingsName = DiscordData.channelTitle.text(lang)
+                }
             }
         }
     }
@@ -379,16 +414,16 @@ struct DiscordInviteSheet: View {
                         value: CheinCopy(zh: "复制", en: "Copy").text(lang),
                         symbol: "link"
                     ) {
-                        session.show(CheinCopy(zh: "已复制链接", en: "Link copied"))
+                        session.show(CheinCopy(zh: "链接已复制", en: "Link copied"))
                     }
                 }
                 Button {
                     session.show(CheinCopy(zh: "已设为永不过期", en: "Set to never expire"))
                 } label: {
                     (Text(CheinCopy(zh: "邀请链接 7 天后失效 · ", en: "Invite link expires in 7 days · ").text(lang))
-                        .foregroundColor(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.textTertiary)
                     + Text(CheinCopy(zh: "设为永久", en: "Make permanent").text(lang))
-                        .foregroundColor(CheinColor.textPrimary)
+                        .foregroundStyle(CheinColor.textPrimary)
                         .fontWeight(.semibold))
                     .font(.chein(.footnote))
                     .multilineTextAlignment(.leading)
