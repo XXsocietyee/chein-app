@@ -15,6 +15,16 @@ struct L02UndoBox: Identifiable {
 enum L02Timing {
     /// Info toasts stay up for the undo window — the only duration token.
     static var toast: UInt64 { UInt64(CheinUndo.window * 1_000_000_000) }
+    /// Splash ads and the Christmas card step on a fraction of that window.
+    static var beat: UInt64 { toast / 8 }
+}
+
+enum L02Format {
+    static func count(_ value: Int) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
+    }
 }
 
 final class L02Session: ObservableObject {

@@ -113,12 +113,20 @@ struct L02LargeTitle: View {
 struct L02StateBox: View {
     let title: String
     var detail: String?
+    var symbol: String?
     var action: (() -> Void)?
     var actionTitle: String?
     var primary = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.chein(.title2))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .accessibilityHidden(true)
+            }
             Text(title)
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -214,10 +222,108 @@ struct L02UndoBar: View {
     @Environment(\.cheinLang) private var lang
 }
 
+struct L02RefreshPill: View {
+    let text: String
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: CheinSpace.side)
+            Text(text)
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l02Wrap()
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.surface, in: Capsule())
+            Spacer(minLength: CheinSpace.side)
+        }
+    }
+}
+
+struct L02FillTabs: View {
+    let titles: [String]
+    @Binding var selection: Int
+    @State private var taps = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+                    Button {
+                        taps += 1
+                        selection = index
+                    } label: {
+                        Text(title)
+                            .font(.chein(.subhead, weight: selection == index ? .bold : .semibold))
+                            .foregroundStyle(selection == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                            .l02Wrap()
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .overlay(alignment: .bottom) {
+                                Capsule()
+                                    .fill(selection == index ? CheinColor.primaryFill : Color.clear)
+                                    .frame(width: CheinSpace.sectionTop + CheinSpace.cardGap, height: CheinRadius.xs / 2)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Rectangle()
+                .fill(CheinColor.secondaryFill)
+                .frame(height: 1)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .contain)
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L02Flow: Layout {
+    var spacing: CGFloat = CheinSpace.cardGap
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .greatestFiniteMagnitude
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + spacing + size.width > maxWidth {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            rowHeight = max(rowHeight, size.height)
+            x += (x > 0 ? spacing : 0) + size.width
+        }
+        return CGSize(width: proposal.width ?? x, height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + spacing + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            if x > bounds.minX { x += spacing }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: size.width, height: size.height))
+            x += size.width
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
 struct L02SharePanel: View {
     let onClose: () -> Void
     let onPick: (CheinCopy) -> Void
     @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
 
     var body: some View {
         L02Cover(title: L02Copy.share.text(lang), onClose: onClose) {
@@ -234,6 +340,7 @@ struct L02SharePanel: View {
 
     private func row(_ title: CheinCopy, _ outcome: CheinCopy, _ icon: String) -> some View {
         Button {
+            taps += 1
             onPick(outcome)
         } label: {
             HStack(spacing: CheinSpace.side) {
@@ -251,6 +358,7 @@ struct L02SharePanel: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .cheinHaptic(.medium, trigger: taps)
     }
 }
 

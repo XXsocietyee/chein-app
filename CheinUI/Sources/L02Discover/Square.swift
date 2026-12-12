@@ -23,6 +23,7 @@ struct L02Square: View {
     @State private var confirmDeletePost = false
     @State private var pendingComment: String?
     @State private var viewer = 0
+    @State private var actionTaps = 0
 
     private enum Sheet: String, Identifiable { case report, reply, viewer, edit; var id: String { rawValue } }
     private var live: String { mode.isEmpty ? state : mode }
@@ -76,14 +77,8 @@ struct L02Square: View {
                     cancel: L02Copy.cancel.text(lang),
                     onConfirm: {
                         if let index = comments.firstIndex(where: { $0.id == id }) {
-                            let backup = comments[index]
                             comments[index].removed = true
                             comments[index].text = CheinCopy(zh: "该评论已删除", en: "This comment has been deleted")
-                            session.beginUndo(CheinCopy(zh: "评论已删除", en: "Comment deleted")) {
-                                if let back = comments.firstIndex(where: { $0.id == backup.id }) {
-                                    comments[back] = backup
-                                }
-                            }
                         }
                         pendingComment = nil
                         session.say(CheinCopy(zh: "评论已删除", en: "Comment deleted"), lang)
@@ -133,12 +128,13 @@ struct L02Square: View {
 
     private var seed: [L02Comment] {
         [
-            .init(id: "c1", who: .init(zh: "林野", en: "Lin Ye"), when: .init(zh: "08-05 10:00", en: "Aug 5 10:00"), text: .init(zh: "今天沿着街区找到了一处新的城市细节。", en: "Found a new city detail along the neighborhood today."), likes: 3, followed: false, mine: false, removed: false),
-            .init(id: "c2", who: .init(zh: "阿柚", en: "Ayou"), when: .init(zh: "08-06 21:13", en: "Aug 6 21:13"), text: .init(zh: "南翔小笼那个窗口真的要排很久，建议工作日去。", en: "The Nanxiang soup dumpling window really has a long line. Go on a weekday."), likes: 1, followed: true, mine: false, removed: false)
+            .init(id: "c1", who: .init(zh: "林野", en: "Lin Ye"), when: .init(zh: "08-05 10:00", en: "Aug 5 10:00"), text: .init(zh: "今天沿着街区找到了一处新的城市细节。", en: "Found a new city detail along the neighborhood today."), likes: 3, liked: false, followed: false, mine: false, removed: false),
+            .init(id: "c2", who: .init(zh: "阿柚", en: "Ayou"), when: .init(zh: "08-06 21:13", en: "Aug 6 21:13"), text: .init(zh: "南翔小笼那个窗口真的要排很久，建议工作日去。", en: "The Nanxiang soup dumpling window really has a long line. Go on a weekday."), likes: 1, liked: false, followed: true, mine: false, removed: false)
         ]
     }
 
     private var thread: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 HStack {
@@ -167,7 +163,7 @@ struct L02Square: View {
                     if !own {
                         L02Pill(title: followed ? L02Copy.following.text(lang) : L02Copy.follow.text(lang), filled: !followed) {
                             followed.toggle()
-                            session.say(followed ? CheinCopy(zh: "已关注 \(author.zh)", en: "Following \(author.en)") : L02Copy.unfollowed, lang)
+                            session.say(followed ? CheinCopy(zh: "已关注", en: "Following") : L02Copy.unfollowed, lang)
                         }
                     }
                     L02IconButton(system: "ellipsis", label: CheinCopy(zh: "更多操作", en: "More actions")) { menu = true }
@@ -218,18 +214,21 @@ struct L02Square: View {
                     .padding(.horizontal, CheinSpace.side)
                     .onTapGesture { session.open("topic-detail") }
                 }
-                HStack(spacing: CheinSpace.sectionTop) {
-                    L02TextButton(title: "\(liked ? L02Copy.liked.text(lang) : CheinCopy(zh: "点赞", en: "Like").text(lang)) \(likeCount)") {
+                HStack(spacing: CheinSpace.side) {
+                    countButton(liked ? "heart.fill" : "heart", count: likeCount, label: CheinCopy(zh: "点赞，当前 \(likeCount)", en: "Like, currently \(likeCount)"), tint: liked ? CheinColor.destructive : CheinColor.textPrimary) {
                         liked.toggle()
                         likeCount += liked ? 1 : -1
-                        session.say(liked ? L02Copy.liked : L02Copy.unliked, lang)
+                        session.say(liked ? CheinCopy(zh: "已点赞", en: "Liked") : L02Copy.unliked, lang)
                     }
-                    L02TextButton(title: CheinCopy(zh: "评论 \(comments.filter { !$0.removed }.count)", en: "Comments \(comments.filter { !$0.removed }.count)").text(lang)) {}
-                    L02TextButton(title: saved ? CheinCopy(zh: "已收藏", en: "Saved").text(lang) : CheinCopy(zh: "收藏", en: "Save").text(lang)) {
+                    countButton("bubble.left", count: comments.filter { !$0.removed }.count, label: CheinCopy(zh: "评论，当前 \(comments.filter { !$0.removed }.count)", en: "Comment, currently \(comments.filter { !$0.removed }.count)"), tint: CheinColor.textPrimary) {
+                        withAnimation(CheinMotion.push) { proxy.scrollTo("composer", anchor: .bottom) }
+                    }
+                    L02IconButton(system: saved ? "star.fill" : "star", label: saved ? CheinCopy(zh: "取消收藏", en: "Remove from favorites") : CheinCopy(zh: "收藏帖文", en: "Save post"), haptic: .medium) {
                         saved.toggle()
-                        session.say(saved ? CheinCopy(zh: "已收藏，可在「我的收藏」查看", en: "Saved; find it in Saved") : CheinCopy(zh: "已取消收藏", en: "Removed from saved"), lang)
+                        session.say(saved ? CheinCopy(zh: "已收藏，可在「我的收藏」查看", en: "Saved; find it in My Saved") : CheinCopy(zh: "已取消收藏", en: "Removed from saved"), lang)
                     }
-                    L02IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "转发帖文", en: "Repost")) { sheet = nil; menu = false; shareOpen() }
+                    .foregroundStyle(saved ? CheinColor.warning : CheinColor.textPrimary)
+                    L02IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "转发帖文", en: "Repost post")) { shareOpen() }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 if live == "comments-error" {
@@ -242,8 +241,10 @@ struct L02Square: View {
                     }
                 }
                 composer
+                    .id("composer")
             }
             .padding(.bottom, CheinSpace.sectionTop)
+        }
         }
     }
 
@@ -251,16 +252,43 @@ struct L02Square: View {
 
     private func commentRow(_ item: L02Comment) -> some View {
         HStack(alignment: .top, spacing: CheinSpace.side) {
-            Text(String(item.who.text(lang).prefix(1)))
-                .font(.chein(.caption, weight: .bold))
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .foregroundStyle(CheinColor.textPrimary)
+            ZStack(alignment: .bottomTrailing) {
+                Text(String(item.who.text(lang).prefix(1)))
+                    .font(.chein(.caption, weight: .bold))
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(CheinColor.secondaryFill, in: Circle())
+                    .foregroundStyle(CheinColor.textPrimary)
+                if !item.mine && !item.followed && !item.removed {
+                    Button {
+                        actionTaps += 1
+                        if let index = comments.firstIndex(where: { $0.id == item.id }) {
+                            comments[index].followed = true
+                        }
+                        session.say(CheinCopy(zh: "已关注", en: "Following"), lang)
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .background(CheinColor.primaryFill, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(CheinCopy(zh: "关注：\(item.who.text(lang))", en: "Follow \(item.who.text(lang))").text(lang)))
+                    .cheinHaptic(.selection, trigger: actionTaps)
+                    .offset(x: CheinSpace.side, y: CheinSpace.side)
+                }
+            }
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                HStack {
-                    Text(item.who.text(lang)).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
-                    Spacer()
-                    Text(item.when.text(lang)).font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(item.who.text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .l02Wrap()
+                    Spacer(minLength: CheinSpace.side)
+                    Text(item.when.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .l02Wrap()
                 }
                 Text(item.text.text(lang))
                     .font(.chein(.body))
@@ -268,26 +296,50 @@ struct L02Square: View {
                     .l02Wrap()
                 if !item.removed {
                     HStack(spacing: CheinSpace.side) {
-                        L02TextButton(title: "\(item.likes)") {
+                        countButton(item.liked ? "heart.fill" : "heart", count: item.likes + (item.liked ? 1 : 0), label: CheinCopy(zh: "点赞评论，当前 \(item.likes)", en: "Like comment, currently \(item.likes)"), tint: item.liked ? CheinColor.destructive : CheinColor.textTertiary) {
                             if let index = comments.firstIndex(where: { $0.id == item.id }) {
-                                comments[index].likes += 1
+                                comments[index].liked.toggle()
+                                let on = comments[index].liked
+                                session.say(on ? CheinCopy(zh: "已点赞", en: "Liked") : L02Copy.unliked, lang)
                             }
-                            session.say(L02Copy.liked, lang)
                         }
-                        L02TextButton(title: CheinCopy(zh: "回复", en: "Reply").text(lang)) {
+                        L02IconButton(system: "bubble.left", label: CheinCopy(zh: "回复评论", en: "Reply to comment")) {
                             replyWho = item.who.text(lang)
                             sheet = .reply
                         }
                         if item.mine {
-                            L02TextButton(title: CheinCopy(zh: "删除评论", en: "Delete comment").text(lang)) { pendingComment = item.id }
+                            L02TextButton(title: CheinCopy(zh: "删除", en: "Delete").text(lang)) { pendingComment = item.id }
                         } else {
-                            L02TextButton(title: CheinCopy(zh: "举报评论", en: "Report comment").text(lang)) { sheet = .report }
+                            L02TextButton(title: CheinCopy(zh: "举报", en: "Report").text(lang)) { sheet = .report }
                         }
                     }
                 }
             }
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func countButton(_ system: String, count: Int, label: CheinCopy, tint: Color, action: @escaping () -> Void) -> some View {
+        Button {
+            actionTaps += 1
+            action()
+        } label: {
+            HStack(spacing: CheinSpace.cardGap / 4) {
+                Image(systemName: system)
+                    .font(.chein(.body))
+                if count > 0 {
+                    Text("\(count)")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .l02Wrap()
+                }
+            }
+            .foregroundStyle(tint)
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label.text(lang)))
+        .cheinHaptic(.selection, trigger: actionTaps)
     }
 
     private var composer: some View {
@@ -310,7 +362,7 @@ struct L02Square: View {
         comment = ""
         Task {
             try? await Task.sleep(nanoseconds: L02Timing.toast)
-            comments.insert(.init(id: UUID().uuidString, who: .init(zh: "探索者", en: "Explorer"), when: .init(zh: "刚刚", en: "Just now"), text: .init(zh: text, en: text), likes: 0, followed: true, mine: true, removed: false), at: 0)
+            comments.insert(.init(id: UUID().uuidString, who: .init(zh: "探索者", en: "Explorer"), when: .init(zh: "刚刚", en: "Just now"), text: .init(zh: text, en: text), likes: 0, liked: false, followed: true, mine: true, removed: false), at: 0)
             sending = false
             session.say(CheinCopy(zh: "评论已发布", en: "Comment posted"), lang)
         }
