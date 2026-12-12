@@ -197,6 +197,7 @@ struct GovernanceScreen: View {
                         sheet = .ban
                     }
                 }
+                .opacity(chosen == nil ? 0.45 : 1)
                 if owner {
                     OfficeLine(
                         title: CheinCopy(zh: "转让主理人", en: "Transfer club manager").text(lang),
@@ -318,10 +319,7 @@ struct GovernanceScreen: View {
         case .member:
             OfficeSheet(title: CheinCopy(zh: "选择成员", en: "Choose members"), onClose: { sheet = nil }) {
                 ForEach(Array(members.enumerated()), id: \.offset) { index, person in
-                    OfficeLine(
-                        title: person.name.text(lang),
-                        value: index == member ? CheinCopy(zh: "已选", en: "Selected").text(lang) : CheinCopy(zh: "选择", en: "Select").text(lang)
-                    ) {
+                    personPick(person, selected: index == member) {
                         member = index
                         sheet = nil
                     }
@@ -330,7 +328,7 @@ struct GovernanceScreen: View {
         case .transfer:
             OfficeSheet(title: CheinCopy(zh: "转让主理人给…", en: "Transfer club manager to…"), onClose: { sheet = nil }) {
                 ForEach(Array(members.enumerated()), id: \.offset) { index, person in
-                    OfficeLine(title: person.name.text(lang), showsChevron: true) {
+                    personPick(person, selected: index == transferTo) {
                         transferTo = index
                         draft = ""
                         sheet = .transferReason
@@ -457,24 +455,26 @@ struct GovernanceScreen: View {
                 .onChange(of: draft) { _, new in
                     if new.count > max { draft = String(new.prefix(max)) }
                 }
-            if danger {
-                OfficeDangerButton(title: confirm.text(lang)) {
-                    guard ready else {
-                        office.report(missing, .warning)
-                        return
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { sheet = nil }
+                if danger {
+                    OfficeDangerButton(title: confirm.text(lang)) {
+                        guard ready else {
+                            office.report(missing, .warning)
+                            return
+                        }
+                        onConfirm()
                     }
-                    onConfirm()
-                }
-            } else {
-                CheinButton(confirm.text(lang)) {
-                    guard ready else {
-                        office.report(missing, .warning)
-                        return
+                } else {
+                    CheinButton(confirm.text(lang)) {
+                        guard ready else {
+                            office.report(missing, .warning)
+                            return
+                        }
+                        onConfirm()
                     }
-                    onConfirm()
                 }
             }
-            CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { sheet = nil }
         }
     }
 
@@ -510,7 +510,7 @@ struct GovernanceScreen: View {
             office.report(CheinCopy(zh: "请填写交接原因", en: "Enter a reason for the handover"), .warning)
             return
         }
-        let name = members.indices.contains(transferTo) ? members[transferTo].name : CheinCopy(zh: "这位成员", en: "this member")
+        let name = members.indices.contains(transferTo) ? members[transferTo].name : CheinCopy(zh: "这位成员", en: "This member")
         sheet = nil
         mode = "admin"
         office.report(CheinCopy(zh: "主理人已转让给 \(name.zh)", en: "Club manager transferred to \(name.en)"), .success)
@@ -533,6 +533,27 @@ struct GovernanceScreen: View {
             decision: nil
         ), at: 0)
         office.report(CheinCopy(zh: "已提交平台处理", en: "Submitted to the platform"), .success)
+    }
+
+    private func personPick(_ person: Member, selected: Bool, action: @escaping () -> Void) -> some View {
+        let choice = selected ? CheinCopy(zh: "已选", en: "Selected") : CheinCopy(zh: "选择", en: "Select")
+        return Button(action: action) {
+            HStack(spacing: CheinSpace.side) {
+                OfficeMark(name: person.name.text(lang))
+                Text(person.name.text(lang))
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CheinSpace.side)
+                Text(choice.text(lang))
+                    .font(.chein(.footnote, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? CheinColor.textPrimary : CheinColor.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(minHeight: CheinSpace.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func statusCopy(_ status: String) -> CheinCopy {
