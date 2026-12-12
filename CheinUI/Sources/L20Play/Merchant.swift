@@ -26,6 +26,10 @@ struct PlayMerchantPage: View {
             }
             PlayNav(title: nil)
         }
+        .modifier(LaneSwipeBack())
+        .overlay {
+            LaneLayer(owned: [.merchantGame, .merchantTask, .merchantMore, .merchantCode, .merchantRate])
+        }
     }
 
     private var step: Int {
@@ -316,45 +320,48 @@ struct PlayMerchantPage: View {
 }
 
 struct MerchantTaskSheet: View {
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "到店任务") {
+        LaneSheetCard(title: "到店任务") {
             Txt("拍一张能证明已到店的照片", align: .center).frame(maxWidth: .infinity)
             Txt("照片只给门店核对，不公开。", role: .secondary, align: .center).frame(maxWidth: .infinity)
             PButton("去拍照", haptic: .success) {
-                session.sheet = nil
+                laneClose(session, laneNav)
                 session.setState("photo")
                 session.report("到店照片已记录，可以向店员出示核销码")
             }
-            PButton("稍后再拍", kind: .secondary) { session.sheet = nil }
+            PButton("稍后再拍", kind: .secondary) { laneClose(session, laneNav) }
         }
     }
 }
 
 struct MerchantMoreSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "更多") {
+        LaneSheetCard(title: "更多") {
             if session.state == "normal" {
                 CheinRow(L20Copy.s("扫描门店码").text(lang)) {
-                    session.sheet = nil
+                    laneClose(session, laneNav)
                     session.report("已记录到店")
                     session.setState("arrived")
                 }
             } else {
-                CheinRow(L20Copy.s("拍摄到店凭证").text(lang)) { session.sheet = .merchantTask }
-                CheinRow(L20Copy.s("本站任务").text(lang)) { session.sheet = .merchantGame }
+                CheinRow(L20Copy.s("拍摄到店凭证").text(lang)) { laneOpen(session, laneNav, .merchantTask) }
+                CheinRow(L20Copy.s("本站任务").text(lang)) { laneOpen(session, laneNav, .merchantGame) }
             }
-            PButton("取消", kind: .secondary) { session.sheet = nil }
+            PButton("取消", kind: .secondary) { laneClose(session, laneNav) }
         }
     }
 }
 
 struct MerchantGameSheet: View {
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "本站任务") {
+        LaneSheetCard(title: "本站任务") {
             QuizKit(
                 lead: nil,
                 title: "店里墙上那张老照片拍的是哪一年？",
@@ -365,7 +372,7 @@ struct MerchantGameSheet: View {
                 ],
                 hints: ["照片右下角有一行小字。"],
                 onContinue: {
-                    session.sheet = nil
+                    laneClose(session, laneNav)
                     session.report("已记在你的收藏里")
                 }
             )
@@ -375,10 +382,11 @@ struct MerchantGameSheet: View {
 
 struct MerchantCodeSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "核销码") {
+        LaneSheetCard(title: "核销码") {
             VStack(spacing: CheinSpace.cardGap) {
                 FixtureCode()
                     .accessibilityLabel(Text(L20Copy.s("核销码").text(lang)))
@@ -395,7 +403,10 @@ struct MerchantCodeSheet: View {
         .task {
             try? await Task.sleep(nanoseconds: 3_500_000_000)
             if Task.isCancelled { return }
-            guard session.sheet == .merchantCode else { return }
+            guard LaneBoard.shared.lane.contains(.merchantCode) || session.sheet == .merchantCode else { return }
+            if LaneBoard.shared.lane.last == .merchantCode {
+                LaneBoard.shared.lane.removeLast()
+            }
             session.sheet = nil
             session.setState("done")
             session.report("商家已核销")
@@ -405,6 +416,7 @@ struct MerchantCodeSheet: View {
 
 struct MerchantRateSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
 
     private var ready: Bool {
@@ -418,8 +430,8 @@ struct MerchantRateSheet: View {
     }
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "评价这家店", complete: ready, missing: missing, onConfirm: {
-            session.sheet = nil
+        LaneSheetCard(title: "评价这家店", complete: ready, missing: missing, onConfirm: {
+            laneClose(session, laneNav)
             session.report("评价已提交，审核通过后公开")
         }) {
             HStack(spacing: CheinSpace.cardGap) {
@@ -438,7 +450,7 @@ struct MerchantRateSheet: View {
         }
         .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit the review").text(lang))) {
             guard ready else { session.report(missing); return }
-            session.sheet = nil
+            laneClose(session, laneNav)
             session.report("评价已提交，审核通过后公开")
         }
     }
@@ -477,5 +489,6 @@ struct PlayCirclePage: View {
             guard session.pageID == "play-circle", session.state == "normal" else { return }
             session.open(CheinLink.to("play-session"), state: "free")
         }
+        .modifier(LaneSwipeBack())
     }
 }

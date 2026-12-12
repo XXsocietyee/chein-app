@@ -27,6 +27,10 @@ struct PlayLeadPage: View {
             bar
         }
         .onAppear { _ = CheinLink.to("channel-chat") }
+        .modifier(LaneSwipeBack())
+        .overlay {
+            LaneLayer(owned: [.broadcast, .releaseStops])
+        }
     }
 
     @ViewBuilder private var bar: some View {
@@ -310,12 +314,13 @@ private struct SquadMap: View {
 
 struct BroadcastSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
     private let presets = ["集合了，快到老码头", "下一章开了", "注意安全，靠右走", "十分钟后结束"]
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "广播给全队", complete: !session.broadcastText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, missing: "先写下要广播的内容", onConfirm: {
-            session.sheet = nil
+        LaneSheetCard(title: "广播给全队", complete: !session.broadcastText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, missing: "先写下要广播的内容", onConfirm: {
+            laneClose(session, laneNav)
             session.report("已广播 · 4 人收到")
         }) {
             Flow {
@@ -331,7 +336,7 @@ struct BroadcastSheet: View {
         .accessibilityAction(named: Text(L20Copy.both("发送广播", "Send the broadcast").text(lang))) {
             let text = session.broadcastText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { session.report("先写下要广播的内容"); return }
-            session.sheet = nil
+            laneClose(session, laneNav)
             session.report("已广播 · 4 人收到")
         }
     }
@@ -341,7 +346,7 @@ struct ReleaseSheet: View {
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "放出站点") {
+        LaneSheetCard(title: "放出站点") {
             ForEach(Array(Squad.stops.enumerated()), id: \.offset) { index, name in
                 let open = session.released.contains(index)
                 Tap(action: {
@@ -414,6 +419,7 @@ struct PlaySensorPage: View {
             session.setState("done")
             sealTitle = nil
         }
+        .modifier(LaneSwipeBack())
     }
 
     private var sensor: some View {
@@ -658,6 +664,8 @@ struct QuietTask: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(CheinColor.primaryFill, in: Capsule())
+                .scaleEffect(holding ? 0.98 : 1)
+                .animation(CheinMotion.press, value: holding)
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { _ in
@@ -756,7 +764,7 @@ struct FacedownTask: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: PlayMeasure.tile)
                 .rotation3DEffect(.degrees(down ? 180 : 0), axis: (x: 1, y: 0, z: 0))
-                .animation(CheinMotion.pop, value: down)
+                .animation(CheinMotion.push, value: down)
             Txt(arrived ? "信到了" : (down ? "等信中 · \(left)" : "把手机扣下 · 15 秒"), en: arrived ? nil : (down ? "Waiting on the letter · \(left)" : nil))
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -806,7 +814,7 @@ struct TiltTask: View {
             .frame(width: width, height: width * 1.4)
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 0, y: 1, z: 0))
-            .animation(CheinMotion.pop, value: flipped)
+            .animation(CheinMotion.push, value: flipped)
             .frame(maxWidth: .infinity)
             PButton("翻转手机（模拟）", haptic: .rigid) { flipped = true }
         }

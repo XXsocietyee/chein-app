@@ -35,6 +35,10 @@ struct FEPlayPage: View {
             PlayNav(title: nil, trailing: session.state == "pack" ? nil : .tools)
         }
         .background(CheinColor.ground.ignoresSafeArea())
+        .modifier(LaneSwipeBack())
+        .overlay {
+            LaneLayer(owned: [.feTools, .feRules, .feCode, .poster, .share], active: session.heroID == nil)
+        }
     }
 
     private var board: some View {
@@ -116,13 +120,17 @@ struct FEPlayPage: View {
         HStack {
             Txt("探索节点", weight: .bold)
             Spacer(minLength: CheinSpace.side)
-            Tap(action: { session.sheet = .feTools }, haptic: .selection) {
+            Button {
+                session.sheet = .feTools
+            } label: {
                 Image(systemName: "ellipsis")
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Circle())
             }
+            .buttonStyle(LanePressStyle())
+            .cheinHaptic(.selection, trigger: session.sheet == .feTools)
             .accessibilityLabel(Text(L20Copy.s("游玩工具").text(lang)))
         }
         .padding(.horizontal, CheinSpace.side)
@@ -173,6 +181,7 @@ private struct ExploreTile: View {
     let animate: Bool
     let action: () -> Void
     @State private var shown: Bool
+    @State private var presses = 0
 
     init(node: ExploreNode, done: Bool, index: Int, animate: Bool, action: @escaping () -> Void) {
         self.node = node
@@ -184,7 +193,10 @@ private struct ExploreTile: View {
     }
 
     @ViewBuilder var body: some View {
-        Tap(action: action, haptic: .light) {
+        Button {
+            presses += 1
+            action()
+        } label: {
             ZStack(alignment: .topLeading) {
                 LinearGradient(colors: [wash, CheinColor.ground], startPoint: .top, endPoint: .bottom)
                     .saturation(done ? 0 : 1)
@@ -229,6 +241,8 @@ private struct ExploreTile: View {
             .frame(height: PlayMeasure.tile)
             .clipShape(CheinRadius.continuous(CheinRadius.card))
         }
+        .buttonStyle(LanePressStyle())
+        .cheinHaptic(.light, trigger: presses)
         .scaleEffect(shown ? 1 : 0.6)
         .opacity(shown ? 1 : 0)
         .rotationEffect(.degrees(shown ? 0 : Double(index % 2 == 0 ? -8 : 8)))
@@ -237,7 +251,7 @@ private struct ExploreTile: View {
                 shown = true
                 return
             }
-            withAnimation(CheinMotion.pop.delay(Double(index) * 0.085)) { shown = true }
+            withAnimation(CheinMotion.push.delay(Double(index) * 0.085)) { shown = true }
         }
         .accessibilityLabel(Text(L20Copy.both(
             "\(node.chapter)，\(node.name)\(done ? "，已体验" : "")",
@@ -279,9 +293,13 @@ private struct FoilPack: View {
     @State private var phase = 0
     @State private var wobble = false
     @State private var sheen = false
+    @State private var presses = 0
 
     @ViewBuilder var body: some View {
-        Tap(action: tear, haptic: .rigid) {
+        Button {
+            presses += 1
+            tear()
+        } label: {
             ZStack {
                 card
                     .offset(y: 0)
@@ -300,8 +318,10 @@ private struct FoilPack: View {
             .rotationEffect(.degrees(-4 + (phase == 1 && wobble ? 6 : 0)))
             .scaleEffect(phase >= 3 ? 1.25 : 1)
             .opacity(phase >= 3 ? 0 : 1)
-            .animation(CheinMotion.pop, value: phase)
+            .animation(CheinMotion.push, value: phase)
         }
+        .buttonStyle(LanePressStyle())
+        .cheinHaptic(.rigid, trigger: presses)
         .frame(maxWidth: .infinity)
         .accessibilityLabel(Text(L20Copy.s("打开卡包").text(lang)))
     }
@@ -489,12 +509,15 @@ struct FEHero: View {
         }
         .background(CheinColor.ground.ignoresSafeArea())
         .accessibilityAddTraits(.isModal)
+        .overlay {
+            LaneLayer(owned: [.feTools, .feRules, .feCode, .poster, .share])
+        }
         .onAppear {
             if reduce {
                 landed = true
                 return
             }
-            withAnimation(CheinMotion.pop) { landed = true }
+            withAnimation(CheinMotion.push) { landed = true }
             withAnimation(CheinMotion.push) { yaw = 360 }
             Task {
                 try? await Task.sleep(nanoseconds: 900_000_000)
@@ -539,7 +562,7 @@ struct FEHero: View {
                 }
                 .onEnded { value in
                     let raw = yaw + value.translation.width * 0.8
-                    withAnimation(CheinMotion.pop) {
+                    withAnimation(CheinMotion.push) {
                         yaw = (raw / 180).rounded() * 180
                         drag = 0
                     }
@@ -747,17 +770,18 @@ struct FEHero: View {
     private var codeRow: some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
             PButton("出示核销码") { session.sheet = .feCode }
-            Tap(action: {
-                session.report(L20Copy.both("海报生成中…", "Making the poster…"))
+            Button {
                 session.sheet = .poster
-            }, haptic: .light) {
+            } label: {
                 Image(systemName: "square.and.arrow.up")
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
+            .buttonStyle(LanePressStyle())
             .accessibilityLabel(Text(L20Copy.s("生成分享海报").text(lang)))
+            .accessibilityHint(Text(L20Copy.both("海报生成中…", "Making the poster…").text(lang)))
         }
     }
 
@@ -838,24 +862,446 @@ private struct SealMark: View {
     }
 }
 
+struct LaneNav {
+    var dismiss: () -> Void
+    var present: (L20Sheet) -> Void
+    var contains: (L20Sheet) -> Bool
+}
+
+private struct LaneNavKey: EnvironmentKey {
+    static let defaultValue: LaneNav? = nil
+}
+
+extension EnvironmentValues {
+    var laneNav: LaneNav? {
+        get { self[LaneNavKey.self] }
+        set { self[LaneNavKey.self] = newValue }
+    }
+}
+
+@MainActor
+final class LaneBoard: ObservableObject {
+    static let shared = LaneBoard()
+    @Published var lane: [L20Sheet] = []
+}
+
+func laneClose(_ session: L20Session, _ nav: LaneNav?) {
+    nav?.dismiss()
+    session.sheet = nil
+}
+
+func laneOpen(_ session: L20Session, _ nav: LaneNav?, _ sheet: L20Sheet) {
+    if let nav {
+        nav.present(sheet)
+    } else {
+        session.sheet = sheet
+    }
+}
+
+struct LanePressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct LaneSheetCard<Content: View>: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
+    @EnvironmentObject private var session: L20Session
+    let title: String
+    var complete: Bool?
+    var missing: String = ""
+    var onConfirm: (() -> Void)?
+    @ViewBuilder var content: () -> Content
+    @State private var drag: CGFloat = 0
+    @State private var tracking = false
+    @State private var glass = false
+    @State private var dismisses = 0
+
+    @ViewBuilder var body: some View {
+        GeometryReader { geo in
+            let panel = max(geo.size.height * 0.92, 1)
+            let fade = max(0, 1 - max(0, drag) / panel)
+            ZStack(alignment: .bottom) {
+                CheinColor.ground.opacity(0.55 * fade)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { shut() }
+                VStack(spacing: 0) {
+                    Capsule()
+                        .fill(CheinColor.textTertiary)
+                        .frame(width: CheinSpace.sectionTop + CheinSpace.side, height: CheinRadius.xs / 2)
+                        .padding(.top, CheinSpace.cardGap)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                        .gesture(pull(panel))
+                        .accessibilityLabel(Text(L20Copy.s("调整高度").text(lang)))
+                    HStack(spacing: 0) {
+                        CheinGlassClose { shut() }
+                        Spacer(minLength: 0)
+                        Text(L20Copy.s(title).text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .contentShape(Rectangle())
+                            .gesture(pull(panel))
+                        Spacer(minLength: 0)
+                        if let onConfirm, let complete {
+                            CheinFormConfirm(isComplete: complete, missing: L20Copy.s(missing).text(lang), action: onConfirm)
+                        } else {
+                            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        }
+                    }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                            content()
+                        }
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
+                .frame(maxWidth: .infinity)
+                .frame(maxHeight: panel, alignment: .top)
+                .background {
+                    CheinRadius.continuous(CheinRadius.sheet)
+                        .fill(.ultraThinMaterial)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+                        .opacity(glass ? 1 : 0)
+                }
+                .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+                .offset(y: max(0, drag))
+                .animation(tracking ? nil : CheinMotion.sheet, value: drag)
+            }
+            .animation(CheinMotion.glass, value: glass)
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .cheinHaptic(.light, trigger: dismisses)
+        .onAppear { glass = true }
+        .overlay(alignment: .bottom) { OutcomeToast() }
+    }
+
+    private func shut() {
+        laneClose(session, laneNav)
+    }
+
+    private func pull(_ panel: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .local)
+            .onChanged { value in
+                tracking = true
+                let raw = value.translation.height
+                let next: CGFloat = raw < 0 ? raw / 3 : raw
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { drag = next }
+            }
+            .onEnded { _ in
+                let dismiss = drag > panel * 0.5
+                tracking = false
+                if dismiss {
+                    dismisses += 1
+                    withAnimation(CheinMotion.sheet) { drag = panel }
+                    shut()
+                } else {
+                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+}
+
+struct LaneMenu: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
+    @EnvironmentObject private var session: L20Session
+    let title: String
+    let items: [(String, Bool, () -> Void)]
+    @State private var shown = false
+
+    @ViewBuilder var body: some View {
+        ZStack(alignment: .bottom) {
+            CheinColor.ground.opacity(shown ? 0.45 : 0)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { laneClose(session, laneNav) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(L20Copy.s(title).text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.side)
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    Button(action: item.2) {
+                        Text(L20Copy.s(item.0).text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(item.1 ? CheinColor.destructive : CheinColor.textPrimary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                            .padding(.horizontal, CheinSpace.side)
+                    }
+                    .buttonStyle(LanePressStyle())
+                }
+            }
+            .background {
+                CheinRadius.continuous(CheinRadius.card)
+                    .fill(.ultraThinMaterial)
+                    .opacity(shown ? 1 : 0)
+            }
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .padding(CheinSpace.side)
+            .scaleEffect(shown ? 1 : 0.86, anchor: .bottom)
+            .opacity(shown ? 1 : 0)
+        }
+        .animation(CheinMotion.pop, value: shown)
+        .animation(CheinMotion.glass, value: shown)
+        .onAppear { shown = true }
+    }
+}
+
+struct LaneLayer: View {
+    @ObservedObject private var board = LaneBoard.shared
+    @EnvironmentObject private var session: L20Session
+    let owned: [L20Sheet]
+    var active = true
+
+    @ViewBuilder var body: some View {
+        ZStack {
+            if active {
+                ForEach(Array(board.lane.enumerated()), id: \.offset) { index, sheet in
+                    if owned.contains(sheet) {
+                        face(sheet)
+                            .scaleEffect(index + 1 == board.lane.count ? 1 : 0.92)
+                            .brightness(index + 1 == board.lane.count ? 0 : -0.2)
+                            .offset(y: index + 1 == board.lane.count ? 0 : CheinRadius.xs)
+                            .zIndex(Double(index))
+                            .allowsHitTesting(index + 1 == board.lane.count)
+                            .transition(sheet == .reserveActions ? .scale : .move(edge: .bottom))
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(CheinMotion.sheet, value: board.lane.count)
+        .environment(\.laneNav, LaneNav(
+            dismiss: {
+                guard !board.lane.isEmpty else { return }
+                board.lane.removeLast()
+            },
+            present: { board.lane.append($0) },
+            contains: { board.lane.contains($0) }
+        ))
+        .onChange(of: session.sheet) { _, next in
+            guard active, let next, owned.contains(next) else { return }
+            if !board.lane.contains(next) { board.lane.append(next) }
+            session.sheet = nil
+        }
+        .onDisappear {
+            board.lane.removeAll { owned.contains($0) }
+        }
+        .allowsHitTesting(active && board.lane.contains { owned.contains($0) })
+    }
+
+    @ViewBuilder private func face(_ sheet: L20Sheet) -> some View {
+        switch sheet {
+        case .feTools: FEToolsSheet()
+        case .feRules: FERulesSheet()
+        case .feCode: FECodeSheet()
+        case .poster: LanePosterSheet()
+        case .share: LaneShareSheet()
+        case .exploreDate: ExploreDateSheet()
+        case .exploreSwap: ExploreSwapSheet()
+        case .exploreReview: ExploreReviewSheet()
+        case .exploreRefund: ExploreRefundSheet()
+        case .reserveActions: ReserveActionsSheet()
+        case .merchantGame: MerchantGameSheet()
+        case .merchantTask: MerchantTaskSheet()
+        case .merchantMore: MerchantMoreSheet()
+        case .merchantCode: MerchantCodeSheet()
+        case .merchantRate: MerchantRateSheet()
+        case .broadcast: BroadcastSheet()
+        case .releaseStops: ReleaseSheet()
+        default: EmptyView()
+        }
+    }
+}
+
+struct LanePosterSheet: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
+    @EnvironmentObject private var session: L20Session
+    private let styles = ["纸本", "夜色", "印章"]
+
+    @ViewBuilder var body: some View {
+        LaneSheetCard(title: "分享海报") {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                Txt("自由探索", style: .caption, weight: .semibold, role: session.posterStyle == 1 ? .primary : .inverse)
+                Txt("自由探索 · 城市附近发现", style: .title3, weight: .bold, role: session.posterStyle == 1 ? .primary : .inverse)
+                Txt("一只猫咖啡 · 第一章", role: session.posterStyle == 1 ? .secondary : .inverse)
+                HStack {
+                    FixtureCode()
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        Txt("CY-FE01", style: .title3, weight: .bold, role: session.posterStyle == 1 ? .primary : .inverse)
+                        Txt("扫码查看主题，一起走一趟", role: session.posterStyle == 1 ? .secondary : .inverse)
+                    }
+                    Spacer(minLength: 0)
+                    Text("印")
+                        .font(.chein(.title2, weight: .bold))
+                        .foregroundStyle(CheinColor.sealInk)
+                        .accessibilityLabel(Text("印"))
+                }
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(session.posterStyle == 1 ? CheinColor.ground : CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
+            .overlay {
+                if session.posterStyle == 2 {
+                    CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.sealInk, lineWidth: CheinRadius.xs)
+                }
+            }
+            HStack(spacing: CheinSpace.cardGap) {
+                ForEach(Array(styles.enumerated()), id: \.offset) { index, name in
+                    CheinChip(L20Copy.s(name).text(lang), isOn: session.posterStyle == index) { session.posterStyle = index }
+                }
+            }
+            PButton("保存到相册", kind: .secondary, haptic: .success) { session.report("已保存到相册") }
+            PButton("分享到…", kind: .secondary) { laneOpen(session, laneNav, .share) }
+            PButton("发到帖文", kind: .primary) {
+                laneClose(session, laneNav)
+                session.open(CheinLink.to("post-compose"))
+            }
+        }
+    }
+}
+
+struct LaneShareSheet: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L20Session
+    private let items: [(String, String, String)] = [
+        ("bubble.left", "微信好友", "已发送给微信好友"),
+        ("sparkles", "朋友圈", "已分享到朋友圈"),
+        ("link", "复制链接", "已复制链接"),
+        ("photo", "生成海报", "海报已生成，长按可保存"),
+        ("square.and.arrow.down", "保存图片", "已保存到相册")
+    ]
+
+    @ViewBuilder var body: some View {
+        LaneSheetCard(title: "分享") {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                    ForEach(items, id: \.1) { icon, label, result in
+                        LaneShareChoice(icon: icon, label: label, result: result)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct LaneShareChoice: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L20Session
+    let icon: String
+    let label: String
+    let result: String
+    @State private var taps = 0
+
+    @ViewBuilder var body: some View {
+        Button {
+            taps += 1
+            session.report(result)
+        } label: {
+            VStack(spacing: CheinSpace.cardGap) {
+                Image(systemName: icon)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(.ultraThinMaterial, in: Circle())
+                Txt(label, style: .caption, role: .secondary, align: .center)
+                    .frame(minWidth: CheinHit.minimum)
+            }
+        }
+        .buttonStyle(LanePressStyle())
+        .cheinHaptic(.success, trigger: taps)
+        .accessibilityLabel(Text(L20Copy.s(label).text(lang)))
+    }
+}
+
+struct LaneSwipeBack: ViewModifier {
+    @EnvironmentObject private var session: L20Session
+    @ObservedObject private var board = LaneBoard.shared
+    @State private var drag: CGFloat = 0
+    @State private var width: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: max(0, drag))
+            .background {
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { width = max(geo.size.width, 1) }
+                        .onChange(of: geo.size.width) { _, next in width = max(next, 1) }
+                }
+            }
+            .overlay(alignment: .leading) {
+                Color.clear
+                    .frame(width: CheinSpace.side + CheinRadius.xs)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                            .onChanged { value in
+                                guard canTrack else { return }
+                                let next = max(0, value.translation.width)
+                                var transaction = Transaction()
+                                transaction.disablesAnimations = true
+                                withTransaction(transaction) { drag = next }
+                            }
+                            .onEnded { _ in
+                                let go = drag > width * 0.5
+                                let page = session.pageID
+                                let state = session.state
+                                if go {
+                                    withAnimation(CheinMotion.swipeBackFinish) { drag = width }
+                                    session.back()
+                                    if session.pageID == page, session.state == state {
+                                        withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                                    } else {
+                                        drag = 0
+                                    }
+                                } else {
+                                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                                }
+                            }
+                    )
+            }
+    }
+
+    private var canTrack: Bool {
+        board.lane.isEmpty && session.dialog == nil && !(session.pageID == "fe-play" && session.heroID != nil)
+    }
+}
+
 struct FEToolsSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "游玩工具") {
-            CheinRow(L20Copy.s("我的权益").text(lang)) { session.sheet = nil; session.open(CheinLink.to("free-explore")) }
-            CheinRow(L20Copy.s("入场码").text(lang)) { session.sheet = nil; session.open(CheinLink.to("citynode-code")) }
-            CheinRow(L20Copy.s("旅程手记").text(lang)) { session.sheet = nil; session.open(CheinLink.to("journey-report")) }
-            CheinRow(L20Copy.s("漫游记录").text(lang)) { session.sheet = nil; session.open(CheinLink.to("roam-history")) }
-            CheinRow(L20Copy.s("玩法说明").text(lang)) { session.sheet = .feRules }
+        LaneSheetCard(title: "游玩工具") {
+            CheinRow(L20Copy.s("我的权益").text(lang)) { laneClose(session, laneNav); session.open(CheinLink.to("free-explore")) }
+            CheinRow(L20Copy.s("入场码").text(lang)) { laneClose(session, laneNav); session.open(CheinLink.to("citynode-code")) }
+            CheinRow(L20Copy.s("旅程手记").text(lang)) { laneClose(session, laneNav); session.open(CheinLink.to("journey-report")) }
+            CheinRow(L20Copy.s("漫游记录").text(lang)) { laneClose(session, laneNav); session.open(CheinLink.to("roam-history")) }
+            CheinRow(L20Copy.s("玩法说明").text(lang)) { laneOpen(session, laneNav, .feRules) }
         }
     }
 }
 
 struct FERulesSheet: View {
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "自由探索 · 怎么玩") {
+        LaneSheetCard(title: "自由探索 · 怎么玩") {
             ForEach(HubGames.rules["explore"] ?? [], id: \.0) { row in
                 KV(key: row.0, value: row.1)
             }
@@ -870,7 +1316,7 @@ struct FECodeSheet: View {
     @State private var drain = false
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "出示给店员扫") {
+        LaneSheetCard(title: "出示给店员扫") {
             VStack(spacing: CheinSpace.cardGap) {
                 FixtureCode().accessibilityLabel(Text(L20Copy.s("核销二维码，每 30 秒刷新").text(lang)))
                 Text("482 917")
@@ -931,6 +1377,10 @@ struct FreeExplorePage: View {
             default:
                 ledger
             }
+        }
+        .modifier(LaneSwipeBack())
+        .overlay {
+            LaneLayer(owned: [.exploreDate, .exploreSwap, .exploreReview, .exploreRefund, .reserveActions])
         }
     }
 
@@ -1073,11 +1523,12 @@ struct FreeExplorePage: View {
 
 struct ExploreDateSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "选择日期和时间", complete: true, missing: "", onConfirm: {
-            session.sheet = nil
+        LaneSheetCard(title: "选择日期和时间", complete: true, missing: "", onConfirm: {
+            laneClose(session, laneNav)
             session.setState("reserve")
         }) {
             Flow {
@@ -1096,16 +1547,17 @@ struct ExploreDateSheet: View {
 
 struct ExploreSwapSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
     private let names = ["老洋房茶室", "永嘉路照相馆"]
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "更换商家") {
+        LaneSheetCard(title: "更换商家") {
             ForEach(names, id: \.self) { name in
                 HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                     Txt(name, weight: .semibold)
                     Spacer(minLength: CheinSpace.side)
-                    Tap(action: { session.dialog = .swapShop(name) }, haptic: .medium) {
+                    Tap(action: { laneClose(session, laneNav); session.dialog = .swapShop(name) }, haptic: .medium) {
                         Text(L20Copy.both("改选 \(name)", "Switch to \(L20Copy.s(name).en)").text(lang))
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -1128,6 +1580,7 @@ struct ExploreSwapSheet: View {
 
 struct ExploreReviewSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
     @State private var score = 5.0
     @State private var text = ""
@@ -1138,8 +1591,8 @@ struct ExploreReviewSheet: View {
     }
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "商家评价", complete: ready, missing: "体验说明至少 2 个字", onConfirm: {
-            session.sheet = nil
+        LaneSheetCard(title: "商家评价", complete: ready, missing: "体验说明至少 2 个字", onConfirm: {
+            laneClose(session, laneNav)
             session.report("评价已提交，审核通过后公开")
         }) {
             PlayCard {
@@ -1158,33 +1611,35 @@ struct ExploreReviewSheet: View {
         }
         .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit the review").text(lang))) {
             guard ready else { session.report("体验说明至少 2 个字"); return }
-            session.sheet = nil
+            laneClose(session, laneNav)
             session.report("评价已提交，审核通过后公开")
         }
     }
 }
 
 struct ExploreRefundSheet: View {
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "查看可退金额") {
+        LaneSheetCard(title: "查看可退金额") {
             Txt("¥ 26.00", en: "¥ 26.00", style: .largeTitle, weight: .bold, align: .center)
                 .frame(maxWidth: .infinity)
             Txt("未使用的 1 项权益可原路退回 · 尚未提交退款", role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
-            PButton("申请退款") { session.sheet = nil; session.open(CheinLink.to("refund")) }
+            PButton("申请退款") { laneClose(session, laneNav); session.open(CheinLink.to("refund")) }
         }
     }
 }
 
 struct ReserveActionsSheet: View {
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "嘉澜庭花店 · 待使用") {
-            PButton("取消预约", kind: .secondary) { session.dialog = .cancelBooking }
-            PButton("使用每月免费取消", kind: .secondary) { session.dialog = .waiveCancel }
-            PButton("商家评价", kind: .secondary) { session.sheet = .exploreReview }
-            PButton("取消", kind: .secondary, haptic: .light) { session.sheet = nil }
-        }
+        LaneMenu(title: "嘉澜庭花店 · 待使用", items: [
+            ("取消预约", true, { laneClose(session, laneNav); session.dialog = .cancelBooking }),
+            ("使用每月免费取消", false, { laneClose(session, laneNav); session.dialog = .waiveCancel }),
+            ("商家评价", false, { laneClose(session, laneNav); laneOpen(session, laneNav, .exploreReview) }),
+            ("取消", false, { laneClose(session, laneNav) })
+        ])
     }
 }

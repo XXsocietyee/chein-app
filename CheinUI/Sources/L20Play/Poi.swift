@@ -71,6 +71,7 @@ struct PoiChallengePage: View {
                 .background(CheinColor.surface, in: Capsule())
             }
         }
+        .modifier(LaneSwipeBack())
     }
 
     private var mapBack: some View {
