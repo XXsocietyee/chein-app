@@ -412,7 +412,8 @@ struct L14SheetFace: View {
     let sheet: L14Sheet
     let front: Bool
     @ObservedObject var session: L14Session
-    @ObservedObject var lift: L14Lift
+    /// Written while the finger moves. The stack observes this; the face does not, so the drag stays live.
+    var lift: L14Lift
     let screenHeight: CGFloat
     @State private var drag: CGFloat = 0
 
