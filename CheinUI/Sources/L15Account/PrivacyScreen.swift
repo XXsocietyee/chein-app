@@ -9,6 +9,7 @@ import AppKit
 
 struct PrivacyScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @StateObject private var deck = LaneDeck()
     let state: String
     @State private var phase: String
     @State private var agreed = false
@@ -54,6 +55,9 @@ struct PrivacyScreen: View {
             phase = "normal"
             hub.say(C("已同意，可以正常使用了", "Agreed, you can use it now"))
         }
+        .modifier(LaneChrome())
+        .environmentObject(deck)
+        .animation(CheinMotion.push, value: phase)
     }
 
     private var consentBody: some View {
@@ -74,7 +78,7 @@ struct PrivacyScreen: View {
                         .foregroundStyle(agreed ? CheinColor.textPrimary : CheinColor.textSecondary)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LanePressStyle())
                 .accessibilityLabel(Text(hub.text(C("我已阅读并同意", "I have read and agree"))))
                 .accessibilityAddTraits(agreed ? .isSelected : [])
                 WrappingRow(spacing: AccountMetrics.tight) {
@@ -89,7 +93,7 @@ struct PrivacyScreen: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(minHeight: CheinHit.minimum, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LanePressStyle())
                     Button(action: openGuide) {
                         Text(hub.text(C("《隐私保护指引》", #"“Privacy Protection Guidelines""#)))
                             .font(.chein(.footnote, weight: .semibold))
@@ -97,7 +101,7 @@ struct PrivacyScreen: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(minHeight: CheinHit.minimum, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LanePressStyle())
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -107,7 +111,7 @@ struct PrivacyScreen: View {
 
     private func purpose(_ title: CheinCopy, _ sub: CheinCopy, _ detail: CheinCopy, _ outcome: CheinCopy, _ icon: String) -> some View {
         AccountRow(title: title, subtitle: sub, systemImage: icon) {
-            hub.ask(title, message: detail, confirm: C("知道了", "Got it"), cancel: nil) {
+            deck.dialog(title, message: detail, confirm: C("知道了", "Got it"), cancel: nil) {
                 hub.say(outcome, haptic: .light)
             }
         }
@@ -168,7 +172,7 @@ struct PrivacyScreen: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LanePressStyle())
                     .disabled(busyID == "more")
                     .padding(.horizontal, CheinSpace.side)
                 }
@@ -188,7 +192,7 @@ struct PrivacyScreen: View {
             if hub.roamWithdrawn {
                 hub.say(C("开始漫游时会再次询问", "We'll ask again when you start Roam"), haptic: .light)
             } else {
-                hub.ask(
+                deck.dialog(
                     C("撤回漫游定位授权？", "Revoke Roam location access?"),
                     message: C("撤回后，漫游不再记录轨迹，已记录的轨迹仍保留在漫游护照里", "After withdrawing, Roam stops recording routes. Recorded routes stay in your Roam Passport"),
                     confirm: C("撤回", "Withdraw"),
@@ -235,7 +239,7 @@ struct PrivacyScreen: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .padding(.horizontal, CheinSpace.side)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LanePressStyle())
     }
 
     private var media: [MediaItem] {
@@ -288,7 +292,8 @@ struct PrivacyScreen: View {
             WrappingRow(spacing: AccountMetrics.tight) {
                 small(C("本人预览", "Your preview")) {
                     if let picture = item.picture {
-                        hub.present(MediaPreviewSheet(picture: picture))
+                        hub.pulse(.light)
+                        deck.sheet { MediaPreviewSheet(picture: picture) }
                     } else {
                         hub.say(C("正在播放音频预览", "Playing audio preview"), haptic: .light)
                     }
@@ -333,7 +338,7 @@ struct PrivacyScreen: View {
             .padding(.horizontal, AccountMetrics.tight)
             .background(CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LanePressStyle())
         .disabled(spinning)
     }
 
@@ -353,7 +358,7 @@ struct PrivacyScreen: View {
         return VStack(alignment: .leading, spacing: AccountMetrics.tight) {
             HStack(alignment: .top, spacing: AccountMetrics.tight) {
                 Button {
-                    hub.ask(
+                    deck.dialog(
                         C("暂不同意？", "Don't agree yet?"),
                         message: C("不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权", "If you decline, location, upload and similar features won't work. You can re-authorize later in Settings"),
                         confirm: C("暂不同意", "Don't agree yet")
@@ -368,7 +373,7 @@ struct PrivacyScreen: View {
                         .padding(.horizontal, AccountMetrics.tight)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LanePressStyle())
                 if phase == "submitting" {
                     ProgressView()
                         .tint(CheinColor.primaryText)
@@ -400,7 +405,7 @@ struct PrivacyScreen: View {
     }
 
     private func openGuide() {
-        hub.ask(
+        deck.dialog(
             C("隐私保护指引", "Privacy Protection Guidelines"),
             message: C("将以系统网页打开《城瘾隐私保护指引》", "Will open the “Chein Privacy Guidelines” in the system browser"),
             confirm: C("打开", "Open")
@@ -421,11 +426,12 @@ private struct MediaItem: Identifiable {
 
 private struct MediaPreviewSheet: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.laneDismiss) private var dismiss
     let picture: String
 
     var body: some View {
         VStack(spacing: CheinSpace.side) {
-            AccountSheetHeader(title: C("本人预览", "Your preview"), onConfirm: nil)
+            LaneSheetTitle(title: C("本人预览", "Your preview"))
             PrivacyPhoto(id: picture)
                 .frame(maxWidth: .infinity)
                 .frame(height: AccountMetrics.hero)
@@ -439,7 +445,7 @@ private struct MediaPreviewSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
             Button {
-                hub.sheet = nil
+                dismiss()
             } label: {
                 Text(hub.text(C("关闭本人预览", "Turn off self preview")))
                     .font(.chein(.body, weight: .semibold))
@@ -449,7 +455,7 @@ private struct MediaPreviewSheet: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LanePressStyle())
             .padding(.horizontal, CheinSpace.side)
             Spacer(minLength: 0)
         }
@@ -566,7 +572,7 @@ private struct LaneBanner: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LanePressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)

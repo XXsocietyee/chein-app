@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @StateObject private var deck = LaneDeck()
     let state: String
     @State private var phase: String
     @State private var refreshingPermission = false
@@ -31,9 +32,15 @@ struct SettingsScreen: View {
                 AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"))
                 AccountGroup {
                     AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock", action: { hub.go(CheinLink.to("privacy")) })
-                    AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", action: { hub.present(AIHistorySheet()) })
+                    AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", action: {
+                        hub.pulse(.light)
+                        deck.sheet { AIHistorySheet() }
+                    })
                     AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket", action: { hub.go(CheinLink.to("marketing")) })
-                    AccountRow(title: C("帖文处置与申诉", "Post moderation"), systemImage: "shield", action: { hub.present(GovernanceSheet()) })
+                    AccountRow(title: C("帖文处置与申诉", "Post moderation"), systemImage: "shield", action: {
+                        hub.pulse(.light)
+                        deck.sheet { GovernanceSheet() }
+                    })
                 }
                 AccountSectionTitle(title: C("通知", "Notifications"))
                 AccountGroup {
@@ -72,7 +79,7 @@ struct SettingsScreen: View {
                 .padding(.top, CheinSpace.sectionTop)
                 if phase != "signed-out" {
                     Button {
-                        hub.ask(
+                        deck.dialog(
                             C("退出账号？", "Sign out?"),
                             message: C("退出后可以随时重新登录，票夹和记录都会保留", "You can sign back in any time"),
                             confirm: C("退出", "Sign out")
@@ -89,7 +96,7 @@ struct SettingsScreen: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LanePressStyle())
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.sectionTop)
                     .padding(.bottom, CheinSpace.sectionTop)
@@ -104,6 +111,9 @@ struct SettingsScreen: View {
             refreshingPermission = false
             hub.say(C("已刷新", "Refreshed"))
         }
+        .modifier(LaneChrome())
+        .environmentObject(deck)
+        .animation(CheinMotion.push, value: phase)
     }
 
     @ViewBuilder private var firstRow: some View {
@@ -137,16 +147,18 @@ struct SettingsScreen: View {
     }
 
     private func howto() {
-        hub.present(HowToSheet())
+        hub.pulse(.light)
+        deck.sheet { HowToSheet() }
     }
 
     private func language() {
-        hub.choose(C("选择语言", "Choose language"), [
-            AccountAction(title: C("简体中文", "Simplified Chinese")) {
+        hub.pulse(.light)
+        deck.menu(C("选择语言", "Choose language"), [
+            LaneItem(title: C("简体中文", "Simplified Chinese")) {
                 hub.lang = .zh
                 hub.say(C("已切换为简体中文", "Switched to Simplified Chinese"))
             },
-            AccountAction(title: C("English", "English")) {
+            LaneItem(title: C("English", "English")) {
                 hub.lang = .en
                 hub.say(C("Language set to English", "Language set to English"))
             }
@@ -154,7 +166,7 @@ struct SettingsScreen: View {
     }
 
     private func clearCache() {
-        hub.ask(
+        deck.dialog(
             C("清除缓存？", "Clear cache?"),
             message: C("会清除已下载的图片和地图，不影响账号数据", "Downloaded images and maps will be removed"),
             confirm: C("清除", "Clear")
@@ -167,6 +179,7 @@ struct SettingsScreen: View {
 
 private struct HowToSheet: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.laneDismiss) private var dismiss
 
     private var stepToasts: [CheinCopy] {
         [
@@ -189,11 +202,11 @@ private struct HowToSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                AccountSheetHeader(title: C("城瘾玩法", "How CHEIN works"), onConfirm: nil)
+                LaneSheetTitle(title: C("城瘾玩法", "How CHEIN works"))
                 ForEach(steps.indices, id: \.self) { index in
                     let step = steps[index]
                     Button {
-                        hub.sheet = nil
+                        dismiss()
                         hub.say(stepToasts[index])
                     } label: {
                         HStack(alignment: .top, spacing: AccountMetrics.tight) {
@@ -216,10 +229,10 @@ private struct HowToSheet: View {
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LanePressStyle())
                 }
                 CheinButton(hub.text(C("开始探索", "Start exploring"))) {
-                    hub.sheet = nil
+                    dismiss()
                     hub.go(CheinLink.to("roam"))
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -231,6 +244,7 @@ private struct HowToSheet: View {
 
 private struct AIHistorySheet: View {
     @EnvironmentObject private var hub: AccountHub
+    @EnvironmentObject private var deck: LaneDeck
 
     private var rows: [(CheinCopy, CheinCopy, CheinCopy)] {
         [
@@ -243,7 +257,7 @@ private struct AIHistorySheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                AccountSheetHeader(title: C("AI 对话记录", "AI chat history"), onConfirm: nil)
+                LaneSheetTitle(title: C("AI 对话记录", "AI chat history"))
                 if hub.aiCleared {
                     AccountStatus(systemImage: "sparkles", title: C("还没有 AI 对话记录", "No AI chats yet"))
                 } else {
@@ -256,7 +270,7 @@ private struct AIHistorySheet: View {
                     }
                     AccountFoot(text: C("AI 生成内容仅供参考，记录保留 90 天", "AI-generated content is for reference only; records kept for 90 days"))
                     Button {
-                        hub.ask(
+                        deck.dialog(
                             C("清空全部 AI 对话记录？", "Clear all AI chats?"),
                             message: C("清空后无法恢复", "This can’t be undone once cleared"),
                             confirm: C("清空", "Clear"),
@@ -264,7 +278,6 @@ private struct AIHistorySheet: View {
                         ) {
                             hub.aiCleared = true
                             hub.say(C("已清空", "Cleared"))
-                            hub.present(AIHistorySheet())
                         }
                     } label: {
                             Text(hub.text(C("清空全部记录", "Clear all records")))
@@ -273,7 +286,7 @@ private struct AIHistorySheet: View {
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                             .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LanePressStyle())
                     .padding(.horizontal, CheinSpace.side)
                 }
             }
@@ -284,26 +297,33 @@ private struct AIHistorySheet: View {
 
 private struct GovernanceSheet: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.laneDismiss) private var dismiss
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                AccountSheetHeader(title: C("帖文处置与申诉", "Post actions & appeals"), onConfirm: nil)
+                LaneSheetTitle(title: C("帖文处置与申诉", "Post actions & appeals"))
                 AccountGroup {
                     AccountRow(
                         title: C("「昨晚的外滩夜行…」", "“Last night's Bund Night Walk…”"),
                         subtitle: C("12月3日 · 限制展示 · 可申诉至 12月10日", "Dec 3 · limited visibility · appeal by Dec 10"),
-                        action: { hub.go(CheinLink.to("appeal")) }
+                        action: {
+                            dismiss()
+                            hub.go(CheinLink.to("appeal"))
+                        }
                     )
                     AccountRow(
                         title: C("「胶片第二站…」", "“Film, stop two…”"),
                         subtitle: C("11月20日 · 申诉已通过，已恢复展示", "Nov 20 · appeal approved, listing restored"),
-                        action: { hub.go(CheinLink.to("post-detail"), params: ["id": "p2"]) }
+                        action: {
+                            dismiss()
+                            hub.go(CheinLink.to("post-detail"), params: ["id": "p2"])
+                        }
                     )
                 }
                 AccountFoot(text: C("帖文被限制展示或删除后，7 天内可以申诉", "If a post is restricted or removed, you can appeal within 7 days"))
                 CheinButton(hub.text(C("查看我的申诉", "View my appeals"))) {
-                    hub.sheet = nil
+                    dismiss()
                     hub.go(CheinLink.to("appeal"))
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -341,7 +361,7 @@ private struct LaneBanner: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LanePressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)

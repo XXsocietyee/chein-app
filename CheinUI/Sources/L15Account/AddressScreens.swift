@@ -7,6 +7,7 @@ struct AddressListScreen: View {
     let params: [String: String]
     @State private var phase: String
     @State private var picked: String?
+    @StateObject private var deck = LaneDeck()
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -40,6 +41,9 @@ struct AddressListScreen: View {
             try? await Task.sleep(for: .seconds(AccountMetrics.settle))
             if phase == "refreshing" || phase == "retrying" { phase = "normal" }
         }
+        .modifier(LaneChrome())
+        .environmentObject(deck)
+        .animation(CheinMotion.push, value: phase)
     }
 
     @ViewBuilder private var bodyContent: some View {
@@ -103,7 +107,7 @@ struct AddressListScreen: View {
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LanePressStyle())
             Button {
                 hub.go(CheinLink.to("address-edit"), params: ["id": person.id])
             } label: {
@@ -115,9 +119,9 @@ struct AddressListScreen: View {
                     .padding(.horizontal, CheinSpace.side)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LanePressStyle())
             Button {
-                hub.ask(
+                deck.dialog(
                     C("删除参与人信息？", "Delete attendee info?"),
                     message: deleteMessage(person.name),
                     confirm: C("删除", "Delete"),
@@ -135,7 +139,7 @@ struct AddressListScreen: View {
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LanePressStyle())
             .accessibilityLabel(Text(hub.text(deleteName(person.name))))
         }
         .frame(minHeight: CheinSpace.rowHeight)
@@ -147,6 +151,7 @@ struct AddressListScreen: View {
 
 struct AddressEditScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @StateObject private var deck = LaneDeck()
     let state: String
     let params: [String: String]
     @State private var phase: String
@@ -286,6 +291,9 @@ struct AddressEditScreen: View {
             guard saving else { return }
             commitSave()
         }
+        .modifier(LaneChrome())
+        .environmentObject(deck)
+        .animation(CheinMotion.push, value: phase)
     }
 
     private var heading: CheinCopy {
@@ -357,7 +365,7 @@ struct AddressEditScreen: View {
 
     private func remove() {
         let id = existing?.id ?? "a1"
-        hub.ask(
+        deck.dialog(
             C("删除参与人信息？", "Delete attendee info?"),
             confirm: C("删除", "Delete"),
             destructive: true
@@ -488,12 +496,489 @@ private struct LaneBanner: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LanePressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, AccountMetrics.tight)
         .background(wash, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+struct LaneItem: Identifiable {
+    let id = UUID()
+    let title: CheinCopy
+    var destructive = false
+    let action: () -> Void
+}
+
+struct LaneCard: Identifiable {
+    enum Kind {
+        case sheet(AnyView)
+        case menu(CheinCopy?, [LaneItem])
+        case dialog(CheinCopy, CheinCopy?, CheinCopy, CheinCopy?, Bool, () -> Void)
+    }
+
+    let id = UUID()
+    let kind: Kind
+}
+
+struct LaneDragHooks {
+    var changed: (CGFloat) -> Void = { _ in }
+    var ended: (CGFloat, CGFloat) -> Void = { _, _ in }
+}
+
+private struct LaneDragKey: EnvironmentKey {
+    static let defaultValue = LaneDragHooks()
+}
+
+private struct LaneDismissKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
+extension EnvironmentValues {
+    var laneDrag: LaneDragHooks {
+        get { self[LaneDragKey.self] }
+        set { self[LaneDragKey.self] = newValue }
+    }
+
+    var laneDismiss: () -> Void {
+        get { self[LaneDismissKey.self] }
+        set { self[LaneDismissKey.self] = newValue }
+    }
+}
+
+final class LaneDeck: ObservableObject {
+    @Published var layers: [LaneCard] = []
+    @Published var drag: CGFloat = 0
+    @Published var sheetHeight: CGFloat = 1
+    @Published var cover: CGFloat = 0
+    @Published var closeToken = 0
+
+    func pop() {
+        guard !layers.isEmpty else { return }
+        layers.removeLast()
+        drag = 0
+        cover = layers.isEmpty ? 0 : 1
+    }
+
+    func requestClose() {
+        closeToken += 1
+    }
+
+    func sheet<V: View>(@ViewBuilder _ content: () -> V) {
+        if layers.isEmpty { cover = 0 }
+        layers.append(LaneCard(kind: .sheet(AnyView(content()))))
+    }
+
+    func menu(_ title: CheinCopy?, _ items: [LaneItem]) {
+        cover = 1
+        layers.append(LaneCard(kind: .menu(title, items)))
+    }
+
+    func dialog(
+        _ title: CheinCopy,
+        message: CheinCopy? = nil,
+        confirm: CheinCopy,
+        cancel: CheinCopy? = C("取消", "Cancel"),
+        destructive: Bool = false,
+        action: @escaping () -> Void
+    ) {
+        cover = 1
+        layers.append(LaneCard(kind: .dialog(title, message, confirm, cancel, destructive, action)))
+    }
+}
+
+struct LanePressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct LaneChrome: ViewModifier {
+    @EnvironmentObject private var deck: LaneDeck
+    @EnvironmentObject private var hub: AccountHub
+    @State private var swipe: CGFloat = 0
+    @State private var edge = false
+
+    func body(content: Content) -> some View {
+        let base = content
+            .offset(x: swipe)
+            .overlay { stage }
+        return Group {
+            if deck.layers.isEmpty {
+                base.simultaneousGesture(backSwipe)
+            } else {
+                base
+            }
+        }
+    }
+
+    private var stage: some View {
+        ZStack {
+            if !deck.layers.isEmpty {
+                Color.black
+                    .opacity(AccountMetrics.scrim * deck.cover)
+                    .ignoresSafeArea()
+                    .onTapGesture { deck.requestClose() }
+            }
+            ForEach(Array(deck.layers.enumerated()), id: \.element.id) { index, card in
+                let behind = index < deck.layers.count - 1
+                switch card.kind {
+                case .sheet(let view):
+                    LaneSheetPanel(behind: behind) { view }
+                        .scaleEffect(behind ? 0.92 : 1, anchor: .bottom)
+                        .animation(CheinMotion.sheet, value: behind)
+                case .menu(let title, let items):
+                    if !behind { LaneMenuPanel(title: title, items: items) }
+                case .dialog(let title, let message, let confirm, let cancel, let destructive, let action):
+                    if !behind {
+                        LaneDialogPanel(
+                            title: title,
+                            message: message,
+                            confirm: confirm,
+                            cancel: cancel,
+                            destructive: destructive,
+                            action: action
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private var backSwipe: some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .local)
+            .onChanged { value in
+                guard !hub.stack.isEmpty else { return }
+                if !edge {
+                    guard value.startLocation.x < 24, abs(value.translation.width) > abs(value.translation.height) else { return }
+                    edge = true
+                }
+                swipe = max(0, value.translation.width)
+            }
+            .onEnded { value in
+                defer { edge = false }
+                guard edge else { return }
+                let width = max(value.startLocation.x + abs(value.translation.width), 1)
+                if value.predictedEndTranslation.width > width * 0.5 {
+                    withAnimation(CheinMotion.swipeBackFinish) {
+                        swipe = width
+                    } completion: {
+                        swipe = 0
+                        hub.back()
+                    }
+                } else {
+                    withAnimation(CheinMotion.swipeBackCancel) { swipe = 0 }
+                }
+            }
+    }
+}
+
+private struct LaneSheetPanel<Content: View>: View {
+    @EnvironmentObject private var deck: LaneDeck
+    @EnvironmentObject private var hub: AccountHub
+    var behind: Bool
+    @ViewBuilder var content: () -> Content
+    @State private var shown = false
+    @State private var material = false
+    @State private var closing = false
+    @State private var height: CGFloat = 1
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.clear
+                .allowsHitTesting(false)
+            VStack(spacing: 0) {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: CheinSpace.cta, height: AccountMetrics.hair)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                    .gesture(drag)
+                content()
+            }
+            .frame(maxWidth: .infinity, maxHeight: max(height, 1), alignment: .top)
+            .background(.ultraThinMaterial, in: UnevenRoundedRectangle(topLeadingRadius: CheinRadius.sheet, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: CheinRadius.sheet))
+            .offset(y: (shown ? 0 : max(height, 1)) + (behind ? 0 : deck.drag))
+            .opacity(material ? 1 : 0)
+            .environment(\.laneDrag, LaneDragHooks(
+                changed: { value in
+                    guard !behind else { return }
+                    deck.drag = value
+                    deck.cover = max(0, 1 - max(0, deck.drag) / max(height, 1))
+                },
+                ended: { translation, predicted in
+                    guard !behind else { return }
+                    let limit = height * 0.5
+                    if predicted > limit || translation > limit {
+                        hub.pulse(.light)
+                        close()
+                    } else {
+                        withAnimation(CheinMotion.sheet) {
+                            deck.drag = 0
+                            deck.cover = 1
+                        }
+                    }
+                }
+            ))
+            .environment(\.laneDismiss, close)
+            .onChange(of: deck.closeToken) { _, _ in
+                if !behind { close() }
+            }
+        }
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .allowsHitTesting(false)
+                    .onAppear { adopt(geo.size.height) }
+                    .onChange(of: geo.size.height) { _, newValue in adopt(newValue) }
+            }
+            .allowsHitTesting(false)
+        }
+        .ignoresSafeArea(edges: .bottom)
+    }
+
+    private func adopt(_ screen: CGFloat) {
+        guard screen > 1 else { return }
+        let panel = min(screen * 0.92, screen)
+        height = panel
+        deck.sheetHeight = panel
+        guard !shown, !closing else { return }
+        withAnimation(CheinMotion.glass) { material = true }
+        if behind {
+            shown = true
+            return
+        }
+        withAnimation(CheinMotion.sheet) {
+            shown = true
+            deck.cover = 1
+        }
+    }
+
+    private var drag: some Gesture {
+        DragGesture()
+            .onChanged { value in
+                guard !behind else { return }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    deck.drag = value.translation.height
+                    deck.cover = max(0, 1 - max(0, deck.drag) / max(height, 1))
+                }
+            }
+            .onEnded { value in
+                guard !behind else { return }
+                let limit = height * 0.5
+                if value.predictedEndTranslation.height > limit || value.translation.height > limit {
+                    hub.pulse(.light)
+                    close()
+                } else {
+                    withAnimation(CheinMotion.sheet) {
+                        deck.drag = 0
+                        deck.cover = 1
+                    }
+                }
+            }
+    }
+
+    private func close() {
+        guard !closing else { return }
+        closing = true
+        let uncovered = deck.layers.count <= 1
+        withAnimation(CheinMotion.glass) { material = false }
+        withAnimation(CheinMotion.sheet) {
+            shown = false
+            deck.drag = 0
+            if uncovered { deck.cover = 0 }
+        } completion: {
+            deck.pop()
+        }
+    }
+}
+
+struct LaneSheetTitle: View {
+    @EnvironmentObject private var hub: AccountHub
+    @Environment(\.laneDrag) private var drag
+    @Environment(\.laneDismiss) private var dismiss
+    let title: CheinCopy
+
+    var body: some View {
+        HStack(spacing: CheinSpace.side) {
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+            .buttonStyle(LanePressStyle())
+            Text(hub.text(title))
+                .font(.chein(.headline))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture()
+                .onChanged { value in
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) { drag.changed(value.translation.height) }
+                }
+                .onEnded { value in
+                    drag.ended(value.translation.height, value.predictedEndTranslation.height)
+                }
+        )
+    }
+}
+
+private struct LaneMenuPanel: View {
+    @EnvironmentObject private var deck: LaneDeck
+    @EnvironmentObject private var hub: AccountHub
+    let title: CheinCopy?
+    let items: [LaneItem]
+    @State private var shown = false
+    @State private var material = false
+    @State private var closing = false
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { dismissMenu() }
+            VStack(spacing: AccountMetrics.tight) {
+                if let title {
+                    Text(hub.text(title))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                ForEach(items) { item in
+                    Button {
+                        dismissMenu(item.action)
+                    } label: {
+                        Text(hub.text(item.title))
+                            .font(.chein(.body))
+                            .foregroundStyle(item.destructive ? CheinColor.destructive : CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(LanePressStyle())
+                }
+                Button {
+                    dismissMenu()
+                } label: {
+                    Text(hub.text(C("取消", "Cancel")))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(LanePressStyle())
+            }
+            .padding(CheinSpace.side)
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
+            .scaleEffect(shown ? 1 : 0.92, anchor: .bottom)
+            .opacity(material ? 1 : 0)
+        }
+        .onAppear {
+            withAnimation(CheinMotion.glass) { material = true }
+            withAnimation(CheinMotion.pop) { shown = true }
+        }
+        .onChange(of: deck.closeToken) { _, _ in dismissMenu() }
+    }
+
+    private func dismissMenu(_ action: (() -> Void)? = nil) {
+        guard !closing else { return }
+        closing = true
+        withAnimation(CheinMotion.glass) { material = false }
+        withAnimation(CheinMotion.pop) { shown = false } completion: {
+            deck.pop()
+            action?()
+        }
+    }
+}
+
+private struct LaneDialogPanel: View {
+    @EnvironmentObject private var deck: LaneDeck
+    @EnvironmentObject private var hub: AccountHub
+    let title: CheinCopy
+    let message: CheinCopy?
+    let confirm: CheinCopy
+    let cancel: CheinCopy?
+    let destructive: Bool
+    let action: () -> Void
+    @State private var shown = false
+    @State private var material = false
+    @State private var closing = false
+
+    var body: some View {
+        VStack(spacing: CheinSpace.side) {
+            Text(hub.text(title))
+                .font(.chein(.headline))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let message {
+                Text(hub.text(message))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: CheinSpace.side) {
+                if let cancel {
+                    Button {
+                        dismissDialog()
+                    } label: {
+                        Text(hub.text(cancel))
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(LanePressStyle())
+                }
+                Button {
+                    dismissDialog(action)
+                } label: {
+                    Text(hub.text(confirm))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(destructive ? CheinColor.destructive : CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(LanePressStyle())
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+        .padding(.horizontal, CheinSpace.sectionTop)
+        .scaleEffect(shown ? 1 : 1.08)
+        .opacity(material ? 1 : 0)
+        .onAppear {
+            withAnimation(CheinMotion.glass) { material = true }
+            withAnimation(CheinMotion.pop) { shown = true }
+        }
+        .onChange(of: deck.closeToken) { _, _ in dismissDialog() }
+    }
+
+    private func dismissDialog(_ action: (() -> Void)? = nil) {
+        guard !closing else { return }
+        closing = true
+        withAnimation(CheinMotion.glass) { material = false }
+        withAnimation(CheinMotion.pop) { shown = false } completion: {
+            deck.pop()
+            action?()
+        }
     }
 }

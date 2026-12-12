@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MarketingScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @StateObject private var deck = LaneDeck()
     let state: String
     @State private var phase: String
     @State private var retrying = false
@@ -38,6 +39,9 @@ struct MarketingScreen: View {
             retrying = false
             phase = "normal"
         }
+        .modifier(LaneChrome())
+        .environmentObject(deck)
+        .animation(CheinMotion.push, value: phase)
     }
 
     @ViewBuilder private var content: some View {
@@ -173,7 +177,7 @@ private struct LaneBanner: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LanePressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)

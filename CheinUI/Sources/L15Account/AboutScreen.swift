@@ -9,6 +9,7 @@ import AppKit
 
 struct AboutScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @StateObject private var deck = LaneDeck()
     let state: String
     @State private var phase: String
     @State private var taps = 0
@@ -37,7 +38,7 @@ struct AboutScreen: View {
                             .animation(CheinMotion.pop, value: angle)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LanePressStyle())
                     .accessibilityLabel(Text(hub.text(C("城瘾", "Chein"))))
                     Text(hub.text(C("城瘾", "Chein")))
                         .font(.chein(.title3, weight: .bold))
@@ -155,6 +156,9 @@ struct AboutScreen: View {
             checking = false
             hub.say(C("已是最新版本", "Up to date"), haptic: .light)
         }
+        .modifier(LaneChrome())
+        .environmentObject(deck)
+        .animation(CheinMotion.push, value: phase)
     }
 
     private func credit(_ title: CheinCopy, _ body: CheinCopy, _ button: CheinCopy, _ outcome: CheinCopy) -> some View {
@@ -178,7 +182,7 @@ struct AboutScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LanePressStyle())
         }
     }
 
@@ -193,7 +197,7 @@ struct AboutScreen: View {
     }
 
     private func privacy() {
-        hub.ask(
+        deck.dialog(
             C("隐私保护指引", "Privacy Protection Guidelines"),
             message: C("将以系统网页打开《城瘾隐私保护指引》", "Will open the “Chein Privacy Guidelines” in the system browser"),
             confirm: C("打开", "Open"),
@@ -202,10 +206,11 @@ struct AboutScreen: View {
     }
 
     private func contact() {
-        hub.choose(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), [
-            AccountAction(title: C("在线客服", "Live support")) { hub.go(CheinLink.to("im-chat"), params: ["name": "城瘾客服"]) },
-            AccountAction(title: C("拨打 152 2902 0419", "Call 152 2902 0419")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
-            AccountAction(title: C("复制客服邮箱", "Copy support email")) { hub.say(C("已复制", "Copied")) }
+        hub.pulse(.light)
+        deck.menu(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), [
+            LaneItem(title: C("在线客服", "Live support")) { hub.go(CheinLink.to("im-chat"), params: ["name": "城瘾客服"]) },
+            LaneItem(title: C("拨打 152 2902 0419", "Call 152 2902 0419")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
+            LaneItem(title: C("复制客服邮箱", "Copy support email")) { hub.say(C("已复制", "Copied")) }
         ])
     }
 }
@@ -279,7 +284,7 @@ private struct LaneBanner: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LanePressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DeregisterScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @StateObject private var deck = LaneDeck()
     let state: String
     @State private var phase: String
     @State private var agreed = false
@@ -50,7 +51,7 @@ struct DeregisterScreen: View {
                         Button {
                             if complete {
                                 formNote = nil
-                                hub.ask(
+                                deck.dialog(
                                     C("确认注销账号？", "Delete your account?"),
                                     message: C("提交后进入七日冷静期，账号功能将暂停。冷静期结束后账号无法恢复。", "After submitting, a 7-day cooling-off period starts and account features are paused. After it ends, the account can't be recovered."),
                                     confirm: C("确认注销", "Confirm deletion"),
@@ -71,7 +72,7 @@ struct DeregisterScreen: View {
                                 .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
                                 .opacity(complete ? 1 : AccountMetrics.dim)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(LanePressStyle())
                         if let formNote {
                             Text(formNote)
                                 .font(.chein(.footnote))
@@ -120,6 +121,9 @@ struct DeregisterScreen: View {
             phase = "normal"
             hub.say(C("已无阻断事项", "No blockers left"))
         }
+        .modifier(LaneChrome())
+        .environmentObject(deck)
+        .animation(CheinMotion.push, value: phase)
     }
 
     private var showsConfirm: Bool {
@@ -229,7 +233,7 @@ struct DeregisterScreen: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
             Button {
-                hub.ask(
+                deck.dialog(
                     C("撤销注销申请？", "Cancel account deletion request?"),
                     message: C("撤销后账号立即恢复正常使用", "Once undone, your account returns to normal immediately"),
                     confirm: C("撤销申请", "Cancel request")
@@ -248,7 +252,7 @@ struct DeregisterScreen: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LanePressStyle())
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -286,7 +290,7 @@ struct DeregisterScreen: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LanePressStyle())
             .disabled(rechecking)
         }
         .padding(CheinSpace.side)
@@ -308,7 +312,7 @@ struct DeregisterScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LanePressStyle())
             }
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -336,7 +340,7 @@ struct DeregisterScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LanePressStyle())
             .padding(.horizontal, CheinSpace.side)
             if wechat {
                 Text(hub.text(C("此账号未绑定手机号，提交时将通过微信重新确认本人。", "This account has no linked phone number. We'll reconfirm your identity through WeChat on submit.")))
@@ -379,7 +383,7 @@ struct DeregisterScreen: View {
                         .background(CheinColor.secondaryFill, in: Capsule())
                         .opacity(cooldown > 0 ? AccountMetrics.dim : 1)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LanePressStyle())
                     .disabled(cooldown > 0 || sending)
                 }
                 .padding(.horizontal, CheinSpace.side)
