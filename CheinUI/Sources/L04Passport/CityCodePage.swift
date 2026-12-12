@@ -38,7 +38,9 @@ struct CityCodePage: View {
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var seed = 7
+    @State private var codeSeed = 7
     @State private var seconds = 30
+    @State private var shown = 30
     @State private var cycle = 0
     @State private var refreshing = false
 
@@ -66,7 +68,9 @@ struct CityCodePage: View {
                 if seconds <= 0 {
                     seconds = 30
                     seed += 1
+                    codeSeed = seed
                 }
+                shown = seconds
             }
         }
     }
@@ -134,12 +138,12 @@ struct CityCodePage: View {
                     .l04Wrap(.center)
                     .padding(.top, CheinHit.minimum)
                 qr
-                Text(mode == "loading" ? L04Copy.issuing.text(lang) : (seconds == 30 ? L04Copy.c("30s 后自动刷新", "30s until refresh") : L04Copy.refreshIn(seconds)).text(lang))
+                Text(mode == "loading" ? L04Copy.issuing.text(lang) : countdown.text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(cardInk.opacity(0.45))
                     .l04Wrap(.center)
                 if mode != "loading" {
-                    Text(L04QR.digits(seed: seed))
+                    Text(L04QR.digits(seed: codeSeed))
                         .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(cardInk.opacity(0.55))
                         .l04Wrap(.center)
@@ -237,7 +241,7 @@ struct CityCodePage: View {
         guard refreshing == false else { return }
         refreshing = true
         seed += 1
-        seconds = 30
+        seconds = 31
         if mode == "loading" { mode = "normal" }
         cycle += 1
         Task { @MainActor in
@@ -246,5 +250,10 @@ struct CityCodePage: View {
             refreshing = false
             session.say(L04Copy.codeRefreshed)
         }
+    }
+
+    private var countdown: CheinCopy {
+        if shown == 30 { return L04Copy.c("30s 后自动刷新", "30s until refresh") }
+        return L04Copy.refreshIn(shown)
     }
 }

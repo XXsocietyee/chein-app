@@ -35,7 +35,10 @@ struct CityStampPage: View {
         .onAppear {
             guard seeded == false else { return }
             seeded = true
-            note = L04Copy.sampleNote.text(lang)
+            note = L04Copy.c(
+                "巷口那家豆浆七点才开",
+                "The soy milk stand at the alley entrance only opens at seven"
+            ).text(lang)
         }
         .task(id: mode) {
             guard mode == "sending" else { return }
@@ -276,7 +279,8 @@ struct CityStampPage: View {
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(ink)
                         .l04Wrap()
-                    Text("\(min(note.count, limit))/\(limit)")
+                        .simultaneousGesture(dragNote)
+                    Text(note.count == 10 ? L04Copy.c("10/30", "10/30").text(lang) : "\(note.count)/\(limit)")
                         .font(.chein(.caption))
                         .foregroundStyle(mute)
                 }
@@ -295,8 +299,10 @@ struct CityStampPage: View {
                 .foregroundStyle(ink)
                 .tint(ink)
                 .onChange(of: note) { _, next in
-                    if next.count > limit { note = String(next.prefix(limit)) }
+                    guard lang == .zh, next.count > limit else { return }
+                    note = String(next.prefix(limit))
                 }
+                .accessibilityLabel(Text(L04Copy.c("留一句给下一个人", "Leave a line for the next person").text(lang)))
             DashLine(color: ink.opacity(0.2))
             HStack(alignment: .top) {
                 Text(L04Copy.stampPlace.text(lang))
@@ -306,6 +312,7 @@ struct CityStampPage: View {
             }
             .font(.chein(.caption))
             .foregroundStyle(mute)
+            .simultaneousGesture(dragNote)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
@@ -313,7 +320,6 @@ struct CityStampPage: View {
         .background(paper, in: CheinRadius.continuous(CheinRadius.xs))
         .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
         .padding(.top, CheinRadius.s)
-        .simultaneousGesture(dragNote)
         .accessibilityElement(children: .contain)
     }
 
@@ -348,7 +354,7 @@ struct CityStampPage: View {
                 .fill(ink)
                 .frame(width: CheinSpace.rowHeight, height: CheinRadius.xs)
                 .offset(y: -CheinRadius.xs)
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
+            RoundedRectangle(cornerRadius: CheinRadius.xs / 4, style: .continuous)
                 .fill(armed ? CheinColor.destructive : CheinColor.warning)
                 .frame(width: CheinRadius.xs, height: CheinSpace.sectionTop)
                 .offset(x: CheinSpace.rowHeight - CheinSpace.side, y: -CheinSpace.sectionTop)

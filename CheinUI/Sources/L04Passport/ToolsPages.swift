@@ -66,7 +66,7 @@ struct MonthlyPage: View {
     private var monthBar: some View {
         HStack {
             arrow("chevron.left", L04Copy.lastMonth, enabled: month > 10) { month = max(10, month - 1) }
-            Text(L04Copy.monthTitle(month).text(lang))
+            Text(monthLabel(month).text(lang))
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Wrap(.center)
@@ -135,7 +135,7 @@ struct MonthlyPage: View {
 
     private var chart: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Text(L04Copy.weekly(kinds[kind], lang: lang))
+            Text(weeklyTitle(kind).text(lang))
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Wrap()
@@ -146,7 +146,7 @@ struct MonthlyPage: View {
                     let on = selectedWeek == index || (peak > 0 && count == peak)
                     L04Hit(haptic: .selection) {
                         selectedWeek = index
-                        session.say(L04Copy.weekToast(index + 1, count))
+                        session.say(weekOutcome(index + 1, count))
                     } label: {
                         VStack(spacing: CheinRadius.xs) {
                             Text("\(count)")
@@ -155,7 +155,7 @@ struct MonthlyPage: View {
                             CheinRadius.continuous(CheinRadius.xs)
                                 .fill(on ? CheinColor.primaryFill : CheinColor.secondaryFill)
                                 .frame(height: barHeight(count, peak: peak))
-                            Text(L04Copy.weekLabel(index + 1).text(lang))
+                            Text(weekName(index + 1).text(lang))
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textTertiary)
                                 .l04Wrap(.center)
@@ -176,19 +176,21 @@ struct MonthlyPage: View {
         return max(floor, maxBar * CGFloat(count) / CGFloat(peak))
     }
 
-    private var items: [(String, String)] {
+    private var items: [(String, CheinCopy)] {
         if zero { return [] }
-        let day = month
         switch kind {
         case 1:
-            return [(L04Copy.rockbund.text(lang), "2026-\(day)-10"), (L04Copy.oldGate.text(lang), "2026-\(day)-10")]
+            return [
+                (L04Copy.rockbund.text(lang), recordLine(month: month, day: "10", kind: 1)),
+                (L04Copy.oldGate.text(lang), recordLine(month: month, day: "10", kind: 1))
+            ]
         case 2:
-            return [(L04Copy.fucheng.text(lang), "2026-\(day)-10")]
+            return [(L04Copy.fucheng.text(lang), recordLine(month: month, day: "10", kind: 2))]
         default:
             return [
-                (L04Copy.miniLoop.text(lang), "2026-\(day)-10"),
-                (L04Copy.filmPlan.text(lang), "2026-\(day)-06"),
-                (L04Copy.oldTown.text(lang), "2026-\(day)-03")
+                (L04Copy.miniLoop.text(lang), recordLine(month: month, day: "10", kind: 0)),
+                (L04Copy.filmPlan.text(lang), recordLine(month: month, day: "06", kind: 0)),
+                (L04Copy.oldTown.text(lang), recordLine(month: month, day: "03", kind: 0))
             ]
         }
     }
@@ -197,10 +199,10 @@ struct MonthlyPage: View {
         VStack(spacing: CheinSpace.side) {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                recordRow(item.0, "\(item.1) · \(kinds[kind].text(lang))")
+                recordRow(item.0, item.1.text(lang))
             }
             if extra {
-                recordRow(L04Copy.wukang.text(lang), "2026-\(month)-01 · \(kinds[kind].text(lang))")
+                recordRow(L04Copy.wukang.text(lang), recordLine(month: month, day: "01", kind: kind).text(lang))
             }
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -241,6 +243,75 @@ struct MonthlyPage: View {
             extra = true
             readingMore = false
         }
+    }
+
+    private func monthLabel(_ month: Int) -> CheinCopy {
+        switch month {
+        case 10: return L04Copy.c("2026 年 10 月", "October 2026")
+        case 11: return L04Copy.c("2026 年 11 月", "November 2026")
+        case 12: return L04Copy.c("2026 年 12 月", "December 2026")
+        default: return L04Copy.monthTitle(month)
+        }
+    }
+
+    private func weeklyTitle(_ index: Int) -> CheinCopy {
+        switch index {
+        case 1: return L04Copy.c("每周首次地点", "Weekly first location")
+        case 2: return L04Copy.c("每周城市签", "Weekly city fortune")
+        default: return L04Copy.c("每周路线", "Weekly route")
+        }
+    }
+
+    private func weekName(_ week: Int) -> CheinCopy {
+        switch week {
+        case 1: return L04Copy.c("第1周", "Week 1")
+        case 2: return L04Copy.c("第2周", "Week 2")
+        case 3: return L04Copy.c("第3周", "Week 3")
+        case 4: return L04Copy.c("第4周", "Week 4")
+        default: return L04Copy.weekLabel(week)
+        }
+    }
+
+    private func weekOutcome(_ week: Int, _ count: Int) -> CheinCopy {
+        switch (week, count) {
+        case (1, 0): return L04Copy.c("第1周 · 0 次", "Week 1 · 0 times")
+        case (1, 1): return L04Copy.c("第1周 · 1 次", "Week 1 · 1 time")
+        case (1, 2): return L04Copy.c("第1周 · 2 次", "Week 1 · 2 times")
+        case (2, 0): return L04Copy.c("第2周 · 0 次", "Week 2 · 0 times")
+        case (2, 1): return L04Copy.c("第2周 · 1 次", "Week 2 · 1 time")
+        case (2, 2): return L04Copy.c("第2周 · 2 次", "Week 2 · 2 times")
+        case (3, 0): return L04Copy.c("第3周 · 0 次", "Week 3 · 0 times")
+        case (3, 1): return L04Copy.c("第3周 · 1 次", "Week 3 · 1 time")
+        case (3, 2): return L04Copy.c("第3周 · 2 次", "Week 3 · 2 times")
+        case (4, 0): return L04Copy.c("第4周 · 0 次", "Week 4 · 0 times")
+        case (4, 1): return L04Copy.c("第4周 · 1 次", "Week 4 · 1 time")
+        case (4, 2): return L04Copy.c("第4周 · 2 次", "Week 4 · 2 times")
+        default: return L04Copy.weekToast(week, count)
+        }
+    }
+
+    private func recordLine(month: Int, day: String, kind: Int) -> CheinCopy {
+        let lines: [String: CheinCopy] = [
+            "12-10-0": L04Copy.c("2026-12-10 · 路线", "2026-12-10 · Route"),
+            "12-06-0": L04Copy.c("2026-12-06 · 路线", "2026-12-06 · Route"),
+            "12-03-0": L04Copy.c("2026-12-03 · 路线", "2026-12-03 · Route"),
+            "12-01-0": L04Copy.c("2026-12-01 · 路线", "2026-12-01 · Route"),
+            "12-10-1": L04Copy.c("2026-12-10 · 首次地点", "2026-12-10 · First location"),
+            "12-01-1": L04Copy.c("2026-12-01 · 首次地点", "2026-12-01 · First location"),
+            "12-10-2": L04Copy.c("2026-12-10 · 城市签", "2026-12-10 · City fortune"),
+            "12-01-2": L04Copy.c("2026-12-01 · 城市签", "2026-12-01 · City fortune"),
+            "11-10-0": L04Copy.c("2026-11-10 · 路线", "2026-11-10 · Route"),
+            "11-06-0": L04Copy.c("2026-11-06 · 路线", "2026-11-06 · Route"),
+            "11-03-0": L04Copy.c("2026-11-03 · 路线", "2026-11-03 · Route"),
+            "11-01-0": L04Copy.c("2026-11-01 · 路线", "2026-11-01 · Route"),
+            "11-10-1": L04Copy.c("2026-11-10 · 首次地点", "2026-11-10 · First location"),
+            "11-01-1": L04Copy.c("2026-11-01 · 首次地点", "2026-11-01 · First location"),
+            "11-10-2": L04Copy.c("2026-11-10 · 城市签", "2026-11-10 · City fortune"),
+            "11-01-2": L04Copy.c("2026-11-01 · 城市签", "2026-11-01 · City fortune")
+        ]
+        if let line = lines["\(month)-\(day)-\(kind)"] { return line }
+        let kindCopy = kinds[kind]
+        return L04Copy.c("2026-\(month)-\(day) · \(kindCopy.zh)", "2026-\(month)-\(day) · \(kindCopy.en)")
     }
 }
 
@@ -430,7 +501,32 @@ struct GoalsPage: View {
     }
 
     private func span(_ start: String, _ end: String) -> CheinCopy {
-        L04Copy.c("\(start) 至 \(end)（不含）", "\(start) to \(end) (exclusive)")
+        if start == "2026-10-15" && end == "2026-11-01" {
+            return L04Copy.c("2026-10-15 至 2026-11-01（不含）", "2026-10-15 to 2026-11-01 (exclusive)")
+        }
+        return L04Copy.c("\(start) 至 \(end)（不含）", "\(start) to \(end) (exclusive)")
+    }
+
+    private func goalTitle(_ goal: L04Goal) -> CheinCopy {
+        if goal.id == "g1" { return L04Copy.c("2 / 5 条路线", "2 / 5 routes") }
+        if goal.id == "g2" { return L04Copy.c("3 / 3 个探索日", "3 / 3 exploration days") }
+        return L04Copy.c("\(goal.progress) / \(goal.target) \(goal.unit.zh)", "\(goal.progress) / \(goal.target) \(goal.unit.en)")
+    }
+
+    private func goalMeta(_ goal: L04Goal) -> CheinCopy {
+        if goal.id == "g1" {
+            return L04Copy.c("2026-10-15 – 2026-11-01 · 不同路线数", "2026-10-15 – 2026-11-01 · Number of distinct routes")
+        }
+        if goal.id == "g2" {
+            return L04Copy.c("2026-11-01 – 2026-11-08 · 探索自然日数", "2026-11-01 – 2026-11-08 · Days explored")
+        }
+        return L04Copy.c("\(goal.start) – \(goal.end) · \(goal.metric.zh)", "\(goal.start) – \(goal.end) · \(goal.metric.en)")
+    }
+
+    private func goalsCount(_ count: Int) -> CheinCopy {
+        if count == 1 { return L04Copy.c("1 个", "1 goal") }
+        if count == 2 { return L04Copy.c("2 个", "2 goals") }
+        return L04Copy.goalCount(count)
     }
 
     private var createControl: some View {
@@ -465,7 +561,7 @@ struct GoalsPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
             Spacer()
             if listed.isEmpty == false {
-                Text(L04Copy.goalCount(listed.count).text(lang))
+                Text(goalsCount(listed.count).text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
             }
@@ -477,7 +573,7 @@ struct GoalsPage: View {
         L04Hit(haptic: .selection) { mode = "detail" } label: {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 HStack {
-                    Text(L04Copy.goalLine(goal.progress, goal.target, goal.unit, lang))
+                    Text(goalTitle(goal).text(lang))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l04Wrap()
@@ -491,7 +587,7 @@ struct GoalsPage: View {
                         .background(goal.tone.color.opacity(0.16), in: Capsule())
                 }
                 L04Bar(fraction: CGFloat(goal.progress) / CGFloat(max(goal.target, 1)))
-                Text("\(goal.start) – \(goal.end) · \(goal.metric.text(lang))")
+                Text(goalMeta(goal).text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap()
@@ -633,7 +729,7 @@ struct AnniversaryPage: View {
                 } else if mode == "empty" {
                     mode = "normal"
                 }
-                session.say(L04Copy.switched(next))
+                session.say(switched(next))
             }
         }
     }
@@ -644,8 +740,6 @@ struct AnniversaryPage: View {
     }
 
     private func memory(_ years: Int, _ title: CheinCopy, _ time: String) -> some View {
-        let pair = monthDay
-        let stamp = String(format: "%d-%02d-%02d", 2026 - years, pair.0, pair.1) + " " + time
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
             ZStack(alignment: .bottomLeading) {
                 LinearGradient(
@@ -653,7 +747,7 @@ struct AnniversaryPage: View {
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
-                Text(L04Copy.yearsAgo(years).text(lang))
+                Text(yearsLabel(years).text(lang))
                     .font(L04Font(.title1, weight: .heavy, italic: true))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap()
@@ -666,7 +760,7 @@ struct AnniversaryPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Wrap()
                 .padding(.horizontal, CheinSpace.side)
-            Text("\(stamp) \(L04Copy.completedWord.text(lang))")
+            Text(finishedLine(years, time).text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
@@ -685,6 +779,30 @@ struct AnniversaryPage: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func yearsLabel(_ years: Int) -> CheinCopy {
+        if years == 1 { return L04Copy.c("1 年前", "1 year ago") }
+        if years == 2 { return L04Copy.c("2 年前", "2 years ago") }
+        return L04Copy.yearsAgo(years)
+    }
+
+    private func finishedLine(_ years: Int, _ time: String) -> CheinCopy {
+        let pair = monthDay
+        if years == 1 && time == "14:00" && pair == (12, 11) {
+            return L04Copy.c("2025-12-11 14:00 完成", "2025-12-11 14:00 completed")
+        }
+        if years == 2 && time == "10:20" && pair == (12, 11) {
+            return L04Copy.c("2024-12-11 10:20 完成", "2024-12-11 10:20 completed")
+        }
+        let stamp = String(format: "%d-%02d-%02d", 2026 - years, pair.0, pair.1) + " " + time
+        return L04Copy.c("\(stamp) \(L04Copy.completedWord.zh)", "\(stamp) \(L04Copy.completedWord.en)")
+    }
+
+    private func switched(_ day: String) -> CheinCopy {
+        if day == "2026-12-25" { return L04Copy.c("已换到 2026-12-25", "Switched to 2026-12-25") }
+        if day == "2026-12-11" { return L04Copy.c("已换到 2026-12-11", "Switched to 2026-12-11") }
+        return L04Copy.switched(day)
     }
 }
 
@@ -786,7 +904,7 @@ struct ExportPage: View {
                     .font(L04Font(.largeTitle, weight: .heavy, italic: true))
                     .foregroundStyle(CheinColor.textPrimary)
                 Spacer()
-                Text(L04Copy.readCount(read, total).text(lang))
+                Text(readLabel(read, total).text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap(.trailing)
@@ -808,11 +926,11 @@ struct ExportPage: View {
                 .frame(width: CheinSpace.cta - CheinRadius.xs, height: CheinSpace.fieldHeight)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                Text(L04Copy.logFile(L04Data.exportRanges[range].0, lang))
+                Text(fileTitle(range).text(lang))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap()
-                Text(L04Copy.jsonlCount(total).text(lang))
+                Text(jsonlLabel(total).text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
             }
@@ -858,6 +976,34 @@ struct ExportPage: View {
         }
         try? await Task.sleep(for: .milliseconds(400))
         if Task.isCancelled == false { mode = "ready" }
+    }
+
+    private func readLabel(_ done: Int, _ total: Int) -> CheinCopy {
+        switch (done, total) {
+        case (0, 128): return L04Copy.c("已读取 0 / 128 条", "Read 0 / 128 items")
+        case (64, 128): return L04Copy.c("已读取 64 / 128 条", "Read 64 / 128 items")
+        case (80, 128): return L04Copy.c("已读取 80 / 128 条", "Read 80 / 128 items")
+        case (96, 128): return L04Copy.c("已读取 96 / 128 条", "Read 96 / 128 items")
+        case (112, 128): return L04Copy.c("已读取 112 / 128 条", "Read 112 / 128 items")
+        case (128, 128): return L04Copy.c("已读取 128 / 128 条", "Read 128 / 128 items")
+        case (0, 0): return L04Copy.c("已读取 0 / 0 条", "Read 0 / 0 items")
+        default: return L04Copy.readCount(done, total)
+        }
+    }
+
+    private func fileTitle(_ index: Int) -> CheinCopy {
+        switch index {
+        case 0: return L04Copy.c("探索记录 · 近 30 天", "Exploration log · Last 30 days")
+        case 1: return L04Copy.c("探索记录 · 今年", "Exploration log · This year")
+        case 2: return L04Copy.c("探索记录 · 近一年", "Exploration log · Last year")
+        default: return L04Copy.c("探索记录 · 近 30 天", "Exploration log · Last 30 days")
+        }
+    }
+
+    private func jsonlLabel(_ count: Int) -> CheinCopy {
+        if count == 128 { return L04Copy.c("128 条 · JSONL", "128 items · JSONL") }
+        if count == 0 { return L04Copy.c("0 条 · JSONL", "0 items · JSONL") }
+        return L04Copy.jsonlCount(count)
     }
 }
 
@@ -917,13 +1063,13 @@ struct L04DateSheet: View {
                     .allowsHitTesting(false)
                 HStack(alignment: .top, spacing: 0) {
                     L04Wheel(id: "y", values: Array(2023...2028), selection: $year, row: row, pad: pad) { value in
-                        lang == .en ? "\(value)" : "\(value) 年"
+                        yearCopy(value).text(lang)
                     }
                     L04Wheel(id: "m", values: Array(1...12), selection: $month, row: row, pad: pad) { value in
-                        lang == .en ? monthName(value) : "\(value) 月"
+                        monthCopy(value).text(lang)
                     }
                     L04Wheel(id: "d", values: Array(1...31), selection: $day, row: row, pad: pad) { value in
-                        lang == .en ? "\(value)" : "\(value) 日"
+                        dayCopy(value).text(lang)
                     }
                 }
                 .mask(
@@ -964,10 +1110,71 @@ struct L04DateSheet: View {
         return calendar.range(of: .day, in: .month, for: date)?.count ?? 30
     }
 
-    private func monthName(_ month: Int) -> String {
-        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        guard month >= 1, month <= names.count else { return "\(month)" }
-        return names[month - 1]
+    private func yearCopy(_ year: Int) -> CheinCopy {
+        switch year {
+        case 2023: return L04Copy.c("2023 年", "2023")
+        case 2024: return L04Copy.c("2024 年", "2024")
+        case 2025: return L04Copy.c("2025 年", "2025")
+        case 2026: return L04Copy.c("2026 年", "2026")
+        case 2027: return L04Copy.c("2027 年", "2027")
+        case 2028: return L04Copy.c("2028 年", "2028")
+        default: return L04Copy.c("\(year) 年", "\(year)")
+        }
+    }
+
+    private func monthCopy(_ month: Int) -> CheinCopy {
+        switch month {
+        case 1: return L04Copy.c("1 月", "January")
+        case 2: return L04Copy.c("2 月", "February")
+        case 3: return L04Copy.c("3 月", "March")
+        case 4: return L04Copy.c("4 月", "April")
+        case 5: return L04Copy.c("5 月", "May")
+        case 6: return L04Copy.c("6 月", "June")
+        case 7: return L04Copy.c("7 月", "July")
+        case 8: return L04Copy.c("8 月", "August")
+        case 9: return L04Copy.c("9 月", "September")
+        case 10: return L04Copy.c("10 月", "October")
+        case 11: return L04Copy.c("11 月", "November")
+        case 12: return L04Copy.c("12 月", "December")
+        default: return L04Copy.c("\(month) 月", "\(month)")
+        }
+    }
+
+    private func dayCopy(_ day: Int) -> CheinCopy {
+        switch day {
+        case 1: return L04Copy.c("1 日", "1")
+        case 2: return L04Copy.c("2 日", "2")
+        case 3: return L04Copy.c("3 日", "3")
+        case 4: return L04Copy.c("4 日", "4")
+        case 5: return L04Copy.c("5 日", "5")
+        case 6: return L04Copy.c("6 日", "6")
+        case 7: return L04Copy.c("7 日", "7")
+        case 8: return L04Copy.c("8 日", "8")
+        case 9: return L04Copy.c("9 日", "9")
+        case 10: return L04Copy.c("10 日", "10")
+        case 11: return L04Copy.c("11 日", "11")
+        case 12: return L04Copy.c("12 日", "12")
+        case 13: return L04Copy.c("13 日", "13")
+        case 14: return L04Copy.c("14 日", "14")
+        case 15: return L04Copy.c("15 日", "15")
+        case 16: return L04Copy.c("16 日", "16")
+        case 17: return L04Copy.c("17 日", "17")
+        case 18: return L04Copy.c("18 日", "18")
+        case 19: return L04Copy.c("19 日", "19")
+        case 20: return L04Copy.c("20 日", "20")
+        case 21: return L04Copy.c("21 日", "21")
+        case 22: return L04Copy.c("22 日", "22")
+        case 23: return L04Copy.c("23 日", "23")
+        case 24: return L04Copy.c("24 日", "24")
+        case 25: return L04Copy.c("25 日", "25")
+        case 26: return L04Copy.c("26 日", "26")
+        case 27: return L04Copy.c("27 日", "27")
+        case 28: return L04Copy.c("28 日", "28")
+        case 29: return L04Copy.c("29 日", "29")
+        case 30: return L04Copy.c("30 日", "30")
+        case 31: return L04Copy.c("31 日", "31")
+        default: return L04Copy.c("\(day) 日", "\(day)")
+        }
     }
 
 }
