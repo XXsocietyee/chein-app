@@ -119,14 +119,14 @@ struct CityCodePage: View {
                     .foregroundStyle(cardInk)
                     .padding(.top, CheinSpace.side)
                 Text(L04Copy.issueFailed.text(lang))
-                    .font(.chein(.title3, weight: .bold))
+                    .font(.chein(.body, weight: .bold))
                     .foregroundStyle(cardInk)
                     .l04Wrap(.center)
                 Text(L04Copy.network.text(lang))
-                    .font(.chein(.subhead))
+                    .font(.chein(.footnote))
                     .foregroundStyle(cardInk.opacity(0.6))
                     .l04Wrap(.center)
-                L04BusyButton(title: L04Copy.retry) { mode = "normal" }
+                L04SpinButton(title: L04Copy.retry, compact: true) { mode = "normal" }
             } else {
                 Text(L04Copy.riverside.text(lang))
                     .font(.chein(.title3, weight: .bold))
@@ -199,9 +199,9 @@ struct CityCodePage: View {
     private var mark: some View {
         ZStack {
             CheinColor.primaryText
-            markPath
+            L04Hexagon()
                 .fill(CheinColor.primaryFill)
-                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                .padding(CheinRadius.s)
         }
         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -210,20 +210,6 @@ struct CityCodePage: View {
                 .strokeBorder(CheinColor.primaryFill, lineWidth: 4)
         }
         .accessibilityHidden(true)
-    }
-
-    private var markPath: Path {
-        Path { path in
-            let width: CGFloat = 22
-            let height: CGFloat = 24
-            path.move(to: CGPoint(x: width / 2, y: 0))
-            path.addLine(to: CGPoint(x: width, y: height * 0.28))
-            path.addLine(to: CGPoint(x: width, y: height * 0.72))
-            path.addLine(to: CGPoint(x: width / 2, y: height))
-            path.addLine(to: CGPoint(x: 0, y: height * 0.72))
-            path.addLine(to: CGPoint(x: 0, y: height * 0.28))
-            path.closeSubpath()
-        }
     }
 
     private var refresh: some View {
@@ -244,7 +230,7 @@ struct CityCodePage: View {
             }
         }
         .disabled(refreshing)
-        .accessibilityLabel(Text((refreshing ? L04Copy.codeRefreshed : L04Copy.refreshNow).text(lang)))
+        .accessibilityLabel(Text(L04Copy.refreshNow.text(lang)))
     }
 
     private func refreshNow() {

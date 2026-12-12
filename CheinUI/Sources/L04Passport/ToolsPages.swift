@@ -86,20 +86,22 @@ struct MonthlyPage: View {
         }
         .accessibilityLabel(Text(label.text(lang)))
         .disabled(enabled == false)
+        .opacity(enabled ? 1 : 0.3)
     }
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             Text("\(counts[0])")
                 .font(.system(size: 88, weight: .black).italic())
+                .tracking(-2)
                 .foregroundStyle(CheinColor.textPrimary)
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
             Text(L04Copy.routesDone.text(lang))
-                .font(.chein(.subhead))
+                .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
-            HStack(alignment: .top, spacing: CheinSpace.sectionTop) {
+            HStack(alignment: .top, spacing: CheinSpace.side + CheinSpace.side + CheinSpace.titleToContent + CheinRadius.xs / 2) {
                 sideStat(counts[1], L04Copy.firstPlace)
                 sideStat(counts[2], L04Copy.fortune)
             }
@@ -121,7 +123,7 @@ struct MonthlyPage: View {
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinSpace.side) {
+            HStack(spacing: CheinRadius.xs) {
                 ForEach(kinds.indices, id: \.self) { index in
                     L04Chip(title: kinds[index].text(lang), isOn: kind == index) {
                         kind = index
@@ -137,11 +139,11 @@ struct MonthlyPage: View {
     private var chart: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             Text(L04Copy.weekly(kinds[kind], lang: lang))
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Wrap()
             let peak = weeks.max() ?? 0
-            HStack(alignment: .bottom, spacing: CheinSpace.side) {
+            HStack(alignment: .bottom, spacing: CheinRadius.s) {
                 ForEach(weeks.indices, id: \.self) { index in
                     let count = weeks[index]
                     let on = selectedWeek == index || (peak > 0 && count == peak)
@@ -151,7 +153,7 @@ struct MonthlyPage: View {
                     } label: {
                         VStack(spacing: CheinRadius.xs) {
                             Text("\(count)")
-                                .font(.chein(.caption, weight: .bold))
+                                .font(.chein(.footnote, weight: .bold))
                                 .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
                             CheinRadius.continuous(CheinRadius.xs)
                                 .fill(on ? CheinColor.primaryFill : CheinColor.secondaryFill)
@@ -171,9 +173,10 @@ struct MonthlyPage: View {
     }
 
     private func barHeight(_ count: Int, peak: Int) -> CGFloat {
-        let track = L04Metric.chart - CheinSpace.rowHeight
-        guard peak > 0 else { return CheinRadius.xs }
-        return max(CheinRadius.xs, track * CGFloat(count) / CGFloat(peak))
+        let maxBar = CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.s
+        let floor = CheinRadius.xs * 0.75
+        guard peak > 0, count > 0 else { return floor }
+        return max(floor, maxBar * CGFloat(count) / CGFloat(peak))
     }
 
     private var items: [(String, String)] {
@@ -203,7 +206,7 @@ struct MonthlyPage: View {
                 recordRow(L04Copy.wukang.text(lang), "2026-\(month)-01 · \(kinds[kind].text(lang))")
             }
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
             if extra == false {
                 L04Hit(haptic: .selection) { loadMore() } label: {
@@ -280,7 +283,7 @@ struct GoalsPage: View {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open("login") }
                 }
                 if mode == "pending" {
-                    L04BusyButton(title: L04Copy.retryOriginal) {
+                    L04SpinButton(title: L04Copy.retryOriginal) {
                         mode = "normal"
                         session.say(L04Copy.retriedOriginal)
                     }
@@ -366,7 +369,7 @@ struct GoalsPage: View {
             }
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -377,8 +380,8 @@ struct GoalsPage: View {
                 metricTab(L04Copy.daysExplored, on: routesMetric == false) { routesMetric = false }
             }
             .padding(CheinRadius.xs / 2)
-            .background(CheinColor.secondaryFill, in: Capsule())
-            HStack(spacing: CheinSpace.sectionTop) {
+            .background(CheinColor.surface, in: Capsule())
+            HStack(spacing: CheinSpace.sectionTop - CheinRadius.xs / 4) {
                 step(L04Copy.decrease, -1)
                 Text("\(target)")
                     .font(.system(size: 64, weight: .black).italic())
@@ -398,7 +401,7 @@ struct GoalsPage: View {
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
-            HStack(spacing: CheinSpace.side) {
+            HStack(spacing: CheinRadius.xs) {
                 ForEach(L04Data.goalPeriods.indices, id: \.self) { index in
                     let item = L04Data.goalPeriods[index]
                     L04Chip(title: item.0.text(lang), isOn: period == index) {
@@ -412,7 +415,7 @@ struct GoalsPage: View {
                 CheinRow(L04Copy.start.text(lang), value: startDate) { dateField = .start }
                 CheinRow(L04Copy.endExclusive.text(lang), value: endDate) { dateField = .end }
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             createControl
             CheinButton(L04Copy.decideLater.text(lang), kind: .secondary) { mode = "normal" }
         }
@@ -734,9 +737,9 @@ struct ExportPage: View {
                         CheinRow(L04Copy.start.text(lang), value: startDate) { dateField = .start }
                         CheinRow(L04Copy.endExclusive.text(lang), value: endDate) { dateField = .end }
                     }
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSpace.side)
-                    L04BusyButton(title: L04Copy.prepareExport, enabled: mode != "signed-out", disabledReason: L04Copy.loginFirst) {
+                    L04SpinButton(title: L04Copy.prepareExport, enabled: mode != "signed-out", disabledReason: L04Copy.loginFirst) {
                         read = 0
                         mode = "prepared"
                     }
@@ -770,7 +773,7 @@ struct ExportPage: View {
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinSpace.side) {
+            HStack(spacing: CheinRadius.xs) {
                 ForEach(L04Data.exportRanges.indices, id: \.self) { index in
                     L04Chip(title: L04Data.exportRanges[index].0.text(lang), isOn: range == index) {
                         range = index
@@ -805,13 +808,13 @@ struct ExportPage: View {
     }
 
     private var fileCard: some View {
-        HStack(spacing: CheinSpace.side) {
+        HStack(spacing: CheinRadius.s) {
             Text(L04Copy.explorationLog.text(lang))
                 .font(.chein(.caption, weight: .bold))
                 .foregroundStyle(CheinColor.primaryText)
                 .l04Wrap(.center)
                 .padding(CheinRadius.xs / 2)
-                .frame(minWidth: CheinSpace.cta, minHeight: CheinSpace.fieldHeight)
+                .frame(width: CheinSpace.cta - CheinRadius.xs, height: CheinSpace.fieldHeight)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Text(L04Copy.logFile(L04Data.exportRanges[range].0, lang))
@@ -833,7 +836,7 @@ struct ExportPage: View {
         VStack(spacing: CheinSpace.side) {
             if mode == "ready" {
                 CheinButton(L04Copy.share.text(lang)) { session.presentShare() }
-                L04BusyButton(title: L04Copy.savePhone, kind: .secondary, busyTitle: L04Copy.fileShared) {
+                L04SpinButton(title: L04Copy.savePhone, kind: .secondary) {
                     session.say(L04Copy.fileShared)
                 }
             } else if mode == "reading" {
@@ -915,34 +918,49 @@ struct L04DateSheet: View {
                 }
                 .accessibilityLabel(Text(L04Copy.c("完成", "Done").text(lang)))
             }
-            HStack(alignment: .top, spacing: CheinRadius.s) {
-                wheel(Array(2023...2028), selection: $year) { value in
-                    lang == .en ? "\(value)" : "\(value) 年"
+            .padding(.horizontal, CheinSpace.side)
+            ZStack {
+                CheinRadius.continuous(CheinRadius.xs)
+                    .fill(CheinColor.textPrimary.opacity(0.1))
+                    .frame(height: row)
+                    .allowsHitTesting(false)
+                HStack(alignment: .top, spacing: 0) {
+                    L04Wheel(id: "y", values: Array(2023...2028), selection: $year, row: row, pad: pad) { value in
+                        lang == .en ? "\(value)" : "\(value) 年"
+                    }
+                    L04Wheel(id: "m", values: Array(1...12), selection: $month, row: row, pad: pad) { value in
+                        lang == .en ? monthName(value) : "\(value) 月"
+                    }
+                    L04Wheel(id: "d", values: Array(1...31), selection: $day, row: row, pad: pad) { value in
+                        lang == .en ? "\(value)" : "\(value) 日"
+                    }
                 }
-                wheel(Array(1...12), selection: $month) { value in
-                    lang == .en ? monthName(value) : "\(value) 月"
-                }
-                wheel(Array(1...maxDay), selection: $day) { value in
-                    lang == .en ? "\(value)" : "\(value) 日"
-                }
+                .mask(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .black, location: 0.3),
+                            .init(color: .black, location: 0.7),
+                            .init(color: .clear, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
             }
             .frame(height: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop)
-            .background(
-                CheinRadius.continuous(CheinRadius.xs)
-                    .fill(CheinColor.secondaryFill)
-                    .frame(height: CheinHit.minimum)
-                    .allowsHitTesting(false)
-            )
+            .padding(.horizontal, CheinSpace.side)
         }
-        .padding(CheinSpace.side)
+        .padding(.vertical, CheinSpace.side)
         .l04Fill(CheinColor.ground)
-        .onChange(of: month) { _, _ in clampDay() }
-        .onChange(of: year) { _, _ in clampDay() }
         #if os(iOS)
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         #endif
     }
+
+    private var row: CGFloat { CheinSpace.titleToContent + CheinRadius.s }
+    private var pad: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs / 2 }
 
     private var formatted: String {
         String(format: "%04d-%02d-%02d", year, month, min(day, maxDay))
@@ -955,42 +973,136 @@ struct L04DateSheet: View {
         return calendar.range(of: .day, in: .month, for: date)?.count ?? 30
     }
 
-    private func clampDay() {
-        if day > maxDay { day = maxDay }
-    }
-
     private func monthName(_ month: Int) -> String {
         let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         guard month >= 1, month <= names.count else { return "\(month)" }
         return names[month - 1]
     }
 
-    private func wheel(_ values: [Int], selection: Binding<Int>, label: @escaping (Int) -> String) -> some View {
+}
+
+private struct L04Wheel: View {
+    let id: String
+    let values: [Int]
+    @Binding var selection: Int
+    let row: CGFloat
+    let pad: CGFloat
+    let label: (Int) -> String
+    @State private var live = false
+
+    var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
+                    Color.clear.frame(height: pad)
                     ForEach(values, id: \.self) { value in
-                        let on = selection.wrappedValue == value
-                        Button {
-                            selection.wrappedValue = value
-                        } label: {
-                            Text(label(value))
-                                .font(.chein(on ? .title3 : .body, weight: on ? .bold : .regular))
-                                .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
-                                .l04Wrap(.center)
-                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        }
-                        .buttonStyle(.plain)
-                        .id(value)
+                        Text(label(value))
+                            .font(.system(size: 20))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .l04Wrap(.center)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: row)
+                            .id(value)
+                    }
+                    Color.clear.frame(height: pad)
+                }
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.preference(
+                            key: L04WheelOffset.self,
+                            value: [id: geo.frame(in: .named(id)).minY]
+                        )
                     }
                 }
-                .padding(.vertical, CheinSpace.rowHeight)
             }
+            .coordinateSpace(name: id)
             .scrollIndicators(.hidden)
-            .onAppear { proxy.scrollTo(selection.wrappedValue, anchor: .center) }
-            .onChange(of: selection.wrappedValue) { _, next in
-                withAnimation(CheinMotion.glass) { proxy.scrollTo(next, anchor: .center) }
+            .onAppear {
+                proxy.scrollTo(selection, anchor: .center)
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(120))
+                    live = true
+                }
             }
+            .onPreferenceChange(L04WheelOffset.self) { offsets in
+                guard live, let minY = offsets[id] else { return }
+                let index = Int(((-minY) / row).rounded())
+                let next = values[min(max(0, index), values.count - 1)]
+                if selection != next { selection = next }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(label(selection)))
+            .accessibilityAdjustableAction { direction in
+                guard let index = values.firstIndex(of: selection) else { return }
+                let nextIndex = direction == .increment ? index + 1 : index - 1
+                guard values.indices.contains(nextIndex) else { return }
+                selection = values[nextIndex]
+                withAnimation(CheinMotion.glass) { proxy.scrollTo(values[nextIndex], anchor: .center) }
+            }
+        }
+    }
+}
+
+private struct L04WheelOffset: PreferenceKey {
+    static var defaultValue: [String: CGFloat] = [:]
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
+    }
+}
+
+struct L04SpinButton: View {
+    let title: CheinCopy
+    var kind: CheinButton.Kind = .primary
+    var enabled: Bool = true
+    var disabledReason: CheinCopy? = nil
+    var compact: Bool = false
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L04Session
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L04Hit(haptic: .medium) { run() } label: {
+                HStack(spacing: CheinRadius.xs) {
+                    Text(title.text(lang))
+                        .font(.chein(compact ? .footnote : .body, weight: .semibold))
+                        .l04Wrap(.center)
+                    if busy {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                    }
+                }
+                .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: compact ? CheinHit.minimum : CheinSpace.cta)
+                .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                .overlay {
+                    if kind == .secondary {
+                        Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
+                    }
+                }
+            }
+            .disabled(busy || enabled == false)
+            .opacity(enabled ? 1 : 0.4)
+            if enabled == false, let disabledReason {
+                Text(disabledReason.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l04Wrap()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func run() {
+        guard busy == false, enabled else { return }
+        busy = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(900))
+            session.succeed()
+            busy = false
+            action()
         }
     }
 }
