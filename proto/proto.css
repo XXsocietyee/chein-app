@@ -890,3 +890,7 @@ html[lang="en"] .cyt-fill button{flex:0 0 auto!important;padding-left:8px!import
 .topic-template-pt-glist .topic-template-pt-grow{min-height:68px;padding:12px 4px!important;gap:16px}
 .topic-template-pt-gtabs{gap:10px!important;margin:6px 0 14px!important}
 .topic-template-pt-gtabs button{height:40px!important;padding:0 18px!important;border-radius:20px!important;font-size:15px!important}
+/* settings family is solid black (owner 12-12, Revolut) — no ambient image, cards in dark grey */
+:is(.screen[data-page="settings"],.screen[data-page="about"],.screen[data-page="marketing"],.screen[data-page="privacy"],.screen[data-page="privacy-nearby"],.screen[data-page="legal"],.screen[data-page="deregister"],.screen[data-page="address-list"],.screen[data-page="address-edit"],.screen[data-page="widgets-gallery"] .wg-none){background:#000!important}
+:is(.screen[data-page="settings"],.screen[data-page="about"],.screen[data-page="marketing"],.screen[data-page="privacy"],.screen[data-page="privacy-nearby"],.screen[data-page="legal"],.screen[data-page="deregister"],.screen[data-page="address-list"],.screen[data-page="address-edit"])>.amb{display:none!important}
+:is(.screen[data-page="settings"],.screen[data-page="about"],.screen[data-page="marketing"],.screen[data-page="privacy"],.screen[data-page="privacy-nearby"],.screen[data-page="legal"],.screen[data-page="deregister"],.screen[data-page="address-list"],.screen[data-page="address-edit"]) .group{background:#1C1C1E!important}
