@@ -60,6 +60,8 @@ struct L02Search: View {
                     },
                     onCancel: { confirmClear = false }
                 )
+                .l02Pop(onDismiss: { confirmClear = false })
+                .transition(.scale.combined(with: .opacity))
             }
             if showFilter {
                 L02FilterSheet(map: false, onClose: { showFilter = false }) {
@@ -69,9 +71,14 @@ struct L02Search: View {
                     session.open(CheinLink.to("search-results"), state: next)
                     showFilter = false
                 }
+                .l02Sheet(onDismiss: { showFilter = false })
+                .transition(.move(edge: .bottom))
             }
         }
+        .animation(CheinMotion.pop, value: confirmClear)
+        .animation(CheinMotion.sheet, value: showFilter)
         .l02Screen()
+        .l02EdgeBack { session.pop() }
     }
 
     private var searchBar: some View {
@@ -106,7 +113,8 @@ struct L02Search: View {
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .background(.ultraThinMaterial, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L02PressStyle())
+            .l02Glass()
             .accessibilityLabel(Text(L02Copy.filter.l02(lang)))
         }
         .padding(.horizontal, CheinSpace.side)
@@ -147,7 +155,7 @@ struct L02Search: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
                         .background(pickedCat == cat.0.zh ? CheinColor.primaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L02PressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "搜索类别\(cat.0.zh)", en: "Search categories \(cat.0.zh == "城市探索" ? "City exploration" : cat.0.l02(.en))").l02(lang)))
                 }
             }
@@ -213,6 +221,9 @@ struct L02SearchResults: View {
     @State private var failedMore = false
     @State private var loadedMore = false
     @State private var phase = ""
+    @State private var heldClub: L02Result?
+    @State private var clubShare: L02Result?
+    @State private var zoomID = ""
 
     private var live: String { phase.isEmpty ? state : phase }
 
@@ -292,7 +303,47 @@ struct L02SearchResults: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .overlay {
+            if let item = heldClub {
+                L02Menu(
+                    title: CheinCopy(zh: "俱乐部", en: "Club").l02(lang),
+                    rows: [
+                        (L02Copy.share.l02(lang), false, { heldClub = nil; clubShare = item }),
+                        (CheinCopy(zh: "收藏", en: "Save").l02(lang), false, {
+                            heldClub = nil
+                            session.say(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Me → Saved"), lang)
+                        }),
+                        (L02Copy.copyLink.l02(lang), false, {
+                            heldClub = nil
+                            session.say(L02Copy.linkCopied, lang)
+                        }),
+                        (CheinCopy(zh: "预览", en: "Preview").l02(lang), false, {
+                            heldClub = nil
+                            zoomOpen(item)
+                        }),
+                        (CheinCopy(zh: "不感兴趣", en: "Not interested").l02(lang), false, {
+                            heldClub = nil
+                            session.say(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this"), lang)
+                        })
+                    ],
+                    onClose: { heldClub = nil }
+                )
+                .l02Pop(onDismiss: { heldClub = nil })
+                .transition(.scale.combined(with: .opacity))
+            }
+            if clubShare != nil {
+                L02SharePanel(onClose: { clubShare = nil }) { outcome in
+                    clubShare = nil
+                    session.say(outcome, lang)
+                }
+                .l02Sheet(sunk: false, onDismiss: { clubShare = nil })
+                .transition(.move(edge: .bottom))
+            }
+        }
+        .animation(CheinMotion.pop, value: heldClub?.id)
+        .animation(CheinMotion.sheet, value: clubShare?.id)
         .l02Screen()
+        .l02EdgeBack { session.pop() }
         .onAppear {
             if query.isEmpty { query = state == "empty" ? "zzz" : session.keyword }
             failedMore = state == "load-more-error"
@@ -331,8 +382,9 @@ struct L02SearchResults: View {
             if live == "club-denied" {
                 L02Banner(text: CheinCopy(zh: "俱乐部搜索暂不可用，其余结果正常显示", en: "Club search is unavailable; other results show normally").l02(lang))
             }
-            ForEach(shown) { item in
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
                 resultCard(item)
+                    .l02Settle(index)
             }
             if failedMore {
                 L02Banner(text: CheinCopy(zh: "这一页没有加载出来", en: "This page didn't load").l02(lang), actionTitle: CheinCopy(zh: "重试本页", en: "Retry this page").l02(lang)) {
@@ -368,23 +420,25 @@ struct L02SearchResults: View {
         switch item.type {
         case "topic":
             Button { openResult(item) } label: { topicCard(item) }
-                .buttonStyle(.plain)
+                .buttonStyle(L02PressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "查看主题：\(item.title.zh)", en: "View theme: \(item.title.en)").l02(lang)))
         case "template":
             Button { openResult(item) } label: { templateCard(item) }
-                .buttonStyle(.plain)
+                .buttonStyle(L02PressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "查看玩法模板：\(item.title.zh)", en: "View template: \(item.title.en)").l02(lang)))
         case "club":
-            Button { openResult(item) } label: { clubCard(item) }
-                .buttonStyle(.plain)
+            clubCard(item)
                 .padding(.horizontal, CheinSpace.side)
+                .scaleEffect(zoomID == item.id ? 1.04 : 1)
+                .animation(CheinMotion.push, value: zoomID)
+                .l02Hold(onTap: { zoomOpen(item) }, onHold: { heldClub = item })
                 .accessibilityLabel(Text(CheinCopy(zh: "查看俱乐部：\(item.title.zh)", en: "View club: \(item.title.en)").l02(lang)))
         case "merchant":
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 Button { openResult(item) } label: { rowBody(item, openNote: CheinCopy(zh: "商家 · 营业中", en: "Merchant · Open")) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L02PressStyle())
                 CheinButton(CheinCopy(zh: "到店权益", en: "In-store benefits").l02(lang), kind: .secondary) {
                     session.open(CheinLink.to("poi-detail"))
                 }
@@ -396,7 +450,7 @@ struct L02SearchResults: View {
             .accessibilityLabel(Text(CheinCopy(zh: "查看商家：\(item.title.zh)", en: "View merchant: \(item.title.en)").l02(lang)))
         default:
             Button { openResult(item) } label: { rowBody(item, openNote: item.label) }
-                .buttonStyle(.plain)
+                .buttonStyle(L02PressStyle())
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 .padding(.horizontal, CheinSpace.side)
@@ -581,6 +635,14 @@ struct L02SearchResults: View {
         return title.replacingOccurrences(of: "Custom dates", with: "Choose dates")
     }
 
+    private func zoomOpen(_ item: L02Result) {
+        withAnimation(CheinMotion.push) { zoomID = item.id }
+        Task {
+            try? await Task.sleep(nanoseconds: 280_000_000)
+            openResult(item)
+        }
+    }
+
     private func openResult(_ item: L02Result) {
         let id: String
         switch item.type {
@@ -655,7 +717,7 @@ struct L02FilterSheet: View {
                         Button { showCategories = true } label: {
                             optionRow(draft.category.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : draft.category, on: !draft.category.isEmpty)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L02PressStyle())
                         CheinField(CheinCopy(zh: "探索标签", en: "Exploration tags").l02(lang), text: $draft.tag)
                         CheinField(CheinCopy(zh: "城市角色", en: "City characters").l02(lang), text: $draft.role)
                     }
@@ -722,7 +784,7 @@ struct L02FilterSheet: View {
                     Button { draft.recent.toggle() } label: {
                         optionRow(L02Copy.recent.l02(lang), on: draft.recent)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L02PressStyle())
                     HStack(spacing: CheinSpace.cardGap) {
                         CheinButton(L02Copy.reset.l02(lang), kind: .secondary) {
                             draft = L02Filter()
@@ -748,6 +810,8 @@ struct L02FilterSheet: View {
                 }
                 .padding(CheinSpace.side)
             }
+            .scaleEffect(picking != nil || showCategories ? 0.92 : 1)
+            .animation(CheinMotion.sheet, value: picking != nil || showCategories)
             if picking != nil {
                 L02Cover(
                     title: picking == "start" ? CheinCopy(zh: "开始日期", en: "Start date").l02(lang) : CheinCopy(zh: "结束日期", en: "End date").l02(lang),
@@ -766,6 +830,8 @@ struct L02FilterSheet: View {
                     }
                     .padding(CheinSpace.side)
                 }
+                .l02Sheet(onDismiss: { picking = nil })
+                .transition(.move(edge: .bottom))
             }
             if showCategories {
                 L02Cover(title: CheinCopy(zh: "选择品类", en: "Choose a category").l02(lang), onClose: { showCategories = false }) {
@@ -777,8 +843,12 @@ struct L02FilterSheet: View {
                         }
                     }
                 }
+                .l02Sheet(onDismiss: { showCategories = false })
+                .transition(.move(edge: .bottom))
             }
         }
+        .animation(CheinMotion.sheet, value: picking)
+        .animation(CheinMotion.sheet, value: showCategories)
         .onAppear {
             draft = session.filter
             minText = "\(draft.minPrice)"
@@ -792,7 +862,7 @@ struct L02FilterSheet: View {
         } label: {
             optionRow(title, on: draft.date == value)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L02PressStyle())
     }
 
     private func optionRow(_ title: String, on: Bool) -> some View {
@@ -825,7 +895,7 @@ struct L02FilterSheet: View {
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L02PressStyle())
     }
 
     private func commitDate() {
@@ -872,7 +942,7 @@ struct L02FilterSheet: View {
                 Image(systemName: "chevron.up")
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L02PressStyle())
             .foregroundStyle(CheinColor.textPrimary)
             Text("\(value)")
                 .font(.chein(.title3, weight: .semibold))
@@ -882,7 +952,7 @@ struct L02FilterSheet: View {
                 Image(systemName: "chevron.down")
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L02PressStyle())
             .foregroundStyle(CheinColor.textPrimary)
         }
         .frame(maxWidth: .infinity)
@@ -1025,5 +1095,260 @@ extension CheinCopy {
             return mapped
         }
         return text(lang)
+    }
+}
+
+struct L02PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+extension View {
+    func l02Sheet(sunk: Bool = false, onDismiss: @escaping () -> Void) -> some View {
+        modifier(L02SheetMotion(sunk: sunk, onDismiss: onDismiss))
+    }
+
+    func l02Pop(onDismiss: @escaping () -> Void) -> some View {
+        modifier(L02PopScrim(onDismiss: onDismiss))
+    }
+
+    func l02EdgeBack(_ pop: @escaping () -> Void) -> some View {
+        modifier(L02EdgeBack(pop: pop))
+    }
+
+    func l02Settle(_ index: Int) -> some View {
+        modifier(L02Settle(index: index))
+    }
+
+    func l02Glass() -> some View {
+        modifier(L02GlassIn())
+    }
+
+    func l02PopIn() -> some View {
+        modifier(L02PopIn())
+    }
+
+    func l02Hold(onTap: @escaping () -> Void, onHold: @escaping () -> Void) -> some View {
+        modifier(L02HoldTap(onTap: onTap, onHold: onHold))
+    }
+}
+
+@MainActor
+private struct L02SheetMotion: @preconcurrency ViewModifier {
+    var sunk: Bool
+    let onDismiss: () -> Void
+    @State private var drag: CGFloat = 0
+    @State private var tracking = false
+
+    func body(content: Content) -> some View {
+        GeometryReader { geo in
+            let height = max(geo.size.height, 1)
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(Double(0.5 * max(CGFloat(0), CGFloat(1) - max(CGFloat(0), drag) / height)))
+                    .ignoresSafeArea()
+                    .onTapGesture { dismiss(height) }
+                VStack(spacing: CheinSpace.cardGap) {
+                    Capsule()
+                        .fill(CheinColor.textTertiary)
+                        .frame(width: CheinSpace.sectionTop, height: 5)
+                        .padding(.top, CheinSpace.cardGap)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                        .gesture(pull(height))
+                    content
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
+                .background(CheinColor.ground)
+                .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+                .scaleEffect(sunk ? 0.92 : 1)
+                .offset(y: max(0, drag))
+                .overlay(alignment: .top) {
+                    Color.clear
+                        .frame(height: CheinHit.minimum)
+                        .padding(.horizontal, CheinHit.minimum)
+                        .contentShape(Rectangle())
+                        .gesture(pull(height))
+                        .padding(.top, CheinSpace.sectionTop)
+                }
+            }
+            .animation(tracking ? nil : CheinMotion.sheet, value: drag)
+            .animation(CheinMotion.sheet, value: sunk)
+        }
+        .ignoresSafeArea()
+    }
+
+    private func pull(_ height: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                tracking = true
+                let raw = value.translation.height
+                if raw < 0 {
+                    drag = -CGFloat(pow(Double(-raw), 0.7))
+                } else {
+                    drag = raw
+                }
+            }
+            .onEnded { value in
+                tracking = false
+                if value.translation.height > height * 0.5 {
+                    dismiss(height)
+                } else {
+                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    private func dismiss(_ height: CGFloat) {
+        tracking = false
+        withAnimation(CheinMotion.sheet) { drag = height }
+        Task {
+            try? await Task.sleep(nanoseconds: 360_000_000)
+            onDismiss()
+        }
+    }
+}
+
+@MainActor
+private struct L02PopScrim: @preconcurrency ViewModifier {
+    let onDismiss: () -> Void
+
+    func body(content: Content) -> some View {
+        ZStack {
+            Color.black.opacity(0.5)
+                .ignoresSafeArea()
+                .onTapGesture { onDismiss() }
+            content
+        }
+    }
+}
+
+@MainActor
+private struct L02EdgeBack: @preconcurrency ViewModifier {
+    let pop: () -> Void
+    @State private var drag: CGFloat = 0
+    @State private var tracking = false
+    @State private var width: CGFloat = 390
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: max(0, drag))
+            .background(
+                GeometryReader { geo in
+                    Color.clear.onAppear { width = geo.size.width }
+                }
+            )
+            .animation(tracking ? nil : (drag > width * 0.5 ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel), value: drag)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: CheinSpace.side)
+                    .onChanged { value in
+                        guard value.startLocation.x < CheinSpace.sectionTop else { return }
+                        tracking = true
+                        drag = max(0, value.translation.width)
+                    }
+                    .onEnded { value in
+                        guard value.startLocation.x < CheinSpace.sectionTop else { return }
+                        tracking = false
+                        if value.translation.width > width * 0.5 {
+                            withAnimation(CheinMotion.swipeBackFinish) { drag = width }
+                            Task {
+                                try? await Task.sleep(nanoseconds: 320_000_000)
+                                pop()
+                            }
+                        } else {
+                            withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                        }
+                    }
+            )
+    }
+}
+
+@MainActor
+private struct L02Settle: @preconcurrency ViewModifier {
+    let index: Int
+    @State private var on = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(on ? 1 : 0)
+            .scaleEffect(on ? 1 : 0.9)
+            .offset(y: on ? 0 : CheinSpace.sectionTop)
+            .onAppear {
+                Task {
+                    try? await Task.sleep(nanoseconds: UInt64(index) * 40_000_000)
+                    withAnimation(CheinMotion.push) { on = true }
+                }
+            }
+    }
+}
+
+@MainActor
+private struct L02GlassIn: @preconcurrency ViewModifier {
+    @State private var on = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(on ? 1 : 0.6)
+            .scaleEffect(on ? 1 : 0.92)
+            .onAppear { withAnimation(CheinMotion.glass) { on = true } }
+    }
+}
+
+@MainActor
+private struct L02PopIn: @preconcurrency ViewModifier {
+    @State private var on = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(on ? 1 : 0.4)
+            .opacity(on ? 1 : 0)
+            .onAppear { withAnimation(CheinMotion.pop) { on = true } }
+    }
+}
+
+@MainActor
+private struct L02HoldTap: @preconcurrency ViewModifier {
+    let onTap: () -> Void
+    let onHold: () -> Void
+    @State private var down = false
+    @State private var armed = false
+    @State private var fired = false
+    @State private var moved = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(down ? 0.97 : 1)
+            .animation(CheinMotion.press, value: down)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if !armed {
+                            armed = true
+                            down = true
+                            fired = false
+                            moved = false
+                            Task {
+                                try? await Task.sleep(nanoseconds: 450_000_000)
+                                if armed && !moved && !fired {
+                                    fired = true
+                                    down = false
+                                    onHold()
+                                }
+                            }
+                        }
+                        if abs(value.translation.width) > 8 || abs(value.translation.height) > 8 {
+                            moved = true
+                            down = false
+                        }
+                    }
+                    .onEnded { _ in
+                        let tap = armed && !fired && !moved
+                        armed = false
+                        down = false
+                        if tap { onTap() }
+                    }
+            )
     }
 }

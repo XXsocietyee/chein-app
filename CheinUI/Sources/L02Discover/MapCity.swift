@@ -47,6 +47,8 @@ struct L02SearchMap: View {
                             session.say(CheinCopy(zh: "这片区域有 \(count) 个结果", en: "This area has \(count) results"), lang)
                         }
                     }
+                    .l02Glass()
+                    .transition(.scale.combined(with: .opacity))
                 }
                 Spacer(minLength: 0)
                 caption
@@ -78,14 +80,21 @@ struct L02SearchMap: View {
                             session.say(CheinCopy(zh: "已定位到当前位置", en: "Located at current position"), lang)
                         }
                         .background(.ultraThinMaterial, in: Circle())
+                        .l02Glass()
                         .padding(CheinSpace.side)
                         .padding(.bottom, CheinSpace.rowHeight)
                     }
                 }
             }
-            if showList { listSheet }
+            if showList {
+                listSheet
+                    .l02Sheet(sunk: selected != nil, onDismiss: { showList = false })
+                    .transition(.move(edge: .bottom))
+            }
             if let id = selected, let point = L02Map.points.first(where: { $0.id == id }) {
                 detail(point)
+                    .l02Sheet(onDismiss: { selected = nil })
+                    .transition(.move(edge: .bottom))
             }
             if showFilter {
                 L02FilterSheet(map: true, onClose: { showFilter = false }) {
@@ -96,12 +105,16 @@ struct L02SearchMap: View {
                         mode = pointsWouldBeEmpty ? "empty" : "normal"
                     }
                 }
+                .l02Sheet(onDismiss: { showFilter = false })
+                .transition(.move(edge: .bottom))
             }
             if let address {
                 L02AddressPanel(name: address.0, address: address.1, onClose: { self.address = nil }) { outcome in
                     self.address = nil
                     session.say(outcome, lang)
                 }
+                .l02Sheet(onDismiss: { self.address = nil })
+                .transition(.move(edge: .bottom))
             }
             if askLocation {
                 L02ConfirmCard(
@@ -115,9 +128,18 @@ struct L02SearchMap: View {
                     },
                     onCancel: { askLocation = false }
                 )
+                .l02Pop(onDismiss: { askLocation = false })
+                .transition(.scale.combined(with: .opacity))
             }
         }
+        .animation(CheinMotion.sheet, value: showList)
+        .animation(CheinMotion.sheet, value: selected)
+        .animation(CheinMotion.sheet, value: showFilter)
+        .animation(CheinMotion.sheet, value: address?.0)
+        .animation(CheinMotion.pop, value: askLocation)
+        .animation(CheinMotion.glass, value: showArea)
         .l02Screen()
+        .l02EdgeBack { session.pop() }
         .onAppear {
             if mode.isEmpty { mode = state }
             listID = points.first?.id
@@ -176,7 +198,7 @@ struct L02SearchMap: View {
                         .position(x: geo.size.width / 2, y: geo.size.height / 2)
                         .accessibilityLabel(Text(CheinCopy(zh: "我的位置", en: "My location").l02(lang)))
                 }
-                ForEach(points) { point in
+                ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
                     Button { selected = point.id } label: {
                         Image(systemName: point.merchant ? "storefront" : "flag")
                             .font(.chein(.body, weight: .bold))
@@ -189,7 +211,8 @@ struct L02SearchMap: View {
                                 }
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L02PressStyle())
+                    .l02Settle(index)
                     .accessibilityLabel(Text("\(point.label.l02(lang))：\(point.name.l02(lang))"))
                     .position(x: geo.size.width * point.x, y: geo.size.height * point.y)
                 }
@@ -303,7 +326,7 @@ struct L02SearchMap: View {
                 .frame(minHeight: CheinSpace.cta)
                 .background(.ultraThinMaterial, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L02PressStyle())
         .padding(.bottom, CheinSpace.sectionTop)
         .accessibilityLabel(Text(CheinCopy(zh: "打开地图结果列表", en: "Open map results list").l02(lang)))
     }
@@ -358,7 +381,7 @@ struct L02SearchMap: View {
                                 .frame(width: CheinRadius.xs, height: CheinRadius.xs)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L02PressStyle())
                         .accessibilityLabel(Text(point.name.l02(lang)))
                     }
                 }
@@ -443,7 +466,7 @@ struct L02SearchMap: View {
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L02PressStyle())
             HStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: "clock")
                     .foregroundStyle(CheinColor.textSecondary)
@@ -565,7 +588,7 @@ struct L02CityPicker: View {
                                         .frame(minHeight: CheinHit.minimum)
                                         .padding(.horizontal, CheinSpace.side)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(L02PressStyle())
                                 }
                             }
                         }
@@ -584,9 +607,13 @@ struct L02CityPicker: View {
                     onConfirm: { ask = false; mode = "normal" },
                     onCancel: { ask = false }
                 )
+                .l02Pop(onDismiss: { ask = false })
+                .transition(.scale.combined(with: .opacity))
             }
         }
+        .animation(CheinMotion.pop, value: ask)
         .l02Screen()
+        .l02EdgeBack { session.pop() }
         .onAppear { if mode.isEmpty { mode = state } }
         .task(id: live) {
             guard live == "locating" else { return }

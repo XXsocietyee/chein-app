@@ -52,7 +52,7 @@ struct L02MyLikes: View {
                             }
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L02PressStyle())
                         .padding(.horizontal, CheinSpace.side)
                         .accessibilityLabel(Text(CheinCopy(zh: "查看推荐说明", en: "View recommendation info").l02(lang)))
                     }
@@ -69,12 +69,16 @@ struct L02MyLikes: View {
                     onConfirm: { recommend = false },
                     onCancel: { recommend = false }
                 )
+                .l02Pop(onDismiss: { recommend = false })
+                .transition(.scale.combined(with: .opacity))
             }
             if share != nil {
                 L02SharePanel(onClose: { share = nil }) { outcome in
                     share = nil
                     session.say(outcome, lang)
                 }
+                .l02Sheet(onDismiss: { share = nil })
+                .transition(.move(edge: .bottom))
             }
             if let id = menu {
                 L02Menu(
@@ -87,9 +91,15 @@ struct L02MyLikes: View {
                     ],
                     onClose: { menu = nil }
                 )
+                .l02Pop(onDismiss: { menu = nil })
+                .transition(.scale.combined(with: .opacity))
             }
         }
+        .animation(CheinMotion.pop, value: recommend)
+        .animation(CheinMotion.sheet, value: share)
+        .animation(CheinMotion.pop, value: menu)
         .l02Screen()
+        .l02EdgeBack { session.pop() }
         .task(id: live) {
             guard live == "refreshing" else { return }
             try? await Task.sleep(nanoseconds: L02Timing.toast)
@@ -191,7 +201,7 @@ struct L02MyLikes: View {
                             }
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L02PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "点赞", en: "Like").l02(lang)))
                         Button { session.open(CheinLink.to("square")) } label: {
                             HStack(spacing: CheinSpace.cardGap / 2) {
@@ -202,7 +212,7 @@ struct L02MyLikes: View {
                             .foregroundStyle(CheinColor.textSecondary)
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L02PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "评论", en: "Comments").l02(lang)))
                         Spacer(minLength: CheinSpace.side)
                         L02IconButton(system: "square.and.arrow.up", label: L02Copy.share) { share = post.id }
@@ -243,7 +253,7 @@ struct L02MyLikes: View {
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                 .background(.ultraThinMaterial, in: Circle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L02PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "取消收藏", en: "Remove from favorites").l02(lang)))
                     }
                     .padding(CheinSpace.side)
@@ -430,6 +440,8 @@ struct L02Notifications: View {
                     ],
                     onClose: { menu = false }
                 )
+                .l02Pop(onDismiss: { menu = false })
+                .transition(.scale.combined(with: .opacity))
             }
             if let item = rowMenu {
                 L02Menu(
@@ -448,6 +460,8 @@ struct L02Notifications: View {
                     ],
                     onClose: { rowMenu = nil }
                 )
+                .l02Pop(onDismiss: { rowMenu = nil })
+                .transition(.scale.combined(with: .opacity))
             }
             if let id = confirmDelete {
                 L02ConfirmCard(
@@ -461,6 +475,8 @@ struct L02Notifications: View {
                     },
                     onCancel: { confirmDelete = nil }
                 )
+                .l02Pop(onDismiss: { confirmDelete = nil })
+                .transition(.scale.combined(with: .opacity))
             }
             if askPush {
                 L02ConfirmCard(
@@ -475,8 +491,15 @@ struct L02Notifications: View {
                     },
                     onCancel: { askPush = false }
                 )
+                .l02Pop(onDismiss: { askPush = false })
+                .transition(.scale.combined(with: .opacity))
             }
         }
+        .animation(CheinMotion.pop, value: menu)
+        .animation(CheinMotion.pop, value: rowMenu?.id)
+        .animation(CheinMotion.pop, value: confirmDelete)
+        .animation(CheinMotion.pop, value: askPush)
+        .l02EdgeBack { session.pop() }
         .l02Screen()
     }
 
@@ -662,7 +685,7 @@ struct L02NotifySettings: View {
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L02PressStyle())
                         .disabled(denied)
                         .opacity(denied ? 0.45 : 1)
                     }
@@ -715,6 +738,8 @@ struct L02NotifySettings: View {
                         session.say(CheinCopy(zh: "已设为 23:00–09:00", en: "Set to 23:00–09:00"), lang)
                     }
                 }
+                .l02Pop(onDismiss: { quiet = false })
+                .transition(.scale.combined(with: .opacity))
             }
             if askSystem {
                 L02ConfirmCard(
@@ -728,9 +753,14 @@ struct L02NotifySettings: View {
                     },
                     onCancel: { askSystem = false }
                 )
+                .l02Pop(onDismiss: { askSystem = false })
+                .transition(.scale.combined(with: .opacity))
             }
         }
+        .animation(CheinMotion.pop, value: quiet)
+        .animation(CheinMotion.pop, value: askSystem)
         .l02Screen(.settings)
+        .l02EdgeBack { session.pop() }
         .onAppear {
             if flags.isEmpty {
                 flags["push"] = session.pushOn

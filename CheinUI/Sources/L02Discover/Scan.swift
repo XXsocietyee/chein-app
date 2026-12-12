@@ -20,7 +20,11 @@ struct L02ScanEntry: View {
             } else {
                 camera
             }
-            if askCode { codeSheet }
+            if askCode {
+                codeSheet
+                    .l02Sheet(onDismiss: { askCode = false })
+                    .transition(.move(edge: .bottom))
+            }
             if askCamera {
                 L02ConfirmCard(
                     title: CheinCopy(zh: "在“设置”中允许相机", en: "Allow camera in Settings").l02(lang),
@@ -30,9 +34,14 @@ struct L02ScanEntry: View {
                     onConfirm: { askCamera = false; mode = "normal" },
                     onCancel: { askCamera = false }
                 )
+                .l02Pop(onDismiss: { askCamera = false })
+                .transition(.scale.combined(with: .opacity))
             }
         }
+        .animation(CheinMotion.sheet, value: askCode)
+        .animation(CheinMotion.pop, value: askCamera)
         .l02Screen()
+        .l02EdgeBack { session.pop() }
         .onAppear {
             if mode.isEmpty { mode = state }
         }
@@ -168,7 +177,8 @@ struct L02ScanEntry: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.side)
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L02PressStyle())
+        .l02Glass()
         .accessibilityLabel(Text((label ?? title).l02(lang)))
     }
 
