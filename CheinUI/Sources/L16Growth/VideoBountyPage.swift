@@ -60,20 +60,23 @@ struct VideoBountyPage: View {
         L16Page(title: title, trail: {
             L16IconButton(systemName: "info.circle", label: CheinCopy(zh: "规则", en: "Rules")) { rules = true }
         }) {
-            if phase == "signed-out" {
+            switch phase {
+            case "signed-out":
                 L16Status(
                     symbol: "person",
                     title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
                     detail: CheinCopy(zh: "登录后投稿并查看应计奖励", en: "Sign in to submit entries and view accrued rewards"),
                     actionTitle: CheinCopy(zh: "登录", en: "Sign in")
-                ) { bus.push("login", lang: lang) }
-            } else {
+                ) { bus.push(CheinLink.to("login"), lang: lang) }
+            case "loading", "error", "empty", "missing-param", "submitting", "normal":
                 if phase != "missing-param" { form }
                 L16FillTabs(titles: [
                     CheinCopy(zh: "我的投稿", en: "My submissions"),
                     CheinCopy(zh: "播放与应计", en: "Plays and accruals"),
                 ], index: $tab)
                 if tab == 0 { submissions } else { accruals }
+            default:
+                EmptyView()
             }
         }
         .sheet(isPresented: $rules) {
@@ -132,11 +135,14 @@ struct VideoBountyPage: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.primaryFill, in: Capsule())
             } else {
-                CheinButton(CheinCopy(zh: "提交投稿", en: "Submit entry").text(lang), enabled: check.ok) {
+                CheinButton(
+                    CheinCopy(zh: "提交投稿", en: "Submit entry").text(lang),
+                    enabled: check.ok,
+                    disabledReason: check.ok ? nil : check.message.text(lang)
+                ) {
                     didFinish = false
                     phase = "submitting"
                 }
-                .opacity(check.ok ? 1 : 0.38)
             }
         }
     }
@@ -151,7 +157,13 @@ struct VideoBountyPage: View {
             .autocorrectionDisabled()
             .frame(minHeight: CheinSpace.fieldHeight)
             .padding(.horizontal, CheinSpace.side)
-            .background(errored ? CheinColor.destructive.opacity(0.18) : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+            .overlay {
+                if errored {
+                    CheinRadius.continuous(CheinRadius.s)
+                        .stroke(CheinColor.destructive, lineWidth: CheinRadius.xs / 2)
+                }
+            }
             .onChange(of: text.wrappedValue) { _, newValue in
                 if newValue.count > limit {
                     text.wrappedValue = String(newValue.prefix(limit))
@@ -168,7 +180,7 @@ struct VideoBountyPage: View {
             L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "读取失败", en: "Couldn't load"), detail: networkDetail, actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
         case "empty":
             L16Status(symbol: "video", title: CheinCopy(zh: "还没有投稿", en: "No submissions yet"))
-        default:
+        case "normal", "submitting", "missing-param":
             if subs.isEmpty {
                 L16Status(symbol: "video", title: CheinCopy(zh: "还没有投稿", en: "No submissions yet"))
             } else {
@@ -178,6 +190,8 @@ struct VideoBountyPage: View {
                     }
                 }
             }
+        default:
+            EmptyView()
         }
     }
 
@@ -261,7 +275,7 @@ struct VideoBountyPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinHit.minimum)
-                .background(danger ? CheinColor.destructive.opacity(0.16) : CheinColor.secondaryFill, in: Capsule())
+                .background(CheinColor.secondaryFill, in: Capsule())
         }
     }
 
@@ -274,17 +288,19 @@ struct VideoBountyPage: View {
             L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "读取失败", en: "Couldn't load"), detail: networkDetail, actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
         case "empty":
             L16Status(symbol: "tray", title: CheinCopy(zh: "还没有应计记录", en: "No accrual records yet"))
-        default:
+        case "normal", "submitting", "missing-param":
             L16Group {
                 accrual("¥96.00", "12,040", "12,040", CheinCopy(zh: "已入账", en: "Credited"))
                 accrual("¥18.40", "2,300", "5,120", CheinCopy(zh: "统计中", en: "Calculating"))
             }
+        default:
+            EmptyView()
         }
     }
 
     private func accrual(_ amount: String, _ plays: String, _ groupTotal: String, _ status: CheinCopy) -> some View {
         L16HitButton {
-            bus.push("points-history", lang: lang)
+            bus.push(CheinLink.to("points-history"), lang: lang)
         } label: {
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {

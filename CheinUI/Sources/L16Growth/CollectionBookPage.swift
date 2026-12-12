@@ -58,11 +58,13 @@ struct CollectionBookPage: View {
                     title: CheinCopy(zh: "收集册还是空的", en: "Your Collection is empty"),
                     detail: CheinCopy(zh: "完成第一次打卡，就会收到第一枚印章。", en: "Complete your first check-in to get your first stamp."),
                     actionTitle: CheinCopy(zh: "开始漫游", en: "Start roaming")
-                ) { bus.push("play-hub", lang: lang) }
-            default:
+                ) { bus.push(CheinLink.to("play-hub"), lang: lang) }
+            case "normal":
                 ForEach(ordered) { item in
                     deckView(item)
                 }
+            default:
+                EmptyView()
             }
         }
     }
@@ -117,11 +119,11 @@ struct CollectionBookPage: View {
 
     private func wash(_ index: Int) -> Color {
         let tones = [CheinColor.accent, CheinColor.success, CheinColor.warning, CheinColor.sealInk, CheinColor.textSecondary]
-        return tones[index % tones.count].opacity(0.45)
+        return tones[index % tones.count]
     }
 
     private func card(_ name: CheinCopy, deck: CollectionDeck, index: Int, locked: Bool) -> some View {
-        L16HitButton {
+        L16HitButton(haptic: deck.seal && !locked ? .heavy : .selection) {
             if locked {
                 bus.say(CheinCopy(zh: "继续探索解锁", en: "Keep exploring to unlock"), lang: lang)
             } else if deck.seal {
@@ -138,7 +140,6 @@ struct CollectionBookPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
                         .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
-                        .rotationEffect(.degrees(-6))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .accessibilityHidden(true)
                 } else if locked {
@@ -149,7 +150,6 @@ struct CollectionBookPage: View {
                 Text(locked ? CheinCopy(zh: "未解锁", en: "Locked").text(lang) : name.text(lang))
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(deck.seal && !locked ? CheinColor.primaryText : (locked ? CheinColor.textTertiary : CheinColor.textPrimary))
-                    .shadow(color: (deck.seal || locked) ? .clear : CheinColor.ground.opacity(0.7), radius: 2, y: 1)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(CheinRadius.xs)
             }

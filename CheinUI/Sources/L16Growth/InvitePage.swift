@@ -27,14 +27,14 @@ struct InvitePage: View {
         }) {
             switch phase {
             case "signed-out":
-                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看邀请记录", en: "Sign in to view invitation records"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push("login", lang: lang) }
+                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看邀请记录", en: "Sign in to view invitation records"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push(CheinLink.to("login"), lang: lang) }
             case "loading":
                 L16Skeleton()
             case "error":
                 L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "邀请记录加载失败", en: "Couldn't load invite history"), detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
             case "empty":
                 L16Status(symbol: "gift", title: CheinCopy(zh: "还没有人接受你的邀请", en: "Nobody has accepted your invite yet"), detail: CheinCopy(zh: "好友通过你的邀请首次购买后，你会获得积分", en: "You'll earn points after a friend makes their first purchase through your invite"), actionTitle: CheinCopy(zh: "邀请好友", en: "Invite friends")) { shareCard = true }
-            default:
+            case "normal", "pending-sync":
                 summary
                 if !syncing { earn }
                 ForEach(months) { month in
@@ -52,6 +52,8 @@ struct InvitePage: View {
                         loadMore()
                     }
                 }
+            default:
+                EmptyView()
             }
         }
         .sheet(isPresented: $shareCard) {
@@ -98,7 +100,7 @@ struct InvitePage: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CheinSpace.side)
                 L16HitButton {
-                    bus.push("points-history", lang: lang)
+                    bus.push(CheinLink.to("points-history"), lang: lang)
                 } label: {
                     HStack(spacing: CheinRadius.xs) {
                         Image(systemName: "star.fill")
@@ -137,10 +139,7 @@ struct InvitePage: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CheinSpace.side)
-        .background(
-            RadialGradient(colors: [CheinColor.surface, CheinColor.ground], center: .topLeading, startRadius: 0, endRadius: 280),
-            in: CheinRadius.continuous(CheinRadius.card)
-        )
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -151,7 +150,7 @@ struct InvitePage: View {
     private var earn: some View {
         let person = L16Library.invites[0].people[0]
         return Button {
-            bus.push("user-profile", lang: lang)
+            bus.push(CheinLink.to("user-profile"), lang: lang)
         } label: {
             HStack(spacing: CheinSpace.side) {
                 Text(person.mark)
@@ -203,7 +202,7 @@ struct InvitePage: View {
             L16Group {
                 ForEach(month.people) { person in
                     Button {
-                        bus.push("user-profile", lang: lang)
+                        bus.push(CheinLink.to("user-profile"), lang: lang)
                     } label: {
                         HStack(spacing: CheinSpace.side) {
                             Text(person.mark)
@@ -229,7 +228,7 @@ struct InvitePage: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, CheinRadius.s)
                                 .padding(.vertical, CheinRadius.xs)
-                                .background((person.muted || syncing) ? CheinColor.secondaryFill : CheinColor.success.opacity(0.16), in: Capsule())
+                                .background(CheinColor.secondaryFill, in: Capsule())
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
                         .padding(.horizontal, CheinSpace.side)

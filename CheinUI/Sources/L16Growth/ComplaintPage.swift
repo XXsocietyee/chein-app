@@ -62,12 +62,16 @@ struct ComplaintPage: View {
     }
 
     private var ready: Bool { topic >= 0 && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var missingField: String {
+        if topic < 0 { return CheinCopy(zh: "请选择要投诉的活动", en: "Choose the event to report").text(lang) }
+        return CheinCopy(zh: "请详细描述遇到的问题…", en: "Describe the problem in detail…").text(lang)
+    }
 
     var body: some View {
         L16Page(title: CheinCopy(zh: "投诉与建议", en: "Complaints & suggestions")) {
             switch phase {
             case "signed-out":
-                L16Status(symbol: "person", title: CheinCopy(zh: "登录后发起投诉与查看进展", en: "Sign in to file complaints and track progress"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push("login", lang: lang) }
+                L16Status(symbol: "person", title: CheinCopy(zh: "登录后发起投诉与查看进展", en: "Sign in to file complaints and track progress"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push(CheinLink.to("login"), lang: lang) }
             case "no-permission":
                 L16Status(symbol: "lock", title: CheinCopy(zh: "当前身份不能发起投诉", en: "Your current role can't file complaints"), detail: CheinCopy(zh: "商家身份请在商家后台联系平台", en: "Merchant identities: contact the platform in the merchant console"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
             case "loading":
@@ -86,7 +90,7 @@ struct ComplaintPage: View {
                 CheinButton(CheinCopy(zh: "再提一条", en: "Ask another").text(lang), kind: .secondary) { phase = "normal" }
                     .padding(.horizontal, CheinSpace.side)
                 historyBlock
-            default:
+            case "normal", "submitting", "failed":
                 if phase == "failed" {
                     HStack(alignment: .center, spacing: CheinSpace.side) {
                         Image(systemName: "exclamationmark.triangle")
@@ -113,6 +117,8 @@ struct ComplaintPage: View {
                 }
                 form
                 historyBlock
+            default:
+                EmptyView()
             }
         }
         .sheet(item: $sheet) { item in
@@ -196,11 +202,14 @@ struct ComplaintPage: View {
                     .background(CheinColor.primaryFill, in: Capsule())
                     .padding(.horizontal, CheinSpace.side)
             } else {
-                CheinButton(CheinCopy(zh: "提交投诉", en: "Submit complaint").text(lang), enabled: ready) {
+                CheinButton(
+                    CheinCopy(zh: "提交投诉", en: "Submit complaint").text(lang),
+                    enabled: ready,
+                    disabledReason: ready ? nil : missingField
+                ) {
                     didFinish = false
                     phase = "submitting"
                 }
-                .opacity(ready ? 1 : 0.38)
                 .padding(.horizontal, CheinSpace.side)
             }
         }
@@ -305,11 +314,15 @@ struct ComplaintPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: CheinSpace.side)
-                        Image(systemName: "checkmark")
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.accent)
-                            .opacity(selected == i ? 1 : 0)
-                            .accessibilityHidden(selected != i)
+                        if selected == i {
+                            Image(systemName: "checkmark")
+                                .font(.chein(.body, weight: .bold))
+                                .foregroundStyle(CheinColor.accent)
+                                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                        } else {
+                            Color.clear
+                                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                        }
                     }
                     .frame(minHeight: CheinSpace.rowHeight)
                     .contentShape(Rectangle())

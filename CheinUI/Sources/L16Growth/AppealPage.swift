@@ -19,7 +19,7 @@ struct AppealPage: View {
     var body: some View {
         L16Page(title: CheinCopy(zh: "我的申诉", en: "My appeals"), trail: { EmptyView() }) {
             if phase == "signed-out" {
-                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看申诉", en: "Sign in to view appeals"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push("login", lang: lang) }
+                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看申诉", en: "Sign in to view appeals"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push(CheinLink.to("login"), lang: lang) }
             } else {
                 L16Group {
                     Button {
@@ -55,13 +55,15 @@ struct AppealPage: View {
                     L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "申诉记录加载失败", en: "Couldn’t load appeal records"), detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
                 case "empty":
                     L16Status(symbol: "shield", title: CheinCopy(zh: "还没有申诉记录", en: "No appeal records yet"), detail: CheinCopy(zh: "对计分或成绩有异议时，可以在本局计分页申诉", en: "If you dispute scoring or results, you can appeal on this round's scoring page"))
-                default:
+                case "normal", "restricted":
                     L16FillTabs(titles: [
                         CheinCopy(zh: "全部", en: "All"),
                         CheinCopy(zh: "处理中", en: "Processing"),
                         CheinCopy(zh: "已有结论", en: "Concluded"),
                     ], index: $tab)
                     rows
+                default:
+                    EmptyView()
                 }
             }
         }
@@ -100,7 +102,7 @@ struct AppealPage: View {
             L16Group {
                 ForEach(filtered) { item in
                     L16HitButton {
-                        bus.push("orient-score", param: item.session, lang: lang)
+                        bus.push(CheinLink.to("orient-score"), param: item.session, lang: lang)
                     } label: {
                         HStack(alignment: .center, spacing: CheinSpace.side) {
                             VStack(alignment: .leading, spacing: CheinRadius.xs) {
