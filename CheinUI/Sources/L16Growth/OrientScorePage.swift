@@ -80,8 +80,10 @@ struct OrientScorePage: View {
                 L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "计分没有加载出来", en: "Couldn't load scores"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新读取", en: "Reload")) { reload() }
             case "choosing":
                 choosing
-            default:
+            case "normal", "settled", "pending":
                 scoreBody
+            default:
+                EmptyView()
             }
         }
         .overlay { L16Confetti(token: burst) }

@@ -31,12 +31,12 @@ struct L16BadgeDetail: View {
             if badge.locked {
                 CheinButton(CheinCopy(zh: "去点亮", en: "Light up").text(lang)) {
                     onClose()
-                    bus.push("roam", lang: lang)
+                    bus.push(CheinLink.to("roam"), lang: lang)
                 }
             } else {
                 CheinButton(CheinCopy(zh: "查看 3D 徽章", en: "View 3D badge").text(lang)) {
                     onClose()
-                    bus.push("badge-3d", param: badge.name.zh, lang: lang)
+                    bus.push(CheinLink.to("badge-3d"), param: badge.name.zh, lang: lang)
                 }
                 CheinButton(CheinCopy(zh: "分享徽章", en: "Share badge").text(lang), kind: .secondary) {
                     share = true
@@ -127,7 +127,7 @@ struct BadgesPage: View {
             ], index: $tab)
             if phase == "signed-out" {
                 L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看我的勋章", en: "Sign in to view my badges"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
-                    bus.push("login", lang: lang)
+                    bus.push(CheinLink.to("login"), lang: lang)
                 }
             } else if tab == 0 {
                 medals
@@ -136,13 +136,13 @@ struct BadgesPage: View {
                     CheinCopy(zh: "城市邮票 · 6 枚", en: "City stamps · 6"),
                     CheinCopy(zh: "上海 4 · 杭州 1 · 苏州 1", en: "Shanghai 4 · Hangzhou 1 · Suzhou 1"),
                     CheinCopy(zh: "打开邮票册", en: "Open stamp album")
-                ) { bus.push("city-stamp", lang: lang) }
+                ) { bus.push(CheinLink.to("city-stamp"), lang: lang) }
             } else {
                 linkCard(
                     CheinCopy(zh: "藏品 · 3 件", en: "Collection · 3 items"),
                     CheinCopy(zh: "旧码头铜钥匙 · 胶片盒 · 夜行灯", en: "Old Dock brass key · Film canister · Night-walk lantern"),
                     CheinCopy(zh: "查看藏品", en: "View collectible")
-                ) { bus.push("roam-passport", lang: lang) }
+                ) { bus.push(CheinLink.to("roam-passport"), lang: lang) }
             }
         }
         .sheet(item: $selected) { badge in
@@ -154,7 +154,7 @@ struct BadgesPage: View {
     private var medals: some View {
         switch phase {
         case "loading":
-            L16Skeleton(rows: 3)
+            L16ListSkeleton()
             Text(CheinCopy(zh: "正在加载勋章", en: "Loading badges").text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
@@ -165,8 +165,8 @@ struct BadgesPage: View {
             L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "部分勋章数据未到达，当前结果不完整", en: "Some badge data didn't arrive, so the result is incomplete"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry")) { reload() }
         case "empty":
             ring(lit: 0, total: 0)
-            L16Status(symbol: "star", title: CheinCopy(zh: "还没有点亮勋章", en: "No badges lit up yet"), detail: CheinCopy(zh: "完成第一次打卡就能点亮「开始在场」", en: "Make your first check-in to light up “Start Being Here”"), actionTitle: CheinCopy(zh: "去探索", en: "Explore")) { bus.push("roam", lang: lang) }
-        default:
+            L16Status(symbol: "star", title: CheinCopy(zh: "还没有点亮勋章", en: "No badges lit up yet"), detail: CheinCopy(zh: "完成第一次打卡就能点亮「开始在场」", en: "Make your first check-in to light up “Start Being Here”"), actionTitle: CheinCopy(zh: "去探索", en: "Explore")) { bus.push(CheinLink.to("roam"), lang: lang) }
+        case "normal":
             ring(lit: lit, total: all.count)
             ForEach(L16Library.badges) { group in
                 Text(group.title.text(lang))
@@ -187,6 +187,8 @@ struct BadgesPage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
+        default:
+            EmptyView()
         }
     }
 
@@ -301,7 +303,7 @@ struct Badge3DPage: View {
         }) {
             if phase == "missing-param" {
                 L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
-            } else {
+            } else if phase == "normal" || phase == "loading" || phase == "fallback" {
                 stage
                 VStack(spacing: CheinRadius.xs) {
                     Text(badge.name.text(lang))

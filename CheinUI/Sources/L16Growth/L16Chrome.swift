@@ -688,6 +688,34 @@ struct L16Skeleton: View {
     }
 }
 
+struct L16ListSkeleton: View {
+    var body: some View {
+        VStack(spacing: CheinSpace.side) {
+            ForEach(0..<5, id: \.self) { _ in
+                HStack(alignment: .center, spacing: CheinSpace.side) {
+                    RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                        .fill(CheinColor.surface)
+                        .frame(width: CheinSpace.rowHeight * 2 - CheinRadius.s, height: CheinSpace.rowHeight + CheinRadius.xs)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                            .fill(CheinColor.surface)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: CheinSpace.side)
+                            .padding(.trailing, CheinSpace.rowHeight)
+                        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                            .fill(CheinColor.surface)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: CheinRadius.s)
+                            .padding(.trailing, CheinSpace.rowHeight + CheinSpace.titleToContent)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityLabel(Text("Loading"))
+    }
+}
+
 struct L16Banner: View {
     let text: String
     var systemName: String = "exclamationmark.triangle"

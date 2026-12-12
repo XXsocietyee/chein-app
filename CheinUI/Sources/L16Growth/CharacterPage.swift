@@ -24,8 +24,8 @@ private struct L16Attr: Identifiable {
 }
 
 private let characterAttrs: [L16Attr] = [
-    L16Attr(key: "stamina", label: CheinCopy(zh: "体力", en: "Stamina"), symbol: "bolt.fill", tone: .success, value: 72, min: 0, max: 100, kind: "bar", scope: CheinCopy(zh: "每局重置", en: "Resets each round"), about: CheinCopy(zh: "走路、爬楼和夜间任务会消耗体力，补给点可以恢复。", en: "Walking, climbing stairs, and night tasks use stamina. Supply points restore it."), level: nil),
-    L16Attr(key: "courage", label: CheinCopy(zh: "勇气", en: "Courage"), symbol: "star.fill", tone: .warning, value: 3, min: 0, max: 5, kind: "stars", scope: CheinCopy(zh: "同主题跨局保留", en: "Kept across rounds of the same theme"), about: CheinCopy(zh: "决定你能否进入「夜行」支线。", en: "Decides whether you can enter the “Night Walk” branch."), level: CheinCopy(zh: "胆大心细", en: "Bold and careful")),
+    L16Attr(key: "stamina", label: CheinCopy(zh: "体力", en: "Stamina"), symbol: "bolt", tone: .success, value: 72, min: 0, max: 100, kind: "bar", scope: CheinCopy(zh: "每局重置", en: "Resets each round"), about: CheinCopy(zh: "走路、爬楼和夜间任务会消耗体力，补给点可以恢复。", en: "Walking, climbing stairs, and night tasks use stamina. Supply points restore it."), level: nil),
+    L16Attr(key: "courage", label: CheinCopy(zh: "勇气", en: "Courage"), symbol: "star", tone: .warning, value: 3, min: 0, max: 5, kind: "stars", scope: CheinCopy(zh: "同主题跨局保留", en: "Kept across rounds of the same theme"), about: CheinCopy(zh: "决定你能否进入「夜行」支线。", en: "Decides whether you can enter the “Night Walk” branch."), level: CheinCopy(zh: "胆大心细", en: "Bold and careful")),
     L16Attr(key: "clue", label: CheinCopy(zh: "线索", en: "Clues"), symbol: "magnifyingglass", tone: .accent, value: 7, min: 0, max: 20, kind: "number", scope: CheinCopy(zh: "每局重置", en: "Resets each round"), about: CheinCopy(zh: "解谜时可以用线索换取提示。", en: "You can trade clues for hints while solving."), level: nil),
 ]
 
@@ -65,7 +65,7 @@ struct CharacterPage: View {
         }) {
             if let status = blockedStatus {
                 status
-            } else {
+            } else if phase == "normal" || phase == "running" || phase == "template" {
                 summary
                 ForEach(characterAttrs) { attr in
                     Button {
@@ -135,7 +135,7 @@ struct CharacterPage: View {
         case "missing-param":
             return L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
         case "signed-out":
-            return L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看本人角色卡", en: "Sign in to view your character card"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push("login", lang: lang) }
+            return L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看本人角色卡", en: "Sign in to view your character card"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push(CheinLink.to("login"), lang: lang) }
         case "no-permission":
             return L16Status(symbol: "lock", title: CheinCopy(zh: "无权查看角色卡", en: "No permission to view character card"), detail: CheinCopy(zh: "只能查看自己参与的主题", en: "You can only view themes you've joined"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload")) { reload() }
         case "unavailable":
@@ -176,7 +176,7 @@ struct CharacterPage: View {
                 .fixedSize(horizontal: false, vertical: true)
             if template {
                 CheinButton(CheinCopy(zh: "开始游戏并建卡", en: "Start game and create card").text(lang)) {
-                    bus.push("play-session", lang: lang)
+                    bus.push(CheinLink.to("play-session"), lang: lang)
                 }
             }
         }
@@ -207,7 +207,7 @@ struct CharacterPage: View {
             if attr.kind == "stars" {
                 HStack(spacing: CheinRadius.xs) {
                     ForEach(0..<attr.max, id: \.self) { i in
-                        Image(systemName: "star.fill")
+                        Image(systemName: "star")
                             .font(.chein(.title3))
                             .foregroundStyle(i < shown ? attr.tone.color : CheinColor.textTertiary)
                     }
