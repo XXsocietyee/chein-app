@@ -1,37 +1,146 @@
 import SwiftUI
 import CheinDesign
 
+private enum L11SheetLayers {
+    static var stack: [L11Sheet] = []
+}
+
 struct L11SheetHost: View {
     var store: L11Store
     var sheet: L11Sheet
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    @State private var glass = false
+    @State private var drag: CGFloat = 0
+    @State private var cardHeight: CGFloat = 1
+    @State private var closing = false
 
     var body: some View {
+        GeometryReader { geo in
+            let behind = L11SheetLayers.stack.dropLast().last
+            ZStack(alignment: .bottom) {
+                CheinColor.ground
+                    .opacity(0.45 * scrim)
+                    .ignoresSafeArea()
+                    .onTapGesture { closeSheet() }
+                if let behind, behind != sheet {
+                    sheetSurface(behind, interactive: false, limit: geo.size.height)
+                        .scaleEffect(0.92)
+                        .offset(y: -CheinRadius.xs)
+                        .allowsHitTesting(false)
+                }
+                sheetSurface(sheet, interactive: true, limit: geo.size.height)
+                    .offset(y: shown ? drag : geo.size.height)
+            }
+            .onAppear { cardHeight = geo.size.height }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.hidden)
+        .presentationBackground(.clear)
+        .presentationCornerRadius(0)
+        .interactiveDismissDisabled(true)
+        .onAppear(perform: presentSheet)
+        .onDisappear {
+            if store.sheet == nil {
+                L11SheetLayers.stack.removeAll()
+            }
+        }
+    }
+
+    private var scrim: Double {
+        guard shown else { return 0 }
+        return max(0, 1 - max(drag, 0) / max(cardHeight, 1))
+    }
+
+    private func sheetSurface(_ item: L11Sheet, interactive: Bool, limit: CGFloat) -> some View {
         L11Scroll {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                ZStack {
-                    Text(title)
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, CheinHit.minimum)
-                    HStack {
-                        Spacer(minLength: 0)
-                        CheinGlassClose { store.sheet = nil }
+                VStack(spacing: CheinRadius.s) {
+                    Capsule()
+                        .fill(CheinColor.textTertiary)
+                        .frame(width: CheinSpace.side + CheinSpace.cardGap + CheinRadius.xs, height: CheinRadius.xs / 2)
+                        .accessibilityLabel(t("调整高度", "Adjust height"))
+                    ZStack {
+                        Text(title(for: item))
+                            .font(.chein(.title3, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, CheinHit.minimum)
+                        HStack {
+                            Spacer(minLength: 0)
+                            CheinGlassClose { closeSheet() }
+                                .opacity(glass ? 1 : 0)
+                        }
                     }
                 }
-                content
+                .contentShape(Rectangle())
+                .gesture(headerDrag)
+                surfaceContent(item)
             }
             .padding(CheinSpace.side)
         }
-        .presentationDetents(sheet == .share ? [.medium, .large] : [.large])
-        .presentationDragIndicator(.visible)
+        .frame(maxWidth: .infinity, maxHeight: limit * 0.92)
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
+        .opacity(glass || interactive == false ? 1 : 0)
     }
 
-    private var title: String {
-        switch sheet {
+    private var headerDrag: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                let raw = value.translation.height
+                drag = raw < 0 ? -pow(-raw, 0.7) : raw
+            }
+            .onEnded { value in
+                if value.translation.height > cardHeight * 0.5 {
+                    store.pulse(.light)
+                    closeSheet()
+                } else {
+                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    private func presentSheet() {
+        if L11SheetLayers.stack.last != sheet {
+            L11SheetLayers.stack.append(sheet)
+        }
+        if reduceMotion {
+            shown = true
+            glass = true
+        } else {
+            withAnimation(CheinMotion.sheet) { shown = true }
+            withAnimation(CheinMotion.glass) { glass = true }
+        }
+    }
+
+    private func closeSheet() {
+        guard closing == false else { return }
+        closing = true
+        let finish = {
+            if L11SheetLayers.stack.last == sheet {
+                L11SheetLayers.stack.removeLast()
+            }
+            store.sheet = L11SheetLayers.stack.last
+            closing = false
+        }
+        if reduceMotion {
+            finish()
+            return
+        }
+        withAnimation(CheinMotion.sheet, completionCriteria: .logicallyComplete) {
+            shown = false
+            drag = max(cardHeight, 1)
+            glass = false
+        } completion: {
+            finish()
+        }
+    }
+
+    private func title(for item: L11Sheet) -> String {
+        switch item {
         case .share: t("分享", "Share")
         case .review: t("评价场次", "Rate this session")
         case .participants: t("选择参与人信息", "Choose participant info")
@@ -44,8 +153,8 @@ struct L11SheetHost: View {
     }
 
     @ViewBuilder
-    private var content: some View {
-        switch sheet {
+    private func surfaceContent(_ item: L11Sheet) -> some View {
+        switch item {
         case .share: share
         case .review: review
         case .participants: participants
@@ -76,8 +185,8 @@ struct L11SheetHost: View {
             HStack(spacing: CheinSpace.side) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     Button {
-                        store.sheet = nil
                         store.toast(t(item.3, outcomes[index]))
+                        closeSheet()
                     } label: {
                         VStack(spacing: CheinRadius.s) {
                             Image(systemName: item.0)
@@ -93,7 +202,7 @@ struct L11SheetHost: View {
                         }
                         .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side, minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
                 }
             }
         }
@@ -116,7 +225,7 @@ struct L11SheetHost: View {
                             .foregroundStyle(star <= store.reviewRating ? CheinColor.warning : CheinColor.textTertiary)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
                     .accessibilityLabel(t("\(star) 星", "\(star) stars"))
                 }
             }
@@ -155,7 +264,7 @@ struct L11SheetHost: View {
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
                     .accessibilityLabel(t("查看评论大图", "View comment image"))
                     Button {
                         store.reviewImages = max(0, store.reviewImages - 1)
@@ -166,7 +275,7 @@ struct L11SheetHost: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
                     .accessibilityLabel(t("删除这张评论图", "Delete this comment image"))
                 }
             }
@@ -186,7 +295,7 @@ struct L11SheetHost: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L11PressStyle())
             }
             }
         }
@@ -213,7 +322,7 @@ struct L11SheetHost: View {
                         .fixedSize(horizontal: false, vertical: true)
                     CheinButton(t("新增参与人信息", "Add participant info")) {
                         store.openFormOnAppear = true
-                        store.sheet = nil
+                        closeSheet()
                         store.go(CheinLink.to("participant-pick"))
                     }
                 }
@@ -243,7 +352,7 @@ struct L11SheetHost: View {
                             .frame(minHeight: CheinSpace.rowHeight)
                             .background(selected ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L11PressStyle())
                     }
                 }
             }
@@ -251,7 +360,7 @@ struct L11SheetHost: View {
                 finishParticipants()
             }
             CheinButton(t("管理参与人信息", "Manage participant info"), kind: .secondary) {
-                store.sheet = nil
+                closeSheet()
                 store.go(CheinLink.to("participant-pick"))
             }
         }
@@ -286,7 +395,7 @@ struct L11SheetHost: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .background(selected ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L11PressStyle())
                 .accessibilityAddTraits(selected ? .isSelected : .isButton)
             }
         }
@@ -316,7 +425,7 @@ struct L11SheetHost: View {
                 .frame(minHeight: CheinSpace.rowHeight)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L11PressStyle())
             Text(t("可用（\(usable.count)）", "Available (\(usable.count))"))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -326,7 +435,7 @@ struct L11SheetHost: View {
                 .foregroundStyle(CheinColor.textSecondary)
             ForEach(unusable, id: \.id) { coupon in couponCard(coupon, usable: false) }
             CheinButton(t("查看我的优惠券", "View my coupons"), kind: .secondary) {
-                store.sheet = nil
+                closeSheet()
                 store.go(CheinLink.to("coupon-wallet"))
             }
         }
@@ -383,7 +492,7 @@ struct L11SheetHost: View {
             .background(CheinColor.surface)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L11PressStyle())
         .accessibilityAddTraits(store.couponID == coupon.id ? .isSelected : .isButton)
     }
 
@@ -469,7 +578,7 @@ struct L11SheetHost: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L11PressStyle())
     }
 
     private func sim(_ title: String, action: @escaping () -> Void) -> some View {
@@ -482,7 +591,7 @@ struct L11SheetHost: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L11PressStyle())
     }
 
     @ViewBuilder
@@ -550,7 +659,7 @@ struct L11SheetHost: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 CheinButton(t("知道了", "Got it"), kind: .secondary) {
-                    store.sheet = nil
+                    closeSheet()
                 }
             }
         }
@@ -608,7 +717,7 @@ struct L11SheetHost: View {
     }
 
     private func finishParticipants() {
-        store.sheet = nil
+        closeSheet()
         guard store.picked.count < store.need else { return }
         store.triedParticipants = true
         let missing = store.need - store.picked.count
@@ -628,7 +737,7 @@ struct L11SheetHost: View {
         store.tid = id
         if store.qty > store.maxQty { store.qty = store.maxQty }
         store.trimPicked()
-        store.sheet = nil
+        closeSheet()
         let name = next.name.text(lang)
         store.toast(t("已切换为\(name)", "Switched to \(name)"))
     }
@@ -636,7 +745,7 @@ struct L11SheetHost: View {
     private func chooseCoupon(_ id: String) {
         if id.isEmpty {
             store.couponID = nil
-            store.sheet = nil
+            closeSheet()
             store.pulse(.selection)
             return
         }
@@ -646,13 +755,13 @@ struct L11SheetHost: View {
             return
         }
         store.couponID = id
-        store.sheet = nil
+        closeSheet()
         let name = coupon.name.text(lang)
         store.toast(t("已使用「\(name)」", "Used “\(name)”"))
     }
 
     private func cancelPay() {
-        store.sheet = nil
+        closeSheet()
         store.toast(t("您已取消支付", "You canceled the payment"), haptic: .warning)
     }
 
@@ -676,14 +785,14 @@ struct L11SheetHost: View {
         if let editingID = store.editingID, let index = store.participants.firstIndex(where: { $0.id == editingID }) {
             store.participants[index].name = name
             store.participants[index].phone = phone
-            store.sheet = nil
+            closeSheet()
             store.toast(t("已保存", "Saved"), haptic: .success)
         } else {
             let id = "p\(store.participants.count + 1)"
             store.participants.append(L11Participant(id: id, name: name, phone: phone))
             if store.picked.count < store.need { store.picked.append(id) }
             if store.participantState == "empty" { store.participantState = "normal" }
-            store.sheet = nil
+            closeSheet()
             store.toast(t("已新增参与人", "Participant added"), haptic: .success)
         }
     }
@@ -697,16 +806,31 @@ struct L11DialogOverlay: View {
     var store: L11Store
     var dialog: L11Dialog
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    @State private var drag: CGFloat = 0
+
+    private var menu: Bool {
+        switch dialog {
+        case .address, .more: true
+        default: false
+        }
+    }
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: menu ? .bottom : .center) {
             CheinColor.ground
+                .opacity(shown ? 0.72 * max(0, 1 - max(drag, 0) / CheinSpace.rowHeight / 4) : 0)
                 .ignoresSafeArea()
                 .onTapGesture {
-                    store.dialog = nil
                     store.pulse(.selection)
+                    dismissDialog()
                 }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: CheinSpace.side + CheinSpace.cardGap + CheinRadius.xs, height: CheinRadius.xs / 2)
+                    .frame(maxWidth: .infinity)
                 Text(copy.title)
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -721,9 +845,57 @@ struct L11DialogOverlay: View {
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
             .contentShape(CheinRadius.continuous(CheinRadius.sheet))
             .padding(CheinSpace.side)
+            .scaleEffect(menu ? 1 : (shown ? 1 : 0.92))
+            .offset(y: menu ? (shown ? drag : CheinSpace.rowHeight * 8) : 0)
+            .opacity(shown ? 1 : 0)
+            .gesture(menuDrag)
+        }
+        .onAppear {
+            if reduceMotion {
+                shown = true
+            } else if menu {
+                withAnimation(CheinMotion.sheet) { shown = true }
+                withAnimation(CheinMotion.glass) { shown = true }
+            } else {
+                withAnimation(CheinMotion.pop) { shown = true }
+            }
+        }
+    }
+
+    private var menuDrag: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                guard menu else { return }
+                let raw = value.translation.height
+                drag = raw < 0 ? -pow(-raw, 0.7) : raw
+            }
+            .onEnded { value in
+                guard menu else { return }
+                if value.translation.height > CheinSpace.rowHeight * 2 {
+                    store.pulse(.light)
+                    dismissDialog()
+                } else {
+                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    private func dismissDialog() {
+        let finish = {
+            store.dialog = nil
+        }
+        if reduceMotion {
+            finish()
+            return
+        }
+        withAnimation(menu ? CheinMotion.sheet : CheinMotion.pop, completionCriteria: .logicallyComplete) {
+            shown = false
+            if menu { drag = CheinSpace.rowHeight * 8 }
+        } completion: {
+            finish()
         }
     }
 
@@ -748,8 +920,8 @@ struct L11DialogOverlay: View {
             }
             if copy.cancel.isEmpty == false {
                 CheinButton(copy.cancel, kind: .secondary) {
-                    store.dialog = nil
                     store.pulse(.selection)
+                    dismissDialog()
                 }
             }
         }
@@ -758,26 +930,26 @@ struct L11DialogOverlay: View {
     private func addressActions(full: Bool) -> some View {
         VStack(spacing: CheinRadius.s) {
             CheinButton(t("在地图中打开", "Open in Maps"), kind: .secondary) {
-                store.dialog = nil
                 store.go(CheinLink.to("roam-map"))
+                dismissDialog()
             }
             if full {
                 CheinButton(t("用 Apple 地图导航", "Navigate with Apple Maps"), kind: .secondary) {
-                    store.dialog = nil
                     store.toast(t("正在打开 Apple 地图", "Opening Apple Maps"))
+                    dismissDialog()
                 }
                 CheinButton(t("用高德地图导航", "Navigate with Amap"), kind: .secondary) {
-                    store.dialog = nil
                     store.toast(t("正在打开高德地图", "Opening Amap"))
+                    dismissDialog()
                 }
             }
             CheinButton(t("复制地址", "Copy address"), kind: .secondary) {
-                store.dialog = nil
                 store.toast(t("地址已复制", "Address copied"))
+                dismissDialog()
             }
             CheinButton(t("取消", "Cancel"), kind: .secondary) {
-                store.dialog = nil
                 store.pulse(.selection)
+                dismissDialog()
             }
         }
     }
@@ -786,20 +958,20 @@ struct L11DialogOverlay: View {
         VStack(spacing: CheinRadius.s) {
             CheinButton(t("分享活动", "Share event"), kind: .secondary) { store.openShare() }
             CheinButton(t("复制活动链接", "Copy event link"), kind: .secondary) {
-                store.dialog = nil
                 store.toast(t("链接已复制", "Link copied"))
+                dismissDialog()
             }
             CheinButton(t("查看主题路线", "View theme route"), kind: .secondary) {
-                store.dialog = nil
                 store.go(CheinLink.to("topic-detail"))
+                dismissDialog()
             }
             L11Pill(title: t("举报活动", "Report event"), kind: .destructive, haptic: .warning) {
-                store.dialog = nil
                 store.go(CheinLink.to("report"))
+                dismissDialog()
             }
             CheinButton(t("取消", "Cancel"), kind: .secondary) {
-                store.dialog = nil
                 store.pulse(.selection)
+                dismissDialog()
             }
         }
     }
@@ -845,23 +1017,23 @@ struct L11DialogOverlay: View {
         case .nonrefundable:
             store.confirmNonrefundable()
         case .pendingPay:
-            store.dialog = nil
             store.go(CheinLink.to("order-detail"))
+            dismissDialog()
         case .leaveWaitlist, .giveUpSpot:
             store.waitlist = .left
             store.checkoutState = "sold-out"
-            store.dialog = nil
             store.toast(t("已退出候补", "Left the waitlist"), haptic: .warning)
+            dismissDialog()
         case .deleteParticipant:
             guard let editingID = store.editingID else { return }
             store.participants.removeAll { $0.id == editingID }
             store.picked.removeAll { $0 == editingID }
-            store.dialog = nil
             store.sheet = nil
             store.toast(t("已删除", "Deleted"), haptic: .warning)
+            dismissDialog()
         case .reward:
-            store.dialog = nil
             store.pulse(.selection)
+            dismissDialog()
         case .address, .more:
             break
         }
@@ -869,5 +1041,13 @@ struct L11DialogOverlay: View {
 
     private func t(_ zh: String, _ en: String) -> String {
         L11TextPair.text(lang, zh: zh, en: en)
+    }
+}
+
+struct L11PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }

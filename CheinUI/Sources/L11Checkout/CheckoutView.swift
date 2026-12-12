@@ -11,6 +11,10 @@ struct CheckoutView: View {
     @State private var consentAlert = false
     @State private var notice: CheckoutNotice?
     @State private var childAges = [8, 5]
+    @State private var openAge: Int?
+    @State private var swipeX: CGFloat = 0
+    @State private var swiping = false
+    @State private var pageWidth: CGFloat = 1
 
     private var state: String { store.checkoutState }
     private var activity: L11Activity { store.activity }
@@ -75,8 +79,17 @@ struct CheckoutView: View {
         .overlay {
             if let notice {
                 noticeCard(notice)
+                    .transition(.scale(scale: 0.92).combined(with: .opacity))
             }
         }
+        .animation(CheinMotion.pop, value: notice)
+        .offset(x: swipeX)
+        .simultaneousGesture(swipeBack)
+        .background(
+            GeometryReader { geo in
+                Color.clear.onAppear { pageWidth = geo.size.width }
+            }
+        )
         .l11Nav(title: t("结算", "Checkout"), back: { store.pop() }, trailing: { EmptyView() })
         .task(id: state) { await follow(state) }
         .onChange(of: store.promo) { _, next in
@@ -182,25 +195,44 @@ struct CheckoutView: View {
             Text(t("年龄", "Age"))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
-            Menu {
-                ForEach(1...15, id: \.self) { age in
-                    Button {
-                        childAges[index] = age
-                        store.pulse(.selection)
-                    } label: {
-                        Text(ageLabel(age))
+            VStack(alignment: .trailing, spacing: CheinRadius.xs) {
+                Button {
+                    withAnimation(CheinMotion.pop) {
+                        openAge = openAge == index ? nil : index
                     }
+                    store.pulse(.selection)
+                } label: {
+                    Text(ageLabel(childAges[index]))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .background(CheinColor.secondaryFill, in: Capsule())
                 }
-            } label: {
-                Text(ageLabel(childAges[index]))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                    .background(CheinColor.secondaryFill, in: Capsule())
+                .buttonStyle(L11PressStyle())
+                .accessibilityLabel(t("\(title)的年龄", "Age for \(title)"))
+                if openAge == index {
+                    VStack(spacing: 0) {
+                        ForEach(1...15, id: \.self) { age in
+                            Button {
+                                childAges[index] = age
+                                withAnimation(CheinMotion.pop) { openAge = nil }
+                                store.pulse(.selection)
+                            } label: {
+                                Text(ageLabel(age))
+                                    .font(.chein(.body))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            }
+                            .buttonStyle(L11PressStyle())
+                        }
+                    }
+                    .frame(width: CheinSpace.rowHeight + CheinSpace.side)
+                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                    .transition(.scale(scale: 0.92).combined(with: .opacity))
+                }
             }
-            .accessibilityLabel(t("\(title)的年龄", "Age for \(title)"))
         }
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
@@ -287,7 +319,7 @@ struct CheckoutView: View {
             .frame(minHeight: CheinHit.minimum)
             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L11PressStyle())
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .accessibilityLabel(t("你已报名这场活动，点击查看我的报名", "You've signed up for this event. Tap to view my sign-ups"))
@@ -326,7 +358,7 @@ struct CheckoutView: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L11PressStyle())
             participantBody
         }
         .padding(.horizontal, CheinSpace.side)
@@ -374,7 +406,7 @@ struct CheckoutView: View {
                             }
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L11PressStyle())
                     }
                 }
             }
@@ -434,7 +466,7 @@ struct CheckoutView: View {
                 }
                 .frame(minHeight: CheinSpace.rowHeight)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L11PressStyle())
             .accessibilityLabel(t("在地图中打开 \(activity.address.text(lang))", "Open in Maps \(activity.address.text(lang))"))
         }
     }
@@ -449,7 +481,7 @@ struct CheckoutView: View {
                     } label: {
                         feeLine(quote.ticket.name.text(lang), value: ticketPrice, chevron: true)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
                     .accessibilityLabel(t("切换票种，当前 \(quote.ticket.name.text(lang))", "Switch ticket type, current: \(quote.ticket.name.text(lang))"))
                 } else {
                     feeLine(quote.ticket.name.text(lang), value: ticketPrice)
@@ -464,7 +496,7 @@ struct CheckoutView: View {
                     } label: {
                         feeLine(t("优惠券", "Coupon"), value: couponSummary.text, valueColor: couponSummary.color, chevron: true)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
                     .accessibilityLabel(t("选择优惠券", "Choose a coupon"))
                     if store.promo.isEmpty == false {
                         feeLine(
@@ -479,7 +511,7 @@ struct CheckoutView: View {
                     } label: {
                         pointsLine
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L11PressStyle())
                     .accessibilityAddTraits(.isToggle)
                     .accessibilityValue(store.usePoints ? t("已开启", "On") : t("已关闭", "Off"))
                 }
@@ -546,7 +578,7 @@ struct CheckoutView: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L11PressStyle())
         .accessibilityLabel(label)
     }
 
@@ -709,6 +741,8 @@ struct CheckoutView: View {
                                 .foregroundStyle(CheinColor.primaryText)
                         }
                         .frame(width: CheinRadius.card + CheinRadius.xs, height: CheinRadius.card + CheinRadius.xs)
+                        .scaleEffect(store.promo.isEmpty ? 0.92 : 1)
+                        .animation(CheinMotion.pop, value: store.promo.isEmpty)
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
                             Text(t("\(store.promo) 已生效", "\(store.promo) In effect"))
                                 .font(.chein(.body, weight: .semibold))
@@ -730,7 +764,7 @@ struct CheckoutView: View {
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                 .background(.ultraThinMaterial, in: Circle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L11PressStyle())
                         .accessibilityLabel(t("清除优惠码", "Clear promo code"))
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -809,7 +843,7 @@ struct CheckoutView: View {
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             .background(store.promoBusy ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L11PressStyle())
         .disabled(store.promoBusy)
     }
 
@@ -897,7 +931,7 @@ struct CheckoutView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L11PressStyle())
         case .waiting:
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
@@ -950,7 +984,7 @@ struct CheckoutView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: CheinHit.minimum, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L11PressStyle())
         .disabled(refreshingWaitlist)
     }
 
@@ -965,7 +999,7 @@ struct CheckoutView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: CheinHit.minimum, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L11PressStyle())
     }
 
     private var payBar: some View {
@@ -1028,7 +1062,7 @@ struct CheckoutView: View {
             }
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L11PressStyle())
         .accessibilityAddTraits(.isToggle)
         .offset(x: consentAlert ? CheinRadius.xs : 0)
         .animation(CheinMotion.press, value: consentAlert)
@@ -1279,7 +1313,7 @@ struct CheckoutView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L11PressStyle())
                 .frame(minHeight: CheinHit.minimum)
                 .disabled(busy)
             }
@@ -1288,6 +1322,29 @@ struct CheckoutView: View {
         .padding(.vertical, CheinRadius.s)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+    }
+
+    private var swipeBack: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.s)
+            .onChanged { value in
+                if swiping == false {
+                    swiping = value.startLocation.x < CheinSpace.side + CheinRadius.s
+                }
+                if swiping {
+                    swipeX = max(0, value.translation.width)
+                }
+            }
+            .onEnded { value in
+                let armed = swiping || value.startLocation.x < CheinSpace.side + CheinRadius.s
+                swiping = false
+                guard armed else { return }
+                if value.translation.width > pageWidth * 0.5 {
+                    withAnimation(CheinMotion.swipeBackFinish) { swipeX = pageWidth }
+                    store.pop()
+                } else {
+                    withAnimation(CheinMotion.swipeBackCancel) { swipeX = 0 }
+                }
+            }
     }
 
     private func t(_ zh: String, _ en: String) -> String {
