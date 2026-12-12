@@ -11,6 +11,7 @@ struct L13RefundView: View {
     @State private var note = ""
     @State private var missing: String?
     @State private var primed = false
+    @State private var showTitle = false
 
     init(state: String) {
         self.state = state
@@ -23,7 +24,10 @@ struct L13RefundView: View {
     var body: some View {
         Group {
             if live == "loading" {
-                L13Skeleton()
+                VStack(alignment: .leading, spacing: 0) {
+                    L13LargeTitle(copy: L13Copy.refundTitle)
+                    L13Skeleton(thumbs: true)
+                }
             } else if live == "success" {
                 success
             } else if live == "failed" {
@@ -36,7 +40,11 @@ struct L13RefundView: View {
                 form
             }
         }
-        .modifier(L13Chrome(title: L13Copy.refundTitle, trailing: nil))
+        .modifier(L13Chrome(title: L13Copy.refundTitle, showsHeading: showTitle, trailing: nil))
+        .onPreferenceChange(L13ScrollMinY.self) { y in
+            let next = y < -48
+            if next != showTitle { showTitle = next }
+        }
         .onAppear(perform: prime)
         .task(id: live) {
             guard live == "submitting" else { return }
@@ -62,9 +70,13 @@ struct L13RefundView: View {
             session.go("order-detail")
         } label: {
             HStack(alignment: .top, spacing: CheinSpace.side) {
-                RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
                     .fill(L13ToneColor.ink(order.modeTone).opacity(0.35))
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    .frame(width: 112, height: 70)
+                    .overlay {
+                        Image(systemName: "map")
+                            .foregroundStyle(CheinColor.textPrimary)
+                    }
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     Text(order.title.text(lang))
                         .font(.chein(.body, weight: .bold))
@@ -90,15 +102,21 @@ struct L13RefundView: View {
         .padding(.top, CheinSpace.side)
         .contextMenu {
             Button(L13Copy.share.text(lang)) { session.openShare() }
-            Button(L13Copy.favorite.text(lang)) { session.toast(L13Copy.saved, haptic: .success) }
-            Button(L13Copy.linkCopied.text(lang)) { session.copyOutcome(order.number, L13Copy.linkCopied) }
-            Button(L13Copy.lessLikeThis.text(lang)) { session.toast(L13Copy.lessLikeThis, haptic: .selection) }
+            Button(L13Copy.favorite.text(lang)) { session.toast(L13Copy.savedLong, haptic: .success) }
+            Button(L13Copy.copyLink.text(lang)) { session.copyOutcome(order.number, L13Copy.linkCopied) }
+            Button(L13Copy.preview.text(lang)) {
+                session.orderID = order.id
+                session.go("order-detail")
+            }
+            Button(L13Copy.notInterested.text(lang)) { session.toast(L13Copy.lessLikeThis, haptic: .selection) }
         }
     }
 
     private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                L13ScrollProbe()
+                L13LargeTitle(copy: L13Copy.refundTitle)
                 summary
                 if order.qty > 1 {
                     L13SectionTitle(copy: L13Copy.howMany)
@@ -140,23 +158,31 @@ struct L13RefundView: View {
                     }
                 }
                 if reason == L13Fixtures.reasons.count - 1 {
-                    TextEditor(text: $note)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .scrollContentBackground(.hidden)
-                        .padding(CheinSpace.side)
-                        .frame(minHeight: CheinSpace.rowHeight)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, CheinSpace.side)
-                        .accessibilityLabel(Text(L13Copy.noteLabel.text(lang)))
-                        .onChange(of: note) { _, new in
-                            if new.count > 200 { note = String(new.prefix(200)) }
+                    ZStack(alignment: .topLeading) {
+                        if note.isEmpty {
+                            Text(L13Copy.notePlaceholder.text(lang))
+                                .font(.chein(.body))
+                                .foregroundStyle(CheinColor.textTertiary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(CheinSpace.side)
+                                .allowsHitTesting(false)
                         }
+                        TextEditor(text: $note)
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .scrollContentBackground(.hidden)
+                            .padding(CheinRadius.s)
+                            .frame(minHeight: CheinSpace.fieldHeight)
+                    }
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.side)
+                    .accessibilityLabel(Text(L13Copy.noteLabel.text(lang)))
+                    .onChange(of: note) { _, new in
+                        if new.count > 200 { note = String(new.prefix(200)) }
+                    }
                     L13Text(copy: L13Copy.noteCount(note.count), style: .caption, color: CheinColor.textTertiary, alignment: .trailing)
                         .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.horizontal, CheinSpace.side)
-                    L13Text(copy: L13Copy.notePlaceholder, style: .caption, color: CheinColor.textTertiary)
                         .padding(.horizontal, CheinSpace.side)
                 }
                 L13SectionTitle(copy: L13Copy.refundAmount)
@@ -189,8 +215,10 @@ struct L13RefundView: View {
                 VStack(spacing: CheinSpace.side) {
                     if live == "submitting" {
                         ProgressView()
+                            .tint(CheinColor.destructive)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.destructive, in: Capsule())
+                            .background(CheinColor.destructive.opacity(0.16), in: Capsule())
+                            .accessibilityLabel(Text(L13Copy.submitRefund.text(lang)))
                     } else {
                         L13Pill(title: L13Copy.submitRefund.text(lang), role: .destructive, dimmed: reason < 0) {
                             submit()
@@ -207,6 +235,7 @@ struct L13RefundView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .coordinateSpace(name: "l13scroll")
     }
 
     private func step(_ up: Bool) -> some View {
@@ -243,7 +272,7 @@ struct L13RefundView: View {
     private func submit() {
         guard reason >= 0 else {
             missing = L13Copy.chooseReason.text(lang)
-            session.pulse(.warning)
+            session.toast(L13Copy.chooseReason, haptic: .warning)
             return
         }
         missing = nil
@@ -261,6 +290,8 @@ struct L13RefundView: View {
     private var success: some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
+                L13ScrollProbe()
+                L13LargeTitle(copy: L13Copy.refundTitle)
                 result(symbol: "checkmark", tint: CheinColor.success, title: L13Copy.submitted, detail: L13Copy.refundEstimate(cash: L13Money.exact(calc.cash), points: calc.points))
                 L13Timeline(steps: [
                     L13TimelineStep(id: "ask", title: L13Copy.submitRefund, time: L13Copy.justReason(reason >= 0 ? L13Fixtures.reasons[reason].text(lang) : L13Fixtures.reasons[0].text(lang)), phase: .done),
@@ -277,23 +308,31 @@ struct L13RefundView: View {
             }
             .padding(CheinSpace.side)
         }
+        .coordinateSpace(name: "l13scroll")
     }
 
     private var failed: some View {
-        VStack(spacing: CheinSpace.side) {
-            result(symbol: "xmark", tint: CheinColor.destructive, title: L13Copy.notSubmitted, detail: L13Copy.notSubmittedDetail)
-            L13Pill(title: L13Copy.refreshRetry.text(lang)) {
-                live = "normal"
-                session.pulse(.success)
+        ScrollView {
+            VStack(spacing: CheinSpace.side) {
+                L13ScrollProbe()
+                L13LargeTitle(copy: L13Copy.refundTitle)
+                result(symbol: "xmark", tint: CheinColor.destructive, title: L13Copy.notSubmitted, detail: L13Copy.notSubmittedDetail)
+                L13Pill(title: L13Copy.refreshRetry.text(lang)) {
+                    live = "normal"
+                    session.pulse(.success)
+                }
+                L13Pill(title: L13Copy.contact.text(lang), role: .secondary) { session.sheet = .customerService }
             }
-            L13Pill(title: L13Copy.contact.text(lang), role: .secondary) { session.sheet = .customerService }
+            .padding(CheinSpace.side)
         }
-        .padding(CheinSpace.side)
+        .coordinateSpace(name: "l13scroll")
     }
 
     private var closed: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L13ScrollProbe()
+                L13LargeTitle(copy: L13Copy.refundTitle)
                 L13Banner(copy: L13Copy.deadlineBanner)
                 summary
                 L13StatusBlock(title: L13Copy.cannotSelf, detail: L13Copy.cannotSelfDetail, symbol: "lock", actionTitle: L13Copy.requestManual) {
@@ -310,20 +349,29 @@ struct L13RefundView: View {
                     .padding(.horizontal, CheinSpace.side)
             }
         }
+        .coordinateSpace(name: "l13scroll")
     }
 
     private var half: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L13LargeTitle(copy: L13Copy.refundTitle)
+        ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L13KVRow(label: L13Copy.paidShort.text(lang), value: L13Copy.halfAmount.text(lang))
-                L13KVRow(label: L13Copy.halfRule.text(lang), value: L13Copy.halfRefund.text(lang), valueColor: CheinColor.warning)
-                L13KVRow(label: L13Copy.feeWord.text(lang), value: L13Copy.halfRefund.text(lang))
+                L13ScrollProbe()
+                L13LargeTitle(copy: L13Copy.refundTitle)
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    L13KVRow(label: L13Copy.paidShort.text(lang), value: L13Copy.halfAmount.text(lang))
+                    L13KVRow(label: L13Copy.halfRule.text(lang), value: L13Copy.halfRefund.text(lang), valueColor: CheinColor.warning)
+                    L13KVRow(label: L13Copy.feeWord.text(lang), value: L13Copy.halfRefund.text(lang))
+                }
+                .padding(.vertical, CheinRadius.s)
+                .background(CheinColor.warning.opacity(0.12), in: CheinRadius.continuous(CheinRadius.card))
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text(L13Copy.refundAmount.text(lang)))
+                L13Footnote(copy: L13Copy.halfFoot)
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(.horizontal, CheinSpace.side)
-            L13Footnote(copy: L13Copy.halfFoot)
-            Spacer()
+        }
+        .coordinateSpace(name: "l13scroll")
+        .safeAreaInset(edge: .bottom) {
             HStack(spacing: CheinSpace.side) {
                 L13Pill(title: L13Copy.notNow.text(lang), role: .secondary) { session.back() }
                 L13Pill(title: L13Copy.halfButton.text(lang)) {
@@ -338,6 +386,7 @@ struct L13RefundView: View {
                 }
             }
             .padding(CheinSpace.side)
+            .background(CheinColor.ground)
         }
     }
 

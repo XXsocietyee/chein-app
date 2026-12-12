@@ -101,8 +101,8 @@ struct L13Order: Identifiable {
 
     var gross: Double { price * Double(qty) }
     var wechat: Double { gross - pointYuan }
-    var family: Bool { ticket.en.hasPrefix("Family") }
-    var explore: Bool { mode.en == "Free Explore" }
+    var family: Bool { ticket.zh.contains("亲子") }
+    var explore: Bool { mode.zh == "自由探索" }
 }
 
 struct L13TeamRef {

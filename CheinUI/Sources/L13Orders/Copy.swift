@@ -61,6 +61,7 @@ enum L13Copy {
     static let paying = CheinCopy(zh: "支付中...", en: "Paying...")
     static let details = CheinCopy(zh: "详情", en: "Details")
     static let progress = CheinCopy(zh: "进度", en: "Progress")
+    static let viewProgress = CheinCopy(zh: "查看处理进度", en: "View progress")
     static let refundDetails = CheinCopy(zh: "退款详情", en: "Refund details")
     static let refund = CheinCopy(zh: "退款", en: "Refund")
     static let due = CheinCopy(zh: "待付款", en: "Awaiting payment")
@@ -222,7 +223,7 @@ enum L13Copy {
     static let following = CheinCopy(zh: "已关注", en: "Following")
     static let follow = CheinCopy(zh: "关注主办俱乐部", en: "Follow the host club")
     static let joinClub = CheinCopy(zh: "加入俱乐部", en: "Join club")
-    static let followed = CheinCopy(zh: "已关注主办俱乐部", en: "You're following the host club")
+    static let followed = CheinCopy(zh: "已关注主办俱乐部", en: "Following the host club")
     static let unfollowed = CheinCopy(zh: "已取消关注", en: "Unfollowed")
     static let takeALook = CheinCopy(zh: "去看看", en: "Take a look")
     static let nextSession = CheinCopy(zh: "下一期 · 12月26日 外滩夜行（跨年场）", en: "Next session · Dec 26 Bund Night Walk (New Year's Eve edition)")
@@ -234,7 +235,7 @@ enum L13Copy {
     static let viewRecord = CheinCopy(zh: "查看记录", en: "View record")
     static let signUpAgain = CheinCopy(zh: "再次报名", en: "Sign up again")
     static let chapter1 = CheinCopy(zh: "第一章 · 老码头", en: "Chapter 1 · Old Dock")
-    static let chapter2 = CheinCopy(zh: "第二章 · 外白渡桥", en: "Chapter 2 · Garden Bridge")
+    static let chapter2 = CheinCopy(zh: "第二章 · 外白渡桥", en: "Chapter 2 · Waibaidu Bridge")
     static let chapter3 = CheinCopy(zh: "第三章 · 和平饭店", en: "Chapter 3 · Peace Hotel")
 
     static let refundRules = CheinCopy(zh: "退款规则", en: "Refund rules")
@@ -305,7 +306,7 @@ enum L13Copy {
     static let dec11_1502 = CheinCopy(zh: "12月11日 15:02", en: "Dec 11, 15:02")
     static let nov29 = CheinCopy(zh: "11月29日 10:02", en: "Nov 29, 10:02")
     static let dec12_1930 = CheinCopy(zh: "12月12日 19:30", en: "Dec 12, 19:30")
-    static let sessionCancel = CheinCopy(zh: "场次临时取消", en: "The session was canceled")
+    static let sessionCancel = CheinCopy(zh: "场次临时取消", en: "Session canceled at short notice")
 
     static let walletLogin = CheinCopy(zh: "登录后查看票夹", en: "Log in to view your Tickets wallet")
     static let walletLoginDetail = CheinCopy(zh: "登录城瘾，票会自动放进票夹", en: "Log in to Chein and tickets go into your wallet automatically")
@@ -576,6 +577,9 @@ enum L13Copy {
 
     static let usedOnDec11 = CheinCopy(zh: "12月11日 15:02 已核销", en: "Redeemed Dec 11, 15:02")
     static let favorite = CheinCopy(zh: "收藏", en: "Save")
+    static let preview = CheinCopy(zh: "预览", en: "Preview")
+    static let notInterested = CheinCopy(zh: "不感兴趣", en: "Not interested")
+    static let savedLong = CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it under Me, Saved.")
 
     static func sentTo(_ name: String) -> CheinCopy {
         CheinCopy(zh: "已发送给 \(name)", en: "Sent to \(name)")

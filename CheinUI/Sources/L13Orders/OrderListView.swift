@@ -8,6 +8,7 @@ struct L13OrderListView: View {
     @State private var live: String
     @State private var tab = 0
     @State private var payingID: String?
+    @State private var retrying = false
 
     init(state: String) {
         self.state = state
@@ -73,11 +74,10 @@ struct L13OrderListView: View {
                 session.go("my-projects")
             }
         case "loading":
-            L13Skeleton()
+            L13Skeleton(thumbs: true)
         case "error":
             L13StatusBlock(title: L13Copy.loadFailed, detail: L13Copy.loadFailedDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
-                live = "normal"
-                session.pulse(.success)
+                recover()
             }
         case "empty":
             L13StatusBlock(title: L13Copy.emptyTitle, detail: L13Copy.emptyDetail, symbol: "ticket", actionTitle: L13Copy.discover) {
@@ -85,9 +85,8 @@ struct L13OrderListView: View {
             }
         default:
             if live == "partial" {
-                L13Banner(copy: L13Copy.refreshFailed, actionTitle: L13Copy.retry) {
-                    live = "normal"
-                    session.pulse(.success)
+                L13Banner(copy: L13Copy.refreshFailed, tone: .err, actionTitle: L13Copy.retry) {
+                    recover()
                 }
                 .padding(.top, CheinSpace.side)
             }
@@ -117,6 +116,17 @@ struct L13OrderListView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, CheinSpace.side)
             }
+        }
+    }
+
+    private func recover() {
+        guard retrying == false else { return }
+        retrying = true
+        Task {
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            retrying = false
+            live = "normal"
+            session.pulse(.success)
         }
     }
 
@@ -204,23 +214,26 @@ struct L13OrderCard: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: CheinSpace.side) {
-                RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
                     .fill(L13ToneColor.ink(order.modeTone).opacity(0.35))
-                    .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight)
+                    .frame(width: 118, height: 74)
                     .overlay {
                         Image(systemName: "map")
                             .font(.chein(.title3))
                             .foregroundStyle(CheinColor.textPrimary)
                     }
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    HStack(alignment: .firstTextBaseline) {
+                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
                         Text(order.mode.text(lang))
                             .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(L13ToneColor.ink(order.modeTone))
+                            .foregroundStyle(modeInk)
                             .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: CheinSpace.side)
+                            .padding(.horizontal, CheinRadius.xs)
+                            .padding(.vertical, 2)
+                            .background(modeFill, in: CheinRadius.continuous(CheinRadius.xs))
+                        Spacer(minLength: CheinRadius.s)
                         Text(order.status.text.text(lang))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(L13ToneColor.ink(order.status.tone))
@@ -251,48 +264,86 @@ struct L13OrderCard: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { onAction(.open) }
+            Rectangle()
+                .fill(CheinColor.textTertiary.opacity(0.35))
+                .frame(height: 0.5)
+                .padding(.top, CheinRadius.s)
             HStack(alignment: .center, spacing: CheinSpace.side) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    Text((order.status == .pendingPayment ? L13Copy.due : L13Copy.paidLabel).text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
-                    Text(L13Money.compact(order.wechat))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                }
-                .onTapGesture { onAction(.open) }
+                amount
+                    .onTapGesture { onAction(.open) }
                 Spacer(minLength: CheinSpace.side)
                 actions
             }
+            .padding(.top, CheinRadius.s)
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    private var modeInk: Color {
+        order.modeTone == .mute ? CheinColor.textSecondary : L13ToneColor.ink(order.modeTone)
+    }
+
+    private var modeFill: Color {
+        order.modeTone == .mute ? CheinColor.secondaryFill : L13ToneColor.ink(order.modeTone).opacity(0.16)
+    }
+
+    private var amount: some View {
+        let label = (order.status == .pendingPayment ? L13Copy.due : L13Copy.paidLabel).text(lang)
+        let colon = lang == .en ? ": " : "："
+        return (
+            Text(label + colon)
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textSecondary)
+            + Text(L13Money.compact(order.wechat))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+        )
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
     private var actions: some View {
         switch order.status {
         case .pendingPayment:
-            HStack(spacing: CheinSpace.side) {
-                L13Pill(title: L13Copy.cancel.text(lang), role: .secondary, fills: false, tall: false) { onAction(.cancel) }
-                L13Pill(title: (paying ? L13Copy.paying : L13Copy.pay).text(lang), fills: false, tall: false) { onAction(.pay) }
-                    .disabled(paying)
+            HStack(spacing: CheinRadius.s) {
+                cardButton(L13Copy.cancel, access: L13Copy.cancelOrder, primary: false) { onAction(.cancel) }
+                cardButton(paying ? L13Copy.paying : L13Copy.pay, access: L13Copy.pay, primary: true, disabled: paying) { onAction(.pay) }
             }
         case .notStarted:
-            HStack(spacing: CheinSpace.side) {
+            HStack(spacing: CheinRadius.s) {
                 if order.free {
-                    L13Pill(title: L13Copy.cancel.text(lang), role: .secondary, fills: false, tall: false) { onAction(.cancelFree) }
+                    cardButton(L13Copy.cancel, access: L13Copy.cancelSignup, primary: false) { onAction(.cancelFree) }
                 } else {
-                    L13Pill(title: L13Copy.refund.text(lang), role: .secondary, fills: false, tall: false) { onAction(.refund) }
+                    cardButton(L13Copy.refund, access: L13Copy.refundTitle, primary: false) { onAction(.refund) }
                 }
-                L13Pill(title: L13Copy.details.text(lang), role: .secondary, fills: false, tall: false) { onAction(.open) }
+                cardButton(L13Copy.details, access: L13Copy.viewDetails, primary: false) { onAction(.open) }
             }
+        case .inProgress:
+            cardButton(L13Copy.details, access: L13Copy.viewDetails, primary: false) { onAction(.open) }
         case .manualRefund:
-            L13Pill(title: L13Copy.progress.text(lang), role: .secondary, fills: false, tall: false) { onAction(.open) }
+            cardButton(L13Copy.progress, access: L13Copy.viewProgress, primary: false) { onAction(.open) }
         case .refunding, .refunded:
-            L13Pill(title: L13Copy.refundDetails.text(lang), role: .secondary, fills: false, tall: false) { onAction(.open) }
+            cardButton(L13Copy.refundDetails, access: L13Copy.refundDetails, primary: false) { onAction(.open) }
         default:
-            L13Pill(title: L13Copy.details.text(lang), role: .secondary, fills: false, tall: false) { onAction(.open) }
+            cardButton(L13Copy.details, access: L13Copy.viewDetails, primary: false) { onAction(.open) }
         }
+    }
+
+    private func cardButton(_ title: CheinCopy, access: CheinCopy, primary: Bool, disabled: Bool = false, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Text(title.text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.6 : 1)
+        .accessibilityLabel(Text(access.text(lang)))
     }
 }

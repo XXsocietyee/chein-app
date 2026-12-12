@@ -67,6 +67,7 @@ struct L13Chrome: ViewModifier {
     var title: CheinCopy
     var showsHeading = true
     var clear = false
+    var glassBack = false
     var trailing: L13Sheet?
     var info = false
     @EnvironmentObject private var session: L13Session
@@ -79,6 +80,11 @@ struct L13Chrome: ViewModifier {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     CheinBackButton { session.back() }
+                        .background {
+                            if glassBack {
+                                Circle().fill(.ultraThinMaterial)
+                            }
+                        }
                 }
                 if showsHeading {
                     ToolbarItem(placement: .principal) {
@@ -121,25 +127,60 @@ struct L13Overlay: View {
             if let dialog = session.dialog {
                 CheinColor.ground.opacity(0.55).ignoresSafeArea()
                     .onTapGesture { session.dialog = nil }
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    L13Text(copy: dialog.title, style: .title3, weight: .bold)
-                    L13Text(copy: dialog.message, style: .subhead, color: CheinColor.textSecondary)
-                    L13Pill(
-                        title: dialog.confirm.text(lang),
-                        role: dialog.destructive ? .destructive : .primary
-                    ) {
-                        session.confirmDialog()
+                VStack(spacing: CheinSpace.side) {
+                    if dialog.destructive {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.chein(.title2, weight: .semibold))
+                            .foregroundStyle(CheinColor.warning)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    L13Pill(title: dialog.cancel.text(lang), role: .secondary) {
+                    L13Text(copy: dialog.title, style: .title3, weight: .bold, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                    L13Text(copy: dialog.message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                    Button(action: session.confirmDialog) {
+                        Text(dialog.confirm.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(dialog.destructive ? CheinColor.destructive : CheinColor.primaryText)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                            .background(CheinColor.primaryFill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    Button {
                         session.dialog = nil
                         session.pulse(.selection)
+                    } label: {
+                        Text(dialog.cancel.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                            .background(CheinColor.secondaryFill, in: Capsule())
                     }
+                    .buttonStyle(.plain)
                 }
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
                 .padding(CheinSpace.side)
             }
             VStack {
+                if let toast = session.toastText {
+                    Text(toast)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinSpace.side)
+                }
                 Spacer()
                 if let undo = session.undo {
                     HStack(spacing: CheinSpace.side) {
@@ -163,17 +204,6 @@ struct L13Overlay: View {
                     .background(CheinColor.surface, in: Capsule())
                     .padding(.horizontal, CheinSpace.side)
                 }
-                if let toast = session.toastText {
-                    Text(toast)
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .padding(.horizontal, CheinSpace.side)
-                }
             }
             .padding(.bottom, CheinSpace.sectionTop)
             .animation(CheinMotion.sheet, value: session.toastText)
@@ -191,10 +221,14 @@ struct L13SheetHost: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                HStack {
-                    L13Text(copy: title, style: .title2, weight: .bold)
-                    Spacer()
-                    CheinGlassClose { session.sheet = nil }
+                ZStack {
+                    L13Text(copy: title, style: .title2, weight: .bold, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, CheinHit.minimum)
+                    HStack {
+                        Spacer(minLength: 0)
+                        CheinGlassClose { session.sheet = nil }
+                    }
                 }
                 content
             }
@@ -283,10 +317,10 @@ struct L13SheetHost: View {
             ])
         case .refundRules:
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L13Text(copy: L13Copy.ruleEarly, style: .subhead, color: CheinColor.textSecondary)
-                L13Text(copy: L13Copy.ruleLate, style: .subhead, color: CheinColor.textSecondary)
-                L13Text(copy: L13Copy.rulePoints, style: .subhead, color: CheinColor.textSecondary)
-                L13Text(copy: L13Copy.ruleSeats, style: .subhead, color: CheinColor.textSecondary)
+                ruleLine(L13Copy.ruleEarly)
+                ruleLine(L13Copy.ruleLate)
+                ruleLine(L13Copy.rulePoints)
+                ruleLine(L13Copy.ruleSeats)
                 L13Pill(title: L13Copy.gotIt.text(lang)) { session.sheet = nil }
             }
         case .team:
@@ -357,6 +391,15 @@ struct L13SheetHost: View {
             }
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    private func ruleLine(_ copy: CheinCopy) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+            Text("·")
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+            L13Text(copy: copy, style: .subhead, color: CheinColor.textSecondary)
+        }
     }
 
     private func service(_ title: CheinCopy, _ detail: CheinCopy, _ symbol: String, _ run: @escaping () -> Void) -> some View {

@@ -47,7 +47,7 @@ struct L13PillStyle: ButtonStyle {
         switch role {
         case .primary: CheinColor.primaryFill
         case .secondary: CheinColor.secondaryFill
-        case .destructive: CheinColor.destructive
+        case .destructive: CheinColor.destructive.opacity(0.16)
         case .inverse: CheinColor.primaryText
         }
     }
@@ -56,7 +56,7 @@ struct L13PillStyle: ButtonStyle {
         switch role {
         case .primary: CheinColor.primaryText
         case .secondary: CheinColor.textPrimary
-        case .destructive: CheinColor.textPrimary
+        case .destructive: CheinColor.destructive
         case .inverse: CheinColor.primaryFill
         }
     }
@@ -114,6 +114,8 @@ struct L13KVRow: View {
     let value: String
     var emphasize = false
     var valueColor: Color = CheinColor.textPrimary
+    var tail: String?
+    var showsChevron = false
     var action: (() -> Void)?
 
     var body: some View {
@@ -132,12 +134,10 @@ struct L13KVRow: View {
                 .foregroundStyle(emphasize ? CheinColor.textPrimary : CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: CheinSpace.side)
-            Text(value)
-                .font(.chein(emphasize ? .body : .subhead, weight: emphasize ? .bold : .regular))
-                .foregroundStyle(valueColor)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
-            if action != nil {
+            if value.isEmpty == false || tail != nil {
+                trailing
+            }
+            if showsChevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -146,6 +146,19 @@ struct L13KVRow: View {
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
         .contentShape(Rectangle())
+    }
+
+    private var trailing: some View {
+        let styled = Text(value)
+            .foregroundStyle(valueColor)
+        let combined: Text = {
+            guard let tail, tail.isEmpty == false else { return styled }
+            return styled + Text(" " + tail).foregroundStyle(CheinColor.accent)
+        }()
+        return combined
+            .font(.chein(emphasize ? .body : .subhead, weight: emphasize ? .bold : .regular))
+            .multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -182,16 +195,19 @@ struct L13StatusBlock: View {
 struct L13Banner: View {
     let copy: CheinCopy
     var symbol: String = "exclamationmark.triangle"
+    var tone: L13Tone = .warn
     var actionTitle: CheinCopy?
     var action: (() -> Void)?
     @Environment(\.cheinLang) private var lang
+
+    private var ink: Color { L13ToneColor.ink(tone) }
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.warning)
-            L13Text(copy: copy, style: .subhead, color: CheinColor.textPrimary)
+                .foregroundStyle(ink)
+            L13Text(copy: copy, style: .subhead, color: ink)
             Spacer(minLength: CheinSpace.side)
             if let actionTitle, let action {
                 Button(action: action) {
@@ -206,23 +222,75 @@ struct L13Banner: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(ink.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
     }
 }
 
 struct L13Skeleton: View {
     var rows: Int = 4
+    var thumbs = false
+    var detail = false
 
     var body: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            ForEach(0..<rows, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                    .fill(CheinColor.surface)
-                    .frame(height: CheinSpace.rowHeight)
+        if detail {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                block(height: 300, radius: 0)
+                block(height: 28).padding(.trailing, 80)
+                block(height: 16).padding(.trailing, 140)
+                block(height: 120)
+                block(height: 120)
             }
+            .padding(CheinSpace.side)
+        } else if thumbs {
+            VStack(spacing: CheinSpace.cardGap) {
+                ForEach(0..<rows, id: \.self) { _ in
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        block(height: 70).frame(width: 112)
+                        VStack(alignment: .leading, spacing: CheinRadius.s) {
+                            block(height: 16)
+                            block(height: 12).padding(.trailing, 48)
+                        }
+                    }
+                    .padding(CheinSpace.side)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                }
+            }
+            .padding(CheinSpace.side)
+        } else {
+            VStack(spacing: CheinSpace.cardGap) {
+                ForEach(0..<rows, id: \.self) { _ in
+                    block(height: CheinSpace.rowHeight, radius: CheinRadius.card)
+                }
+            }
+            .padding(CheinSpace.side)
         }
-        .padding(CheinSpace.side)
+    }
+
+    private func block(height: CGFloat, radius: CGFloat = CheinRadius.s) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(CheinColor.surface)
+            .frame(height: height)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+struct L13ScrollMinY: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+struct L13ScrollProbe: View {
+    var body: some View {
+        GeometryReader { geo in
+            Color.clear.preference(
+                key: L13ScrollMinY.self,
+                value: geo.frame(in: .named("l13scroll")).minY
+            )
+        }
+        .frame(height: 0)
     }
 }
 
