@@ -61,9 +61,14 @@ final class L04Session: ObservableObject {
     @Published var sealTick = 0
     @Published var successTick = 0
     @Published var warningTick = 0
+    @Published var runID = "s1"
 
     func open(_ id: String, state: String = "normal") {
         path.append(L04Dest(id: CheinLink.to(id), state: state))
+    }
+
+    func selectRun(_ id: String) {
+        runID = id
     }
 
     func pop() {
@@ -140,6 +145,7 @@ struct L04Host: View {
         .environmentObject(session)
         .cheinHaptic(.success, trigger: session.successTick)
         .cheinHaptic(.warning, trigger: session.warningTick)
+        .cheinHaptic(.heavy, trigger: session.sealTick)
         .overlay(alignment: .bottom) { toast }
         .overlay { if sealOn { L04Seal().transition(.opacity) } }
         .animation(CheinMotion.pop, value: sealOn)
@@ -162,14 +168,14 @@ struct L04Host: View {
 
     @ViewBuilder private var toast: some View {
         if let toast = session.toast {
-            ToastLine(text: toast)
+            L04ToastLine(text: toast)
                 .padding(.bottom, CheinSpace.sectionTop)
                 .padding(.horizontal, CheinSpace.side)
         }
     }
 }
 
-private struct ToastLine: View {
+struct L04ToastLine: View {
     let text: CheinCopy
     @Environment(\.cheinLang) private var lang
 
@@ -182,6 +188,61 @@ private struct ToastLine: View {
             .frame(minHeight: CheinHit.minimum)
             .frame(maxWidth: .infinity)
             .background(CheinColor.surface, in: Capsule())
+    }
+}
+
+extension View {
+    func l04Toast() -> some View {
+        overlay(alignment: .bottom) { L04ToastHost() }
+    }
+}
+
+private struct L04ToastHost: View {
+    @EnvironmentObject private var session: L04Session
+
+    var body: some View {
+        if let toast = session.toast {
+            L04ToastLine(text: toast)
+                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.horizontal, CheinSpace.side)
+        }
+    }
+}
+
+struct L04Mark: View {
+    var symbol: String
+    var gold: Bool = false
+    var compact: Bool = false
+
+    var body: some View {
+        ZStack {
+            L04Hexagon()
+                .fill(gold ? CheinColor.warning : CheinColor.secondaryFill)
+            Image(systemName: symbol)
+                .font(.chein(compact ? .caption : .body, weight: .bold))
+                .foregroundStyle(gold ? CheinColor.primaryText : CheinColor.textPrimary)
+        }
+        .frame(
+            width: compact ? CheinSpace.titleToContent + CheinRadius.s : CheinSpace.cta,
+            height: compact ? CheinHit.minimum : CheinSpace.rowHeight
+        )
+        .accessibilityHidden(true)
+    }
+}
+
+struct L04Hexagon: Shape {
+    func path(in rect: CGRect) -> Path {
+        let width = rect.width
+        let height = rect.height
+        var path = Path()
+        path.move(to: CGPoint(x: width * 0.5, y: 0))
+        path.addLine(to: CGPoint(x: width, y: height * 0.25))
+        path.addLine(to: CGPoint(x: width, y: height * 0.75))
+        path.addLine(to: CGPoint(x: width * 0.5, y: height))
+        path.addLine(to: CGPoint(x: 0, y: height * 0.75))
+        path.addLine(to: CGPoint(x: 0, y: height * 0.25))
+        path.closeSubpath()
+        return path
     }
 }
 
@@ -567,8 +628,8 @@ struct L04SectionTitle: View {
 
 struct L04BusyButton: View {
     let title: CheinCopy
-    var busyTitle: CheinCopy? = nil
     var kind: CheinButton.Kind = .primary
+    var busyTitle: CheinCopy? = nil
     var enabled: Bool = true
     var disabledReason: CheinCopy? = nil
     let action: () -> Void

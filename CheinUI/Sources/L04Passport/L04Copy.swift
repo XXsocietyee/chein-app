@@ -118,6 +118,21 @@ enum L04Copy {
     static let shareCard = c("分享足迹卡", "Share footprint card")
     static let backToThisRoam = c("返回本次漫游", "Back to this Roam")
     static let wechatShare = c("微信分享", "Share on WeChat")
+    static let cardWhen = c("完成 · 2026年12月11日", "Completed · Dec 11, 2026")
+    static let cityFog = c("城瘾 · CityFog", "Chein · CityFog")
+    static let placesReached = c("处到达", "places reached")
+    static let stronghold = c("据点详情", "Stronghold details")
+    static let directions = c("导航", "Directions")
+    static let castHere = c("在这里投一张城市签", "Cast a city fortune here")
+    static let appleMaps = c("苹果地图", "Apple Maps")
+    static let amap = c("高德地图", "Amap")
+    static let tencentMaps = c("腾讯地图", "Tencent Maps")
+    static let openedApple = c("打开苹果地图", "Open Apple Maps")
+    static let openedAmap = c("打开高德地图", "Open Amap")
+    static let openedTencent = c("打开腾讯地图", "Open Tencent Maps")
+    static let baseInteract = c("城市据点 · 到店互动", "City bases · In-store interaction")
+    static let officialStop = c("官方据点 · 免费地点挑战", "Official stop · Free spot challenge")
+    static let fortuneSwap = c("今日城市签 · 投一张换一张", "Today's city fortune · Draw one, swap one")
     static let readingThis = c("正在读取本次漫游", "Loading this Roam")
     static let openingShared = c("正在打开朋友分享的足迹", "Opening footprints shared by a friend")
     static let cannotOpenRoam = c("这次漫游无法打开", "This Roam can't be opened")
@@ -149,6 +164,13 @@ enum L04Copy {
         c("\(n) 处", n == 1 ? "1 place" : "\(n) places")
     }
     static func shopsCount(_ n: Int) -> CheinCopy { c("\(n)", "\(n)") }
+    /// 家 as a shop counter. The dictionary maps 家 to "Home", which is the wrong sense here.
+    static func shopVisits(_ n: Int) -> CheinCopy {
+        c("\(n) 家", n == 1 ? "1 shop" : "\(n) shops")
+    }
+    static func navigateTo(_ name: CheinCopy) -> CheinCopy {
+        c("导航到\(name.zh)", "Navigate to \(name.en)")
+    }
 
     static let showMerchant = c("出示给商家扫码领券", "Show to the merchant to scan for a coupon")
     static let issuing = c("正在出码…", "Generating code…")
