@@ -106,6 +106,7 @@
     /* modules */
     .topic-template-pt-mod{margin:0 16px 12px;background:var(--elev);border-radius:20px;overflow:hidden;transition:box-shadow .2s}
     .topic-template-pt-mod.is-err{box-shadow:inset 0 0 0 1.5px rgba(255,69,58,.7)}
+    .topic-template-pt-box.is-err{box-shadow:inset 0 0 0 1.5px rgba(255,69,58,.7)}
     .topic-template-pt-modhd{display:flex;align-items:center;gap:10px;padding:12px 10px 12px 14px;border-bottom:.5px solid var(--line)}
     .topic-template-pt-modhd .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;color:#fff}
     .topic-template-pt-modhd .ic svg{width:19px;height:19px}
@@ -172,7 +173,12 @@
     .topic-template-pt-fold .car.open{transform:rotate(90deg)}
     .topic-template-pt-addmod{margin:16px 16px 0;height:50px;border-radius:16px;border:1px dashed rgba(255,255,255,.24);background:none;color:var(--ink);font:600 15px var(--sys);display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;width:calc(100% - 32px)}
     .topic-template-pt-addmod svg{width:16px;height:16px}
-    .topic-template-pt-bar .btn{height:48px;font-size:15px}
+    .topic-template-pt-bar .btn{height:52px;font-size:15px}
+    .topic-template-pt-hero-mp{margin-top:22px}
+    .topic-template-pt-hero-mp .topic-template-pt-cover{aspect-ratio:1/1}
+    .topic-template-pt-namerow textarea{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:700 22px/1.3 var(--sysd);padding:6px 0;resize:none;overflow:hidden}
+    .topic-template-pt-namerow textarea::placeholder{color:var(--ph)}
+    .topic-template-pt-sec .topic-template-pt-pill{height:32px}
     .topic-template-pt-bar .btn.secondary{flex:0 0 auto;padding:0 16px;width:auto}
     .topic-template-pt-banner{margin:4px 16px 10px;padding:12px 14px;border-radius:16px;display:flex;gap:10px;align-items:flex-start;font-size:13.5px}
     .topic-template-pt-banner svg{flex:0 0 auto;margin-top:1px}
@@ -382,7 +388,7 @@
   const field = (path, val, ph, opts) => {
     const o = opts || {};
     const attrs = ` data-ptf="${path}"${o.max ? ` maxlength="${o.max}"` : ''}${o.num ? ' inputmode="numeric" data-num="1"' : ''}${o.errk ? ` data-errk="${o.errk}"` : ''}${o.live ? ` data-live="${o.live}"` : ''} placeholder="${esc(ph || '')}" aria-label="${esc(o.label || ph || '')}"`;
-    return o.ta ? `<textarea class="${C}ta${o.err ? ' is-err' : ''}"${attrs}${o.rows ? ` rows="${o.rows}"` : ''}>${esc(val)}</textarea>` : `<input class="${C}in${o.err ? ' is-err' : ''}" value="${esc(val)}"${attrs}>`;
+    return o.ta ? `<textarea class="${C}ta tt5-auto${o.err ? ' is-err' : ''}"${attrs}${o.rows ? ` rows="${o.rows}"` : ''}>${esc(val)}</textarea>` : `<input class="${C}in${o.err ? ' is-err' : ''}" value="${esc(val)}"${attrs}>`;
   };
   const avatarHue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return `hsl(${h} 45% 42%)`; };
   const avatarEl = (p, cls) => p.avatar ? `<img class="${cls}" src="${p.avatar}" alt="">` : `<span class="${cls}" style="background:${avatarHue(p.name)}" aria-hidden="true">${esc(p.name.slice(0, 1))}</span>`;
@@ -409,6 +415,9 @@
     if (el.dataset.ptf.startsWith('ed.')) ED.dirty = true;
     if (el.dataset.live && LIVE[el.dataset.live]) LIVE[el.dataset.live](el);
   });
+
+  // the title is an auto-growing textarea (never truncated) but stays one logical line
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('textarea[data-ptf="ed.title"]')) e.preventDefault(); });
 
   /* generic choice sheet (MP choice-sheet / cy-dropdown) */
   let CHOICE = { title: '', options: [], value: null, pick: null, back: '' };
@@ -651,7 +660,6 @@
 
   const gameOf = () => (ED.game ? GAMES[ED.game] : null);
   const hasMod = (k) => ED.modules.includes(k);
-  const diffLabel = () => (DIFF.find((d) => d.key === ED.diff) || {}).label || '';
   const isQA = () => ['qaText', 'qaPick', 'pricePair', 'blindTaste'].includes(ED.game);
   function feedbackSteps() {
     const k = ED.game;
@@ -666,7 +674,6 @@
     if (!ED.title.trim()) e.title = '请填写玩法标题';
     if (!isDraft) {
       if (!ED.desc.trim()) e.desc = '请填写玩法看点';
-      if (!ED.diff) e.diff = '请选择玩法难度';
       if (!ED.cats.length) e.cats = '请选择至少一个玩法类别';
       if (!ED.rules.some((r) => r.t.trim())) e.rules = '请至少写一步玩法规则';
       if (!hasMod('finish') || !ED.game) e.finish = '请添加「玩法」并选一个玩法，这是节点体验的核心';
@@ -687,8 +694,8 @@
     ED.errors = e;
     return e;
   }
-  const ERR_ORDER = ['title', 'finish', 'story', 'reward', 'voice', 'rules', 'desc', 'diff', 'cats'];
-  const ERR_NAME = { title: '玩法标题', finish: '玩法', story: '剧情故事', reward: '完成奖励', voice: '语音讲解', rules: '玩法规则', desc: '玩法看点', diff: '玩法难度', cats: '玩法类别' };
+  const ERR_ORDER = ['title', 'finish', 'story', 'rules', 'desc', 'cats', 'reward', 'voice'];
+  const ERR_NAME = { title: '玩法标题', finish: '玩法', story: '剧情故事', reward: '完成奖励', voice: '语音讲解', rules: '玩法规则', desc: '玩法看点', cats: '玩法类别' };
 
   function paintED() {
     const scr = screenOf('template-editor');
@@ -711,7 +718,7 @@
   function stp(path, val, min, max, step, unit) {
     return `<div class="${C}stp" role="group" aria-label="${esc(unit || '')}"><button aria-label="减少"${val <= min ? ' disabled' : ''}${act('step', { k: path, d: -(step || 1), min, max })}>−</button><b>${esc(val)}${unit ? ' ' + unit : ''}</b><button aria-label="增加"${val >= max ? ' disabled' : ''}${act('step', { k: path, d: step || 1, min, max })}>+</button></div>`;
   }
-  function gameSettings() {
+  function gameSettings(noHead) {
     const k = ED.game; const err = ED.errors.finish;
     if (!k) return '';
     let h = '';
@@ -749,7 +756,7 @@
       h = `<div class="${C}lbl">说明</div>${field('ed.q', ED.q, '告诉玩家这一关要做什么', { label: '说明' })}<p class="small faint" style="margin:8px 2px 0">其余设置按默认配置即可试玩，点「查看预览」看看玩家看到的样子。</p>`;
     }
     const media = ['qaText', 'qaPick'].includes(k) ? `<div class="${C}sub">题干附件</div><div class="${C}media"><button class="${C}mslot${ED.qImg ? ' on' : ''}" aria-label="${ED.qImg ? '删除题干配图' : '上传题干配图'}"${act('qimg')}>${ED.qImg ? `<img src="${ED.qImg}" alt="">` : `${I('image', 22)}配图`}</button><button class="${C}mslot${ED.qAudio ? ' on' : ''}"${act('qaudio')}>${I(ED.qAudio ? 'check' : 'play', 22)}${ED.qAudio ? '已配音频' : '配音'}</button></div>` : '';
-    return `<div class="${C}sub">玩法设置</div><div${err ? ` class="is-err"` : ''}>${h}${errMsg(err && ED.game ? err : '')}</div>${media}`;
+    return `${noHead ? '' : `<div class="${C}sub">玩法设置</div>`}<div${err ? ` class="is-err"` : ''}>${h}${errMsg(err && ED.game ? err : '')}</div>${media}`;
   }
   function modBody(k) {
     if (k === 'finish') {
@@ -793,64 +800,77 @@
     if (k === 'voice') return ED.voice || '未上传';
     return '';
   }
-  function modCard(k, i) {
-    const m = MODS[k]; const n = ED.modules.length;
-    const err = ED.errors[k];
-    return `<section class="${C}mod${ins('mod-' + k)}${err ? ' is-err' : ''}" data-ptid="mod-${k}" id="pt-mod-${k}" data-dnd-slot="${i}" data-dnd-grab>
-      <div class="${C}modhd"><span class="ic" style="background:${m.tint}">${I(m.icon, 19)}</span>
-        <div class="nm" role="button" aria-label="编辑${m.name}"${act('modsheet', { k })}><b>${m.name}</b><span>${esc(modSummary(k))}</span></div>
-        <button class="${C}ib" aria-label="在弹层里编辑${m.name}"${act('modsheet', { k })}>${I('pencil', 14)}</button>
-      </div><div class="${C}modbd">${modBody(k)}</div></section>`;
-  }
-  function editorMain(state) {
-    const e = ED.errors;
-    const hero = `<div class="${C}hero${e.title ? ' is-err' : ''}" id="pt-sec-title">
-      <div class="${C}cover" role="button" aria-label="${ED.cover ? '更换玩法封面' : '上传玩法封面'}"${act('cover')}>${ED.cover ? `<img src="${ED.cover}" alt=""><span class="chg topic-template-pill">${I('camera', 13)} 更换封面</span>` : `<div><div class="plus">${I('plus', 24)}</div><div class="c1">上传玩法封面</div></div>`}</div>
-      <div class="${C}namerow"><span class="${C}req">*</span><input data-ptf="ed.title" data-errk="title" maxlength="20" value="${esc(ED.title)}" placeholder="给这个玩法起个名字" aria-label="玩法标题"><i data-ptcount="ed.title" data-max="20">${ED.title.length}/20</i></div>
-      <div class="${C}namefoot">${errMsg(e.title)}</div></div>`;
-    const mods = ED.modules.length
-      ? `<div data-dnd="pt-mods">${ED.modules.map(modCard).join('')}</div><p class="pt-dnd-hint">长按模块可拖动排序，拖到底部删除</p>`
-      : `<div class="state-box" style="margin:0 16px"><span class="ico">${I('tray', 26)}</span><b>还没有添加玩法模块</b><button class="btn primary"${act('addsheet')}>添加模块</button></div>`;
-    const fb = hasMod('finish') && ED.game ? `<div class="${C}sec"><b>结果反馈</b></div><div class="${C}box">
+  /* Editor layout follows the mini-program 1:1 (chengyinhub-xcx pages/publish/temp/index.wxml, owner 2026-11-19 定稿):
+     玩法 → 参与方式 → 玩法设置 → 结果反馈 → (剧情故事) → 玩法规则 → 封面 + 名字 → 模板信息 → 高级设置
+     (作答规则 / 提示 / 完成奖励 / 互动工具 / 所需材料) → 添加模块; bottom bar 保存草稿 · 查看预览 · 发布玩法.
+     Section titles sit outside the cards; modules carry a grey 移除 pill like the MP's cg-sec__act.
+     Owner 12-12: the earlier hero-first / draggable-module-card redesign is reverted. */
+  const secH = (id, title, o) => {
+    o = o || {};
+    const right = o.rm ? `<button class="${C}pill"${act('modrm', { k: o.rm })} aria-label="${o.rm === 'finish' ? '移除玩法模块' : '移除' + MODS[o.rm].name}">移除</button>` : (o.right || '');
+    return `<div class="${C}sec"${id ? ` id="${id}"` : ''}${o.ptid ? ` data-ptid="${o.ptid}"` : ''}><b>${title}${o.req ? '<span class="req">*</span>' : ''}</b>${right}</div>`;
+  };
+  function finishSections() {
+    const gm = gameOf(); const e = ED.errors;
+    const join = PARTICIPATION.find((p) => p.key === ED.join);
+    const game = secH('pt-mod-finish', '玩法', { rm: 'finish', ptid: 'mod-finish' })
+      + `<div class="${C}box${e.finish && !gm ? ' is-err' : ''}">${gameRow()}
+        ${gm && ED.game !== 'bingo' && ED.game !== 'album' ? `<div class="${C}row"${act('pick', { what: 'present' })}><div class="tx"><b>呈现方式</b></div><span class="val">${esc(PRESENT.find((p) => p.key === ED.present).label)}</span>${I('chev', 14)}</div>` : ''}</div>`;
+    const joinSec = secH('pt-sec-join', '参与方式')
+      + `<div class="${C}box"><div class="${C}row"${act('pick', { what: 'join' })} aria-label="选择参与方式"><div class="tx"><b>${esc(join.label)}</b><span>${esc(join.sub)}</span></div>${I('chev', 14)}</div>
+        ${ED.join === 'scan' ? `<div class="${C}line"><span>扫完回复</span>${toggleBtn(ED.scanReply, 'tog', { k: 'ed.scanReply' }, '扫完回复')}</div>${ED.scanReply ? `<div class="topic-template-insert" style="padding-bottom:4px">${field('ed.scanText', ED.scanText, '例如 欢迎来到老城茶馆', { ta: true, max: 200, label: '扫完回复的内容' })}</div>` : ''}` : ''}</div>`;
+    const cfg = gm ? secH('pt-sec-cfg', '玩法设置') + `<div class="${C}box">${gameSettings(true)}</div>` : '';
+    const fb = ED.game ? secH('pt-sec-fb', '结果反馈') + `<div class="${C}box">
       <div class="${C}fbsteps">${feedbackSteps().map((s, i) => `<div><i>${i + 1}</i>${esc(s)}</div>`).join('')}</div>
       <div class="${C}line"><span>${isOnce() ? '完成反馈' : '成功反馈'}</span>${toggleBtn(ED.fbPass, 'tog', { k: 'ed.fbPass' }, '成功反馈')}</div>
       ${ED.fbPass ? `<div class="topic-template-insert" style="padding-bottom:8px">${field('ed.fbPassText', ED.fbPassText, (isOnce() ? '完成反馈' : '成功反馈') + '的文字', { ta: true, max: 2000 })}</div>` : ''}
       ${isOnce() ? '' : `<div class="${C}line"><span>失败反馈</span>${toggleBtn(ED.fbFail, 'tog', { k: 'ed.fbFail' }, '失败反馈')}</div>${ED.fbFail ? `<div class="topic-template-insert" style="padding-bottom:4px">${field('ed.fbFailText', ED.fbFailText, '失败反馈的文字', { ta: true, max: 2000 })}</div>` : ''}`}
     </div>` : '';
-    const rules = `<div class="${C}sec" id="pt-sec-rules"><b>玩法规则<span class="req">*</span></b><span class="small faint">${ED.rules.length} 步</span></div><div class="${C}box${e.rules ? ' is-err' : ''}">
+    return game + joinSec + cfg + fb;
+  }
+  function editorMain(state) {
+    const e = ED.errors;
+    // modules in moduleList order: 玩法 (+ 参与方式 / 玩法设置 / 结果反馈) and 剧情故事; 完成奖励 + 语音讲解 live under 高级设置 like the MP
+    const mods = ED.modules.map((k) => {
+      if (k === 'finish') return finishSections();
+      if (k === 'story') return secH('pt-mod-story', '剧情故事', { rm: 'story', ptid: 'mod-story' }) + `<div class="${C}box${e.story ? ' is-err' : ''}">${modBody('story')}</div><p class="pt-dnd-hint">长按时间节点可拖动排序，拖到底部删除</p>`;
+      return '';
+    }).join('');
+    const finishErr = !hasMod('finish') && e.finish ? `<div style="margin:12px 16px 0">${errMsg(e.finish)}</div>` : '';
+    const rules = `<div class="${C}sec" id="pt-sec-rules"><b>玩法规则<span class="req">*</span></b></div><div class="${C}box${e.rules ? ' is-err' : ''}">
       <div data-dnd="pt-rules">${ED.rules.map((r, i) => `<div class="${C}step${ins(r.id)}" data-ptid="${r.id}" data-dnd-slot="${i}" data-dnd-grab><span class="no">${i + 1}</span><div class="fld">${field(`ed.rules.${i}.t`, r.t, `第 ${i + 1} 步要玩家做什么`, { ta: true, max: 60, errk: 'rules', rows: 1, label: `第 ${i + 1} 步` })}</div></div>`).join('')}</div>
-      ${ED.rules.length < 10 ? `<button class="${C}add"${act('ruleadd')}>${I('plus', 15)}添加一步</button>` : ''}${errMsg(e.rules)}</div>`;
+      ${ED.rules.length < 10 ? `<button class="${C}add"${act('ruleadd')}>${I('plus', 15)}添加一步</button>` : ''}${errMsg(e.rules)}</div>
+      ${ED.rules.length > 1 ? '<p class="pt-dnd-hint">长按步骤可拖动排序，拖到底部删除</p>' : ''}`;
+    const hero = `<div class="${C}hero ${C}hero-mp${e.title ? ' is-err' : ''}" id="pt-sec-title">
+      <div class="${C}cover" role="button" aria-label="${ED.cover ? '更换玩法封面' : '上传玩法封面'}"${act('cover')}>${ED.cover ? `<img src="${ED.cover}" alt=""><span class="chg topic-template-pill">${I('camera', 13)} 更换封面</span>` : `<div><div class="plus">${I('plus', 24)}</div><div class="c1">上传玩法封面</div></div>`}</div>
+      <div class="${C}namerow"><span class="${C}req">*</span><textarea class="tt5-auto" rows="1" data-ptf="ed.title" data-errk="title" maxlength="20" placeholder="给这个玩法起个名字" aria-label="玩法标题">${esc(ED.title)}</textarea></div>
+      <div class="${C}namefoot">${errMsg(e.title)}</div></div>`;
     const info = `<div class="${C}sec" id="pt-sec-info"><b>模板信息</b></div><div class="${C}box">
       <div class="${C}lbl">玩法看点 <span class="${C}req" style="margin-right:auto">*</span><i data-ptcount="ed.desc" data-max="30">${ED.desc.length}/30</i></div>
       <div class="${e.desc ? 'is-err' : ''}">${field('ed.desc', ED.desc, '一句话介绍这个玩法的看点', { ta: true, max: 30, errk: 'desc', label: '玩法看点' })}${errMsg(e.desc)}</div>
-      <div class="${C}lbl">玩法难度 <span class="${C}req" style="margin-right:auto">*</span></div>
-      <div class="${C}segb" role="radiogroup" aria-label="玩法难度"${e.diff ? ' style="box-shadow:inset 0 0 0 1.5px rgba(255,69,58,.8)"' : ''}>${DIFF.map((d) => `<button class="${ED.diff === d.key ? 'sel' : ''}" role="radio" aria-checked="${ED.diff === d.key}"${act('set', { k: 'ed.diff', v: d.key, clr: 'diff' })}>${d.label}</button>`).join('')}</div>${errMsg(e.diff)}
-      <div class="${C}line" style="margin-top:8px"><span>玩家人数</span>${stp('ed.people', ED.people, 1, 20, 1, '人')}</div>
-      <div class="${C}line"><span>玩法时长</span>${stp('ed.mins', ED.mins, 5, 240, 5, '分钟')}</div>
-      <div class="${C}lbl">所需材料</div>${field('ed.materials', ED.materials, '如：手机、笔', { label: '所需材料' })}
       <div class="${C}lbl" id="pt-sec-cats">玩法类别 <span class="${C}req" style="margin-right:auto">*</span></div>
       <div class="${C}cats">${ED.cats.map((k) => catChip(k, true)).join('')}<button class="${C}cat add"${act('cats')}>${I('plus', 13)}添加类别</button></div>${errMsg(e.cats)}
+      <div class="${C}line" style="margin-top:12px"><span>先保存为我的玩法<small>发布后进入你的模板库，发布主题时可以直接选用</small></span></div>
     </div>`;
-    const tools = ED.tools.map((k) => TOOLS.find((t) => t.key === k));
-    const adv = `<div class="${C}sec ${C}fold" role="button" aria-expanded="${ED.adv}"${act('adv')}><b>高级设置</b><span class="car${ED.adv ? ' open' : ''}">${I('chev', 15)}</span></div>
+    const tools = ED.tools.map((k) => TOOLS.find((t) => t.key === k)).filter(Boolean);
+    const adv = `<div class="${C}sec ${C}fold" id="pt-sec-adv" role="button" aria-expanded="${ED.adv}"${act('adv')}><b>高级设置</b><span class="car${ED.adv ? ' open' : ''}">${I('chev', 15)}</span></div>
       ${ED.adv ? `<div class="topic-template-insert">
         ${isQA() ? `<div class="${C}box"><div class="${C}sub">作答规则</div>
           <div class="${C}row"${act('pick', { what: 'tries' })}><div class="tx"><b>次数上限</b></div><span class="val">${esc(QA_TRIES.find((q) => q.key === ED.tries).label)}</span>${I('chev', 14)}</div>
           <div class="${C}row"${act('pick', { what: 'reveal' })}><div class="tx"><b>次数用完后</b></div><span class="val">${esc(QA_REVEAL.find((q) => q.key === ED.reveal).label)}</span>${I('chev', 14)}</div></div>` : ''}
-        <div class="${C}box"><div class="${C}line"><span>提示<small>玩家卡住时可以看</small></span>${toggleBtn(ED.hint, 'tog', { k: 'ed.hint' }, '提示')}</div>
-          ${ED.hint ? `<div class="gap8 topic-template-insert" style="padding-bottom:4px">${field('ed.hint1', ED.hint1, '一级提示，如：留意脚下的石板')}${field('ed.hint2', ED.hint2, '二级提示（可选）')}${field('ed.hint3', ED.hint3, '备用答案，卡住时直接给出')}</div>` : ''}</div>
-        <div class="${C}sec"><b>互动工具</b></div><div class="${C}box">
-          ${tools.map((t) => `<div class="${C}row${ins('tool-' + t.key)}" data-ptid="tool-${t.key}"${act('toolcfg', { k: t.key })}><span class="${C}gi plain">${I(t.icon, 20)}</span><div class="tx"><b>${t.label}</b><span>${esc(t.sub)}</span></div><span class="${C}pill">配置${I('chev', 13)}</span></div>`).join('')}
-          <button class="${C}add"${act('toolsheet')}>${I('plus', 15)}添加互动工具</button></div>
-        <div class="${C}sec"><b>合作者</b></div><div class="${C}box">
-          <div class="${C}row"${act('collab')}><span class="${C}gi plain">${I('people', 20)}</span><div class="tx"><b>${ED.collabs.length ? ED.collabs.map((id) => PEOPLE.find((p) => p.id === id).name).join('、') : '邀请合作者'}</b><span>合作者可编辑内容，不参与结算</span></div>${I('chev', 14)}</div></div>
+        ${hasMod('finish') && ED.game ? `<div class="${C}sec"><b>提示</b></div><div class="${C}box"><div class="${C}line"><span>提示<small>玩家卡住时可以看</small></span>${toggleBtn(ED.hint, 'tog', { k: 'ed.hint' }, '提示')}</div>
+          ${ED.hint ? `<div class="gap8 topic-template-insert" style="padding-bottom:4px">${field('ed.hint1', ED.hint1, '一级提示，如：留意脚下的石板')}${field('ed.hint2', ED.hint2, '二级提示（可选）')}${field('ed.hint3', ED.hint3, '备用答案，卡住时直接给出')}</div>` : ''}</div>` : ''}
+        ${hasMod('reward') ? secH('pt-mod-reward', '完成奖励', { rm: 'reward', ptid: 'mod-reward' }) + `<div class="${C}box${e.reward ? ' is-err' : ''}">${modBody('reward')}</div>` : ''}
+        <div class="${C}sec" id="pt-sec-tools"><b>互动工具</b></div><div class="${C}box${e.voice ? ' is-err' : ''}">
+          ${tools.map((t) => `<div class="${C}row${ins('tool-' + t.key)}" data-ptid="tool-${t.key}"${t.key === 'voice' ? ' id="pt-mod-voice"' : ''}${act('toolcfg', { k: t.key })}><span class="${C}gi plain">${I(t.icon, 20)}</span><div class="tx"><b>${t.label}</b><span>${esc(t.key === 'voice' ? (ED.voice || '未上传') : t.sub)}</span></div><span class="${C}pill">配置${I('chev', 13)}</span></div>`).join('')}
+          <button class="${C}add"${act('toolsheet')}>${I('plus', 15)}添加互动工具</button>${errMsg(e.voice)}</div>
+        <div class="${C}box" style="margin-top:12px"><div class="${C}lbl">所需材料</div>${field('ed.materials', ED.materials, '如：手机、笔', { label: '所需材料' })}</div>
       </div>` : ''}`;
     const avail = MOD_ORDER.filter((k) => !hasMod(k));
-    return `<div class="${C}main">${hero}
-      <div class="${C}sec" id="pt-sec-mods"><b>玩法模块</b>${ED.modules.length ? `<span class="small faint">${ED.modules.length} 个模块 · 可调整顺序</span>` : ''}</div>
-      ${mods}${fb}${rules}${info}${adv}
-      ${ED.modules.length && avail.length ? `<button class="${C}addmod"${act('addsheet')}>${I('plus', 16)}添加模块</button>` : ''}
-      </div>`;
+    const tail = !ED.modules.length
+      ? `<div class="state-box" style="margin:16px 16px 0"><span class="ico">${I('tray', 26)}</span><b>还没有添加玩法模块</b><button class="btn primary"${act('addsheet')}>添加模块</button></div>`
+      : avail.length ? `<button class="${C}addmod"${act('addsheet')}>${I('plus', 16)}添加模块</button>` : '';
+    return `<div class="${C}main" id="pt-sec-mods">${finishErr}${mods}${rules}${hero}${info}${adv}${tail}</div>`;
   }
   function editorBody(state) {
     let top = '';
@@ -860,12 +880,12 @@
     const failed = state === 'failed' ? `<div class="${C}banner err" style="margin-top:18px" role="alert">${I('wifioff', 18)}<div style="flex:1"><b>玩法没有发布成功</b>网络暂时不可用，内容已保留，请重试<button class="btn danger small" style="display:flex"${act('publish')}>重试</button></div></div>` : '';
     const busy = state === 'submitting';
     return `<div class="${C}ed${busy ? ' is-busy' : ''}">${top}${editorMain(state)}${failed}
-      <div class="topic-template-bar ${C}bar"><button class="btn secondary${ED.saving ? ' busy' : ''}"${busy ? ' disabled' : ''}${act('draft')}>保存草稿</button><button class="btn secondary"${busy ? ' disabled' : ''}${act('preview')}>${I('eye', 16)}预览</button><button class="btn primary${busy ? ' busy' : ''}"${act('publish')}>${state === 'rejected' ? '重新提交' : '发布玩法'}</button></div></div>`;
+      <div class="topic-template-bar ${C}bar"><button class="btn secondary${ED.saving ? ' busy' : ''}"${busy ? ' disabled' : ''}${act('draft')}>保存草稿</button><button class="btn secondary"${busy ? ' disabled' : ''}${act('preview')}>查看预览</button><button class="btn primary${busy ? ' busy' : ''}"${act('publish')}>${state === 'rejected' ? '重新提交' : '发布玩法'}</button></div></div>`;
   }
   function reviewBody() {
     const cover = ED.cover || tt.cover('game-detail-observation');
     return `<div class="${C}ed"><div class="${C}res"><div class="big">${I('clock', 40)}</div><h2>已提交审核</h2><p>审核通过后进入你的模板库，可以用于新的城市路线。</p></div>
-      <div class="${C}sum" role="button"${act('preview')}><img src="${cover}" alt=""><div style="flex:1;min-width:0"><b>${esc(ED.title || '未命名玩法')}</b><span>${[diffLabel(), ED.people + ' 人', ED.mins + ' 分钟', gameOf() ? gameOf().label : ''].filter(Boolean).join(' · ')}</span><div style="margin-top:6px"><span class="topic-template-pill">${I('clock', 12)} 审核中</span></div></div>${I('chev', 14)}</div>
+      <div class="${C}sum" role="button"${act('preview')}><img src="${cover}" alt=""><div style="flex:1;min-width:0"><b>${esc(ED.title || '未命名玩法')}</b><span>${[gameOf() ? gameOf().label : '', ED.cats.map((k) => catOf(k)[1]).join('、')].filter(Boolean).join(' · ')}</span><div style="margin-top:6px"><span class="topic-template-pill">${I('clock', 12)} 审核中</span></div></div>${I('chev', 14)}</div>
       <div class="${C}acts"><button class="btn primary" data-push="my-projects" data-params='{"tab":"template"}'>查看我的项目</button><button class="btn secondary"${act('editagain')}>继续编辑</button><button class="btn secondary" data-tab="publish">返回模板库</button></div></div>`;
   }
 
@@ -943,6 +963,7 @@
   ACTS.addmod = (el) => {
     const k = el.dataset.k; if (hasMod(k)) return;
     ED.modules.push(k); ED.just = 'mod-' + k;
+    if (k === 'reward' || k === 'voice') ED.adv = true; // MP: these two render inside 高级设置
     if (k === 'voice' && !ED.tools.includes('voice')) ED.tools.push('voice');
     P.closeOverlays(); P.toast('已添加「' + MODS[k].name + '」'); rerender();
   };
@@ -1045,9 +1066,9 @@
   ACTS.goerr = () => {
     P.closeOverlays();
     const first = ERR_ORDER.find((k) => ED.errors[k]);
-    if (first === 'diff' || first === 'desc') ED.adv = ED.adv; // info card is always open
+    if (first === 'reward' || first === 'voice') ED.adv = true; // these live in 高级设置 (MP: scrollToError opens the group first)
     paintED();
-    const map = { title: 'pt-sec-title', finish: 'pt-mod-finish', story: 'pt-mod-story', reward: 'pt-mod-reward', voice: 'pt-mod-voice', rules: 'pt-sec-rules', desc: 'pt-sec-info', diff: 'pt-sec-info', cats: 'pt-sec-cats' };
+    const map = { title: 'pt-sec-title', finish: 'pt-mod-finish', story: 'pt-mod-story', reward: 'pt-mod-reward', voice: 'pt-mod-voice', rules: 'pt-sec-rules', desc: 'pt-sec-info', cats: 'pt-sec-cats' };
     const scr = screenOf('template-editor');
     const target = scr && (scr.querySelector('#' + map[first]) || scr.querySelector('#pt-sec-mods'));
     if (target) scrollToEl(target);
@@ -1101,14 +1122,14 @@
     else body = `<button class="${C}pvtile"${act('pvsubmit')}>${I(gm.icon, 30)}开始${gm.label}</button>`;
     const title = ED.q || (k === 'qaPick' ? '请选择正确答案' : k === 'qaText' ? '请回答下面的问题' : ED.shot || gm.sub);
     return `<div class="${C}pvcard">${sim}${head}<div class="${C}pvq">${esc(title)}</div>${body}${PV.wrong ? `<div class="${C}pvwrong" role="alert">${I('warn', 15)}${ED.fbFail && ED.fbFailText ? esc(ED.fbFailText) : '回答不正确，再试一次'}</div>` : ''}</div>
-      ${ED.hint && ED.hint1 && !PV.hint ? `<button class="link" style="margin:14px 4px 0;display:block"${act('pvhint')}>需要提示？</button>` : ''}${PV.hint ? `<div class="${C}pvhint">${esc(ED.hint1)}</div>` : ''}
+      ${ED.hint && ED.hint1 && !PV.hint ? `<button class="btn secondary small" style="margin:14px 4px 0;display:flex"${act('pvhint')}>需要提示？</button>` : ''}${PV.hint ? `<div class="${C}pvhint">${esc(ED.hint1)}</div>` : ''}
       <div style="height:16px"></div><button class="btn primary"${act('pvsubmit')}>${label}</button>`;
   }
   SHEETS.preview = () => {
     const st = PV.steps[PV.i]; const n = PV.steps.length;
     const cover = ED.cover || tt.cover('game-detail-observation');
     let panel = '';
-    if (st === 'arrival') panel = `<div class="${C}pvcover"><img src="${cover}" alt=""></div><span class="${C}pvbadge">你已抵达</span><div class="${C}pvt">${esc(ED.title || '未命名玩法')}</div><div class="${C}pvm">${esc(diffLabel() || '未设置难度')} · ${ED.people} 人 · ${ED.mins} 分钟${ED.materials ? ' · 需要 ' + esc(ED.materials) : ''}</div>${ED.desc ? `<div class="${C}pvd">${esc(ED.desc)}</div>` : ''}
+    if (st === 'arrival') panel = `<div class="${C}pvcover"><img src="${cover}" alt=""></div><span class="${C}pvbadge">你已抵达</span><div class="${C}pvt">${esc(ED.title || '未命名玩法')}</div><div class="${C}pvm">${esc(gameOf() ? gameOf().label : '未选玩法')}${ED.materials ? ' · 需要 ' + esc(ED.materials) : ''}</div>${ED.desc ? `<div class="${C}pvd">${esc(ED.desc)}</div>` : ''}
       ${ED.rules.some((r) => r.t.trim()) ? `<div class="${C}sub" style="margin-top:20px">玩法规则</div><div class="${C}fbsteps">${ED.rules.filter((r) => r.t.trim()).map((r, i) => `<div><i>${i + 1}</i>${esc(r.t)}</div>`).join('')}</div>` : ''}
       <div style="height:16px"></div><button class="btn primary"${act('pvnext')}>开始任务</button>`;
     else if (st === 'story') panel = ED.beats.map((b, i) => `<div class="${C}pvbeat"><div class="tg">${esc(b.tag || '时间节点 ' + (i + 1))}</div>${b.imgs.map((src) => `<img src="${src}" alt="">`).join('')}<p>${esc(b.text)}</p></div>`).join('') + `<button class="btn primary"${act('pvnext')}>继续</button>`;

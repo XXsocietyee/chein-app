@@ -1,6 +1,6 @@
 /* Lane topic-template · optimisation pass (owner: "complete all the optimizations").
    Loaded last in this folder; wraps existing pages instead of rewriting them.
-   1. Wizard ↔ full chapter editor: opened from the guide, the editor's bottom button becomes 完成编辑 and returns to step 3.
+   1. (removed 12-12: the step wizard was reverted to the mini-program layouts, so the guide ↔ editor glue is gone)
    2. Cover upload: 相册 / 拍照 / 图库 → photo grid → 3:4 crop preview (zoom) → ✓.
    3. Dates & times: iOS-style inline calendar + hour/minute wheels in a sheet (wizard dates and ticket sale windows).
    4. topic-preview: the theme-entry layout (full-bleed photo, chapter deck, dots, big title, two CTAs).
@@ -115,22 +115,7 @@ body .tto-st{display:inline-flex;align-items:center;gap:4px}
     root.querySelectorAll('[class*="pin"]:not([aria-label])').forEach((el) => { const t = (el.textContent || '').trim(); if (el.closest('svg')) return; el.setAttribute('role', el.dataset.push || el.dataset.ttact ? 'button' : 'img'); el.setAttribute('aria-label', t ? '站点 ' + t : '地图标记'); });
     root.querySelectorAll('i.dot,span.dot,.topic-template-xb-dot').forEach((el) => el.setAttribute('aria-hidden', 'true'));
   }
-  ['topic-detail', 'topic-preview', 'topic-template-detail', 'template-detail', 'template-shelf', 'topic-tickets', 'publish-topic', 'publish-topic-editor', 'publish-template', 'template-editor', 'publish-map'].forEach((id) => wrapBind(id, (root) => a11y(root)));
-
-  /* ---------------------------------------------------------------- 1. guide ↔ full editor */
-  document.addEventListener('click', (e) => {
-    const t = e.target.closest && e.target.closest('[data-push="publish-topic-editor"]'); if (!t) return;
-    const m = location.hash.match(/^#\/([\w-]+)(?:\?state=([\w-]+))?/);
-    tt._editorFrom = m && m[1] === 'publish-topic' ? (m[2] || 'normal') : null;
-  }, true);
-  wrapBind('publish-topic-editor', (root) => {
-    if (!tt._editorFrom) return;
-    const back = tt._editorFrom;
-    root.querySelectorAll('.topic-template-fabu-bar .btn.primary[data-state]').forEach((b) => {
-      b.removeAttribute('data-state'); b.setAttribute('aria-label', '完成编辑，回到发布向导'); b.innerHTML = `完成编辑 ${I('check', 14)}`;
-      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); tt._editorFrom = null; P.nav.pop(); setTimeout(() => { P.nav.setState(back === 'normal' ? 's3' : back); P.toast('章节与站点已保存'); }, 460); }, true);
-    });
-  });
+  ['topic-detail', 'topic-preview', 'topic-template-detail', 'template-detail', 'template-shelf', 'topic-tickets', 'publish-topic', 'publish-template', 'template-editor', 'publish-map'].forEach((id) => wrapBind(id, (root) => a11y(root)));
 
   /* ---------------------------------------------------------------- 2. cover picker */
   const PICK = { src: 'album', sel: null, zoom: 1, step: 'grid' };
@@ -197,17 +182,7 @@ body .tto-st{display:inline-flex;align-items:center;gap:4px}
   }
 
   /* sheets live on the publish pages */
-  ['publish-topic', 'publish-topic-editor'].forEach((id) => { const d = P.pages[id]; if (!d) return; d.sheets = Object.assign({}, d.sheets, { 'tto-cover': () => coverSheet(), 'tto-date': () => ({ html: dateSheet(), full: false }) }); });
-  wrapBind('publish-topic', (root) => {
-    const up = root.querySelector('.wz-covers .up');
-    if (up) { up.removeAttribute('data-toast'); up.setAttribute('aria-label', '上传自己的封面'); up.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); Object.assign(PICK, { step: 'grid', sel: null, zoom: 1, src: 'album' }); P.openSheet('tto-cover'); }, true); }
-    root.querySelectorAll('input[data-wzin^="dates."],input[data-wzin$=".saleStart"],input[data-wzin$=".saleEnd"]').forEach((inp) => {
-      inp.readOnly = true; inp.classList.add('tto-dt'); inp.setAttribute('aria-haspopup', 'dialog');
-      if (!inp.value) inp.placeholder = '点按选择日期和时间';
-      const go = (e) => { e.preventDefault(); inp.blur(); openDate(inp.dataset.wzin); };
-      inp.addEventListener('click', go); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') go(e); });
-    });
-  });
+  ['publish-topic'].forEach((id) => { const d = P.pages[id]; if (!d) return; d.sheets = Object.assign({}, d.sheets, { 'tto-cover': () => coverSheet(), 'tto-date': () => ({ html: dateSheet(), full: false }) }); });
   document.addEventListener('click', (e) => {
     const sh = document.getElementById('sheet'); if (!sh || !sh.contains(e.target)) return;
     const b = e.target.closest('[data-tto-a]'); if (!b) return;
@@ -283,15 +258,5 @@ body .tto-st{display:inline-flex;align-items:center;gap:4px}
   }, true);
   document.addEventListener('keydown', (e) => { const r = e.target.closest && e.target.closest('.tto-mine .r'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });
 
-  Object.assign(P.stateNames || {}, { s2: P.stateNames.s2 || '第 2 步' });
 })(window.Proto);
 if (window.Proto.__dtWrap) window.Proto.__dtWrap('topic-template');
-/* AUDIT-2 P1 #14: the wizard's bottom CTA sits on a real scroll-edge bar (dense blur + fade above) so helper text
-   scrolling underneath never shows around the buttons. */
-(function () {
-  const st = document.createElement('style');
-  st.textContent = `.wz-bar{background:rgba(14,14,16,.9)!important;backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);padding-top:12px!important;border-top:.5px solid rgba(255,255,255,.08)}
-.wz-bar::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:32px;background:linear-gradient(rgba(14,14,16,0),rgba(14,14,16,.9));pointer-events:none}
-.wz-foot{font-size:13px}`;
-  document.head.appendChild(st);
-})();

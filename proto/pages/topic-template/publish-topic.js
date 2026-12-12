@@ -455,7 +455,7 @@
         <label class="topic-template-fabu-lbl" style="margin:0">真实姓名</label><input class="topic-template-fabu-in" placeholder="与身份证一致" data-ttin="S.realName" value="${esc(S.realName)}" aria-label="真实姓名">
         <label class="topic-template-fabu-lbl" style="margin:0">身份证号</label><input class="topic-template-fabu-in" placeholder="18 位" maxlength="18" data-ttin="S.idNo" value="${esc(S.idNo)}" aria-label="身份证号">
       </div>
-      <div class="group-foot"><button class="link"${A({ dialog: { title: '修改实名', msg: '修改实名请联系客服，工作日 10:00–19:00 在线。', ok: '联系客服', then: { toast: '已为你接入客服' } } })}>修改实名请联系客服</button></div>
+      <div class="group-foot"><button class="btn secondary small"${A({ dialog: { title: '修改实名', msg: '修改实名请联系客服，工作日 10:00–19:00 在线。', ok: '联系客服', then: { toast: '已为你接入客服' } } })}>修改实名请联系客服</button></div>
     </div>`;
   }
 
@@ -467,7 +467,7 @@
     return `<div class="topic-template-fabu-bar">${tabs}${draft}<button class="btn primary" data-state="step3" aria-label="下一步：票务设置">下一步 ${I('chev', 14)}</button></div>`;
   }
   function undoBar(S) {
-    return S.undo ? `<div class="topic-template-fabu-undo"><span>${esc(S.undo.label)}</span><button class="link"${act('undo')}>撤销</button></div>` : '';
+    return S.undo ? `<div class="topic-template-fabu-undo"><span>${esc(S.undo.label)}</span><button class="btn secondary small"${act('undo')}>撤销</button></div>` : '';
   }
 
   /* ---------------- story editor (step2 content) ---------------- */
@@ -561,9 +561,9 @@
     const page = state === 'step3' || state === 'failed' ? 2 : 1;
     let top = '';
     let bar = bottomBar(S, mode, state, page);
-    if (lock && state !== 'published' && ['normal', 'step3'].includes(state)) top = `<div class="banner">${I('lock', 16)}<span style="flex:1">已过审开卖：日期、章节节点结构、票种与价格已锁定</span><button class="link"${A({ dialog: LOCK_DIALOG })}>为什么</button></div>`;
+    if (lock && state !== 'published' && ['normal', 'step3'].includes(state)) top = `<div class="banner">${I('lock', 16)}<span style="flex:1">已过审开卖：日期、章节节点结构、票种与价格已锁定</span><button class="btn secondary small"${A({ dialog: LOCK_DIALOG })}>为什么</button></div>`;
     else if (mode === 'edit' && ['normal', 'step3'].includes(state)) top = `<div class="banner info">${I('info', 16)}<span style="flex:1">正在编辑已发布的「${esc(S.name || pj.title)}」· 保存修改后需重新审核</span></div>`;
-    if (state === 'draft') top = `<div class="banner info">${I('check', 16)}<span style="flex:1">草稿已保存到云端，不发布、不送审</span><button class="link" data-push="my-projects">我的项目</button></div>`;
+    if (state === 'draft') top = `<div class="banner info">${I('check', 16)}<span style="flex:1">草稿已保存到云端，不发布、不送审</span><button class="btn secondary small" data-push="my-projects">我的项目</button></div>`;
     if (state === 'published') top = resultCard('ok', '已上架 · 正在售票', '主题已过审开卖，开始/结束日期、章节节点结构、票种与价格都不能再改了。其余文案与图片的修改可以正常保存。', '', `<button class="btn secondary small" data-push="project-detail" data-params='${JSON.stringify({ id: pj.id })}'>查看项目</button><button class="btn secondary small" data-sheet="share">分享</button>`);
     if (state === 'off-shelf') {
       top = resultCard('err', '已下架', '玩家已无法购买；已售出的票需要先处理退款。修改后可重新提交上架。', '', `<button class="btn primary small" data-busy data-busy-then='{"state":"review"}'>重新上架</button><button class="btn secondary small" data-push="refund">处理退款</button>`);
@@ -695,7 +695,7 @@
         const e = EDIT.node;
         const q = EDIT.gameQ.trim();
         const list = D.games.filter((g) => (EDIT.gameTab === 0 || g.uses < 600) && (!q || g.title.includes(q) || g.cat.includes(q)));
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close-own data-sheet="node" aria-label="返回">${P.icon('back', 18)}</button><b>玩法模板</b><button class="tt-nb" data-push="template-editor">自己建一个</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close-own data-sheet="node" aria-label="返回">${P.icon('back', 18)}</button><b>玩法模板</b><button class="btn secondary small" data-push="template-editor">自己建一个</button></div>
           <div class="topic-template-fabu-segx" style="margin:0 16px 10px">${['公共模板', '我的模板'].map((l, i) => `<button class="${EDIT.gameTab === i ? 'on' : ''}"${act('game-tab', { i })}>${l}</button>`).join('')}</div>
           <div class="searchf" style="margin-bottom:8px">${I('search', 16)}<input placeholder="搜索公共模板" data-ttin="gameq" value="${esc(EDIT.gameQ)}" aria-label="搜索公共模板"></div>
           <div class="topic-template-fabu-glist" data-ttlive="games">${gameList(list, e)}</div>`;
@@ -763,7 +763,7 @@
         const ci = Math.min(EDIT.read, S.chapters.length - 1);
         const c = S.chapters[ci];
         if (!c) return '<h4>剧情</h4>';
-        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close-own data-sheet="preview" data-full aria-label="返回">${P.icon('back', 18)}</button><b>剧情</b><button class="tt-nb"${act('story-open', { ci })}>去修改</button></div>
+        return `<div class="topic-template-fabu-sheethd"><button class="tt-gx" data-close-own data-sheet="preview" data-full aria-label="返回">${P.icon('back', 18)}</button><b>剧情</b><button class="btn secondary small"${act('story-open', { ci })}>去修改</button></div>
           <div class="topic-template-fabu-read"><h5>${esc(chTitle(c, ci))}</h5><p>${esc(c.story || '（这一章还没有开场白）')}</p>${c.blocks.filter((b) => b.type === 'text' && b.text && b.text !== c.story).map((b) => `<p>${esc(b.text)}</p>`).join('')}${c.nodes.map((n, i) => `<p class="small muted">第 ${i + 1} 站 · ${esc(n.name)} · ${esc(D.findGame(n.gameId).title)}</p>`).join('')}${c.outro ? `<p>${esc(c.outro)}</p>` : ''}</div>
           <div class="row" style="margin:10px 16px 0">${ci > 0 ? `<button class="btn secondary"${act('read', { ci: ci - 1 })}>上一章</button>` : ''}${ci < S.chapters.length - 1 ? `<button class="btn primary"${act('read', { ci: ci + 1 })}>下一章</button>` : '<button class="btn primary" data-sheet="preview" data-full>读完了</button>'}</div>`;
       },

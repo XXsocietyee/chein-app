@@ -16,7 +16,7 @@
   Object.assign(P.icons, {
     speaker: '<path fill="currentColor" d="M4 9h3.5L12 5v14l-4.5-4H4z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   });
-  Object.assign(P.stateNames, { dm: '私信面板', mention: '有人@我', offline: '离线' });
+  Object.assign(P.stateNames, { dm: '消息面板', mention: '有人@我', offline: '离线' });
 
   /* ---------------- CSS ---------------- */
   const css = `
@@ -223,7 +223,7 @@
       return `<button class="dc-sv${sel ? ' sel' : ''}${t.unread ? ' unread' : ''}${c.muted ? ' muted' : ''}" ${CH.act('dcServer', c.id)} aria-label="${esc(c.name)}${t.mention ? `，${t.mention} 条提及` : t.unread ? '，有未读' : ''}" aria-pressed="${sel}"><i class="pill"></i><span class="ic" style="background:${c.color}">${L.icon ? `<img src="${L.icon}" alt="">` : esc(c.letter)}</span>${t.mention ? `<em class="mb">${cap(t.mention)}</em>` : ''}</button>`;
     };
     return `<nav class="dc-rail" aria-label="服务器">
-      <button class="dc-sv dm${DC.sel === 'dm' ? ' sel' : ''}${dmUnread ? ' unread' : ''}" ${CH.act('dcServer', 'dm')} aria-label="私信${dmUnread ? `，${dmUnread} 条未读` : ''}"><i class="pill"></i><span class="ic">${I('bubble', 24)}</span>${dmUnread ? `<em class="mb">${cap(dmUnread)}</em>` : ''}</button>
+      <button class="dc-sv dm${DC.sel === 'dm' ? ' sel' : ''}${dmUnread ? ' unread' : ''}" ${CH.act('dcServer', 'dm')} aria-label="${P.lang && P.lang() === 'en' ? `Messages${dmUnread ? `, ${dmUnread} unread` : ''}` : `消息${dmUnread ? `，${dmUnread} 条未读` : ''}`}"><i class="pill"></i><span class="ic">${I('bubble', 24)}</span>${dmUnread ? `<em class="mb">${cap(dmUnread)}</em>` : ''}</button>
       <hr>${svs.map(sv).join('')}
       <button class="dc-sv act" data-push="dc-server-create" aria-label="创建或加入服务器"><span class="ic">${I('plus', 22)}</span></button>
       <button class="dc-sv act" data-tab="clubs" aria-label="发现俱乐部"><span class="ic">${I('compass', 22)}</span></button>
@@ -236,10 +236,10 @@
       const av = c.sys ? `<span class="dcav" style="background:var(--raised)">${I('bell', 20)}</span>` : dcav(who).replace(/ data-chanact="profile" data-chanarg='[^']*'/, '');
       return `<div class="dc-dmrow${c.unread ? '' : ' read'}" data-push="im-chat" data-params='${esc(JSON.stringify({ id: c.id }))}' role="button">${av}<div class="tx"><b>${esc(c.name)}${c.muted ? ` <span class="faint">${I('bell-slash', 12)}</span>` : ''}</b><span>${esc(CH.preview(c))}</span></div>${c.unread ? `<em class="mb"${c.muted ? ' style="background:var(--strong)"' : ''}>${cap(c.unread)}</em>` : `<span class="tiny faint">${esc(c.time)}</span>`}</div>`;
     };
-    return `<div class="dc-ph"><b>私信</b><button class="glass-btn" data-push="im-list" aria-label="全部消息" style="height:34px;min-width:34px">${I('plus-doc', 18)}</button></div>
+    return `<div class="dc-ph"><b>消息</b><button class="glass-btn" data-push="im-new" aria-label="新消息" style="height:40px;min-width:40px">${I('pencil', 18)}</button></div>
       <div class="dc-acts" style="padding-top:2px"><div class="searchf">${I('search', 15)}<input placeholder="查找或开始对话" aria-label="查找私信" data-dc-search=".dc-dmrow"></div></div>
       <div style="height:8px"></div>${ims.length ? ims.map(row).join('') : ui.empty({ icon: 'bubble', title: '还没有私信', detail: '在俱乐部里认识新朋友吧' })}
-      <div class="dc-ch" data-push="im-list" style="margin-top:10px">${I('tray', 19)}<span class="n">查看全部消息与发件箱</span>${I('chev', 13)}</div>`;
+      `;
   }
   function serverPanel(c, state) {
     const L = look(c); const members = (c.members || []).length;
@@ -293,7 +293,7 @@
     const c1 = CH.convs.c1;
     if (state === 'muted' && c1 && !c1.muted) { c1.muted = true; DC.stateMuted = true; } else if (state !== 'muted' && DC.stateMuted && c1) { c1.muted = false; DC.stateMuted = false; }
     const cur = CH.convs[DC.sel];
-    return rail(state) + `<div class="dc-panel">${DC.sel === 'dm' || !cur ? dmPanel() : serverPanel(cur, state)}</div>`;
+    return rail(state) + `<div class="dc-panel">${DC.sel === 'dm' || !cur ? (DC.msgPanel ? DC.msgPanel(state) : dmPanel()) : serverPanel(cur, state)}</div>`;
   }
   function bindRoot(root, ctx) {
     root.querySelectorAll('[data-dc-search]').forEach((inp) => inp.addEventListener('input', () => {
@@ -326,8 +326,9 @@
     render: ({ state, params }) => {
       if (params && params.sel && P.chan.convs[params.sel]) DC.sel = params.sel;
       DC.state = state;
-      if (state === 'signed-out') return `<div style="padding-top:70px">${ui.signedOut({ detail: '登录后查看俱乐部服务器、频道和私信' })}</div>`;
-      return `<div class="dc" data-dc>${inner(state)}</div>`;
+      if (state === 'signed-out') return `<div style="padding-top:70px">${ui.signedOut({ detail: '登录后查看俱乐部服务器、频道和消息' })}</div>`;
+      const back = params && params.from === 'club' ? `<div class="dc-backbar"><button class="glass-btn plain" data-back aria-label="返回俱乐部">${P.icon('back', 22)}<span>俱乐部</span></button></div>` : ''; // owner 12-12: opened from a club → a way back
+      return `${back}<div class="dc${back ? ' dc-pushed' : ''}" data-dc>${inner(state)}</div>`;
     },
     bind: (r, ctx) => { if (ctx.state !== 'signed-out' && ctx.state !== 'loading') bindRoot(r, ctx); },
   });

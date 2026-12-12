@@ -734,3 +734,37 @@ body .screen .topic-template-tpd-stat .l,body .screen .topic-template-tpd-stat .
 }
 
 html[lang="en"] .gameplay-sub,html[lang="en"] .gameplay-k{font-family:var(--sys)!important}
+
+/* ---- owner review 12-12 ---- */
+/* root large titles sit on the same row as the right-hand nav icons */
+.screen.is-root>.lt{margin-top:-47px!important;margin-bottom:20px!important;max-width:calc(100% - 150px)}
+/* pushed pages: clear room between the back chevron and the large title */
+.screen:not(.is-root)>.lt{margin-top:8px!important;margin-bottom:20px!important}
+/* headers are translucent blur, not solid black */
+.screen.scrolled>.nav::before,.screen.hero-past>.nav.clear::before,.screen[data-page="post-detail"]>.nav::before{background:linear-gradient(rgba(18,18,22,.5),rgba(18,18,22,.34) calc(100% - 22px),rgba(18,18,22,0))!important;backdrop-filter:blur(30px) saturate(180%)!important;-webkit-backdrop-filter:blur(30px) saturate(180%)!important}
+.home-top::before{background:linear-gradient(rgba(18,18,22,.5),rgba(18,18,22,.34) calc(100% - 22px),rgba(18,18,22,0))!important;backdrop-filter:blur(30px) saturate(180%)!important;-webkit-backdrop-filter:blur(30px) saturate(180%)!important}
+.gameplay-hud{background:rgba(18,18,22,.45)!important;backdrop-filter:blur(30px) saturate(180%)!important;-webkit-backdrop-filter:blur(30px) saturate(180%)!important}
+/* settings: more air between headers, rows and groups */
+.screen[data-page="settings"] .group-title{margin:28px 20px 10px!important}
+.screen[data-page="settings"] .group{margin-bottom:8px}
+.screen[data-page="settings"] .cell{min-height:56px}
+.screen[data-page="settings"] .cell .sub,.screen[data-page="settings"] .cell small{margin-top:3px;display:block}
+/* Templates: 主题 / 玩法 as large Telegram-style tabs with square 3D icons; generous vertical rhythm */
+.tpl-tabs{margin:4px 16px 26px}
+.tpl-tabs .cyt-icon{display:grid!important;grid-template-columns:1fr 1fr;gap:12px}
+.tpl-tabs .cyt-icon .thumb{display:none!important}
+.tpl-tabs .cyt-icon button{opacity:1!important;height:116px;border-radius:26px;padding:14px 0 12px!important;gap:10px!important;background:rgba(255,255,255,.07);border:.5px solid rgba(255,255,255,.08);font:600 var(--fs-15,15px) var(--sys)!important;color:var(--ink2)!important;transition:background .3s,transform .35s var(--spring),box-shadow .3s}
+.tpl-tabs .cyt-icon button.sel{background:rgba(0,0,0,.5);color:#fff!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.55),inset 0 0 0 .5px rgba(255,255,255,.14)}
+.tpl-tabs .cyt-icon button:active{transform:scale(.97)}
+.tpl-tabs .cyt-icon .ti-ic{width:58px!important;height:58px!important;transform:none!important;border-radius:16px;background:rgba(255,255,255,.08);padding:6px;box-sizing:border-box;object-fit:contain}
+.screen[data-page="template"] .hscroll{margin-bottom:22px}
+.screen[data-page="template"] .chips{margin:6px 0 26px}
+.screen[data-page="template"] .sec{margin-top:30px;margin-bottom:12px}
+.screen[data-page="template"] .lrow{padding-top:14px;padding-bottom:14px}
+.screen[data-page="me"] .me-sec{margin-top:24px}
+.screen[data-page="me"] .me-posts{padding-bottom:140px}
+/* channel opened from a club: a back row above the Discord layout */
+.dc-backbar{position:absolute;left:0;right:0;top:54px;height:44px;z-index:6;display:flex;align-items:center;padding:0 8px}
+.dc-backbar .glass-btn.plain{gap:2px;font:500 17px var(--sys);color:#fff;width:auto}
+.dc.dc-pushed{padding-top:98px}
+.screen[data-page="roam"] .roam-c>.lt{margin-top:-47px!important;margin-bottom:14px!important}

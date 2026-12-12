@@ -5,10 +5,8 @@
 
   /* 主题 / 玩法 tab icons: monochrome line glyphs in the app's icon language (replaces the 3D-emoji SVGs, audit-3 P1) */
   const lineIc = (body) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" stroke="#F8F8F8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`);
-  P.tplTabIcons = {
-    topic: lineIc('<path d="M7 12.5 15 9.5l10 3 8-3v18l-8 3-10-3-8 3z"/><path d="M15 9.5v18M25 12.5v18"/>'),
-    game: lineIc('<rect x="9" y="9" width="22" height="22" rx="6"/><circle cx="15" cy="15" r="1.6" fill="#F8F8F8" stroke="none"/><circle cx="20" cy="20" r="1.6" fill="#F8F8F8" stroke="none"/><circle cx="25" cy="25" r="1.6" fill="#F8F8F8" stroke="none"/>'),
-  };
+  // owner 12-12: keep the 3D 主题/玩法 icons, shown as square tiles
+  P.tplTabIcons = { topic: 'assets/core/tpl-tab-topic.svg', game: 'assets/core/tpl-tab-game.svg' };
   /* audit-3 P1: the full-width 'wide' tab bar underline hugs the label (never starts at x=0 or spans the whole cell).
      Overrides the framework's placeThumb for that variant only; every other variant keeps proto.js maths. */
   const basePlace = ui.placeThumb;
@@ -27,7 +25,8 @@
   P.page({
     id: 'home', title: '首页', area: '核心', route: '/pages/index/index', nav: false,
     bind: (root, ctx) => {
-      root.addEventListener('scroll', () => root.classList.toggle('scrolled', root.scrollTop > 8), { passive: true });
+      const tb = document.getElementById('tabbar'); const fw = root.querySelector('.home-feedwrap');
+      root.addEventListener('scroll', () => { root.classList.toggle('scrolled', root.scrollTop > 8); const inFeed = !!fw && root.scrollTop > fw.offsetTop - root.clientHeight * 0.55; if (inFeed !== root.classList.contains('in-feed')) { root.classList.toggle('in-feed', inFeed); if (tb && root === document.querySelector('#stack > .screen:last-child')) tb.classList.toggle('mp-off', !inFeed); } }, { passive: true });
       const down = root.querySelector('[data-home-down]');
       if (down) { const place = () => { down.style.bottom = 'auto'; down.style.top = (root.clientHeight - 196) + 'px'; }; place(); requestAnimationFrame(place); root.addEventListener('scroll', () => down.classList.toggle('hid', root.scrollTop > 40), { passive: true }); }
       if (down) down.addEventListener('click', () => { const f = root.querySelector('.home-feedwrap'); if (f) root.scrollTo({ top: f.offsetTop - 8, behavior: 'smooth' }); });
@@ -49,11 +48,16 @@
 
   P.page({
     id: 'roam', title: '漫游', area: '核心', route: '/pages/roam/index',
-    bind: (root, ctx) => { if (P.roamPassportBind) P.roamPassportBind(root, { state: ctx.state === 'signed-out' ? 'guest' : 'normal' }); },
+    bind: (root, ctx) => {
+      if (P.roamPassportBind) P.roamPassportBind(root, { state: ctx.state === 'signed-out' ? 'guest' : 'normal' });
+      // 漫游护照 is a fixed dark page: no 继续游戏 over it (owner 12-12)
+      const tb = document.getElementById('tabbar');
+      root.querySelectorAll('[data-pane="roamseg"] button').forEach((b, i) => b.addEventListener('click', () => { if (tb) tb.classList.toggle('mp-off', i === 1); }));
+    },
     states: ['normal', 'no-permission', 'empty', 'signed-out'],
     refs: { normal: 'B01-roam-intro', 'no-permission': 'B03-roam-noperm', empty: 'B04-roam-notrack' },
     bg: 'map:assets/gameplay/map-9914601-dark.jpg',
-    nav: { title: '', keepLeft: true, left: `<button class="roam-ava-btn" data-tab="me" aria-label="我的"><img src="assets/avatar.jpg" alt=""></button>`, right: [{ icon: 'pin', label: '定位', on: { push: 'city-picker' } }, { icon: 'map', label: '地图', on: { push: 'roam-map' } }] },
+    nav: { title: '', right: [{ icon: 'pin', label: '定位', on: { push: 'city-picker' } }, { icon: 'map', label: '地图', on: { push: 'roam-map' } }] },
     render: ({ state }) => {
       const pins = state === 'signed-out' || state === 'no-permission' ? '' : `<div class="roam-pins"><span class="roam-me" style="left:52%;top:47%"></span>${[[24, 40, 'flag', 'activity-detail'], [78, 36, 'camera', 'activity-detail'], [66, 60, 'star', 'activity-detail'], [33, 63, 'route', 'roam-start']].map(([x, y, ic, to]) => `<span class="roam-pin" style="left:${x}%;top:${y}%" data-push="${to}" role="button" aria-label="地图标记">${I(ic, 15)}</span>`).join('')}</div>`;
       if (state === 'signed-out') return `<div class="lt">漫游</div>${ui.signedOut({ detail: '登录后开始漫游，点亮你走过的城市' })}`;
@@ -158,7 +162,8 @@
     states: ['normal', 'loading', 'empty'],
     refs: { normal: 'B59-template-index', empty: 'B45-template-intro' },
     bg: () => data.topics[0] && data.topics[0].img,
-    nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>`, right: [{ icon: 'plus', label: '发布', on: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }] } } }] },
+    nav: { right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }] },
+    dockHide: true, plus: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }] } },
     bind: (root) => {
       // the top carousel auto-advances every 3s and the page's blurred background follows the current cover
       const rail = root.querySelector('.hscroll'); const amb = root.querySelector('.amb > i');
@@ -180,7 +185,7 @@
       }, 3000);
     },
     render: ({ state }) => {
-      const top = `<div class="row" style="margin:2px 16px 14px;gap:16px;align-items:flex-end">${ui.seg([{ t: '主题', icon: P.tplTabIcons.topic }, { t: '玩法', icon: P.tplTabIcons.game }], 0, 'tm', 'icon')}<div class="searchf" style="flex:1;margin:0 0 10px" data-push="search">${P.icon('search', 16)}搜索主题与玩法</div></div>`;
+      const top = `<div class="tpl-tabs">${ui.seg([{ t: '主题', icon: P.tplTabIcons.topic }, { t: '玩法', icon: P.tplTabIcons.game }], 0, 'tm', 'icon')}</div>`;
       if (state === 'loading') return top + ui.skeleton('cards');
       if (state === 'empty') return top + ui.empty({ icon: 'sparkle', title: '还没有可用的模板', detail: '换个分类看看，或者自己发布一个', action: { label: '发布模板', on: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }] } } } });
       const list = (arr) => arr.map((t) => `<div class="lrow" data-push="template-detail" data-params='{"id":"${t.id}"}'><img src="${t.img}" alt=""><div class="tx"><b>${t.title}</b><div class="s">${t.sub}</div><div class="m"><span class="chip green">${t.tag}</span>${t.meta}</div></div></div>`).join('');
@@ -220,7 +225,14 @@
           const about = iAbout > 0 ? ex.slice(iAbout) : '';
           return ui.pane('mes', 0, mine)
             + ui.pane('mes', 1, `<div style="height:12px"></div>${achv}<div class="group" style="margin-top:12px">${ui.cell({ icon: 'route', title: '本月足迹', sub: '23 km · 光顾 4 家独立小店 · 发现 12 个建筑年份', on: { push: 'impact-month' } })}${ui.cell({ icon: 'medal', title: '城市点亮 12%', sub: '上海 · 已点亮 38 个街区', on: { push: 'roam-passport' } })}${ui.cell({ icon: 'star', title: '徽章墙', sub: '已获得 6 枚', on: { push: 'badges' } })}${ui.cell({ icon: 'sparkle', title: '成长中心', sub: '等级、经验与连续探索', on: { push: 'growth' } })}</div>`)
-            + ui.pane('mes', 2, posts ? posts.replace('<div class="sec"><h3>我的帖文</h3>', '<div class="sec"><h3>我的帖文</h3>') : ui.empty({ icon: 'bubble', title: '还没有发过帖文', detail: '分享你在城市里的发现', action: { label: '写帖文', on: { push: 'post-compose' } } }))
+            + ui.pane('mes', 2, (() => { // owner 12-12: drafts + published posts in full, right here; no composing from 我的
+              if (state === 'empty') return ui.empty({ icon: 'bubble', title: '还没有帖文和草稿', detail: '在帖文里发布后，会出现在这里' });
+              const T = P.thread; const me = data.me;
+              const mineP = T ? T.all().filter((x) => x.mine) : [];
+              const pubs = (mineP.length >= 2 ? mineP : (T ? T.all().slice(0, 3).map((x) => Object.assign({}, x, { who: me.name, mine: true, face: me.avatar })) : []));
+              const drafts = `<div class="sec me-sec"><h3>草稿<span>2</span></h3></div><div class="group">${ui.cell({ icon: 'pencil', title: '外滩夜行 · 第三站的灯', sub: '草稿 · 昨天 22:14 · 2 张图', on: { push: 'post-compose' } })}${ui.cell({ icon: 'pencil', title: '周末胶片散步记录', sub: '草稿 · 12月8日', on: { push: 'post-compose' } })}</div>`;
+              return `${drafts}<div class="sec me-sec"><h3>已发布<span>${pubs.length}</span></h3></div><div class="me-posts">${pubs.map((x) => T.post(x)).join('')}</div>`;
+            })())
             + ui.pane('mes', 3, `<div style="height:12px"></div><div class="group">${ui.cell({ title: '个人简介', sub: '喜欢在城市里慢慢走的人。', on: { push: 'profile-edit' } })}${ui.cell({ title: '常驻城市', value: data.me.city || '上海', on: { push: 'city-picker' } })}${ui.cell({ title: '加入城瘾', value: '2026 年 8 月', chev: false })}</div>${about}`);
         })()}`;
     },

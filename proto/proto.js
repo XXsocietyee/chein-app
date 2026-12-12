@@ -210,6 +210,10 @@
       if (tt) lead = `<div class="lt">${esc(tt)}</div>`;
     }
     el.innerHTML = ambient(def, ctx) + navBar(def, ctx, isRoot) + lead + body;
+    el.classList.toggle('is-root', !!isRoot);
+    // owner 12-12: a back button sits in a glass circle only over imagery; on a plain dark page it is a bare chevron
+    const bb = el.querySelector(':scope > .nav [data-back]');
+    if (bb && !bb.classList.contains('plain') && !def.bg && !el.querySelector('[data-hero-title], .hero, .cover, .pcard.hero, [class*="-hero"], [class*="hero-"]')) bb.classList.add('plain');
     let lastY = 0;
     el.addEventListener('scroll', () => {
       const y = el.scrollTop; const d = y - lastY;
@@ -217,7 +221,9 @@
         const hideAll = P.pages[stack[stack.length - 1].id].dockHide;
         if (d > 6 && y > 60) { tabbar.classList.add(hideAll ? 'gone' : 'mini'); if (expanded) setExpanded(false); }
         else if (d < -6 || y < 20) tabbar.classList.remove('mini', 'gone');
-        dockPlus.classList.toggle('on', tabbar.classList.contains('gone') && stack[stack.length - 1].id !== 'post-compose');
+        { const pdef = P.pages[stack[stack.length - 1].id] || {}; const want = tabbar.classList.contains('gone') && stack[stack.length - 1].id !== 'post-compose';
+          if (want && !dockPlus.classList.contains('on')) { [...dockPlus.attributes].forEach((at) => { if (at.name.startsWith('data-')) dockPlus.removeAttribute(at.name); }); const on = pdef.plus || { push: 'post-compose' }; Object.entries(on).forEach(([k, v]) => dockPlus.setAttribute('data-' + k, typeof v === 'string' ? v : JSON.stringify(v))); dockPlus.setAttribute('aria-label', pdef.plus ? '发布' : '发帖'); }
+          dockPlus.classList.toggle('on', want); }
         dockPlus.classList.toggle('lift', stack[stack.length - 1].id === 'post-detail'); // clear the reply bar
       }
       lastY = y;
@@ -269,7 +275,8 @@
     tabbar.classList.remove('mini', 'gone');
     dockPlus.classList.remove('on');
     tabbar.classList.toggle('pushed', stack.length > 1);
-    tabbar.classList.toggle('mp-off', !['home', 'roam'].includes(currentTab) || stack.length > 1); // 继续游戏 only on 首页 and 漫游
+    const homeHero = currentTab === 'home' && stack.length === 1 && !(stack[0].el && stack[0].el.classList.contains('in-feed'));
+    tabbar.classList.toggle('mp-off', !['home', 'roam'].includes(currentTab) || stack.length > 1 || homeHero); // 继续游戏: 漫游, and 首页 only once scrolled into the feed
     const top = stack[stack.length - 1];
     const def = top && P.pages[top.id];
     const hide = stack.length > 1 && !(def && def.tabbar);

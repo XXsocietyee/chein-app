@@ -69,17 +69,17 @@
         if (share) {
           // audit-2 P0 #5: the 频道 entry lives on the meta row, not the title row, so the club name never wraps mid-word
           const metaRow = root.querySelector('.clubs-a-meta > div:last-child');
-          if (metaRow) metaRow.insertAdjacentHTML('beforeend', `<button class="cz-chan" data-push="channel" data-params='${J({ sel: chanFor(clubId) })}' aria-label="进入${esc(name)}频道">${I('bubble', 15)}<span>进入频道</span></button>`);
+          if (metaRow) metaRow.insertAdjacentHTML('beforeend', `<button class="cz-chan" data-push="channel" data-params='${J({ sel: chanFor(clubId), from: 'club' })}' aria-label="进入${esc(name)}频道">${I('bubble', 15)}<span>进入频道</span></button>`);
           // P1 #7: 退出 becomes a destructive item in a ⋯ menu next to share
           const quit = root.querySelector('.clubs-a-quit');
-          if (quit) { quit.hidden = true; share.insertAdjacentHTML('afterend', `<button class="glass-btn cz-more" aria-label="更多" data-asheet='${J({ title: name, items: [{ t: '进入频道', push: 'channel', params: { sel: chanFor(clubId) } }, { t: '生成俱乐部海报', czposter: '1' }, { t: '举报', push: 'report', params: { kind: 'club', id: clubId } }, { t: '退出俱乐部', destructive: true, czquit: '1' }] })}'>${I('ellipsis', 18)}</button>`); }
+          if (quit) { quit.hidden = true; share.insertAdjacentHTML('afterend', `<button class="glass-btn cz-more" aria-label="更多" data-asheet='${J({ title: name, items: [{ t: '进入频道', push: 'channel', params: { from: 'club', sel: chanFor(clubId) } }, { t: '生成俱乐部海报', czposter: '1' }, { t: '举报', push: 'report', params: { kind: 'club', id: clubId } }, { t: '退出俱乐部', destructive: true, czquit: '1' }] })}'>${I('ellipsis', 18)}</button>`); }
           share.removeAttribute('data-sheet');
           share.addEventListener('click', () => P.poster && P.poster({ kind: 'club', title: name, sub: (root.querySelector('.clubs-a-meta span') || {}).textContent || '', img: (root.querySelector('.clubs-a-cover') || {}).dataset ? root.querySelector('.clubs-a-cover').dataset.img : '', stats: [['26', '成员'], ['4', '近期活动'], ['3', '条路线']] }));
         }
         const manageable = ['owner', 'admin'].includes(ctx.state);
         if (manageable) {
           const feed = root.querySelector('.clubs-a-feed');
-          if (feed) feed.insertAdjacentHTML('beforebegin', `<div class="cz-mgr" role="group" aria-label="管理"><button data-push="club-join-requests">${I('person-plus', 18)}<span>入会申请</span><em>3</em></button><button data-push="channel" data-params='${J({ sel: chanFor(clubId) })}'>${I('hash', 18)}<span>频道管理</span></button>${ctx.state === 'owner' ? `<button data-push="club-transfer">${I('door', 18)}<span>转让</span></button>` : ''}</div>`);
+          if (feed) feed.insertAdjacentHTML('beforebegin', `<div class="cz-mgr" role="group" aria-label="管理"><button data-push="club-join-requests">${I('person-plus', 18)}<span>入会申请</span><em>3</em></button><button data-push="channel" data-params='${J({ sel: chanFor(clubId), from: 'club' })}'>${I('hash', 18)}<span>频道管理</span></button>${ctx.state === 'owner' ? `<button data-push="club-transfer">${I('door', 18)}<span>转让</span></button>` : ''}</div>`);
         }
       };
     }
