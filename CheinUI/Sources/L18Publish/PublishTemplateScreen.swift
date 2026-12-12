@@ -10,9 +10,6 @@ struct PublishTemplateScreen: View {
     @State private var info = false
     @State private var morph = false
     @State private var opened: String?
-    @State private var spin: Double = 0
-    @State private var drag: Double = 0
-    @State private var moved = false
     @State private var nudge = 0
 
     init(state: String) {
@@ -140,28 +137,9 @@ struct PublishTemplateScreen: View {
     }
 
     private var orbit: some View {
-        TimelineView(.animation(minimumInterval: reduceMotion ? nil : 1.0 / 30.0, paused: reduceMotion)) { timeline in
-            let auto = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate * 0.035
-            CoverOrbit(phase: spin + drag + auto)
-        }
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: CheinRadius.xs)
-                .onChanged { value in
-                    moved = true
-                    drag = -Double(value.translation.height) / Double(CheinSpace.rowHeight * 2)
-                }
-                .onEnded { _ in
-                    spin += drag
-                    drag = 0
-                    moved = false
-                }
-        )
-        .onTapGesture {
-            if !moved {
-                nudge += 1
-                report(CheinCopy(zh: "上下拖动可以推着转", en: "Drag up or down to spin it"), route: nil)
-            }
+        CoverOrbit(reduceMotion: reduceMotion) {
+            nudge += 1
+            report(CheinCopy(zh: "上下拖动可以推着转", en: "Drag up or down to spin it"), route: nil)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(zh: "精选玩法封面", en: "Featured gameplay covers").text(lang)))
@@ -231,10 +209,18 @@ struct PublishTemplateScreen: View {
     }
 }
 
+/// The intro orbit from the prototype: covers sit on a circle whose center is off the right edge,
+/// drift upward, and pulse in size. Photos are not in this package, so each cover is a token disc.
 private struct CoverOrbit: View {
-    var phase: Double
+    var reduceMotion: Bool
+    var onNudge: () -> Void
+    @State private var sim = OrbitSim()
+    @State private var size: CGSize = .zero
+    @State private var dragging = false
+    @State private var moved = false
+    @State private var dragY: CGFloat = 0
+    @State private var dragT = Date()
 
-    private let count = 12
     private let inks: [Color] = [
         CheinColor.secondaryFill,
         CheinColor.surface,
@@ -245,26 +231,189 @@ private struct CoverOrbit: View {
     ]
 
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            ZStack {
-                ForEach(0..<count, id: \.self) { index in
-                    let slot = (Double(index) / Double(count) + phase).truncatingRemainder(dividingBy: 1)
-                    let u = slot < 0 ? slot + 1 : slot
-                    let angle = -0.35 + u * 2.4
-                    let reach = min(w, h) * 0.92
-                    let x = w * 1.05 + CGFloat(cos(angle)) * reach * 0.55
-                    let y = h * 0.48 + CGFloat(sin(angle)) * reach * 0.42
-                    let depth = 0.55 + 0.45 * (1 - abs(u - 0.35))
-                    Circle()
-                        .fill(inks[index % inks.count])
-                        .frame(width: CheinSpace.rowHeight * depth, height: CheinSpace.rowHeight * depth)
-                        .position(x: x, y: y)
+        TimelineView(.animation(minimumInterval: reduceMotion ? nil : 1.0 / 30.0, paused: reduceMotion)) { timeline in
+            canvas
+                .onChange(of: timeline.date) { _, date in
+                    guard !reduceMotion else { return }
+                    sim.advance(to: date, drag: dragging, size: size)
                 }
+        }
+        .contentShape(Rectangle())
+        .background {
+            GeometryReader { geo in
+                Color.clear.preference(key: OrbitSizeKey.self, value: geo.size)
             }
         }
+        .onPreferenceChange(OrbitSizeKey.self) { size = $0 }
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    let now = Date()
+                    if !moved {
+                        if abs(value.translation.height) > CheinRadius.xs { moved = true }
+                        dragY = value.location.y
+                        dragT = now
+                    } else {
+                        let scale = max(size.width / 390, 0.01)
+                        let dy = Double(value.location.y - dragY) / Double(scale)
+                        let dts = max(0.008, now.timeIntervalSince(dragT))
+                        sim.vel = sim.vel * 0.4 + 0.6 * (-dy / OrbitSim.slot) / dts
+                        dragY = value.location.y
+                        dragT = now
+                        if reduceMotion { sim.advance(to: now, drag: true, size: size) }
+                    }
+                    dragging = true
+                }
+                .onEnded { _ in
+                    if moved {
+                        let extra = sim.vel - OrbitSim.drift
+                        if extra > 1.5 { sim.spin(extra) }
+                        sim.since = 0
+                    } else {
+                        onNudge()
+                    }
+                    moved = false
+                    dragging = false
+                }
+        )
         .ignoresSafeArea()
+    }
+
+    private var canvas: some View {
+        let layout = OrbitSim.layout(size)
+        let placed = sim.places(layout)
+        return ZStack {
+            ForEach(placed.indices, id: \.self) { index in
+                let spot = placed[index]
+                Circle()
+                    .fill(inks[index % inks.count])
+                    .frame(width: spot.diameter, height: spot.diameter)
+                    .position(x: spot.x, y: spot.y)
+            }
+        }
+    }
+}
+
+private struct OrbitSizeKey: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
+}
+
+private struct OrbitSpot {
+    var x: CGFloat
+    var y: CGFloat
+    var diameter: CGFloat
+}
+
+/// Prototype ORB: N even, SLOT 142, R at least 312, drift 38/142, a kick every 2.65s.
+private struct OrbitSim {
+    static let slot = 142.0
+    static let drift = 38.0 / 142.0
+    static let tau = 0.2
+    static let every = 2.65
+    static let rMax = 48.0
+    static let levels = [1.0, 0.7, 0.85, 1.0, 1.0, 0.6]
+
+    var n = 8
+    var radius = 312.0
+    var a0 = 0.0
+    var a1 = 0.0
+    var p = 0.0
+    var vel = drift
+    var kick = 0.0
+    var kick0 = 1.0
+    var kickDist = 1.0
+    var since = 1.4
+    var level = 0
+    var from = 1.0
+    var to = 1.0
+    var pairs: [Int]?
+    var last: Date?
+
+    struct Layout {
+        var scale: CGFloat
+        var n: Int
+        var radius: Double
+        var cx: Double
+        var cy: Double
+    }
+
+    static func layout(_ size: CGSize) -> Layout {
+        let scale = size.width > 1 ? size.width / 390 : 1
+        let designH = Double(size.height / scale)
+        let copyMid = designH / 2
+        let radius = max(312, designH - copyMid + rMax * 2)
+        var count = Int((Double.pi * radius / slot).rounded(.up))
+        if count % 2 == 1 { count += 1 }
+        if count < 2 { count = 2 }
+        let cx = 390 + 4 - rMax - radius
+        return Layout(scale: scale, n: count, radius: radius, cx: cx, cy: copyMid)
+    }
+
+    mutating func adopt(_ layout: Layout) {
+        guard n != layout.n || abs(radius - layout.radius) > 0.5 else { return }
+        n = layout.n
+        radius = layout.radius
+        let span = Double(n) * Self.slot / radius
+        a0 = -span / 2
+        a1 = span / 2
+    }
+
+    func slotOf(_ index: Int) -> Double {
+        let raw = (p + Double(index)).truncatingRemainder(dividingBy: Double(max(n, 1)))
+        return raw < 0 ? raw + Double(n) : raw
+    }
+
+    mutating func spin(_ amount: Double) {
+        pairs = (0..<n).map { Int(floor(slotOf($0) / 2)) }
+        from = from + (to - from) * kickDist
+        kick = amount
+        kick0 = amount == 0 ? 1 : amount
+        kickDist = 0
+        level = (level + 1) % Self.levels.count
+        to = Self.levels[level]
+    }
+
+    mutating func step(dt: Double, drag: Bool) {
+        since += dt
+        if !drag, since > Self.every {
+            since = 0
+            spin(1 / Self.tau)
+        }
+        kick *= exp(-dt / Self.tau)
+        if !drag { vel = Self.drift + kick }
+        p += vel * dt
+        let denom = kick0 * Self.tau
+        if denom != 0 { kickDist = min(1, kickDist + (kick * dt) / denom) }
+    }
+
+    mutating func advance(to date: Date, drag: Bool, size: CGSize) {
+        adopt(Self.layout(size))
+        let dt = min(0.05, last.map { date.timeIntervalSince($0) } ?? 0)
+        last = date
+        guard dt > 0 else { return }
+        step(dt: dt, drag: drag)
+    }
+
+    func places(_ layout: Layout) -> [OrbitSpot] {
+        let count = max(layout.n, 1)
+        let span = Double(count) * Self.slot / layout.radius
+        let start = -span / 2
+        let end = span / 2
+        return (0..<count).map { index in
+            let raw = (p + Double(index)).truncatingRemainder(dividingBy: Double(count))
+            let u = raw < 0 ? raw + Double(count) : raw
+            let angle = end - (end - start) * (u / Double(count))
+            let pair = (pairs?.indices.contains(index) == true ? pairs?[index] : nil) ?? 0
+            let lp = max(0, min(1, (kickDist - Double(pair) * 0.17) / 0.49))
+            let radius = Self.rMax * (from + (to - from) * lp)
+            let scale = Double(layout.scale)
+            return OrbitSpot(
+                x: CGFloat((layout.cx + layout.radius * cos(angle)) * scale),
+                y: CGFloat((layout.cy + layout.radius * sin(angle)) * scale),
+                diameter: CGFloat(radius * 2 * scale)
+            )
+        }
     }
 }
 
