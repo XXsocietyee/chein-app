@@ -1,6 +1,34 @@
 import SwiftUI
 import CheinDesign
 
+extension View {
+    /// English copy wraps onto the next line instead of clipping a word.
+    func l03Fit() -> some View {
+        fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct L03Ambient: View {
+    var body: some View {
+        ZStack {
+            CheinColor.ground
+            RadialGradient(
+                colors: [CheinColor.accent.opacity(0.30), .clear],
+                center: .topLeading,
+                startRadius: 0,
+                endRadius: CheinSpace.rowHeight * 7
+            )
+            RadialGradient(
+                colors: [CheinColor.warning.opacity(0.22), .clear],
+                center: .topTrailing,
+                startRadius: 0,
+                endRadius: CheinSpace.rowHeight * 6
+            )
+        }
+        .ignoresSafeArea()
+    }
+}
+
 struct L03Viewport {
     var x: Double = 0
     var y: Double = 0
@@ -20,6 +48,7 @@ struct L03Map: View {
     var pinLabels = false
     var done: Set<String> = []
     var dot: (Double, Double)?
+    var dimDot = false
     var runners: [L03Runner] = []
     var teams: [L03Team] = []
     var clusters: [L03Cluster] = []
@@ -44,6 +73,9 @@ struct L03Map: View {
                         Text(district.name.text(lang))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(on ? CheinColor.warning : CheinColor.textTertiary)
+                            .multilineTextAlignment(.center)
+                            .l03Fit()
+                            .frame(maxWidth: CheinSpace.rowHeight)
                             .position(point(district.x, district.y, size))
                             .allowsHitTesting(false)
                     }
@@ -52,7 +84,7 @@ struct L03Map: View {
                     ForEach(pins) { poi in
                         Button { onPin(poi) } label: {
                             pinFace(poi)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
                         .buttonStyle(.plain)
                         .position(point(poi.x, poi.y, size))
@@ -67,10 +99,11 @@ struct L03Map: View {
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .padding(.horizontal, L03Measure.tight)
                             .background(CheinColor.accent, in: Capsule())
+                            .overlay(Capsule().stroke(CheinColor.primaryFill, lineWidth: L03Measure.tight / 4))
                     }
                     .buttonStyle(.plain)
                     .position(point(cluster.x, cluster.y, size))
-                    .accessibilityLabel("\(cluster.name.text(lang)) \(cluster.count)")
+                    .accessibilityLabel(clusterLabel(cluster))
                 }
                 ForEach(runners) { runner in
                     Button { onRunner(runner) } label: {
@@ -88,29 +121,49 @@ struct L03Map: View {
                 }
                 ForEach(teams) { team in
                     Button { onTeam(team) } label: {
-                        Text("\(team.faces)")
-                            .font(.chein(.footnote, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .background(CheinColor.accent, in: Circle())
-                            .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: L03Measure.tight / 4))
+                        ZStack {
+                            Circle()
+                                .fill(CheinColor.accent.opacity(0.25))
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            Text("\(team.faces)")
+                                .font(.chein(.footnote, weight: .bold))
+                                .foregroundStyle(CheinColor.primaryText)
+                                .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                                .background(CheinColor.accent, in: Circle())
+                                .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: L03Measure.tight / 4))
+                        }
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
                     .buttonStyle(.plain)
                     .position(point(team.x, team.y, size))
                     .accessibilityLabel(team.name.text(lang))
                 }
                 if let dot {
-                    Circle()
-                        .fill(CheinColor.accent)
-                        .frame(width: CheinRadius.m, height: CheinRadius.m)
-                        .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: L03Measure.tight / 4))
-                        .position(point(dot.0, dot.1, size))
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    ZStack {
+                        Circle()
+                            .fill(CheinColor.accent.opacity(0.25))
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        Circle()
+                            .fill(CheinColor.accent)
+                            .frame(width: CheinRadius.m, height: CheinRadius.m)
+                            .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: L03Measure.tight / 4))
+                    }
+                    .opacity(dimDot ? 0.2 : 1)
+                    .animation(CheinMotion.press, value: dimDot)
+                    .position(point(dot.0, dot.1, size))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
             }
         }
         .background(CheinColor.surface)
+    }
+
+    private func clusterLabel(_ cluster: L03Cluster) -> String {
+        if lang == .en {
+            return "\(cluster.name.text(lang)), \(cluster.count) stops, tap to zoom in"
+        }
+        return "\(cluster.name.text(lang))，\(cluster.count) 个据点，点开放大"
     }
 
     private func point(_ x: Double, _ y: Double, _ size: CGSize) -> CGPoint {
@@ -126,12 +179,21 @@ struct L03Map: View {
                 Text(poi.name.text(lang))
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+                    .l03Fit()
+                    .padding(.horizontal, L03Measure.tight)
+                    .padding(.vertical, L03Measure.tight / 2)
+                    .background(CheinColor.ground.opacity(0.72), in: Capsule())
+                    .frame(maxWidth: CheinSpace.rowHeight * 2)
             }
             ZStack {
                 Circle()
+                    .fill(CheinColor.primaryFill.opacity(0.18))
+                    .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinSpace.titleToContent + CheinRadius.s)
+                Circle()
                     .fill(done.contains(poi.id) ? CheinColor.warning : L03Paint.color(poi.tone))
-                    .frame(width: CheinRadius.l, height: CheinRadius.l)
+                    .frame(width: CheinRadius.card, height: CheinRadius.card)
+                    .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: L03Measure.tight / 4))
                 if done.contains(poi.id) {
                     Image(systemName: "checkmark")
                         .font(.chein(.caption, weight: .bold))
@@ -154,25 +216,31 @@ struct L03Map: View {
             let origin = point(district.x, district.y, size)
             let rect = CGRect(x: origin.x - cellW / 2, y: origin.y - cellH / 2, width: cellW, height: cellH)
             let path = Path(roundedRect: rect, cornerRadius: CheinRadius.s)
-            context.fill(path, with: .color(on ? CheinColor.warning.opacity(0.38) : CheinColor.ground))
+            if on {
+                context.fill(path, with: .color(CheinColor.warning.opacity(0.28)))
+            } else {
+                context.fill(path, with: .color(CheinColor.ground))
+                context.fill(path, with: .color(CheinColor.surface.opacity(0.55)))
+            }
         }
         var river = Path()
         river.move(to: point(0, 0.40, size))
         river.addQuadCurve(to: point(1, 0.42, size), control: point(0.5, 0.36, size))
-        context.stroke(river, with: .color(CheinColor.accent.opacity(0.7)), lineWidth: CheinRadius.xs)
+        context.stroke(river, with: .color(CheinColor.accent.opacity(0.55)), lineWidth: CheinRadius.s)
+        context.stroke(river, with: .color(CheinColor.accent.opacity(0.9)), style: StrokeStyle(lineWidth: L03Measure.tight / 4, dash: [CheinRadius.xs, CheinRadius.s]))
         guard showRoute else { return }
         let pts = L03Data.liveRoute.map { point($0.0, $0.1, size) }
-        stroke(pts, through: 1, color: CheinColor.textTertiary, width: CheinRadius.xs / 2, context: &context)
-        stroke(pts, through: routeProgress, color: CheinColor.warning, width: CheinRadius.xs / 2, context: &context)
+        stroke(pts, through: 1, color: CheinColor.textTertiary, width: L03Measure.tight / 2, context: &context, dashed: true)
+        stroke(pts, through: routeProgress, color: CheinColor.warning, width: CheinRadius.xs / 2, context: &context, dashed: false)
     }
 
-    private func stroke(_ pts: [CGPoint], through progress: Double, color: Color, width: CGFloat, context: inout GraphicsContext) {
+    private func stroke(_ pts: [CGPoint], through progress: Double, color: Color, width: CGFloat, context: inout GraphicsContext, dashed: Bool) {
         guard pts.count > 1 else { return }
         var lengths: [CGFloat] = [0]
         for index in 1..<pts.count {
             let dx = pts[index].x - pts[index - 1].x
             let dy = pts[index].y - pts[index - 1].y
-            lengths.append(lengths[index - 1] + hypot(dx, dy))
+            lengths.append(lengths[index - 1] + (dx * dx + dy * dy).squareRoot())
         }
         let total = lengths.last ?? 1
         let limit = total * CGFloat(max(0, min(1, progress)))
@@ -191,7 +259,138 @@ struct L03Map: View {
                 break
             }
         }
-        context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+        let style = dashed
+            ? StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: [L03Measure.tight / 4, CheinRadius.s])
+            : StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
+        context.stroke(path, with: .color(color), style: style)
+    }
+}
+
+struct L03HexBadge: View {
+    var symbol: String
+    var gold = false
+
+    var body: some View {
+        ZStack {
+            L03HexShape().fill(gold ? CheinColor.warning : CheinColor.secondaryFill)
+            Image(systemName: symbol)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(gold ? CheinColor.primaryText : CheinColor.textPrimary)
+        }
+        .frame(width: CheinSpace.sectionTop, height: CheinSpace.titleToContent + CheinRadius.s)
+        .accessibilityHidden(true)
+    }
+}
+
+struct L03HexShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        var path = Path()
+        path.move(to: CGPoint(x: w * 0.5, y: 0))
+        path.addLine(to: CGPoint(x: w, y: h * 0.25))
+        path.addLine(to: CGPoint(x: w, y: h * 0.75))
+        path.addLine(to: CGPoint(x: w * 0.5, y: h))
+        path.addLine(to: CGPoint(x: 0, y: h * 0.75))
+        path.addLine(to: CGPoint(x: 0, y: h * 0.25))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// The app-wide pin sheet (`rjpoi`): spot page, maps, and a city fortune.
+struct L03RoamPinSheet: View {
+    let poi: L03POI
+    var onClose: () -> Void
+    @EnvironmentObject private var chrome: L03Chrome
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            L03SheetHeader(title: poi.name.text(lang), close: onClose)
+            HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+                Text(poi.kind.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(L03Paint.color(poi.tone))
+                    .l03Fit()
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(L03Paint.color(poi.tone).opacity(0.2), in: Capsule())
+                Text(poi.sub.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
+            }
+            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                CheinButton(L03Text.spot.text(lang), kind: .secondary) {
+                    onClose()
+                    chrome.go(CheinLink.to("poi-detail"))
+                }
+                CheinButton(L03Text.navigate.text(lang)) {
+                    onClose()
+                    chrome.maps(for: poi.name.text(lang), lang: lang)
+                }
+            }
+            CheinButton(L03Text.cast.text(lang), kind: .secondary) {
+                onClose()
+                chrome.go(CheinLink.to("city-stamp"))
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.ground.ignoresSafeArea())
+    }
+}
+
+/// Prototype share sheet. A tap reports the outcome, never the button name.
+struct L03ShareSheet: View {
+    var onClose: () -> Void
+    @EnvironmentObject private var chrome: L03Chrome
+    @Environment(\.cheinLang) private var lang
+
+    private var actions: [(CheinCopy, String, CheinCopy)] {
+        [
+            (CheinCopy(zh: "微信好友", en: "WeChat friends"), "bubble.left", CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend")),
+            (CheinCopy(zh: "朋友圈", en: "Moments"), "sparkles", CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments")),
+            (CheinCopy(zh: "复制链接", en: "Copy link"), "link", CheinCopy(zh: "已复制链接", en: "Link copied")),
+            (CheinCopy(zh: "生成海报", en: "Create poster"), "camera", CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Press and hold to save.")),
+            (CheinCopy(zh: "保存图片", en: "Save image"), "arrow.down", L03Text.savedAlbum)
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            L03SheetHeader(title: L03Text.share.text(lang), close: onClose)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                    ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
+                        Button {
+                            onClose()
+                            chrome.say(action.2, lang)
+                        } label: {
+                            VStack(spacing: L03Measure.tight) {
+                                Image(systemName: action.1)
+                                    .font(.chein(.body, weight: .semibold))
+                                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                                Text(action.0.text(lang))
+                                    .font(.chein(.caption))
+                                    .foregroundStyle(CheinColor.textSecondary)
+                                    .multilineTextAlignment(.center)
+                                    .l03Fit()
+                                    .frame(width: CheinSpace.rowHeight)
+                            }
+                            .frame(minHeight: CheinHit.minimum)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(CheinColor.textPrimary)
+                    }
+                }
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.ground.ignoresSafeArea())
     }
 }
 
@@ -209,18 +408,20 @@ struct L03MapList: View {
             Text(L03Text.pins.text(lang))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
+                .l03Fit()
             ForEach(pois) { poi in
                 Button { onPOI(poi) } label: {
-                    HStack(spacing: CheinSpace.cardGap) {
+                    HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                         Circle().fill(L03Paint.color(poi.tone)).frame(width: CheinRadius.s, height: CheinRadius.s)
                         VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                             Text(poi.name.text(lang))
                                 .font(.chein(.body))
                                 .foregroundStyle(CheinColor.textPrimary)
+                                .l03Fit()
                             Text(poi.kind.text(lang) + " · " + status(poi))
                                 .font(.chein(.footnote))
                                 .foregroundStyle(CheinColor.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                                .l03Fit()
                         }
                         Spacer(minLength: L03Measure.tight)
                         if done.contains(poi.id) {
@@ -228,17 +429,20 @@ struct L03MapList: View {
                                 .foregroundStyle(CheinColor.success)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(minHeight: CheinSpace.rowHeight)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(poi.name.text(lang))
             }
             Text(L03Text.people.text(lang))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
+                .l03Fit()
                 .padding(.top, CheinSpace.side)
             ForEach(runners) { runner in
-                HStack(spacing: CheinSpace.cardGap) {
+                HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                     Text(runner.mark)
                         .font(.chein(.footnote, weight: .bold))
                         .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
@@ -248,23 +452,26 @@ struct L03MapList: View {
                         Text(runner.name.text(lang))
                             .font(.chein(.body))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .l03Fit()
                         Text(runnerLine(runner))
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .l03Fit()
                     }
                     Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(minHeight: CheinHit.minimum)
             }
             Text(L03Text.blocksLit.text(lang))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
+                .l03Fit()
                 .padding(.top, CheinSpace.side)
             Text(litText)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .l03Fit()
         }
     }
 
