@@ -9,6 +9,8 @@ enum L01Time {
     static let stampHold: TimeInterval = 0.9
     /// Avatar long-press in `proto/proto.js`.
     static let statusHold: TimeInterval = 0.45
+    /// Row long-press in `proto/pages/core/zz-ix.js`.
+    static let pressHold: TimeInterval = 0.48
     /// After a location grant, the prototype moves on by itself.
     static let allowAdvance: TimeInterval = 1.3
     static let allowAdvanceReduced: TimeInterval = 0.9
@@ -19,7 +21,7 @@ enum L01Presence: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: CheinCopy {
         switch self {
-        case .online: CheinCopy(zh: "在线", en: "Online")
+        case .online: CheinCopy(zh: "在线", en: "online")
         case .idle: CheinCopy(zh: "闲置", en: "Idle")
         case .dnd: CheinCopy(zh: "请勿打扰", en: "Do not disturb")
         case .invisible: CheinCopy(zh: "隐身", en: "Invisible")
@@ -36,6 +38,8 @@ enum L01Sheet: Identifiable, Equatable {
     case shareProfile
     case widgetEdit
     case standby
+    case server
+    case invite
 
     var id: String {
         switch self {
@@ -47,6 +51,8 @@ enum L01Sheet: Identifiable, Equatable {
         case .shareProfile: "share-profile"
         case .widgetEdit: "wg-edit"
         case .standby: "standby"
+        case .server: "dc-server"
+        case .invite: "dc-invite"
         }
     }
 }
@@ -109,6 +115,21 @@ final class L01Session: ObservableObject {
     @Published var carousel = 0
     @Published var channelQuery = ""
     @Published var hiddenChannels: Set<String> = []
+    @Published var channelServer = "c1"
+    @Published var closedRooms: Set<String> = []
+    @Published var leftServers: Set<String> = []
+    @Published var mutedServers: Set<String> = []
+    @Published var readRooms: Set<String> = []
+    @Published var mutedRooms: Set<String> = []
+    @Published var pinnedDirects: [String] = []
+    @Published var hiddenDirects: Set<String> = []
+    @Published var readDirects: Set<String> = []
+    @Published var mutedDirects: Set<String> = []
+    @Published var unmutedDirects: Set<String> = []
+    @Published var showAllChannels = true
+    @Published var inviteQuery = ""
+    @Published var passportTile: String?
+    @Published var burstPost: String?
     @Published var liked: Set<String> = []
     @Published var followed: Set<String> = []
     @Published var reposted: Set<String> = []
@@ -153,8 +174,10 @@ final class L01Session: ObservableObject {
     func setState(_ id: String, _ value: String) { states[id] = value }
 
     var showsMiniPlayer: Bool {
-        guard stack.isEmpty else { return false }
-        if rootID == "roam" { return roamTab == 0 }
+        guard stack.isEmpty, !rootID.hasPrefix("onb-") else { return false }
+        if rootID == "roam", roamTab == 1 { return false }
+        if dockCollapsed { return true }
+        if rootID == "roam" { return true }
         if rootID == "home" { return homeInFeed }
         return false
     }
@@ -220,6 +243,17 @@ final class L01Session: ObservableObject {
             sheet = .account(key)
         case "impact-memory":
             memoryID = state == "mine-empty" ? nil : "m8"
+        case "channel":
+            switch state {
+            case "dm": channelServer = "dm"
+            case "muted":
+                channelServer = "c1"
+                mutedServers.insert("c1")
+            case "empty": channelServer = "c1"
+            case "offline", "normal":
+                channelServer = "c1"
+            default: break
+            }
         default: break
         }
     }
@@ -285,15 +319,19 @@ final class L01Session: ObservableObject {
         guard stack.isEmpty else { return }
         let scrolled = y < -CheinSpace.hit
         contentScrolled = scrolled
-        if rootID == "home" {
-            homeInFeed = y < -(CheinSpace.rowHeight * 6)
-        }
         if rootID == "post-feed" || rootID == "template" {
             plusVisible = scrolled
+            dockCollapsed = false
         } else {
             dockCollapsed = scrolled
             plusVisible = false
+            if scrolled { menuExpanded = false }
         }
+    }
+
+    func noteFeed(_ minY: CGFloat) {
+        guard rootID == "home", stack.isEmpty else { return }
+        homeInFeed = minY < CheinSpace.rowHeight * 6
     }
 
     func toast(_ copy: CheinCopy) { outcome = copy }
@@ -352,21 +390,88 @@ final class L01Session: ObservableObject {
     func deleteChannel(_ id: String) {
         hiddenChannels.insert(id)
         hiddenChannels = hiddenChannels
-        offerUndo(CheinCopy(zh: "已删除，4 秒内可撤销", en: "Deleted. Undo for 4 seconds")) { [weak self] in
+        offerUndo(CheinCopy(zh: "已删除", en: "Deleted")) { [weak self] in
             self?.hiddenChannels.remove(id)
             self?.hiddenChannels = self?.hiddenChannels ?? []
         }
     }
 
-    func toggleLike(_ id: String) {
-        if liked.contains(id) {
-            liked.remove(id)
-            toast(CheinCopy(zh: "已取消赞", en: "Like removed"))
-        } else {
-            liked.insert(id)
-            toast(CheinCopy(zh: "已赞", en: "Liked"))
+    func deleteDirect(_ id: String) {
+        hiddenDirects.insert(id)
+        hiddenDirects = hiddenDirects
+        offerUndo(CheinCopy(zh: "已删除", en: "Deleted")) { [weak self] in
+            self?.hiddenDirects.remove(id)
+            self?.hiddenDirects = self?.hiddenDirects ?? []
         }
+    }
+
+    var visibleServers: [L01Fixtures.Server] {
+        L01Fixtures.servers.filter { !leftServers.contains($0.id) }
+    }
+
+    func server(id: String) -> L01Fixtures.Server? {
+        L01Fixtures.servers.first { $0.id == id }
+    }
+
+    func leaveServer(_ id: String) {
+        guard let server = server(id: id) else { return }
+        leftServers.insert(id)
+        leftServers = leftServers
+        if channelServer == id { channelServer = visibleServers.first?.id ?? "dm" }
+        toast(CheinCopy(zh: "已退出「\(server.name.zh)」", en: "Left “\(server.name.en)”"))
+    }
+
+    func toggleServerMute(_ id: String) {
+        if mutedServers.contains(id) {
+            mutedServers.remove(id)
+            toast(CheinCopy(zh: "已恢复通知", en: "Notifications restored"))
+        } else {
+            mutedServers.insert(id)
+            toast(CheinCopy(zh: "已开启免打扰 · @提及仍会提醒", en: "Do Not Disturb on · @mentions still notify you"))
+        }
+        mutedServers = mutedServers
+    }
+
+    func markServerRead(_ id: String) {
+        guard let server = server(id: id) else { return }
+        for room in server.groups.flatMap(\.rooms) { readRooms.insert(room.id) }
+        readRooms = readRooms
+        toast(CheinCopy(zh: "已全部标为已读", en: "All marked as read"))
+    }
+
+    func orderedDirects() -> [L01Fixtures.Direct] {
+        let rows = L01Fixtures.directs.filter { !hiddenDirects.contains($0.id) }
+        return rows.sorted { pinnedDirects.contains($0.id) && !pinnedDirects.contains($1.id) }
+    }
+
+    func directMuted(_ row: L01Fixtures.Direct) -> Bool {
+        if unmutedDirects.contains(row.id) { return false }
+        return row.startsMuted || mutedDirects.contains(row.id)
+    }
+
+    func muteDirect(_ row: L01Fixtures.Direct) {
+        unmutedDirects.remove(row.id)
+        mutedDirects.insert(row.id)
+        unmutedDirects = unmutedDirects
+        mutedDirects = mutedDirects
+        toast(CheinCopy(zh: "已静音，@提及仍会提醒", en: "Muted. @mentions still notify you"))
+    }
+
+    func toggleLike(_ id: String) {
+        if liked.contains(id) { liked.remove(id) } else { liked.insert(id) }
         liked = liked
+    }
+
+    func forceLike(_ id: String) {
+        if !liked.contains(id) {
+            liked.insert(id)
+            liked = liked
+        }
+        burstPost = id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+            guard self?.burstPost == id else { return }
+            self?.burstPost = nil
+        }
     }
 
     func toggleFollow(_ id: String) {
@@ -393,7 +498,7 @@ final class L01Session: ObservableObject {
 
     func shareOutcome(_ index: Int) {
         let copies = [
-            CheinCopy(zh: "已发送给微信好友", en: "Sent to a WeChat friend"),
+            CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"),
             CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments"),
             CheinCopy(zh: "已复制链接", en: "Link copied"),
             CheinCopy(zh: "海报已生成，长按可保存", en: "Poster is ready. Long-press to save"),
@@ -411,6 +516,82 @@ final class L01Session: ObservableObject {
             self?.removedWidgets.remove(key)
             self?.removedWidgets = self?.removedWidgets ?? []
         }
+    }
+
+    func postMoreMenu() -> L01Menu {
+        L01Menu(items: [
+            L01MenuItem(title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏", en: "Saved")) },
+            L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少此类内容", en: "You'll see less of this")) },
+            L01MenuItem(title: CheinCopy(zh: "屏蔽", en: "Block")) { [weak self] in self?.toast(CheinCopy(zh: "已屏蔽", en: "Blocked")) },
+            L01MenuItem(title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { [weak self] in self?.toast(CheinCopy(zh: "已提交举报", en: "Report submitted")) }
+        ])
+    }
+
+    func postHoldMenu() -> L01Menu {
+        L01Menu(items: [
+            L01MenuItem(title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
+            L01MenuItem(title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
+            L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
+            L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) },
+            L01MenuItem(title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { [weak self] in self?.open("report") }
+        ])
+    }
+
+    func cardHoldMenu(page: String) -> L01Menu {
+        L01Menu(items: [
+            L01MenuItem(title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
+            L01MenuItem(title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
+            L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
+            L01MenuItem(title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page) },
+            L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) }
+        ])
+    }
+
+    func ticketHoldMenu() -> L01Menu {
+        L01Menu(items: [
+            L01MenuItem(title: CheinCopy(zh: "出示核销码", en: "Show redemption code")) { [weak self] in self?.open("play-hub") },
+            L01MenuItem(title: CheinCopy(zh: "转赠好友", en: "Gift to a friend")) { [weak self] in self?.toast(CheinCopy(zh: "选择要转赠的好友", en: "Choose a friend to gift")) },
+            L01MenuItem(title: CheinCopy(zh: "加入日历", en: "Add to calendar")) { [weak self] in self?.toast(CheinCopy(zh: "已加入日历 · 开始前 1 小时提醒", en: "Added to Calendar · reminder 1 hour before")) },
+            L01MenuItem(title: CheinCopy(zh: "申请退款", en: "Request refund"), destructive: true) { [weak self] in
+                self?.askConfirm(L01Ask(
+                    title: CheinCopy(zh: "申请退款？", en: "Request a refund?"),
+                    message: CheinCopy(zh: "退款会原路返回，通常 1–3 个工作日到账。", en: "The refund goes back the same way and usually arrives in 1–3 business days."),
+                    confirm: CheinCopy(zh: "申请退款", en: "Request refund"),
+                    destructive: true,
+                    action: { self?.open("refund") }
+                ))
+            }
+        ])
+    }
+
+    func channelHoldMenu() -> L01Menu {
+        L01Menu(items: [
+            L01MenuItem(title: CheinCopy(zh: "标为已读", en: "Mark as read")) { [weak self] in self?.toast(CheinCopy(zh: "已标为已读", en: "Marked as read")) },
+            L01MenuItem(title: CheinCopy(zh: "静音频道", en: "Mute channel")) { [weak self] in self?.toast(CheinCopy(zh: "已静音，@提及仍会提醒", en: "Muted. @mentions still notify you")) },
+            L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
+            L01MenuItem(title: CheinCopy(zh: "频道设置", en: "Channel settings")) { [weak self] in self?.open("channel-info") }
+        ])
+    }
+
+    func publishMenu() -> L01Menu {
+        L01Menu(
+            title: CheinCopy(zh: "发布模板", en: "Publish"),
+            message: CheinCopy(zh: "选择你要发布的内容", en: "What would you like to publish?"),
+            items: [
+                L01MenuItem(title: CheinCopy(zh: "发布主题", en: "Publish theme")) { [weak self] in self?.open("publish-topic") },
+                L01MenuItem(title: CheinCopy(zh: "发布玩法模板", en: "Publish game")) { [weak self] in self?.open("publish-template") }
+            ]
+        )
+    }
+
+    func confirmDelete() {
+        askConfirm(L01Ask(
+            title: CheinCopy(zh: "删除这条内容？", en: "Delete this?"),
+            message: CheinCopy(zh: "删除后其他人将看不到它。", en: "Once deleted, other people can't see it."),
+            confirm: CheinCopy(zh: "删除", en: "Delete"),
+            destructive: true,
+            action: { [weak self] in self?.toast(CheinCopy(zh: "已删除", en: "Deleted")) }
+        ))
     }
 }
 
@@ -485,6 +666,148 @@ struct L01Segments: View {
             .padding(.horizontal, CheinSpace.side)
         }
         .cheinHaptic(.selection, trigger: index)
+    }
+}
+
+struct L01WideTabs: View {
+    @Environment(\.cheinLang) private var lang
+    let titles: [CheinCopy]
+    @Binding var index: Int
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(titles.indices, id: \.self) { i in
+                Button {
+                    index = i
+                } label: {
+                    VStack(spacing: 0) {
+                        Text(titles[i].text(lang))
+                            .font(.chein(.footnote, weight: index == i ? .bold : .medium))
+                            .foregroundStyle(index == i ? CheinColor.textPrimary : CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.center)
+                        Capsule()
+                            .fill(index == i ? CheinColor.textPrimary : Color.clear)
+                            .frame(width: CheinSpace.cta, height: CheinRadius.xs / 2)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .cheinHaptic(.selection, trigger: index)
+    }
+}
+
+struct L01FolderTabs: View {
+    @Environment(\.cheinLang) private var lang
+    let titles: [CheinCopy]
+    let counts: [Int]
+    @Binding var index: Int
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(titles.indices, id: \.self) { i in
+                Button {
+                    index = i
+                } label: {
+                    HStack(spacing: CheinSpace.cardGap) {
+                        Text(titles[i].text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("\(counts.indices.contains(i) ? counts[i] : 0)")
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .padding(.horizontal, CheinRadius.xs)
+                            .frame(minHeight: CheinRadius.l)
+                            .background(CheinColor.accent, in: Capsule())
+                    }
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .background(index == i ? CheinColor.ground.opacity(0.55) : Color.clear, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(CheinRadius.xs / 2)
+        .background(.ultraThinMaterial, in: Capsule())
+        .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.push, value: index)
+        .cheinHaptic(.selection, trigger: index)
+    }
+}
+
+struct L01Hold<Content: View>: View {
+    let make: () -> L01Menu
+    @ViewBuilder var content: () -> Content
+    @EnvironmentObject private var session: L01Session
+    @State private var taps = 0
+
+    var body: some View {
+        content()
+            .onLongPressGesture(minimumDuration: L01Time.pressHold) {
+                taps += 1
+                session.menu = make()
+            }
+            .cheinHaptic(.medium, trigger: taps)
+    }
+}
+
+struct L01RowSwipe<Content: View>: View {
+    let onRead: () -> Void
+    let onPin: () -> Void
+    let onMute: () -> Void
+    let onDelete: () -> Void
+    @ViewBuilder var content: () -> Content
+    @Environment(\.cheinLang) private var lang
+    @State private var offset: CGFloat = 0
+
+    var body: some View {
+        ZStack {
+            HStack(spacing: 0) {
+                swipeButton(CheinCopy(zh: "已读", en: "Read"), fill: CheinColor.accent, action: onRead)
+                Spacer(minLength: 0)
+                swipeButton(CheinCopy(zh: "置顶", en: "Pin"), fill: CheinColor.secondaryFill, action: onPin)
+                swipeButton(CheinCopy(zh: "静音", en: "Mute"), fill: CheinColor.warning, action: onMute)
+                swipeButton(CheinCopy(zh: "删除", en: "Delete"), fill: CheinColor.destructive, action: onDelete)
+            }
+            content()
+                .offset(x: offset)
+                .gesture(
+                    DragGesture(minimumDistance: CheinSpace.side)
+                        .onChanged { value in offset = value.translation.width }
+                        .onEnded { value in
+                            let travel = value.translation.width
+                            if travel < -CheinSpace.rowHeight * 3 {
+                                onDelete()
+                                offset = 0
+                            } else if travel < -CheinSpace.rowHeight {
+                                withAnimation(CheinMotion.swipeBackFinish) { offset = -CheinSpace.rowHeight * 3 }
+                            } else if travel > CheinSpace.rowHeight {
+                                withAnimation(CheinMotion.swipeBackFinish) { offset = CheinSpace.rowHeight }
+                            } else {
+                                withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
+                            }
+                        }
+                )
+        }
+        .clipped()
+    }
+
+    private func swipeButton(_ title: CheinCopy, fill: Color, action: @escaping () -> Void) -> some View {
+        Button {
+            offset = 0
+            action()
+        } label: {
+            Text(title.text(lang))
+                .font(.chein(.caption, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+        }
+        .buttonStyle(.plain)
+        .background(fill)
     }
 }
 
@@ -669,6 +992,11 @@ struct L01Scroll<Content: View>: View {
         .coordinateSpace(name: "l01scroll")
         .onPreferenceChange(L01OffsetKey.self) { session.updateScroll($0) }
     }
+}
+
+struct L01FeedKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 struct L01OffsetKey: PreferenceKey {

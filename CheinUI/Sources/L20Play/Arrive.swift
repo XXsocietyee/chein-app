@@ -28,15 +28,26 @@ struct PlayArrivePage: View {
                     .padding(.vertical, CheinSpace.cardGap)
                     .background(CheinColor.secondaryFill, in: Capsule())
                     .padding(.horizontal, CheinSpace.side)
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    Txt(fix.title, style: .title3, weight: .bold)
-                    if session.state == "pending" {
-                        Txt("网络不稳，服务器还没回复。我们不会把它当成失败，\(session.pendingLeft) 秒后自动重试。", en: "The network is shaky and the server hasn't answered. This is not a failure. Retrying in \(session.pendingLeft) s.")
-                    } else {
+                if session.state == "pending" {
+                    PlayCard {
+                        VStack(spacing: CheinSpace.cardGap) {
+                            SpinMark()
+                            Txt(fix.title, style: .title3, weight: .bold, align: .center)
+                                .frame(maxWidth: .infinity)
+                            Txt("网络不稳，服务器还没回复。我们不会把它当成失败，\(session.pendingLeft) 秒后自动重试。", en: "The network is shaky and the server hasn't answered. This is not a failure. Retrying in \(session.pendingLeft) s.", align: .center)
+                                .frame(maxWidth: .infinity)
+                            PButton("现在重试", kind: .secondary, haptic: .success) { session.setState("passed") }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                } else {
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        Txt(fix.title, style: .title3, weight: .bold)
                         Txt(fix.body)
                     }
+                    .padding(.horizontal, CheinSpace.side)
                 }
-                .padding(.horizontal, CheinSpace.side)
                 PlayCard {
                     KV(key: "站点", value: Arrivals.station)
                     KV(key: "地址", value: Arrivals.address)
@@ -58,7 +69,7 @@ struct PlayArrivePage: View {
         VStack(spacing: CheinSpace.cardGap) {
             switch session.state {
             case "approaching":
-                PButton("我已到达", enabled: false, reason: "走到站点 50 米内才会点亮") {}
+                PButton("我已到达 · 走近后点亮", enabled: false, reason: "走到站点 50 米内才会点亮") {}
                 PButton("为什么还不能到达", kind: .secondary) { session.sheet = .whyArrive }
             case "in-range":
                 SealHold(title: "按住盖印 · 我已到达", done: "已到达老码头") { session.setState("passed") }
@@ -81,7 +92,6 @@ struct PlayArrivePage: View {
             case "appeal-sent":
                 PButton("继续下一站") { session.open("play-session", state: "leg", outcome: "已继续下一站") }
             case "pending":
-                PButton("现在重试", kind: .secondary, haptic: .success) { session.setState("passed") }
                 PButton("稍后再看", kind: .secondary) { session.back() }
             case "passed":
                 PButton("看故事") { session.open("play-session", state: "story", outcome: "已打开故事") }
@@ -183,6 +193,7 @@ struct WhyArriveSheet: View {
 }
 
 struct AppealSheet: View {
+    @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     @ViewBuilder var body: some View {
         SheetScaffold(title: "申诉这次到达", complete: !session.appealText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, missing: "先写清当时发生了什么", onConfirm: {
@@ -199,7 +210,7 @@ struct AppealSheet: View {
                     .padding(CheinSpace.side)
             }
             .clipShape(CheinRadius.continuous(CheinRadius.card))
-            .accessibilityLabel(Text(L20Copy.s("已附现场照片").zh))
+            .accessibilityLabel(Text(L20Copy.s("已附现场照片").text(lang)))
         }
     }
 }
@@ -242,6 +253,8 @@ struct PlayScanPage: View {
                 .padding(.horizontal, CheinSpace.side)
             Txt("码牌下方有 6 位数字，比如 380 512。")
                 .padding(.horizontal, CheinSpace.side)
+            Txt("现场编号", style: .footnote, weight: .semibold, role: .secondary)
+                .padding(.horizontal, CheinSpace.side)
             CheinField("例如：380512", text: $code)
                 .padding(.horizontal, CheinSpace.side)
             Spacer()
@@ -265,9 +278,6 @@ struct PlayScanPage: View {
                 .frame(maxWidth: .infinity)
             ZStack {
                 FixtureCode()
-                if session.state == "torch" {
-                    CheinColor.warning
-                }
             }
             .frame(width: PlayMeasure.code, height: PlayMeasure.code)
             .overlay {
@@ -314,17 +324,42 @@ struct PlayScanPage: View {
     }
 }
 
+struct SpinMark: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var spinning = false
+
+    @ViewBuilder var body: some View {
+        Circle()
+            .trim(from: 0.18, to: 0.82)
+            .stroke(CheinColor.warning, style: StrokeStyle(lineWidth: CheinRadius.xs, lineCap: .round))
+            .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+            .rotationEffect(.degrees(spinning && !reduce ? 360 : 0))
+            .animation(reduce ? nil : .linear(duration: 1).repeatForever(autoreverses: false), value: spinning)
+            .onAppear { spinning = true }
+            .accessibilityHidden(true)
+    }
+}
+
 struct PlayProofPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
-        PlayScreen(navTitle: "拍照证明") {
+        Group {
+            if session.state == "capture" {
+                captureScreen
+            } else {
+                proved
+            }
+        }
+        .task(id: session.state) { await score() }
+    }
+
+    private var proved: some View {
+        PlayScreen(navTitle: "拍照证明", largeTitle: "拍照证明") {
             switch session.state {
             case "consent":
                 consent
-            case "capture":
-                capture
             case "scoring":
                 scoring(title: "正在看照片…", body: "一般 3 秒内出结果", retry: false)
             case "pending":
@@ -357,39 +392,44 @@ struct PlayProofPage: View {
         }
     }
 
-    private var capture: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            Txt("把门牌放进框里", style: .title3, weight: .bold, align: .center).frame(maxWidth: .infinity)
-            Txt("数字清楚、不要反光", role: .secondary, align: .center).frame(maxWidth: .infinity)
-            ZStack {
-                CheinColor.surface
-                CheinRadius.continuous(CheinRadius.l).stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs)
-                    .padding(CheinSpace.sectionTop)
-            }
-            .frame(height: PlayMeasure.tile)
-            HStack(spacing: CheinSpace.sectionTop) {
-                proofIcon("photo", "从相册选") { session.report("已打开相册") }
-                Tap(action: { session.setState("scoring") }, haptic: .rigid) {
-                    Circle().fill(CheinColor.primaryFill).frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+    private var captureScreen: some View {
+        ZStack(alignment: .top) {
+            CheinColor.ground.ignoresSafeArea()
+            VStack(spacing: CheinSpace.cardGap) {
+                Spacer()
+                Txt("把门牌放进框里", style: .title3, weight: .bold, align: .center).frame(maxWidth: .infinity)
+                Txt("数字清楚、不要反光", role: .secondary, align: .center).frame(maxWidth: .infinity)
+                ZStack {
+                    CheinColor.surface
+                    CornerFrame()
                 }
-                .accessibilityLabel(Text(L20Copy.s("拍照").zh))
-                proofIcon("camera.rotate", "切换镜头") { session.report("已切换镜头") }
+                .frame(height: PlayMeasure.tile)
+                .padding(.horizontal, CheinSpace.sectionTop)
+                Spacer()
+                HStack(spacing: CheinSpace.sectionTop) {
+                    proofIcon("photo", "从相册选") { session.report("已打开相册") }
+                    Tap(action: { session.setState("scoring") }, haptic: .rigid) {
+                        Circle().fill(CheinColor.primaryFill)
+                            .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                            .overlay { Circle().stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs) }
+                    }
+                    .accessibilityLabel(Text(L20Copy.s("拍照").text(lang)))
+                    proofIcon("camera.rotate", "切换镜头") { session.report("已切换镜头") }
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.bottom, CheinSpace.sectionTop)
             }
-            .foregroundStyle(CheinColor.textPrimary)
+            PlayNav(title: "拍照证明")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CheinColor.ground)
     }
 
     private func scoring(title: String, body: String, retry: Bool) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             CheinColor.surface.frame(height: PlayMeasure.tile)
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
-                .accessibilityLabel(Text(L20Copy.s("你拍的照片").zh))
+                .accessibilityLabel(Text(L20Copy.s("你拍的照片").text(lang)))
             PlayCard {
-                Image(systemName: "arrow.triangle.2.circlepath")
-                    .font(.chein(.title2))
-                    .foregroundStyle(CheinColor.warning)
+                SpinMark()
                     .frame(maxWidth: .infinity)
                 Txt(title, style: .title3, weight: .bold, align: .center).frame(maxWidth: .infinity)
                 Txt(body, role: .secondary, align: .center).frame(maxWidth: .infinity)
@@ -416,7 +456,7 @@ struct PlayProofPage: View {
             }
             .frame(height: PlayMeasure.tile)
             .clipShape(CheinRadius.continuous(CheinRadius.card))
-            .accessibilityLabel(Text(L20Copy.s("你拍的照片").zh))
+            .accessibilityLabel(Text(L20Copy.s("你拍的照片").text(lang)))
             PlayCard {
                 HStack(spacing: CheinSpace.cardGap) {
                     ZStack {
@@ -440,10 +480,12 @@ struct PlayProofPage: View {
                             .font(.chein(.footnote, weight: .bold))
                             .foregroundStyle(check.0 ? CheinColor.success : CheinColor.destructive)
                             .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                            .background(check.0 ? CheinColor.success : CheinColor.destructive, in: Circle())
-                        Txt(check.0 ? check.1 : "未通过：\(check.1)", en: check.0 ? L20Copy.s(check.1).en : "Not passed: \(L20Copy.s(check.1).en)")
+                            .background((check.0 ? CheinColor.success : CheinColor.destructive).opacity(0.2), in: Circle())
+                        Txt(check.1)
                     }
-                    .frame(minHeight: CheinHit.minimum)
+                    .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text((check.0 ? L20Copy.s(check.1) : L20Copy.both("未通过：\(check.1)", "Not passed: \(L20Copy.s(check.1).en)")).text(lang)))
                 }
             }
         }
@@ -478,7 +520,39 @@ struct PlayProofPage: View {
                 .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                 .background(CheinColor.secondaryFill, in: Circle())
         }
-        .accessibilityLabel(Text(L20Copy.s(label).zh))
+        .accessibilityLabel(Text(L20Copy.s(label).text(lang)))
+    }
+
+    private func score() async {
+        guard session.state == "scoring" else { return }
+        try? await Task.sleep(nanoseconds: 2_200_000_000)
+        guard session.pageID == "play-proof", session.state == "scoring" else { return }
+        session.setState(Double.random(in: 0...1) < 0.7 ? "pass" : "fail")
+    }
+}
+
+struct CornerFrame: View {
+    @ViewBuilder var body: some View {
+        GeometryReader { geo in
+            let arm = CheinSpace.sectionTop
+            let w = geo.size.width
+            let h = geo.size.height
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: arm))
+                path.addLine(to: CGPoint(x: 0, y: 0))
+                path.addLine(to: CGPoint(x: arm, y: 0))
+                path.move(to: CGPoint(x: w - arm, y: 0))
+                path.addLine(to: CGPoint(x: w, y: 0))
+                path.addLine(to: CGPoint(x: w, y: arm))
+                path.move(to: CGPoint(x: 0, y: h - arm))
+                path.addLine(to: CGPoint(x: 0, y: h))
+                path.addLine(to: CGPoint(x: arm, y: h))
+                path.move(to: CGPoint(x: w - arm, y: h))
+                path.addLine(to: CGPoint(x: w, y: h))
+                path.addLine(to: CGPoint(x: w, y: h - arm))
+            }
+            .stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs)
+        }
     }
 }
 

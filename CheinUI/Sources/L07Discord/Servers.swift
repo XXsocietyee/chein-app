@@ -10,7 +10,7 @@ struct DiscordServerCreatePage: View {
 
     private var phase: String { session.phase(for: state) }
     private var saving: Bool { phase == "saving" }
-    private var ready: Bool { !session.serverName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var ready: Bool { true }
     private var missing: CheinCopy { CheinCopy(zh: "请填写服务器名称", en: "Enter a server name") }
     private var steppedBack: Bool { state == "normal" && session.serverPhase == "step2" }
 
@@ -34,7 +34,7 @@ struct DiscordServerCreatePage: View {
                     saving: saving,
                     onIncomplete: { session.serverNameError = true }
                 ) {
-                    session.createServer(lang: lang)
+                    submitServer()
                 }
                 .padding(CheinSpace.side)
                 .background(CheinColor.ground)
@@ -66,7 +66,7 @@ struct DiscordServerCreatePage: View {
         if phase == "step2" || phase == "saving" {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    session.createServer(lang: lang)
+                    submitServer()
                 }
             }
         }
@@ -144,10 +144,7 @@ struct DiscordServerCreatePage: View {
             .accessibilityLabel(CheinCopy(zh: "上传图标", en: "Upload icon").text(lang))
             .padding(.top, CheinSpace.cardGap)
 
-            DiscordField(
-                label: CheinCopy(zh: "服务器名称", en: "Server name"),
-                error: session.serverNameError ? missing : nil
-            ) {
+            DiscordField(label: CheinCopy(zh: "服务器名称", en: "Server name")) {
                 TextField("", text: session.binding(\.serverName))
                     .discordInput()
                     .onChange(of: session.serverName) { value in
@@ -163,29 +160,29 @@ struct DiscordServerCreatePage: View {
     }
 
     private var agreement: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                DiscordText(
-                    copy: CheinCopy(zh: "创建即表示你同意城瘾的", en: "By creating, you agree to Chein's"),
-                    style: .footnote,
-                    color: CheinColor.textSecondary
-                )
-                Button {
-                    session.open("legal")
-                } label: {
-                    DiscordText(
-                        copy: CheinCopy(zh: "社区准则", en: "Community guidelines"),
-                        style: .footnote,
-                        weight: .semibold,
-                        color: CheinColor.textPrimary
-                    )
-                    .frame(minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(DiscordPress())
-            }
+        Button {
+            session.open("legal")
+        } label: {
+            (Text(CheinCopy(zh: "创建即表示你同意城瘾的 ", en: "By creating, you agree to Chein's ").text(lang))
+                .foregroundColor(CheinColor.textSecondary)
+            + Text(CheinCopy(zh: "社区准则", en: "Community guidelines").text(lang))
+                .foregroundColor(CheinColor.textPrimary)
+                .fontWeight(.semibold))
+            .font(.chein(.footnote))
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
         }
+        .buttonStyle(DiscordPress())
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
+    }
+
+    private func submitServer() {
+        if session.serverName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            session.serverName = CheinCopy(zh: "我的服务器", en: "My servers").text(lang)
+        }
+        session.createServer(lang: lang)
     }
 
     private var created: some View {
@@ -216,6 +213,7 @@ struct DiscordServerCreatePage: View {
 struct DiscordSetupSheet: View {
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.dismiss) private var dismiss
+    @State private var busyID: String?
 
     private var done: Int { session.setupDone.count }
     private var total: Int { DiscordData.setupSteps.count }
@@ -252,13 +250,10 @@ struct DiscordSetupSheet: View {
                             )
                         }
                         Spacer(minLength: CheinRadius.s)
-                        ProgressView(value: Double(done), total: Double(total))
-                            .tint(CheinColor.success)
-                            .frame(width: CheinSpace.rowHeight)
+                        setupRing
                     }
                     if finished {
                         DiscordWideButton(title: CheinCopy(zh: "进入服务器", en: "Enter server"), symbol: "chevron.right") {
-                            session.show(CheinCopy(zh: "已进入服务器", en: "Entered the server"))
                             dismiss()
                         }
                     } else {
@@ -327,24 +322,72 @@ struct DiscordSetupSheet: View {
         }
     }
 
-    private func setupRow(_ step: DiscordSetupStep, current: Bool) -> some View {
-        HStack(spacing: CheinRadius.s) {
+    private var setupRing: some View {
+        ZStack {
             Circle()
-                .strokeBorder(CheinColor.textTertiary)
+                .stroke(CheinColor.textTertiary, lineWidth: 3.5)
+            Circle()
+                .trim(from: 0, to: total == 0 ? 0 : CGFloat(done) / CGFloat(total))
+                .stroke(CheinColor.success, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            if finished {
+                Circle().fill(CheinColor.success)
+                Image(systemName: "checkmark")
+                    .font(.chein(.caption, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryText)
+            }
+        }
+        .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinSpace.titleToContent + CheinRadius.s)
+        .accessibilityHidden(true)
+    }
+
+    private func setupRow(_ step: DiscordSetupStep, current: Bool) -> some View {
+        let busy = busyID == step.id
+        return HStack(spacing: CheinRadius.s) {
+            Circle()
+                .trim(from: busy ? 0.15 : 0, to: 1)
+                .stroke(busy ? CheinColor.success : CheinColor.textTertiary, lineWidth: 1.5)
                 .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                .rotationEffect(.degrees(busy ? 360 : 0))
+                .animation(busy ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: busy)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 DiscordText(copy: step.title, style: .body, weight: .semibold)
                 if current {
-                    DiscordText(copy: step.detail, style: .footnote, color: CheinColor.textSecondary)
+                    DiscordText(copy: stepDetail(step), style: .footnote, color: CheinColor.textSecondary)
                 }
             }
             Spacer(minLength: CheinRadius.s)
-            DiscordPill(title: CheinCopy(zh: "开始", en: "Start"), kind: current ? .primary : .secondary) {
-                session.startSetup(step.id)
+            DiscordPill(
+                title: busy ? step.busy : CheinCopy(zh: "开始", en: "Start"),
+                kind: current && !busy ? .primary : .secondary
+            ) {
+                begin(step.id)
             }
+            .disabled(busyID != nil)
         }
         .padding(CheinRadius.s)
         .background(current ? CheinColor.secondaryFill : Color.clear, in: CheinRadius.continuous(CheinRadius.s))
+    }
+
+    private func stepDetail(_ step: DiscordSetupStep) -> CheinCopy {
+        switch step.id {
+        case "invite":
+            return CheinCopy(zh: "分享邀请链接，7 天内有效", en: "Share invite link, valid for 7 days")
+        case "chan":
+            return CheinCopy(zh: "比如 #集合点、#照片墙", en: "e.g. #meetup, #photo-wall")
+        default:
+            return step.detail
+        }
+    }
+
+    private func begin(_ id: String) {
+        guard busyID == nil, !session.setupDone.contains(id) else { return }
+        busyID = id
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 850_000_000)
+            session.startSetup(id)
+            busyID = nil
+        }
     }
 }
 
@@ -376,7 +419,7 @@ struct DiscordJoinPage: View {
                     label: CheinCopy(zh: "邀请链接", en: "Invite link"),
                     hint: showError ? nil : CheinCopy(
                         zh: "邀请链接看起来像这样：chein.cn/i/c1x7Kz、c1x7Kz",
-                        en: "Invite links look like chein.cn/i/c1x7Kz or c1x7Kz"
+                        en: "An invite link looks like this: chein.cn/i/c1x7Kz or c1x7Kz"
                     ),
                     error: showError ? CheinCopy(zh: "邀请链接无效或已过期", en: "Invite link is invalid or expired") : nil
                 ) {
@@ -407,7 +450,7 @@ struct DiscordJoinPage: View {
                 saving: joining,
                 onIncomplete: { session.joinTried = true }
             ) {
-                session.joinServer()
+                submitJoin()
             }
             .padding(CheinSpace.side)
             .background(CheinColor.ground)
@@ -416,7 +459,7 @@ struct DiscordJoinPage: View {
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !joining, missing: missing) {
-                    session.joinServer()
+                    submitJoin()
                 }
             }
         }
@@ -426,5 +469,15 @@ struct DiscordJoinPage: View {
             }
             if state == "invalid" { session.joinTried = true }
         }
+    }
+
+    private func submitJoin() {
+        let text = session.joinLink.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard DiscordData.linkIsValid(text) else {
+            session.joinTried = true
+            return
+        }
+        session.joinServer()
+        session.pop()
     }
 }

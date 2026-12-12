@@ -305,14 +305,16 @@ struct Txt: View {
 struct PButton: View {
     @Environment(\.cheinLang) private var lang
     let zh: String
+    var en: String?
     var kind: CheinButton.Kind = .primary
     var enabled: Bool = true
     var reason: String?
     var haptic: CheinHaptic = .medium
     let action: () -> Void
 
-    init(_ zh: String, kind: CheinButton.Kind = .primary, enabled: Bool = true, reason: String? = nil, haptic: CheinHaptic = .medium, action: @escaping () -> Void) {
+    init(_ zh: String, en: String? = nil, kind: CheinButton.Kind = .primary, enabled: Bool = true, reason: String? = nil, haptic: CheinHaptic = .medium, action: @escaping () -> Void) {
         self.zh = zh
+        self.en = en
         self.kind = kind
         self.enabled = enabled
         self.reason = reason
@@ -322,7 +324,7 @@ struct PButton: View {
 
     @ViewBuilder var body: some View {
         CheinButton(
-            L20Copy.s(zh).text(lang),
+            (en == nil ? L20Copy.s(zh) : L20Copy.both(zh, en ?? zh)).text(lang),
             kind: kind,
             enabled: enabled,
             disabledReason: reason.map { L20Copy.s($0).text(lang) },
@@ -575,11 +577,12 @@ struct Flow: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .zero
+        let child = width > 0 ? ProposedViewSize(width: width, height: nil) : ProposedViewSize.unspecified
         var x: CGFloat = .zero
         var y: CGFloat = .zero
         var row: CGFloat = .zero
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = view.sizeThatFits(child)
             if x > .zero, x + size.width > width {
                 x = .zero
                 y += row + spacing
@@ -592,11 +595,12 @@ struct Flow: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let child = ProposedViewSize(width: bounds.width, height: nil)
         var x = bounds.minX
         var y = bounds.minY
         var row: CGFloat = .zero
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = view.sizeThatFits(child)
             if x > bounds.minX, x + size.width > bounds.maxX {
                 x = bounds.minX
                 y += row + spacing
@@ -1012,7 +1016,10 @@ struct PosterSheet: View {
                         Txt("扫码查看主题，一起走一趟", role: session.posterStyle == 1 ? .secondary : .inverse)
                     }
                     Spacer(minLength: 0)
-                    Txt("印", style: .title2, weight: .bold, role: .destructive)
+                    Text("印")
+                        .font(.chein(.title2, weight: .bold))
+                        .foregroundStyle(CheinColor.sealInk)
+                        .accessibilityLabel(Text("印"))
                 }
             }
             .padding(CheinSpace.side)

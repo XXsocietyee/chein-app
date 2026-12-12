@@ -37,6 +37,12 @@ struct TopicPricingScreen: View {
             TopicPricingPartnerScreen(state: "normal", partnerIndex: pick.id)
         }
         .onChange(of: state) { _, _ in live = state }
+        .task(id: live) {
+            guard live == "submitting" else { return }
+            try? await Task.sleep(for: .milliseconds(1300))
+            guard !Task.isCancelled, live == "submitting" else { return }
+            live = "saved"
+        }
         .accessibilityIdentifier(opened ?? "topic-pricing")
     }
 
@@ -64,7 +70,7 @@ struct TopicPricingScreen: View {
                 title: CheinCopy(zh: "缺少主题信息", en: "Theme info is missing"),
                 message: CheinCopy(zh: "这个定价链接缺少主题参数", en: "This pricing link is missing the theme."),
                 button: L18Copy.back,
-                route: CheinLink.to("project-edit")
+                route: nil
             ) {}
         } else {
             form
@@ -76,18 +82,7 @@ struct TopicPricingScreen: View {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L18Label(copy: CheinCopy(zh: "确认终价", en: "Confirm final price"), style: .largeTitle, weight: .bold)
                     .padding(.horizontal, CheinSpace.side)
-                HStack(spacing: CheinSpace.cardGap) {
-                    CheinChip(CheinCopy(zh: "有人带", en: "Someone leading").text(lang), isOn: mode == 0) {
-                        guard !locked else { return }
-                        mode = 0
-                    }
-                    CheinChip(CheinCopy(zh: "无人带", en: "No one leading").text(lang), isOn: mode == 1) {
-                        guard !locked else { return }
-                        mode = 1
-                    }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .cheinHaptic(.selection, trigger: mode)
+                modeSegment
 
                 if mode == 0 && live != "saved" {
                     L18Card {
@@ -126,10 +121,22 @@ struct TopicPricingScreen: View {
                         L18Label(copy: CheinCopy(zh: money(price, whole: true), en: money(price, whole: true)), style: .title2, weight: .bold)
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    Slider(value: $price, in: min(math.floor, price)...max(math.maxPrice, price), step: 1)
-                        .tint(CheinColor.primaryFill)
-                        .disabled(locked)
-                        .padding(.horizontal, CheinSpace.side)
+                    HStack(spacing: CheinSpace.cardGap) {
+                        Slider(value: $price, in: min(math.floor, price)...max(math.maxPrice, price), step: 1)
+                            .tint(CheinColor.primaryFill)
+                            .disabled(locked)
+                        if !locked {
+                            HStack(spacing: 0) {
+                                priceStep("minus", -1)
+                                Text("\(Int(price))")
+                                    .font(.chein(.body))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                                priceStep("plus", 1)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
                     HStack {
                         Text(lang == .en ? "Floor \(plain(math.floor))" : "地板 \(plain(math.floor))")
                         Spacer(minLength: CheinSpace.side)
@@ -203,8 +210,11 @@ struct TopicPricingScreen: View {
                         title: CheinCopy(zh: "终价已确认，请等待开售审核", en: "Final price confirmed; awaiting sales review"),
                         tone: .ok
                     )
-                    CheinButton(CheinCopy(zh: "确认终价并提交开售审核", en: "Confirm final price and submit for sales review").text(lang), enabled: false, disabledReason: CheinCopy(zh: "终价已确认", en: "Final price already confirmed").text(lang)) {}
-                        .padding(.horizontal, CheinSpace.side)
+                    CheinButton(CheinCopy(zh: "确认终价并提交开售审核", en: "Confirm final price and submit for sales review").text(lang)) {
+                        report(CheinCopy(zh: "终价已确认", en: "Final price already confirmed"))
+                    }
+                    .opacity(0.4)
+                    .padding(.horizontal, CheinSpace.side)
                     CheinButton(CheinCopy(zh: "查看项目", en: "View project").text(lang), kind: .secondary) {
                         opened = CheinLink.to("project-detail")
                         report(CheinCopy(zh: "已打开项目", en: "Opened the project"))
@@ -220,10 +230,7 @@ struct TopicPricingScreen: View {
                         title: CheinCopy(zh: "确认终价并提交开售审核", en: "Confirm final price and submit for sales review"),
                         ready: math.ok && live != "submitting",
                         missing: math.teamError ?? math.priceError ?? CheinCopy(zh: "请先把终价调到最低价以上", en: "Raise the final price to at least the minimum"),
-                        action: {
-                            live = "saved"
-                            report(CheinCopy(zh: "终价已确认，请等待开售审核", en: "Final price confirmed; awaiting sales review"))
-                        },
+                        action: { live = "submitting" },
                         onMissing: { report($0) }
                     )
                     .padding(.horizontal, CheinSpace.side)
@@ -232,6 +239,45 @@ struct TopicPricingScreen: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+    }
+
+    private var modeSegment: some View {
+        HStack(spacing: 0) {
+            modeChoice(CheinCopy(zh: "有人带", en: "Someone leading"), on: mode == 0) { mode = 0 }
+            modeChoice(CheinCopy(zh: "无人带", en: "No one leading"), on: mode == 1) { mode = 1 }
+        }
+        .padding(4)
+        .background(CheinColor.secondaryFill, in: Capsule())
+        .padding(.horizontal, CheinSpace.side)
+        .opacity(locked ? 0.4 : 1)
+        .cheinHaptic(.selection, trigger: mode)
+    }
+
+    private func modeChoice(_ title: CheinCopy, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title.text(lang))
+                .font(.chein(.body, weight: on ? .semibold : .regular))
+                .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .padding(.horizontal, CheinSpace.cardGap)
+                .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(locked)
+    }
+
+    private func priceStep(_ symbol: String, _ delta: Double) -> some View {
+        Button {
+            price = min(999, max(0, price + delta))
+        } label: {
+            Image(systemName: symbol)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(delta < 0 ? (lang == .en ? "Decrease" : "减少") : (lang == .en ? "Increase" : "增加")))
     }
 
     private func feeRow(_ title: CheinCopy, _ value: CheinCopy) -> some View {

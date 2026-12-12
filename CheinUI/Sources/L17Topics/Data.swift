@@ -1,3 +1,4 @@
+import Foundation
 import CheinDesign
 
 struct L17Node: Identifiable {
@@ -33,6 +34,8 @@ struct L17Project: Identifiable {
     var market: String = "none"
     var shortStatus: CheinCopy = L17Copy("", "")
     var price: Int = 39
+    var sold: Int = 0
+    var acceptsApplications: Bool = false
     var symbol: String
 }
 
@@ -147,64 +150,64 @@ enum L17Data {
     }
 
     static let projects: [L17Project] = [
-        L17Project(id: "pj1", kind: "topic", title: L17Copy("城市线索路线", "City clue route"), status: "进行中", when: L17Copy("开放时间待定", "Hours not set yet"), address: nil, signups: 3, views: 28, price: 39, symbol: "map"),
-        L17Project(id: "pj2", kind: "topic", title: L17Copy("外滩夜行档案", "Bund night archive"), status: "审核中", when: L17Copy("12月20日 – 12月31日", "Dec 20 – Dec 31"), address: nil, signups: 0, views: 4, symbol: "moon.stars"),
-        L17Project(id: "pj3", kind: "topic", title: L17Copy("咖啡地图（草稿）", "Coffee map (draft)"), status: "草稿", when: L17Copy("开放时间待定", "Hours not set yet"), address: nil, signups: 0, views: 0, symbol: "cup.and.saucer"),
-        L17Project(id: "pj4", kind: "topic", title: L17Copy("旧书店漫游", "Old bookshop roam"), status: "未通过", when: L17Copy("12月14日 全天", "Dec 14, all day"), address: nil, signups: 0, views: 2, reason: L17Copy("封面图包含第三方商标，请替换后重新提交", "The cover includes a third-party logo. Replace it and submit again."), symbol: "book.closed"),
-        L17Project(id: "pj5", kind: "activity", title: L17Copy("外滩夜行 · 周五场", "Bund night walk · Friday"), status: "报名中", when: L17Copy("12月12日 19:30—21:30", "Dec 12, 19:30–21:30"), address: L17Copy("外滩 · 中山东一路 1 号", "The Bund · 1 East Zhongshan No. 1 Road"), signups: 12, views: 140, price: 68, symbol: "calendar"),
-        L17Project(id: "pj6", kind: "template", title: L17Copy("门牌年份观察", "Doorplate year watch"), status: "已上架", when: L17Copy("", ""), address: nil, signups: 7, views: 96, uses: 8, minutes: 30, market: "on", shortStatus: L17Copy("通过", "Approved"), symbol: "eye"),
-        L17Project(id: "pj7", kind: "template", title: L17Copy("夜跑接力（草稿）", "Night relay (draft)"), status: "草稿", when: L17Copy("", ""), address: nil, signups: 0, views: 0, uses: 0, minutes: 20, market: "none", shortStatus: L17Copy("草稿", "Draft"), symbol: "figure.run"),
-        L17Project(id: "pj8", kind: "topic", title: L17Copy("思南路年份线索 · 第二站", "Sinan Road years · stop 2"), status: "招募中", when: L17Copy("12月18日 – 1月3日", "Dec 18 – Jan 3"), address: nil, signups: 0, views: 0, invite: true, symbol: "flag")
+        L17Project(id: "pj1", kind: "topic", title: L17Copy("城市线索路线", "City clue routes"), status: "进行中", when: L17Copy("", ""), address: nil, signups: 3, views: 28, price: 39, sold: 3, acceptsApplications: true, symbol: "map"),
+        L17Project(id: "pj2", kind: "topic", title: L17Copy("外滩夜行档案", "Bund Night Walk archive"), status: "审核中", when: L17Copy("12月20日 – 12月31日", "Dec 20 – Dec 31"), address: nil, signups: 0, views: 4, symbol: "moon.stars"),
+        L17Project(id: "pj3", kind: "topic", title: L17Copy("咖啡地图（草稿）", "Coffee map (draft)"), status: "草稿", when: L17Copy("", ""), address: nil, signups: 0, views: 0, symbol: "cup.and.saucer"),
+        L17Project(id: "pj4", kind: "topic", title: L17Copy("旧书店漫游", "Used bookstore roaming"), status: "未通过", when: L17Copy("12月14日 全天", "Dec 14, all day"), address: nil, signups: 0, views: 2, reason: L17Copy("封面图包含第三方商标，请替换后重新提交", "The cover image contains a third-party trademark. Please replace it and resubmit"), symbol: "book.closed"),
+        L17Project(id: "pj5", kind: "activity", title: L17Copy("外滩夜行 · 周五场", "Bund Night Walk · Friday session"), status: "报名中", when: L17Copy("12月12日 19:30—21:30", "Dec 12, 19:30–21:30"), address: L17Copy("外滩 · 中山东一路 1 号", "The Bund · 1 Zhongshan East 1st Road"), signups: 12, views: 140, price: 68, sold: 12, symbol: "calendar"),
+        L17Project(id: "pj6", kind: "template", title: L17Copy("门牌年份观察", "Door plate year observation"), status: "已上架", when: L17Copy("", ""), address: nil, signups: 7, views: 96, uses: 8, minutes: 30, market: "on", shortStatus: L17Copy("通过", "Approved"), symbol: "eye"),
+        L17Project(id: "pj7", kind: "template", title: L17Copy("夜跑接力（草稿）", "Night run relay (draft)"), status: "草稿", when: L17Copy("", ""), address: nil, signups: 0, views: 0, uses: 0, minutes: 20, market: "none", shortStatus: L17Copy("草稿", "Drafts"), symbol: "figure.run"),
+        L17Project(id: "pj8", kind: "topic", title: L17Copy("思南路年份线索 · 第二站", "Sinan Road year clue · Stop 2"), status: "招募中", when: L17Copy("12月18日 – 1月3日", "Dec 18 – Jan 3"), address: nil, signups: 0, views: 0, invite: true, symbol: "flag")
     ]
 
     static let topicTemplates: [L17Project] = [
-        L17Project(id: "tt1", kind: "topic-template", title: L17Copy("城市线索路线", "City clue route"), status: "已上架", when: L17Copy("", ""), address: nil, signups: 0, views: 0, symbol: "map")
+        L17Project(id: "tt1", kind: "topic-template", title: L17Copy("城市线索路线", "City clue routes"), status: "已上架", when: L17Copy("", ""), address: nil, signups: 0, views: 0, symbol: "map")
     ]
 
     static let docs: [L17Doc] = [
         L17Doc(
             id: "d1",
             title: L17Copy("新手上路指南", "Getting started guide"),
-            summary: L17Copy("第一次玩城市定向？从买票到点亮第一站", "First time at City Orienteering? From buying a ticket to lighting the first stop"),
+            summary: L17Copy("第一次玩城市定向？从买票到点亮第一站", "New to City Orienteering? From buying a ticket to lighting your first stop"),
             time: L17Copy("2026-11-20 10:00", "Nov 20, 2026, 10:00"),
             blocks: [
-                .paragraph(L17Copy("城市定向把一座城拆成几站，每一站都有一个小玩法。到达地点后打开主题，按提示完成任务，就能解锁下一站。", "City Orienteering splits a city into stops, and every stop has a small game. When you arrive, open the theme, follow the prompt, and the next stop unlocks.")),
+                .paragraph(L17Copy("城市定向把一座城拆成几站，每一站都有一个小玩法。到达地点后打开主题，按提示完成任务，就能解锁下一站。", "City Orienteering splits a city into stops, each with a small game. Open the theme on arrival and finish the task as prompted to unlock the next stop.")),
                 .heading(L17Copy("开始之前", "Before you start")),
                 .bullets([
-                    L17Copy("在首页挑一条主题，买票后它会出现在「我的票夹」。", "Pick a theme on Home. After you buy a ticket it shows up in My tickets."),
-                    L17Copy("出发当天打开定位，第一站附近会自动亮起。", "Turn on location the day you go. The first stop lights up when you are close."),
-                    L17Copy("和朋友组队时，每个人都需要一张票。", "If you team up with friends, everyone needs their own ticket.")
+                    L17Copy("在首页挑一条主题，买票后它会出现在「我的票夹」。", "Pick a theme on Home. After you buy a ticket, it appears in “My wallet.”"),
+                    L17Copy("出发当天打开定位，第一站附近会自动亮起。", "Turn on location on the day. The area near the first stop lights up automatically."),
+                    L17Copy("和朋友组队时，每个人都需要一张票。", "When teaming up with friends, everyone needs a ticket.")
                 ]),
-                .heading(L17Copy("遇到问题", "If you get stuck")),
-                .paragraph(L17Copy("某一站卡住了，可以点「求助」查看提示；店铺关门或地址变动，在站点页点「反馈」，我们会尽快处理。", "If a stop stalls, tap Help for a hint. If a shop is closed or the address changed, tap Feedback on the stop and we will look into it."))
+                .heading(L17Copy("遇到问题", "Having trouble")),
+                .paragraph(L17Copy("某一站卡住了，可以点「求助」查看提示；店铺关门或地址变动，在站点页点「反馈」，我们会尽快处理。", "If you're stuck on a stop, tap \"Help\" for hints. If a shop is closed or the address changed, tap \"Report\" on the stop page and we'll handle it quickly."))
             ]
         ),
         L17Doc(
             id: "d2",
             title: L17Copy("自由探索怎么玩", "How Free Explore works"),
-            summary: L17Copy("没有固定顺序，按自己的节奏走", "No fixed order. Walk at your own pace"),
+            summary: L17Copy("没有固定顺序，按自己的节奏走", "No fixed order. Go at your own pace"),
             time: L17Copy("2026-11-18 16:30", "Nov 18, 2026, 16:30"),
             blocks: [
-                .paragraph(L17Copy("自由探索没有固定路线。主题会给出一组站点，你可以按任意顺序到访，每到一站就盖一枚印章。", "Free Explore has no fixed route. The theme gives you a set of stops. Visit them in any order and stamp each one.")),
-                .paragraph(L17Copy("集齐指定数量的印章即可完成主题，领取城市印记。", "Collect the required stamps to finish the theme and claim a city stamp.")),
-                .link(L17Copy("城市印记", "City stamp"), "badges")
+                .paragraph(L17Copy("自由探索没有固定路线。主题会给出一组站点，你可以按任意顺序到访，每到一站就盖一枚印章。", "Free Explore has no fixed route. The theme gives you a set of stops; visit them in any order and earn a stamp at each one.")),
+                .paragraph(L17Copy("集齐指定数量的印章即可完成主题，领取", "Collect the set number of stamps to complete the theme and claim")),
+                .link(L17Copy("城市印记", "City stamps"), "badges")
             ]
         ),
         L17Doc(
             id: "d3",
             title: L17Copy("漫游与城市印章", "Roam and city stamps"),
-            summary: L17Copy("走过的街区会被点亮", "The blocks you walk get lit"),
+            summary: L17Copy("走过的街区会被点亮", "Districts you've walked light up"),
             time: L17Copy("2026-11-02 09:15", "Nov 2, 2026, 09:15"),
             blocks: [
-                .paragraph(L17Copy("开启漫游后，城瘾会记录你走过的街区，并在地图上点亮它们。在地标附近停留，还能收集城市印章。", "Once Roam is on, Chein records the blocks you walk and lights them on the map. Stay near a landmark to collect a city stamp."))
+                .paragraph(L17Copy("开启漫游后，城瘾会记录你走过的街区，并在地图上点亮它们。在地标附近停留，还能收集城市印章。", "When Roam is on, Chein records the districts you walk through and lights them up on the map. Stay near a landmark to collect city stamps."))
             ]
         )
     ]
 
     static let guideTemplates: [L17Game] = [
-        L17Game(id: "g1", title: L17Copy("城市线索路线", "City clue route"), short: L17Copy("沿着老建筑的门牌年份，拼出城市年轮的线索", "Follow the years on old doorplates and piece together the city's rings"), group: "city", minutes: 20, people: L17Copy("1-4 人", "1–4 people"), difficulty: L17Copy("简单", "Easy"), uses: 0, symbol: "map"),
+        L17Game(id: "g1", title: L17Copy("城市线索路线", "City clue routes"), short: L17Copy("沿着老建筑的门牌年份，拼出城市年轮的线索", "Piece together the city's growth rings from the building numbers and years"), group: "city", minutes: 20, people: L17Copy("1-4 人", "1–4 people"), difficulty: L17Copy("简单", "Easy"), uses: 0, symbol: "map"),
         L17Game(id: "g5", title: L17Copy("拍照时刻", "Photo moment"), short: L17Copy("在指定机位复刻一张老照片", "Recreate an old photo from the marked spot"), group: "city", minutes: 15, people: L17Copy("1-8 人", "1–8 people"), difficulty: L17Copy("简单", "Easy"), uses: 1650, symbol: "camera"),
-        L17Game(id: "g3", title: L17Copy("暗号接头", "Code word"), short: L17Copy("向店员说出暗号，换取线索卡", "Tell the staff the code word and take a clue card"), group: "shop", minutes: 10, people: L17Copy("2-6 人", "2–6 people"), difficulty: L17Copy("简单", "Easy"), uses: 742, symbol: "key")
+        L17Game(id: "g3", title: L17Copy("暗号接头", "Code word"), short: L17Copy("向店员说出暗号，换取线索卡", "Say the password to staff to get a clue card"), group: "shop", minutes: 10, people: L17Copy("2-6 人", "2–6 people"), difficulty: L17Copy("简单", "Easy"), uses: 742, symbol: "key")
     ]
 
     static let games: [L17Game] = [
@@ -279,17 +282,17 @@ enum L17Data {
     ]
 
     static let income: [L17Income] = [
-        L17Income(id: "i1", event: 1, title: L17Copy("城市线索路线 · 门票分润", "City clue route · ticket share"), date: L17Copy("今天", "Today"), income: true, amount: "23.40"),
-        L17Income(id: "i2", event: 2, title: L17Copy("品牌合作 · 外滩夜行", "Brand partnership · Bund night walk"), date: L17Copy("昨天", "Yesterday"), income: true, amount: "120.00"),
-        L17Income(id: "i3", event: 3, title: L17Copy("提现", "Withdrawal"), date: L17Copy("12月6日", "Dec 6"), income: false, amount: "200.00"),
-        L17Income(id: "i4", event: 1, title: L17Copy("城市线索路线 · 门票分润", "City clue route · ticket share"), date: L17Copy("12月5日", "Dec 5"), income: true, amount: "23.40"),
-        L17Income(id: "i5", event: 2, title: L17Copy("品牌合作 · 咖啡地图", "Brand partnership · coffee map"), date: L17Copy("12月2日", "Dec 2"), income: true, amount: "86.00"),
-        L17Income(id: "i6", event: 5, title: L17Copy("邀请奖励", "Invite reward"), date: L17Copy("11月28日", "Nov 28"), income: true, amount: "10.00")
+        L17Income(id: "i1", event: 1, title: L17Copy("城市线索路线 · 门票分润", "City clue routes · Ticket revenue share"), date: L17Copy("今天", "Today"), income: true, amount: "23.40"),
+        L17Income(id: "i2", event: 2, title: L17Copy("品牌合作 · 外滩夜行", "Brand collab · Bund Night Walk"), date: L17Copy("昨天", "Yesterday"), income: true, amount: "120.00"),
+        L17Income(id: "i3", event: 3, title: L17Copy("提现", "Withdraw"), date: L17Copy("12月6日", "Dec 6"), income: false, amount: "200.00"),
+        L17Income(id: "i4", event: 1, title: L17Copy("城市线索路线 · 门票分润", "City clue routes · Ticket revenue share"), date: L17Copy("12月5日", "Dec 5"), income: true, amount: "23.40"),
+        L17Income(id: "i5", event: 2, title: L17Copy("品牌合作 · 咖啡地图", "Brand collab · Coffee map"), date: L17Copy("12月2日", "Dec 2"), income: true, amount: "86.00"),
+        L17Income(id: "i6", event: 5, title: L17Copy("邀请奖励", "Invite rewards"), date: L17Copy("11月28日", "Nov 28"), income: true, amount: "10.00")
     ]
 
     static let moreIncome: [L17Income] = [
-        L17Income(id: "i7", event: 1, title: L17Copy("老建筑年份线索 · 门票分润", "Years in old buildings · ticket share"), date: L17Copy("11月21日", "Nov 21"), income: true, amount: "31.20"),
-        L17Income(id: "i8", event: 2, title: L17Copy("活动分润 · 苏州河胶片计划", "Event share · Suzhou Creek on film"), date: L17Copy("11月18日", "Nov 18"), income: true, amount: "45.00")
+        L17Income(id: "i7", event: 1, title: L17Copy("老建筑年份线索 · 门票分润", "Old building year clues · ticket revenue share"), date: L17Copy("11月21日", "Nov 21"), income: true, amount: "31.20"),
+        L17Income(id: "i8", event: 2, title: L17Copy("活动分润 · 苏州河胶片计划", "Event revenue share · Suzhou Creek Film Project"), date: L17Copy("11月18日", "Nov 18"), income: true, amount: "45.00")
     ]
 
     static let incomeSeries = [86.2, 140.0, 64.5, 212.8, 168.3, 262.8]
@@ -300,7 +303,7 @@ enum L17Data {
     ]
     static let sources: [(CheinCopy, Double, String)] = [
         (L17Copy("主题售卖", "Theme sales"), 46.8, "normal"),
-        (L17Copy("活动分润", "Event share"), 206, "brand"),
+        (L17Copy("活动分润", "Event revenue share"), 206, "brand"),
         (L17Copy("邀请奖励", "Invite rewards"), 10, "normal")
     ]
 
@@ -448,7 +451,12 @@ enum L17Data {
     }
 
     static func money(_ value: Double) -> String {
-        String(format: "%.2f", value)
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.minimumFractionDigits = 2
+        formatter.maximumFractionDigits = 2
+        return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value)
     }
 
     private static func shelf(_ zh: String, _ en: String, _ shortZH: String, _ shortEN: String, _ group: String, _ symbol: String, _ leadZH: String?, _ leadEN: String?) -> L17Game {
@@ -509,13 +517,13 @@ struct L17GameDetail {
 func L17StatusCopy(_ status: String) -> CheinCopy {
     switch status {
     case "进行中": return L17Copy("进行中", "In progress")
-    case "报名中": return L17Copy("报名中", "Open")
+    case "报名中": return L17Copy("报名中", "Open for sign-ups")
     case "已上架": return L17Copy("已上架", "Listed")
-    case "审核中": return L17Copy("审核中", "In review")
+    case "审核中": return L17Copy("审核中", "Under review")
     case "未通过": return L17Copy("未通过", "Didn't pass")
-    case "草稿": return L17Copy("草稿", "Draft")
+    case "草稿": return L17Copy("草稿", "Drafts")
     case "已下架": return L17Copy("已下架", "Unlisted")
-    case "已取消": return L17Copy("已取消", "Cancelled")
+    case "已取消": return L17Copy("已取消", "Canceled")
     case "招募中": return L17Copy("招募中", "Recruiting")
     case "通过": return L17Copy("通过", "Approved")
     default: return L17Copy(status, status)
@@ -524,9 +532,9 @@ func L17StatusCopy(_ status: String) -> CheinCopy {
 
 func L17MarketCopy(_ market: String) -> CheinCopy {
     switch market {
-    case "on": return L17Copy("广场已上架", "Listed on the plaza")
-    case "off": return L17Copy("广场已下架", "Removed from the plaza")
-    case "review": return L17Copy("广场审核中", "Plaza review")
-    default: return L17Copy("未提交广场", "Not submitted to the plaza")
+    case "on": return L17Copy("广场已上架", "Listed on Plaza")
+    case "off": return L17Copy("广场已下架", "Unlisted from Plaza")
+    case "review": return L17Copy("广场审核中", "Plaza review in progress")
+    default: return L17Copy("未提交广场", "Not submitted to Plaza")
     }
 }

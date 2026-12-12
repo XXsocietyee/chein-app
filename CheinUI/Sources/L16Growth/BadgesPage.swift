@@ -6,25 +6,13 @@ struct L16BadgeDetail: View {
     @EnvironmentObject private var bus: L16Bus
     let badge: L16Badge
     var onClose: () -> Void
+    @State private var share = false
 
     var body: some View {
-        L16Sheet(title: badge.name) {
+        L16Sheet(title: CheinCopy(zh: "", en: "")) {
             VStack(spacing: CheinSpace.side) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
-                        .fill(badge.locked ? CheinColor.secondaryFill : badge.tone.color)
-                        .frame(width: CheinSpace.rowHeight + CheinSpace.titleToContent, height: CheinSpace.rowHeight + CheinSpace.titleToContent)
-                    if badge.locked {
-                        Image(systemName: "lock")
-                            .font(.chein(.title2, weight: .bold))
-                            .foregroundStyle(CheinColor.textTertiary)
-                    } else {
-                        Text(badge.glyph)
-                            .font(.chein(.title1, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
-                    }
-                }
-                .frame(maxWidth: .infinity)
+                medalFace(badge, lockedGlyph: false, side: CheinSpace.rowHeight + CheinSpace.titleToContent)
+                    .frame(maxWidth: .infinity)
                 Text(badge.name.text(lang))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -51,11 +39,14 @@ struct L16BadgeDetail: View {
                     bus.push("badge-3d", param: badge.name.zh, lang: lang)
                 }
                 CheinButton(CheinCopy(zh: "分享徽章", en: "Share badge").text(lang), kind: .secondary) {
-                    bus.share()
+                    share = true
                 }
             }
         }
         .l16SheetChrome(full: true)
+        .sheet(isPresented: $share) {
+            L16ShareSheet().l16SheetChrome()
+        }
     }
 
     private var rarityTone: L16Tone {
@@ -65,6 +56,27 @@ struct L16BadgeDetail: View {
         case "限定": .destructive
         default: .secondary
         }
+    }
+
+    private func medalFace(_ badge: L16Badge, lockedGlyph: Bool, side: CGFloat) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
+                .fill(badge.locked ? CheinColor.secondaryFill : CheinColor.surface)
+                .frame(width: side, height: side)
+            Circle()
+                .fill(badge.locked ? CheinColor.secondaryFill : badge.tone.color)
+                .frame(width: side * 0.65, height: side * 0.65)
+            if badge.locked && lockedGlyph {
+                Image(systemName: "lock")
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textTertiary)
+            } else {
+                Text(badge.glyph)
+                    .font(.chein(.title2, weight: .bold))
+                    .foregroundStyle(badge.locked ? CheinColor.textTertiary : CheinColor.primaryText)
+            }
+        }
+        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
     }
 
     private func infoRow(_ title: String, _ value: String) -> some View {
@@ -108,13 +120,13 @@ struct BadgesPage: View {
                 bus.share()
             }
         }) {
-            L16Segments(titles: [
+            L16FillTabs(titles: [
                 CheinCopy(zh: "勋章", en: "Badges"),
                 CheinCopy(zh: "邮票", en: "Stamps"),
-                CheinCopy(zh: "藏品", en: "Keepsakes"),
+                CheinCopy(zh: "藏品", en: "Collection"),
             ], index: $tab)
             if phase == "signed-out" {
-                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看我的勋章", en: "Log in to view my badges"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
+                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看我的勋章", en: "Sign in to view my badges"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
                     bus.push("login", lang: lang)
                 }
             } else if tab == 0 {
@@ -148,18 +160,19 @@ struct BadgesPage: View {
                 .foregroundStyle(CheinColor.textTertiary)
                 .frame(maxWidth: .infinity)
         case "error":
-            L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "勋章数据没有到达", en: "Badge data didn't arrive"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
+            L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "勋章数据没有到达", en: "Badge data didn't arrive"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry")) { reload() }
         case "partial":
-            L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "部分勋章数据未到达，当前结果不完整", en: "Some badge data didn't arrive, so this result is incomplete"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
+            L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "部分勋章数据未到达，当前结果不完整", en: "Some badge data didn't arrive, so the result is incomplete"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry")) { reload() }
         case "empty":
             ring(lit: 0, total: 0)
-            L16Status(symbol: "star", title: CheinCopy(zh: "还没有点亮勋章", en: "No badges lit up yet"), detail: CheinCopy(zh: "完成第一次打卡就能点亮「开始在场」", en: "Finish your first check-in to light up “Start Being Here”"), actionTitle: CheinCopy(zh: "去探索", en: "Explore")) { bus.push("roam", lang: lang) }
+            L16Status(symbol: "star", title: CheinCopy(zh: "还没有点亮勋章", en: "No badges lit up yet"), detail: CheinCopy(zh: "完成第一次打卡就能点亮「开始在场」", en: "Make your first check-in to light up “Start Being Here”"), actionTitle: CheinCopy(zh: "去探索", en: "Explore")) { bus.push("roam", lang: lang) }
         default:
             ring(lit: lit, total: all.count)
             ForEach(L16Library.badges) { group in
                 Text(group.title.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.sectionTop)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 3), spacing: CheinSpace.cardGap) {
@@ -195,17 +208,29 @@ struct BadgesPage: View {
             }
         }
         .frame(width: CheinSpace.rowHeight + CheinSpace.titleToContent, height: CheinSpace.rowHeight + CheinSpace.titleToContent)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total)" : "\(lit) 共 \(total)"))
     }
 
+    private func reload() {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            phase = "normal"
+        }
+    }
+
     private func medal(_ badge: L16Badge) -> some View {
-        VStack(spacing: CheinRadius.xs) {
+        let side = CheinSpace.rowHeight + CheinRadius.s
+        return VStack(spacing: CheinRadius.xs) {
             ZStack {
+                RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
+                    .fill(badge.locked ? CheinColor.secondaryFill : CheinColor.surface)
+                    .frame(width: side, height: side)
                 Circle()
                     .fill(badge.locked ? CheinColor.secondaryFill : badge.tone.color)
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
                 if badge.locked {
                     Image(systemName: "lock")
                         .font(.chein(.title3, weight: .bold))
@@ -249,12 +274,14 @@ struct BadgesPage: View {
 
 struct Badge3DPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var bus: L16Bus
     let state: String
     let name: String?
     @State private var phase: String
     @State private var angle: Double = 0
     @State private var dragStart: Double = 0
+    @State private var dragging = false
 
     init(state: String, name: String?) {
         self.state = state
@@ -309,6 +336,15 @@ struct Badge3DPage: View {
         return CheinCopy(zh: "拖动可以转动徽章", en: "Drag to rotate the badge")
     }
 
+    private var spins: Bool {
+        phase != "loading" && phase != "fallback" && !dragging && !reduceMotion
+    }
+
+    private var liveSpin: Double {
+        guard phase != "loading", phase != "fallback", !reduceMotion else { return 0 }
+        return Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6) / 6 * 360
+    }
+
     @ViewBuilder
     private var stage: some View {
         ZStack {
@@ -317,26 +353,23 @@ struct Badge3DPage: View {
                     .tint(CheinColor.textPrimary)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             } else {
-                ZStack {
-                    Circle()
-                        .fill(CheinColor.warning)
-                        .overlay {
-                            Text(showBack ? badge.name.text(lang) : badge.glyph)
-                                .font(showBack ? .chein(.title3, weight: .bold) : .chein(.largeTitle, weight: .bold))
-                                .foregroundStyle(CheinColor.primaryText)
-                                .multilineTextAlignment(.center)
-                                .padding(CheinSpace.side)
-                        }
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !spins)) { context in
+                    let spin = spins ? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6) / 6 * 360 : 0
+                    coin(displayed: angle + spin)
                 }
-                .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
-                .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0))
                 .gesture(
                     DragGesture()
                         .onChanged { value in
+                            if !dragging {
+                                dragStart = angle + liveSpin
+                                dragging = true
+                            }
                             angle = dragStart + value.translation.width
                         }
                         .onEnded { _ in
+                            angle -= liveSpin
                             dragStart = angle
+                            dragging = false
                         }
                 )
                 .accessibilityLabel(Text(status.text(lang)))
@@ -345,8 +378,40 @@ struct Badge3DPage: View {
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 4)
     }
 
-    private var showBack: Bool {
-        let turns = abs(angle.truncatingRemainder(dividingBy: 360))
+    private var backLabel: String {
+        let name = badge.name.text(lang)
+        guard let earned = badge.earned else { return name }
+        return "\(name)\n\(earned.text(lang))"
+    }
+
+    private func coin(displayed: Double) -> some View {
+        let front = !isBack(displayed)
+        return ZStack {
+            coinFace(badge.glyph, large: true)
+                .opacity(front ? 1 : 0)
+            coinFace(backLabel, large: false)
+                .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+                .opacity(front ? 0 : 1)
+        }
+        .rotation3DEffect(.degrees(displayed), axis: (x: 0, y: 1, z: 0))
+    }
+
+    private func coinFace(_ text: String, large: Bool) -> some View {
+        Circle()
+            .fill(CheinColor.warning)
+            .overlay {
+                Text(text)
+                    .font(large ? .chein(.largeTitle, weight: .bold) : .chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(CheinSpace.side)
+            }
+            .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
+    }
+
+    private func isBack(_ degrees: Double) -> Bool {
+        let turns = abs(degrees.truncatingRemainder(dividingBy: 360))
         return turns > 90 && turns < 270
     }
 

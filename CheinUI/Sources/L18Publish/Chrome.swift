@@ -381,4 +381,180 @@ extension View {
     func l18Ground() -> some View {
         background(CheinColor.ground.ignoresSafeArea())
     }
+
+    func l18Card(bad: Bool = false, radius: CGFloat = CheinRadius.m) -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(radius))
+            .overlay {
+                if bad {
+                    CheinRadius.continuous(radius).strokeBorder(CheinColor.destructive, lineWidth: 1.5)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+    }
+
+    func l18Sheet(full: Bool = true) -> some View {
+        background(CheinColor.ground.ignoresSafeArea())
+            .presentationDetents(full ? [.large] : [.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(CheinColor.ground)
+    }
+}
+
+struct L18Req: View {
+    var copy: CheinCopy
+    var style: CheinTextStyle = .footnote
+    var color: Color = CheinColor.textSecondary
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            L18Label(copy: copy, style: style, weight: .semibold, color: color)
+            Text("*")
+                .font(.chein(style, weight: .bold))
+                .foregroundStyle(CheinColor.destructive)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct L18ErrorLine: View {
+    var copy: CheinCopy
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 4) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.destructive)
+                .accessibilityHidden(true)
+            L18Label(copy: copy, style: .caption, color: CheinColor.destructive)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct L18Stepper: View {
+    @Environment(\.cheinLang) private var lang
+    @Binding var value: Int
+    var range: ClosedRange<Int>
+    var label: CheinCopy
+    var display: String? = nil
+    @State private var taps = 0
+
+    var body: some View {
+        HStack(spacing: 0) {
+            stepButton(down: true)
+            Text(display ?? "\(value)")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(minWidth: CheinSpace.rowHeight)
+                .multilineTextAlignment(.center)
+            stepButton(down: false)
+        }
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label.text(lang))
+        .cheinHaptic(.selection, trigger: taps)
+    }
+
+    private func stepButton(down: Bool) -> some View {
+        let atEnd = down ? value <= range.lowerBound : value >= range.upperBound
+        return Button {
+            guard !atEnd else { return }
+            value += down ? -1 : 1
+            taps += 1
+        } label: {
+            Text(down ? "−" : "+")
+                .font(.chein(.title3))
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(CheinColor.textPrimary)
+        .disabled(atEnd)
+        .opacity(atEnd ? 0.3 : 1)
+        .accessibilityLabel(Text(down
+            ? CheinCopy(zh: "减少\(label.zh)", en: "Reduce \(label.en)").text(lang)
+            : CheinCopy(zh: "增加\(label.zh)", en: "Increase \(label.en)").text(lang)))
+    }
+}
+
+struct L18ActionList: View {
+    @Environment(\.cheinLang) private var lang
+    var title: CheinCopy
+    var items: [L18MenuItem]
+    var onPick: (L18MenuItem) -> Void
+    var onCancel: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            L18Label(copy: title, style: .title3, weight: .bold)
+            ForEach(items) { item in
+                if item.destructive {
+                    Button {
+                        taps += 1
+                        onPick(item)
+                    } label: {
+                        Text(item.title.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                            .background(CheinColor.destructive, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .cheinHaptic(.warning, trigger: taps)
+                } else {
+                    CheinButton(item.title.text(lang), kind: items.count == 1 ? .primary : .secondary) {
+                        onPick(item)
+                    }
+                }
+            }
+            CheinButton(L18Copy.cancel.text(lang), kind: .secondary, haptic: .selection, action: onCancel)
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(CheinSpace.side)
+    }
+}
+
+struct L18Flow: Layout {
+    var spacing: CGFloat = CheinSpace.cardGap
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .zero
+        var x: CGFloat = .zero
+        var y: CGFloat = .zero
+        var row: CGFloat = .zero
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > .zero, x + size.width > width {
+                x = .zero
+                y += row + spacing
+                row = .zero
+            }
+            row = max(row, size.height)
+            x += size.width + spacing
+        }
+        return CGSize(width: width, height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var row: CGFloat = .zero
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += row + spacing
+                row = .zero
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: size.width, height: size.height))
+            row = max(row, size.height)
+            x += size.width + spacing
+        }
+    }
 }

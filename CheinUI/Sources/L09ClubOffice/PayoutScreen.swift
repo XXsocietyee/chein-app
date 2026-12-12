@@ -5,6 +5,7 @@ struct PayoutScreen: View {
     @State private var mode: String
     @State private var askBind = false
     @State private var askUnbind = false
+    @State private var unbinding = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -57,20 +58,9 @@ struct PayoutScreen: View {
                     onCancel: { askBind = false }
                 )
             }
-            if askUnbind {
-                OfficeDialog(
-                    title: CheinCopy(zh: "解除个人收款绑定？", en: "Unlink personal payouts?"),
-                    message: CheinCopy(zh: "解除后新的收入不再分账到你本人的微信。已经入账的收入不受影响。需要时可以重新绑定。", en: "New income will no longer be split to your personal WeChat. Income already credited is not affected. You can link again when needed."),
-                    confirm: CheinCopy(zh: "解除绑定", en: "Unlink"),
-                    destructive: true,
-                    onConfirm: {
-                        askUnbind = false
-                        mode = "normal"
-                        office.report(CheinCopy(zh: "已解除绑定", en: "Unlinked"), .success)
-                    },
-                    onCancel: { askUnbind = false }
-                )
-            }
+        }
+        .sheet(isPresented: $askUnbind) {
+            unbindSheet.officeFullSheet()
         }
         .task(id: mode) {
             guard mode == "binding" else { return }
@@ -78,6 +68,58 @@ struct PayoutScreen: View {
             guard !Task.isCancelled, mode == "binding" else { return }
             mode = "bound"
             office.report(CheinCopy(zh: "已绑定", en: "Linked"), .success)
+        }
+        .task(id: unbinding) {
+            guard unbinding else { return }
+            try? await Task.sleep(nanoseconds: OfficeWait.save)
+            guard !Task.isCancelled, unbinding else { return }
+            unbinding = false
+            askUnbind = false
+            mode = "normal"
+            office.report(CheinCopy(zh: "已解除绑定", en: "Unlinked"), .success)
+        }
+    }
+
+    private var unbindSheet: some View {
+        OfficeSheet(title: CheinCopy(zh: "解除个人收款绑定？", en: "Unlink personal payouts?"), onClose: {
+            guard !unbinding else { return }
+            askUnbind = false
+        }) {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                unbindRow(symbol: "info.circle", tint: CheinColor.textTertiary, copy: CheinCopy(zh: "解除后新的收入不再分账到你本人的微信", en: "New income will no longer be split to your personal WeChat"))
+                unbindRow(symbol: "ticket", tint: CheinColor.textTertiary, copy: CheinCopy(zh: "已经入账的收入不受影响", en: "Income already credited is not affected"))
+                unbindRow(symbol: "exclamationmark.triangle", tint: CheinColor.destructive, copy: CheinCopy(zh: "需要时可以重新绑定", en: "You can link again when needed"))
+            }
+            if unbinding {
+                ProgressView()
+                    .tint(CheinColor.primaryFill)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.destructive, in: Capsule())
+                    .accessibilityLabel(Text(CheinCopy(zh: "解除绑定", en: "Unlink").text(lang)))
+            } else {
+                OfficeDangerButton(title: CheinCopy(zh: "解除绑定", en: "Unlink").text(lang)) {
+                    unbinding = true
+                }
+            }
+            Button {
+                guard !unbinding else { return }
+                askUnbind = false
+            } label: {
+                OfficeText(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, weight: .semibold, color: CheinColor.textSecondary, alignment: .center)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            }
+            .buttonStyle(.plain)
+            .disabled(unbinding)
+        }
+    }
+
+    private func unbindRow(symbol: String, tint: Color, copy: CheinCopy) -> some View {
+        HStack(alignment: .top, spacing: CheinSpace.side) {
+            Image(systemName: symbol)
+                .font(.chein(.footnote))
+                .foregroundStyle(tint)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            OfficeText(copy: copy, style: .subhead, color: CheinColor.textSecondary)
         }
     }
 
@@ -107,15 +149,17 @@ struct PayoutScreen: View {
                 OfficeLine(title: CheinCopy(zh: "收款", en: "Collect payment").text(lang), value: CheinCopy(zh: "平台开通后开始", en: "Starts once the platform is activated").text(lang))
             }
             VStack(spacing: CheinSpace.side) {
-                if mode != "bound" {
-                    let busy = mode == "binding"
+                if mode == "binding" {
+                    ProgressView()
+                        .tint(CheinColor.primaryText)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                        .accessibilityLabel(Text(CheinCopy(zh: "正在绑定", en: "Linking").text(lang)))
+                } else if mode != "bound" {
                     CheinButton(
-                        busy
-                            ? CheinCopy(zh: "正在绑定…", en: "Linking…").text(lang)
-                            : (mode == "paused"
-                                ? CheinCopy(zh: "重新绑定", en: "Link again").text(lang)
-                                : CheinCopy(zh: "同意并绑定", en: "Agree and link").text(lang)),
-                        enabled: !busy
+                        mode == "paused"
+                            ? CheinCopy(zh: "重新绑定", en: "Link again").text(lang)
+                            : CheinCopy(zh: "同意并绑定", en: "Agree and link").text(lang)
                     ) { askBind = true }
                 }
                 if mode == "bound" || mode == "paused" {

@@ -455,6 +455,7 @@ struct L17Host<Content: View>: View {
             }
         }
         .animation(reduceMotion ? nil : CheinMotion.sheet, value: session.noticeTick)
+        .environment(\.l17Session, $session)
         .sheet(item: $session.presented) { item in
             L17SheetWrap(full: item.isFull) {
                 L17SheetRouter(item: item, session: $session)
@@ -589,27 +590,110 @@ struct L17MenuSheet: View {
     }
 }
 
+private struct L17SessionKey: EnvironmentKey {
+    static let defaultValue: Binding<L17Session>? = nil
+}
+
+extension EnvironmentValues {
+    var l17Session: Binding<L17Session>? {
+        get { self[L17SessionKey.self] }
+        set { self[L17SessionKey.self] = newValue }
+    }
+}
+
+struct L17Segment: View {
+    let titles: [CheinCopy]
+    @Binding var selection: Int
+
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        HStack(alignment: .center, spacing: L17Metric.tight) {
+            ForEach(titles.indices, id: \.self) { index in
+                Button(action: {
+                    selection = index
+                    taps += 1
+                }) {
+                    Text(titles[index].text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(selection == index ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .padding(.horizontal, L17Metric.tight)
+                        .background(selection == index ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(L17Metric.tight)
+        .background(CheinColor.surface, in: Capsule())
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L17ShareAction {
+    var symbol: String
+    var label: CheinCopy
+    var outcome: CheinCopy
+}
+
 struct L17ShareSheet: View {
     let text: String
 
-    @Environment(\.cheinLang) private var lang
+    @Environment(\.l17Session) private var session
+    @State private var taps = 0
+
+    private var actions: [L17ShareAction] {
+        [
+            L17ShareAction(symbol: "bubble.left", label: L17Copy("微信好友", "WeChat friends"), outcome: L17Copy("已发送给微信好友", "Sent to WeChat friend")),
+            L17ShareAction(symbol: "sparkles", label: L17Copy("朋友圈", "Moments"), outcome: L17Copy("已分享到朋友圈", "Shared to Moments")),
+            L17ShareAction(symbol: "link", label: L17Copy("复制链接", "Copy link"), outcome: L17Copy("已复制链接", "Link copied")),
+            L17ShareAction(symbol: "photo", label: L17Copy("生成海报", "Create poster"), outcome: L17Copy("海报已生成，长按可保存", "Poster is ready. Press and hold to save it")),
+            L17ShareAction(symbol: "arrow.down", label: L17Copy("保存图片", "Save image"), outcome: L17Copy("已保存到相册", "Saved to Photos"))
+        ]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: L17Metric.inset) {
             HStack {
-                L17Text(L17Copy("分享", "Share"), style: .title3, weight: .bold)
+                CheinGlassClose { finish(nil) }
                 Spacer()
+                L17Text(L17Copy("分享", "Share"), style: .body, weight: .bold, alignment: .center)
+                Spacer()
+                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            ShareLink(item: text) {
-                Text(L17Copy("打开分享面板", "Open the share sheet").text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
+            HStack(alignment: .top, spacing: L17Metric.tight) {
+                ForEach(actions.indices, id: \.self) { index in
+                    let action = actions[index]
+                    Button(action: { finish(action.outcome) }) {
+                        VStack(spacing: L17Metric.tight) {
+                            L17Icon(name: action.symbol)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                            L17Text(action.label, style: .caption, alignment: .center)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityValue(action.label.zh == "复制链接" ? Text(text) : Text(""))
+                }
             }
-            L17Text(L17Copy(text, text), style: .footnote, color: CheinColor.textSecondary)
         }
         .padding(L17Metric.inset)
+        .cheinHaptic(.success, trigger: taps)
+    }
+
+    private func finish(_ outcome: CheinCopy?) {
+        guard var binding = session else { return }
+        var value = binding.wrappedValue
+        value.presented = nil
+        if let outcome {
+            taps += 1
+            value.report(outcome)
+        }
+        binding.wrappedValue = value
     }
 }
 

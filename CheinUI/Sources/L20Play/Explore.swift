@@ -2,8 +2,9 @@ import CheinDesign
 import SwiftUI
 
 struct FEPlayPage: View {
-    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @EnvironmentObject private var session: L20Session
+    @State private var dealIn = false
 
     @ViewBuilder var body: some View {
         ZStack(alignment: .top) {
@@ -11,12 +12,23 @@ struct FEPlayPage: View {
             switch session.state {
             case "signed-out":
                 StateBox(system: "person", title: "登录后查看", detail: "登录后拆开主题卡包", action: "登录") { session.open("login") }
+                    .padding(.top, CheinSpace.rowHeight)
             case "loading":
                 SkeletonBlock().padding(.top, CheinSpace.rowHeight)
             case "empty":
                 StateBox(system: "gift", title: "这个主题还没有上架的店", detail: "商家确认后会出现在卡包里", action: "返回") { session.back() }
+                    .padding(.top, CheinSpace.rowHeight)
             default:
                 board
+            }
+            if session.state == "pack" {
+                CheinColor.ground.opacity(0.35).ignoresSafeArea().allowsHitTesting(false)
+                FoilPack {
+                    guard session.pageID == "fe-play", session.state == "pack" else { return }
+                    dealIn = !reduce
+                    session.setState("dealt")
+                }
+                .padding(.top, CheinSpace.rowHeight)
             }
             PlayNav(title: nil, trailing: session.state == "pack" ? nil : .tools)
         }
@@ -25,333 +37,726 @@ struct FEPlayPage: View {
 
     private var board: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                ZStack(alignment: .bottomLeading) {
-                    LinearGradient(colors: [CheinColor.accent, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                        .frame(height: PlayMeasure.map)
-                    if session.state != "pack" {
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                            Txt(ExplorePack.title, style: .title2, weight: .bold)
-                            Txt(ExplorePack.sub, role: .secondary)
-                            progress
-                        }
-                        .padding(CheinSpace.side)
+            VStack(alignment: .leading, spacing: 0) {
+                cover
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    if session.state == "offline" {
+                        Banner(zh: "核销要联网，卡包照常可看", role: .destructive, system: "wifi.slash")
+                            .padding(.horizontal, CheinSpace.side)
                     }
-                }
-                if session.state == "offline" {
-                    Banner(zh: "核销要联网，卡包照常可看", role: .destructive, system: "wifi.slash")
-                        .padding(.horizontal, CheinSpace.side)
-                }
-                if session.state == "expired" {
-                    Banner(zh: "这包权益已过期 · 只能翻看集章记录", role: .warning)
-                        .padding(.horizontal, CheinSpace.side)
-                }
-                if session.state != "pack" {
-                    HStack {
-                        Txt("探索节点", weight: .bold)
-                        Spacer()
-                        Tap(action: { session.sheet = .feTools }, haptic: .selection) {
-                            Image(systemName: "ellipsis")
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        }
-                        .accessibilityLabel(Text(L20Copy.s("游玩工具").text(lang)))
+                    if session.state == "expired" {
+                        Banner(zh: "这包权益已过期 · 只能翻看集章记录", role: .warning)
+                            .padding(.horizontal, CheinSpace.side)
                     }
-                    .padding(.horizontal, CheinSpace.side)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 2), spacing: CheinSpace.cardGap) {
-                        ForEach(ExplorePack.nodes) { node in
-                            tile(node)
+                    pass
+                    nodeHeader
+                    LazyVGrid(
+                        columns: [GridItem(.flexible(), spacing: CheinSpace.cardGap), GridItem(.flexible(), spacing: CheinSpace.cardGap)],
+                        spacing: CheinSpace.cardGap
+                    ) {
+                        ForEach(Array(ExplorePack.nodes.enumerated()), id: \.element.id) { index, node in
+                            ExploreTile(node: node, done: session.doneNodes.contains(node.id), index: index, animate: dealIn) {
+                                session.heroID = node.id
+                            }
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    if session.state == "all-done" || session.doneNodes.count == ExplorePack.nodes.count {
+                    .opacity(session.state == "pack" ? 0 : 1)
+                    if session.state == "all-done" {
                         PButton("集满了 · 领主题奖励", haptic: .success) {
                             session.open("play-recap", state: "explore")
                         }
                         .padding(.horizontal, CheinSpace.side)
                     }
                 }
+                .padding(.top, -(CheinSpace.rowHeight + CheinSpace.sectionTop))
+                .opacity(session.state == "pack" ? 0 : 1)
+                .allowsHitTesting(session.state != "pack")
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .overlay {
-            if session.state == "pack" {
-                ZStack {
-                    CheinColor.ground
-                    Tap(action: { session.setState("dealt") }, haptic: .rigid) {
-                        VStack(spacing: CheinSpace.cardGap) {
-                            Txt(ExplorePack.title, style: .title2, weight: .bold, role: .inverse, align: .center)
-                            Txt("打开卡包", weight: .semibold, role: .inverse, align: .center)
-                        }
-                        .padding(CheinSpace.sectionTop)
-                        .frame(maxWidth: .infinity, minHeight: PlayMeasure.hero)
-                        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
-                        .padding(CheinSpace.sectionTop)
-                    }
-                    .accessibilityLabel(Text(L20Copy.s("打开卡包").text(lang)))
-                }
-            }
-        }
+        .scrollDisabled(session.state == "pack")
     }
 
-    private var progress: some View {
+    private var cover: some View {
+        ZStack {
+            LinearGradient(colors: [CheinColor.accent.opacity(0.9), CheinColor.surface, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [CheinColor.ground.opacity(session.state == "pack" ? 0.2 : 0.28), .clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+        }
+        .frame(height: PlayMeasure.hero)
+        .accessibilityHidden(true)
+    }
+
+    private var pass: some View {
         let done = session.doneNodes.count
         let total = ExplorePack.nodes.count
-        return HStack(spacing: CheinSpace.cardGap) {
-            ZStack {
-                Circle().stroke(CheinColor.secondaryFill, lineWidth: CheinRadius.xs)
-                Circle()
-                    .trim(from: 0, to: total == 0 ? 0 : CGFloat(done) / CGFloat(total))
-                    .stroke(CheinColor.accent, style: StrokeStyle(lineWidth: CheinRadius.xs, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                VStack {
-                    Txt("\(done)/\(total)", en: "\(done)/\(total)", style: .footnote, weight: .bold, align: .center)
-                    Txt("已完成", style: .caption, role: .secondary, align: .center)
+        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            Txt(ExplorePack.title, style: .title2, weight: .bold)
+            Txt(ExplorePack.sub, style: .footnote, role: .secondary)
+            HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+                SegmentRing(done: done, total: total)
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
+                    Txt("今晚身份 · 城市拾荒者", style: .footnote)
+                    Txt("\(total) 章 · \(total) 家商家", en: "\(total) chapters · \(total) shops", style: .footnote, role: .secondary)
+                    Txt("有效期至 1 月 10 日", style: .footnote, role: .secondary)
                 }
             }
-            .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                Txt("今晚身份 · 城市拾荒者", weight: .semibold)
-                Txt("\(total) 章 · \(total) 家商家", en: "\(total) chapters · \(total) shops", role: .secondary)
-                Txt("有效期至 1 月 10 日", role: .secondary)
-            }
         }
+        .padding(.horizontal, CheinSpace.side)
     }
 
-    private func tile(_ node: ExploreNode) -> some View {
-        let done = session.doneNodes.contains(node.id)
-        return Tap(action: { session.heroID = node.id }, haptic: .light) {
-            ZStack(alignment: .bottomLeading) {
-                LinearGradient(colors: [CheinColor.surface, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    Txt(node.chapter, style: .caption, weight: .bold)
+    private var nodeHeader: some View {
+        HStack {
+            Txt("探索节点", weight: .bold)
+            Spacer(minLength: CheinSpace.side)
+            Tap(action: { session.sheet = .feTools }, haptic: .selection) {
+                Image(systemName: "ellipsis")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(CheinColor.secondaryFill, in: Circle())
+            }
+            .accessibilityLabel(Text(L20Copy.s("游玩工具").text(lang)))
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    @Environment(\.cheinLang) private var lang
+}
+
+private struct SegmentRing: View {
+    @Environment(\.cheinLang) private var lang
+    let done: Int
+    let total: Int
+
+    @ViewBuilder var body: some View {
+        ZStack {
+            Canvas { context, size in
+                let count = max(total, 1)
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let radius = min(size.width, size.height) / 2 - 4
+                let gap = 4 / radius
+                let sweep = (2 * Double.pi) / Double(count) - gap
+                var start = -Double.pi / 2
+                for index in 0..<count {
+                    var path = Path()
+                    path.addArc(center: center, radius: radius, startAngle: .radians(start), endAngle: .radians(start + sweep), clockwise: false)
+                    let ink = index < done ? CheinColor.accent : CheinColor.secondaryFill
+                    context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    start += sweep + gap
+                }
+            }
+            VStack(spacing: 0) {
+                Txt("\(done)/\(total)", en: "\(done)/\(total)", style: .title3, weight: .bold, align: .center)
+                Txt("已完成", style: .caption, role: .secondary, align: .center)
+            }
+        }
+        .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L20Copy.both("\(done)/\(total) 已完成", "\(done)/\(total) completed").text(lang)))
+    }
+}
+
+private struct ExploreTile: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    let node: ExploreNode
+    let done: Bool
+    let index: Int
+    let animate: Bool
+    let action: () -> Void
+    @State private var shown: Bool
+
+    init(node: ExploreNode, done: Bool, index: Int, animate: Bool, action: @escaping () -> Void) {
+        self.node = node
+        self.done = done
+        self.index = index
+        self.animate = animate
+        self.action = action
+        _shown = State(initialValue: !animate)
+    }
+
+    @ViewBuilder var body: some View {
+        Tap(action: action, haptic: .light) {
+            ZStack(alignment: .topLeading) {
+                LinearGradient(colors: [wash, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                    .saturation(done ? 0 : 1)
+                    .brightness(done ? -0.28 : 0)
+                LinearGradient(colors: [CheinColor.ground.opacity(0.08), CheinColor.ground.opacity(0.82)], startPoint: .top, endPoint: .bottom)
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    mark(node.chapter, bold: true)
                     if !done {
-                        Txt(node.open, style: .caption, weight: .semibold, role: node.openKind == .closed ? .tertiary : node.openKind == .soon ? .warning : .success)
+                        HStack(spacing: CheinRadius.xs / 2) {
+                            Circle().fill(dot).frame(width: 6, height: 6)
+                            Txt(node.open, style: .caption, weight: .semibold)
+                        }
+                        .padding(.horizontal, CheinRadius.s)
+                        .padding(.vertical, 3)
+                        .background(CheinColor.ground.opacity(0.5), in: CheinRadius.continuous(CheinRadius.xs))
                     }
                     if let crowd = node.crowd, !done {
-                        Txt(crowd, style: .caption, weight: .bold, role: .warning)
+                        Txt(crowd, style: .caption, weight: .semibold, role: .inverse)
+                            .padding(.horizontal, CheinRadius.s)
+                            .padding(.vertical, 3)
+                            .background(CheinColor.warning, in: CheinRadius.continuous(CheinRadius.xs))
                     }
-                    Spacer(minLength: 0)
+                }
+                .padding(CheinSpace.side - 6)
+                VStack(alignment: .leading, spacing: 3) {
                     Txt(node.name, weight: .bold, role: done ? .secondary : .primary)
                     Txt(node.play, style: .caption, role: .secondary)
                 }
-                .padding(CheinSpace.side)
+                .padding(CheinSpace.side - 4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 if done {
-                    Txt("已体验", style: .caption, weight: .bold, role: .accent)
+                    Txt("已体验", style: .caption, weight: .bold, role: .accent, align: .center)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: Circle())
-                        .padding(CheinSpace.side)
+                        .background(CheinColor.accent.opacity(0.12), in: Circle())
+                        .overlay { Circle().stroke(CheinColor.accent, lineWidth: 2) }
+                        .rotationEffect(.degrees(-14))
+                        .padding(CheinSpace.side - 6)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
             }
+            .frame(maxWidth: .infinity)
             .frame(height: PlayMeasure.tile)
             .clipShape(CheinRadius.continuous(CheinRadius.card))
         }
-        .accessibilityLabel(Text(L20Copy.both("\(node.chapter)，\(node.name)\(done ? "，已体验" : "")", "\(L20Copy.s(node.chapter).en), \(L20Copy.s(node.name).en)\(done ? ", visited" : "")").text(lang)))
+        .scaleEffect(shown ? 1 : 0.6)
+        .opacity(shown ? 1 : 0)
+        .rotationEffect(.degrees(shown ? 0 : Double(index % 2 == 0 ? -8 : 8)))
+        .onAppear {
+            if !animate || reduce {
+                shown = true
+                return
+            }
+            withAnimation(CheinMotion.pop.delay(Double(index) * 0.085)) { shown = true }
+        }
+        .accessibilityLabel(Text(L20Copy.both(
+            "\(node.chapter)，\(node.name)\(done ? "，已体验" : "")",
+            "\(L20Copy.s(node.chapter).en), \(L20Copy.s(node.name).en)\(done ? ", tried" : "")"
+        ).text(lang)))
     }
+
+    private var wash: Color {
+        switch node.id {
+        case "n1": CheinColor.accent
+        case "n2": CheinColor.warning
+        case "n3": CheinColor.success
+        case "n4": CheinColor.sealInk
+        case "n5": CheinColor.textSecondary
+        default: CheinColor.destructive
+        }
+    }
+
+    private var dot: Color {
+        switch node.openKind {
+        case .open: CheinColor.success
+        case .soon: CheinColor.warning
+        case .closed: CheinColor.textTertiary
+        }
+    }
+
+    private func mark(_ title: String, bold: Bool) -> some View {
+        Txt(title, style: .caption, weight: bold ? .bold : .semibold)
+            .padding(.horizontal, CheinRadius.s)
+            .padding(.vertical, 3)
+            .background(CheinColor.ground.opacity(0.5), in: CheinRadius.continuous(CheinRadius.xs))
+    }
+}
+
+private struct FoilPack: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    var open: () -> Void
+    @State private var phase = 0
+    @State private var wobble = false
+    @State private var sheen = false
+
+    @ViewBuilder var body: some View {
+        Tap(action: tear, haptic: .rigid) {
+            ZStack {
+                card
+                    .offset(y: 0)
+                if phase >= 3 {
+                    ForEach(0..<14, id: \.self) { index in
+                        Capsule()
+                            .fill(CheinColor.primaryFill.opacity(0.85))
+                            .frame(width: 4, height: CheinSpace.rowHeight * 3)
+                            .offset(y: -CheinSpace.rowHeight)
+                            .rotationEffect(.degrees(Double(index) * (360 / 14)))
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+            .frame(width: CheinSpace.rowHeight * 3 + CheinSpace.side, height: CheinSpace.rowHeight * 6)
+            .rotationEffect(.degrees(-4 + (phase == 1 && wobble ? 6 : 0)))
+            .scaleEffect(phase >= 3 ? 1.25 : 1)
+            .opacity(phase >= 3 ? 0 : 1)
+            .animation(CheinMotion.pop, value: phase)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityLabel(Text(L20Copy.s("打开卡包").text(lang)))
+    }
+
+    private var card: some View {
+        ZStack(alignment: .top) {
+            LinearGradient(
+                colors: [CheinColor.primaryFill, CheinColor.accent.opacity(0.55), CheinColor.primaryFill, CheinColor.warning.opacity(0.4), CheinColor.success.opacity(0.35), CheinColor.primaryFill],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            GeometryReader { geo in
+                LinearGradient(colors: [.clear, CheinColor.primaryFill.opacity(0.8), .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: geo.size.width * 0.45)
+                    .offset(x: sheen ? geo.size.width : -geo.size.width * 0.5)
+            }
+            .allowsHitTesting(false)
+            seal(top: true)
+                .offset(x: phase >= 2 ? 160 : 0)
+                .rotationEffect(.degrees(phase >= 2 ? 8 : 0))
+                .animation(CheinMotion.push, value: phase)
+            VStack {
+                Spacer()
+                seal(top: false)
+            }
+            Txt(ExplorePack.title, style: .title2, weight: .bold, role: .inverse)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.rowHeight + CheinSpace.sectionTop)
+        }
+        .clipShape(CheinRadius.continuous(CheinRadius.xs))
+        .onAppear {
+            guard !reduce else { return }
+            withAnimation(.linear(duration: 3.2).repeatForever(autoreverses: false)) { sheen = true }
+        }
+    }
+
+    private func seal(top: Bool) -> some View {
+        Rectangle()
+            .fill(CheinColor.secondaryFill)
+            .frame(height: CheinSpace.sectionTop)
+            .overlay(alignment: top ? .bottom : .top) {
+                Rectangle().fill(CheinColor.textTertiary).frame(height: 1)
+            }
+    }
+
+    private func tear() {
+        guard phase == 0 else { return }
+        if reduce {
+            open()
+            return
+        }
+        phase = 1
+        withAnimation(.easeInOut(duration: 0.09).repeatCount(4, autoreverses: true)) { wobble = true }
+        Task {
+            try? await Task.sleep(nanoseconds: 380_000_000)
+            phase = 2
+            try? await Task.sleep(nanoseconds: 440_000_000)
+            phase = 3
+            try? await Task.sleep(nanoseconds: 430_000_000)
+            open()
+        }
+    }
+}
+
+private struct HeroScrollKey: PreferenceKey {
+    static var defaultValue: CGFloat = .zero
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 struct FEHero: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @EnvironmentObject private var session: L20Session
-    @State private var turned = false
+    @State private var yaw: Double = 0
+    @State private var drag: Double = 0
+    @State private var floatUp = false
+    @State private var scrollY: CGFloat = 0
+    @State private var busy = false
 
     private var node: ExploreNode { ExplorePack.node(session.heroID ?? "n1") }
     private var done: Bool { session.doneNodes.contains(node.id) }
+    private var spin: Double { yaw + drag }
+    private var showBack: Bool {
+        var angle = spin.truncatingRemainder(dividingBy: 360)
+        if angle < 0 { angle += 360 }
+        return angle > 90 && angle < 270
+    }
 
     @ViewBuilder var body: some View {
-        ZStack(alignment: .top) {
-            CheinColor.ground.ignoresSafeArea()
-            ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    Tap(action: { turned.toggle() }, haptic: .light) {
-                        ZStack {
-                            if turned {
-                                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                                    Txt(node.chapter, style: .footnote, weight: .semibold, role: .accent)
-                                    Txt(node.hook)
-                                }
-                                .padding(CheinSpace.side)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                                .background(CheinColor.surface)
-                            } else {
-                                LinearGradient(colors: [CheinColor.accent, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                            }
-                        }
-                        .frame(height: PlayMeasure.hero)
-                        .clipShape(CheinRadius.continuous(CheinRadius.card))
-                        .rotation3DEffect(.degrees(turned ? 180 : 0), axis: (x: 0, y: 1, z: 0))
-                        .animation(CheinMotion.pop, value: turned)
-                    }
-                    .padding(.horizontal, CheinSpace.sectionTop)
-                    .accessibilityLabel(Text(L20Copy.s("左右拖可以转动卡片").text(lang)))
-                    if let crowd = node.crowd, !done {
-                        Txt(crowd, style: .footnote, weight: .semibold, role: .warning)
-                            .padding(.horizontal, CheinSpace.side)
-                    }
-                    Txt("\(node.chapter) · \(node.distance)", en: "\(L20Copy.s(node.chapter).en) · \(node.distance)", style: .footnote, role: .secondary)
-                        .padding(.horizontal, CheinSpace.side)
-                    Txt(node.name, style: .title1, weight: .bold)
-                        .padding(.horizontal, CheinSpace.side)
-                    PlayCard {
-                        Txt("小瘾说", style: .caption, weight: .bold, role: .accent)
-                        Txt(node.hook)
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    Txt("店铺", style: .footnote, weight: .semibold, role: .secondary)
-                        .padding(.horizontal, CheinSpace.side)
-                    PlayCard {
-                        HStack {
-                            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                                Txt(node.name, weight: .semibold)
-                                Txt(done ? "已核销 · 今日 10:00–21:00" : "\(node.open) · 今日 10:00–21:00", en: done ? "Redeemed · today 10:00–21:00" : "\(L20Copy.s(node.open).en) · today 10:00–21:00", style: .footnote, role: .secondary)
-                            }
-                            Spacer()
-                        }
-                        Tap(action: { session.report("已在地图打开步行导航") }, haptic: .light) {
-                            HStack {
-                                Image(systemName: "mappin").foregroundStyle(CheinColor.textSecondary)
-                                Txt("\(node.distance) · 步行可达", en: "\(node.distance) · walkable", role: .secondary)
-                                Spacer()
-                                Txt("导航", weight: .semibold)
-                            }
-                            .frame(minHeight: CheinHit.minimum)
-                        }
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    Txt("本店权益", style: .footnote, weight: .semibold, role: .secondary)
-                        .padding(.horizontal, CheinSpace.side)
-                    PlayCard {
-                        Txt(node.play, weight: .semibold)
-                        Txt("持主题卡到店可享 · 每人一次", role: .secondary)
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    if done {
-                        HStack {
-                            Txt("这一家你已体验", weight: .semibold, role: .success)
-                            Spacer()
-                            Txt("+1 枚章", weight: .semibold, role: .success)
-                        }
-                        .padding(CheinSpace.side)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
-                        .padding(.horizontal, CheinSpace.side)
-                        PButton("看看别的店", kind: .secondary) { session.heroID = nil }
-                            .padding(.horizontal, CheinSpace.side)
-                    } else {
-                        Txt("店里的小任务", style: .footnote, weight: .semibold, role: .secondary)
-                            .padding(.horizontal, CheinSpace.side)
-                        PlayCard {
-                            Txt(node.gameTitle, weight: .semibold)
-                            Txt(node.gameBody, role: .secondary)
-                            HStack(spacing: CheinSpace.cardGap) {
-                                ForEach(node.actions, id: \.self) { action in
-                                    Tap(action: { finish(action) }, haptic: .medium) {
-                                        VStack(spacing: CheinSpace.cardGap) {
-                                            Image(systemName: icon(action))
-                                                .font(.chein(.body, weight: .semibold))
-                                            Txt(action, style: .caption, weight: .semibold, align: .center)
-                                        }
-                                        .foregroundStyle(CheinColor.textPrimary)
-                                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-                                        .padding(CheinSpace.side)
-                                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
+        GeometryReader { geo in
+            let cardW = geo.size.width * 0.62
+            let cardH = cardW * 1.18
+            let lift = max(0, -scrollY)
+            let fade = 1 - min(1, lift / (cardH * 0.8))
+            ZStack(alignment: .top) {
+                backdrop.ignoresSafeArea()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        Group {
+                            Color.clear
+                                .frame(height: 0)
+                                .background {
+                                    GeometryReader { proxy in
+                                        Color.clear.preference(key: HeroScrollKey.self, value: proxy.frame(in: .named("fe-hero")).minY)
                                     }
                                 }
+                            Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side + cardH)
+                            if let crowd = node.crowd, !done {
+                                Txt(crowd, style: .footnote, weight: .semibold, role: .inverse)
+                                    .padding(.horizontal, CheinSpace.side)
+                                    .padding(.vertical, CheinRadius.xs)
+                                    .background(CheinColor.warning, in: CheinRadius.continuous(CheinRadius.s))
                             }
+                            Txt("\(node.chapter) · \(node.distance)", en: "\(L20Copy.s(node.chapter).en) · \(node.distance)", style: .footnote, role: .secondary)
+                            Txt(node.name, style: .title1, weight: .bold)
+                            hook
+                            Txt("店铺", style: .footnote, weight: .semibold, role: .secondary)
+                            shop
+                            Txt("本店权益", style: .footnote, weight: .semibold, role: .secondary)
+                            briefPerk
                         }
-                        .padding(.horizontal, CheinSpace.side)
-                        Txt("到店后出示核销码给商家扫 · 也可以直接完成上面的小任务", role: .secondary, align: .center)
-                            .frame(maxWidth: .infinity)
-                            .padding(.horizontal, CheinSpace.side)
+                        if done {
+                            HStack {
+                                Txt("这一家你已体验", weight: .semibold, role: .success)
+                                Spacer(minLength: CheinSpace.side)
+                                Txt("+1 枚章", weight: .semibold, role: .success)
+                            }
+                            .padding(CheinSpace.side)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .background(CheinColor.success.opacity(0.16), in: CheinRadius.continuous(CheinRadius.m))
+                        } else {
+                            Txt("店里的小任务", style: .footnote, weight: .semibold, role: .secondary)
+                            task
+                            Txt("到店后出示核销码给商家扫 · 也可以直接完成上面的小任务", style: .footnote, role: .tertiary, align: .center)
+                                .frame(maxWidth: .infinity)
+                        }
                         hours
-                        PButton("出示核销码") { session.open("citynode-code") }
-                            .padding(.horizontal, CheinSpace.side)
-                        HStack(spacing: CheinSpace.cardGap) {
-                            PButton("出示核销码", kind: .secondary) { session.sheet = .feCode }
-                            Tap(action: { session.sheet = .poster }, haptic: .light) {
-                                Image(systemName: "square.and.arrow.up")
-                                    .font(.chein(.body, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                                    .background(CheinColor.secondaryFill, in: Capsule())
-                            }
-                            .accessibilityLabel(Text(L20Copy.s("生成分享海报").text(lang)))
-                        }
-                        .padding(.horizontal, CheinSpace.side)
+                        queue
+                        stationPerks
+                        codeRow
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.sectionTop)
+                }
+                .coordinateSpace(name: "fe-hero")
+                .onPreferenceChange(HeroScrollKey.self) { scrollY = $0 }
+                card(width: cardW, height: cardH)
+                    .padding(.top, CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side)
+                    .offset(y: (-lift * 0.35) + (floatUp ? -6 : 0))
+                    .opacity(fade)
+                    .allowsHitTesting(fade > 0.4)
+                if lift > cardH * 0.6 {
+                    Txt(node.name, weight: .semibold, align: .center)
+                        .padding(.horizontal, CheinHit.minimum + CheinSpace.side)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                HStack {
+                    CheinBackButton { session.heroID = nil }
+                        .accessibilityLabel(Text(L20Copy.s("收起，回到商家格").text(lang)))
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, CheinSpace.side)
+            }
+        }
+        .background(CheinColor.ground.ignoresSafeArea())
+        .accessibilityAddTraits(.isModal)
+        .onAppear {
+            guard !reduce else { return }
+            withAnimation(.easeInOut(duration: 0.9)) { yaw = 360 }
+            Task {
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                yaw = 0
+                withAnimation(.easeInOut(duration: 2.1).repeatForever(autoreverses: true)) { floatUp = true }
+            }
+        }
+    }
+
+    private var backdrop: some View {
+        ZStack {
+            CheinColor.ground
+            LinearGradient(colors: [CheinColor.accent.opacity(0.55), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+        }
+    }
+
+    private func card(width: CGFloat, height: CGFloat) -> some View {
+        ZStack {
+            LinearGradient(colors: [wash, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .opacity(showBack ? 0 : 1)
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                Txt(node.chapter, style: .footnote, weight: .semibold, role: .accent)
+                Txt(node.hook)
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .background(LinearGradient(colors: [CheinColor.surface, CheinColor.ground], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+            .opacity(showBack ? 1 : 0)
+        }
+        .frame(width: width, height: height)
+        .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .shadow(color: CheinColor.ground.opacity(0.5), radius: CheinSpace.side, y: CheinSpace.side)
+        .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+        .frame(maxWidth: .infinity)
+        .gesture(
+            DragGesture(minimumDistance: 8)
+                .onChanged { value in
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    drag = value.translation.width * 0.8
+                }
+                .onEnded { value in
+                    let raw = yaw + value.translation.width * 0.8
+                    withAnimation(CheinMotion.pop) {
+                        yaw = (raw / 180).rounded() * 180
+                        drag = 0
                     }
                 }
-                .padding(.top, CheinSpace.rowHeight)
-                .padding(.bottom, CheinSpace.sectionTop)
-            }
-            HStack {
-                CheinBackButton { session.heroID = nil }
-                    .accessibilityLabel(Text(L20Copy.s("收起，回到商家格").text(lang)))
-                Spacer()
-            }
-            .padding(.horizontal, CheinSpace.side)
+        )
+        .accessibilityLabel(Text(L20Copy.s("左右拖可以转动卡片").text(lang)))
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var wash: Color {
+        switch node.id {
+        case "n1": CheinColor.accent
+        case "n2": CheinColor.warning
+        case "n3": CheinColor.success
+        case "n4": CheinColor.sealInk
+        case "n5": CheinColor.textSecondary
+        default: CheinColor.destructive
         }
-        .accessibilityAddTraits(.isModal)
+    }
+
+    private var hook: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
+            Txt("小瘾说", style: .caption, weight: .bold, role: .accent)
+            Txt(node.hook)
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.accent.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
+    }
+
+    private var shop: some View {
+        let open = done ? "已核销 · 今日 10:00–21:00" : "\(node.open) · 今日 10:00–21:00"
+        let openEn = done ? "Redeemed · today 10:00–21:00" : "\(L20Copy.s(node.open).en) · today 10:00–21:00"
+        return VStack(spacing: 0) {
+            HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+                CheinRadius.continuous(CheinRadius.s)
+                    .fill(wash)
+                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
+                    Txt(node.name, weight: .semibold)
+                    HStack(spacing: 6) {
+                        Circle().fill(done ? CheinColor.textTertiary : dot).frame(width: 7, height: 7)
+                        Txt(open, en: openEn, style: .footnote, role: .secondary)
+                    }
+                }
+                Spacer(minLength: CheinSpace.side)
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .padding(CheinSpace.side)
+            Rectangle().fill(CheinColor.textTertiary.opacity(0.45)).frame(height: 0.5)
+            Tap(action: {
+                session.report(L20Copy.both(
+                    "打开地图导航去 \(node.name)",
+                    "Open Maps to navigate to \(L20Copy.s(node.name).en)"
+                ))
+            }, haptic: .light) {
+                HStack(spacing: CheinSpace.cardGap) {
+                    Image(systemName: "mappin").foregroundStyle(CheinColor.textSecondary)
+                    Txt("\(node.distance) · 步行可达", en: "\(node.distance) · walkable", style: .footnote, role: .secondary)
+                    Spacer(minLength: CheinSpace.side)
+                    Txt("导航", weight: .semibold)
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .padding(.horizontal, CheinSpace.side)
+            }
+        }
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    private var dot: Color {
+        switch node.openKind {
+        case .open: CheinColor.success
+        case .soon: CheinColor.warning
+        case .closed: CheinColor.textTertiary
+        }
+    }
+
+    private var briefPerk: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
+            Txt(node.play, weight: .semibold)
+            Txt("持主题卡到店可享 · 每人一次", style: .footnote, role: .secondary)
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    private var task: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            Txt(node.gameTitle, weight: .semibold)
+            Txt(node.gameBody, style: .footnote, role: .secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 3), spacing: CheinSpace.cardGap) {
+                ForEach(node.actions, id: \.self) { action in
+                    Tap(action: { finish(action) }, haptic: .medium) {
+                        VStack(spacing: CheinSpace.cardGap / 2) {
+                            Image(systemName: icon(action))
+                                .font(.chein(.title3, weight: .semibold))
+                            Txt(action, style: .caption, weight: .semibold, align: .center)
+                        }
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.side)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .padding(.vertical, CheinSpace.cardGap)
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                    }
+                    .disabled(busy)
+                    .accessibilityLabel(Text(L20Copy.s(action).text(lang)))
+                }
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
     }
 
     private var hours: some View {
-        let days = ["一", "二", "三", "四", "五", "六", "日"]
+        let days = [("一", "Mon"), ("二", "Tue"), ("三", "Wed"), ("四", "Thu"), ("五", "Fri"), ("六", "Sat"), ("日", "Sun")]
         let today = (Calendar.current.component(.weekday, from: Date()) + 5) % 7
-        return PlayCard {
-            Txt("营业时间 · 今天 10:00–21:00", style: .footnote, weight: .semibold, role: .secondary)
-            HStack(spacing: CheinSpace.cardGap) {
+        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            HStack(spacing: 6) {
+                Image(systemName: "clock").foregroundStyle(CheinColor.textSecondary)
+                Txt("营业时间 · 今天 10:00–21:00", style: .footnote, weight: .semibold, role: .secondary)
+            }
+            HStack(spacing: CheinRadius.xs / 2) {
                 ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                    VStack(spacing: CheinSpace.cardGap) {
-                        Txt(day, style: .caption, weight: index == today ? .bold : .regular, role: index == today ? .success : .secondary, align: .center)
-                        Txt(index == 0 ? "休" : "10–21", style: .caption, role: .secondary, align: .center)
+                    let closed = index == 0
+                    VStack(spacing: 2) {
+                        Text(L20Copy.both(day.0, day.1).text(lang))
+                            .font(.chein(.caption, weight: index == today ? .bold : .regular))
+                            .foregroundStyle(index == today ? CheinColor.success : CheinColor.textSecondary)
+                            .strikethrough(closed)
+                        Text(L20Copy.both(closed ? "休" : "10–21", closed ? "Off" : "10–21").text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .strikethrough(closed)
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .background(index == today ? CheinColor.secondaryFill : CheinColor.ground, in: CheinRadius.continuous(CheinRadius.s))
+                    .background(index == today ? CheinColor.success.opacity(0.16) : CheinColor.ground, in: CheinRadius.continuous(CheinRadius.xs))
+                    .accessibilityLabel(Text(L20Copy.both(
+                        "周\(day.0)\(closed ? "休息" : " 10:00 到 21:00")\(index == today ? "，今天" : "")",
+                        "\(day.1)\(closed ? " closed" : " 10:00 to 21:00")\(index == today ? ", today" : "")"
+                    ).text(lang)))
                 }
             }
-            Txt("现在排队", style: .footnote, weight: .semibold, role: .secondary)
-            HStack {
-                Txt("6", style: .title2, weight: .bold)
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    ProgressView(value: 0.4).tint(CheinColor.warning)
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    private var queue: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            HStack(spacing: 6) {
+                Image(systemName: "person.2").foregroundStyle(CheinColor.textSecondary)
+                Txt("现在排队", style: .footnote, weight: .semibold, role: .secondary)
+            }
+            HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+                Txt("6", en: "6", style: .title2, weight: .bold)
+                VStack(alignment: .leading, spacing: 6) {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(CheinColor.secondaryFill)
+                            Capsule().fill(CheinColor.warning).frame(width: geo.size.width * 0.4)
+                        }
+                    }
+                    .frame(height: CheinRadius.xs)
                     Txt("约等 12 分钟 · 较忙（不是很挤）", style: .caption, role: .secondary)
                 }
             }
-            Txt("本站权益", style: .footnote, weight: .semibold, role: .secondary)
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(L20Copy.both("排队人数 6，较忙", "6 people waiting, fairly busy").text(lang)))
+    }
+
+    private var stationPerks: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            HStack(spacing: 6) {
+                Image(systemName: "gift").foregroundStyle(CheinColor.textSecondary)
+                Txt("本站权益", style: .footnote, weight: .semibold, role: .secondary)
+            }
             perk("杯", "手冲一杯", "主题卡包持有人限 1 杯 · 不与店内其他优惠同享")
             perk("猫", "店猫陪坐", "坐满 20 分钟，店猫芋圆会过来")
             perk("印", "集章 +1", "体验后卡面盖一枚章")
             Txt("有效期至 1 月 10 日 · 每家店限用一次", style: .caption, role: .secondary)
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
     }
 
     private func perk(_ mark: String, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-            Txt(mark, weight: .bold, role: .destructive)
+            Text(mark)
+                .font(.chein(.footnote, weight: .bold))
+                .foregroundStyle(CheinColor.destructive)
                 .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                .background(CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.xs))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
                 Txt(title, weight: .semibold)
                 Txt(detail, style: .caption, role: .secondary)
             }
         }
     }
 
+    private var codeRow: some View {
+        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+            PButton("出示核销码") { session.sheet = .feCode }
+            Tap(action: { session.sheet = .poster }, haptic: .light) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                    .background(CheinColor.secondaryFill, in: Capsule())
+            }
+            .accessibilityLabel(Text(L20Copy.s("生成分享海报").text(lang)))
+        }
+    }
+
     private func finish(_ how: String) {
+        guard !busy, !done else { return }
+        busy = true
         let outcome: String
         if how.contains("扫") { outcome = "已扫码 · 确认到店" }
         else if how.contains("拍") || how.contains("相册") { outcome = "照片已上传 · 店家确认中" }
         else { outcome = "答案已提交" }
         session.report(outcome)
-        session.doneNodes.insert(node.id)
-        session.heroID = nil
-        if session.doneNodes.count == ExplorePack.nodes.count {
-            session.setState("all-done")
+        let id = node.id
+        Task {
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard session.heroID == id else { return }
+            session.doneNodes.insert(id)
+            session.heroID = nil
+            if session.doneNodes.count == ExplorePack.nodes.count {
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                guard session.pageID == "fe-play" else { return }
+                session.setState("all-done")
+            }
         }
     }
 
     private func icon(_ action: String) -> String {
-        if action.contains("拍") || action.contains("相册") { return "camera" }
+        if action.contains("相册") { return "photo" }
+        if action.contains("拍") { return "camera" }
         if action.contains("扫") { return "qrcode" }
         if action.contains("写") || action.contains("编号") { return "pencil" }
         return "checkmark"
@@ -359,7 +764,9 @@ struct FEHero: View {
 }
 
 struct FEToolsSheet: View {
+    @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
+
     @ViewBuilder var body: some View {
         SheetScaffold(title: "游玩工具") {
             CheinRow(L20Copy.s("我的权益").text(lang)) { session.sheet = nil; session.open("free-explore") }
@@ -369,8 +776,6 @@ struct FEToolsSheet: View {
             CheinRow(L20Copy.s("玩法说明").text(lang)) { session.sheet = .feRules }
         }
     }
-
-    @Environment(\.cheinLang) private var lang
 }
 
 struct FERulesSheet: View {
@@ -385,16 +790,38 @@ struct FERulesSheet: View {
 
 struct FECodeSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @EnvironmentObject private var session: L20Session
+    @State private var drain = false
+
     @ViewBuilder var body: some View {
         SheetScaffold(title: "出示给店员扫") {
             VStack(spacing: CheinSpace.cardGap) {
                 FixtureCode().accessibilityLabel(Text(L20Copy.s("核销二维码，每 30 秒刷新").text(lang)))
-                Txt("482 917", en: "482 917", style: .title2, weight: .bold)
+                Text("482 917")
+                    .font(.chein(.title2, weight: .bold))
+                    .monospacedDigit()
+                    .kerning(4)
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityLabel(Text(L20Copy.both("核销码 4 8 2 9 1 7", "Redemption code 4 8 2 9 1 7").text(lang)))
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(CheinColor.secondaryFill)
+                        Capsule()
+                            .fill(CheinColor.success)
+                            .frame(width: geo.size.width * (reduce ? 0.6 : (drain ? 0.02 : 1)))
+                    }
+                }
+                .frame(width: PlayMeasure.code, height: CheinRadius.xs)
+                .accessibilityHidden(true)
                 Txt("每 30 秒刷新 · 已自动调亮屏幕", style: .caption, role: .secondary, align: .center)
                 PButton("添加到 Apple 钱包", kind: .secondary, haptic: .success) { session.report("已添加到 Apple 钱包") }
             }
             .frame(maxWidth: .infinity)
+            .onAppear {
+                guard !reduce else { return }
+                withAnimation(.linear(duration: 30).repeatForever(autoreverses: false)) { drain = true }
+            }
         }
     }
 }
@@ -427,14 +854,6 @@ struct FreeExplorePage: View {
             default:
                 ledger
             }
-        } bottom: {
-            refresh
-        }
-    }
-
-    @ViewBuilder private var refresh: some View {
-        if session.state == "normal" || session.state == "reserve" || session.state == "pending" {
-            PButton("刷新", kind: .secondary, haptic: .success) { session.report("已是最新") }
         }
     }
 
@@ -443,13 +862,13 @@ struct FreeExplorePage: View {
             Txt("一猫三主 · 自由探索", style: .title3, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
             ForEach(Array(["红砖街角", "嘉澜庭", "步高里"].enumerated()), id: \.offset) { index, chapter in
-                Txt("\(chapter) · 每人1次", en: "\(L20Copy.s(chapter).en) · once each", style: .footnote, weight: .semibold, role: .secondary)
+                Txt("\(chapter) · 每人1次", en: "\(L20Copy.s(chapter).en) · 1 per person", style: .footnote, weight: .semibold, role: .secondary)
                     .padding(.horizontal, CheinSpace.side)
                 PlayCard {
                     ForEach(Array(BenefitUnits.stores.enumerated()), id: \.offset) { store, name in
-                        HStack {
+                        HStack(alignment: .firstTextBaseline) {
                             Txt(name)
-                            Spacer()
+                            Spacer(minLength: CheinSpace.side)
                             Txt((index + store) % 3 == 0 ? "暂不可用" : "可用", role: .secondary)
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
@@ -464,19 +883,21 @@ struct FreeExplorePage: View {
 
     private var ledger: some View {
         VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
-            if session.state == "reserve" { reserveCard }
-            if session.state == "pending" { pendingCard }
-            Txt("订单", style: .footnote, weight: .semibold, role: .secondary)
-                .padding(.horizontal, CheinSpace.side)
-            CheinRow(L20Copy.s("订单号 CY20261211001").text(lang), subtitle: L20Copy.s("支付：已支付 · 报名：报名成功").text(lang)) {
-                session.open("order-detail")
+            Group {
+                if session.state == "reserve" { reserveCard }
+                if session.state == "pending" { pendingCard }
+                Txt("订单", style: .footnote, weight: .semibold, role: .secondary)
+                    .padding(.horizontal, CheinSpace.side)
+                CheinRow(L20Copy.s("订单号 CY20261211001").text(lang), subtitle: L20Copy.s("支付：已支付 · 报名：报名成功").text(lang)) {
+                    session.open("order-detail")
+                }
+                Txt("权益", style: .footnote, weight: .semibold, role: .secondary)
+                    .padding(.horizontal, CheinSpace.side)
+                ForEach(Array(BenefitUnits.rows.enumerated()), id: \.offset) { _, row in
+                    unit(row.0, row.1, row.2)
+                }
             }
-            Txt("权益", style: .footnote, weight: .semibold, role: .secondary)
-                .padding(.horizontal, CheinSpace.side)
-            ForEach(Array(BenefitUnits.rows.enumerated()), id: \.offset) { _, row in
-                unit(row.0, row.1, row.2)
-            }
-            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+            Group {
                 Txt("预约记录", style: .footnote, weight: .semibold, role: .secondary)
                     .padding(.horizontal, CheinSpace.side)
                 CheinRow(L20Copy.s("嘉澜庭花店 · 待使用").text(lang), subtitle: L20Copy.s("12月14日 14:00").text(lang)) {
@@ -491,6 +912,10 @@ struct FreeExplorePage: View {
                     session.sheet = .exploreReview
                 }
                 CheinRow(L20Copy.s("查看可退金额").text(lang)) { session.sheet = .exploreRefund }
+                if session.state == "normal" || session.state == "reserve" || session.state == "pending" {
+                    PButton("刷新", kind: .secondary, haptic: .success) { session.report("已是最新") }
+                        .padding(.horizontal, CheinSpace.side)
+                }
             }
         }
     }
@@ -511,7 +936,7 @@ struct FreeExplorePage: View {
             CheinRow(L20Copy.both("时间：\(session.reserveTime)", "Time: \(session.reserveTime)").text(lang)) {
                 session.sheet = .exploreDate
             }
-            HStack(spacing: CheinSpace.cardGap) {
+            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                 PButton("取消", kind: .secondary) { session.setState("normal") }
                 PButton("确认预约", haptic: .success) {
                     session.report("预约状态：待使用")
@@ -532,23 +957,34 @@ struct FreeExplorePage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        .overlay {
+            CheinRadius.continuous(CheinRadius.card)
+                .stroke(CheinColor.warning, lineWidth: 1)
+                .padding(.horizontal, CheinSpace.side)
+        }
     }
 
     private func unit(_ name: String, _ status: String, _ perk: String) -> some View {
         PlayCard {
-            HStack {
+            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                 Txt(name, weight: .bold)
-                Spacer()
+                Spacer(minLength: CheinSpace.side)
                 Txt(status, style: .caption, weight: .semibold, role: status == "可用" ? .success : status == "已预约" ? .warning : .secondary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinSpace.side + CheinRadius.xs)
+                    .background(
+                        (status == "可用" ? CheinColor.success : status == "已预约" ? CheinColor.warning : CheinColor.textSecondary).opacity(0.18),
+                        in: Capsule()
+                    )
             }
             Txt("\(perk) · 有效期至 2026-12-31", en: "\(L20Copy.s(perk).en) · valid through 2026-12-31", role: .secondary)
             if status == "已预约" {
-                HStack(spacing: CheinSpace.cardGap) {
+                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                     PButton("改期", kind: .secondary) { session.setState("reserve") }
                     PButton("取消预约", kind: .secondary) { session.dialog = .cancelBooking }
                 }
             } else if status != "已使用" {
-                HStack(spacing: CheinSpace.cardGap) {
+                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                     PButton("预约") { session.setState("reserve") }
                     PButton("更换商家", kind: .secondary) { session.sheet = .exploreSwap }
                 }
@@ -582,17 +1018,25 @@ struct ExploreDateSheet: View {
 }
 
 struct ExploreSwapSheet: View {
+    @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     private let names = ["老洋房茶室", "永嘉路照相馆"]
 
     @ViewBuilder var body: some View {
         SheetScaffold(title: "更换商家") {
             ForEach(names, id: \.self) { name in
-                HStack {
+                HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                     Txt(name, weight: .semibold)
-                    Spacer()
-                    PButton("改选 \(name)", kind: .secondary) {
-                        session.dialog = .swapShop(name)
+                    Spacer(minLength: CheinSpace.side)
+                    Tap(action: { session.dialog = .swapShop(name) }, haptic: .medium) {
+                        Text(L20Copy.both("改选 \(name)", "Switch to \(L20Copy.s(name).en)").text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.secondaryFill, in: Capsule())
                     }
                 }
                 .frame(minHeight: CheinSpace.rowHeight)
@@ -623,7 +1067,7 @@ struct ExploreReviewSheet: View {
             }
             HStack {
                 Txt("评分")
-                Spacer()
+                Spacer(minLength: CheinSpace.side)
                 Slider(value: $score, in: 1...5, step: 1).tint(CheinColor.textPrimary)
             }
             .frame(minHeight: CheinHit.minimum)

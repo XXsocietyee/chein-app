@@ -20,7 +20,7 @@ struct PassportPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
-                L04Header(title: L04Copy.passport, showsShare: mode != "loading" && mode != "error")
+                L04Header(title: L04Copy.passport, showsShare: true)
                 if mode == "normal" || mode == "mist" { streak }
                 if mode == "mist" { mist }
                 if mode == "loading" { loading }
@@ -78,7 +78,7 @@ struct PassportPage: View {
                 ZStack {
                     Image(systemName: tile.symbol)
                         .font(L04Font(.largeTitle, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
+                        .foregroundStyle(tile.tint)
                 }
                 .frame(width: L04Metric.tile, height: L04Metric.tile)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
@@ -95,21 +95,23 @@ struct PassportPage: View {
     private var photos: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CheinSpace.cardGap) {
-                photo(L04Copy.officialEvent, L04Copy.timedRewards, "flag.fill", "official-detail")
-                photo(L04Copy.officialRoute, L04Copy.routeCount(6), "map.fill", "official-routes")
-                photo(L04Copy.discoverShops, L04Copy.whereNow, "storefront.fill", "roam-nearby")
+                photo(L04Copy.officialEvent, L04Copy.timedRewards, 0, "official-detail")
+                photo(L04Copy.officialRoute, L04Copy.routeCount(6), 1, "official-routes")
+                photo(L04Copy.discoverShops, L04Copy.whereNow, 2, "roam-nearby")
             }
             .padding(.horizontal, CheinSpace.side)
         }
     }
 
-    private func photo(_ title: CheinCopy, _ sub: CheinCopy, _ symbol: String, _ page: String) -> some View {
+    private func photo(_ title: CheinCopy, _ sub: CheinCopy, _ wash: Int, _ page: String) -> some View {
         L04Hit(haptic: .light) { session.open(page) } label: {
             ZStack {
-                CheinColor.surface
-                Image(systemName: symbol)
-                    .font(L04Font(.largeTitle, weight: .bold))
-                    .foregroundStyle(CheinColor.textTertiary)
+                LinearGradient(colors: photoColors(wash), startPoint: .topLeading, endPoint: .bottom)
+                LinearGradient(
+                    colors: [Color.clear, CheinColor.settingsGround.opacity(0.62)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
                 VStack {
                     Spacer(minLength: 0)
                     Text(title.text(lang))
@@ -123,7 +125,7 @@ struct PassportPage: View {
                     Spacer(minLength: 0)
                     Text(sub.text(lang))
                         .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.75))
                         .l04Wrap(.center)
                         .padding(.bottom, CheinSpace.side)
                         .padding(.horizontal, CheinSpace.side)
@@ -132,6 +134,14 @@ struct PassportPage: View {
             .frame(width: L04Metric.photoWidth, height: L04Metric.photoHeight)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .accessibilityLabel(Text(title.text(lang) + " " + sub.text(lang)))
+        }
+    }
+
+    private func photoColors(_ wash: Int) -> [Color] {
+        switch wash {
+        case 0: return [CheinColor.accent, CheinColor.surface]
+        case 1: return [CheinColor.success, CheinColor.surface]
+        default: return [CheinColor.warning, CheinColor.surface]
         }
     }
 
@@ -246,8 +256,10 @@ struct PassportPage: View {
                         Text(riddle.done ? "✓" : riddle.tag.text(lang))
                             .font(.chein(.caption, weight: .bold))
                             .foregroundStyle(riddle.done ? CheinColor.primaryText : CheinColor.textPrimary)
-                            .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                            .background(riddle.done ? CheinColor.success : CheinColor.secondaryFill, in: Circle())
+                            .l04Wrap(.center)
+                            .padding(.horizontal, CheinRadius.xs)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            .background(riddle.done ? CheinColor.success : CheinColor.secondaryFill, in: Capsule())
                         Text(riddle.text.text(lang))
                             .font(.chein(.subhead))
                             .foregroundStyle(riddle.done ? CheinColor.textTertiary : CheinColor.textPrimary)
@@ -311,16 +323,17 @@ struct PassportPage: View {
 
     @ViewBuilder private var openingCard: some View {
         if let tile = opening {
-            ZStack(alignment: .bottom) {
-                CheinColor.settingsGround.ignoresSafeArea()
+            ZStack {
+                CheinColor.settingsGround.opacity(0.55).ignoresSafeArea()
                 VStack {
                     Spacer(minLength: CheinSpace.rowHeight)
                     ZStack(alignment: .bottom) {
                         CheinColor.primaryFill
                         Image(systemName: tile.symbol)
                             .font(L04Font(.largeTitle, weight: .heavy))
-                            .foregroundStyle(CheinColor.primaryText)
+                            .foregroundStyle(tile.tint)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .padding(.bottom, CheinSpace.rowHeight)
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
                             Text(tile.title.text(lang))
                                 .font(.chein(.title2, weight: .bold))
@@ -328,12 +341,18 @@ struct PassportPage: View {
                                 .l04Wrap()
                             Text((guest ? L04Copy.ownHistory : tile.value).text(lang))
                                 .font(.chein(.footnote))
-                                .foregroundStyle(CheinColor.textSecondary)
+                                .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                                 .l04Wrap()
                         }
                         .padding(CheinSpace.side)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(CheinColor.surface)
+                        .background(
+                            LinearGradient(
+                                colors: [Color.clear, CheinColor.settingsGround.opacity(0.72)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: L04Metric.photoWidth + L04Metric.tile)
@@ -347,6 +366,7 @@ struct PassportPage: View {
     }
 
     private func openTile(_ tile: PassportTile) {
+        if opening != nil { return }
         if reduceMotion {
             finish(tile)
             return
@@ -382,14 +402,15 @@ struct PassportTile: Identifiable {
     var title: CheinCopy
     var value: CheinCopy
     var symbol: String
+    var tint: Color
     var page: String
 
     static func deck(guest: Bool) -> [PassportTile] {
         let blank = CheinCopy(zh: "", en: "")
         return [
-            PassportTile(key: "history", title: L04Copy.historyTrips, value: guest ? blank : L04Copy.journeysDone(4), symbol: "point.topleft.down.to.point.bottomright.curvepath", page: "roam-history"),
-            PassportTile(key: "stamp", title: L04Copy.stampAlbum, value: guest ? blank : L04Copy.deviceStamps(7), symbol: "seal.fill", page: "p3-stamp-album"),
-            PassportTile(key: "goals", title: L04Copy.goals, value: guest ? blank : L04Copy.setSmallGoal, symbol: "flag.fill", page: "tools-goals")
+            PassportTile(key: "history", title: L04Copy.historyTrips, value: guest ? blank : L04Copy.journeysDone(4), symbol: "map.fill", tint: CheinColor.success, page: "roam-history"),
+            PassportTile(key: "stamp", title: L04Copy.stampAlbum, value: guest ? blank : L04Copy.deviceStamps(7), symbol: "seal.fill", tint: CheinColor.sealInk, page: "p3-stamp-album"),
+            PassportTile(key: "goals", title: L04Copy.goals, value: guest ? blank : L04Copy.setSmallGoal, symbol: "flag.fill", tint: CheinColor.warning, page: "tools-goals")
         ]
     }
 }
