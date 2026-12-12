@@ -39,7 +39,11 @@ struct L02Square: View {
                     }
                     .padding(CheinSpace.side)
                 } else if live == "error" {
-                    L02StateBox(title: CheinCopy(zh: "动态加载失败", en: "Couldn't load updates").text(lang), detail: L02Copy.net.text(lang), action: { session.pop() }, actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page").text(lang), primary: false)
+                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        L02StateBox(title: CheinCopy(zh: "动态加载失败", en: "Couldn't load updates").text(lang), detail: L02Copy.net.text(lang), action: { mode = "normal" }, actionTitle: L02Copy.retry.text(lang))
+                        CheinButton(CheinCopy(zh: "返回上一页", en: "Back to previous page").text(lang), kind: .secondary) { session.pop() }
+                            .padding(.horizontal, CheinSpace.side)
+                    }
                 } else if let gone = goneCopy {
                     L02StateBox(title: gone.0.text(lang), detail: nil, action: { session.pop() }, actionTitle: gone.1.text(lang), primary: false)
                 } else {
@@ -123,7 +127,7 @@ struct L02Square: View {
     }
 
     private var when: CheinCopy {
-        own ? CheinCopy(zh: "2 小时前", en: "2 hours ago") : CheinCopy(zh: "405天前", en: "405 days ago")
+        own ? CheinCopy(zh: "2 小时前", en: "2h ago") : CheinCopy(zh: "405天前", en: "405d ago")
     }
 
     private var seed: [L02Comment] {
@@ -170,7 +174,8 @@ struct L02Square: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 CheinThreadPost(name: author.text(lang), body: post.text(lang), meta: when.text(lang))
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.leading, CheinHit.minimum + CheinSpace.cardGap)
+                    .padding(.trailing, CheinSpace.side)
                 if live != "no-media" {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: CheinSpace.cardGap) {
@@ -183,7 +188,7 @@ struct L02Square: View {
                                         .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 2)
                                         .clipShape(CheinRadius.continuous(CheinRadius.s))
                                         .overlay(alignment: .bottomLeading) {
-                                            Text(CheinCopy(zh: "帖文图片 \(index + 1)", en: "Post photo \(index + 1)").text(lang))
+                                            Text(CheinCopy(zh: "帖文图片 \(index + 1)", en: "Post images \(index + 1)").text(lang))
                                                 .font(.chein(.caption))
                                                 .foregroundStyle(CheinColor.textSecondary)
                                                 .padding(CheinSpace.side)
@@ -192,11 +197,14 @@ struct L02Square: View {
                                 .buttonStyle(.plain)
                             }
                         }
-                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.leading, CheinHit.minimum + CheinSpace.cardGap)
+                        .padding(.trailing, CheinSpace.side)
                     }
                 }
                 if live == "long-value" {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        CheinColor.surface
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
                         Text(CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project").text(lang))
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -211,7 +219,8 @@ struct L02Square: View {
                     }
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.leading, CheinHit.minimum + CheinSpace.cardGap)
+                    .padding(.trailing, CheinSpace.side)
                     .onTapGesture { session.open("topic-detail") }
                 }
                 HStack(spacing: CheinSpace.side) {
@@ -223,16 +232,17 @@ struct L02Square: View {
                     countButton("bubble.left", count: comments.filter { !$0.removed }.count, label: CheinCopy(zh: "评论，当前 \(comments.filter { !$0.removed }.count)", en: "Comment, currently \(comments.filter { !$0.removed }.count)"), tint: CheinColor.textPrimary) {
                         withAnimation(CheinMotion.push) { proxy.scrollTo("composer", anchor: .bottom) }
                     }
-                    L02IconButton(system: saved ? "star.fill" : "star", label: saved ? CheinCopy(zh: "取消收藏", en: "Remove from favorites") : CheinCopy(zh: "收藏帖文", en: "Save post"), haptic: .medium) {
+                    L02IconButton(system: saved ? "star.fill" : "star", label: saved ? CheinCopy(zh: "取消收藏", en: "Remove from favorites") : CheinCopy(zh: "收藏帖文", en: "Saved posts"), haptic: .medium) {
                         saved.toggle()
                         session.say(saved ? CheinCopy(zh: "已收藏，可在「我的收藏」查看", en: "Saved; find it in My Saved") : CheinCopy(zh: "已取消收藏", en: "Removed from saved"), lang)
                     }
                     .foregroundStyle(saved ? CheinColor.warning : CheinColor.textPrimary)
                     L02IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "转发帖文", en: "Repost post")) { shareOpen() }
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.leading, CheinHit.minimum + CheinSpace.cardGap)
+                .padding(.trailing, CheinSpace.side)
                 if live == "comments-error" {
-                    L02StateBox(title: CheinCopy(zh: "评论加载失败", en: "Couldn't load comments").text(lang), detail: L02Copy.net.text(lang), action: { mode = "normal" }, actionTitle: L02Copy.retry.text(lang))
+                    L02StateBox(title: CheinCopy(zh: "评论加载失败", en: "Couldn't load comments").text(lang), action: { mode = "normal" }, actionTitle: L02Copy.retry.text(lang))
                 } else if comments.isEmpty {
                     L02StateBox(title: CheinCopy(zh: "还没有评论", en: "No comments yet").text(lang), detail: CheinCopy(zh: "来说第一句吧", en: "Say the first thing").text(lang), action: nil, actionTitle: nil)
                 } else {
@@ -240,10 +250,13 @@ struct L02Square: View {
                         commentRow(item)
                     }
                 }
-                composer
-                    .id("composer")
+                Color.clear.frame(height: 1).id("composer")
             }
             .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            composer
+                .background(CheinColor.ground)
         }
         }
     }
@@ -291,7 +304,7 @@ struct L02Square: View {
                         .l02Wrap()
                 }
                 Text(item.text.text(lang))
-                    .font(.chein(.body))
+                    .font(item.removed ? .chein(.body).italic() : .chein(.body))
                     .foregroundStyle(item.removed ? CheinColor.textTertiary : CheinColor.textPrimary)
                     .l02Wrap()
                 if !item.removed {
@@ -346,8 +359,17 @@ struct L02Square: View {
         HStack(spacing: CheinSpace.side) {
             Circle().fill(CheinColor.secondaryFill).frame(width: CheinHit.minimum, height: CheinHit.minimum)
             CheinField(sending ? CheinCopy(zh: "正在发送…", en: "Sending…").text(lang) : CheinCopy(zh: "留下你的评论", en: "Leave your comment").text(lang), text: $comment)
-            L02IconButton(system: "paperplane", label: CheinCopy(zh: "发送", en: "Send"), haptic: .medium) { send() }
                 .disabled(sending)
+            if sending {
+                Text(CheinCopy(zh: "发送中", en: "Sending").text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l02Wrap()
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            } else {
+                L02IconButton(system: "paperplane", label: CheinCopy(zh: "发送", en: "Send"), haptic: .medium) { send() }
+                    .opacity(comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.35 : 1)
+            }
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -410,73 +432,82 @@ struct L02Square: View {
     private func sheetView(_ kind: Sheet) -> some View {
         switch kind {
         case .report:
-            L02Cover(
-                title: CheinCopy(zh: "选择举报原因", en: "Choose a report reason").text(lang),
-                confirm: {
-                    sheet = nil
-                    reason = ""
-                    session.say(CheinCopy(zh: "举报已提交，我们会尽快处理", en: "Report submitted. We'll handle it soon"), lang)
-                },
-                confirmReady: !reason.isEmpty,
-                missing: CheinCopy(zh: "请选择举报原因", en: "Choose a report reason").text(lang),
-                onClose: { sheet = nil }
-            ) {
-                ForEach(L02SquareCopy.reasons) { item in
-                    CheinRow(item.text(lang), value: reason == item.zh ? "✓" : nil) { reason = item.zh }
+            L02Cover(title: CheinCopy(zh: "选择举报原因", en: "Choose a report reason").text(lang), onClose: { sheet = nil }) {
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    ForEach(L02SquareCopy.reasons) { item in
+                        CheinRow(item.text(lang), value: reason == item.zh ? "✓" : nil) { reason = item.zh }
+                    }
+                    CheinButton(CheinCopy(zh: "提交举报", en: "Submit report").text(lang)) {
+                        guard !reason.isEmpty else {
+                            session.say(CheinCopy(zh: "请选择举报原因", en: "Choose a report reason"), lang)
+                            return
+                        }
+                        sheet = nil
+                        reason = ""
+                        session.say(CheinCopy(zh: "举报已提交，我们会尽快处理", en: "Report submitted. We'll handle it soon"), lang)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
                 }
             }
         case .reply:
-            L02Cover(
-                title: CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang),
-                confirm: {
-                    sheet = nil
-                    reply = ""
-                    session.say(CheinCopy(zh: "回复已发送", en: "Reply sent"), lang)
-                },
-                confirmReady: !reply.trimmingCharacters(in: .whitespaces).isEmpty,
-                missing: CheinCopy(zh: "先写点什么吧", en: "Write something first").text(lang),
-                onClose: { sheet = nil }
-            ) {
-                CheinField(CheinCopy(zh: "回复 \(replyWho)", en: "Reply to \(replyWho)").text(lang), text: $reply)
-                    .padding(CheinSpace.side)
-            }
-        case .viewer:
-            L02Cover(title: CheinCopy(zh: "\(viewer + 1) / \(pics.count)", en: "\(viewer + 1) / \(pics.count)").text(lang), onClose: { sheet = nil }) {
-                VStack(spacing: CheinSpace.side) {
-                    CheinColor.surface
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
-                        .clipShape(CheinRadius.continuous(CheinRadius.card))
-                    CheinButton(CheinCopy(zh: "保存", en: "Save").text(lang), kind: .secondary) {
-                        session.say(L02Copy.savedPhotos, lang)
-                    }
-                    CheinButton(L02Copy.share.text(lang), kind: .secondary) { shareFlag = true }
-                    if shareFlag {
-                        EmptyView()
+            L02Cover(title: CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang), onClose: { sheet = nil }) {
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    CheinField(CheinCopy(zh: "回复 \(replyWho)", en: "Reply to \(replyWho)").text(lang), text: $reply)
+                    CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang)) {
+                        guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                            session.say(CheinCopy(zh: "先写点什么吧", en: "Write something first"), lang)
+                            return
+                        }
+                        sheet = nil
+                        reply = ""
+                        session.say(CheinCopy(zh: "回复已发送", en: "Reply sent"), lang)
                     }
                 }
                 .padding(CheinSpace.side)
             }
-        case .edit:
-            L02Cover(
-                title: CheinCopy(zh: "编辑帖文", en: "Edit post").text(lang),
-                confirm: {
-                    sheet = nil
-                    session.say(CheinCopy(zh: "已保存修改", en: "Changes saved"), lang)
-                },
-                confirmReady: !editText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                missing: CheinCopy(zh: "先写点什么吧", en: "Write something first").text(lang),
-                onClose: { sheet = nil }
-            ) {
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    CheinField(CheinCopy(zh: "正文", en: "Text").text(lang), text: $editText)
-                    Text(CheinCopy(zh: "只改正文，图片、地点和关联保留", en: "Edits text only. Images, places, and links are kept").text(lang))
+        case .viewer:
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                HStack {
+                    Text(CheinCopy(zh: "\(viewer + 1) / \(pics.count)", en: "\(viewer + 1) / \(pics.count)").text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .l02Wrap()
-                    Text("500")
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    Spacer(minLength: CheinSpace.side)
+                    CheinGlassClose { sheet = nil }
+                }
+                CheinColor.surface
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
+                    .clipShape(CheinRadius.continuous(CheinRadius.card))
+                CheinButton(CheinCopy(zh: "保存", en: "Save").text(lang), kind: .secondary) {
+                    session.say(L02Copy.savedPhotos, lang)
+                }
+                CheinButton(L02Copy.share.text(lang), kind: .secondary) { shareFlag = true }
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(CheinColor.ground)
+        case .edit:
+            L02Cover(title: CheinCopy(zh: "编辑帖文", en: "Edit post").text(lang), onClose: { sheet = nil }) {
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    CheinField(CheinCopy(zh: "正文", en: "正文").text(lang), text: $editText)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(CheinCopy(zh: "只改正文，图片、地点和关联保留", en: "Edits text only. Images, places, and links are kept").text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .l02Wrap()
+                        Spacer(minLength: CheinSpace.side)
+                        Text("500")
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                    }
+                    CheinButton(L02Copy.save.text(lang)) {
+                        guard !editText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                            session.say(CheinCopy(zh: "先写点什么吧", en: "Write something first"), lang)
+                            return
+                        }
+                        sheet = nil
+                        session.say(CheinCopy(zh: "已保存修改", en: "Changes saved"), lang)
+                    }
                 }
                 .padding(CheinSpace.side)
             }

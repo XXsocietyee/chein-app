@@ -33,7 +33,7 @@ struct L02TopicList: View {
                 .padding(.horizontal, CheinSpace.side)
                 L02LargeTitle(
                     title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
-                    subtitle: CheinCopy(zh: "EDITOR'S PICKS · \(session.city.short(.zh))", en: "EDITOR'S PICKS · \(session.city.short(.en))").text(lang)
+                    subtitle: CheinCopy(zh: "EDITOR'S PICKS · \(session.city.short(.zh))", en: "EDITOR'S PICKS· \(session.city.short(.en))").text(lang)
                 )
                 if state == "offline" {
                     L02Banner(text: L02Copy.offline.text(lang))
@@ -52,6 +52,7 @@ struct L02TopicList: View {
                 if state == "loading" {
                     L02Skeleton(tall: true).padding(.horizontal, CheinSpace.side)
                     L02Skeleton(tall: true).padding(.horizontal, CheinSpace.side)
+                    L02Skeleton(tall: true).padding(.horizontal, CheinSpace.side)
                 } else if state == "error" {
                     L02StateBox(title: CheinCopy(zh: "推荐主题加载失败", en: "Couldn't load recommended themes").text(lang), detail: L02Copy.net.text(lang), symbol: "exclamationmark.triangle", action: { session.replaceState("normal") }, actionTitle: L02Copy.retry.text(lang))
                 } else if state == "empty" {
@@ -65,7 +66,7 @@ struct L02TopicList: View {
                 } else if shown.isEmpty {
                     L02StateBox(
                         title: CheinCopy(zh: "暂时没有主题", en: "No themes right now").text(lang),
-                        detail: CheinCopy(zh: "「\(chips[chip].text(lang))」下还没有主题", en: "Nothing under “\(chips[chip].text(lang))” yet").text(lang),
+                        detail: lang == .en ? "「 \(chips[chip].en) 」 No themes under yet" : "「\(chips[chip].zh)」下还没有主题",
                         symbol: "point.topleft.down.curvedto.point.bottomright.up",
                         action: nil,
                         actionTitle: nil
@@ -79,6 +80,10 @@ struct L02TopicList: View {
                                     Text(topic.tag.text(lang))
                                         .font(.chein(.caption, weight: .semibold))
                                         .foregroundStyle(CheinColor.textPrimary)
+                                        .l02Wrap()
+                                        .padding(.horizontal, CheinSpace.cardGap / 2)
+                                        .padding(.vertical, CheinSpace.cardGap / 4)
+                                        .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
                                         .padding(CheinSpace.side)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
@@ -91,18 +96,14 @@ struct L02TopicList: View {
                                     .font(.chein(.footnote))
                                     .foregroundStyle(CheinColor.textSecondary)
                                     .l02Wrap()
-                                HStack {
-                                    Text(topic.meta.text(lang))
-                                        .font(.chein(.caption))
-                                        .foregroundStyle(CheinColor.textSecondary)
-                                        .l02Wrap()
-                                    Text(topic.place.text(lang))
-                                        .font(.chein(.caption))
-                                        .foregroundStyle(CheinColor.textSecondary)
-                                    Spacer()
+                                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.cardGap / 2) {
+                                    topicMark(topic.meta.text(lang))
+                                    topicMark(topic.place.text(lang))
+                                    Spacer(minLength: CheinSpace.side)
                                     Text(topic.priceText(lang))
                                         .font(.chein(.subhead, weight: .bold))
                                         .foregroundStyle(CheinColor.textPrimary)
+                                        .l02Wrap()
                                 }
                             }
                             .padding(CheinSpace.side)
@@ -122,6 +123,16 @@ struct L02TopicList: View {
         }
         .l02Screen()
     }
+
+    private func topicMark(_ title: String) -> some View {
+        Text(title)
+            .font(.chein(.caption))
+            .foregroundStyle(CheinColor.textSecondary)
+            .l02Wrap()
+            .padding(.horizontal, CheinSpace.cardGap / 2)
+            .padding(.vertical, CheinSpace.cardGap / 4)
+            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+    }
 }
 
 struct L02ActivityList: View {
@@ -135,7 +146,7 @@ struct L02ActivityList: View {
         .init(zh: "进行中", en: "In progress"),
         .init(zh: "即将上线", en: "Coming soon"),
         .init(zh: "已结束", en: "Ended"),
-        .init(zh: "我的", en: "Mine")
+        .init(zh: "我的", en: "Profile")
     ]
     private let emptyTitles: [CheinCopy] = [
         .init(zh: "暂无进行中的活动", en: "No events in progress"),
@@ -164,7 +175,7 @@ struct L02ActivityList: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 ZStack {
-                    Text(CheinCopy(zh: "官方活动", en: "Official events").text(lang))
+                    Text(CheinCopy(zh: "官方活动", en: "Official event").text(lang))
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l02Wrap()
@@ -202,6 +213,7 @@ struct L02ActivityList: View {
                     L02RefreshPill(text: CheinCopy(zh: "正在更新活动列表…", en: "Updating event list…").text(lang))
                 }
                 if state == "loading" {
+                    L02Skeleton(tall: true).padding(.horizontal, CheinSpace.side)
                     L02Skeleton(tall: true).padding(.horizontal, CheinSpace.side)
                 } else if state == "error" {
                     L02StateBox(title: CheinCopy(zh: "活动列表没能打开", en: "Couldn't open the event list").text(lang), detail: L02Copy.net.text(lang), symbol: "exclamationmark.triangle", action: { session.replaceState("normal") }, actionTitle: L02Copy.retry.text(lang))
@@ -319,7 +331,7 @@ struct L02ActivityList: View {
         let people: String
         if let count = event.people {
             let grouped = L02Format.count(count)
-            people = lang == .en ? "\(grouped) people joined" : "\(grouped) 人参与"
+            people = lang == .en ? "\(grouped) people have joined" : "\(grouped) 人参与"
         } else {
             people = lang == .en ? "— joined" : "—参与"
         }
