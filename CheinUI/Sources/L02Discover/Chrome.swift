@@ -1,0 +1,428 @@
+import SwiftUI
+import CheinDesign
+
+struct L02IconButton: View {
+    let system: String
+    let label: CheinCopy
+    var haptic: CheinHaptic = .selection
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: system)
+                .font(.chein(.body, weight: .semibold))
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(CheinColor.textPrimary)
+        .accessibilityLabel(Text(label.text(lang)))
+        .cheinHaptic(haptic, trigger: taps)
+    }
+}
+
+struct L02TextButton: View {
+    let title: String
+    var role: Font.Weight = .semibold
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.body, weight: role))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(minHeight: CheinHit.minimum)
+                .l02Wrap()
+        }
+        .buttonStyle(.plain)
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L02Pill: View {
+    let title: String
+    var filled = true
+    var haptic: CheinHaptic = .medium
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(filled ? CheinColor.primaryText : CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .l02Wrap()
+                .background(filled ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .cheinHaptic(haptic, trigger: taps)
+    }
+}
+
+struct L02ChipButton: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        CheinChip(title, isOn: isOn) {
+            taps += 1
+            action()
+        }
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L02LargeTitle: View {
+    let title: String
+    var subtitle: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            Text(title)
+                .font(.chein(.largeTitle, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l02Wrap()
+            if let subtitle {
+                Text(subtitle)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l02Wrap()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+struct L02StateBox: View {
+    let title: String
+    var detail: String?
+    var action: (() -> Void)?
+    var actionTitle: String?
+    var primary = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            Text(title)
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l02Wrap()
+            if let detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l02Wrap()
+            }
+            if let action, let actionTitle {
+                if primary {
+                    CheinButton(actionTitle, action: action)
+                } else {
+                    CheinButton(actionTitle, kind: .secondary, action: action)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CheinSpace.side)
+    }
+}
+
+struct L02Skeleton: View {
+    var tall = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+            .fill(CheinColor.surface)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: tall ? CheinSpace.rowHeight * 3 : CheinSpace.rowHeight)
+    }
+}
+
+struct L02Banner: View {
+    let text: String
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .center, spacing: CheinSpace.side) {
+            Image(systemName: "wifi.slash")
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.warning)
+            Text(text)
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l02Wrap()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let actionTitle, let action {
+                L02TextButton(title: actionTitle, action: action)
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+struct L02ToastBar: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .l02Wrap()
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity)
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+struct L02UndoBar: View {
+    let message: String
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: CheinSpace.side) {
+            Text(message)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l02Wrap()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            L02Pill(title: L02Copy.undo.text(lang), filled: true, haptic: .light, action: undo)
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .environment(\.cheinLang, lang)
+    }
+
+    @Environment(\.cheinLang) private var lang
+}
+
+struct L02SharePanel: View {
+    let onClose: () -> Void
+    let onPick: (CheinCopy) -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        L02Cover(title: L02Copy.share.text(lang), onClose: onClose) {
+            VStack(spacing: CheinSpace.cardGap) {
+                row(L02Copy.wechat, L02Copy.sentWechat, "bubble.left")
+                row(L02Copy.moments, L02Copy.sentMoments, "sparkles")
+                row(L02Copy.copyLink, L02Copy.linkCopied, "link")
+                row(L02Copy.poster, L02Copy.posterMade, "photo")
+                row(L02Copy.saveImage, L02Copy.savedPhotos, "arrow.down")
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+
+    private func row(_ title: CheinCopy, _ outcome: CheinCopy, _ icon: String) -> some View {
+        Button {
+            onPick(outcome)
+        } label: {
+            HStack(spacing: CheinSpace.side) {
+                Image(systemName: icon)
+                    .font(.chein(.body))
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(CheinColor.secondaryFill, in: Circle())
+                Text(title.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l02Wrap()
+                Spacer(minLength: CheinSpace.side)
+            }
+            .frame(minHeight: CheinSpace.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct L02Cover<Content: View>: View {
+    let title: String
+    var confirm: (() -> Void)?
+    var confirmReady = false
+    var missing = ""
+    let onClose: () -> Void
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: CheinSpace.side) {
+                CheinGlassClose(action: onClose)
+                Spacer(minLength: CheinSpace.side)
+                Text(title)
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l02Wrap()
+                    .multilineTextAlignment(.center)
+                Spacer(minLength: CheinSpace.side)
+                if let confirm {
+                    CheinFormConfirm(isComplete: confirmReady, missing: missing, action: confirm)
+                } else {
+                    Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                }
+            }
+            .padding(CheinSpace.side)
+            ScrollView {
+                content()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinColor.ground)
+    }
+}
+
+struct L02ConfirmCard: View {
+    let title: String
+    let message: String
+    let confirm: String
+    var cancel: String?
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                Text(title)
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l02Wrap()
+                Text(message)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l02Wrap()
+                CheinButton(confirm, haptic: .medium, action: onConfirm)
+                if let cancel {
+                    CheinButton(cancel, kind: .secondary, haptic: .light, action: onCancel)
+                }
+            }
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .padding(CheinSpace.side)
+        }
+    }
+}
+
+struct L02SwipeRow<Content: View>: View {
+    let onDelete: () -> Void
+    @ViewBuilder var content: () -> Content
+    @Environment(\.cheinLang) private var lang
+    @State private var open = false
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            Button(action: onDelete) {
+                Text(L02Copy.delete.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(minWidth: CheinSpace.rowHeight, minHeight: CheinSpace.rowHeight)
+                    .padding(.horizontal, CheinSpace.side)
+                    .background(CheinColor.destructive, in: CheinRadius.continuous(CheinRadius.m))
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, CheinSpace.side)
+            content()
+                .offset(x: open ? -CheinSpace.rowHeight * 2 : 0)
+                .gesture(
+                    DragGesture(minimumDistance: CheinSpace.side)
+                        .onEnded { value in
+                            if value.translation.width < -CheinSpace.rowHeight {
+                                withAnimation(CheinMotion.push) { open = true }
+                                if value.translation.width < -CheinSpace.rowHeight * 2 {
+                                    onDelete()
+                                }
+                            } else {
+                                withAnimation(CheinMotion.swipeBackCancel) { open = false }
+                            }
+                        }
+                )
+        }
+    }
+}
+
+struct L02Menu: View {
+    let title: String
+    let rows: [(String, Bool, () -> Void)]
+    let onClose: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        L02Cover(title: title, onClose: onClose) {
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    Button(action: row.2) {
+                        HStack {
+                            Text(row.0)
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(row.1 ? CheinColor.destructive : CheinColor.textPrimary)
+                                .l02Wrap()
+                            Spacer(minLength: CheinSpace.side)
+                        }
+                        .frame(minHeight: CheinSpace.rowHeight)
+                        .padding(.horizontal, CheinSpace.side)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
+struct L02AddressPanel: View {
+    let name: String
+    let address: String
+    let onClose: () -> Void
+    let onOutcome: (CheinCopy) -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        L02Cover(title: name, onClose: onClose) {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                ZStack {
+                    CheinColor.surface
+                    Image(systemName: "mappin")
+                        .font(.chein(.title2))
+                        .foregroundStyle(CheinColor.textPrimary)
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+                .clipShape(CheinRadius.continuous(CheinRadius.m))
+                Text(address)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l02Wrap()
+                CheinRow(CheinCopy(zh: "苹果地图", en: "Apple Maps").text(lang)) {
+                    onOutcome(CheinCopy(zh: "正在打开苹果地图", en: "Opening Apple Maps"))
+                }
+                CheinRow(CheinCopy(zh: "高德地图", en: "Amap").text(lang)) {
+                    onOutcome(CheinCopy(zh: "正在打开高德地图", en: "Opening Amap"))
+                }
+                CheinRow(CheinCopy(zh: "腾讯地图", en: "Tencent Maps").text(lang)) {
+                    onOutcome(CheinCopy(zh: "正在打开腾讯地图", en: "Opening Tencent Maps"))
+                }
+                CheinRow(CheinCopy(zh: "复制地址", en: "Copy address").text(lang)) {
+                    onOutcome(CheinCopy(zh: "地址已复制", en: "Address copied"))
+                }
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+}
