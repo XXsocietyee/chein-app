@@ -7,6 +7,8 @@ struct PassportPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L04Session
     @State private var opening: PassportTile?
+    @State private var zoomed = false
+    @State private var openGen = 0
     @State private var mode: String
 
     init(state: String) {
@@ -34,7 +36,33 @@ struct PassportPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .l04Fill(CheinColor.settingsGround)
-        .overlay { openingCard }
+        .overlayPreferenceValue(L04TileKey.self) { anchors in
+            GeometryReader { proxy in
+                if let tile = opening, let anchor = anchors[tile.key] {
+                    let start = proxy[anchor]
+                    let side = CheinSpace.side
+                    let width = max(start.width, proxy.size.width - side * 2)
+                    let height = min(proxy.size.height - CheinSpace.rowHeight * 2, width + L04Metric.tile)
+                    let end = CGRect(x: side, y: max(side, (proxy.size.height - height) / 2), width: width, height: height)
+                    let rect = zoomed ? end : start
+                    ZStack {
+                        CheinColor.settingsGround
+                            .opacity(zoomed ? 0.55 : 0)
+                            .ignoresSafeArea()
+                        zoomCard(tile)
+                            .frame(width: rect.width, height: rect.height)
+                            .position(x: rect.midX, y: rect.midY)
+                    }
+                    .animation(CheinMotion.push, value: zoomed)
+                }
+            }
+            .allowsHitTesting(false)
+        }
+        .overlay {
+            if session.path.isEmpty {
+                L04SheetBackdrop(level: session.sheetScrim) { session.shareOpen = false }
+            }
+        }
     }
 
     private var stats: some View {
@@ -90,6 +118,7 @@ struct PassportPage: View {
             }
             .accessibilityLabel(Text(tile.title.text(lang) + " " + tile.value.text(lang)))
         }
+        .anchorPreference(key: L04TileKey.self, value: .bounds) { [tile.key: $0] }
     }
 
     private var photos: some View {
@@ -336,60 +365,61 @@ struct PassportPage: View {
         }
     }
 
-    @ViewBuilder private var openingCard: some View {
-        if let tile = opening {
-            ZStack {
-                CheinColor.settingsGround.opacity(0.55).ignoresSafeArea()
-                VStack {
-                    Spacer(minLength: CheinSpace.rowHeight)
-                    ZStack(alignment: .bottom) {
-                        CheinColor.primaryFill
-                        Image(systemName: tile.symbol)
-                            .font(L04Font(.largeTitle, weight: .heavy))
-                            .foregroundStyle(tile.tint)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .padding(.bottom, CheinSpace.rowHeight)
-                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                            Text(tile.title.text(lang))
-                                .font(.chein(.title2, weight: .bold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .l04Wrap()
-                            Text((guest ? L04Copy.ownHistory : tile.value).text(lang))
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
-                                .l04Wrap()
-                        }
-                        .padding(CheinSpace.side)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            LinearGradient(
-                                colors: [CheinColor.settingsGround.opacity(0), CheinColor.settingsGround.opacity(0.55)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: L04Metric.photoWidth + L04Metric.tile)
-                    .clipShape(CheinRadius.continuous(CheinRadius.l))
-                    .padding(.horizontal, CheinSpace.side)
-                    Spacer(minLength: CheinSpace.sectionTop)
-                }
+    private func zoomCard(_ tile: PassportTile) -> some View {
+        ZStack(alignment: .bottom) {
+            CheinColor.primaryFill
+            Image(systemName: tile.symbol)
+                .font(L04Font(.largeTitle, weight: .heavy))
+                .foregroundStyle(tile.tint)
+                .scaleEffect(zoomed ? 1 : 0.7)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.bottom, CheinSpace.rowHeight)
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                Text(tile.title.text(lang))
+                    .font(.chein(.title2, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l04Wrap()
+                Text((guest ? L04Copy.ownHistory : tile.value).text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
+                    .l04Wrap()
             }
-            .transition(.opacity)
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .opacity(zoomed ? 1 : 0)
+            .background(
+                LinearGradient(
+                    colors: [CheinColor.settingsGround.opacity(0), CheinColor.settingsGround.opacity(0.55)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
         }
+        .clipShape(CheinRadius.continuous(zoomed ? CheinRadius.l : CheinRadius.m))
+        .animation(CheinMotion.push, value: zoomed)
     }
 
     private func openTile(_ tile: PassportTile) {
         // A second tap, or reduced motion, skips the grow and opens the page. Login is only the animated guest path.
         if opening != nil || reduceMotion {
+            openGen += 1
+            opening = nil
+            zoomed = false
             session.open(tile.page)
             return
         }
-        withAnimation(CheinMotion.pop) { opening = tile }
+        openGen += 1
+        let gen = openGen
+        opening = tile
+        zoomed = false
         Task { @MainActor in
+            await Task.yield()
+            guard gen == openGen else { return }
+            withAnimation(CheinMotion.push) { zoomed = true }
             try? await Task.sleep(for: .milliseconds(560))
-            withAnimation(CheinMotion.push) { opening = nil }
+            guard gen == openGen else { return }
+            opening = nil
+            zoomed = false
             if guest {
                 session.open(CheinLink.to("login"))
             } else {
@@ -404,6 +434,13 @@ struct PassportPage: View {
         } else {
             session.open(CheinLink.to("roam-start"))
         }
+    }
+}
+
+private struct L04TileKey: PreferenceKey {
+    static var defaultValue: [String: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
     }
 }
 

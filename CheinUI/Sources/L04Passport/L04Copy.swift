@@ -17,6 +17,7 @@ enum L04Copy {
     static let share = c("分享", "Share")
     static let back = c("返回", "Back")
     static let close = c("关闭", "Close")
+    static let adjustHeight = c("调整高度", "Adjust height")
     static let retry = c("重试", "Retry")
     static let login = c("登录", "Sign in")
     static let loginToView = c("登录后查看", "Sign in to view")
