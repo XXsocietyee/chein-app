@@ -230,7 +230,10 @@ enum L20EN {
         "上次 · 徐汇梧桐区": "Last played · Xuhui plane-tree quarter",
         "外滩夜行计划": "Bund Night Walk",
         "已暂停 · 城市定向": "Paused · City orienteering",
-        "刚刚": "Just now"
+        "刚刚": "Just now",
+        " · 刚刚": " · Just now",
+        "上移": "Move up",
+        "下移": "Move down"
     ]
 }
 

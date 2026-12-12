@@ -122,12 +122,18 @@ struct PlayHubPage: View {
                 Txt(game.en, en: game.en, style: .footnote, weight: .semibold, role: .secondary)
                 Txt(game.rule, style: .footnote)
                 HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-                    Text(L20Copy.s(active ? "继续" : "开始").text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Capsule())
+                    HStack(spacing: CheinRadius.xs) {
+                        if active {
+                            Image(systemName: "play.fill")
+                                .font(.chein(.caption, weight: .bold))
+                        }
+                        Text(L20Copy.s(active ? "继续" : "开始").text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                    }
+                    .foregroundStyle(CheinColor.primaryText)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.primaryFill, in: Capsule())
                     if let last = lastPlayed(game.mode) {
                         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                             Txt("上次 · \(last.title)", en: "Last played · \(L20Copy.s(last.title).en)", style: .caption, weight: .semibold)
@@ -438,6 +444,11 @@ struct PlayRecapPage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 shareCard
+                HStack(spacing: CheinSpace.cardGap) {
+                    PButton("保存图片", kind: .secondary, haptic: .success) { session.report("已保存到相册") }
+                    PButton("分享") { session.sheet = .share }
+                }
+                .padding(.horizontal, CheinSpace.side)
                 Txt(recap.modeName, style: .footnote, weight: .semibold, role: .accent)
                     .padding(.horizontal, CheinSpace.side)
                 Txt(recap.title, style: .title2, weight: .bold)
@@ -530,15 +541,9 @@ struct PlayRecapPage: View {
     }
 
     private var bar: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            HStack(spacing: CheinSpace.cardGap) {
-                PButton("保存图片", kind: .secondary, haptic: .success) { session.report("已保存到相册") }
-                PButton("分享") { session.sheet = .share }
-            }
-            HStack(spacing: CheinSpace.cardGap) {
-                PButton("漫游记录", kind: .secondary) { session.open("roam-history") }
-                PButton("再玩一局") { session.open("play-hub") }
-            }
+        HStack(spacing: CheinSpace.cardGap) {
+            PButton("漫游记录", kind: .secondary) { session.open("roam-history") }
+            PButton("再玩一局") { session.open("play-hub") }
         }
     }
 

@@ -8,15 +8,15 @@ struct PlayKitPage: View {
     @ViewBuilder var body: some View {
         let index = PlayKits.order.firstIndex(of: session.state) ?? 0
         let id = PlayKits.order[index]
-        PlayScreen(largeTitle: "玩法 · 全部", trailing: .filter) {
+        PlayScreen(navTitle: "玩法 · 全部", largeTitle: "玩法", trailing: .filter) {
             PlayCard {
                 KitHost(id: id, onContinue: { session.report("已记在你的收藏里") })
                     .id(id)
             }
             .padding(.horizontal, CheinSpace.side)
             HStack(spacing: CheinSpace.cardGap) {
-                PButton("上一种", kind: .secondary, haptic: .selection) { step(-1) }
-                PButton("下一种", kind: .secondary, haptic: .selection) { step(1) }
+                PButton("‹ 上一种", en: "‹ Previous", kind: .secondary, haptic: .selection) { step(-1) }
+                PButton("下一种 ›", en: "Next ›", kind: .secondary, haptic: .selection) { step(1) }
             }
             .padding(.horizontal, CheinSpace.side)
             Txt("\(PlayKits.cat[id] ?? "") · \(PlayKits.name[id] ?? "") · \(index + 1)/\(PlayKits.order.count)", en: "\(enCat(id)) · \(enName(id)) · \(index + 1)/\(PlayKits.order.count)", role: .secondary, align: .center)
@@ -196,10 +196,11 @@ struct QuizKit: View {
                     Spacer(minLength: 0)
                 }
             }
+            if verdict?.0 != true {
+                GateButton(title: "确认", ready: picked != nil, missing: "先选一个选项", haptic: .medium) { confirm() }
+            }
             if let verdict {
                 KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, points: verdict.0 ? (revealed ? "+15 解谜分" : (tries <= 1 ? "+90 解谜分" : "+60 解谜分")) : nil, item: verdict.3, retry: verdict.0 ? nil : reset, onContinue: onContinue)
-            } else {
-                GateButton(title: "确认", ready: picked != nil, missing: "先选一个选项", haptic: .medium) { confirm() }
             }
         }
     }
@@ -262,9 +263,6 @@ struct TypeKit: View {
                     Spacer(minLength: 0)
                 }
             }
-            if let verdict {
-                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, points: verdict.0 ? (verdict.1 == "看了答案" ? "+15 解谜分" : "+90 解谜分") : nil, retry: verdict.0 ? nil : { self.verdict = nil }, onContinue: onContinue)
-            }
             if verdict?.0 != true {
                 PButton(cool > 0 ? "\(cool) 秒后重试" : "提交", en: cool > 0 ? "Retry in \(cool) s" : nil, enabled: cool == 0, reason: cool > 0 ? "线索核对冷却中，5 秒后可再次提交" : nil) {
                     let trimmed = text.trimmingCharacters(in: .whitespaces)
@@ -273,6 +271,9 @@ struct TypeKit: View {
                     verdict = (ok, ok ? "对了" : "线索核对冷却中", ok ? "“石箍门”——大门外圈的那副石框。" : "线索核对冷却中，5 秒后可再次提交")
                     if !ok { cool = 5 }
                 }
+            }
+            if let verdict {
+                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, points: verdict.0 ? (verdict.1 == "看了答案" ? "+15 解谜分" : "+90 解谜分") : nil, retry: verdict.0 ? nil : { self.verdict = nil }, onContinue: onContinue)
             }
         }
         .task(id: cool) {
@@ -342,14 +343,12 @@ struct HangmanKit: View {
                 slot("里", filled: true)
             }
             .frame(maxWidth: .infinity)
-            if verdict == nil {
-                Flow {
-                    ForEach(letters, id: \.self) { item in
-                        PButton(item, kind: .secondary, haptic: .selection) {
-                            letter = item
-                            let ok = item == "高"
-                            verdict = (ok, ok ? "步高里" : "不是这个字", ok ? "1930 年建成，中法双语牌楼。" : "提示：步步高升。")
-                        }
+            Flow {
+                ForEach(letters, id: \.self) { item in
+                    PButton(item, kind: .secondary, haptic: .selection) {
+                        letter = item
+                        let ok = item == "高"
+                        verdict = (ok, ok ? "步高里" : "不是这个字", ok ? "1930 年建成，中法双语牌楼。" : "提示：步步高升。")
                     }
                 }
             }
@@ -368,6 +367,7 @@ struct HangmanKit: View {
 }
 
 struct SortKit: View {
+    @Environment(\.cheinLang) private var lang
     var onContinue: () -> Void
     @State private var rows = [("东方明珠落成", "1994"), ("外滩开埠", "1843"), ("大世界开业", "1917"), ("国际饭店落成", "1934")]
     @State private var verdict: (Bool, String, String)?
@@ -383,11 +383,11 @@ struct SortKit: View {
                     Tap(action: { move(index, -1) }, haptic: .selection) {
                         Image(systemName: "chevron.up").frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .accessibilityLabel(Text("上移"))
+                    .accessibilityLabel(Text(L20Copy.s("上移").text(lang)))
                     Tap(action: { move(index, 1) }, haptic: .selection) {
                         Image(systemName: "chevron.down").frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .accessibilityLabel(Text("下移"))
+                    .accessibilityLabel(Text(L20Copy.s("下移").text(lang)))
                 }
                 .foregroundStyle(CheinColor.textPrimary)
             }
@@ -667,7 +667,7 @@ struct NoteKit: View {
                 HStack(alignment: .firstTextBaseline, spacing: CheinSpace.cardGap) {
                     Txt(note, role: .secondary)
                     if posted && index == 0 {
-                        Txt("刚刚", style: .footnote, role: .secondary)
+                        Txt(" · 刚刚", en: " · Just now", style: .footnote, role: .secondary)
                     }
                     Spacer(minLength: 0)
                 }
@@ -848,7 +848,7 @@ struct ReactionKit: View {
     @State private var round = 0
     @State private var label = "点一下开始"
     @State private var labelEn: String? = nil
-    @State private var best = 0
+    @State private var lastMs = 0
     @State private var goAt = Date()
     @State private var done = false
     @State private var wait: Task<Void, Never>?
@@ -864,7 +864,7 @@ struct ReactionKit: View {
             Txt("三轮 · \(round) / 3", en: "Three rounds · \(round) / 3", role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
             if done {
-                KitVerdict(ok: true, title: "三轮完成", bodyText: "最好成绩 \(best) 毫秒", bodyEn: "Best time \(best) ms", onContinue: onContinue)
+                KitVerdict(ok: true, title: "三轮完成", bodyText: "最好成绩 \(lastMs) 毫秒", bodyEn: "Best time \(lastMs) ms", onContinue: onContinue)
             }
         }
     }
@@ -892,18 +892,12 @@ struct ReactionKit: View {
             labelEn = "Too early, come back"
         } else if phase == "go" {
             let ms = max(1, Int(Date().timeIntervalSince(goAt) * 1000))
-            best = best == 0 ? ms : min(best, ms)
+            lastMs = ms
             round += 1
-            if round >= 3 {
-                done = true
-                phase = "done"
-                label = "三轮完成"
-                labelEn = nil
-            } else {
-                phase = "shown"
-                label = "\(ms) 毫秒 · 再点一次"
-                labelEn = "\(ms) ms · Tap again"
-            }
+            phase = round >= 3 ? "done" : "shown"
+            if round >= 3 { done = true }
+            label = "\(ms) 毫秒 · 再点一次"
+            labelEn = "\(ms) ms · Tap again"
         }
     }
 }
@@ -1050,11 +1044,10 @@ struct CompassKit: View {
             Txt("转动手机 · 注意脚下和车辆", role: .secondary, align: .center).frame(maxWidth: .infinity)
             if done {
                 KitVerdict(ok: true, title: "已对准", bodyText: "你已经对准过这个方向了", onContinue: onContinue)
-            } else {
-                PButton(angle == 0 ? "开始" : "再转一点", haptic: .rigid) {
-                    angle += 40
-                    if angle >= 120 { done = true }
-                }
+            }
+            PButton(angle == 0 ? "开始" : "再转一点", haptic: .rigid) {
+                angle += 40
+                if angle >= 120 { done = true }
             }
         }
     }
