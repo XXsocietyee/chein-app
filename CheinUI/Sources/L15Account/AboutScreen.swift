@@ -1,0 +1,158 @@
+import CheinDesign
+import SwiftUI
+
+struct AboutScreen: View {
+    @EnvironmentObject private var hub: AccountHub
+    let state: String
+    @State private var phase: String
+    @State private var taps = 0
+
+    init(state: String) {
+        self.state = state
+        _phase = State(initialValue: state)
+    }
+
+    var body: some View {
+        AccountScreen(ground: .settings) {
+            AccountNav()
+            ScrollView {
+                AccountLargeTitle(title: C("关于", "About"))
+                VStack(spacing: AccountMetrics.tight) {
+                    Button(action: logoTap) {
+                        Text("瘾")
+                            .font(.chein(.largeTitle, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .frame(width: AccountMetrics.listPhoto + CheinSpace.side, height: AccountMetrics.listPhoto + CheinSpace.side)
+                            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
+                            .rotationEffect(.degrees(Double(taps) * 30))
+                            .animation(CheinMotion.pop, value: taps)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(hub.text(C("城瘾", "Chein"))))
+                    Text(hub.text(C("城瘾", "Chein")))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    Text(hub.text(C("版本 1.0.0 (1209)", "Version 1.0.0 (1209)")))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                    Text(hub.text(C("网信算备 610113000000000000001 号", "Cyberspace Admin. Algorithm Filing No. 610113000000000000001")))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, CheinSpace.sectionTop)
+                if phase == "update" {
+                    AccountBanner(
+                        text: C("发现新版本 1.0.1", "New version 1.0.1 available"),
+                        actionTitle: C("更新", "Update")
+                    ) {
+                        phase = "normal"
+                        hub.say(C("已更新到最新版本", "Updated to the latest version"))
+                    }
+                    .padding(.bottom, CheinSpace.side)
+                }
+                AccountGroup {
+                    AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text", action: { hub.go("legal", params: ["type": "service"]) })
+                    AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text", action: privacy)
+                    AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", action: contact)
+                    AccountRow(title: C("检查更新", "Check for updates"), value: C("已是最新", "Up to date"), systemImage: "arrow.clockwise", action: {
+                        hub.say(C("已是最新版本", "Up to date"), haptic: .light)
+                    })
+                    AccountRow(title: C("去 App Store 评分", "Rate on the App Store"), systemImage: "star", action: {
+                        hub.say(C("打开 App Store", "Open App Store"), haptic: .light)
+                    })
+                }
+                VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                    Text(hub.text(C("素材署名", "Asset credits")))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                    credit(
+                        C("game-icons.net 游戏图标 · Creative Commons BY 3.0（要求署名）", "game-icons.net game icons · Creative Commons BY 3.0 (attribution required)"),
+                        C("作者：Delapouite、Lorc、Skoll、Sbed、Quoting、Lord Berandas", "Authors: Delapouite, Lorc, Skoll, Sbed, Quoting, Lord Berandas"),
+                        C("复制来源地址 · game-icons.net", "Copy source URL · game-icons.net"),
+                        C("已复制 https://game-icons.net/", "Copied https://game-icons.net/")
+                    )
+                    credit(
+                        C("像素城市场景 · Luis Zuno（ansimuz）· CC0 1.0", "Pixel city scenes · Luis Zuno (ansimuz) · CC0 1.0"),
+                        C("底图：Synth Cities、Warped City、Warped Miami Synth", "Base map: Synth Cities, Warped City, Warped Miami Synth"),
+                        C("复制来源地址 · ansimuz.itch.io", "Copy source URL · ansimuz.itch.io"),
+                        C("已复制 https://ansimuz.itch.io/", "Copied https://ansimuz.itch.io/")
+                    )
+                    Text(hub.text(C("Lucide 图标 · ISC License", "Lucide icons · ISC License")))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(hub.text(C("Lucide Contributors；部分图形源自 Feather · Cole Bemis · MIT License。完整版权与许可声明随图标文件保留。", "Lucide Contributors; some graphics derived from Feather · Cole Bemis · MIT License. Full copyright and license notices are kept with the icon files.")))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(hub.text(C("来源：lucide.dev · 许可：lucide.dev/license", "Source: lucide.dev · License: lucide.dev/license")))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(hub.text(C("龙藏体 Long Cang · SIL Open Font License 1.1", "Long Cang font · SIL Open Font License 1.1")))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(hub.text(C("Copyright 2018 The LongCang Project Authors · 设计：ZhongQi。故事正文所用字体。", "Copyright 2018 The LongCang Project Authors · Design: ZhongQi. The font used for story text.")))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(CheinSpace.side)
+                .padding(.bottom, CheinSpace.sectionTop)
+            }
+        }
+    }
+
+    private func credit(_ title: CheinCopy, _ body: CheinCopy, _ button: CheinCopy, _ outcome: CheinCopy) -> some View {
+        VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+            Text(hub.text(title))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(hub.text(body))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                hub.say(outcome)
+            } label: {
+                Text(hub.text(button))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: CheinHit.minimum, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func logoTap() {
+        taps += 1
+        hub.pulse(.light)
+        if taps >= 5 {
+            taps = 0
+            hub.say(C("西安吾令文化传媒有限公司 · 城瘾", "Xi’an Wuling Culture Media Co., Ltd. · Chein"))
+        }
+    }
+
+    private func privacy() {
+        hub.ask(
+            C("隐私保护指引", "Privacy Protection Guidelines"),
+            message: C("将以系统网页打开《城瘾隐私保护指引》", "Will open the “Chein Privacy Guidelines” in the system browser"),
+            confirm: C("打开", "Open"),
+            cancel: C("取消", "Cancel")
+        ) { hub.say(C("已在浏览器中打开", "Opened in browser")) }
+    }
+
+    private func contact() {
+        hub.choose(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), [
+            AccountAction(title: C("在线客服", "Live support")) { hub.go("im-chat", params: ["name": "城瘾客服"]) },
+            AccountAction(title: C("拨打 152 2902 0419", "Call 152 2902 0419")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
+            AccountAction(title: C("复制客服邮箱", "Copy support email")) { hub.say(C("已复制", "Copied")) }
+        ])
+    }
+}

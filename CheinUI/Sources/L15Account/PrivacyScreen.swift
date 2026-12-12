@@ -1,0 +1,366 @@
+import CheinDesign
+import SwiftUI
+
+struct PrivacyScreen: View {
+    @EnvironmentObject private var hub: AccountHub
+    let state: String
+    @State private var phase: String
+    @State private var agreed = false
+
+    init(state: String) {
+        self.state = state
+        _phase = State(initialValue: state)
+    }
+
+    private var consent: Bool { phase == "pending" || phase == "submitting" }
+
+    var body: some View {
+        AccountScreen(ground: .settings) {
+            AccountNav(showsBack: !consent)
+            ScrollView {
+                AccountLargeTitle(
+                    title: C("隐私保护", "Privacy protection"),
+                    subtitle: consent ? C("我们只在你使用相关功能时处理必要信息。", "We only process necessary information when you use the related features.") : nil
+                )
+                if consent {
+                    consentBody
+                } else if phase == "signed-out" {
+                    AccountStatus(
+                        systemImage: "person",
+                        title: C("登录后查看", "Log in to view"),
+                        detail: C("登录后管理定位与媒体授权", "Log in to manage location and media permissions"),
+                        actionTitle: C("登录", "Sign in")
+                    ) { hub.go("login") }
+                } else {
+                    manageBody
+                }
+            }
+            if consent {
+                HStack(spacing: AccountMetrics.tight) {
+                    Button {
+                        hub.ask(
+                            C("暂不同意？", "Don't agree yet?"),
+                            message: C("不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权", "If you decline, location, upload and similar features won't work. You can re-authorize later in Settings"),
+                            confirm: C("暂不同意", "Don't agree yet")
+                        ) { hub.back() }
+                    } label: {
+                        Text(hub.text(C("暂不同意", "Don't agree yet")))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                            .background(CheinColor.secondaryFill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    AccountPrimaryBar(
+                        title: phase == "submitting" ? C("保存中…", "Saving…") : C("同意并继续", "Agree and continue"),
+                        enabled: agreed && phase != "submitting",
+                        missing: agreed ? nil : C("请先阅读并同意《用户服务协议》和《隐私保护指引》", "Read and agree to the Terms of Service and the Privacy Guidelines first")
+                    ) { phase = "submitting" }
+                }
+                .padding(.horizontal, CheinSpace.side)
+            }
+        }
+        .task(id: phase) {
+            guard phase == "submitting" else { return }
+            try? await Task.sleep(for: .seconds(CheinUndo.window))
+            guard phase == "submitting" else { return }
+            phase = "normal"
+            hub.say(C("已同意，可以正常使用了", "Agreed, you can use it now"))
+        }
+    }
+
+    private var consentBody: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            AccountGroup {
+                purpose(C("位置信息", "Location info"), C("地图、附近地点、到点打卡和漫游轨迹", "Map, nearby places, check-ins, and Roam trails"), C("只在你主动使用相关功能时申请，不在后台持续采集", "Requested only when you use the related feature, never collected in the background"), "mappin")
+                purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, exploration works and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), "camera")
+                purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Account login and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), "phone")
+            }
+            HStack(alignment: .top, spacing: AccountMetrics.tight) {
+                Button {
+                    agreed.toggle()
+                    hub.pulse(.selection)
+                } label: {
+                    Image(systemName: agreed ? "checkmark.circle.fill" : "circle")
+                        .font(.chein(.title3))
+                        .foregroundStyle(agreed ? CheinColor.textPrimary : CheinColor.textSecondary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(hub.text(C("我已阅读并同意", "I have read and agree"))))
+                .accessibilityAddTraits(agreed ? .isSelected : [])
+                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                    Text(hub.text(C("我已阅读并同意", "I have read and agree")))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button { hub.go("legal", params: ["type": "service"]) } label: {
+                        Text(hub.text(C("《用户服务协议》", "Terms of Service")))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    Button(action: openGuide) {
+                        Text(hub.text(C("《隐私保护指引》", "Privacy Protection Guidelines")))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    private func purpose(_ title: CheinCopy, _ sub: CheinCopy, _ detail: CheinCopy, _ icon: String) -> some View {
+        AccountRow(title: title, subtitle: sub, systemImage: icon) {
+            hub.ask(title, message: detail, confirm: C("知道了", "Got it"), cancel: nil) {
+                hub.say(C("已了解\(hub.text(title))用途", "Got it — \(hub.text(title))"), haptic: .light)
+            }
+        }
+    }
+
+    private var manageBody: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            if phase == "error" {
+                AccountBanner(tone: .failure, text: C("保存失败，请重试", "Save failed. Please try again"), actionTitle: C("重试", "Retry")) {
+                    phase = "normal"
+                }
+            }
+            AccountGroup {
+                AccountRow(
+                    title: C("附近的人与位置模糊", "Nearby & location blur"),
+                    subtitle: C("默认关闭；开启后只显示约 200 米范围", "Off by default; when on, only a ~200 m area is shown"),
+                    systemImage: "person.2",
+                    action: { hub.go("privacy-nearby") }
+                )
+            }
+            AccountGroup {
+                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("打开首页时按位置切换城市", "Switch city by location when opening Home"), systemImage: "mappin", isOn: $hub.homeCity, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"))
+                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2", isOn: $hub.nearby, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
+                roamRow
+            }
+            AccountFoot(text: C("位置权限仅在你主动使用地图、附近地点、到点打卡或轨迹相关功能时申请", "Location permission is requested only when you actively use the map, nearby places, check-in at spots, or track-related features"))
+            AccountSectionTitle(title: C("我的待审媒体", "My media pending review"))
+            if phase == "media-empty" {
+                Text(hub.text(C("暂无已上传媒体", "No media uploaded")))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .frame(maxWidth: .infinity)
+                    .padding(CheinSpace.side)
+            } else {
+                AccountGroup {
+                    ForEach(media) { item in
+                        mediaRow(item)
+                    }
+                }
+                if !hub.mediaMore {
+                    Button {
+                        hub.mediaMore = true
+                        hub.pulse(.light)
+                    } label: {
+                        Text(hub.text(C("加载更早媒体", "Load earlier media")))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                            .background(CheinColor.secondaryFill, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, CheinSpace.side)
+                }
+            }
+            AccountGroup {
+                AccountRow(title: C("查看《隐私保护指引》", "View \"Privacy Policy\""), systemImage: "doc.text", action: openGuide)
+                AccountRow(title: C("系统权限设置", "System permission settings"), subtitle: C("定位、相机、通知", "Location, camera, notifications"), systemImage: "lock", action: {
+                    hub.say(C("打开 iPhone 设置 › 城瘾", "Open iPhone Settings › Chein"), haptic: .light)
+                })
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+    }
+
+    private var roamRow: some View {
+        Button {
+            if hub.roamWithdrawn {
+                hub.say(C("开始漫游时会再次询问", "We'll ask again when you start Roam"), haptic: .light)
+            } else {
+                hub.ask(
+                    C("撤回漫游定位授权？", "Revoke Roam location access?"),
+                    message: C("撤回后，漫游不再记录轨迹，已记录的轨迹仍保留在漫游护照里", "After withdrawing, Roam stops recording routes. Recorded routes stay in your Roam Passport"),
+                    confirm: C("撤回", "Withdraw"),
+                    destructive: true
+                ) {
+                    hub.roamWithdrawn = true
+                    hub.say(C("已撤回漫游定位授权", "Roam location authorization withdrawn"))
+                }
+            }
+        } label: {
+            HStack(spacing: AccountMetrics.tight) {
+                Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(CheinColor.secondaryFill, in: Circle())
+                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                    Text(hub.text(C("漫游定位", "Roam location")))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    Text(hub.text(hub.roamWithdrawn
+                        ? C("已撤回，本机不再采集漫游位置", "Withdrawn; this device no longer collects Roam location")
+                        : C("本机未在为漫游采集位置", "This device isn't collecting location for Roam")))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(hub.text(hub.roamWithdrawn ? C("已撤回", "Withdrawn") : C("撤回", "Withdraw")))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .padding(.horizontal, CheinSpace.side)
+                    .background(CheinColor.secondaryFill, in: Capsule())
+            }
+            .frame(minHeight: CheinSpace.rowHeight)
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var media: [MediaItem] {
+        var items = [
+            MediaItem(id: "1", kind: C("图片", "Image"), when: C("12月10日 21:02", "Dec 10, 21:02"), status: C("审核中", "Under review"), tone: .warning, photo: true, reason: nil),
+            MediaItem(id: "2", kind: C("图片", "Image"), when: C("12月6日 13:40", "Dec 6, 13:40"), status: C("未通过", "Didn't pass"), tone: .failure, photo: true, reason: C("图片中含有他人清晰面部，请打码后重新提审", "The image shows someone else's clear face. Blur it and resubmit for review")),
+            MediaItem(id: "3", kind: C("音频", "Audio"), when: C("11月30日 19:22", "Nov 30, 19:22"), status: C("已通过", "Approved"), tone: .success, photo: false, reason: nil)
+        ]
+        if hub.mediaMore {
+            items.append(MediaItem(id: "4", kind: C("图片", "Image"), when: C("11月12日 10:05", "Nov 12, 10:05"), status: C("已通过", "Approved"), tone: .success, photo: true, reason: nil))
+        }
+        return items
+    }
+
+    private func mediaRow(_ item: MediaItem) -> some View {
+        VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+            HStack(alignment: .top, spacing: AccountMetrics.tight) {
+                Image(systemName: item.photo ? "photo" : "waveform")
+                    .font(.chein(.title3))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                    HStack {
+                        Text("\(hub.text(item.kind)) · \(hub.text(item.when))")
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: AccountMetrics.tight)
+                        Text(hub.text(item.status))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(item.tone == .failure ? CheinColor.destructive : (item.tone == .warning ? CheinColor.warning : CheinColor.success))
+                    }
+                    if let reason = item.reason {
+                        Text(hub.text(reason))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.destructive)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            HStack(spacing: AccountMetrics.tight) {
+                small(C("本人预览", "Your preview")) {
+                    if item.photo {
+                        hub.present(MediaPreviewSheet())
+                    } else {
+                        hub.say(C("正在播放音频预览", "Playing audio preview"), haptic: .light)
+                    }
+                }
+                small(C("查询状态", "Check status")) {
+                    hub.say(C("当前状态：\(hub.text(item.status))", "Current status: \(hub.text(item.status))"), haptic: .light)
+                }
+                if item.tone == .failure {
+                    small(C("重新提审", "Resubmit for review")) {
+                        hub.say(C("已重新提交审核", "Resubmitted for review"))
+                    }
+                }
+                if item.tone == .success {
+                    small(C("复制已审链接", "Copy approved link")) {
+                        hub.say(C("已复制已审链接", "Copied approved link"))
+                    }
+                }
+            }
+        }
+        .padding(CheinSpace.side)
+    }
+
+    private func small(_ title: CheinCopy, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(hub.text(title))
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: CheinHit.minimum)
+                .padding(.horizontal, AccountMetrics.tight)
+                .background(CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func openGuide() {
+        hub.ask(
+            C("隐私保护指引", "Privacy Protection Guidelines"),
+            message: C("将以系统网页打开《城瘾隐私保护指引》", "Will open the “Chein Privacy Guidelines” in the system browser"),
+            confirm: C("打开", "Open")
+        ) { hub.say(C("已在浏览器中打开", "Opened in browser")) }
+    }
+}
+
+private struct MediaItem: Identifiable {
+    enum Tone { case warning, failure, success }
+    let id: String
+    let kind: CheinCopy
+    let when: CheinCopy
+    let status: CheinCopy
+    let tone: Tone
+    let photo: Bool
+    let reason: CheinCopy?
+}
+
+private struct MediaPreviewSheet: View {
+    @EnvironmentObject private var hub: AccountHub
+
+    var body: some View {
+        VStack(spacing: CheinSpace.side) {
+            AccountSheetHeader(title: C("本人预览", "Your preview"), onConfirm: nil)
+            RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                .fill(CheinColor.surface)
+                .frame(height: AccountMetrics.hero)
+                .overlay {
+                    Image(systemName: "photo")
+                        .font(.chein(.largeTitle))
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+                .padding(.horizontal, CheinSpace.side)
+            Text(hub.text(C("仅你本人可见，审核通过后才会公开", "Visible only to you; it goes public after approval")))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textTertiary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinSpace.side)
+            Button {
+                hub.sheet = nil
+            } label: {
+                Text(hub.text(C("关闭本人预览", "Turn off self preview")))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.secondaryFill, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, CheinSpace.side)
+            Spacer(minLength: 0)
+        }
+        .padding(.top, CheinSpace.side)
+    }
+}
