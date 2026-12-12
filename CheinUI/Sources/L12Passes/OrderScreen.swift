@@ -64,8 +64,10 @@ struct MarketPassOrderScreen: View {
                     },
                     onCancel: { dialog = false }
                 )
+                .transition(.scale(scale: 1.08).combined(with: .opacity))
             }
         }
+        .animation(CheinMotion.pop, value: dialog)
     }
 
     private var statusLine: CheinCopy {
@@ -138,7 +140,7 @@ struct MarketPassOrderScreen: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L12PressStyle())
             }
             if live != "pending" {
                 line(L12Copy.validThrough, L12Copy.validDate)
@@ -163,7 +165,7 @@ struct MarketPassOrderScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinSpace.rowHeight)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L12PressStyle())
         }
     }
 

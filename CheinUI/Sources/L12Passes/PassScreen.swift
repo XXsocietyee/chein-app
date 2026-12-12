@@ -76,21 +76,30 @@ struct MarketPassScreen: View {
                 }
                 if unlock != nil {
                     unlockCover
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
                 }
             }
         }
         .cheinHaptic(.success, trigger: successTick)
         .onAppear { session.forGift = giftOn }
-        .sheet(item: $sheet) { item in
-            if item == .giftDone {
-                giftDone
-                    .sheet(isPresented: $shareFromGift) {
-                        L12ShareSheet { shareFromGift = false }
-                    }
-            } else if item == .share {
-                L12ShareSheet { sheet = nil }
+        .overlay {
+            if sheet == .giftDone {
+                L12DragSheet(recessed: shareFromGift, showsScrim: !shareFromGift, onDismiss: {
+                    shareFromGift = false
+                    sheet = nil
+                }) { dismiss in
+                    giftDone(dismiss: dismiss)
+                }
+            }
+            if shareFromGift {
+                L12DragSheet(onDismiss: { shareFromGift = false }) { dismiss in
+                    L12ShareSheet(dismiss: dismiss)
+                }
             }
         }
+        .animation(CheinMotion.sheet, value: sheet == .giftDone)
+        .animation(CheinMotion.sheet, value: shareFromGift)
+        .animation(CheinMotion.pop, value: unlock != nil)
         .overlay {
             if case let .points(need, have) = dialog {
                 L12DialogCover(
@@ -179,7 +188,7 @@ struct MarketPassScreen: View {
                         .frame(minHeight: CheinSpace.rowHeight)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L12PressStyle())
                 }
             }
         }
@@ -273,7 +282,7 @@ struct MarketPassScreen: View {
         }
     }
 
-    private var giftDone: some View {
+    private func giftDone(dismiss: @escaping () -> Void) -> some View {
         VStack(spacing: CheinSpace.side) {
             Text(L12Copy.giftBought.text(lang))
                 .font(.chein(.title3, weight: .bold))
@@ -286,12 +295,12 @@ struct MarketPassScreen: View {
                 .foregroundStyle(CheinColor.textTertiary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            L12PassCard(eyebrow: L12Copy.giftMark.text(lang), title: L12Copy.nightPass.text(lang), detail: L12Copy.awaitingFriend.text(lang))
+            L12PassCard(eyebrow: L12Copy.giftMark.text(lang), title: L12Copy.nightPass.text(lang), detail: L12Copy.awaitingFriend.text(lang), still: true)
             L12SharePrimary(title: L12Copy.sendFriend.text(lang)) {
                 shareFromGift = true
             }
             CheinButton(L12Copy.sendLater.text(lang), kind: .secondary) {
-                sheet = nil
+                dismiss()
                 session.open(CheinLink.to("market"))
             }
         }

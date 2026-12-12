@@ -12,6 +12,7 @@ struct MarketScreen: View {
     @State private var dialog: MarketDialog?
     @State private var retrying = false
     @State private var settled = 0
+    @State private var cardsIn = false
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -51,16 +52,22 @@ struct MarketScreen: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
-        .sheet(item: $sheet) { item in
-            switch item {
-            case .giftMenu:
-                giftMenu
-            case .share:
-                L12ShareSheet { sheet = nil }
-            default:
-                EmptyView()
+        .overlay {
+            if sheet == .giftMenu || sheet == .share {
+                L12MenuLayer(recessed: sheet == .share, showsScrim: sheet != .share, onDismiss: { sheet = nil }) {
+                    giftMenu
+                }
+                .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+            }
+            if sheet == .share {
+                L12DragSheet(onDismiss: { sheet = .giftMenu }) { dismiss in
+                    L12ShareSheet(dismiss: dismiss)
+                }
+                .transition(.move(edge: .bottom))
             }
         }
+        .animation(CheinMotion.pop, value: sheet == .giftMenu)
+        .animation(CheinMotion.sheet, value: sheet == .share)
         .cheinHaptic(.success, trigger: settled)
         .overlay {
             if dialog != nil {
@@ -124,7 +131,7 @@ struct MarketScreen: View {
             }
             .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L12PressStyle())
         .padding(.horizontal, CheinSpace.side)
         .accessibilityLabel(session.points == 320 ? L12Copy.pointsAria.text(lang) : L12Copy.pointsAccess(session.points).text(lang))
     }
@@ -203,7 +210,7 @@ struct MarketScreen: View {
                 }
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L12PressStyle())
             .padding(.horizontal, CheinSpace.side)
             ForEach(L12Data.products) { product in
                 Button {
@@ -211,8 +218,10 @@ struct MarketScreen: View {
                 } label: {
                     productCard(product)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L12PressStyle())
                 .padding(.horizontal, CheinSpace.side)
+                .opacity(cardsIn ? 1 : 0)
+                .offset(y: cardsIn ? 0 : L12Metric.tight)
             }
             L12Group {
                 L12Cell(title: L12Copy.themeLibrary.text(lang), chevron: true) {
@@ -224,6 +233,8 @@ struct MarketScreen: View {
                 }
             }
         }
+        .onAppear { withAnimation(CheinMotion.push) { cardsIn = true } }
+        .animation(CheinMotion.push, value: cardsIn)
     }
 
     private func productCard(_ product: L12Product) -> some View {
@@ -296,7 +307,7 @@ struct MarketScreen: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L12PressStyle())
             }
         }
     }
@@ -348,7 +359,7 @@ struct MarketScreen: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L12PressStyle())
             Button {
                 sheet = nil
             } label: {
@@ -358,7 +369,7 @@ struct MarketScreen: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.secondaryFill.opacity(0.35), in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L12PressStyle())
         }
         .padding(CheinSpace.side)
         .l12Sheet(false)

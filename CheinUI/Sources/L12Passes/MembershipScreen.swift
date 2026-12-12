@@ -13,6 +13,7 @@ struct MarketMembershipScreen: View {
     @State private var retrying = false
     @State private var planTaps = 0
     @State private var settled = 0
+    @State private var grown = false
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -96,7 +97,9 @@ struct MarketMembershipScreen: View {
                     .frame(width: CheinSpace.rowHeight + CheinSpace.side * 2, height: CheinSpace.rowHeight + CheinSpace.side * 2)
             }
             if active {
-                L12Progress(fraction: CGFloat(18) / CGFloat(30), fill: CheinColor.warning)
+                L12Progress(fraction: grown ? CGFloat(18) / CGFloat(30) : 0, fill: CheinColor.warning)
+                    .animation(CheinMotion.push, value: grown)
+                    .onAppear { withAnimation(CheinMotion.push) { grown = true } }
                 Text(L12Copy.daysLeft.text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -164,7 +167,7 @@ struct MarketMembershipScreen: View {
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L12PressStyle())
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -207,7 +210,7 @@ struct MarketMembershipScreen: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L12PressStyle())
             }
         }
     }
@@ -239,7 +242,7 @@ struct MarketMembershipScreen: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L12PressStyle())
             .modifier(L12Shake(token: consentTick))
             .accessibilityAddTraits(session.agreed ? .isSelected : [])
             if busy {
