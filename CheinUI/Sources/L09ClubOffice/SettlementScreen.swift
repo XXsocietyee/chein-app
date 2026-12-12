@@ -30,7 +30,6 @@ struct SettlementScreen: View {
 
     @State private var mode: String
     @State private var sheet: ActiveSheet?
-    @State private var topicIndex = 0
     @State private var askWithdraw = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
@@ -295,9 +294,8 @@ struct SettlementScreen: View {
 
             OfficeSection(CheinCopy(zh: "各主题结算", en: "Settlement by theme"))
             VStack(spacing: CheinSpace.cardGap) {
-                ForEach(Array(topics.enumerated()), id: \.offset) { index, topic in
+                ForEach(Array(topics.enumerated()), id: \.offset) { _, topic in
                     Button {
-                        topicIndex = index
                         sheet = .topic
                     } label: {
                         VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -323,8 +321,8 @@ struct SettlementScreen: View {
                                         .font(.chein(.caption, weight: .semibold))
                                         .foregroundStyle(topic.ok ? CheinColor.success : CheinColor.warning)
                                         .padding(.horizontal, CheinSpace.side)
-                                        .frame(minHeight: CheinHit.minimum)
-                                        .background(CheinColor.secondaryFill, in: Capsule())
+                                        .padding(.vertical, CheinSpace.xsSpace)
+                                        .background((topic.ok ? CheinColor.success : CheinColor.warning).opacity(0.16), in: Capsule())
                                     Image(systemName: "chevron.right")
                                         .font(.chein(.footnote, weight: .semibold))
                                         .foregroundStyle(CheinColor.textTertiary)
@@ -355,9 +353,9 @@ struct SettlementScreen: View {
     private var withdrawLabel: String {
         switch withdraw {
         case "zero":
-            return CheinCopy(zh: "联系平台客服提现，当前可提现为 0", en: "Contact platform support to withdraw, Withdrawable is currently 0").text(lang)
+            return CheinCopy(zh: "联系平台客服提现，当前可提现为 0", en: "Contact platform support to withdraw ， Withdrawable is currently 0").text(lang)
         case "unknown":
-            return CheinCopy(zh: "联系平台客服提现，可提现余额待确认", en: "Contact platform support to withdraw, Withdrawable balance pending confirmation").text(lang)
+            return CheinCopy(zh: "联系平台客服提现，可提现余额待确认", en: "Contact platform support to withdraw ， Withdrawable balance pending confirmation").text(lang)
         default:
             return CheinCopy(zh: "联系平台客服提现", en: "Contact platform support to withdraw").text(lang)
         }
@@ -367,7 +365,7 @@ struct SettlementScreen: View {
     private func sheetBody(_ item: ActiveSheet) -> some View {
         switch item {
         case .topic:
-            OfficeSheet(title: CheinCopy(zh: "\(topics[topicIndex].name.zh) · 主题结算", en: "\(topics[topicIndex].name.en) · Theme settlement"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "\(topics[0].name.zh) · 主题结算", en: "\(topics[0].name.en) · Theme settlement"), onClose: { sheet = nil }) {
                 VStack(spacing: 0) {
                     ForEach(Array(topicSheetLines.enumerated()), id: \.offset) { _, line in
                         OfficeKV(key: line.0.text(lang), value: line.1.text(lang))
@@ -412,7 +410,7 @@ struct SettlementScreen: View {
     }
 
     private var topicSheetLines: [(CheinCopy, CheinCopy)] {
-        let topic = topics[topicIndex]
+        let topic = topics[0]
         let dash = CheinCopy(zh: "—", en: "—")
         func pair(_ line: CheinCopy) -> (CheinCopy, CheinCopy) {
             switch line.zh {

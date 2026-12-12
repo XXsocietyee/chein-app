@@ -124,7 +124,7 @@ struct EventOpsScreen: View {
         ])
         _series = State(initialValue: [
             Series(id: "s1", title: CheinCopy(zh: "外滩夜行 · 霓虹拾光 · 每周", en: "Bund Night Walk · Neon Glow · Weekly"), from: CheinCopy(zh: "12月13日起", en: "From Dec 13"), waitlist: true, occurrences: [
-                Occurrence(id: "a", when: CheinCopy(zh: "12月6日 周六 19:30", en: "Dec 6 Sat 19:30"), meta: CheinCopy(zh: "12 人已报名 · 不可编辑", en: "12 signed up · can't edit"), badge: CheinCopy(zh: "已锁定", en: "Locked"), tone: CheinColor.textSecondary),
+                Occurrence(id: "a", when: CheinCopy(zh: "12月6日 周六 19:30", en: "Dec 6 Sat 19:30"), meta: CheinCopy(zh: "12 人已报名 · 不可编辑", en: "12 signed up· can't edit"), badge: CheinCopy(zh: "已锁定", en: "Locked"), tone: CheinColor.textSecondary),
                 Occurrence(id: "b", when: CheinCopy(zh: "12月13日 周六 19:30", en: "Dec 13 Sat 19:30"), meta: CheinCopy(zh: "8 人已报名", en: "8 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success),
                 Occurrence(id: "c", when: CheinCopy(zh: "12月20日 周六 19:30", en: "Dec 20 Sat 19:30"), meta: CheinCopy(zh: "0 人已报名", en: "0 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success),
                 Occurrence(id: "d", when: CheinCopy(zh: "11月29日 周六 19:30", en: "Nov 29 Sat 19:30"), meta: CheinCopy(zh: "已退款 6 单", en: "6 orders refunded"), badge: CheinCopy(zh: "本场已取消", en: "This session canceled"), tone: CheinColor.destructive)
@@ -249,8 +249,10 @@ struct EventOpsScreen: View {
     }
 
     private func phoneCard(_ person: Person) -> some View {
-        ZStack {
-            CheinColor.ground.opacity(0.72).ignoresSafeArea()
+            ZStack(alignment: .bottom) {
+            CheinColor.ground.opacity(0.72)
+                .ignoresSafeArea()
+                .onTapGesture { phone = nil }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 OfficeText(copy: CheinCopy(zh: "联系 \(person.name.zh)", en: "Contact \(person.name.en)"), style: .title3, weight: .bold)
                 CheinButton(CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)").text(lang), kind: .secondary) {
@@ -297,7 +299,7 @@ struct EventOpsScreen: View {
                     ForEach(series) { item in
                         OfficeLine(
                             title: item.title.text(lang),
-                            subtitle: CheinCopy(zh: "候补" + (item.waitlist ? "开启" : "关闭"), en: item.waitlist ? "Waitlist on" : "Waitlist off").text(lang),
+                            subtitle: CheinCopy(zh: item.waitlist ? "候补开启" : "候补关闭", en: item.waitlist ? "Waitlist Turn on" : "Waitlist Close").text(lang),
                             value: editingID == item.id && editingNow ? CheinCopy(zh: "编辑中", en: "Editing").text(lang) : CheinCopy(zh: "编辑未来场次", en: "Edit future sessions").text(lang),
                             valueColor: editingID == item.id && editingNow ? CheinColor.success : CheinColor.textSecondary,
                             showsChevron: true
@@ -325,7 +327,7 @@ struct EventOpsScreen: View {
                             VStack(alignment: .leading, spacing: CheinSpace.side) {
                                 ForEach(item.occurrences) { occ in
                                     Button {
-                                        office.report(CheinCopy(zh: "\(occ.when.zh) · \(occ.badge.zh)", en: "\(occ.when.en) · \(occ.badge.en)"), .selection)
+                                        office.report(CheinCopy(zh: "\(occ.when.zh) · \(occ.badge.zh)", en: "\(occ.when.en)· \(occ.badge.en)"), .selection)
                                     } label: {
                                         HStack(alignment: .center, spacing: CheinSpace.side) {
                                             VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
@@ -706,20 +708,71 @@ struct EventOpsScreen: View {
                         .padding(.horizontal, CheinSpace.side)
                         .accessibilityLabel(Text(CheinCopy(zh: "候补认领时长（分钟）", en: "Waitlist claim time (minutes)").text(lang)))
                 }
-                CheinButton(submitting ? CheinCopy(zh: "正在创建…", en: "Creating…").text(lang) : CheinCopy(zh: "创建系列场次", en: "Create series sessions").text(lang), enabled: !submitting) {
-                    submit(create: true)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                submitButton(
+                    title: CheinCopy(zh: "创建系列场次", en: "Create series sessions"),
+                    busy: CheinCopy(zh: "正在创建…", en: "Creating…"),
+                    create: true
+                )
             } else {
-                CheinButton(submitting ? CheinCopy(zh: "正在更新…", en: "Updating…").text(lang) : CheinCopy(zh: "保存未来场次", en: "Save future sessions").text(lang), enabled: !submitting) {
-                    submit(create: false)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                submitButton(
+                    title: CheinCopy(zh: "保存未来场次", en: "Save future sessions"),
+                    busy: CheinCopy(zh: "正在更新…", en: "Updating…"),
+                    create: false
+                )
             }
             }
         }
+    }
+
+    private func submitButton(title: CheinCopy, busy: CheinCopy, create: Bool) -> some View {
+        Group {
+            if submitting {
+                HStack(spacing: CheinSpace.side) {
+                    Text(busy.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    ProgressView()
+                        .tint(CheinColor.primaryText)
+                }
+                .foregroundStyle(CheinColor.primaryText)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
+                .accessibilityLabel(Text(busy.text(lang)))
+            } else {
+                CheinButton(title.text(lang)) { submit(create: create) }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+    }
+
+    private func choiceRow(title: String, subtitle: String? = nil, selected: Bool, action: @escaping () -> Void) -> some View {
+        let mark = selected ? CheinCopy(zh: "已选", en: "Selected") : CheinCopy(zh: "选择", en: "Select")
+        return Button(action: action) {
+            HStack(alignment: .center, spacing: CheinSpace.side) {
+                VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
+                    Text(title)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: CheinSpace.side)
+                Text(mark.text(lang))
+                    .font(.chein(.footnote, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? CheinColor.textPrimary : CheinColor.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinSpace.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func pickerLabel(_ text: String) -> some View {
@@ -799,9 +852,9 @@ struct EventOpsScreen: View {
         dest.insert(moved, at: 0)
         roster[to] = dest
         if to == "arrived" {
-            office.report(CheinCopy(zh: "已标记 \(moved.name.zh) 到场", en: "Marked \(moved.name.en) arrived"), .success)
+            office.report(CheinCopy(zh: "已标记 \(moved.name.zh) 到场", en: "Marked \(moved.name.en) On site"), .success)
         } else {
-            office.report(CheinCopy(zh: "已更正 \(moved.name.zh) 为未到", en: "Corrected \(moved.name.en) to no-show"), .success)
+            office.report(CheinCopy(zh: "已更正 \(moved.name.zh) 为未到", en: "Corrected \(moved.name.en) Marked as not arrived"), .success)
         }
     }
 
@@ -859,13 +912,7 @@ struct EventOpsScreen: View {
         case .topic:
             OfficeSheet(title: CheinCopy(zh: "主题", en: "Themes"), onClose: { sheet = nil }) {
                 ForEach(Array(topics.enumerated()), id: \.offset) { index, topic in
-                    OfficeLine(
-                        title: topic.label.text(lang),
-                        subtitle: topic.facts.text(lang),
-                        value: index == topicIndex ? CheinCopy(zh: "已选", en: "Selected").text(lang) : CheinCopy(zh: "选择", en: "Select").text(lang),
-                        valueColor: index == topicIndex ? CheinColor.textPrimary : CheinColor.textTertiary,
-                        showsChevron: false
-                    ) {
+                    choiceRow(title: topic.label.text(lang), subtitle: topic.facts.text(lang), selected: index == topicIndex) {
                         topicIndex = index
                         sheet = nil
                     }
@@ -874,10 +921,7 @@ struct EventOpsScreen: View {
         case .lead:
             OfficeSheet(title: CheinCopy(zh: "默认负责人", en: "Default owner"), onClose: { sheet = nil }) {
                 ForEach(Array(leads.enumerated()), id: \.offset) { index, item in
-                    OfficeLine(
-                        title: item.text(lang),
-                        value: index == lead ? CheinCopy(zh: "已选", en: "Selected").text(lang) : CheinCopy(zh: "选择", en: "Select").text(lang)
-                    ) {
+                    choiceRow(title: item.text(lang), selected: index == lead) {
                         lead = index
                         sheet = nil
                     }
@@ -934,8 +978,7 @@ struct EventOpsScreen: View {
     }
 
     private var cancelReady: Bool {
-        let n = cancelReason.trimmingCharacters(in: .whitespacesAndNewlines).count
-        return n >= 2 && n <= 255
+        cancelReason.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2
     }
 
     private func confirmCancel() {

@@ -90,17 +90,25 @@ struct PayoutScreen: View {
                 unbindRow(symbol: "ticket", tint: CheinColor.textTertiary, copy: CheinCopy(zh: "已经入账的收入不受影响", en: "Income already credited is not affected"))
                 unbindRow(symbol: "exclamationmark.triangle", tint: CheinColor.destructive, copy: CheinCopy(zh: "需要时可以重新绑定", en: "You can link again when needed"))
             }
-            if unbinding {
-                ProgressView()
-                    .tint(CheinColor.primaryFill)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.destructive, in: Capsule())
-                    .accessibilityLabel(Text(CheinCopy(zh: "解除绑定", en: "Unlink").text(lang)))
-            } else {
-                OfficeDangerButton(title: CheinCopy(zh: "解除绑定", en: "Unlink").text(lang)) {
-                    unbinding = true
+            Button {
+                guard !unbinding else { return }
+                unbinding = true
+            } label: {
+                HStack(spacing: CheinSpace.side) {
+                    Text(CheinCopy(zh: "解除绑定", en: "Unlink").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if unbinding {
+                        ProgressView()
+                            .tint(CheinColor.primaryFill)
+                    }
                 }
+                .foregroundStyle(CheinColor.primaryFill)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             }
+            .buttonStyle(.plain)
+            .background(CheinColor.destructive, in: Capsule())
+            .disabled(unbinding)
             Button {
                 guard !unbinding else { return }
                 askUnbind = false
