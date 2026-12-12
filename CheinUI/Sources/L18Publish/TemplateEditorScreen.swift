@@ -63,6 +63,8 @@ struct TemplateEditorScreen: View {
                     }
                 case "review":
                     review
+                case "normal", "draft", "submitting", "rejected", "failed":
+                    editor
                 default:
                     editor
                 }
@@ -164,6 +166,7 @@ struct TemplateEditorScreen: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text(CheinCopy(zh: "选择参与方式", en: "Choose how players join").text(lang)))
                 if draft.join == "scan" {
                     L18ToggleRow(title: CheinCopy(zh: "扫完回复", en: "Reply after scanning"), isOn: flag(\.scanReply))
                     if draft.scanReply {
@@ -175,7 +178,7 @@ struct TemplateEditorScreen: View {
             if !draft.game.isEmpty {
                 sectionHead(CheinCopy(zh: "玩法设置", en: "Gameplay settings"))
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    EditorGameSettings(draft: $draft, error: errors["finish"], text: { text($0, limit: $1, clear: $2) }, number: { text($0, limit: $1, digits: true, clear: $2) }, int: { int($0) }, flag: { flag($0) }, choose: { overlay = .choice($0) }, dirty: { touch(); errors["finish"] = nil })
+                    EditorGameSettings(draft: $draft, error: errors["finish"], text: { text($0, limit: $1, clear: $2) }, number: { text($0, limit: $1, digits: true, clear: $2) }, int: { int($0) }, flag: { flag($0) }, choose: { overlay = .choice($0) }, dirty: { touch(); errors["finish"] = nil }, note: { report($0) })
                     if errors["finish"] != nil, !draft.game.isEmpty { L18ErrorLine(copy: zh(errors["finish"]!)) }
                     if draft.game == "qaText" || draft.game == "qaPick" { mediaRow }
                 }
@@ -383,6 +386,10 @@ struct TemplateEditorScreen: View {
                 }
                 if draft.rules.count < 10 {
                     Button {
+                        guard draft.rules.count < 10 else {
+                            report(CheinCopy(zh: "最多 10 步", en: "Up to 10 steps"))
+                            return
+                        }
                         draft.rules.append(EditorRule())
                         touch()
                     } label: { addLabel(CheinCopy(zh: "添加一步", en: "Add a step")) }
@@ -481,7 +488,7 @@ struct TemplateEditorScreen: View {
                             .foregroundStyle(EditorGames.catInk(key))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text(CheinCopy(zh: "删除类别 \(EditorGames.cat(key).zh)", en: "Remove category \(EditorGames.cat(key).en)").text(lang)))
+                        .accessibilityLabel(Text(CheinCopy(zh: "删除类别 \(EditorGames.cat(key).zh)", en: "Delete category \(EditorGames.cat(key).en)").text(lang)))
                     }
                     Button {
                         catPick = draft.cats
@@ -985,9 +992,9 @@ struct TemplateEditorScreen: View {
                                     Image(systemName: "checkmark")
                                         .font(.chein(.caption2, weight: .bold))
                                         .foregroundStyle(CheinColor.primaryFill)
-                                        .frame(width: 16, height: 16)
+                                        .frame(width: CheinRadius.m, height: CheinRadius.m)
                                         .background(cat.ink, in: Circle())
-                                        .padding(6)
+                                        .padding(CheinRadius.xs)
                                 }
                             }
                         }
@@ -1123,14 +1130,14 @@ struct TemplateEditorScreen: View {
                     .padding(.horizontal, CheinSpace.side)
                 } else {
                     HStack(spacing: CheinSpace.cardGap) {
-                        Button { report(CheinCopy(zh: "正在试听 · \(draft.voice)", en: "Playing · \(draft.voice)")) } label: {
+                        Button { report(CheinCopy(zh: "正在试听 · 老城讲解.mp3", en: "Previewing · Old Town Tour.mp3")) } label: {
                             HStack(spacing: CheinSpace.cardGap) {
                                 Image(systemName: "play.fill")
                                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                     .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                                 VStack(alignment: .leading, spacing: 2) {
                                     L18Label(copy: CheinCopy(zh: draft.voice, en: L18English.of(draft.voice)), style: .body, weight: .semibold)
-                                    L18Label(copy: CheinCopy(zh: "02:36 · 点按试听", en: "02:36 · Tap to listen"), style: .footnote, color: CheinColor.textTertiary)
+                                    L18Label(copy: CheinCopy(zh: "02:36 · 点按试听", en: "02:36 · tap to preview"), style: .footnote, color: CheinColor.textTertiary)
                                 }
                             }
                         }
@@ -1356,8 +1363,8 @@ struct TemplateEditorScreen: View {
     private func confirmRemove(_ key: String) {
         let name = EditorGames.module(key)?.title ?? CheinCopy(zh: "玩法", en: "Games")
         ask = L18Ask(
-            title: CheinCopy(zh: key == "finish" ? "移除玩法？" : "移除\(name.zh)？", en: key == "finish" ? "Remove the game?" : "Remove \(name.en)?"),
-            message: CheinCopy(zh: key == "finish" ? "已选的玩法和它的设置会一起清空。" : "「\(name.zh)」里已填的内容会一起清空。", en: key == "finish" ? "The selected game and its settings will be cleared." : "What you entered in “\(name.en)” will be cleared."),
+            title: CheinCopy(zh: key == "finish" ? "移除玩法？" : "移除\(name.zh)？", en: key == "finish" ? "Remove gameplay?" : "Remove \(name.en)?"),
+            message: CheinCopy(zh: key == "finish" ? "已选的玩法和它的设置会一起清空。" : "「\(name.zh)」里已填的内容会一起清空。", en: key == "finish" ? "The selected game mode and its settings will be cleared together." : "What you entered in “\(name.en)” will be cleared."),
             confirm: CheinCopy(zh: "移除", en: "Remove"),
             cancel: L18Copy.cancel,
             danger: true,
@@ -1619,6 +1626,7 @@ private struct EditorGameSettings: View {
     var flag: (WritableKeyPath<EditorDraft, Bool>) -> Binding<Bool>
     var choose: (String) -> Void
     var dirty: () -> Void
+    var note: (CheinCopy) -> Void
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
@@ -1638,15 +1646,23 @@ private struct EditorGameSettings: View {
                             draft.opts = opts
                             dirty()
                         } label: {
-                            Text(option.ok ? "✓" : ["A", "B", "C", "D"][min(index, 3)])
-                                .font(.chein(.footnote, weight: .semibold))
-                                .foregroundStyle(option.ok ? CheinColor.primaryText : CheinColor.textSecondary)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                .background(option.ok ? CheinColor.success : Color.clear, in: Circle())
-                                .overlay(Circle().strokeBorder(option.ok ? CheinColor.success : CheinColor.textTertiary, lineWidth: 1.5))
+                            ZStack {
+                                if option.ok {
+                                    Image(systemName: "checkmark")
+                                        .font(.chein(.footnote, weight: .bold))
+                                        .foregroundStyle(CheinColor.primaryText)
+                                } else {
+                                    Text(["A", "B", "C", "D"][min(index, 3)])
+                                        .font(.chein(.footnote, weight: .semibold))
+                                        .foregroundStyle(CheinColor.textSecondary)
+                                }
+                            }
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .background(option.ok ? CheinColor.success : CheinColor.secondaryFill, in: Circle())
+                            .overlay(Circle().strokeBorder(option.ok ? CheinColor.success : CheinColor.textTertiary, lineWidth: 1.5))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text(CheinCopy(zh: "设为正确答案 \(["A", "B", "C", "D"][min(index, 3)])", en: "Mark \(["A", "B", "C", "D"][min(index, 3)]) as the correct answer").text(lang)))
+                        .accessibilityLabel(Text(CheinCopy(zh: "设为正确答案 \(["A", "B", "C", "D"][min(index, 3)])", en: "Mark as correct answer \(["A", "B", "C", "D"][min(index, 3)])").text(lang)))
                         EditorLine(text: optionText(index), placeholder: CheinCopy(zh: "选项 \(["A", "B", "C", "D"][min(index, 3)])", en: "Option \(["A", "B", "C", "D"][min(index, 3)])"), label: CheinCopy(zh: "选项", en: "Options"))
                         if draft.opts.count > 2 {
                             Button {
@@ -1668,7 +1684,10 @@ private struct EditorGameSettings: View {
             }
             if draft.opts.count < 4 {
                 Button {
-                    guard draft.opts.count < 4 else { return }
+                    guard draft.opts.count < 4 else {
+                        note(CheinCopy(zh: "最多 4 个选项", en: "Up to 4 options"))
+                        return
+                    }
                     var opts = draft.opts
                     opts.append(EditorOption())
                     draft.opts = opts
@@ -1793,6 +1812,8 @@ private struct EditorGameSettings: View {
         case "estimate":
             labeled(CheinCopy(zh: "题目", en: "Question")) { EditorLine(text: text(\.q, 0, nil), placeholder: CheinCopy(zh: "例如 这条街一共有多少棵梧桐？", en: "e.g. How many plane trees are on this street?"), label: CheinCopy(zh: "题目", en: "Question")) }
             labeled(CheinCopy(zh: "正确数值", en: "Correct value")) { EditorLine(text: number(\.guess, 0, nil), placeholder: CheinCopy(zh: "例如 128", en: "e.g. 128"), label: CheinCopy(zh: "正确数值", en: "Correct value")) }
+        case "bingo":
+            L18Label(copy: CheinCopy(zh: "九宫格在主题编辑页配置", en: "Nine-grid is configured on the theme editor page"), style: .footnote, color: CheinColor.textSecondary)
         default:
             labeled(CheinCopy(zh: "说明", en: "Description")) { EditorLine(text: text(\.q, 0, nil), placeholder: CheinCopy(zh: "告诉玩家这一关要做什么", en: "Tell players what to do at this level"), label: CheinCopy(zh: "说明", en: "Description")) }
             L18Label(copy: CheinCopy(zh: "其余设置按默认配置即可试玩，点「查看预览」看看玩家看到的样子。", en: "Everything else works with defaults, so you can start playtesting. Tap “Preview” to see what players see."), style: .footnote, color: CheinColor.textTertiary)
@@ -1980,7 +2001,17 @@ private struct EditorPreview: View {
         if play.done {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L18Label(copy: doneTitle, style: .footnote, weight: .semibold, color: CheinColor.success)
-                if !play.rollBig.isEmpty { L18Label(copy: CheinCopy(zh: play.rollBig, en: L18English.of(play.rollBig)), style: .largeTitle, weight: .bold, align: .center).frame(maxWidth: .infinity) }
+                if !play.rollBig.isEmpty {
+                    HStack(spacing: CheinRadius.xs) {
+                        if draft.game == "dice" {
+                            Image(systemName: "dice")
+                                .font(.chein(.largeTitle))
+                                .foregroundStyle(CheinColor.textPrimary)
+                        }
+                        L18Label(copy: CheinCopy(zh: play.rollBig, en: L18English.of(play.rollBig)), style: .largeTitle, weight: .bold, align: .center)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
                 L18Label(copy: doneNote, style: .body)
                 CheinButton(CheinCopy(zh: "继续故事", en: "Continue story").text(lang)) { shift(1) }
             }
@@ -2023,8 +2054,16 @@ private struct EditorPreview: View {
 
     private var doneNote: CheinCopy {
         if draft.fbPass, !draft.fbPassText.isEmpty { return CheinCopy(zh: draft.fbPassText, en: L18English.of(draft.fbPassText)) }
-        if !play.rollText.isEmpty { return CheinCopy(zh: play.rollText, en: L18English.of(play.rollText)) }
+        if !play.rollText.isEmpty { return rolled(play.rollText) }
         return CheinCopy(zh: "做得好，这一关完成了。", en: "Well done, this stage is complete.")
+    }
+
+    private func rolled(_ zh: String) -> CheinCopy {
+        let prefix = "掷到 "
+        if zh.hasPrefix(prefix) {
+            return CheinCopy(zh: zh, en: "Rolled \(zh.dropFirst(prefix.count))")
+        }
+        return CheinCopy(zh: zh, en: L18English.of(zh))
     }
 
     private var doneTitle: CheinCopy {
@@ -2184,8 +2223,7 @@ private struct EditorPreview: View {
             play.rollText = heads ? (draft.heads.isEmpty ? "正面朝上，照做吧" : draft.heads) : (draft.tails.isEmpty ? "反面朝上，照做吧" : draft.tails)
         } else if key == "dice" {
             let face = Int.random(in: 1...6)
-            let marks = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"]
-            play.rollBig = "\(marks[face - 1]) \(face)"
+            play.rollBig = String(face)
             play.rollText = draft.faces[face - 1].isEmpty ? "掷到 \(face)" : draft.faces[face - 1]
         } else if key == "d20" || key == "check" {
             let roll = Int.random(in: 1...20)

@@ -93,6 +93,8 @@ struct PublishTemplateScreen: View {
             }
             .l18Card()
             .padding(.top, CheinSpace.sectionTop)
+        } else if live == "empty" {
+            EmptyView()
         }
     }
 

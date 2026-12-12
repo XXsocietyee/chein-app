@@ -119,6 +119,8 @@ struct PublishActivityScreen: View {
                     permission
                 case "success", "review":
                     result
+                case "normal", "step2", "step3", "submitting", "failed":
+                    wizard
                 default:
                     wizard
                 }
@@ -385,11 +387,13 @@ struct PublishActivityScreen: View {
                     TextField(CheinCopy(zh: "与身份证一致", en: "Matches your ID card").text(lang), text: edited($realName, limit: 20, clear: "realName"))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .accessibilityLabel(Text(CheinCopy(zh: "真实姓名，必填", en: "Real name, required").text(lang)))
                 }
                 fieldBlock("idCard", CheinCopy(zh: "身份证号", en: "ID number"), required: true) {
                     TextField(CheinCopy(zh: "18 位", en: "18 digits").text(lang), text: edited($idCard, limit: 18, clear: "idCard"))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .accessibilityLabel(Text(CheinCopy(zh: "身份证号，必填", en: "ID number, required").text(lang)))
                 }
                 Button {
                     consent.toggle()
@@ -458,7 +462,7 @@ struct PublishActivityScreen: View {
     private func ticketCard(_ index: Int) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             HStack {
-                L18Req(copy: CheinCopy(zh: "票单名称\(index + 1)", en: "Ticket \(index + 1)"), style: .body, color: CheinColor.textPrimary)
+                L18Req(copy: CheinCopy(zh: "票单名称\(index + 1)", en: "Ticket name \(index + 1)"), style: .body, color: CheinColor.textPrimary)
                 Spacer(minLength: CheinSpace.side)
                 if index > 0 {
                     Button { askRemove(index) } label: {
@@ -1305,7 +1309,8 @@ private enum ActivityClock {
         calendar.date(from: DateComponents(year: 2026, month: 12, day: 11)) ?? Date()
     }()
 
-    private static let weekZH = ["", "日", "一", "二", "三", "四", "五", "六"]
+    private static let weekSource = "日一二三四五六"
+    private static let weekZH = [""] + weekSource.map(String.init)
     private static let weekEN = ["", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     private static let months = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
