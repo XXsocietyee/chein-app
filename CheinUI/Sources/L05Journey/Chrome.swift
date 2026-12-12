@@ -268,6 +268,7 @@ struct L05Symbol: View {
 struct L05Status: View {
     let symbol: String
     let title: CheinCopy
+    var detail: CheinCopy? = nil
     var actionTitle: CheinCopy? = nil
     var action: (() -> Void)? = nil
     var boxed: Bool = false
@@ -278,6 +279,9 @@ struct L05Status: View {
         VStack(spacing: CheinSpace.cardGap) {
             L05Symbol(name: symbol)
             L05Text(copy: title, style: .title3, weight: .bold, align: .center)
+            if let detail {
+                L05Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, align: .center)
+            }
             if let actionTitle, let action {
                 Group {
                     if busy {

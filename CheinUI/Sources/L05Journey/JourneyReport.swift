@@ -14,7 +14,13 @@ struct L05RankBoard: View {
                 titles: [CheinCopy(zh: "全体", en: "Everyone"), CheinCopy(zh: "队内", en: "In team")],
                 index: $tab
             )
-            if team {
+            if L05Roster.people.isEmpty {
+                L05Status(
+                    symbol: "medal",
+                    title: CheinCopy(zh: "榜单还没有人", en: "Nobody on the leaderboard yet"),
+                    detail: CheinCopy(zh: "完成这一局就能上榜", en: "Finish this round to make the leaderboard")
+                )
+            } else if team {
                 L05Group {
                     ForEach(Array(L05Roster.people.prefix(3).enumerated()), id: \.offset) { index, person in
                         personRow(person, place: index + 1, subtitle: CheinCopy(zh: "外滩夜行小队", en: "Bund Night Walk crew"))
@@ -573,7 +579,7 @@ struct L05ReplayCard: View {
                     .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(L05ReplayData.hideEnds.text(lang)))
+            .accessibilityLabel(Text(L05ReplayData.hideEndsLabel.text(lang)))
             .accessibilityAddTraits(.isToggle)
             .accessibilityValue(Text(hideEnds ? L05ReplayData.hiddenNote.text(lang) : L05ReplayData.fullRoute.text(lang)))
         }

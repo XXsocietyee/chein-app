@@ -241,6 +241,8 @@ struct TransferSheet: View {
 
     private var phoneDigits: String { phone.filter(\.isNumber) }
     private var phoneOK: Bool { phoneDigits.count == 11 && phoneDigits.hasPrefix("1") }
+    private var nameOK: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var ready: Bool { nameOK && phoneOK }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -271,9 +273,9 @@ struct TransferSheet: View {
                         ProgressView().controlSize(.small).tint(CheinColor.primaryText)
                     }
                 }
-                .foregroundStyle(CheinColor.primaryText)
+                .foregroundStyle(ready ? CheinColor.primaryText : CheinColor.textSecondary)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.primaryFill, in: Capsule())
+                .background(ready ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
             }
             .buttonStyle(L05PressStyle())
             .disabled(spinning)
