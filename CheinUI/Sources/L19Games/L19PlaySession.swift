@@ -130,7 +130,7 @@ struct L19PlaySession: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
             }
             .padding(CheinSpace.side)
             VStack {
@@ -159,6 +159,7 @@ struct L19PlaySession: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
                     .background(.ultraThinMaterial, in: Capsule())
+                    .modifier(L19GlassIn())
                     .padding(.top, CheinSpace.rowHeight)
                 Spacer(minLength: 0)
                 L19Text(text: L19Copy.mapCredit.text(lang), style: .caption, color: CheinColor.textSecondary, align: .trailing)
@@ -222,7 +223,7 @@ struct L19PlaySession: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
                 .padding(CheinSpace.side)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L19Press())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -248,6 +249,7 @@ struct L19PlaySession: View {
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinHit.minimum)
                         .background(.ultraThinMaterial, in: Capsule())
+                    .modifier(L19GlassIn())
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -288,11 +290,7 @@ struct L19PlaySession: View {
             model.look.previewFill.ignoresSafeArea()
             VStack(spacing: CheinSpace.side) {
                 L19Text(text: L19Copy.waiting.text(lang), style: .largeTitle, weight: .bold, align: .center)
-                HStack(spacing: CheinSpace.side) {
-                    ForEach(0..<3, id: \.self) { _ in
-                        Circle().fill(CheinColor.textPrimary).frame(width: CheinSpace.side, height: CheinSpace.side)
-                    }
-                }
+                L19Beat()
                 L19Text(text: L19Copy.waitingDetail.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
             }
             .padding(CheinSpace.side)
@@ -323,7 +321,7 @@ struct L19PlaySession: View {
                     } label: {
                         L19Banner(text: L19Copy.routeUnsynced.text(lang), tone: CheinColor.destructive)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L19Press())
                     .padding(.horizontal, CheinSpace.side)
                 }
                 Button {
@@ -334,7 +332,7 @@ struct L19PlaySession: View {
                         .frame(height: CheinSpace.rowHeight * 3)
                         .clipShape(CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
                 .accessibilityLabel(Text(L19Copy.lightbox.text(lang)))
                 .padding(.horizontal, CheinSpace.side)
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -377,7 +375,7 @@ struct L19PlaySession: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.primaryFill, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
             }
             .padding(CheinSpace.side)
         }
@@ -419,7 +417,7 @@ struct L19PlaySession: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L19Press())
         }
     }
 
@@ -434,7 +432,7 @@ struct L19PlaySession: View {
                         .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
                         .clipped()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
                 Button {
                     model.sheet = .mappop
                     model.pulse()
@@ -451,8 +449,9 @@ struct L19PlaySession: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
                     .background(.ultraThinMaterial, in: Capsule())
+                    .modifier(L19GlassIn())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
             }
             .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
@@ -477,7 +476,7 @@ struct L19PlaySession: View {
                         }
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
                 if !done {
                     HStack(alignment: .center, spacing: CheinSpace.side) {
                         Button {
@@ -492,7 +491,7 @@ struct L19PlaySession: View {
                                 .frame(minHeight: CheinHit.minimum)
                                 .background(CheinColor.primaryFill, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L19Press())
                         Button {
                             model.openStop(stop.id, here: false)
                         } label: {
@@ -502,7 +501,7 @@ struct L19PlaySession: View {
                                 .lineLimit(nil)
                                 .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L19Press())
                     }
                 }
             }
@@ -556,7 +555,7 @@ struct L19PlaySession: View {
                                     }
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L19Press())
                         }
                     }
                 }
@@ -718,7 +717,7 @@ struct L19PlaySession: View {
                         }
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
                 if ended {
                     CheinButton(L19Copy.continueWalk.text(lang)) { model.back() }
                 } else {
@@ -733,7 +732,7 @@ struct L19PlaySession: View {
                             .lineLimit(nil)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L19Press())
                 }
             }
             .padding(CheinSpace.side)
@@ -763,7 +762,7 @@ struct L19PlaySession: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L19Press())
     }
 
     private var free: some View {
@@ -810,7 +809,7 @@ struct L19PlaySession: View {
                                     in: CheinRadius.continuous(CheinRadius.m)
                                 )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L19Press())
                         .padding(.horizontal, CheinSpace.side)
                         .accessibilityLabel(Text(L19Copy.openPackLabel.text(lang)))
                         L19Text(text: L19Copy.packHint.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
@@ -919,7 +918,28 @@ struct L19PlaySession: View {
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .grayscale(shop.status == "locked" ? 1 : 0)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L19Press())
     }
 
+}
+
+struct L19Beat: View {
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: CheinSpace.side) {
+            ForEach(0..<3, id: \.self) { _ in
+                Circle()
+                    .fill(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.side, height: CheinSpace.side)
+                    .opacity(on ? 1 : 0.35)
+            }
+        }
+        .onAppear {
+            if reduceMotion { on = true }
+            else { withAnimation(CheinMotion.push.repeatForever(autoreverses: true)) { on = true } }
+        }
+        .accessibilityHidden(true)
+    }
 }

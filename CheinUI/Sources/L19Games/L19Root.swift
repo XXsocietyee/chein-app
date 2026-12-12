@@ -18,32 +18,185 @@ public struct L19GamesRoot: View {
 struct L19Stage: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinLang) private var lang
+
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+    @State private var shown = false
+    @State private var edge: CGFloat = 0
+    @State private var settled = true
 
     var body: some View {
-        page
-            .sheet(item: $model.sheet) { sheet in
-                Group {
-                    if sheet == .stop, model.arrived, let stop = model.currentStop {
-                        L19NodeKit(stop: stop)
-                            .id(stop.id)
-                    } else {
-                        L19SheetHost(sheet: sheet)
-                    }
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                page
+                    .offset(x: edge)
+                    .scaleEffect(settled ? 1 : 0.92)
+                    .simultaneousGesture(edgeSwipe(width: geo.size.width))
+                if let behind = model.covered.last, model.sheet != nil {
+                    panel(behind, height: panelHeight(behind, in: geo.size.height), scrim: false)
+                        .scaleEffect(0.92)
+                        .offset(y: CheinSpace.side)
+                        .allowsHitTesting(false)
                 }
-                .presentationDetents(sheet.prefersLarge || (sheet == .stop && model.arrived) ? Set([.large]) : Set([.medium, .large]))
-                .presentationDragIndicator(.visible)
-            }
-            .overlay {
+                if let sheet = model.sheet {
+                    let height = panelHeight(sheet, in: geo.size.height)
+                    let open = shown ? max(0, drag) : height
+                    CheinColor.settingsGround
+                        .opacity((shown ? max(0, 1 - max(0, drag) / max(height, 1)) : 0) * 0.55)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { model.sheet = nil }
+                    panel(sheet, height: height, scrim: true)
+                        .offset(y: open)
+                        .scaleEffect(sheet.pops ? (shown ? 1 : 0.92) : 1)
+                }
                 if model.sheet == nil, model.dialog != nil {
                     L19DialogCard()
+                        .transition(.scale(scale: 0.92).combined(with: .opacity))
+                }
+                L19PosterCard()
+                L19SealCard()
+            }
+            .animation(dragging || reduceMotion ? nil : (model.sheet?.pops == true ? CheinMotion.pop : CheinMotion.sheet), value: model.sheet?.id)
+            .animation(dragging || reduceMotion ? nil : CheinMotion.sheet, value: drag)
+            .animation(dragging || reduceMotion ? nil : CheinMotion.sheet, value: shown)
+            .animation(reduceMotion ? nil : CheinMotion.sheet, value: model.covered.count)
+            .animation(reduceMotion ? nil : CheinMotion.pop, value: model.dialog?.id)
+            .animation(reduceMotion ? nil : CheinMotion.push, value: settled)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
+        }
+        .overlay(alignment: .bottom) {
+            if model.sheet == nil, model.seal == nil {
+                L19OutcomeBanner()
+            }
+        }
+        .animation(reduceMotion ? nil : CheinMotion.sheet, value: model.outcomeTick)
+        .onChange(of: model.sheet?.id) { _, id in
+            drag = 0
+            if id == nil {
+                shown = false
+            } else if reduceMotion {
+                shown = true
+            } else {
+                shown = false
+                withAnimation(model.sheet?.pops == true ? CheinMotion.pop : CheinMotion.sheet) {
+                    shown = true
                 }
             }
-            .overlay(alignment: .bottom) {
-                if model.sheet == nil {
-                    L19OutcomeBanner()
+        }
+        .onChange(of: model.state) { _, _ in
+            guard !reduceMotion else { settled = true; return }
+            settled = false
+            withAnimation(CheinMotion.push) { settled = true }
+        }
+        .onChange(of: model.pageID) { _, _ in
+            guard !reduceMotion else { settled = true; return }
+            settled = false
+            withAnimation(CheinMotion.push) { settled = true }
+        }
+    }
+
+    private func panelHeight(_ sheet: L19Sheet, in height: CGFloat) -> CGFloat {
+        if sheet.pops { return height * 0.5 }
+        if sheet.prefersLarge || (sheet == .stop && model.arrived) { return max(height - CheinSpace.rowHeight, height * 0.5) }
+        return height * 0.5
+    }
+
+    private func panel(_ sheet: L19Sheet, height: CGFloat, scrim: Bool) -> some View {
+        VStack(spacing: 0) {
+            grabber(height: height, live: scrim)
+            Group {
+                if sheet == .stop, model.arrived, let stop = model.currentStop {
+                    L19NodeKit(stop: stop).id(stop.id)
+                } else if sheet == .stop {
+                    L19AheadStop()
+                } else {
+                    L19SheetHost(sheet: sheet)
                 }
             }
-            .animation(reduceMotion ? nil : CheinMotion.sheet, value: model.outcomeTick)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height, alignment: .top)
+        .background(CheinColor.ground, in: UnevenRoundedRectangle(topLeadingRadius: CheinRadius.sheet, topTrailingRadius: CheinRadius.sheet))
+        .overlay(alignment: .top) {
+            if scrim {
+                HStack(spacing: 0) {
+                    Color.clear
+                        .frame(width: CheinHit.minimum + CheinSpace.side)
+                        .allowsHitTesting(false)
+                    Color.clear
+                        .frame(height: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                        .gesture(sheetDrag(height: height))
+                    Color.clear
+                        .frame(width: CheinHit.minimum)
+                        .allowsHitTesting(false)
+                }
+                .padding(.top, CheinHit.minimum)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func grabber(height: CGFloat, live: Bool) -> some View {
+        let bar = Capsule()
+            .fill(CheinColor.secondaryFill)
+            .frame(width: CheinHit.minimum, height: CheinRadius.xs / 2)
+            .padding(.top, CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+            .accessibilityLabel(Text(L19Copy.close.text(lang)))
+        if live {
+            bar.gesture(sheetDrag(height: height))
+        } else {
+            bar
+        }
+    }
+
+    private func sheetDrag(height: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                dragging = true
+                drag = max(0, value.translation.height)
+            }
+            .onEnded { value in
+                dragging = false
+                if value.translation.height > height * 0.5 {
+                    withAnimation(CheinMotion.sheet) { drag = height }
+                    model.sheet = nil
+                    var reset = Transaction()
+                    reset.disablesAnimations = true
+                    withTransaction(reset) { drag = 0 }
+                } else {
+                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    private func edgeSwipe(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .local)
+            .onChanged { value in
+                guard !model.stack.isEmpty, model.sheet == nil, model.dialog == nil, model.seal == nil else { return }
+                guard value.startLocation.x <= CheinSpace.titleToContent else { return }
+                edge = max(0, value.translation.width)
+            }
+            .onEnded { value in
+                guard edge > 0, !model.stack.isEmpty, model.sheet == nil else {
+                    if edge != 0 { withAnimation(CheinMotion.swipeBackCancel) { edge = 0 } }
+                    return
+                }
+                let go = value.translation.width > width * 0.5
+                if go {
+                    withAnimation(CheinMotion.swipeBackFinish) { edge = width }
+                    model.back()
+                    var reset = Transaction()
+                    reset.disablesAnimations = true
+                    withTransaction(reset) { edge = 0 }
+                } else {
+                    withAnimation(CheinMotion.swipeBackCancel) { edge = 0 }
+                }
+            }
     }
 
     @ViewBuilder

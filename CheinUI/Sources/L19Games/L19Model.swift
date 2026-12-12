@@ -56,6 +56,13 @@ enum L19Sheet: String, Identifiable {
         default: return false
         }
     }
+
+    var pops: Bool { self == .item || self == .freeMenu }
+}
+
+struct L19Seal: Identifiable, Equatable {
+    let id = UUID()
+    var sub: CheinCopy
 }
 
 enum L19DialogKind {
@@ -138,8 +145,25 @@ final class L19Session: ObservableObject {
     @Published var pageID: String
     @Published var state: String
     @Published private(set) var stack: [L19Frame] = []
-    @Published var sheet: L19Sheet?
+    @Published var covered: [L19Sheet] = []
+    @Published var sheet: L19Sheet? {
+        didSet {
+            if sheetGuard { return }
+            if sheet == nil, let back = covered.popLast() {
+                sheetGuard = true
+                sheet = back
+                sheetGuard = false
+                return
+            }
+            if let old = oldValue, let sheet, old != sheet {
+                covered.append(old)
+            }
+        }
+    }
     @Published var dialog: L19Dialog?
+    @Published var seal: L19Seal?
+    @Published var poster = false
+    private var sheetGuard = false
     @Published var outcome: CheinCopy?
     @Published var outcomeTick = 0
     @Published var haptic: CheinHaptic = .selection
@@ -244,19 +268,36 @@ final class L19Session: ObservableObject {
         state = L19Session.known(pageID, next)
     }
 
+    func shutSheets() {
+        covered.removeAll()
+        sheet = nil
+        poster = false
+    }
+
+    func showSeal() {
+        seal = L19Seal(sub: theme.name)
+        pulse(.heavy)
+    }
+
+    func hideSeal() {
+        seal = nil
+    }
+
     func go(_ id: String, state: String = "normal", outcome: CheinCopy? = nil) {
         let target = CheinLink.to(id)
         stack.append(L19Frame(pageID: pageID, state: self.state))
         pageID = target
         self.state = L19Session.known(target, state)
-        sheet = nil
+        shutSheets()
         dialog = nil
+        seal = nil
         if let outcome { report(outcome) }
     }
 
     func back(quietly: Bool = false) {
         dialog = nil
-        sheet = nil
+        seal = nil
+        shutSheets()
         guard let last = stack.popLast() else {
             if !quietly { report(L19Copy.leftHere) }
             return
@@ -279,6 +320,10 @@ final class L19Session: ObservableObject {
     func cancelDialog() {
         dialog = nil
         report(CheinCopy(zh: "先留着", en: "Left it as it is"))
+    }
+
+    func dismissDialog() {
+        dialog = nil
     }
 
     func confirmDialog() {
@@ -318,7 +363,7 @@ final class L19Session: ObservableObject {
                 items.remove(at: index)
             }
             itemPrompt = nil
-            sheet = nil
+            shutSheets()
             self.dialog = nil
             report(L19Copy.dropped, haptic: .warning)
         }
@@ -431,7 +476,7 @@ final class L19Session: ObservableObject {
 
     func solveStop() {
         guard let stop = currentStop, !doneStops.contains(stop.id) else {
-            sheet = nil
+            shutSheets()
             show("normal")
             return
         }
@@ -440,13 +485,13 @@ final class L19Session: ObservableObject {
         points += 30
         let prize = L19Prizes.all[items.count % L19Prizes.all.count]
         items.append(L19Item(name: prize))
-        sheet = nil
+        shutSheets()
         show("normal")
         report(CheinCopy(zh: "背包 +1 · \(prize.zh)", en: "Backpack +1 · \(prize.en)"), haptic: .success)
     }
 
     func scanArrive() {
-        sheet = nil
+        shutSheets()
         report(L19Copy.scanned, haptic: .success)
         if let next = theme.orderedStops.first(where: { !doneStops.contains($0.id) }) {
             currentStopID = next.id
@@ -474,7 +519,7 @@ final class L19Session: ObservableObject {
 
     func jumpChapter(_ index: Int) {
         chapterIndex = index
-        sheet = nil
+        shutSheets()
         show("gate")
         let name = chapter.name
         report(CheinCopy(zh: "已翻到\(name.zh)", en: "Opened \(name.en)"))
@@ -526,7 +571,7 @@ final class L19Session: ObservableObject {
         let name = itemPrompt.name
         items.remove(at: index)
         self.itemPrompt = nil
-        sheet = nil
+        shutSheets()
         report(
             CheinCopy(
                 zh: "\(L19Copy.usedItem.zh) \(name.zh) · \(L19Copy.staminaUp.zh)",
@@ -538,13 +583,13 @@ final class L19Session: ObservableObject {
 
     func keepItem() {
         itemPrompt = nil
-        sheet = nil
+        shutSheets()
         report(L19Copy.keptItem)
     }
 
     func keepEvidence() {
         evidenceKept = true
-        sheet = nil
+        shutSheets()
         report(L19Copy.keptClue, haptic: .success)
     }
 
@@ -577,27 +622,29 @@ final class L19Session: ObservableObject {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(link, forType: .string)
         #endif
-        sheet = nil
+        shutSheets()
         report(L19Copy.linkCopied, haptic: .success)
     }
 
     func shareWeChat() {
-        sheet = nil
+        shutSheets()
         report(L19Copy.sentWeChat, haptic: .success)
     }
 
     func shareMoments() {
-        sheet = nil
+        shutSheets()
         report(L19Copy.sharedMoments, haptic: .success)
     }
 
     func makePoster() {
-        sheet = nil
+        shutSheets()
+        poster = true
         report(L19Copy.posterReady, haptic: .success)
     }
 
     func saveImage() {
-        sheet = nil
+        shutSheets()
+        poster = false
         report(L19Copy.savedPhotos, haptic: .success)
     }
 
@@ -719,7 +766,7 @@ final class L19Session: ObservableObject {
     func continueKit() {
         let prize = pendingPrize
         pendingPrize = nil
-        sheet = nil
+        shutSheets()
         show("normal")
         if let prize {
             report(CheinCopy(zh: "背包 +1 · \(prize.zh)", en: "Backpack +1 · \(prize.en)"), haptic: .success)
