@@ -30,36 +30,36 @@
 
   const css = document.createElement('style');
   css.textContent = `
-.om-lv{margin:0 16px 14px;padding:16px;border-radius:20px;background:linear-gradient(135deg,rgba(94,92,230,.32),rgba(10,132,255,.16));display:flex;flex-direction:column;gap:10px}
+.om-lv{margin:0 16px 14px;padding:16px;border-radius:22px;background:linear-gradient(135deg,rgba(94,92,230,.32),rgba(10,132,255,.16));display:flex;flex-direction:column;gap:10px}
 .om-lv .top{display:flex;justify-content:space-between;align-items:baseline}
 .om-lv .top b{font:700 20px var(--sysd)}.om-lv .top span{font-size:13px;color:var(--ink2)}
 .om-bar{height:10px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden}
 .om-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#5E5CE6,#0A84FF)}
-.om-lv small{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.om-lv small{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .om-week{display:flex;gap:6px;align-items:center}
 .om-week span{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--ink3)}
 .om-week span i{width:24px;height:24px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.1);font-style:normal;font-size:12px}
 .om-week span.on i{background:#FF9F0A;color:#000;font-weight:700}
 .om-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 16px 14px}
-.om-tile{padding:14px;border-radius:18px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;gap:4px;cursor:pointer;border:0;color:var(--ink);text-align:left;font:inherit}
+.om-tile{padding:14px;border-radius:16px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;gap:4px;cursor:pointer;border:0;color:var(--ink);text-align:left;font:inherit}
 .om-tile:active{transform:scale(.97)}
-.om-tile small{font-size:12.5px;color:var(--ink3)}.om-tile b{font:700 24px var(--sysd);font-variant-numeric:tabular-nums}.om-tile span{font-size:12.5px;color:var(--ink2)}
+.om-tile small{font-size:12px;color:var(--ink3)}.om-tile b{font:700 24px var(--sysd);font-variant-numeric:tabular-nums}.om-tile span{font-size:12px;color:var(--ink2)}
 .om-stacks{display:flex;gap:14px;overflow-x:auto;padding:4px 16px 14px;scrollbar-width:none;scroll-snap-type:x mandatory}
 .om-stacks::-webkit-scrollbar{display:none}
 .om-stack{flex:0 0 auto;width:120px;scroll-snap-align:start;cursor:pointer;border:0;background:none;color:var(--ink);padding:0;text-align:left}
 .om-stack .deck{position:relative;height:150px;margin-bottom:8px}
-.om-stack .deck i{position:absolute;inset:0;border-radius:14px;background:center/cover #333;box-shadow:0 8px 18px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.85)}
+.om-stack .deck i{position:absolute;inset:0;border-radius:12px;background:center/cover #333;box-shadow:0 8px 18px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.85)}
 .om-stack .deck i:nth-child(1){transform:rotate(-7deg) translate(-6px,4px)}.om-stack .deck i:nth-child(2){transform:rotate(5deg) translate(6px,2px)}
-.om-stack b{display:block;font-size:14px}.om-stack span{font-size:12px;color:var(--ink3)}
+.om-stack b{display:block;font-size:13px}.om-stack span{font-size:12px;color:var(--ink3)}
 .om-post{display:flex;gap:10px;padding:12px 16px;cursor:pointer}
-.om-post img{width:64px;height:64px;border-radius:10px;object-fit:cover;flex:0 0 auto}
-.om-post .tx{flex:1;min-width:0}.om-post p{margin:0 0 4px;font-size:14.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.om-post span{font-size:12px;color:var(--ink3)}
-.om-compose{display:flex;align-items:center;gap:10px;margin:0 16px 6px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);color:var(--ink3);cursor:pointer}
+.om-post img{width:64px;height:64px;border-radius:8px;object-fit:cover;flex:0 0 auto}
+.om-post .tx{flex:1;min-width:0}.om-post p{margin:0 0 4px;font-size:15px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.om-post span{font-size:12px;color:var(--ink3)}
+.om-compose{display:flex;align-items:center;gap:10px;margin:0 16px 6px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);color:var(--ink3);cursor:pointer}
 .om-code{display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 16px 8px;text-align:center}
 .om-code .qr{width:200px;height:200px;border-radius:22px;background:#fff;color:#000;display:grid;place-items:center}
-.om-code b{font:700 22px var(--mono);letter-spacing:2px}
+.om-code b{font:700 20px var(--mono);letter-spacing:2px}
 .cb-deck{margin:0 16px 22px}
-.cb-deck .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.cb-deck .hd b{font:700 18px var(--sysd)}.cb-deck .hd span{color:var(--ink3);font-size:13px}
+.cb-deck .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.cb-deck .hd b{font:700 17px var(--sysd)}.cb-deck .hd span{color:var(--ink3);font-size:13px}
 .cb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .cb-card{aspect-ratio:3/4;border-radius:12px;background:center/cover #2a2a2e;position:relative;overflow:hidden;cursor:pointer;border:0;padding:0;transition:transform .3s var(--el)}
 .cb-card:active{transform:scale(.95)}
@@ -67,12 +67,12 @@
 .cb-card.locked{background:repeating-linear-gradient(45deg,#1c1c20,#1c1c20 8px,#222226 8px,#222226 16px)}
 .cb-card.locked span{color:var(--ink3);text-shadow:none}
 .cb-seal{display:grid;place-items:center;background:#F4EEE2}
-.cb-seal em{width:58%;aspect-ratio:1;border-radius:10px;background:#C8102E;color:#fff;display:grid;place-items:center;font:700 22px "Songti SC",serif;font-style:normal;transform:rotate(-6deg)}
-.om-empty{margin:0 16px 14px;padding:18px;border-radius:20px;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:8px}
-.om-empty b{font:700 18px var(--sysd)}.om-empty p{margin:0;color:var(--ink2);font-size:14px;line-height:1.45}
+.cb-seal em{width:58%;aspect-ratio:1;border-radius:8px;background:#C8102E;color:#fff;display:grid;place-items:center;font:700 20px "Songti SC",serif;font-style:normal;transform:rotate(-6deg)}
+.om-empty{margin:0 16px 14px;padding:18px;border-radius:22px;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:8px}
+.om-empty b{font:700 17px var(--sysd)}.om-empty p{margin:0;color:var(--ink2);font-size:13px;line-height:1.45}
 .om-empty .btn{margin-top:6px}
 /* profile-edit: 更换背景 as a full-width row (AUDIT-2 P2 #16) */
-.member-bgbtn{display:flex!important;width:calc(100% - 32px);margin:14px 16px 0;min-height:44px;justify-content:center;border-radius:14px!important;font-size:15px!important;padding:0 14px!important}
+.member-bgbtn{display:flex!important;width:calc(100% - 32px);margin:14px 16px 0;min-height:44px;justify-content:center;border-radius:12px!important;font-size:15px!important;padding:0 14px!important}
 `;
   document.head.appendChild(css);
 
@@ -107,7 +107,7 @@
   };
   P.sheets = P.sheets || {};
   P.sheets['player-code'] = () => `<h4>我的玩家码</h4><div class="om-code"><div class="qr" role="img" aria-label="玩家二维码">${I('qr', 160)}</div><b>${LV.code}</b><p class="muted small" style="margin:0">好友扫码或输入玩家码注册，你们各得 200 积分。已邀请 3 人。</p><div class="row" style="width:100%;gap:10px"><button class="btn secondary" data-toast="玩家码已复制">复制玩家码</button><button class="btn primary" data-sheet="share">发给好友</button></div></div>`;
-  P.sheets['share-profile'] = () => `<h4>分享我的主页</h4><div class="pad"><div style="border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#2b2a5a,#0b1730);padding:20px;display:flex;flex-direction:column;gap:12px" role="img" aria-label="主页分享卡片"><div class="row"><img class="avatar" src="${P.data.me.avatar}" width="54" height="54" alt=""><div><b style="font:700 19px var(--sysd)">${esc(P.data.me.name)}</b><div class="small muted">Lv.${LV.lv} ${esc(LV.name)} · 上海</div></div></div><div class="row" style="gap:18px"><div><b style="font:700 22px var(--sysd)">18</b><div class="tiny muted">印章</div></div><div><b style="font:700 22px var(--sysd)">12.9%</b><div class="tiny muted">城市点亮</div></div><div><b style="font:700 22px var(--sysd)">42.6</b><div class="tiny muted">公里</div></div></div><div class="tiny muted">${LV.code} · 城瘾 CHEIN</div></div><div class="row" style="gap:10px;margin-top:14px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button><button class="btn primary" data-sheet="share">分享</button></div></div>`;
+  P.sheets['share-profile'] = () => `<h4>分享我的主页</h4><div class="pad"><div style="border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#2b2a5a,#0b1730);padding:20px;display:flex;flex-direction:column;gap:12px" role="img" aria-label="主页分享卡片"><div class="row"><img class="avatar" src="${P.data.me.avatar}" width="54" height="54" alt=""><div><b style="font:700 20px var(--sysd)">${esc(P.data.me.name)}</b><div class="small muted">Lv.${LV.lv} ${esc(LV.name)} · 上海</div></div></div><div class="row" style="gap:18px"><div><b style="font:700 20px var(--sysd)">18</b><div class="tiny muted">印章</div></div><div><b style="font:700 20px var(--sysd)">12.9%</b><div class="tiny muted">城市点亮</div></div><div><b style="font:700 20px var(--sysd)">42.6</b><div class="tiny muted">公里</div></div></div><div class="tiny muted">${LV.code} · 城瘾 CHEIN</div></div><div class="row" style="gap:10px;margin-top:14px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button><button class="btn primary" data-sheet="share">分享</button></div></div>`;
 
   /* ---------------- growth: level + streak first ---------------- */
   const gr = P.pages.growth;

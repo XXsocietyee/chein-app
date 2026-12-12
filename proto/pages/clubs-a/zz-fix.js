@@ -11,13 +11,13 @@
 .clubs-a-post .clubs-a-mod{display:none}
 .clubs-a-tabs .seg{margin:0}
 .clubs-a-quit{min-height:44px}
-.cz-ai .hero{margin:4px 16px 16px;padding:18px;border-radius:20px;background:linear-gradient(135deg,rgba(94,92,230,.35),rgba(10,132,255,.18));border:.5px solid rgba(255,255,255,.12)}
+.cz-ai .hero{margin:4px 16px 16px;padding:18px;border-radius:22px;background:linear-gradient(135deg,rgba(94,92,230,.35),rgba(10,132,255,.18));border:.5px solid rgba(255,255,255,.12)}
 .cz-ai .hero b{display:block;font:700 20px var(--sysd);margin-bottom:6px}
-.cz-ai .hero p{margin:0;color:var(--ink2);font-size:14px;line-height:1.5}
-.cz-ai .plan{margin:0 16px 12px;padding:14px 16px;border-radius:18px;background:var(--elev)}
+.cz-ai .hero p{margin:0;color:var(--ink2);font-size:13px;line-height:1.5}
+.cz-ai .plan{margin:0 16px 12px;padding:14px 16px;border-radius:16px;background:var(--elev)}
 .cz-ai .plan b{display:block;font:700 17px var(--sysd)}
 .cz-ai .plan .meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 10px;color:var(--ink2);font-size:13px}
-.cz-ai .plan ol{margin:0;padding-left:20px;color:var(--ink2);font-size:14px;line-height:1.6}
+.cz-ai .plan ol{margin:0;padding-left:20px;color:var(--ink2);font-size:13px;line-height:1.6}
 .cz-ai .think{display:flex;flex-direction:column;align-items:center;gap:14px;padding:60px 24px;text-align:center;color:var(--ink2)}
 .cz-ai .think i{width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:#0A84FF;animation:spin 1s linear infinite}
 `;

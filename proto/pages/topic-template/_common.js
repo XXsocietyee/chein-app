@@ -50,7 +50,7 @@
     .topic-template-tabs button.sel::after{content:"";position:absolute;left:8%;right:8%;bottom:-1px;height:2px;border-radius:1px;background:var(--ink)}
     .topic-template-bar{position:sticky;bottom:0;z-index:20;display:flex;gap:10px;align-items:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--glass-strong);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);border-top:1px solid var(--line);margin-top:24px}
     .topic-template-bar .btn{flex:1}
-    .topic-template-kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:14px}
+    .topic-template-kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:13px}
     .topic-template-kv span{color:var(--ink3)}
     .topic-template-insert{animation:topic-template-in .42s var(--spring)}
     @keyframes topic-template-in{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}

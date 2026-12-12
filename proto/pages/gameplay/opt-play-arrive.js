@@ -19,23 +19,23 @@
 .op-ring.hl{border:2px solid #30D158;background:rgba(48,209,88,.12);box-shadow:0 0 0 6px rgba(48,209,88,.08)}
 .op-target{position:absolute;left:50%;top:48%;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:4px;z-index:2}
 .op-target i{width:34px;height:34px;border-radius:50%;background:#C8102E;border:3px solid #fff;display:grid;place-items:center;color:#fff;font:700 13px var(--sys);font-style:normal}
-.op-target b{font:600 12px var(--sys);background:rgba(0,0,0,.6);padding:2px 8px;border-radius:9px}
+.op-target b{font:600 12px var(--sys);background:rgba(0,0,0,.6);padding:2px 8px;border-radius:8px}
 .op-me{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#0A84FF;box-shadow:0 0 0 3px #fff;z-index:2;transition:left 1s var(--ease),top 1s var(--ease)}
 .op-me::before{content:"";position:absolute;left:50%;top:50%;width:var(--acc,40px);height:var(--acc,40px);margin:calc(var(--acc,40px)/-2) 0 0 calc(var(--acc,40px)/-2);border-radius:50%;background:rgba(10,132,255,.18);border:1px solid rgba(10,132,255,.45)}
-.op-pill{display:inline-flex;align-items:center;gap:8px;align-self:center;margin-top:-34px;position:relative;z-index:3;height:36px;padding:0 14px;border-radius:18px;background:rgba(28,28,32,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:.5px solid rgba(255,255,255,.14);font:600 13.5px var(--sys);font-variant-numeric:tabular-nums}
+.op-pill{display:inline-flex;align-items:center;gap:8px;align-self:center;margin-top:-34px;position:relative;z-index:3;height:36px;padding:0 14px;border-radius:16px;background:rgba(28,28,32,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:.5px solid rgba(255,255,255,.14);font:600 13px var(--sys);font-variant-numeric:tabular-nums}
 .op-pill .d{width:8px;height:8px;border-radius:50%}
-.op-h{font:700 22px var(--sysd);margin:4px 0 0}
+.op-h{font:700 20px var(--sysd);margin:4px 0 0}
 .op-p{margin:0;color:var(--ink2);line-height:1.55;font-size:15px}
 .op-steps{display:flex;gap:6px}
 .op-steps span{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.14)}
 .op-steps span.on{background:#30D158}
-.op-card{background:rgba(28,28,32,.7);border:.5px solid rgba(255,255,255,.08);border-radius:18px;padding:16px}
-.op-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:14.5px}
+.op-card{background:rgba(28,28,32,.7);border:.5px solid rgba(255,255,255,.08);border-radius:16px;padding:16px}
+.op-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:15px}
 .op-row+.op-row{border-top:.5px solid rgba(255,255,255,.08)}
 .op-row span{color:var(--ink2)}
 .op-bar{position:sticky;bottom:0;margin:16px -16px 0;padding:12px 16px 30px;background:linear-gradient(rgba(10,10,11,0),#0A0A0B 40%);display:flex;flex-direction:column;gap:10px;z-index:5}
 .op-bar .btn{height:52px}
-.op-tag{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--sys);padding:4px 10px;border-radius:10px;background:rgba(255,255,255,.1)}
+.op-tag{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--sys);padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.1)}
 .op-tag.ok{background:rgba(48,209,88,.16);color:#5BE584}.op-tag.warn{background:rgba(255,159,10,.16);color:#FFB340}.op-tag.err{background:rgba(255,69,58,.16);color:#FF6961}
 .op-cam{position:absolute;inset:0;background:#000 center/cover;filter:saturate(.8) brightness(.7)}
 .op-cam-ui{position:relative;z-index:2;min-height:100%;display:flex;flex-direction:column;align-items:center;padding:110px 24px 40px;color:#fff;text-align:center}
@@ -53,13 +53,13 @@
 .op-score{display:flex;align-items:center;gap:16px}
 .op-score .ring{width:86px;height:86px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c,#30D158) calc(var(--v)*3.6deg),rgba(255,255,255,.12) 0);position:relative;flex:0 0 auto}
 .op-score .ring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:#16161a}
-.op-score .ring b{position:relative;font:800 26px var(--sysd);font-variant-numeric:tabular-nums}
-.op-check{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:14.5px}
-.op-check i{width:22px;height:22px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;font-style:normal;font:700 13px var(--sys)}
+.op-score .ring b{position:relative;font:800 24px var(--sysd);font-variant-numeric:tabular-nums}
+.op-check{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:15px}
+.op-check i{width:22px;height:22px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto;font-style:normal;font:700 13px var(--sys)}
 .op-check i.y{background:rgba(48,209,88,.2);color:#5BE584}.op-check i.n{background:rgba(255,69,58,.2);color:#FF6961}
 .op-pending{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:28px 18px}
 .op-spin{width:56px;height:56px;border-radius:50%;border:4px solid rgba(255,255,255,.12);border-top-color:#FFB340;animation:spin 1s linear infinite}
-.op-photo{height:220px;border-radius:18px;background:center/cover;position:relative;overflow:hidden}
+.op-photo{height:220px;border-radius:16px;background:center/cover;position:relative;overflow:hidden}
 .op-photo .stamp{position:absolute;right:12px;bottom:12px}
 @media (prefers-reduced-motion:reduce){.op-frame .scan,.op-spin{animation:none}}
 `;
@@ -153,7 +153,7 @@
       const ok = state === 'success'; const bad = state === 'invalid';
       return `<div class="op-cam" style="background-image:url(assets/fe-night.jpg)" aria-hidden="true"></div><div class="op-cam-ui">
         <b style="font:700 20px var(--sysd)">${ok ? '已确认到达' : bad ? '这个码不属于这一站' : '对准站点的城瘾码'}</b>
-        <span style="opacity:.8;margin-top:6px;font-size:14px">${ok ? '老码头 · 第 3 站' : bad ? '这是「外白渡桥」的码。走到老码头再扫一次。' : '码牌一般贴在门口或柜台上'}</span>
+        <span style="opacity:.8;margin-top:6px;font-size:13px">${ok ? '老码头 · 第 3 站' : bad ? '这是「外白渡桥」的码。走到老码头再扫一次。' : '码牌一般贴在门口或柜台上'}</span>
         <div class="op-frame${ok ? ' ok' : ''}" role="img" aria-label="扫码框"><i></i><i></i><i></i><i></i>${ok || bad ? '' : '<span class="scan"></span>'}</div>
         ${ok ? `<button class="btn primary" style="width:100%;height:52px" data-op-scanok>按住盖印</button>` : bad ? `<button class="btn primary" style="width:100%;height:52px" data-state="normal">再扫一次</button>` : ''}
         <div class="op-cam-btns"><button class="${state === 'torch' ? 'on' : ''}" data-state="${state === 'torch' ? 'normal' : 'torch'}" aria-label="手电筒" aria-pressed="${state === 'torch'}">${I('sparkle', 24)}</button><button class="op-shutter" aria-label="识别" data-busy data-busy-then='{"state":"success"}'></button><button data-state="manual" aria-label="手动输入编号">${I('pencil', 22)}</button></div>
@@ -168,15 +168,15 @@
     states: ['consent', 'capture', 'scoring', 'pass', 'fail', 'pending'],
     nav: { title: '拍照证明' },
     render: ({ state }) => {
-      const task = `<div class="op-card"><span class="op-tag">任务</span><div class="op-h" style="font-size:18px;margin-top:8px">拍下门牌上的年份</div><p class="op-p">门牌在老码头 3 号门左侧，铜色，数字要清楚。</p></div>`;
+      const task = `<div class="op-card"><span class="op-tag">任务</span><div class="op-h" style="font-size:17px;margin-top:8px">拍下门牌上的年份</div><p class="op-p">门牌在老码头 3 号门左侧，铜色，数字要清楚。</p></div>`;
       if (state === 'consent') return `<div class="op-wrap">${task}<div class="op-card"><div class="op-h" style="font-size:17px">照片怎么用</div><p class="op-p">照片只用来判定这一站是否完成，会给你一个参考分。不公开，30 天后自动删除；你可以随时在设置里撤回。</p></div><div class="op-bar"><button class="btn primary" data-state="capture">同意并拍照</button><button class="btn secondary" data-push="play-scan">改用扫码</button></div></div>`;
-      if (state === 'capture') return `<div class="op-cam" style="background-image:url(assets/fe-night.jpg)" aria-hidden="true"></div><div class="op-cam-ui"><b style="font:700 20px var(--sysd)">把门牌放进框里</b><span style="opacity:.8;margin-top:6px;font-size:14px">数字清楚、不要反光</span><div class="op-frame" style="height:180px"><i></i><i></i><i></i><i></i></div><div class="op-cam-btns"><button data-toast="已打开相册" aria-label="从相册选">${I('image', 22)}</button><button class="op-shutter" aria-label="拍照" data-state="scoring"></button><button data-toast="已切换镜头" aria-label="切换镜头">${I('camera', 22)}</button></div></div>`;
-      if (state === 'scoring') return `<div class="op-wrap"><div class="op-photo" style="background-image:url(assets/fe-night.jpg)" role="img" aria-label="你拍的照片"></div><div class="op-card op-pending" role="status" aria-live="polite"><div class="op-spin" aria-hidden="true"></div><div class="op-h" style="font-size:18px">正在看照片…</div><p class="op-p">一般 3 秒内出结果</p></div></div>`;
-      if (state === 'pending') return `<div class="op-wrap"><div class="op-photo" style="background-image:url(assets/fe-night.jpg)"></div><div class="op-card op-pending" role="status"><div class="op-spin" aria-hidden="true"></div><div class="op-h" style="font-size:18px">结果待确认</div><p class="op-p">照片已上传，判定结果还没回来。不会算失败，回到故事里也会继续等。</p><button class="btn secondary small" data-busy data-busy-then='{"state":"pass"}'>现在重试</button></div></div>`;
+      if (state === 'capture') return `<div class="op-cam" style="background-image:url(assets/fe-night.jpg)" aria-hidden="true"></div><div class="op-cam-ui"><b style="font:700 20px var(--sysd)">把门牌放进框里</b><span style="opacity:.8;margin-top:6px;font-size:13px">数字清楚、不要反光</span><div class="op-frame" style="height:180px"><i></i><i></i><i></i><i></i></div><div class="op-cam-btns"><button data-toast="已打开相册" aria-label="从相册选">${I('image', 22)}</button><button class="op-shutter" aria-label="拍照" data-state="scoring"></button><button data-toast="已切换镜头" aria-label="切换镜头">${I('camera', 22)}</button></div></div>`;
+      if (state === 'scoring') return `<div class="op-wrap"><div class="op-photo" style="background-image:url(assets/fe-night.jpg)" role="img" aria-label="你拍的照片"></div><div class="op-card op-pending" role="status" aria-live="polite"><div class="op-spin" aria-hidden="true"></div><div class="op-h" style="font-size:17px">正在看照片…</div><p class="op-p">一般 3 秒内出结果</p></div></div>`;
+      if (state === 'pending') return `<div class="op-wrap"><div class="op-photo" style="background-image:url(assets/fe-night.jpg)"></div><div class="op-card op-pending" role="status"><div class="op-spin" aria-hidden="true"></div><div class="op-h" style="font-size:17px">结果待确认</div><p class="op-p">照片已上传，判定结果还没回来。不会算失败，回到故事里也会继续等。</p><button class="btn secondary small" data-busy data-busy-then='{"state":"pass"}'>现在重试</button></div></div>`;
       const pass = state === 'pass'; const v = pass ? 86 : 42;
       const checks = pass ? [['y', '能看出是门牌'], ['y', '年份数字清楚：1927'], ['y', '拍摄位置在站点 50 米内']] : [['y', '能看出是门牌'], ['n', '数字反光，看不清年份'], ['n', '画面太暗']];
       return `<div class="op-wrap"><div class="op-photo" style="background-image:url(assets/fe-night.jpg)" role="img" aria-label="你拍的照片">${pass ? '<span class="op-tag ok stamp">已通过</span>' : ''}</div>
-        <div class="op-card"><div class="op-score"><div class="ring" style="--v:${v};--c:${pass ? '#30D158' : '#FF9F0A'}" role="img" aria-label="参考分 ${v} 分，满分 100"><b>${v}</b></div><div><div class="op-h" style="font-size:18px">${pass ? '参考分 86 · 通过' : '参考分 42 · 再拍一张'}</div><p class="op-p">${pass ? '70 分以上就算完成这一站' : '70 分以上算完成。换个角度避开反光试试。'}</p></div></div>
+        <div class="op-card"><div class="op-score"><div class="ring" style="--v:${v};--c:${pass ? '#30D158' : '#FF9F0A'}" role="img" aria-label="参考分 ${v} 分，满分 100"><b>${v}</b></div><div><div class="op-h" style="font-size:17px">${pass ? '参考分 86 · 通过' : '参考分 42 · 再拍一张'}</div><p class="op-p">${pass ? '70 分以上就算完成这一站' : '70 分以上算完成。换个角度避开反光试试。'}</p></div></div>
         <div style="margin-top:10px">${checks.map(([k, t]) => `<div class="op-check"><i class="${k}" aria-hidden="true">${k === 'y' ? '✓' : '!'}</i><span>${k === 'y' ? '' : '<span class="sr">未通过：</span>'}${esc(t)}</span></div>`).join('')}</div></div>
         <div class="op-bar">${pass ? '<button class="btn primary" data-op-proof>按住盖印</button>' : '<button class="btn primary" data-state="capture">重拍</button><button class="btn secondary" data-sheet="opAppealPhoto">认为判错了？申诉</button>'}</div></div>`;
     },

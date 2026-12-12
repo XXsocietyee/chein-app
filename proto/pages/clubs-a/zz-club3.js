@@ -92,14 +92,14 @@
     else { const sh = scr && scr.querySelector('.clubs-a-id .glass-btn[aria-label="分享"], .clubs-a-id .glass-btn:not(.cz-more)'); if (sh) setTimeout(() => sh.click(), 280); }
   });
   const css = `/* 进入频道: a grey pill button (owner rule: no blue text-only buttons); 36pt visual inside a 44pt hit area */
-.cz-chan{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;height:36px;margin-left:10px;padding:0 14px 0 12px;border:.5px solid rgba(255,255,255,.14);border-radius:18px;background:rgba(255,255,255,.12);color:var(--ink);font:600 14px var(--sys);cursor:pointer;position:relative;transition:transform .2s var(--spring)}
+.cz-chan{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;height:36px;margin-left:10px;padding:0 14px 0 12px;border:.5px solid rgba(255,255,255,.14);border-radius:16px;background:rgba(255,255,255,.12);color:var(--ink);font:600 13px var(--sys);cursor:pointer;position:relative;transition:transform .2s var(--spring)}
 .cz-chan::after{content:"";position:absolute;inset:-4px}
 .cz-chan:active{transform:scale(.95)}
 .clubs-a-id .clubs-a-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .cz-more{margin-left:8px}
 .cz-mgr{display:flex;gap:8px;margin:6px 16px 10px}
-.cz-mgr button{flex:1;min-height:52px;border:0;border-radius:16px;background:rgba(255,255,255,.08);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12.5px var(--sys);cursor:pointer;position:relative}
-.cz-mgr em{position:absolute;top:6px;right:12px;min-width:18px;height:18px;border-radius:9px;background:#FF453A;color:#fff;font:600 12px var(--sys);font-style:normal;display:grid;place-items:center;padding:0 5px}
+.cz-mgr button{flex:1;min-height:52px;border:0;border-radius:16px;background:rgba(255,255,255,.08);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12px var(--sys);cursor:pointer;position:relative}
+.cz-mgr em{position:absolute;top:6px;right:12px;min-width:18px;height:18px;border-radius:8px;background:#FF453A;color:#fff;font:600 12px var(--sys);font-style:normal;display:grid;place-items:center;padding:0 5px}
 .jr-row{align-items:flex-start;transition:transform .35s var(--ease),opacity .3s}
 .jr-row .tx span{white-space:normal}
 .jr-acts{display:flex;flex-direction:column;gap:6px}

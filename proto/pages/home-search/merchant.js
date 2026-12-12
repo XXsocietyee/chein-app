@@ -50,10 +50,10 @@
 .${K}intro{position:relative;min-height:calc(100% + 0px);margin-top:-106px}
 .${K}hero{position:absolute;inset:0;background:center 30%/cover no-repeat;z-index:0}
 .${K}hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,11,.55) 0%,rgba(10,10,11,.05) 30%,rgba(10,10,11,.2) 55%,#0A0A0B 92%)}
-.${K}intro .t{position:relative;z-index:1;padding:150px 20px 0;font:800 32px/1.25 var(--sysd);white-space:pre-line;animation:rise .6s var(--spring) both}
+.${K}intro .t{position:relative;z-index:1;padding:150px 20px 0;font:800 34px/1.25 var(--sysd);white-space:pre-line;animation:rise .6s var(--spring) both}
 .${K}intro .foot{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:0 16px 40px;display:flex;flex-direction:column;gap:14px;align-items:center}
 .${K}intro .foot .btn{animation:rise .6s .1s var(--spring) both}
-.${K}intro .claim{background:none;border:0;color:var(--ink2);font:14px var(--sys);cursor:pointer;padding:8px}
+.${K}intro .claim{background:none;border:0;color:var(--ink2);font:13px var(--sys);cursor:pointer;padding:8px}
 .${K}head{margin:6px 16px 20px}
 .${K}meta{display:flex;justify-content:space-between;font:600 13px var(--sys);color:var(--ink2);margin-bottom:10px;font-variant-numeric:tabular-nums}
 .${K}prog{display:flex;gap:6px}.${K}prog i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.14);transition:background .4s}.${K}prog i.on{background:#F8F8F8}
@@ -64,20 +64,20 @@
 .${K}gt{margin:24px 32px 8px;font-size:13px;color:var(--ink3)}
 .${K}row{display:flex;align-items:center;gap:12px;min-height:52px;padding:12px 16px;position:relative;cursor:text}
 .${K}row+.${K}row,.${K}err+.${K}row{border-top:.5px solid var(--line)}
-.${K}row .l{flex:0 0 84px;font:500 16px var(--sys);color:var(--ink)}
+.${K}row .l{flex:0 0 84px;font:500 15px var(--sys);color:var(--ink)}
 html[lang="en"] .${K}row .l{flex:0 0 auto;min-width:84px;max-width:48%;white-space:nowrap}
-.${K}row input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:16px var(--sys);text-align:right;padding:0}
+.${K}row input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font:15px var(--sys);text-align:right;padding:0}
 .${K}row input::placeholder{color:var(--ph)}
 .${K}row.tap{cursor:pointer}.${K}row.tap:active{background:rgba(255,255,255,.05)}
-.${K}row .v{flex:1;min-width:0;text-align:right;font-size:16px;color:var(--ink);line-height:1.35;overflow-wrap:anywhere}
+.${K}row .v{flex:1;min-width:0;text-align:right;font-size:15px;color:var(--ink);line-height:1.35;overflow-wrap:anywhere}
 .${K}row .v.ph{color:var(--ph)}
 .${K}row .chev{width:14px;height:14px;opacity:.45;flex:0 0 auto}
 .${K}row.bad .l{color:#FF6961}
 .${K}err{display:flex;gap:6px;align-items:center;padding:0 16px 12px;color:#FF6961;font-size:13px}
-.${K}ta{display:block;width:100%;min-height:120px;background:none;border:0;outline:none;color:var(--ink);font:16px/1.5 var(--sys);padding:14px 16px 4px;resize:none;field-sizing:content}
+.${K}ta{display:block;width:100%;min-height:120px;background:none;border:0;outline:none;color:var(--ink);font:15px/1.5 var(--sys);padding:14px 16px 4px;resize:none;field-sizing:content}
 .${K}cnt{text-align:right;padding:0 16px 12px;font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums}
 .${K}up{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;gap:12px}
-.${K}box{width:96px;height:96px;border-radius:14px;border:1.5px dashed rgba(255,255,255,.28);display:grid;place-items:center;color:var(--ink2);background:rgba(255,255,255,.04);cursor:pointer;position:relative;overflow:hidden;flex:0 0 auto}
+.${K}box{width:96px;height:96px;border-radius:12px;border:1.5px dashed rgba(255,255,255,.28);display:grid;place-items:center;color:var(--ink2);background:rgba(255,255,255,.04);cursor:pointer;position:relative;overflow:hidden;flex:0 0 auto}
 .${K}box img{width:100%;height:100%;object-fit:cover}
 .${K}box.busy::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.45) url() center/22px no-repeat}
 .${K}box .spin{position:absolute;width:24px;height:24px;border-radius:50%;border:2px solid #fff;border-right-color:transparent;animation:spin .8s linear infinite}
@@ -105,7 +105,7 @@ html[lang="en"] .${K}row .l{flex:0 0 auto;min-width:84px;max-width:48%;white-spa
 .${K}tli.done i{background:#30D158}.${K}tli.cur i{background:#FF9F0A;box-shadow:0 0 0 4px rgba(255,159,10,.2)}.${K}tli.bad i{background:#FF453A}
 .${K}tli b{display:block;font:600 15px var(--sys)}.${K}tli span{font-size:13px;color:var(--ink2)}
 .${K}stcard{margin:0 16px 12px;padding:16px;border-radius:16px;background:rgba(28,28,30,.72)}
-.${K}stcard p{margin:8px 0 12px;color:var(--ink2);font-size:14px;line-height:1.5}
+.${K}stcard p{margin:8px 0 12px;color:var(--ink2);font-size:13px;line-height:1.5}
 .${K}xfer{margin:0 16px 12px;padding:16px;border-radius:16px;background:rgba(255,159,10,.10);border:.5px solid rgba(255,159,10,.3)}
 .${K}xfer b{display:block;font:600 15px var(--sys)}.${K}xfer small{color:var(--ink2)}
 .${K}xfer .r{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
@@ -146,10 +146,10 @@ html[lang="en"] .${K}row .l{flex:0 0 auto;min-width:84px;max-width:48%;white-spa
         let body = '';
         if (st === 1) body = `<div class="${K}grp">${inRow('name', '店铺名称', '品牌名称', { max: 30 })}${tapRow('industry', '行业类型', M.industry.join('、'), '选择行业', { sheet: 'mi-industry' })}${inRow('phone', '联系电话', '11位手机号', { mode: 'tel', max: 13 })}</div>`;
         else if (st === 2) body = `<div class="${K}grp">${tapRow('address', '店铺地址', M.address, '点击选择位置', { sheet: 'mi-place' })}${tapRow('hours', '经营时间', hoursText(), '点击设置营业日与时段', { sheet: 'mi-hours' })}</div><div class="${K}gt">店铺介绍</div><div class="${K}grp"><textarea class="${K}ta" data-mi="desc" maxlength="200" placeholder="介绍你的品牌、特色产品或服务，让用户快速了解你。" aria-label="店铺介绍">${esc(M.desc)}</textarea><div class="${K}cnt" data-mi-cnt>${M.desc.length} / 200</div></div>`;
-        else if (st === 3) body = `<div class="${K}grp"><div class="${K}up"><span style="font:500 16px var(--sys)">营业执照${req}</span><div class="${K}box" role="button" tabindex="0" aria-label="${M.license ? '营业执照，长按更换或删除' : '上传营业执照，必填'}" data-mi-act="license">${M.uploading === 'license' ? '<span class="spin"></span>' : M.license ? `<img src="${M.license}" alt="营业执照">` : I('plus', 26)}</div></div>${err('license')}</div><div class="group-foot" style="margin:6px 32px 0">请拍摄完整、清晰的营业执照正本或副本，信息需与店铺名称一致。</div>
+        else if (st === 3) body = `<div class="${K}grp"><div class="${K}up"><span style="font:500 15px var(--sys)">营业执照${req}</span><div class="${K}box" role="button" tabindex="0" aria-label="${M.license ? '营业执照，长按更换或删除' : '上传营业执照，必填'}" data-mi-act="license">${M.uploading === 'license' ? '<span class="spin"></span>' : M.license ? `<img src="${M.license}" alt="营业执照">` : I('plus', 26)}</div></div>${err('license')}</div><div class="group-foot" style="margin:6px 32px 0">请拍摄完整、清晰的营业执照正本或副本，信息需与店铺名称一致。</div>
           <div class="${K}gt">品牌形象图（选填）</div><div class="${K}grp"><div class="${K}imgs">${M.brand.map((s, i) => `<div class="${K}box" role="button" tabindex="0" data-mi-act="brand-edit" data-i="${i}" aria-label="品牌形象图 ${i + 1}"><img src="${s}" alt=""></div>`).join('')}${M.uploading === 'brand' ? `<div class="${K}box"><span class="spin"></span></div>` : ''}${M.brand.length < 6 ? `<div class="${K}box" role="button" tabindex="0" data-mi-act="brand-add" aria-label="添加品牌形象图">${I('plus', 26)}</div>` : ''}</div></div><div class="group-foot" style="margin:6px 32px 0">最多 6 张，会展示在你的据点页顶部。</div>`;
         else body = `<div class="${K}grp">${kv('店铺名称', M.name)}${kv('行业类型', M.industry.join('、'))}${kv('联系电话', M.phone)}${kv('店铺地址', M.address)}${kv('营业时间', hoursText())}${kv('店铺介绍', M.desc)}</div>
-          ${M.license ? `<div class="${K}gt">营业执照</div><div class="${K}grp" style="padding:12px"><img src="${M.license}" alt="营业执照" style="width:100%;border-radius:10px;display:block"></div>` : ''}
+          ${M.license ? `<div class="${K}gt">营业执照</div><div class="${K}grp" style="padding:12px"><img src="${M.license}" alt="营业执照" style="width:100%;border-radius:8px;display:block"></div>` : ''}
           ${M.brand.length ? `<div class="${K}gt">品牌形象图</div><div class="${K}grp"><div class="${K}imgs">${M.brand.map((s) => `<div class="${K}box" style="border:0"><img src="${s}" alt=""></div>`).join('')}</div></div>` : ''}
           <div class="${K}gt">经营者实名</div><div class="${K}bare">${inRow('realName', '真实姓名', '与身份证一致', { max: 20 })}${inRow('idCard', '身份证号', '18 位', { max: 18 })}</div>
           <div class="${K}consent${M.consent ? ' on' : ''}" role="checkbox" aria-checked="${M.consent}" tabindex="0" data-mi-act="consent"><i>${I('check', 12)}</i><span>${CONSENT}</span></div>${err('consent')}

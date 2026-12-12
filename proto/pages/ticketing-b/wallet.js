@@ -78,7 +78,7 @@
         const w = B.withdrawals.concat(MORE).find((x) => x.id === WH.pick) || B.withdrawals[0];
         const [t, tone] = B.withdrawStatus[w.status];
         const stages = [['发起提现', 1], ['平台审核', w.status !== 0 || true], ['银行处理', w.status !== 0], [w.status === 2 ? '已退回余额' : '到账', w.status !== 0]];
-        return `<h4>提现详情</h4><div style="text-align:center;margin:-4px 0 14px"><b style="font:700 30px var(--sysd)">${B.money(w.amount)}</b><div class="small ticketing-b-tone-${tone}">${t}</div></div>
+        return `<h4>提现详情</h4><div style="text-align:center;margin:-4px 0 14px"><b style="font:700 28px var(--sysd)">${B.money(w.amount)}</b><div class="small ticketing-b-tone-${tone}">${t}</div></div>
           <div class="ticketing-b-stage">${stages.map(([s, on]) => `<div class="${on ? 'on' : ''}">${s}</div>`).join('')}</div><div style="height:14px"></div>
           <div class="ticketing-b-rows"><div class="ticketing-b-row"><span>到账银行卡</span><span>招商银行（6621）</span></div><div class="ticketing-b-row"><span>手续费</span><span>¥0.00</span></div><div class="ticketing-b-row"><span>申请时间</span><span>${esc(w.time)}</span></div><div class="ticketing-b-row tap" data-tb="copy" data-text="TX${w.id.toUpperCase()}20261208" data-label="流水号已复制"><span>流水号</span><span>TX${w.id.toUpperCase()}20261208 ${I('tb-copy', 12)}</span></div></div>
           ${w.status === 2 ? '<div class="group-foot">失败原因：银行卡户名与实名信息不一致，提现金额已全部退回可提现余额</div>' : ''}
@@ -127,7 +127,7 @@
     },
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ title: '登录后提现', detail: '登录后查看你的可提现收益' });
-      if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:120px;border-radius:20px"></div><div class="sk" style="height:110px"></div><div class="sk" style="height:60px"></div></div>`;
+      if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:120px;border-radius:22px"></div><div class="sk" style="height:110px"></div><div class="sk" style="height:60px"></div></div>`;
       if (state === 'error') return ui.error({ title: '收益信息加载失败' });
       if (state === 'success') return `<div class="ticketing-b-result"><span class="ring">${I('check', 44)}</span><b>提现申请已提交</b><p>${B.money(Number(WA.amount) || 320)} 将转入${CARDS[WA.card][0]}（${CARDS[WA.card][1]}），预计 1–3 个工作日到账</p></div><div class="pad gap12"><button class="btn primary" data-push="withdraw-history">查看提现记录</button><button class="btn secondary" data-back>完成</button></div>`;
       if (state === 'failed') return `<div class="ticketing-b-result"><span class="ring err">${I('xmark', 36)}</span><b>提现未提交</b><p>银行卡户名与实名信息不一致，金额没有被扣除</p></div><div class="pad gap12"><button class="btn primary" data-state="normal">换一张卡重试</button><button class="btn secondary" data-sheet="cs">联系客服</button></div>`;

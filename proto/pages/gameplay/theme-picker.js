@@ -9,8 +9,8 @@
   function hero(t, i) {
     const fam = GP.famOf(t.look);
     return `<div class="gameplay-themecard gameplay-rise"><div class="hero" style="background-image:url(${t.cover})" data-push="template-detail" data-params='{"id":"${t.id}"}' role="button" aria-label="${esc(t.name)}"><span class="no">No.00${i + 1}</span><b>${esc(t.name)}</b><small>${esc(t.city)} · ${GP.famLabel(fam)}</small></div>
-      <div class="bd"><p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:var(--ink2)">${esc(t.subtitle)}</p><div class="between" style="text-align:center">${GP.stat(t.mins, '分钟')}${GP.stat(t.km, '公里')}${GP.stat(t.chapters.filter((c) => !c.end).length, '章')}<div class="gameplay-stat gameplay-tap" data-push="theme-editor" data-params='{"theme":${i}}' role="button"><b style="font:700 20px var(--sysd)">${GP.famLabel(fam)}</b><span>外观 ›</span></div></div></div>
-      <div class="ft"><div><div class="gameplay-live">● ${live[i]} 人正在玩这条线</div><div class="gameplay-sub">一条步行路线 · ${esc(t.city)}</div></div><button class="btn primary small" style="height:44px;padding:0 28px;font-size:16px" data-gp="pick-theme" data-i="${i}">选择</button></div></div>`;
+      <div class="bd"><p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:var(--ink2)">${esc(t.subtitle)}</p><div class="between" style="text-align:center">${GP.stat(t.mins, '分钟')}${GP.stat(t.km, '公里')}${GP.stat(t.chapters.filter((c) => !c.end).length, '章')}<div class="gameplay-stat gameplay-tap" data-push="theme-editor" data-params='{"theme":${i}}' role="button"><b style="font:700 20px var(--sysd)">${GP.famLabel(fam)}</b><span>外观 ›</span></div></div></div>
+      <div class="ft"><div><div class="gameplay-live">● ${live[i]} 人正在玩这条线</div><div class="gameplay-sub">一条步行路线 · ${esc(t.city)}</div></div><button class="btn primary small" style="height:44px;padding:0 28px;font-size:15px" data-gp="pick-theme" data-i="${i}">选择</button></div></div>`;
   }
 
   P.page({
@@ -19,7 +19,7 @@
     nav: { title: '主题', right: [{ text: '组件库', label: '组件库', on: { push: 'play-kit' } }] },
     render: ({ state }) => {
       const ts = GP.themes();
-      if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:380px;border-radius:28px"></div>${'<div class="sk" style="height:56px;border-radius:18px"></div>'.repeat(4)}</div>`;
+      if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:380px;border-radius:28px"></div>${'<div class="sk" style="height:56px;border-radius:16px"></div>'.repeat(4)}</div>`;
       if (state === 'empty') return ui.empty({ icon: 'route', title: '这座城还没有主题', detail: '换一座城市看看，或者自己发布一条路线', action: { label: '换个城市', on: { push: 'city-picker' } } });
       if (state === 'error') return ui.error({ title: '主题没加载出来' });
       const others = ts.map((t, i) => i === sel ? '' : `<div class="gameplay-strip" style="background-image:url(${t.cover})" data-gp="sel-theme" data-i="${i}" role="button"><b style="font-size:17px">${esc(t.name)}</b><span class="gameplay-sub" style="color:#fff">${esc(t.city)} · ${GP.famLabel(GP.famOf(t.look))}</span></div>`).join('');
@@ -41,7 +41,7 @@
   let draft = null;
   const preview = (d) => {
     const t = GP.theme(d.theme);
-    return `<div class="${GP.lookClass(d)}" style="${GP.lookStyle(d)};--gp-cover:url(${t.cover})"><div class="gameplay-k">第一章 · ${esc(t.chapters[0].name)}</div><div class="gameplay-h1" style="font-size:26px">${esc(t.name)}</div><p class="gameplay-p" style="font-size:${d.size}px;line-height:1.7">${esc((t.chapters[0].blocks.find((b) => b.k === 'text') || {}).text || '').slice(0, 70)}…</p><div class="gameplay-card" style="padding:12px;margin-bottom:12px"><div class="gameplay-k">下一站 · 第 1 站</div><b>${esc(GP.stops(t)[0].name)}</b></div><button class="btn primary" style="height:44px" tabindex="-1">到了，开始</button></div>`;
+    return `<div class="${GP.lookClass(d)}" style="${GP.lookStyle(d)};--gp-cover:url(${t.cover})"><div class="gameplay-k">第一章 · ${esc(t.chapters[0].name)}</div><div class="gameplay-h1" style="font-size:24px">${esc(t.name)}</div><p class="gameplay-p" style="font-size:${d.size}px;line-height:1.7">${esc((t.chapters[0].blocks.find((b) => b.k === 'text') || {}).text || '').slice(0, 70)}…</p><div class="gameplay-card" style="padding:12px;margin-bottom:12px"><div class="gameplay-k">下一站 · 第 1 站</div><b>${esc(GP.stops(t)[0].name)}</b></div><button class="btn primary" style="height:44px" tabindex="-1">到了，开始</button></div>`;
   };
   const palRow = (d) => {
     const order = GP.PAL_ORDER[d.fam].concat(d.fam === 'stardust' ? ['xmas'] : []);

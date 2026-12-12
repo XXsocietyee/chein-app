@@ -18,7 +18,7 @@
   P.sheets.userBg = ({ esc }) => `<h4>主页背景</h4><div class="pad"><p class="small muted" style="margin:0 0 12px">我的主页和帖文都会用这张图，保持模糊效果</p>
     <div class="ubg-grid"><button class="ubg-up" data-ubg="upload">${P.icon('camera', 22)}<span>上传图片</span></button>${PRESETS.map((u) => `<button class="ubg-it${own() === u ? ' on' : ''}" data-ubg="${u}" style="background-image:url(${u})" aria-label="选这张背景"></button>`).join('')}</div>
     <button class="rv-btn" style="margin-top:16px" data-ubg="">恢复默认</button></div>`;
-  const css = document.createElement('style'); css.textContent = `.ubg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.ubg-grid button{aspect-ratio:3/4;border-radius:18px;border:0;cursor:pointer;background:center/cover rgba(255,255,255,.08);color:#fff}.ubg-up{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 13px var(--sys)}.ubg-it.on{box-shadow:0 0 0 3px #fff}`;
+  const css = document.createElement('style'); css.textContent = `.ubg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.ubg-grid button{aspect-ratio:3/4;border-radius:16px;border:0;cursor:pointer;background:center/cover rgba(255,255,255,.08);color:#fff}.ubg-up{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 13px var(--sys)}.ubg-it.on{box-shadow:0 0 0 3px #fff}`;
   document.head.appendChild(css);
   const apply = () => { ['me', 'post-feed'].forEach((id) => document.querySelectorAll(`#stack > .screen[data-page="${id}"]`).forEach((r) => { const u = own() || 'assets/member/profile-hero.jpg'; P.setAmb(r, u); })); };
   document.addEventListener('click', (e) => {

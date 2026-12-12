@@ -25,7 +25,7 @@
 .dc-rail::-webkit-scrollbar{display:none}
 .dc-rail hr{width:32px;border:0;border-top:2px solid rgba(255,255,255,.12);margin:2px 0;flex:0 0 auto}
 .dc-sv{position:relative;width:72px;height:48px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center;flex:0 0 auto;color:var(--ink)}
-.dc-sv .ic{width:48px;height:48px;border-radius:24px;display:grid;place-items:center;overflow:hidden;background:var(--elev);font:700 18px var(--sysd);color:#fff;transition:border-radius .35s var(--spring),background .2s,transform .2s var(--spring)}
+.dc-sv .ic{width:48px;height:48px;border-radius:22px;display:grid;place-items:center;overflow:hidden;background:var(--elev);font:700 17px var(--sysd);color:#fff;transition:border-radius .35s var(--spring),background .2s,transform .2s var(--spring)}
 .dc-sv .ic img{width:100%;height:100%;object-fit:cover;display:block}
 .dc-sv.sel .ic{border-radius:16px}
 .dc-sv:active .ic{transform:translateY(1px) scale(.94)}
@@ -36,7 +36,7 @@
 .dc-sv .pill{position:absolute;left:0;top:50%;width:4px;height:0;margin-top:0;border-radius:0 4px 4px 0;background:#fff;transition:height .35s var(--spring),margin-top .35s var(--spring)}
 .dc-sv.unread .pill{height:8px;margin-top:-4px}
 .dc-sv.sel .pill{height:40px;margin-top:-20px}
-.dc .mb,.dc-chat .mb{min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font:700 12px/18px var(--sys);text-align:center;padding:0 5px;font-style:normal;display:inline-block}
+.dc .mb,.dc-chat .mb{min-width:18px;height:18px;border-radius:8px;background:var(--red);color:#fff;font:700 12px/18px var(--sys);text-align:center;padding:0 5px;font-style:normal;display:inline-block}
 .dc-sv .mb{position:absolute;right:8px;bottom:-3px;box-shadow:0 0 0 3px #000}
 .dc-panel{flex:1;min-width:0;overflow-y:auto;scrollbar-width:none;background:rgba(24,24,27,.86);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);border-radius:22px 0 0 0;border:.5px solid var(--line);border-right:0;border-bottom:0;padding-bottom:124px}
 .dc-panel::-webkit-scrollbar{display:none}
@@ -45,18 +45,18 @@
 .dc-banner{height:128px;background:center 30%/cover var(--raised);position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:12px 10px 12px 16px;border-radius:22px 0 0 0;overflow:hidden}
 .dc-banner::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.72))}
 .dc-banner>*{position:relative}
-.dc-banner b{display:flex;align-items:center;gap:6px;font:700 19px var(--sysd);text-shadow:0 1px 8px rgba(0,0,0,.5)}
-.dc-banner span{font-size:12.5px;color:var(--ink2);display:flex;align-items:center;gap:6px}
+.dc-banner b{display:flex;align-items:center;gap:6px;font:700 20px var(--sysd);text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.dc-banner span{font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:6px}
 .dc-banner span i{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block}
 .dc-acts{display:flex;gap:8px;align-items:center;padding:12px 12px 2px}
-.dc-acts .searchf{margin:0;flex:1;height:34px;font-size:14px}
+.dc-acts .searchf{margin:0;flex:1;height:34px;font-size:13px}
 .dc-acts .glass-btn{min-width:34px;height:34px;padding:0 9px}
 .dc-cat{margin-top:12px}
 .dc-cath{display:flex;align-items:center;gap:4px;background:none;border:0;color:var(--ink3);font:700 12px var(--sys);letter-spacing:.06em;padding:4px 12px;cursor:pointer;width:100%;text-align:left}
 .dc-cath svg{transition:transform .3s var(--spring);width:12px;height:12px}
 .dc-cat.closed .dc-cath svg{transform:rotate(-90deg)}
 .dc-cat.closed .dc-ch:not(.unread):not(.men),.dc-cat.closed .dc-vu{display:none}
-.dc-ch{display:flex;align-items:center;gap:8px;margin:1px 8px;padding:8px 10px;border-radius:9px;color:var(--ink3);cursor:pointer;position:relative;font:500 16px var(--sys)}
+.dc-ch{display:flex;align-items:center;gap:8px;margin:1px 8px;padding:8px 10px;border-radius:8px;color:var(--ink3);cursor:pointer;position:relative;font:500 15px var(--sys)}
 .dc-ch svg{width:19px;height:19px;flex:0 0 auto;opacity:.75}
 .dc-ch.unread{color:var(--ink);font-weight:600}
 .dc-ch.unread svg{opacity:1}
@@ -66,7 +66,7 @@
 .dc-ch .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dc-ch .ro{font-size:12px;color:var(--ink3);font-weight:500}
 .dc-vu{margin:0 8px 6px 46px;display:flex;flex-direction:column;gap:6px}
-.dc-vu>span{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink2)}
+.dc-vu>span{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
 .dc-vu .dcav{width:24px;height:24px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 12px var(--sysd);color:#fff;flex:0 0 auto}
 .dc-vu .live{margin-left:auto;font:600 12px var(--sys);color:var(--green)}
 .dc-dmrow{display:flex;align-items:center;gap:10px;margin:2px 8px;padding:8px;border-radius:12px;cursor:pointer}
@@ -88,25 +88,25 @@
 .dc-welcome{padding:18px 16px 10px}
 .dc-welcome .big{width:64px;height:64px;border-radius:50%;background:var(--raised);display:grid;place-items:center;margin-bottom:10px}
 .dc-welcome .big svg{width:34px;height:34px}
-.dc-welcome b{display:block;font:700 22px var(--sysd)}
-.dc-welcome p{margin:4px 0 0;color:var(--ink3);font-size:14px}
+.dc-welcome b{display:block;font:700 20px var(--sysd)}
+.dc-welcome p{margin:4px 0 0;color:var(--ink3);font-size:13px}
 .dc-msg{display:flex;flex-wrap:wrap;gap:0 12px;padding:8px 16px 2px;align-items:flex-start;position:relative}
 .dc-msg.grp{padding-top:1px}
-.dc-msg>.av{width:40px;height:40px;font-size:16px;border:0}
+.dc-msg>.av{width:40px;height:40px;font-size:15px;border:0}
 .dc-gut{width:40px;flex:0 0 40px;font-size:12px;line-height:22px;color:transparent;text-align:right}
 .dc-msg.grp:active .dc-gut{color:var(--ink3)}
 .dc-col{flex:1;min-width:0}
 .dc-hd{display:flex;align-items:baseline;gap:6px;margin-bottom:1px;flex-wrap:wrap}
-.dc-hd b{font:600 15.5px var(--sys);cursor:pointer}
+.dc-hd b{font:600 15px var(--sys);cursor:pointer}
 .dc-hd time{font-size:12px;color:var(--ink3)}
 .dc-tag{font:700 12px var(--sys);padding:1px 5px;border-radius:4px;align-self:center}
 .dc-tag.owner{background:rgba(255,159,10,.18);color:#FFB340}.dc-tag.admin{background:rgba(10,132,255,.2);color:#64A8FF}.dc-tag.bot{background:#F8F8F8;color:#0A0A0A}
-.dc-msg .channel-bubble{background:none;padding:0;border-radius:6px;font-size:15.5px;line-height:1.45;color:var(--ink)}
-.dc-msg .channel-bubble.img{display:inline-block;margin-top:4px;border-radius:10px;overflow:hidden;background:var(--elev)}
+.dc-msg .channel-bubble{background:none;padding:0;border-radius:8px;font-size:15px;line-height:1.45;color:var(--ink)}
+.dc-msg .channel-bubble.img{display:inline-block;margin-top:4px;border-radius:8px;overflow:hidden;background:var(--elev)}
 .dc-msg .channel-bubble.img img{width:220px;max-height:260px}
 .dc-msg .channel-bubble .mention,.dc-mention{background:rgba(10,132,255,.24);color:#9CC8FF;border-radius:4px;padding:0 3px;font-weight:600}
 .dc-msg.at{background:rgba(255,214,10,.07);box-shadow:inset 3px 0 0 var(--yellow)}
-.dc-msg .channel-voice{display:inline-flex;margin-top:4px;padding:8px 12px;border-radius:10px;background:var(--elev)}
+.dc-msg .channel-voice{display:inline-flex;margin-top:4px;padding:8px 12px;border-radius:8px;background:var(--elev)}
 .dc-msg .channel-card{width:auto;max-width:280px;margin-top:6px;border-radius:8px;border:0;border-left:4px solid var(--acc,#0A84FF);background:rgba(255,255,255,.06)}
 .dc-msg .channel-card .cv{height:112px}
 .dc-embed-t{padding:10px 12px 0;font-size:12px;color:var(--ink3)}
@@ -124,13 +124,13 @@
 .dc-reply .dcav{width:16px;height:16px;border-radius:50%;object-fit:cover;font-size:12px;display:grid;place-items:center;color:#fff;flex:0 0 auto}
 .dc-div{display:flex;align-items:center;gap:8px;margin:16px 16px 4px;color:var(--ink3);font:600 12px var(--sys)}
 .dc-div::before,.dc-div::after{content:"";flex:1;border-top:.5px solid var(--line)}
-.dc-sys{display:flex;gap:12px;align-items:center;padding:6px 16px;color:var(--ink3);font-size:13.5px}
+.dc-sys{display:flex;gap:12px;align-items:center;padding:6px 16px;color:var(--ink3);font-size:13px}
 .dc-sys svg{color:var(--green);flex:0 0 auto;width:18px;height:18px;margin:0 11px}
-.dc-typing{display:flex;gap:8px;align-items:center;padding:6px 16px;font-size:12.5px;color:var(--ink2)}
+.dc-typing{display:flex;gap:8px;align-items:center;padding:6px 16px;font-size:12px;color:var(--ink2)}
 .dc-dots{display:inline-flex;gap:3px}
 .dc-dots i{width:6px;height:6px;border-radius:50%;background:var(--ink2);animation:channel-dot 1.2s infinite ease-in-out}
 .dc-dots i:nth-child(2){animation-delay:.15s}.dc-dots i:nth-child(3){animation-delay:.3s}
-.dc-jump{position:sticky;bottom:96px;align-self:center;z-index:17;margin:-40px auto 8px;height:34px;padding:0 14px;border-radius:17px;border:.5px solid var(--glass-edge);background:var(--glass-strong);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:var(--ink);font:600 13px var(--sys);display:flex;align-items:center;gap:6px;cursor:pointer;transition:opacity .2s,transform .3s var(--spring)}
+.dc-jump{position:sticky;bottom:96px;align-self:center;z-index:17;margin:-40px auto 8px;height:34px;padding:0 14px;border-radius:16px;border:.5px solid var(--glass-edge);background:var(--glass-strong);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:var(--ink);font:600 13px var(--sys);display:flex;align-items:center;gap:6px;cursor:pointer;transition:opacity .2s,transform .3s var(--spring)}
 .dc-jump[hidden]{display:flex!important;opacity:0;transform:translateY(12px);pointer-events:none}
 .dc-chat .channel-composer{background:rgba(12,12,14,.9);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:.5px solid var(--line)}
 .dc-chat .channel-tip{display:flex;align-items:center;justify-content:center;gap:6px}
@@ -143,7 +143,7 @@
 .dc-roster .ava i.off{background:#6b6b70}
 .dc-roster .mem.off{opacity:.55}
 .dc-roster .mem b{font-size:15px;font-weight:600}
-.dc-roster .mem span{display:block;font-size:12.5px;color:var(--ink3)}
+.dc-roster .mem span{display:block;font-size:12px;color:var(--ink3)}
 `;
   const st = document.createElement('style');
   st.id = 'channel-dc-css';
@@ -282,10 +282,10 @@
       ${state === 'offline' ? `<div class="banner err" style="margin:12px 12px 0">${I('wifioff', 16)}网络未连接，显示的是缓存内容</div>` : ''}
       <div class="dc-acts"><div class="searchf">${I('search', 15)}<input placeholder="搜索频道" aria-label="搜索频道" data-dc-search=".dc-ch[data-dc-name]"></div><button class="glass-btn" data-push="dc-channel-create" data-params='${esc(JSON.stringify({ id: c.id }))}' aria-label="创建频道">${I('plus', 18)}</button></div>
       ${cats}
-      <div class="state-box" data-dc-none hidden style="margin:20px 12px;padding:20px"><b style="font-size:16px">没有找到频道</b><p>换个关键词试试</p></div>`;
+      <div class="state-box" data-dc-none hidden style="margin:20px 12px;padding:20px"><b style="font-size:15px">没有找到频道</b><p>换个关键词试试</p></div>`;
   }
   function inner(state) {
-    if (state === 'loading') return `<nav class="dc-rail">${'<span class="dc-sk" style="width:48px;height:48px;border-radius:24px;flex:0 0 auto"></span>'.repeat(5)}</nav><div class="dc-panel"><div class="dc-sk" style="height:128px"></div><div class="gap12" style="padding:16px 14px">${[60, 80, 70, 50, 75, 65].map((w) => `<div class="dc-sk" style="height:18px;width:${w}%;border-radius:8px"></div>`).join('')}</div></div>`;
+    if (state === 'loading') return `<nav class="dc-rail">${'<span class="dc-sk" style="width:48px;height:48px;border-radius:22px;flex:0 0 auto"></span>'.repeat(5)}</nav><div class="dc-panel"><div class="dc-sk" style="height:128px"></div><div class="gap12" style="padding:16px 14px">${[60, 80, 70, 50, 75, 65].map((w) => `<div class="dc-sk" style="height:18px;width:${w}%;border-radius:8px"></div>`).join('')}</div></div>`;
     if (state === 'dm') DC.sel = 'dm';
     if (state === 'empty' && DC.sel !== 'dm') return rail(state) + `<div class="dc-panel">${ui.empty({ icon: 'people', title: '还没有加入任何服务器', detail: '每个俱乐部都是一个服务器，加入后频道会出现在左侧', action: { label: '去发现俱乐部', on: { tab: 'clubs' } } })}<div class="pad"><button class="btn secondary" data-push="channel-create">${I('plus', 18)}创建频道</button></div></div>`;
     const svs = servers();
@@ -346,7 +346,7 @@
     if (m.type === 'location') return `<div class="channel-card" style="--acc:#0A84FF" ${CH.act('navTo', { name: m.name, addr: m.addr })} data-mid="${m.id}" role="button" aria-label="导航到${esc(m.name)}"><div class="dc-embed-t">位置</div><div class="bd"><span class="pinic">${I('pin', 20)}</span><div><b>${esc(m.name)}</b><span>${esc(m.addr || '')}</span></div></div><div class="ft">导航过去 ›</div></div>`;
     if (m.type === 'route' || m.type === 'signup') {
       const tp = CH.topic(m.topic);
-      return `<div class="channel-card" style="--acc:#30D158" ${CH.act('openRoute', { id: tp.id, signup: m.type === 'signup' })} data-mid="${m.id}" role="button" aria-label="查看路线"><div class="dc-embed-t">${m.type === 'signup' ? '报名成功' : '城瘾路线'}</div><div class="bd"><div><b>${esc(tp.title)}</b><span>${(3 + tp.price / 20).toFixed(1)} km · ${4 + (tp.price % 4)} 个点</span></div></div><div class="cv" style="background-image:url(${tp.img});margin:0 12px 12px;border-radius:6px"></div></div>`;
+      return `<div class="channel-card" style="--acc:#30D158" ${CH.act('openRoute', { id: tp.id, signup: m.type === 'signup' })} data-mid="${m.id}" role="button" aria-label="查看路线"><div class="dc-embed-t">${m.type === 'signup' ? '报名成功' : '城瘾路线'}</div><div class="bd"><div><b>${esc(tp.title)}</b><span>${(3 + tp.price / 20).toFixed(1)} km · ${4 + (tp.price % 4)} 个点</span></div></div><div class="cv" style="background-image:url(${tp.img});margin:0 12px 12px;border-radius:8px"></div></div>`;
     }
     if (m.type === 'card') {
       const k = m.card;
@@ -401,7 +401,7 @@
     },
     sheets: Object.assign({}, chat.sheets, {
       dcRoster: roster,
-      chanSearch: () => `<h4>搜索 #${esc(CH.session ? label(CH.session.c) : '')}</h4><div class="searchf" style="margin-bottom:10px">${I('search', 16)}<input placeholder="搜索消息" aria-label="搜索消息" data-chan-filter=".channel-srow"></div><div class="channel-sheet-list">${(CH.session ? CH.session.c.msgs : []).filter((m) => m.type === 'text').map((m) => `<div class="channel-srow" ${CH.act('jumpTo', m.id)} role="button"><div class="tx"><b>${esc(m.from === ME ? P.data.me.name : CH.person(m.from).name)}</b><span>${esc(m.text)}</span></div></div>`).join('')}<div class="state-box" data-chan-none hidden style="margin:10px 16px;padding:20px"><b style="font-size:16px">没有找到相关消息</b></div></div>`,
+      chanSearch: () => `<h4>搜索 #${esc(CH.session ? label(CH.session.c) : '')}</h4><div class="searchf" style="margin-bottom:10px">${I('search', 16)}<input placeholder="搜索消息" aria-label="搜索消息" data-chan-filter=".channel-srow"></div><div class="channel-sheet-list">${(CH.session ? CH.session.c.msgs : []).filter((m) => m.type === 'text').map((m) => `<div class="channel-srow" ${CH.act('jumpTo', m.id)} role="button"><div class="tx"><b>${esc(m.from === ME ? P.data.me.name : CH.person(m.from).name)}</b><span>${esc(m.text)}</span></div></div>`).join('')}<div class="state-box" data-chan-none hidden style="margin:10px 16px;padding:20px"><b style="font-size:15px">没有找到相关消息</b></div></div>`,
     }),
     render: (ctx) => {
       const { state, params } = ctx;

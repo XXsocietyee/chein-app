@@ -221,8 +221,8 @@
       }, true);
       A.mount(root, null, {}, () => '', {
         settings,
-        img: (el) => A.openSheet(`<div style="padding:0 12px"><img src="${el.dataset.img}" alt="" style="width:100%;border-radius:20px"></div><div class="pad" style="margin-top:12px"><button class="btn secondary" data-close>关闭</button></div>`, {}),
-        'post-img': (el) => A.openSheet(`<div style="padding:0 12px"><img src="${el.dataset.img}" alt="" style="width:100%;border-radius:20px"></div><div class="row pad" style="margin-top:12px;gap:10px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button><button class="btn secondary" data-close>关闭</button></div>`, {}),
+        img: (el) => A.openSheet(`<div style="padding:0 12px"><img src="${el.dataset.img}" alt="" style="width:100%;border-radius:22px"></div><div class="pad" style="margin-top:12px"><button class="btn secondary" data-close>关闭</button></div>`, {}),
+        'post-img': (el) => A.openSheet(`<div style="padding:0 12px"><img src="${el.dataset.img}" alt="" style="width:100%;border-radius:22px"></div><div class="row pad" style="margin-top:12px;gap:10px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button><button class="btn secondary" data-close>关闭</button></div>`, {}),
         'post-expand': (el) => el.classList.toggle('clamp'),
         like: (el) => { const on = !el.classList.contains('on'); el.classList.toggle('on', on); el.setAttribute('aria-pressed', String(on)); const s = el.querySelector('span'); s.textContent = String(+s.textContent + (on ? 1 : -1)); },
         comments: (el) => { const box = el.closest('.clubs-a-post').querySelector('.clubs-a-comments'); box.hidden = !box.hidden; if (!box.hidden) { const i = box.querySelector('input'); if (i) i.focus(); } },
@@ -278,7 +278,7 @@
     },
     sheets: {},
   });
-  P.sheets['clubs-a-scan'] = ({ icon }) => `<h4>扫码核销</h4><div class="pad gap12" style="align-items:center;text-align:center"><div style="width:240px;height:240px;border-radius:24px;background:#111 url(assets/fe-night.jpg) center/cover;position:relative;overflow:hidden"><div style="position:absolute;left:20px;right:20px;height:2px;background:var(--green);top:50%;box-shadow:0 0 12px var(--green);animation:clubs-a-pulse 1.2s infinite"></div></div><div class="muted small">对准玩家出示的核销码</div><button class="btn primary" data-busy data-busy-then='{"push":"club-checkin","params":{"registrationId":"1"}}'>模拟识别成功</button><button class="btn secondary" data-close>取消</button></div>`;
+  P.sheets['clubs-a-scan'] = ({ icon }) => `<h4>扫码核销</h4><div class="pad gap12" style="align-items:center;text-align:center"><div style="width:240px;height:240px;border-radius:22px;background:#111 url(assets/fe-night.jpg) center/cover;position:relative;overflow:hidden"><div style="position:absolute;left:20px;right:20px;height:2px;background:var(--green);top:50%;box-shadow:0 0 12px var(--green);animation:clubs-a-pulse 1.2s infinite"></div></div><div class="muted small">对准玩家出示的核销码</div><button class="btn primary" data-busy data-busy-then='{"push":"club-checkin","params":{"registrationId":"1"}}'>模拟识别成功</button><button class="btn secondary" data-close>取消</button></div>`;
 
   function coopSheet() {
     const rows = [['待你回应', '老码头咖啡 · 外滩夜行档案', '12月9日'], ['商家已接受', '葱油拌面铺 · 外滩夜行档案', '12月6日'], ['等待发布方确认', '城瘾官方 · 圣诞颂歌 · 城市夜游', '刚刚']];

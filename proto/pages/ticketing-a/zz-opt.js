@@ -14,7 +14,7 @@
   css.textContent = `
 /* MP sells one ticket per order: hide the stepper row and the coupon row */
 .ticketing-a-co .ticketing-a-row:has(.ticketing-a-stepper),.ticketing-a-co [data-ta="cpn-sheet"]{display:none!important}
-.opt-note{margin:0 16px 12px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.06);display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.45;color:var(--ink2)}
+.opt-note{margin:0 16px 12px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.06);display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:var(--ink2)}
 .opt-note svg{flex:0 0 auto;margin-top:1px;color:var(--ink)}
 .opt-note b{color:var(--ink)}
 .opt-note.warn{background:rgba(255,159,10,.14);color:#FFC46B}.opt-note.warn svg{color:#FFB340}
@@ -28,18 +28,18 @@
 .opt-ages .row{justify-content:space-between;padding:12px 16px;background:var(--elev);border-radius:0}
 .opt-ages .row:first-child{border-radius:16px 16px 0 0}.opt-ages .row:last-child{border-radius:0 0 16px 16px}
 .opt-ages .row+.row{border-top:.5px solid var(--line)}
-.opt-ages select{background:rgba(118,118,128,.24);color:var(--ink);border:0;border-radius:9px;height:34px;padding:0 10px;font:15px var(--sys)}
+.opt-ages select{background:rgba(118,118,128,.24);color:var(--ink);border:0;border-radius:8px;height:34px;padding:0 10px;font:15px var(--sys)}
 .opt-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px}
 .opt-act button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border-radius:16px;border:0;background:rgba(255,255,255,.07);color:var(--ink);font:600 15px var(--sys);text-align:left;cursor:pointer;min-height:86px}
-.opt-act button span{font:400 12.5px var(--sys);color:var(--ink3)}
+.opt-act button span{font:400 12px var(--sys);color:var(--ink3)}
 .opt-act button:active{transform:scale(.97)}
 .opt-act button.danger{color:#FF6961}
-.opt-score{margin:16px;padding:16px;border-radius:18px;background:linear-gradient(135deg,rgba(94,92,230,.35),rgba(10,132,255,.18));display:flex;gap:14px;align-items:center}
+.opt-score{margin:16px;padding:16px;border-radius:16px;background:linear-gradient(135deg,rgba(94,92,230,.35),rgba(10,132,255,.18));display:flex;gap:14px;align-items:center}
 .opt-score .av{width:56px;height:56px;border-radius:16px;background:rgba(0,0,0,.35);display:grid;place-items:center;font-size:28px}
-.opt-score b{display:block;font:700 18px var(--sysd)}.opt-score span{font-size:13px;color:var(--ink2)}
+.opt-score b{display:block;font:700 17px var(--sysd)}.opt-score span{font-size:13px;color:var(--ink2)}
 .opt-code{display:flex;flex-direction:column;align-items:center;gap:12px;padding:4px 16px 8px;text-align:center}
 .opt-code .qr{width:210px;height:210px;border-radius:22px;background:#fff;color:#000;display:grid;place-items:center}
-.opt-code p{margin:0;color:var(--ink2);font-size:13.5px}
+.opt-code p{margin:0;color:var(--ink2);font-size:13px}
 `;
   document.head.appendChild(css);
 
@@ -78,7 +78,7 @@
     pd.states = pd.states.concat(['cancel-confirm', 'cancelled'].filter((s) => !pd.states.includes(s)));
     Object.assign(P.stateNames, { 'cancel-confirm': '取消报名确认', cancelled: '已取消' });
     pd.sheets = Object.assign({}, pd.sheets, {
-      'pd-code': () => `<h4>出示核销码</h4><div class="opt-code"><div class="qr" role="img" aria-label="核销二维码，每 30 秒刷新">${I('qr', 170)}</div><b style="font:700 22px var(--mono);letter-spacing:2px">8264 1937</b><p>给工作人员扫一下即可签到。二维码每 30 秒自动刷新，截图无效。</p><button class="btn secondary" data-toast="已调高屏幕亮度">调高亮度</button></div>`,
+      'pd-code': () => `<h4>出示核销码</h4><div class="opt-code"><div class="qr" role="img" aria-label="核销二维码，每 30 秒刷新">${I('qr', 170)}</div><b style="font:700 20px var(--mono);letter-spacing:2px">8264 1937</b><p>给工作人员扫一下即可签到。二维码每 30 秒自动刷新，截图无效。</p><button class="btn secondary" data-toast="已调高屏幕亮度">调高亮度</button></div>`,
       'pd-scan': () => `<h4>扫场地码签到</h4><div class="opt-code"><div class="qr" style="background:#111;color:#fff;border:2px dashed rgba(255,255,255,.4)" role="img" aria-label="相机取景框">${I('camera', 60)}</div><p>对准集合点或站点上的城瘾码。GPS 不准时，扫码一样能签到。</p><button class="btn primary" data-busy data-busy-then='{"toast":"签到成功 · 老码头集合点"}'>模拟扫码</button></div>`,
       'pd-edit': () => `<h4>修改报名信息</h4><div class="group">${ui.cell({ title: '参与人', value: '林野', on: { push: 'participant-pick' } })}${ui.cell({ title: '手机号', value: '138 **** 0000', on: { toast: '已发送验证码' } })}${ui.cell({ title: '场次', value: '12月12日 19:30', on: { toast: '只能改到同价场次' } })}</div><div class="group-foot">开场前 24 小时内不能再修改。修改不影响已付金额。</div><div class="pad" style="margin-top:14px"><button class="btn primary" data-busy data-busy-then='{"toast":"报名信息已更新"}'>保存修改</button></div>`,
     });

@@ -163,7 +163,7 @@
       ${state === 'offline' ? `<div class="banner err" style="margin:8px 12px 0">${I('wifioff', 16)}网络未连接，显示的是缓存内容</div>` : ''}
       <div class="dc-acts" style="padding-top:2px"><div class="searchf">${I('search', 15)}<input placeholder="搜索消息、通知和联系人" aria-label="搜索消息" data-dc-search=".msgx-item"></div></div>
       <div class="msgx-list" role="list" aria-label="消息">${list.length ? list.map(row).join('') : ui.empty({ icon: 'bubble', title: '还没有消息', detail: '私信、通知、互动和你发出的邀请都会出现在这里' })}</div>
-      <div class="state-box" data-dc-none hidden style="margin:20px 12px;padding:20px"><b style="font-size:16px">没有找到相关消息</b><p>换个关键词试试</p></div>
+      <div class="state-box" data-dc-none hidden style="margin:20px 12px;padding:20px"><b style="font-size:15px">没有找到相关消息</b><p>换个关键词试试</p></div>
       ${list.length ? '<div class="msgx-tip">左滑一行可标已读、免打扰或删除，长按查看更多操作</div>' : ''}`;
   };
   const refresh = () => { if (DC.refreshRoot) DC.refreshRoot(); };
@@ -289,7 +289,7 @@
 .msgx-hb{display:flex;gap:8px}
 .msgx-hb .glass-btn{height:40px;min-width:40px;padding:0 10px}
 .msgx-list{padding-top:6px}
-.msgx-item{position:relative;margin:1px 8px;border-radius:14px;overflow:hidden;max-height:140px;animation:msgx-in .42s var(--spring) both;animation-delay:var(--d,0ms);transition:max-height .32s ease,opacity .24s ease,margin .32s ease}
+.msgx-item{position:relative;margin:1px 8px;border-radius:12px;overflow:hidden;max-height:140px;animation:msgx-in .42s var(--spring) both;animation-delay:var(--d,0ms);transition:max-height .32s ease,opacity .24s ease,margin .32s ease}
 .msgx-item.out{max-height:0!important;opacity:0;margin-top:0;margin-bottom:0}
 .msgx-item[hidden]{display:none}
 @keyframes msgx-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -297,13 +297,13 @@
 .msgx-item.sw .msgx-acts{visibility:visible}
 .msgx-acts button{width:72px;border:0;color:#fff;font:600 12px var(--sys);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:0}
 .msgx-acts .r{background:#0A84FF}.msgx-acts .m{background:#5E5CE6}.msgx-acts .d{background:#D70015}.msgx-acts .n{background:#48484A}
-.msgx-row{position:relative;z-index:1;display:flex;align-items:center;gap:11px;padding:9px 8px;min-height:64px;background:#18181B;border-radius:14px;cursor:pointer;touch-action:pan-y;transition:transform .34s var(--spring),background .15s}
+.msgx-row{position:relative;z-index:1;display:flex;align-items:center;gap:11px;padding:9px 8px;min-height:64px;background:#18181B;border-radius:12px;cursor:pointer;touch-action:pan-y;transition:transform .34s var(--spring),background .15s}
 .msgx-item.sw .msgx-row{border-radius:14px 0 0 14px}
 .msgx-row.drag{transition:none}
 .msgx-row.press,.msgx-row:active{background:#232327}
 .msgx-row:focus-visible{outline:2px solid #64A8FF;outline-offset:-2px}
 .msgx-av{position:relative;width:44px;height:44px;flex:0 0 auto}
-.msgx-av .dcav,.msgx-av>.msgx-ic{width:44px;height:44px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 16px var(--sysd);color:#fff;overflow:hidden}
+.msgx-av .dcav,.msgx-av>.msgx-ic{width:44px;height:44px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 15px var(--sysd);color:#fff;overflow:hidden}
 .msgx-av>.msgx-ic svg{width:21px;height:21px}
 .msgx-kb{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#fff;box-shadow:0 0 0 2.5px #18181B}
 .msgx-kb svg{width:11px;height:11px}
@@ -312,7 +312,7 @@
 .msgx-row .tp b{font:600 15px/1.3 var(--sys);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .msgx-row .tp time{margin-left:auto;padding-left:4px;font-size:12px;color:var(--ink3);flex:0 0 auto;font-variant-numeric:tabular-nums}
 .msgx-row .bt{display:flex;align-items:center;gap:8px;margin-top:2px}
-.msgx-row .pv{flex:1;min-width:0;font-size:13.5px;line-height:1.35;color:var(--ink3);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.msgx-row .pv{flex:1;min-width:0;font-size:13px;line-height:1.35;color:var(--ink3);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .msgx-row.unread .pv{color:var(--ink2)}
 .msgx-me{color:var(--ink2)}
 .msgx-mute{display:inline-flex;flex:0 0 auto}

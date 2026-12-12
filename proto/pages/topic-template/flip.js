@@ -32,11 +32,11 @@ body .tt5f .bk h5{margin:0 0 10px;font:600 13px var(--sys);color:var(--ink3);let
 body .tt5f .bk .st{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:.5px solid rgba(255,255,255,.08)}
 body .tt5f .bk .st i{width:24px;height:24px;border-radius:50%;background:#FF8A3D;color:#111;font:800 12px var(--sysd);font-style:normal;display:grid;place-items:center;flex:0 0 auto}
 body .tt5f .bk .st b{display:block;font:600 15px var(--sysd)}
-body .tt5f .bk .st span{display:block;font-size:12.5px;color:var(--ink3)}
+body .tt5f .bk .st span{display:block;font-size:12px;color:var(--ink3)}
 body .tt5f .bk .cast{display:flex;gap:14px;margin:6px 0 18px;overflow-x:auto;scrollbar-width:none}
 body .tt5f .bk .cast div{flex:0 0 auto;text-align:center;font-size:12px;color:var(--ink2);width:64px}
 body .tt5f .bk .cast img{width:52px;height:52px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px}
-body .tt5f .bk .go{flex:0 0 auto;margin:0 18px 18px;height:52px;border-radius:26px;border:0;background:#F8F8F8;color:#0A0A0A;font:600 16px var(--sys);cursor:pointer}
+body .tt5f .bk .go{flex:0 0 auto;margin:0 18px 18px;height:52px;border-radius:28px;border:0;background:#F8F8F8;color:#0A0A0A;font:600 15px var(--sys);cursor:pointer}
 body .tt5f.open .bk .sc>*{animation:tt5fIn .5s .35s both cubic-bezier(.3,1.2,.5,1)}
 @keyframes tt5fIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 body .tt5f-src-hide{visibility:hidden}

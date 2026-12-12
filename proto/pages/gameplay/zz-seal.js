@@ -12,7 +12,7 @@
 .gp-seal-layer .wash{position:absolute;inset:0;background:rgba(8,6,6,.62);backdrop-filter:blur(6px) saturate(.8);-webkit-backdrop-filter:blur(6px) saturate(.8);opacity:0;transition:opacity .25s}
 .gp-seal-layer.on .wash{opacity:1}
 .gp-seal{position:relative;width:168px;height:168px;transform:scale(1.4);opacity:0;will-change:transform}
-.gp-seal .paper{position:absolute;inset:-26px;border-radius:30px;background:#efe6d2;background-image:radial-gradient(rgba(120,90,50,.10) 1px,transparent 1.4px),radial-gradient(rgba(120,90,50,.07) 1px,transparent 1.2px);background-size:7px 7px,11px 11px;background-position:0 0,3px 4px;box-shadow:0 18px 50px rgba(0,0,0,.45);opacity:0;transform:rotate(-3deg)}
+.gp-seal .paper{position:absolute;inset:-26px;border-radius:28px;background:#efe6d2;background-image:radial-gradient(rgba(120,90,50,.10) 1px,transparent 1.4px),radial-gradient(rgba(120,90,50,.07) 1px,transparent 1.2px);background-size:7px 7px,11px 11px;background-position:0 0,3px 4px;box-shadow:0 18px 50px rgba(0,0,0,.45);opacity:0;transform:rotate(-3deg)}
 .gp-seal .ink{position:absolute;inset:0;border-radius:22px 26px 20px 28px / 26px 20px 28px 22px;background:#C8102E;box-shadow:inset 0 0 0 5px #efe6d2,inset 0 0 0 9px #C8102E,inset 0 0 18px rgba(80,0,10,.45);filter:url(#gp-rough);display:grid;place-items:center;color:#efe6d2;overflow:hidden}
 .gp-seal .ink b{font:900 64px/1 "Songti SC","STSong","Noto Serif SC",serif;letter-spacing:-2px;writing-mode:vertical-rl;text-orientation:upright}
 .gp-seal .ink b.two{font-size:46px}
@@ -20,14 +20,14 @@
 .gp-seal .bleed{position:absolute;inset:-10px;border-radius:40%;background:radial-gradient(circle,rgba(200,16,46,.38),rgba(200,16,46,0) 70%);opacity:0;transform:scale(.6)}
 .gp-seal-cap{position:absolute;left:0;right:0;top:calc(50% + 120px);text-align:center;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .3s .25s,transform .4s .25s var(--el)}
 .gp-seal-layer.on .gp-seal-cap{opacity:1;transform:none}
-.gp-seal-cap b{display:block;font:700 18px var(--sysd)}.gp-seal-cap span{font-size:13px;color:rgba(255,255,255,.75)}
-.gp-seal-chip{position:absolute;z-index:97;pointer-events:none;height:30px;padding:0 12px;border-radius:15px;background:rgba(20,20,24,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#fff;font:600 13px var(--sys);display:flex;align-items:center;gap:6px;opacity:0;transform:translateY(6px) scale(.9);transition:opacity .2s,transform .35s var(--el)}
+.gp-seal-cap b{display:block;font:700 17px var(--sysd)}.gp-seal-cap span{font-size:13px;color:rgba(255,255,255,.75)}
+.gp-seal-chip{position:absolute;z-index:97;pointer-events:none;height:30px;padding:0 12px;border-radius:16px;background:rgba(20,20,24,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#fff;font:600 13px var(--sys);display:flex;align-items:center;gap:6px;opacity:0;transform:translateY(6px) scale(.9);transition:opacity .2s,transform .35s var(--el)}
 .gp-seal-chip.on{opacity:1;transform:none}
 .gp-seal-chip i{width:16px;height:16px;border-radius:4px;background:#C8102E}
 .gp-hold{position:relative;overflow:hidden;isolation:isolate}
 .gp-hold .gp-ring{position:absolute;inset:0;z-index:-1;border-radius:inherit;background:conic-gradient(rgba(200,16,46,.55) calc(var(--p,0) * 1turn),transparent 0);transition:none;pointer-events:none}
 .gp-hold.holding{transform:scale(.97)}
-.gp-hold{min-height:52px!important;min-width:132px;padding:0 22px!important;border-radius:26px!important;font:600 16px var(--sys)!important;display:inline-flex!important;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 0 2px rgba(200,16,46,.55)}
+.gp-hold{min-height:52px!important;min-width:132px;padding:0 22px!important;border-radius:28px!important;font:600 15px var(--sys)!important;display:inline-flex!important;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 0 2px rgba(200,16,46,.55)}
 .gp-hold-hint{font-size:13px;opacity:.85;margin-left:2px;font-weight:600;display:inline-flex;align-items:center;gap:5px}
 .gp-hold-hint::before{content:'';width:14px;height:14px;border-radius:50%;border:2px solid currentColor;opacity:.75}
 @keyframes gpThump{0%{transform:translateY(0)}30%{transform:translateY(3px)}60%{transform:translateY(-1px)}100%{transform:none}}

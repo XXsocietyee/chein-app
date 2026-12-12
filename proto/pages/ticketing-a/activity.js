@@ -215,7 +215,7 @@
           ${joined ? '<div>我的进度<b>1 / 4</b><span>有效任务</span></div>' : ''}
           <div>活动周期<b>30 天</b></div><div>开放时间<b>12.01 – 12.31</b></div>
           <div>活动范围<b>上海</b><span>${ended ? '活动已结束' : '还剩 20 天'}</span></div><div>活动任务<b>4</b></div></div>
-        <div class="ticketing-a-sec" style="margin-top:14px"><h3 style="font-size:22px">外滩夜行档案</h3><p class="ticketing-a-copy">一个月内，沿着黄浦江完成四项城市任务，点亮属于你的外滩。</p>
+        <div class="ticketing-a-sec" style="margin-top:14px"><h3 style="font-size:20px">外滩夜行档案</h3><p class="ticketing-a-copy">一个月内，沿着黄浦江完成四项城市任务，点亮属于你的外滩。</p>
           <div class="ticketing-a-row" style="padding:12px 0"${on({ push: 'roam-map' })}>${I('pin', 16)} 上海 · 外滩<b>查看地图${I('chev', 13)}</b></div></div>
         <div class="ticketing-a-sec"><h3>活动介绍</h3><div class="hscroll" style="padding:0">${['沿江线索', '老码头', '终点热饮'].map((t, i) => `<div class="card" style="width:200px;padding:0;overflow:hidden;cursor:pointer"${on({ toast: t })}><div style="height:100px;background:url(assets/${['fe-night.jpg', 'shanghai-slice.jpg', 'flavor-tour.jpg'][i]}) center/cover"></div><div style="padding:10px 12px"><b style="font-size:15px">${t}</b><div class="tiny faint">第 ${i + 1} 段 · 约 30 分钟</div></div></div>`).join('')}</div></div>
         <div class="ticketing-a-sec"><div class="between"><h3 style="margin:0">我的活动任务</h3><span class="tiny faint">${joined ? '1 / 4 已完成' : '报名后计入'}</span></div>

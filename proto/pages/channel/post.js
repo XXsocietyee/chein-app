@@ -44,11 +44,11 @@
     refs: { normal: 'A10-square-detail-normal', 'long-value': 'A11-square-detail-longtext', 'no-media': 'A12-square-detail-nomedia', loading: 'A13-square-detail-skeleton' },
     nav: { title: '' },
     sheets: {
-      reply: () => { const a = CH.replyTo || {}; const d = a.pid && CH.postData(a.pid); const m = d && d.comments.find((x) => x.id === a.id); return `<h4>回复评论</h4>${m ? `<div class="pad small muted" style="margin-bottom:10px">回复 ${esc(CH.person(m.who).name)}：${esc(m.text)}</div>` : ''}<div class="pad row"><img class="avatar" src="${P.data.me.avatar}" width="34" height="34" alt=""><div class="searchf" style="flex:1;margin:0;height:40px;border-radius:20px"><input data-reply-in placeholder="回复评论" aria-label="回复内容"></div><button class="btn primary small" ${CH.act('replySend')}>完成</button></div>`; },
+      reply: () => { const a = CH.replyTo || {}; const d = a.pid && CH.postData(a.pid); const m = d && d.comments.find((x) => x.id === a.id); return `<h4>回复评论</h4>${m ? `<div class="pad small muted" style="margin-bottom:10px">回复 ${esc(CH.person(m.who).name)}：${esc(m.text)}</div>` : ''}<div class="pad row"><img class="avatar" src="${P.data.me.avatar}" width="34" height="34" alt=""><div class="searchf" style="flex:1;margin:0;height:40px;border-radius:22px"><input data-reply-in placeholder="回复评论" aria-label="回复内容"></div><button class="btn primary small" ${CH.act('replySend')}>完成</button></div>`; },
     },
     render: (ctx) => {
       const { state, params } = ctx;
-      if (state === 'loading') return ui.skeleton('detail').replace('height:260px;border-radius:0', 'height:60px;border-radius:30px;margin:0 16px;width:70%');
+      if (state === 'loading') return ui.skeleton('detail').replace('height:260px;border-radius:0', 'height:60px;border-radius:28px;margin:0 16px;width:70%');
       if (state === 'error') return `${ui.error({ title: '动态加载失败' })}<div class="pad"><button class="btn secondary" data-back>返回上一页</button></div>`;
       if (state === 'gone') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
       if (state === 'missing') return ui.empty({ icon: 'warn', title: '没有找到这条帖文', action: { label: '返回上一页', on: { back: '' } } });

@@ -13,7 +13,7 @@
       <button class="rv-btn" style="margin-top:18px" data-cs-all>全部城市</button></div>` };
   };
   const st = document.createElement('style');
-  st.textContent = `.cs{padding-bottom:22px}.cs-loc{width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;border:0;border-radius:18px;background:rgba(255,255,255,.08);color:#fff;text-align:left;cursor:pointer}.cs-loc span{flex:1}.cs-loc b{display:block;font:600 16px var(--sys)}.cs-loc small{font-size:13px;color:var(--ink3)}
+  st.textContent = `.cs{padding-bottom:22px}.cs-loc{width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;border:0;border-radius:16px;background:rgba(255,255,255,.08);color:#fff;text-align:left;cursor:pointer}.cs-loc span{flex:1}.cs-loc b{display:block;font:600 15px var(--sys)}.cs-loc small{font-size:13px;color:var(--ink3)}
 .cs-h{font:600 13px var(--sys);color:var(--ink3);margin:18px 2px 10px}.cs-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .cs-chip{height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.08);color:#fff;font:600 15px var(--sys);cursor:pointer}.cs-chip.on{background:#F8F8F8;color:#000}`;
   document.head.appendChild(st);

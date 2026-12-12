@@ -20,7 +20,7 @@
       ${!zero && state !== 'loading' && state !== 'signed-out' ? `<div class="§hero">${d.c[0]}</div><div class="§herol">次路线完成</div><div class="§stats"><div><b>${d.c[1]}</b><span>首次地点</span></div><div><b>${d.c[2]}</b><span>城市签</span></div></div>` : ''}
       <div class="chips" data-pickgroup>${KINDS.map((k, i) => `<button class="${i === MR.kind ? 'sel' : ''}" data-rjact="mrKind" data-i="${i}">${k}</button>`).join('')}</div>
       ${!zero && state === 'normal' ? `<div style="font:700 17px var(--sysd);margin:18px 16px 4px">每周${KINDS[MR.kind]}</div><div class="§chart">${weeks.map((c, i) => `<div class="§col${c === max && max ? ' max' : ''}" data-rjact="mrWeek" data-label="第${i + 1}周 · ${c} 次"><b>${c}</b><div class="§bar" style="height:${max ? Math.max(6, (c / max) * 100) : 6}px"></div><span>第${i + 1}周</span></div>`).join('')}</div>` : ''}
-      ${items.length && state === 'normal' ? `<div class="group">${items.map(([t, dt]) => `<div class="cell §rise" data-push="roam-record"><div class="tx"><b>${esc(t)}</b><span>2026-${dt} · ${KINDS[MR.kind]}</span></div></div>`).join('')}</div><div class="tiny faint" style="text-align:center;margin:14px;cursor:pointer" data-rjact="mrMore">读取下一页</div>` : state === 'normal' || state === 'empty' ? '<div style="text-align:center;font:700 16px var(--sysd);margin:50px 0">这一类本月没有记录</div>' : ''}`;
+      ${items.length && state === 'normal' ? `<div class="group">${items.map(([t, dt]) => `<div class="cell §rise" data-push="roam-record"><div class="tx"><b>${esc(t)}</b><span>2026-${dt} · ${KINDS[MR.kind]}</span></div></div>`).join('')}</div><div class="tiny faint" style="text-align:center;margin:14px;cursor:pointer" data-rjact="mrMore">读取下一页</div>` : state === 'normal' || state === 'empty' ? '<div style="text-align:center;font:700 15px var(--sysd);margin:50px 0">这一类本月没有记录</div>' : ''}`;
   };
   RJ.page({
     id: 'tools-monthly-recap', title: '月度回顾', area: AREA, route: '/subpackageTools/monthly-recap/index',
@@ -49,13 +49,13 @@
       const g = GOALS[0];
       return `${head}${state === 'error' ? RJ.banner('目标暂时没读到', '重试') : ''}${state === 'signed-out' ? loginMsg() : ''}
         ${state === 'pending' ? `<div class="pad" style="margin-bottom:12px"><button class="btn primary" data-busy data-busy-then='{"state":"normal","toast":"已按原操作重试"}'>以原操作重试</button></div>` : ''}
-        ${state === 'detail' ? `<div class="§card"><div class="tiny muted">${g.metric} · ${g.st}</div><div style="font:900 italic 56px var(--sysd)">${g.p}<span style="font:400 22px var(--sys);color:rgba(255,255,255,.8)"> / ${g.target}</span></div><div class="§tbar"><i style="width:40%"></i></div><div class="tiny muted">${g.a} 至 ${g.e}（不含）</div><div class="row" style="margin-top:12px"><button class="§pill" data-state="normal">收起</button><button class="§pill" style="color:#F87171" data-dialog='{"title":"取消此目标？","msg":"已有进度不会删除","ok":"取消目标","cancel":"再想想","danger":true,"then":{"state":"normal"}}'>取消此目标</button></div></div>` : ''}
+        ${state === 'detail' ? `<div class="§card"><div class="tiny muted">${g.metric} · ${g.st}</div><div style="font:900 italic 56px var(--sysd)">${g.p}<span style="font:400 20px var(--sys);color:rgba(255,255,255,.8)"> / ${g.target}</span></div><div class="§tbar"><i style="width:40%"></i></div><div class="tiny muted">${g.a} 至 ${g.e}（不含）</div><div class="row" style="margin-top:12px"><button class="§pill" data-state="normal">收起</button><button class="§pill" style="color:#F87171" data-dialog='{"title":"取消此目标？","msg":"已有进度不会删除","ok":"取消目标","cancel":"再想想","danger":true,"then":{"state":"normal"}}'>取消此目标</button></div></div>` : ''}
         ${creating ? `<div class="seg" data-seg data-pane="gm"><span class="thumb"></span><button class="sel" data-p="0" data-rjact="gMetric" data-u="条不同路线">不同路线数</button><button data-p="1" data-rjact="gMetric" data-u="个探索日">探索自然日数</button></div>
           <div class="§step"><button data-rjact="gStep" data-d="-1" aria-label="减少">−</button><b data-h="gt">5</b><button data-rjact="gStep" data-d="1" aria-label="增加">+</button></div><div style="text-align:center" class="small muted" data-h="gu">条不同路线</div>
           <div class="group-title">时间段</div><div class="chips" data-pickgroup>${per.map(([l, a, b], i) => `<button class="${i === 1 ? 'sel' : ''}" data-rjact="gPeriod" data-a="${a}" data-b="${b}">${l}</button>`).join('')}</div><div style="height:10px"></div>
           <div class="group">${dateRow('g-start', '开始', per[1][1])}${dateRow('g-end', '结束（不含）', per[1][2])}</div>
           <div class="pad gap8" style="margin:16px 0 20px"><button class="btn primary" data-rjact="gCreate">创建目标</button><button class="btn secondary" data-state="normal">先不定</button></div>` : ''}
-        <div class="between" style="margin:10px 16px 10px"><b style="font:700 18px var(--sysd)">我的目标</b>${list.length ? `<span class="tiny muted">${list.length} 个</span>` : ''}</div>
+        <div class="between" style="margin:10px 16px 10px"><b style="font:700 17px var(--sysd)">我的目标</b>${list.length ? `<span class="tiny muted">${list.length} 个</span>` : ''}</div>
         ${state === 'loading' ? '<div class="pad small muted">正在读取…</div>' : ''}
         <div data-h="goals">${list.map(goalRow).join('')}</div>
         ${!list.length && state !== 'loading' ? RJ.empty('还没有探索目标', '', '', null, 'flag') : ''}
@@ -86,7 +86,7 @@
         ${state === 'error' ? RJ.banner('回忆暂时没读到', '重试') : ''}${state === 'signed-out' ? loginMsg() : ''}
         ${state === 'loading' ? ui.skeleton('cards') : ''}
         ${cards.map(([y, t, w, img], i) => `<div class="§an" style="animation-delay:${i * 0.08}s"><div class="§ancv" style="background:linear-gradient(135deg,rgba(90,70,50,.85),rgba(30,25,21,.95)),url(assets/${img}) center/cover">${y} 年前</div><div style="padding:14px 16px 16px"><b style="font:700 17px var(--sysd)">${t}</b><div class="small" style="color:rgba(255,255,255,.8);margin:4px 0 10px">${w} 完成</div><button class="§pill" data-push="official-route" data-params='{"id":"r1"}'>查看当前路线</button></div></div>`).join('')}
-        ${state === 'empty' ? '<div style="text-align:center;font:700 16px var(--sysd);margin:60px 0">这一天还没有回忆</div>' : ''}
+        ${state === 'empty' ? '<div style="text-align:center;font:700 15px var(--sysd);margin:60px 0">这一天还没有回忆</div>' : ''}
         ${cards.length ? '<div class="tiny faint" style="text-align:center;margin:10px;cursor:pointer" data-toast="没有更多了">读取更多</div>' : ''}`;
     },
     bind: (root) => { root.addEventListener('rjdate', (e) => { RJ.st.anDate = e.detail; const st = (location.hash.match(/state=([\w-]+)/) || [0, 'normal'])[1]; P.nav.setState(e.detail.slice(5) === '12-25' ? 'empty' : st === 'empty' ? 'normal' : st); P.toast('已换到 ' + e.detail); }); },

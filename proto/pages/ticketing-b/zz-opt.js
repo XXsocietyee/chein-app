@@ -16,18 +16,18 @@
   css.textContent = `
 .ob-bal{margin:4px 16px 14px;padding:18px;border-radius:22px;background:linear-gradient(135deg,rgba(10,132,255,.28),rgba(94,92,230,.22));display:flex;flex-direction:column;gap:6px}
 .ob-bal small{color:var(--ink2);font-size:13px}.ob-bal b{font:700 34px var(--sysd);font-variant-numeric:tabular-nums}
-.ob-bal .split{display:flex;gap:18px;margin-top:6px;font-size:13px;color:var(--ink2)}.ob-bal .split b{font-size:16px;display:block;color:var(--ink)}
+.ob-bal .split{display:flex;gap:18px;margin-top:6px;font-size:13px;color:var(--ink2)}.ob-bal .split b{font-size:15px;display:block;color:var(--ink)}
 .ob-steps{margin:0 16px;display:flex;flex-direction:column;gap:0}
 .ob-steps div{display:flex;gap:12px;padding:10px 0}
-.ob-steps i{width:26px;height:26px;border-radius:13px;background:rgba(255,255,255,.12);display:grid;place-items:center;font:700 13px var(--sys);font-style:normal;flex:0 0 auto}
-.ob-steps p{margin:0;font-size:14.5px;line-height:1.45}.ob-steps span{display:block;font-size:12.5px;color:var(--ink3)}
-.ob-seats{margin:0 16px 14px;padding:14px;border-radius:18px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;gap:10px}
+.ob-steps i{width:26px;height:26px;border-radius:12px;background:rgba(255,255,255,.12);display:grid;place-items:center;font:700 13px var(--sys);font-style:normal;flex:0 0 auto}
+.ob-steps p{margin:0;font-size:15px;line-height:1.45}.ob-steps span{display:block;font-size:12px;color:var(--ink3)}
+.ob-seats{margin:0 16px 14px;padding:14px;border-radius:16px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;gap:10px}
 .ob-seats .hd{display:flex;justify-content:space-between;align-items:center}
-.ob-seats .hd b{font:700 16px var(--sysd)}
+.ob-seats .hd b{font:700 15px var(--sysd)}
 .ob-seat{display:flex;gap:12px;align-items:center}
 .ob-seat img{width:40px;height:40px;border-radius:50%;object-fit:cover}
-.ob-seat .tx{flex:1;min-width:0}.ob-seat .tx b{display:block;font-size:15px}.ob-seat .tx span{font-size:12.5px;color:var(--ink3)}
-.ob-pass{margin:4px 16px 14px;border-radius:18px;overflow:hidden;background:#1E2A2A;color:#fff;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.ob-seat .tx{flex:1;min-width:0}.ob-seat .tx b{display:block;font-size:15px}.ob-seat .tx span{font-size:12px;color:var(--ink3)}
+.ob-pass{margin:4px 16px 14px;border-radius:16px;overflow:hidden;background:#1E2A2A;color:#fff;box-shadow:0 18px 40px rgba(0,0,0,.45)}
 .ob-pass .top{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 6px;font:600 13px var(--sys)}
 .ob-pass .top b{font:700 15px var(--sysd)}
 .ob-pass .ttl{padding:4px 16px 10px;font:700 24px var(--sysd)}
@@ -35,10 +35,10 @@
 .ob-pass .f small{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
 .ob-pass .f b{font:600 15px var(--sys)}
 .ob-pass .qr{margin:6px auto 16px;width:150px;height:150px;border-radius:12px;background:#fff;color:#000;display:grid;place-items:center}
-.ob-addwallet{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;margin:0 16px;border-radius:14px;background:#000;color:#fff;border:1px solid rgba(255,255,255,.35);font:600 16px var(--sys);cursor:pointer;width:calc(100% - 32px)}
+.ob-addwallet{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;margin:0 16px;border-radius:12px;background:#000;color:#fff;border:1px solid rgba(255,255,255,.35);font:600 15px var(--sys);cursor:pointer;width:calc(100% - 32px)}
 .ob-pills{display:flex;gap:8px;justify-content:center;margin:8px 16px 0;position:relative;z-index:3}
 .ob-pill{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:22px;border:.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);white-space:nowrap;color:var(--ink);font:500 13px var(--sys);cursor:pointer}
-.ob-pill b{min-width:20px;height:20px;border-radius:10px;background:#FF453A;color:#fff;font-size:12px;display:inline-grid;place-items:center}
+.ob-pill b{min-width:20px;height:20px;border-radius:8px;background:#FF453A;color:#fff;font-size:12px;display:inline-grid;place-items:center}
 .ob-pills-wl{position:static;margin:12px 16px 4px;flex-wrap:wrap}
 /* ticket-detail tools: icon over label, never wraps (AUDIT-2 P1 #21) */
 .ticketing-b-tools{display:flex;gap:10px}
@@ -56,10 +56,10 @@
 .ob-flip .ob-pass{margin:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .ob-flip .back{position:absolute;inset:0;transform:rotateY(180deg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#14321F}
 .ob-flip .back .ok{width:72px;height:72px;border-radius:36px;background:#30D158;color:#06210f;display:grid;place-items:center}
-.ob-flip .back b{font:700 24px var(--sysd)}.ob-flip .back span{font-size:14px;color:rgba(255,255,255,.75)}
+.ob-flip .back b{font:700 24px var(--sysd)}.ob-flip .back span{font-size:13px;color:rgba(255,255,255,.75)}
 @media (prefers-reduced-motion:reduce){.ob-flip .in{transition:none}.ob-flip.done .ob-pass:not(.back){opacity:0}}
 .phone.reduce-motion .ob-flip .in{transition:none}
-.ob-half{margin:0 16px 14px;padding:16px;border-radius:18px;background:rgba(255,159,10,.12);display:flex;flex-direction:column;gap:8px}
+.ob-half{margin:0 16px 14px;padding:16px;border-radius:16px;background:rgba(255,159,10,.12);display:flex;flex-direction:column;gap:8px}
 .ob-half .row{justify-content:space-between}.ob-half b{font-variant-numeric:tabular-nums}
 `;
   document.head.appendChild(css);
@@ -78,7 +78,7 @@
       if (state === 'error') return ui.error({ title: '收益信息加载失败' });
       if (state === 'empty') return ui.empty({ icon: 'tray', title: '暂无可提现收益', detail: '活动结束 7 天售后期过后，收益会变为可提现。' });
       return `<div class="ob-bal" role="group" aria-label="收益余额"><small>可提现收益</small><b>${money(320)}</b><div class="split"><div>待结算<b>${money(128.5)}</b></div><div>累计收益<b>${money(1688)}</b></div></div></div>
-        <div class="opt-note" style="margin:0 16px 14px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.06);display:flex;gap:10px;font-size:13.5px;line-height:1.45">${I('info', 16)}<div>提现由<b>平台客服</b>线下处理，不在 App 内提交，也不需要填写银行卡。</div></div>
+        <div class="opt-note" style="margin:0 16px 14px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.06);display:flex;gap:10px;font-size:13px;line-height:1.45">${I('info', 16)}<div>提现由<b>平台客服</b>线下处理，不在 App 内提交，也不需要填写银行卡。</div></div>
         <div class="group-title">怎么提现</div>
         <div class="ob-steps">
           <div><i>1</i><p>打开客服会话<span>在「城瘾客服」里说明要提现</span></p></div>
@@ -118,7 +118,7 @@
     <div class="group">${['阿柚', '老周', 'Kiki'].map((n, i) => P.ui.cell({ title: n, sub: ['常一起走', '俱乐部成员', '共同关注 3 人'][i], on: { toast: `已发送给 ${n}` } })).join('')}</div>
     <button class="btn primary" data-toast="邀请链接已复制">复制邀请链接</button></div>`;
   P.sheets.seats = () => `<h4>同行座位</h4><section class="ob-seats" aria-label="同行座位" style="background:none;padding:0 0 8px">${SEATS.map((s) => `<div class="ob-seat"><img src="${s.avatar}" alt=""><div class="tx"><b>${esc(s.from)} 送你一个座位</b><span>${esc(s.act)}</span></div>${s.status === 'pending' ? `<button class="btn primary small" ${at({ sheet: 'seat-claim' })}>领取</button>` : '<span class="chip green">已领取</span>'}</div>`).join('')}<button class="btn secondary" ${at({ sheet: 'squad-invite' })}>${I('people', 16)}邀请同行好友</button></section>`;
-  P.sheets['seat-claim'] = () => `<h4>领取同行座位</h4><div class="pad gap12" style="text-align:center"><img src="assets/member/memoji-1.webp" alt="" style="width:64px;height:64px;border-radius:50%;margin:0 auto"><b style="font:700 18px var(--sysd)">林野送你一个座位</b><p class="muted" style="margin:0">外滩夜行 · 12月12日 19:30 · 老码头集合</p><button class="btn primary" data-busy data-busy-then='{"toast":"已领取，票已放进票夹"}'>领取座位</button><button class="btn secondary" data-toast="已婉拒，座位退回给林野">婉拒</button></div>`;
+  P.sheets['seat-claim'] = () => `<h4>领取同行座位</h4><div class="pad gap12" style="text-align:center"><img src="assets/member/memoji-1.webp" alt="" style="width:64px;height:64px;border-radius:50%;margin:0 auto"><b style="font:700 17px var(--sysd)">林野送你一个座位</b><p class="muted" style="margin:0">外滩夜行 · 12月12日 19:30 · 老码头集合</p><button class="btn primary" data-busy data-busy-then='{"toast":"已领取，票已放进票夹"}'>领取座位</button><button class="btn secondary" data-toast="已婉拒，座位退回给林野">婉拒</button></div>`;
   const tw = P.pages['ticket-wallet'];
   if (tw) {
     const b0 = tw.bind;

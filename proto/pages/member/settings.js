@@ -60,7 +60,7 @@
     states: ['normal', 'update'],
     nav: { title: '' },
     render: ({ state }) => `<div class="lt">关于</div>
-      <div class="member-about"><img src="${M.img('logo.webp')}" alt="城瘾" data-mact="aboutTap"><b style="font:700 22px var(--sysd)">城瘾</b><span class="small muted">版本 1.0.0 (1209)</span><span class="tiny faint">网信算备 610113000000000000001 号</span></div>
+      <div class="member-about"><img src="${M.img('logo.webp')}" alt="城瘾" data-mact="aboutTap"><b style="font:700 20px var(--sysd)">城瘾</b><span class="small muted">版本 1.0.0 (1209)</span><span class="tiny faint">网信算备 610113000000000000001 号</span></div>
       ${state === 'update' ? `<div class="banner info">${I('info', 16)}发现新版本 1.0.1 <button class="link" data-busy data-busy-then='{"state":"normal","toast":"已更新到最新版本"}' style="margin-left:auto">更新</button></div>` : ''}
       <div class="group">${ui.cell({ icon: 'm-doc', title: '用户服务协议', on: { push: 'legal', params: { type: 'service' } } })}${ui.cell({ icon: 'm-doc', title: '隐私保护指引', on: { dialog: { title: '隐私保护指引', msg: '将以系统网页打开《城瘾隐私保护指引》', ok: '打开', then: { toast: '已在浏览器中打开' } } } })}${ui.cell({ icon: 'm-headset', title: '联系我们', on: { asheet: { title: '客服时间 9:00–21:00', items: [{ t: '在线客服', push: 'im-chat', params: { name: '城瘾客服' } }, { t: '拨打 152 2902 0419', toast: '正在呼叫…' }, { t: '复制客服邮箱', toast: '已复制' }] } } })}${ui.cell({ icon: 'm-refresh', title: '检查更新', value: '已是最新', on: { busy: '', 'busy-then': { toast: '已是最新版本' } } })}${ui.cell({ icon: 'star', title: '去 App Store 评分', on: { toast: '打开 App Store' } })}</div>
       <div class="member-attr"><span style="font:600 13px var(--sys);color:var(--ink2)">素材署名</span>
@@ -79,12 +79,12 @@
     states: ['normal', 'loading', 'empty', 'error', 'failed', 'signed-out'],
     nav: { title: '' },
     render: ({ state }) => {
-      const head = '<div class="lt" style="font-size:30px">营销消息与优惠券</div><div class="subtitle">按商家选择是否接收活动消息与优惠券</div>';
+      const head = '<div class="lt" style="font-size:28px">营销消息与优惠券</div><div class="subtitle">按商家选择是否接收活动消息与优惠券</div>';
       if (state === 'signed-out') return head + ui.signedOut();
       if (state === 'loading') return head + `<div class="pad muted small" style="text-align:center;margin:30px 0">正在加载…</div>${ui.skeleton('list')}`;
       if (state === 'error') return head + ui.error({ title: '营销同意状态加载失败' });
       if (state === 'empty') return head + ui.empty({ icon: 'm-store', title: '还没有商家消息', detail: '去过的商家可以在这里管理消息偏好' });
-      return head + (state === 'failed' ? `<div class="banner err">${I('warn', 16)}营销同意状态未更新：网络超时，开关已还原</div>` : '') + merchants.map(([n, a], i) => `<div class="group-title" style="display:flex;gap:8px;align-items:center"><span style="width:24px;height:24px;border-radius:7px;background:var(--raised);display:grid;place-items:center;color:var(--ink);font-weight:700">${a}</span>${n}</div><div class="group">${M.tcell({ title: '站内活动消息', on: i !== 1, onText: '已接收 ' + n + ' 的活动消息', offText: '不再接收 ' + n + ' 的活动消息' })}${M.tcell({ title: '商家优惠券', on: i === 0, onText: '已接收 ' + n + ' 的优惠券', offText: '不再接收 ' + n + ' 的优惠券' })}</div>`).join('') + '<div class="group-foot">关闭后，商家不能再给你发券或推送活动；已领取的券不受影响</div><div style="height:40px"></div>';
+      return head + (state === 'failed' ? `<div class="banner err">${I('warn', 16)}营销同意状态未更新：网络超时，开关已还原</div>` : '') + merchants.map(([n, a], i) => `<div class="group-title" style="display:flex;gap:8px;align-items:center"><span style="width:24px;height:24px;border-radius:8px;background:var(--raised);display:grid;place-items:center;color:var(--ink);font-weight:700">${a}</span>${n}</div><div class="group">${M.tcell({ title: '站内活动消息', on: i !== 1, onText: '已接收 ' + n + ' 的活动消息', offText: '不再接收 ' + n + ' 的活动消息' })}${M.tcell({ title: '商家优惠券', on: i === 0, onText: '已接收 ' + n + ' 的优惠券', offText: '不再接收 ' + n + ' 的优惠券' })}</div>`).join('') + '<div class="group-foot">关闭后，商家不能再给你发券或推送活动；已领取的券不受影响</div><div style="height:40px"></div>';
     },
   });
 
@@ -135,7 +135,7 @@
     render: ({ state, params }) => {
       if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:40px;width:60%"></div>${'<div class="sk" style="height:90px"></div>'.repeat(4)}</div>`;
       const d = M.docs[state === 'deregister' || params.type === 'deregister' ? 'deregister' : 'service'];
-      return `<div class="lt" style="font-size:30px">${esc(d.title)}</div><div class="member-doc"><p class="intro">${esc(d.intro)}</p>${d.sections.map((s) => `<div class="member-docsec"><h5 data-mact="docSec" role="button" aria-expanded="true">${esc(s.h)}${I('down', 16)}</h5><p>${esc(s.p).replace(/客服电话：(\d+)/, '客服电话：<button class="link" data-asheet=\'{"items":[{"t":"呼叫 $1","toast":"正在呼叫…"},{"t":"复制号码","toast":"已复制"}]}\'>$1</button>')}</p></div>`).join('')}<div class="meta">版本 ${esc(d.version)} · 生效日期：${esc(d.updatedAt)}</div></div>`;
+      return `<div class="lt" style="font-size:28px">${esc(d.title)}</div><div class="member-doc"><p class="intro">${esc(d.intro)}</p>${d.sections.map((s) => `<div class="member-docsec"><h5 data-mact="docSec" role="button" aria-expanded="true">${esc(s.h)}${I('down', 16)}</h5><p>${esc(s.p).replace(/客服电话：(\d+)/, '客服电话：<button class="link" data-asheet=\'{"items":[{"t":"呼叫 $1","toast":"正在呼叫…"},{"t":"复制号码","toast":"已复制"}]}\'>$1</button>')}</p></div>`).join('')}<div class="meta">版本 ${esc(d.version)} · 生效日期：${esc(d.updatedAt)}</div></div>`;
     },
   });
   M.act.docSec = (el) => { const s = el.parentElement; s.classList.toggle('closed'); el.setAttribute('aria-expanded', String(!s.classList.contains('closed'))); };

@@ -119,7 +119,7 @@
         let body;
         if (state === 'error') body = P.ui.error({ title: '活动加载失败', on: { busy: '', 'busy-then': { state: 'normal' } } });
         else if (state === 'empty') body = P.ui.empty({ icon: 'pin', title: '这一带还没有活动', detail: '拖动地图或调整筛选再看看' });
-        else if (state === 'loading') body = `<div class="pad"><div class="sk" style="height:260px;border-radius:18px"></div></div>`;
+        else if (state === 'loading') body = `<div class="pad"><div class="sk" style="height:260px;border-radius:16px"></div></div>`;
         else body = `<div class="${K}swipe" data-hsm="swipe">${pts.map(H.actItem).join('')}</div><div class="dots" data-hsm="dots">${pts.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div><div class="pad" style="padding-bottom:20px"><button class="btn secondary" data-busy data-busy-then='{"toast":"已加载全部结果"}' data-keep>加载更多</button></div>`;
         return { full: true, html: `<h4>${state === 'normal' || state === 'no-permission' || state === 'offline' ? '全部 ' + pts.length + ' 个结果' : '搜索结果'}</h4>${body}` };
       },

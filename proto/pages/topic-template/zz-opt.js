@@ -36,10 +36,10 @@ body .tto-pv .tto-pv-acts .btn{height:52px;flex:1}
 body .tto-pv-info{padding:22px 16px 40px}
 body .tto-pv-info .topic-template-tp-info{position:static;opacity:1;transform:none;padding:0}
 /* 5. topic-detail journey strip */
-body .tto-mine{margin:6px 16px 18px;border-radius:18px;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.1);overflow:hidden}
+body .tto-mine{margin:6px 16px 18px;border-radius:16px;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.1);overflow:hidden}
 body .tto-mine .r{display:flex;align-items:center;gap:12px;padding:13px 14px;cursor:pointer;min-height:56px}
 body .tto-mine .r+.r{border-top:.5px solid rgba(255,255,255,.08)}
-body .tto-mine .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto}
+body .tto-mine .ic{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;flex:0 0 auto}
 body .tto-mine .tx{flex:1;min-width:0}
 body .tto-mine .tx b{display:block;font:600 calc(15px * var(--dt,1)) var(--sys)}
 body .tto-mine .tx span{display:block;font-size:calc(13px * var(--dt,1));color:var(--ink3);line-height:1.35}
@@ -48,20 +48,20 @@ body .tto-mine .r:active{background:rgba(255,255,255,.06)}
 .tto-sh{padding:0 16px 20px}
 .tto-hd{display:flex;align-items:center;justify-content:space-between;margin:0 -2px 14px;min-height:40px}
 .tto-hd b{font:600 calc(17px * var(--dt,1)) var(--sysd)}
-.tto-hd .rx,.tto-hd .ok{width:40px;height:40px;border-radius:20px;border:0;display:grid;place-items:center;cursor:pointer;color:#fff;background:rgba(255,255,255,.12);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.tto-hd .rx,.tto-hd .ok{width:40px;height:40px;border-radius:22px;border:0;display:grid;place-items:center;cursor:pointer;color:#fff;background:rgba(255,255,255,.12);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 .tto-hd .ok{background:#0A84FF}.tto-hd .ok[disabled]{opacity:.35;pointer-events:none}
 .tto-src{display:flex;gap:8px;margin-bottom:12px}
-.tto-src button{flex:1;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.08);color:var(--ink);font:600 calc(14px * var(--dt,1)) var(--sys);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.tto-src button{flex:1;height:40px;border-radius:22px;border:0;background:rgba(255,255,255,.08);color:var(--ink);font:600 calc(14px * var(--dt,1)) var(--sys);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .tto-src button.on{background:#F8F8F8;color:#0A0A0A}
-.tto-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;border-radius:14px;overflow:hidden}
+.tto-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;border-radius:12px;overflow:hidden}
 .tto-grid button{aspect-ratio:1;border:0;padding:0;background:center/cover #222;cursor:pointer;position:relative}
 .tto-grid button.on::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px #0A84FF}
 .tto-grid button.on::before{content:"1";position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;background:#0A84FF;color:#fff;font:700 12px var(--sys);display:grid;place-items:center;z-index:1}
-.tto-cam{height:300px;border-radius:18px;background:#000;display:grid;place-items:center;position:relative;overflow:hidden}
+.tto-cam{height:300px;border-radius:16px;background:#000;display:grid;place-items:center;position:relative;overflow:hidden}
 .tto-cam .shutter{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);width:66px;height:66px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.25);cursor:pointer}
-.tto-crop{position:relative;margin:0 auto;width:220px;aspect-ratio:3/4;border-radius:18px;overflow:hidden;background:#111;box-shadow:0 0 0 2000px rgba(0,0,0,.0)}
+.tto-crop{position:relative;margin:0 auto;width:220px;aspect-ratio:3/4;border-radius:16px;overflow:hidden;background:#111;box-shadow:0 0 0 2000px rgba(0,0,0,.0)}
 .tto-crop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center;transition:transform .15s}
-.tto-crop::after{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.6);border-radius:18px;background:linear-gradient(rgba(255,255,255,.25),rgba(255,255,255,.25)) 33.3% 0/1px 100% no-repeat,linear-gradient(rgba(255,255,255,.25),rgba(255,255,255,.25)) 66.6% 0/1px 100% no-repeat,linear-gradient(90deg,rgba(255,255,255,.25),rgba(255,255,255,.25)) 0 33.3%/100% 1px no-repeat,linear-gradient(90deg,rgba(255,255,255,.25),rgba(255,255,255,.25)) 0 66.6%/100% 1px no-repeat;pointer-events:none}
+.tto-crop::after{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.6);border-radius:16px;background:linear-gradient(rgba(255,255,255,.25),rgba(255,255,255,.25)) 33.3% 0/1px 100% no-repeat,linear-gradient(rgba(255,255,255,.25),rgba(255,255,255,.25)) 66.6% 0/1px 100% no-repeat,linear-gradient(90deg,rgba(255,255,255,.25),rgba(255,255,255,.25)) 0 33.3%/100% 1px no-repeat,linear-gradient(90deg,rgba(255,255,255,.25),rgba(255,255,255,.25)) 0 66.6%/100% 1px no-repeat;pointer-events:none}
 .tto-zoom{display:flex;align-items:center;gap:10px;margin:16px 4px 4px;color:var(--ink3);font-size:calc(13px * var(--dt,1))}
 .tto-zoom input{flex:1;accent-color:#0A84FF}
 .tto-note{font-size:calc(13px * var(--dt,1));color:var(--ink3);text-align:center;margin:10px 0 0;line-height:1.4}
@@ -69,20 +69,20 @@ body .tto-mine .r:active{background:rgba(255,255,255,.06)}
 .tto-cal-h{display:flex;align-items:center;justify-content:space-between;margin:2px 4px 8px}
 .tto-cal-h b{font:600 calc(17px * var(--dt,1)) var(--sysd)}
 .tto-cal-h .nv{display:flex;gap:6px}
-.tto-cal-h .nv button{width:36px;height:36px;border-radius:18px;border:0;background:rgba(255,255,255,.08);color:#0A84FF;cursor:pointer;display:grid;place-items:center}
+.tto-cal-h .nv button{width:36px;height:36px;border-radius:16px;border:0;background:rgba(255,255,255,.08);color:#0A84FF;cursor:pointer;display:grid;place-items:center}
 .tto-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
 .tto-cal .w{font:600 calc(12px * var(--dt,1)) var(--sys);color:var(--ink3);padding:6px 0}
-.tto-cal button{height:42px;border:0;border-radius:21px;background:none;color:var(--ink);font:500 calc(17px * var(--dt,1)) var(--sys);cursor:pointer;font-variant-numeric:tabular-nums}
+.tto-cal button{height:42px;border:0;border-radius:22px;background:none;color:var(--ink);font:500 calc(17px * var(--dt,1)) var(--sys);cursor:pointer;font-variant-numeric:tabular-nums}
 .tto-cal button.today{color:#0A84FF;font-weight:700}
 .tto-cal button.on{background:#0A84FF;color:#fff;font-weight:700}
 .tto-cal button.past{color:var(--ink3);opacity:.45}
 .tto-time{display:flex;align-items:center;justify-content:center;gap:4px;margin:14px 0 6px;position:relative;height:150px}
-.tto-time::before{content:"";position:absolute;left:24px;right:24px;top:57px;height:36px;border-radius:10px;background:rgba(255,255,255,.1);pointer-events:none}
+.tto-time::before{content:"";position:absolute;left:24px;right:24px;top:57px;height:36px;border-radius:8px;background:rgba(255,255,255,.1);pointer-events:none}
 .tto-wh{height:150px;width:84px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
 .tto-wh::-webkit-scrollbar{display:none}
 .tto-wh div{height:36px;line-height:36px;text-align:center;scroll-snap-align:center;font:500 calc(21px * var(--dt,1)) var(--sys);font-variant-numeric:tabular-nums;color:var(--ink2)}
 .tto-wh .sp{scroll-snap-align:none}
-.tto-colon{font:600 22px var(--sys)}
+.tto-colon{font:600 20px var(--sys)}
 .tto-pick-v{text-align:center;font:600 calc(15px * var(--dt,1)) var(--sys);color:#0A84FF;margin-top:4px}
 input.tto-dt{cursor:pointer;caret-color:transparent}
 /* 6. contrast + colour-independent status */

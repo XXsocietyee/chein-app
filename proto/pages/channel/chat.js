@@ -8,7 +8,7 @@
   const I = P.icon;
   const CH = P.chan;
 
-  const loading = () => `<div class="gap12" style="padding:8px 14px">${[70, 52, 80, 44].map((w, i) => `<div class="row" style="${i % 2 ? 'justify-content:flex-end' : ''}">${i % 2 ? '' : '<div class="sk" style="width:34px;height:34px;border-radius:50%"></div>'}<div class="sk" style="height:${i === 2 ? 120 : 40}px;width:${w}%;border-radius:15px"></div></div>`).join('')}</div>`;
+  const loading = () => `<div class="gap12" style="padding:8px 14px">${[70, 52, 80, 44].map((w, i) => `<div class="row" style="${i % 2 ? 'justify-content:flex-end' : ''}">${i % 2 ? '' : '<div class="sk" style="width:34px;height:34px;border-radius:50%"></div>'}<div class="sk" style="height:${i === 2 ? 120 : 40}px;width:${w}%;border-radius:16px"></div></div>`).join('')}</div>`;
 
   /* ---------------- im-chat ---------------- */
   P.page({
@@ -23,7 +23,7 @@
       return { title: '', right: [{ icon: 'person', label: '查看主页', on: { chanact: 'profile', chanarg: c.peer } }, { text: '更多', label: '更多', on: { asheet: { title: '更多', items: [{ t: '查看对方主页', chanact: 'profile', chanarg: c.peer }, { t: '查找聊天记录', sheet: 'chanSearch' }, { t: c.muted ? '恢复提醒' : '消息免打扰', chanact: 'muteConv', chanarg: c.id }, { t: '举报这条消息', chanact: 'reportOpen' }, { t: '举报对方', push: 'report' }, blockT, { t: '隐藏会话', destructive: true, dialog: { title: '隐藏这个会话？', msg: '有新消息时会重新出现在消息列表。', ok: '隐藏', danger: true, then: { chanact: 'hideConv', chanarg: c.id } } }] } } }] };
     },
     sheets: Object.assign({}, CH.chatSheets, {
-      chanSearch: () => `<h4>查找聊天记录</h4><div class="searchf" style="margin-bottom:10px">${I('search', 16)}<input placeholder="搜索" aria-label="搜索聊天记录" data-chan-filter=".channel-srow"></div><div class="channel-sheet-list">${(CH.session ? CH.session.c.msgs : []).filter((m) => m.type === 'text').map((m) => `<div class="channel-srow" ${CH.act('jumpTo', m.id)} role="button"><div class="tx"><b>${esc(m.from === 'me' ? '我' : CH.person(m.from).name)}</b><span>${esc(m.text)}</span></div></div>`).join('')}<div class="state-box" data-chan-none hidden style="margin:10px 16px;padding:20px"><b style="font-size:16px">没有找到相关记录</b></div></div>`,
+      chanSearch: () => `<h4>查找聊天记录</h4><div class="searchf" style="margin-bottom:10px">${I('search', 16)}<input placeholder="搜索" aria-label="搜索聊天记录" data-chan-filter=".channel-srow"></div><div class="channel-sheet-list">${(CH.session ? CH.session.c.msgs : []).filter((m) => m.type === 'text').map((m) => `<div class="channel-srow" ${CH.act('jumpTo', m.id)} role="button"><div class="tx"><b>${esc(m.from === 'me' ? '我' : CH.person(m.from).name)}</b><span>${esc(m.text)}</span></div></div>`).join('')}<div class="state-box" data-chan-none hidden style="margin:10px 16px;padding:20px"><b style="font-size:15px">没有找到相关记录</b></div></div>`,
     }),
     render: (ctx) => {
       const { state, params } = ctx;
@@ -64,7 +64,7 @@
       return { title: c.name, right: [{ icon: 'info', label: '频道信息', on: { push: 'channel-info', params: JSON.stringify({ id: c.id }) } }] };
     },
     sheets: Object.assign({}, CH.chatSheets, {
-      chanNotice: (ctx) => { const c = CH.conv(ctx.params, 'channel'); return `<h4>频道公告</h4><div class="pad gap12"><div class="small faint">群主·老陈 · 今天 17:40 发布</div><div style="font-size:16px;line-height:1.6">${esc(c.notice)}</div><div class="row"><button class="btn secondary" data-close>知道了</button>${c.role === 'owner' ? `<button class="btn primary" data-push="channel-info" data-params='${esc(JSON.stringify({ id: c.id }))}'>编辑</button>` : ''}</div></div>`; },
+      chanNotice: (ctx) => { const c = CH.conv(ctx.params, 'channel'); return `<h4>频道公告</h4><div class="pad gap12"><div class="small faint">群主·老陈 · 今天 17:40 发布</div><div style="font-size:15px;line-height:1.6">${esc(c.notice)}</div><div class="row"><button class="btn secondary" data-close>知道了</button>${c.role === 'owner' ? `<button class="btn primary" data-push="channel-info" data-params='${esc(JSON.stringify({ id: c.id }))}'>编辑</button>` : ''}</div></div>`; },
       chanMention: (ctx) => { const c = CH.conv(ctx.params, 'channel'); return `<h4>选择提醒的人</h4><div class="channel-sheet-list">${['all'].concat((c.members || []).filter((k) => k !== 'me')).map((k) => `<div class="channel-pick" ${CH.act('mention', k === 'all' ? '所有人' : CH.person(k).name)} role="button"><span class="mav" style="background:${k === 'all' ? '#0A84FF' : CH.person(k).color || '#555'}">${k === 'all' ? '@' : CH.person(k).avatar ? `<img src="${CH.person(k).avatar}" alt="">` : esc(CH.person(k).letter)}</span><div class="tx"><b>${k === 'all' ? '所有人' : esc(CH.person(k).name)}</b>${k === 'all' ? '<span>仅群主和管理员可用</span>' : ''}</div></div>`).join('')}</div>`; },
     }),
     render: (ctx) => {

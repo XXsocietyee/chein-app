@@ -86,7 +86,7 @@
         ? ui.empty({ icon: 'people', title: ['还没有推荐的俱乐部', '你还没加入俱乐部', '附近还没有俱乐部'][k || 0], detail: ['换个城市看看，或者自己创建一个', '去推荐里找一个感兴趣的加入', '创建一个，邀请朋友一起玩'][k || 0], action: k === 1 ? { label: '去看推荐', on: { toast: '切到推荐' } } : { label: '创建俱乐部', on: { push: 'club-create' } } })
         : arr.map(card).join('');
       return `${ui.seg(['推荐', '我加入的', '附近'], 0, 'cl', 'wide')}
-        <div class="between" style="margin:20px 16px 14px"><b style="font:700 18px var(--sysd)">创建你自己的俱乐部</b><button class="btn secondary small" data-push="club-create">创建俱乐部</button></div>
+        <div class="between" style="margin:20px 16px 14px"><b style="font:700 17px var(--sysd)">创建你自己的俱乐部</b><button class="btn secondary small" data-push="club-create">创建俱乐部</button></div>
         ${ui.pane('cl', 0, list(data.clubs, 0))}${ui.pane('cl', 1, list(data.clubs.slice(0, 1), 1))}${ui.pane('cl', 2, list(data.clubs.slice().reverse(), 2))}`;
     },
   });
@@ -211,7 +211,7 @@
     states: ['normal', 'empty', 'loading', 'signed-out'],
     refs: { normal: 'A32-member-home-player', empty: 'A34-member-home-empty' },
     nav: { left: `<button class="glass-btn" data-push="settings" aria-label="设置">${P.icon('gear', 21)}</button>`, right: [{ icon: 'qr', label: '我的二维码', on: { sheet: 'myqr' } }] },
-    sheets: { myqr: () => `${P.ui.sheetHead ? P.ui.sheetHead('我的城瘾码', false) : '<h4>我的城瘾码</h4>'}<div class="pad gap12" style="align-items:center;text-align:center"><div style="width:200px;height:200px;border-radius:20px;background:#fff;display:grid;place-items:center;color:#000">${P.icon('qr', 150)}</div><div class="muted small">让朋友扫一扫，加你为好友</div><button class="btn primary" data-toast="已保存到相册">保存图片</button></div>` },
+    sheets: { myqr: () => `${P.ui.sheetHead ? P.ui.sheetHead('我的城瘾码', false) : '<h4>我的城瘾码</h4>'}<div class="pad gap12" style="align-items:center;text-align:center"><div style="width:200px;height:200px;border-radius:22px;background:#fff;display:grid;place-items:center;color:#000">${P.icon('qr', 150)}</div><div class="muted small">让朋友扫一扫，加你为好友</div><button class="btn primary" data-toast="已保存到相册">保存图片</button></div>` },
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut();
       if (state === 'loading') return ui.skeleton('profile');
@@ -221,7 +221,7 @@
         : `<div class="sec"><h3>我的订单</h3><button class="link" data-push="order-list">${P.icon('chev', 16)}</button></div><div class="pcard" style="margin:0 16px;width:230px;height:140px;background-image:url(assets/fe-night.jpg)" data-push="order-detail" data-params='{"id":"o1"}'><div class="cap"><b>外滩夜行路线</b></div></div>
           <div class="sec"><h3>我的项目</h3><button class="link" data-push="my-projects">管理全部 ${P.icon('chev', 14)}</button></div>
           <div class="group">${ui.cell({ title: '外滩夜行档案', sub: '8月1日 · 已发布', on: { push: 'project-detail' } })}${ui.cell({ icon: 'sparkle', title: '视频悬赏', sub: '参与城市影像征集', on: { push: 'video-bounty' } })}</div>`;
-      return `<div class="row" style="margin:6px 16px 18px;gap:14px"><div style="position:relative" data-push="profile-edit"><img class="avatar" src="${m.avatar}" width="74" height="74" alt="头像" style="box-shadow:0 0 0 2px var(--purple)"><span class="glass-btn" style="position:absolute;right:-6px;top:-6px;min-width:26px;height:26px;padding:0">${P.icon('pencil', 12)}</span></div><div><b style="font:700 22px var(--sysd)">${m.name}</b><div class="small muted">${m.level}</div><div class="tiny muted">${P.icon('pin', 12)} ${m.city} · 连续探索 ${m.streak} 天</div></div></div>
+      return `<div class="row" style="margin:6px 16px 18px;gap:14px"><div style="position:relative" data-push="profile-edit"><img class="avatar" src="${m.avatar}" width="74" height="74" alt="头像" style="box-shadow:0 0 0 2px var(--purple)"><span class="glass-btn" style="position:absolute;right:-6px;top:-6px;min-width:26px;height:26px;padding:0">${P.icon('pencil', 12)}</span></div><div><b style="font:700 20px var(--sysd)">${m.name}</b><div class="small muted">${m.level}</div><div class="tiny muted">${P.icon('pin', 12)} ${m.city} · 连续探索 ${m.streak} 天</div></div></div>
         <div class="stat" style="margin:0 16px 18px"><div data-push="follow-list" style="cursor:pointer"><b>${m.following}</b><span>关注</span></div><div data-push="follow-list" data-params='{"tab":1}' style="cursor:pointer"><b>${m.fans}</b><span>粉丝</span></div></div>
         <div class="pad" style="margin-bottom:18px"><button class="btn primary" data-push="ticket-wallet">${P.icon('ticket', 18)}票夹</button></div>
         ${ui.seg(['我的', '成就', '帖文', '关于'], 0, 'mes')}
@@ -254,7 +254,7 @@
       if (state === 'signed-out') return ui.signedOut({ detail: '登录后查看俱乐部频道和消息' });
       if (state === 'empty') return `<div class="searchf">${P.icon('search', 16)}搜索频道和消息</div>${ui.empty({ icon: 'bubble', title: '还没有频道', detail: '加入俱乐部后，这里会出现俱乐部频道', action: { label: '去发现俱乐部', on: { tab: 'clubs' } } })}`;
       const rows = [['夜', '#2F5E3A', '外滩夜行俱乐部', '21:04', '群主：今晚 19:30 老码头集合', 3], ['摄', '#3A4C7A', '苏州河摄影社', '昨天', '阿柚：第二站的照片已上传', 0], ['圣', '#7A3A3A', '圣诞颂歌 · 城市夜游', '周一', '活动通知：线索更新', 1], ['印', '#555', '城瘾官方', '12月8日', '新的城市主题上线了', 0]];
-      return `<div class="searchf" style="margin-bottom:8px">${P.icon('search', 16)}<input placeholder="搜索频道和消息" aria-label="搜索频道"></div>${rows.map(([a, c, n, t, m, u]) => `<div class="lrow" data-push="channel-chat" data-params='{"name":"${n}"}'><span style="width:46px;height:46px;border-radius:14px;background:${c};display:grid;place-items:center;font:700 18px var(--sysd);flex:0 0 auto">${a}</span><div class="tx"><div class="between"><b>${n}</b><span class="tiny faint">${t}</span></div><div class="between"><span class="s">${m}</span>${u ? `<span class="badge">${u}</span>` : ''}</div></div></div>`).join('')}`;
+      return `<div class="searchf" style="margin-bottom:8px">${P.icon('search', 16)}<input placeholder="搜索频道和消息" aria-label="搜索频道"></div>${rows.map(([a, c, n, t, m, u]) => `<div class="lrow" data-push="channel-chat" data-params='{"name":"${n}"}'><span style="width:46px;height:46px;border-radius:12px;background:${c};display:grid;place-items:center;font:700 17px var(--sysd);flex:0 0 auto">${a}</span><div class="tx"><div class="between"><b>${n}</b><span class="tiny faint">${t}</span></div><div class="between"><span class="s">${m}</span>${u ? `<span class="badge">${u}</span>` : ''}</div></div></div>`).join('')}`;
     },
   });
 

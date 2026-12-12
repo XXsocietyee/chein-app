@@ -24,7 +24,7 @@
 :is(.screen[data-page^="dc-"],.screen[data-page^="club"],.screen[data-page^="channel"],.screen[data-page^="im-"],.screen[data-page^="post-"],.screen[data-page="notifications"],.screen[data-page="search"],.screen[data-page="city-picker"],.screen[data-page="home-feed"]) :is(button.link,.clubs-a-mini,.clubs-a-quit,.dc-cath,.th2-acts button){position:relative}
 :is(.screen[data-page^="dc-"],.screen[data-page^="club"],.screen[data-page^="channel"],.screen[data-page^="im-"],.screen[data-page^="post-"],.screen[data-page="notifications"],.screen[data-page="search"],.screen[data-page="city-picker"],.screen[data-page="home-feed"]) :is(button.link,.clubs-a-mini,.clubs-a-quit)::after{content:"";position:absolute;left:-6px;right:-6px;top:50%;height:44px;transform:translateY(-50%)}
 .th2-fab{box-shadow:0 8px 24px rgba(0,0,0,.45)}
-.dcx-inv{border-radius:18px}
+.dcx-inv{border-radius:16px}
 .dcx-inv .pill{padding:8px 12px;min-height:52px}
 .dcx-inv .map{height:112px}
 .dcx-inv.open .card{max-height:380px}

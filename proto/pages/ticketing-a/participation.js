@@ -20,7 +20,7 @@
     refs: { normal: 'D08-mycanyu-card-fix', empty: 'D09-mycanyu-empty', privacy: 'D10-mycanyu-fail' },
     nav: { title: '' },
     sheets: {
-      privacy: () => `<h4>${I('lock', 16)} 隐私保护</h4><div class="ticketing-a-sheet"><div class="card gap8" style="background:rgba(255,255,255,.06);font-size:13.5px;color:var(--ink2);display:flex;flex-direction:column"><span>• 仅在你使用对应功能时收集必要信息</span><span>• 可随时在「设置 · 隐私与定位」中撤回授权</span></div>
+      privacy: () => `<h4>${I('lock', 16)} 隐私保护</h4><div class="ticketing-a-sheet"><div class="card gap8" style="background:rgba(255,255,255,.06);font-size:13px;color:var(--ink2);display:flex;flex-direction:column"><span>• 仅在你使用对应功能时收集必要信息</span><span>• 可随时在「设置 · 隐私与定位」中撤回授权</span></div>
         <div class="tiny faint" style="margin:12px 4px">继续即表示同意 <button class="link tiny"${on({ push: 'legal' })}>《用户服务协议》</button><button class="link tiny"${on({ push: 'privacy' })}>《隐私保护指引》</button></div>
         <button class="btn primary" data-state="normal">同意并继续</button><button class="btn secondary" style="margin-top:10px"${on({ back: '' })}>暂不同意</button></div>`,
     },
@@ -51,7 +51,7 @@
       if (state === 'error') return head + ui.error({ title: '参与详情加载失败' });
       const r = records.find((x) => x.id === params.id) || records[0];
       const done = state === 'completed';
-      return `${head}<div class="between" style="margin:0 16px 16px"><b style="font:700 26px var(--sysd)">${esc(r.name.split(' · ')[0])}</b><span class="chip" style="background:#F8F8F8;color:#000">${esc(r.date)}</span></div>
+      return `${head}<div class="between" style="margin:0 16px 16px"><b style="font:700 24px var(--sysd)">${esc(r.name.split(' · ')[0])}</b><span class="chip" style="background:#F8F8F8;color:#000">${esc(r.date)}</span></div>
         <div class="card" style="margin:0 16px"${on({ push: 'activity-detail', params: { id: r.aid } })}><div class="row" style="gap:8px">${A.badge('经典定向', 'blue')}<span class="small">${done ? '已完成' : '进行中'}</span></div><div style="margin:10px 0 12px">沿江完成城市线索</div>
           <div class="ticketing-a-prog"><div class="bar"><i style="width:${done ? 100 : 40}%;background:${done ? 'var(--green)' : '#F8F8F8'}"></i></div><div class="tiny faint" style="margin-top:6px">${done ? '5 / 5 个节点 · 用时 1 小时 48 分' : '2 / 5 个节点'}</div></div></div>
         <div class="group" style="margin-top:16px">${ui.cell({ icon: 'route', title: '城市线索', sub: done ? '全部线索已解锁' : '已解锁 2 条', on: { push: 'roam-session' } })}${ui.cell({ icon: 'ticket', title: '报名凭证', sub: '标准票 × 1', on: { push: 'ticket-detail', params: { id: 'k1' } } })}${ui.cell({ icon: 'bag', title: '订单详情', on: { push: 'order-detail', params: { id: 'o1' } } })}${done ? ui.cell({ icon: 'medal', title: '获得的徽章', sub: '外滩夜行 · 夜行者', on: { push: 'badges' } }) : ''}</div>

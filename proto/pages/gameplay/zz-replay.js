@@ -16,25 +16,25 @@
 .gp-rp-plane svg{position:absolute;inset:10% 12%;width:76%;height:80%;overflow:visible;z-index:1}
 .gp-rp-stage .shade{position:absolute;inset:auto 0 0;height:90px;background:linear-gradient(rgba(13,15,20,0),#0d0f14);z-index:2;pointer-events:none}
 .gp-rp-meta{position:absolute;left:16px;right:16px;bottom:14px;z-index:3;display:flex;justify-content:space-between;align-items:flex-end;color:#fff}
-.gp-rp-meta b{display:block;font:800 22px var(--sysd)}.gp-rp-meta span{font-size:12.5px;color:rgba(255,255,255,.75)}
+.gp-rp-meta b{display:block;font:800 20px var(--sysd)}.gp-rp-meta span{font-size:12px;color:rgba(255,255,255,.75)}
 .gp-rp-ctl{display:flex;gap:8px}
-.gp-rp-ctl button{height:34px;padding:0 12px;border-radius:17px;border:0;background:rgba(255,255,255,.16);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#fff;font:600 13px var(--sys);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
-.gp-rp-stats{display:flex;margin:14px 16px 0;border-radius:18px;background:rgba(28,28,32,.6);border:.5px solid rgba(255,255,255,.08)}
+.gp-rp-ctl button{height:34px;padding:0 12px;border-radius:16px;border:0;background:rgba(255,255,255,.16);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#fff;font:600 13px var(--sys);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.gp-rp-stats{display:flex;margin:14px 16px 0;border-radius:16px;background:rgba(28,28,32,.6);border:.5px solid rgba(255,255,255,.08)}
 .gp-rp-stats div{flex:1;text-align:center;padding:12px 0}.gp-rp-stats div+div{border-left:.5px solid rgba(255,255,255,.08)}
-.gp-rp-stats b{display:block;font:800 22px var(--cond,var(--sysd));font-variant-numeric:tabular-nums}.gp-rp-stats span{font-size:12px;color:var(--ink3)}
-.gp-rp-priv{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 16px 0;font-size:13.5px;color:var(--ink2)}
+.gp-rp-stats b{display:block;font:800 20px var(--cond,var(--sysd));font-variant-numeric:tabular-nums}.gp-rp-stats span{font-size:12px;color:var(--ink3)}
+.gp-rp-priv{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 16px 0;font-size:13px;color:var(--ink2)}
 /* the share card is always laid out and visible (no empty band while the replay runs); it settles with a small pop when the replay lands */
-.gp-rp-card{margin:16px 16px 0;border-radius:26px;overflow:hidden;background:#efe6d2;color:#1b1712;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.gp-rp-card{margin:16px 16px 0;border-radius:28px;overflow:hidden;background:#efe6d2;color:#1b1712;box-shadow:0 20px 50px rgba(0,0,0,.45)}
 .gp-rp-card.on{animation:gpRpCard .6s cubic-bezier(.3,1.3,.5,1)}
 @keyframes gpRpCard{0%{transform:scale(.97)}60%{transform:scale(1.01)}100%{transform:none}}
 .gp-rp-card .hd{display:flex;justify-content:space-between;align-items:flex-start;padding:18px 18px 8px}
 .gp-rp-card .hd small{display:block;font:700 12px var(--sys);letter-spacing:.18em;color:#8a6f4c}
-.gp-rp-card .hd b{display:block;font:800 22px/1.2 "Songti SC","STSong",serif;margin-top:4px}
+.gp-rp-card .hd b{display:block;font:800 20px/1.2 "Songti SC","STSong",serif;margin-top:4px}
 .gp-rp-card .seal{width:46px;height:46px;border-radius:9px 11px 8px 12px;background:#C8102E;color:#efe6d2;display:grid;place-items:center;font:900 20px "Songti SC",serif;box-shadow:inset 0 0 0 3px #efe6d2,inset 0 0 0 5px #C8102E;transform:rotate(-6deg)}
 .gp-rp-card .thumb{margin:4px 18px;height:150px;border-radius:16px;background:center/cover;position:relative;overflow:hidden}
 .gp-rp-card .thumb svg{position:absolute;inset:6%;width:88%;height:88%}
 .gp-rp-card .row3{display:grid;grid-template-columns:repeat(4,1fr);padding:12px 18px 6px}
-.gp-rp-card .row3 b{display:block;font:800 18px var(--sysd);font-variant-numeric:tabular-nums}.gp-rp-card .row3 span{font-size:12px;color:#7a6a55}
+.gp-rp-card .row3 b{display:block;font:800 17px var(--sysd);font-variant-numeric:tabular-nums}.gp-rp-card .row3 span{font-size:12px;color:#7a6a55}
 .gp-rp-card .ft{display:flex;justify-content:space-between;padding:8px 18px 16px;font-size:12px;color:#8a6f4c}
 .gp-rp-acts{display:flex;gap:10px;margin:14px 16px 4px}
 `;

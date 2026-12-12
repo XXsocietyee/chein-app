@@ -32,7 +32,7 @@
 
       /* 附近活动 */
       let near;
-      if (loading) near = `<div class="${K}rail">${'<div style="flex:none;width:219px"><div class="sk" style="height:307px;border-radius:14px"></div><div class="sk" style="height:18px;width:70%;margin-top:13px"></div></div>'.repeat(2)}</div>`;
+      if (loading) near = `<div class="${K}rail">${'<div style="flex:none;width:219px"><div class="sk" style="height:307px;border-radius:12px"></div><div class="sk" style="height:18px;width:70%;margin-top:13px"></div></div>'.repeat(2)}</div>`;
       else if (error) near = box(P.ui.error({ title: '附近活动加载失败' }));
       else if (empty) near = box(P.ui.empty({ icon: 'pin', title: '附近暂时没有主题', detail: '换个城市看看，或者去搜索', action: { label: '切换城市', on: { push: 'city-picker' } } }));
       else near = `<div class="${K}rail">${hs.nearby.map((n) => `<div class="${K}ev"${a({ push: 'topic-detail', params: { id: n.id } })} aria-label="${esc(n.name)}"><div class="im"><img src="${n.img}" alt="" loading="lazy"><span class="dt">${n.kind === 2 ? '自由探索' : '城市定向'}</span><span class="ds">${esc(n.dist)}</span></div><div class="t">${esc(n.name)}</div></div>`).join('')}${hs.upcoming.map((n) => `<div class="${K}ev"${a({ push: 'activity-detail', params: { id: n.id } })}><div class="im"><img src="${n.img}" alt="" loading="lazy"><span class="dt">${esc(n.remaining)}</span></div><div class="t">${esc(n.name)}</div></div>`).join('')}</div>`;
@@ -143,7 +143,7 @@
     states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'refreshing'],
     render: ({ state }) => {
       const top = `<div class="searchf" style="margin-bottom:10px" data-hsal="sf">${I('search', 16)}<input placeholder="搜索活动名称或城市" aria-label="搜索活动" data-hsal="kw"></div><div class="chips" data-hsal="tabs">${['进行中', '即将上线', '已结束', '我的'].map((t, i) => `<button class="${i ? '' : 'sel'}" data-i="${i}">${t}</button>`).join('')}</div><div style="height:10px"></div>`;
-      if (state === 'loading') return top + `<div class="pad gap12">${'<div class="sk" style="height:250px;border-radius:18px"></div>'.repeat(2)}</div>`;
+      if (state === 'loading') return top + `<div class="pad gap12">${'<div class="sk" style="height:250px;border-radius:16px"></div>'.repeat(2)}</div>`;
       if (state === 'error') return top + P.ui.error({ title: '活动列表没能打开' });
       if (state === 'signed-out') return top.replace('class="sel" data-i="0"', 'data-i="0"').replace('<button class="" data-i="3">', '<button class="sel" data-i="3">') + `<div data-hsal="out">${P.ui.signedOut({ title: '登录后查看我的活动', detail: '你参与过的官方活动会出现在这里' })}</div>`;
       if (state === 'empty') return top + `<div data-hsal="out">${P.ui.empty({ icon: 'calendar', title: EMPTY[0] })}</div>`;
@@ -175,7 +175,7 @@
         <div class="field"><label>店铺名称 *</label><input placeholder="品牌名称" aria-label="店铺名称，必填"></div>
         <div class="field"><label>行业类型 *</label><div class="chips" style="padding:0">${['咖啡', '餐饮', '书店', '文创', '酒吧', '展览'].map((c, i) => `<button class="${i ? '' : 'sel'}">${c}</button>`).join('')}</div></div>
         <div class="field"><label>联系电话 *</label><input inputmode="tel" placeholder="11位手机号" aria-label="联系电话，必填"></div>
-        <div class="field"><label>店铺地址 *</label><button class="${K}opt" style="border-radius:14px" data-hs="addr" data-name="选择店铺位置" data-addr="静安区南苏州路 1247 号"><span>静安区南苏州路 1247 号</span>${I('chev', 14)}</button></div>
+        <div class="field"><label>店铺地址 *</label><button class="${K}opt" style="border-radius:12px" data-hs="addr" data-name="选择店铺位置" data-addr="静安区南苏州路 1247 号"><span>静安区南苏州路 1247 号</span>${I('chev', 14)}</button></div>
         <div class="field"><label>店铺介绍</label><textarea placeholder="介绍你的品牌、特色产品或服务，让用户快速了解你。"></textarea></div>
         <div class="field"><label>营业执照 *</label><button class="btn secondary" style="height:96px;border-style:dashed" data-asheet='{"items":[{"t":"拍照","toast":"已上传营业执照"},{"t":"从相册选择","toast":"已上传营业执照"}]}'>${I('camera', 22)} 上传营业执照</button></div>
         <div class="pad" style="padding-bottom:20px"><button class="btn primary" data-hs="submit" data-then='{"state":"applied","toast":"申请已提交"}'>提交申请</button></div>` }),

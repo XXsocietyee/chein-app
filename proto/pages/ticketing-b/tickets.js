@@ -193,7 +193,7 @@
     render: ({ state, params }) => {
       const t = B.tickets.find((x) => x.id === params.id) || B.tickets[0];
       const o = B.order(t.order);
-      if (state === 'loading') return `<div class="ticketing-b-present"><div class="sk" style="width:310px;height:430px;border-radius:29px"></div></div>`;
+      if (state === 'loading') return `<div class="ticketing-b-present"><div class="sk" style="width:310px;height:430px;border-radius:28px"></div></div>`;
       if (state === 'used') {
         return `<div class="ticketing-b-result"><span class="ring">${I('check', 44)}</span><b>已核销</b><p>12月12日 19:31 · 外滩老码头 入口 A<br>${esc(t.title)} · ${esc(o.ticket)} × ${o.qty}</p></div>
           <div class="pad gap12"><button class="btn primary"${A({ push: 'play-session', params: { id: t.id, title: t.title } })}>${I('play', 15)}开始游戏</button><button class="btn secondary" data-back>返回票夹</button></div>`;
@@ -284,11 +284,11 @@
     },
     render: ({ state, params }) => {
       const c = B.coupons.find((x) => x.id === params.id) || B.coupons[0];
-      const card = (extra) => `<div class="ticketing-b-card" style="cursor:default"><b style="font:600 18px var(--sysd)">${esc(c.name)}</b>${c.desc ? `<div class="small muted" style="margin-top:4px">${esc(c.desc)}</div>` : ''}${extra || ''}</div>`;
+      const card = (extra) => `<div class="ticketing-b-card" style="cursor:default"><b style="font:600 17px var(--sysd)">${esc(c.name)}</b>${c.desc ? `<div class="small muted" style="margin-top:4px">${esc(c.desc)}</div>` : ''}${extra || ''}</div>`;
       if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '缺少券信息', detail: '链接不完整，请从优惠券包重新打开', action: { label: '返回', on: { back: '' } } });
       if (state === 'not-mine') return ui.empty({ icon: 'lock', title: '这张券不在你的券包里', detail: '优惠券仅限领取人本人使用', action: { label: '返回', on: { back: '' } } });
       if (state === 'not-started') return ui.empty({ icon: 'clock', title: '还没到可用时间', detail: '12月15日 10:00 起可用', action: { label: '重新获取', on: { busy: '', 'busy-then': { toast: '还没到可用时间' } } } });
-      if (state === 'loading') return `<div class="ticketing-b-present"><div class="sk" style="width:310px;height:400px;border-radius:29px"></div></div>`;
+      if (state === 'loading') return `<div class="ticketing-b-present"><div class="sk" style="width:310px;height:400px;border-radius:28px"></div></div>`;
       if (state === 'used') return card() + `<div class="ticketing-b-result"><span class="ring">${I('check', 44)}</span><b>已核销</b><p>${esc(c.used || '12月11日 15:02 已核销')} · ${esc(c.merchant)}</p></div><div class="pad"><button class="btn secondary" data-back>返回优惠券</button></div>`;
       if (state === 'expired') return card(`<div class="small faint" style="margin-top:8px">${esc(c.date)}</div>`) + `<div class="ticketing-b-result"><span class="ring mute">${I('clock', 40)}</span><b>该券已过期</b></div><div class="pad"><button class="btn secondary" data-back>返回优惠券</button></div>`;
       if (state === 'unavailable') return card() + `<div class="ticketing-b-result"><span class="ring err">${I('xmark', 36)}</span><b>该券已失效</b><p>该券已被平台手动失效，如有疑问请联系客服</p></div><div class="pad gap12"><button class="btn secondary" data-sheet="cs">联系客服</button><button class="btn secondary" data-back>返回优惠券</button></div>`;

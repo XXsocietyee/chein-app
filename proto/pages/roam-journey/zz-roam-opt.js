@@ -27,25 +27,25 @@
 .ro-chip .av{display:flex}.ro-chip .av img{width:18px;height:18px;border-radius:50%;margin-left:-5px;border:1.5px solid #222}
 .ro-chip.warn{background:rgba(255,159,10,.9);color:#1C1C1E}
 .ro-chip.gold{background:linear-gradient(#FFE08A,#F2B705);color:#5A3B00}
-.ro-card{position:absolute;left:12px;right:12px;z-index:24;border-radius:24px;background:rgba(28,28,32,.86);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border:.5px solid rgba(255,255,255,.14);padding:16px;color:#fff;animation:roUp .4s cubic-bezier(.2,.9,.25,1.05)}
+.ro-card{position:absolute;left:12px;right:12px;z-index:24;border-radius:22px;background:rgba(28,28,32,.86);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border:.5px solid rgba(255,255,255,.14);padding:16px;color:#fff;animation:roUp .4s cubic-bezier(.2,.9,.25,1.05)}
 @keyframes roUp{from{transform:translateY(20px);opacity:0}}
-.ro-card h4{margin:0 0 4px;font:700 18px var(--sysd);text-align:left}
-.ro-card p{margin:0 0 12px;color:rgba(255,255,255,.7);font-size:14px}
+.ro-card h4{margin:0 0 4px;font:700 17px var(--sysd);text-align:left}
+.ro-card p{margin:0 0 12px;color:rgba(255,255,255,.7);font-size:13px}
 .ro-row{display:flex;gap:10px}
 .ro-row .btn{flex:1}
 .ro-prog{height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden;margin:8px 0}
 .ro-prog i{display:block;height:100%;background:linear-gradient(90deg,#0A84FF,#30D158);border-radius:4px}
-.ro-task{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:.5px solid rgba(255,255,255,.1);font-size:14px}
+.ro-task{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:.5px solid rgba(255,255,255,.1);font-size:13px}
 .ro-task i{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.4);display:grid;place-items:center;flex:0 0 auto}
 .ro-task.done i{background:#30D158;border-color:#30D158}
 .ro-rewards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 4px}
-.ro-reward{border:0;border-radius:18px;background:rgba(255,255,255,.08);color:#fff;padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 13px var(--sys);cursor:pointer;transition:transform .3s cubic-bezier(.3,1.3,.5,1),background .2s}
-.ro-reward b{font-size:26px}
+.ro-reward{border:0;border-radius:16px;background:rgba(255,255,255,.08);color:#fff;padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 13px var(--sys);cursor:pointer;transition:transform .3s cubic-bezier(.3,1.3,.5,1),background .2s}
+.ro-reward b{font-size:24px}
 .ro-reward.on{background:rgba(10,132,255,.35);transform:scale(1.04);box-shadow:inset 0 0 0 2px #0A84FF}
-.ro-cluster{position:absolute;transform:translate(-50%,-50%);z-index:5;min-width:40px;height:40px;padding:0 10px;border-radius:20px;background:#0A84FF;color:#fff;font:800 15px var(--sys);display:grid;place-items:center;border:3px solid #fff;box-shadow:0 6px 14px rgba(0,0,0,.35);cursor:pointer}
+.ro-cluster{position:absolute;transform:translate(-50%,-50%);z-index:5;min-width:40px;height:40px;padding:0 10px;border-radius:22px;background:#0A84FF;color:#fff;font:800 15px var(--sys);display:grid;place-items:center;border:3px solid #fff;box-shadow:0 6px 14px rgba(0,0,0,.35);cursor:pointer}
 .screen.ro-clustered .roam-journey-pin,.screen.ro-clustered [data-pin]{opacity:0;pointer-events:none}
 .ro-list .row{padding:10px 0;border-top:.5px solid var(--line)}
-.ro-exp{margin:12px 16px;padding:14px 16px;border-radius:20px;background:rgba(28,28,32,.72);border:.5px solid rgba(255,255,255,.1)}
+.ro-exp{margin:12px 16px;padding:14px 16px;border-radius:22px;background:rgba(28,28,32,.72);border:.5px solid rgba(255,255,255,.1)}
 .ro-exp .days{display:flex;gap:6px;margin-top:10px}
 .ro-exp .days i{flex:1;height:28px;border-radius:8px;background:rgba(255,255,255,.08);display:grid;place-items:center;font:600 12px var(--sys);font-style:normal;color:rgba(255,255,255,.5)}
 .ro-exp .days i.on{background:#FF9F0A;color:#1C1C1E}
@@ -88,7 +88,7 @@
     };
     const sheets0 = d.sheets || {};
     d.sheets = Object.assign({}, sheets0, {
-      'ro-runner': () => { const r = RUNNERS.find((x) => x.id === RJ.roArg) || RUNNERS[0]; return `<h4>${esc(r.name)}</h4><div class="pad gap12" style="align-items:center;text-align:center"><img src="${r.av}" alt="" style="width:72px;height:72px;border-radius:50%"><div class="muted">${esc(r.note)}</div><div class="row" style="justify-content:center;gap:18px"><div><b style="font:700 22px var(--sysd)">${r.pct}%</b><div class="tiny muted">点亮城市</div></div><div><b style="font:700 22px var(--sysd)">${r.km}</b><div class="tiny muted">今天公里</div></div></div><div class="row" style="width:100%"><button class="btn secondary" data-push="friend-profile" data-params='{"name":"${esc(r.name)}"}'>看主页</button><button class="btn primary" data-roact="hi" data-id="${r.id}">打招呼 👋</button></div><div class="tiny muted">打招呼会发一条私信，对方可以忽略。</div></div>`; },
+      'ro-runner': () => { const r = RUNNERS.find((x) => x.id === RJ.roArg) || RUNNERS[0]; return `<h4>${esc(r.name)}</h4><div class="pad gap12" style="align-items:center;text-align:center"><img src="${r.av}" alt="" style="width:72px;height:72px;border-radius:50%"><div class="muted">${esc(r.note)}</div><div class="row" style="justify-content:center;gap:18px"><div><b style="font:700 20px var(--sysd)">${r.pct}%</b><div class="tiny muted">点亮城市</div></div><div><b style="font:700 20px var(--sysd)">${r.km}</b><div class="tiny muted">今天公里</div></div></div><div class="row" style="width:100%"><button class="btn secondary" data-push="friend-profile" data-params='{"name":"${esc(r.name)}"}'>看主页</button><button class="btn primary" data-roact="hi" data-id="${r.id}">打招呼 👋</button></div><div class="tiny muted">打招呼会发一条私信，对方可以忽略。</div></div>`; },
       'ro-nearby': () => `<h4>附近的探索者</h4><div class="pad gap12">${RUNNERS.map((r) => `<div class="row"><img src="${r.av}" alt="" style="width:40px;height:40px;border-radius:50%"><div style="flex:1"><b>${esc(r.name)}</b>${r.sameTeam ? ' <span class="chip green">队友</span>' : ''}<div class="tiny muted">${esc(r.note)} · 点亮 ${r.pct}%</div></div><button class="btn small secondary" data-roact="hi" data-id="${r.id}">打招呼</button></div>`).join('')}<div class="between" style="padding-top:6px;border-top:.5px solid var(--line)"><div><b>对附近的人可见</b><div class="tiny muted">关闭后别人看不到你，你也看不到别人</div></div><button class="toggle${O.visible ? ' on' : ''}" data-roact="vis" aria-label="对附近的人可见"></button></div></div>`,
       'ro-list': () => { const L = RJ.live; return `<h4>地图内容</h4><div class="pad ro-list"><div class="group-title" style="margin:0 0 6px">据点</div>${['p1', 'p2', 'p3', 'p4'].map((id) => { const p = RJ.poi(id); const done = L.done.has(id); return `<div class="row" role="button" data-rjact="sheet" data-name="poi" data-arg="${id}"><span style="width:10px;height:10px;border-radius:5px;background:${p.tone}"></span><div style="flex:1"><b>${esc(p.name)}</b><div class="tiny muted">${esc(p.kind)} · ${done ? '已打卡' : L.arrived.has(id) ? '已到达，可打卡' : '未到达'}</div></div>${done ? I('check', 16) : ''}</div>`; }).join('')}<div class="group-title" style="margin:14px 0 6px">附近的人</div>${RUNNERS.map((r) => `<div class="row"><img src="${r.av}" alt="" style="width:26px;height:26px;border-radius:50%"><div style="flex:1"><b>${esc(r.name)}</b><div class="tiny muted">约 ${Math.round(200 + r.x * 6)} m · ${esc(r.note)}</div></div></div>`).join('')}<div class="group-title" style="margin:14px 0 6px">已点亮街区</div><div class="small muted">${[...L.lit].length ? [...L.lit].map((id) => (RJ.geo.DISTRICTS.find((x) => x.id === id) || { name: id }).name).join('、') : '还没有'}</div></div>`; },
     });

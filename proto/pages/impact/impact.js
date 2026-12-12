@@ -62,7 +62,7 @@
 .imp-num small{font:700 34px var(--sysd);letter-spacing:-1px;color:var(--ink2)}
 .imp-num .dec{font-size:56px;letter-spacing:-2px;color:var(--ink2)}
 .imp-hero .l2{font:400 24px/1.35 var(--imp-serif);color:var(--ink)}
-.imp-hero .l2 b{font:800 36px var(--sysd);letter-spacing:-1px;color:var(--imp-warm);padding:0 2px;font-variant-numeric:tabular-nums}
+.imp-hero .l2 b{font:800 34px var(--sysd);letter-spacing:-1px;color:var(--imp-warm);padding:0 2px;font-variant-numeric:tabular-nums}
 .imp-spark{display:flex;align-items:flex-end;gap:3px;height:46px;margin:20px 16px 4px}
 .imp-spark i{flex:1;border-radius:3px;background:rgba(255,255,255,.88);min-height:3px;transform-origin:bottom;animation:impGrow .7s var(--ease) both}
 .imp-spark i.z{background:rgba(255,255,255,.16)}
@@ -70,30 +70,30 @@
 .imp-spark-l{display:flex;justify-content:space-between;margin:0 16px;font:500 12px var(--sys);color:var(--ink3)}
 @keyframes impGrow{from{transform:scaleY(0)}}
 .imp-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:22px 16px 6px}
-.imp-metrics>div{padding:14px 12px 12px;border-radius:18px;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.08)}
+.imp-metrics>div{padding:14px 12px 12px;border-radius:16px;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.08)}
 .imp-metrics b{display:block;font:800 28px var(--sysd);letter-spacing:-.8px;font-variant-numeric:tabular-nums}
 .imp-metrics span{font:500 12px var(--sys);color:var(--ink3)}
 .imp-h{display:flex;align-items:baseline;justify-content:space-between;margin:34px 16px 4px}
-.imp-h h3{margin:0;font:700 22px var(--sysd);letter-spacing:-.2px}
+.imp-h h3{margin:0;font:700 20px var(--sysd);letter-spacing:-.2px}
 .imp-h span{font:500 13px var(--sys);color:var(--ink3)}
-.imp-lede{margin:2px 16px 14px;font:400 16px/1.45 var(--imp-serif);color:var(--ink2)}
+.imp-lede{margin:2px 16px 14px;font:400 15px/1.45 var(--imp-serif);color:var(--ink2)}
 .imp-shop{display:flex;gap:14px;align-items:center;padding:10px 16px;cursor:pointer;min-height:44px}
 .imp-shop:active{background:rgba(255,255,255,.05)}
 .imp-shop img{width:72px;height:72px;border-radius:16px;object-fit:cover;flex:0 0 auto;background:#222}
 .imp-shop .tx{flex:1;min-width:0}
 .imp-shop .tx b{display:block;font:600 17px var(--sysd)}
 .imp-shop .tx .w{display:block;font:500 12px var(--sys);color:var(--ink3);margin-top:1px}
-.imp-shop .tx .d{display:block;font:400 14px/1.35 var(--sys);color:var(--ink2);margin-top:5px}
+.imp-shop .tx .d{display:block;font:400 13px/1.35 var(--sys);color:var(--ink2);margin-top:5px}
 .imp-shop .vt{font:600 12px var(--sys);color:var(--ink3);text-align:right;flex:0 0 auto}
 .imp-shop .vt svg{display:block;margin:6px 0 0 auto;opacity:.45}
-.imp-note{margin:8px 16px 0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);font:400 13px/1.45 var(--sys);color:var(--ink3)}
-.imp-card{margin:0 16px;border-radius:24px;overflow:hidden;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.1);cursor:pointer;position:relative}
+.imp-note{margin:8px 16px 0;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);font:400 13px/1.45 var(--sys);color:var(--ink3)}
+.imp-card{margin:0 16px;border-radius:22px;overflow:hidden;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.1);cursor:pointer;position:relative}
 .imp-card:active{transform:scale(.985)}
 .imp-card{transition:transform .25s var(--spring)}
 .imp-her{display:grid;grid-template-columns:1fr 118px;gap:0}
 .imp-her .tx{padding:18px 16px 16px}
-.imp-her .q{font:400 19px/1.4 var(--imp-serif)}
-.imp-her .q b{font:800 26px var(--sysd);color:var(--imp-mine);letter-spacing:-.5px}
+.imp-her .q{font:400 20px/1.4 var(--imp-serif)}
+.imp-her .q b{font:800 24px var(--sysd);color:var(--imp-mine);letter-spacing:-.5px}
 .imp-her .q em{font-style:normal;color:#fff;white-space:nowrap}
 .imp-her .mm{position:relative;background:#0d1320 url(assets/gameplay/map-9914601-dark.jpg) 58% 30%/300% no-repeat}
 .imp-her .mm i{position:absolute;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:var(--imp-mine);box-shadow:0 0 0 3px rgba(255,214,10,.22)}
@@ -116,10 +116,10 @@
 .imp-pill.pri{background:#F8F8F8;color:#0A0A0A}
 .imp-pill svg{width:18px;height:18px}
 .imp-cta{margin:14px 16px 0}
-.imp-link{display:flex;align-items:center;justify-content:center;gap:4px;margin:18px 16px 0;min-height:44px;font:500 14px var(--sys);color:var(--ink3);cursor:pointer}
-.imp-first{margin:18px 16px 0;padding:16px;border-radius:20px;background:linear-gradient(135deg,rgba(255,184,107,.16),rgba(255,184,107,.04));border:.5px solid rgba(255,184,107,.25)}
+.imp-link{display:flex;align-items:center;justify-content:center;gap:4px;margin:18px 16px 0;min-height:44px;font:500 13px var(--sys);color:var(--ink3);cursor:pointer}
+.imp-first{margin:18px 16px 0;padding:16px;border-radius:22px;background:linear-gradient(135deg,rgba(255,184,107,.16),rgba(255,184,107,.04));border:.5px solid rgba(255,184,107,.25)}
 .imp-first b{display:block;font:700 17px var(--sysd);margin-bottom:4px}
-.imp-first p{margin:0;font:400 14px/1.45 var(--sys);color:var(--ink2)}
+.imp-first p{margin:0;font:400 13px/1.45 var(--sys);color:var(--ink2)}
 /* share card */
 .imp-sc{margin:4px 16px 16px;border-radius:28px;overflow:hidden;position:relative;aspect-ratio:4/5;background:#0d1320;color:#fff;box-shadow:0 20px 50px rgba(0,0,0,.45)}
 .imp-sc .bg{position:absolute;inset:0;background:url(assets/gameplay/map-9914601-dark.jpg) center/cover;opacity:.55}
@@ -127,9 +127,9 @@
 .imp-sc .in{position:absolute;inset:0;padding:22px;display:flex;flex-direction:column}
 .imp-sc .top{display:flex;justify-content:space-between;font:600 12px var(--sys);letter-spacing:.08em;color:rgba(255,255,255,.75)}
 .imp-sc .big{margin-top:auto;font:800 78px/0.9 var(--sysd);letter-spacing:-4px}
-.imp-sc .big small{font:700 26px var(--sysd);letter-spacing:-.5px;color:rgba(255,255,255,.75)}
-.imp-sc .s{font:400 18px/1.4 var(--imp-serif);margin-top:8px}
-.imp-sc .s b{color:var(--imp-warm);font:800 22px var(--sysd)}
+.imp-sc .big small{font:700 24px var(--sysd);letter-spacing:-.5px;color:rgba(255,255,255,.75)}
+.imp-sc .s{font:400 17px/1.4 var(--imp-serif);margin-top:8px}
+.imp-sc .s b{color:var(--imp-warm);font:800 20px var(--sysd)}
 .imp-sc .row3{display:flex;gap:18px;margin-top:14px;padding-top:12px;border-top:.5px solid rgba(255,255,255,.2);font:500 12px var(--sys);color:rgba(255,255,255,.75)}
 .imp-sc .row3 b{display:block;font:800 20px var(--sysd);color:#fff}
 .imp-sc svg.rt{position:absolute;left:0;top:0;width:100%;height:62%}
@@ -137,7 +137,7 @@
 .imp-share-acts button{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:var(--ink2);font:500 12px var(--sys);cursor:pointer;min-height:44px}
 .imp-share-acts button span{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#fff}
 /* 老城记忆 map */
-.imp-map{position:relative;margin:6px 16px 0;border-radius:24px;overflow:hidden;aspect-ratio:1/1.02;background:#0d1320 url(assets/gameplay/map-9914601-dark.jpg) center/cover}
+.imp-map{position:relative;margin:6px 16px 0;border-radius:22px;overflow:hidden;aspect-ratio:1/1.02;background:#0d1320 url(assets/gameplay/map-9914601-dark.jpg) center/cover}
 .imp-map::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 60% 40%,transparent 40%,rgba(10,10,11,.55))}
 .imp-dot{position:absolute;width:44px;height:44px;margin:-22px;border:0;padding:0;background:none;cursor:pointer;z-index:1;display:grid;place-items:center;transition:opacity .3s,transform .3s var(--spring)}
 .imp-dot i{width:7px;height:7px;border-radius:50%;background:var(--imp-warm);opacity:.62;box-shadow:0 0 8px rgba(255,184,107,.55)}
@@ -146,9 +146,9 @@
 .imp-dot.me.p i{background:#0d1320;border:2px solid var(--imp-mine)}
 .imp-dot.off{opacity:.08;transform:scale(.6);pointer-events:none}
 .imp-dot.sel i{transform:scale(1.5)}
-.imp-pop{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;padding:12px 14px;border-radius:18px;background:rgba(28,28,30,.72);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border:.5px solid rgba(255,255,255,.14);display:flex;gap:12px;align-items:center;transform:translateY(8px);opacity:0;transition:transform .35s var(--spring),opacity .2s;pointer-events:none}
+.imp-pop{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;padding:12px 14px;border-radius:16px;background:rgba(28,28,30,.72);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border:.5px solid rgba(255,255,255,.14);display:flex;gap:12px;align-items:center;transform:translateY(8px);opacity:0;transition:transform .35s var(--spring),opacity .2s;pointer-events:none}
 .imp-pop.on{transform:none;opacity:1;pointer-events:auto}
-.imp-pop .yr{font:800 30px var(--sysd);letter-spacing:-1px;font-variant-numeric:tabular-nums;color:var(--imp-mine)}
+.imp-pop .yr{font:800 28px var(--sysd);letter-spacing:-1px;font-variant-numeric:tabular-nums;color:var(--imp-mine)}
 .imp-pop .yr.c{color:var(--imp-warm)}
 .imp-pop .tx{flex:1;min-width:0}
 .imp-pop .tx b{display:block;font:600 15px var(--sys)}
@@ -156,7 +156,7 @@
 .imp-legend{display:flex;gap:16px;margin:12px 16px 0;font:500 12px var(--sys);color:var(--ink3)}
 .imp-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .imp-stat{display:flex;gap:22px;margin:18px 16px 0}
-.imp-stat b{display:block;font:800 30px var(--sysd);letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.imp-stat b{display:block;font:800 28px var(--sysd);letter-spacing:-1px;font-variant-numeric:tabular-nums}
 .imp-stat span{font:500 12px var(--sys);color:var(--ink3)}
 .imp-hist{display:flex;align-items:flex-end;gap:5px;height:96px;margin:14px 16px 0}
 .imp-hist>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
@@ -166,16 +166,16 @@
 .imp-hist-l span{flex:1;text-align:center;font:500 12px var(--sys);color:var(--ink3);font-variant-numeric:tabular-nums}
 .imp-yr{display:flex;align-items:center;gap:14px;padding:11px 16px;min-height:44px}
 .imp-yr+.imp-yr{border-top:.5px solid var(--line)}
-.imp-yr .y{font:800 22px var(--sysd);width:58px;font-variant-numeric:tabular-nums;color:var(--imp-mine);letter-spacing:-.5px}
+.imp-yr .y{font:800 20px var(--sysd);width:58px;font-variant-numeric:tabular-nums;color:var(--imp-mine);letter-spacing:-.5px}
 .imp-yr .tx{flex:1;min-width:0}
-.imp-yr .tx b{display:block;font:500 16px var(--sys)}
+.imp-yr .tx b{display:block;font:500 15px var(--sys)}
 .imp-yr .tx span{display:block;font:400 12px var(--sys);color:var(--ink3)}
 .imp-how{margin:0 16px;counter-reset:h}
 .imp-how>div{display:flex;gap:14px;padding:14px 0}
 .imp-how>div+div{border-top:.5px solid var(--line)}
-.imp-how>div::before{counter-increment:h;content:counter(h);flex:0 0 28px;height:28px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;font:700 14px var(--sysd)}
-.imp-how b{display:block;font:600 16px var(--sys);margin-bottom:3px}
-.imp-how p{margin:0;font:400 14px/1.5 var(--sys);color:var(--ink2)}
+.imp-how>div::before{counter-increment:h;content:counter(h);flex:0 0 28px;height:28px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;font:700 13px var(--sysd)}
+.imp-how b{display:block;font:600 15px var(--sys);margin-bottom:3px}
+.imp-how p{margin:0;font:400 13px/1.5 var(--sys);color:var(--ink2)}
 @media (prefers-reduced-motion: reduce){.imp-spark i,.imp-hist .c{animation:none}.imp-dot,.imp-pop{transition:opacity .2s}}
 .phone.reduce-motion .imp-spark i,.phone.reduce-motion .imp-hist .c{animation:none}
 `;
@@ -219,7 +219,7 @@
       ${timelineHtml(list)}</div>`;
   const clubHtml = (d) => {
     if (!d.club) {
-      return `<div class="imp-h"><h3>和俱乐部一起走</h3></div><div class="imp-card" style="cursor:default"><div class="imp-club"><span style="width:60px;height:60px;border-radius:16px;background:rgba(255,255,255,.08);display:grid;place-items:center">${I('people', 26)}</span><div class="q" style="font-size:16px">夜里结伴走更安心，也更好玩。找一个附近的俱乐部，下次一起出发。</div></div><div style="padding:0 16px 16px"><button class="imp-pill"${A({ tab: 'clubs' })}>找俱乐部</button></div></div>`;
+      return `<div class="imp-h"><h3>和俱乐部一起走</h3></div><div class="imp-card" style="cursor:default"><div class="imp-club"><span style="width:60px;height:60px;border-radius:16px;background:rgba(255,255,255,.08);display:grid;place-items:center">${I('people', 26)}</span><div class="q" style="font-size:15px">夜里结伴走更安心，也更好玩。找一个附近的俱乐部，下次一起出发。</div></div><div style="padding:0 16px 16px"><button class="imp-pill"${A({ tab: 'clubs' })}>找俱乐部</button></div></div>`;
     }
     const c = P.data.clubs[0];
     return `<div class="imp-h"><h3>和俱乐部一起走</h3></div>

@@ -39,8 +39,8 @@
   const css = `
 .sfy{--sfy-ok:#30D158}
 .sfy-head{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 24px 8px}
-.sfy-head .badge{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(160deg,#2c3a55,#141a26);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18);color:#fff;margin-bottom:12px}
-.sfy-head b{font:700 22px/1.25 var(--sysd);letter-spacing:-.2px}
+.sfy-head .badge{width:64px;height:64px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(160deg,#2c3a55,#141a26);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18);color:#fff;margin-bottom:12px}
+.sfy-head b{font:700 20px/1.25 var(--sysd);letter-spacing:-.2px}
 .sfy-head p{margin:6px 0 0;font:400 15px/1.45 var(--sys);color:var(--ink2)}
 .sfy-lab{margin:20px 20px 8px;font:600 13px var(--sys);color:var(--ink3)}
 .sfy-people{display:flex;gap:14px;overflow-x:auto;padding:4px 20px 6px;scrollbar-width:none}
@@ -57,10 +57,10 @@
 .sfy-durnote{margin:8px 20px 0;font:400 13px var(--sys);color:var(--ink3);min-height:18px}
 .sfy-see .cell .ic{background:rgba(255,255,255,.1)}
 .sfy-lock{font:500 12px var(--sys);color:var(--ink3);display:flex;align-items:center;gap:4px}
-.sfy-bubble{margin:16px 16px 0;padding:14px;border-radius:18px;background:rgba(255,255,255,.05);display:flex;gap:10px}
+.sfy-bubble{margin:16px 16px 0;padding:14px;border-radius:16px;background:rgba(255,255,255,.05);display:flex;gap:10px}
 .sfy-bubble .ava img,.sfy-bubble .ava .ini{width:32px;height:32px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 13px var(--sysd);color:#fff}
 .sfy-bubble small{display:block;font:500 12px var(--sys);color:var(--ink3);margin-bottom:4px}
-.sfy-bubble .msg{padding:10px 12px;border-radius:4px 16px 16px 16px;background:#2a2a2e;font:400 14px/1.45 var(--sys)}
+.sfy-bubble .msg{padding:10px 12px;border-radius:4px 16px 16px 16px;background:#2a2a2e;font:400 13px/1.45 var(--sys)}
 .sfy-foot{margin:12px 20px 0;font:400 12px/1.5 var(--sys);color:var(--ink3);text-align:center}
 .sfy-act{padding:18px 16px 26px;display:flex;flex-direction:column;gap:10px}
 .sfy-btn{gap:6px!important;padding:0 14px!important;font:600 15px var(--sys);color:var(--ink)}
@@ -68,7 +68,7 @@
 .sfy-btn.icon{padding:0!important}
 .sfy-btn.on{background:rgba(48,209,88,.28)!important;color:#7CF29B;box-shadow:inset 0 0 0 .5px rgba(48,209,88,.6)}
 /* live capsule behind the clock (iOS "location in use" pattern) */
-.sfy-live{position:absolute;top:14px;left:27px;height:27px;width:82px;border-radius:14px;background:#0A84FF;z-index:88;border:0;padding:0;cursor:pointer;opacity:0;transform:scale(.6);pointer-events:none;transition:transform .45s var(--spring),opacity .2s;box-shadow:0 0 0 0 rgba(10,132,255,.5)}
+.sfy-live{position:absolute;top:14px;left:27px;height:27px;width:82px;border-radius:12px;background:#0A84FF;z-index:88;border:0;padding:0;cursor:pointer;opacity:0;transform:scale(.6);pointer-events:none;transition:transform .45s var(--spring),opacity .2s;box-shadow:0 0 0 0 rgba(10,132,255,.5)}
 .sfy-live::before{content:"";position:absolute;inset:-9px -6px}
 .sfy-live.on{opacity:1;transform:none;pointer-events:auto;animation:sfyPulse 2.4s ease-out infinite}
 .sfy-live svg{position:absolute;right:7px;top:7px;width:13px;height:13px;color:#fff}
@@ -76,18 +76,18 @@
 .phone.reduce-motion .sfy-live.on{animation:none}
 @media (prefers-reduced-motion: reduce){.sfy-live.on{animation:none}}
 /* manage (sharing) */
-.sfy-live-card{margin:4px 16px 0;padding:18px;border-radius:24px;background:linear-gradient(160deg,rgba(48,209,88,.16),rgba(48,209,88,.03));border:.5px solid rgba(48,209,88,.35)}
+.sfy-live-card{margin:4px 16px 0;padding:18px;border-radius:22px;background:linear-gradient(160deg,rgba(48,209,88,.16),rgba(48,209,88,.03));border:.5px solid rgba(48,209,88,.35)}
 .sfy-live-card .top{display:flex;align-items:center;gap:12px}
-.sfy-live-card .top img,.sfy-live-card .top .ini{width:48px;height:48px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 18px var(--sysd);color:#fff}
-.sfy-live-card .top b{display:block;font:700 18px var(--sysd)}
+.sfy-live-card .top img,.sfy-live-card .top .ini{width:48px;height:48px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 17px var(--sysd);color:#fff}
+.sfy-live-card .top b{display:block;font:700 17px var(--sysd)}
 .sfy-live-card .top span{font:400 13px var(--sys);color:var(--ink2)}
 .sfy-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sfy-ok);margin-right:6px;vertical-align:1px;box-shadow:0 0 0 3px rgba(48,209,88,.25)}
 .sfy-left{margin-top:14px;font:800 40px var(--sysd);letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
-.sfy-left small{font:500 14px var(--sys);letter-spacing:0;color:var(--ink2);margin-left:6px}
+.sfy-left small{font:500 13px var(--sys);letter-spacing:0;color:var(--ink2);margin-left:6px}
 .sfy-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
 .sfy-chips span{display:inline-flex;align-items:center;gap:5px;font:500 12px var(--sys);padding:6px 10px;border-radius:100px;background:rgba(255,255,255,.1)}
 .sfy-chips svg{width:13px;height:13px}
-.sfy-sos{margin:16px 16px 0;padding:14px 16px;border-radius:18px;background:rgba(255,69,58,.1);display:flex;align-items:center;gap:12px}
+.sfy-sos{margin:16px 16px 0;padding:14px 16px;border-radius:16px;background:rgba(255,69,58,.1);display:flex;align-items:center;gap:12px}
 .sfy-sos div{flex:1;font:400 13px/1.4 var(--sys);color:var(--ink2)}
 .sfy-sos b{display:block;font:600 15px var(--sys);color:#FF8A80}
 .sfy-sos button{height:44px;padding:0 16px;border-radius:100px;border:0;background:#FF453A;color:#fff;font:600 15px var(--sys);cursor:pointer}
@@ -96,13 +96,13 @@
 .sfy-fz{position:relative;aspect-ratio:1/1.08;border-radius:22px;overflow:hidden;background:#0d1320 url(assets/gameplay/map-9914601-dark.jpg) 46% 52%/260%;transition:filter .3s}
 .sfy-fz::after{content:"";position:absolute;inset:0;background:radial-gradient(90% 80% at 50% 45%,transparent 30%,rgba(10,10,11,.6))}
 .sfy-fz .cap{position:absolute;left:12px;right:12px;bottom:10px;z-index:2}
-.sfy-fz .cap b{display:block;font:600 14px var(--sys)}
+.sfy-fz .cap b{display:block;font:600 13px var(--sys)}
 .sfy-fz .cap span{font:400 12px var(--sys);color:var(--ink2)}
 .sfy-pin{position:absolute;left:50%;top:42%;width:16px;height:16px;margin:-8px;border-radius:50%;background:#0A84FF;border:3px solid #fff;box-shadow:0 0 0 8px rgba(10,132,255,.22),0 2px 6px rgba(0,0,0,.5);z-index:1}
 .sfy-zone{position:absolute;left:58%;top:36%;width:104px;height:104px;margin:-52px;border-radius:50%;background:radial-gradient(circle,rgba(255,184,107,.38),rgba(255,184,107,.12) 62%,rgba(255,184,107,0) 72%);border:1.5px dashed rgba(255,184,107,.7);z-index:1;transition:opacity .3s,transform .4s var(--spring)}
 .sfy-zone i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:600 12px var(--sys);font-style:normal;color:#FFD3A1;white-space:nowrap}
 .sfy-fz .ghost{position:absolute;left:50%;top:42%;width:10px;height:10px;margin:-5px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.35);z-index:1}
-.sfy-fz .hide{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(10,10,11,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font:600 14px var(--sys);color:var(--ink2);text-align:center;padding:0 12px}
+.sfy-fz .hide{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(10,10,11,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font:600 13px var(--sys);color:var(--ink2);text-align:center;padding:0 12px}
 .sfy-fuzz.none .sfy-fz.them .hide{display:flex}
 .sfy-fuzz.none .sfy-zone{opacity:0;transform:scale(.4)}
 .sfy-scale{position:absolute;right:12px;top:12px;z-index:2;font:600 12px var(--sys);color:var(--ink2);display:flex;flex-direction:column;align-items:flex-end;gap:3px}
@@ -113,12 +113,12 @@
 .sfy-who .cell.on .sfy-radio{box-shadow:inset 0 0 0 2px #fff}
 .sfy-who .cell.on .sfy-radio::after{transform:none}
 .sfy-rb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 16px}
-.sfy-rb>div{padding:16px 14px;border-radius:20px;background:var(--elev)}
+.sfy-rb>div{padding:16px 14px;border-radius:22px;background:var(--elev)}
 .sfy-rb .ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;margin-bottom:10px}
-.sfy-rb b{display:block;font:700 16px var(--sysd);margin-bottom:4px}
+.sfy-rb b{display:block;font:700 15px var(--sysd);margin-bottom:4px}
 .sfy-rb p{margin:0;font:400 13px/1.45 var(--sys);color:var(--ink2)}
 .sfy-rb ul{margin:8px 0 0;padding:0 0 0 16px;font:400 13px/1.5 var(--sys);color:var(--ink2)}
-.sfy-intro{margin:-2px 16px 14px;font:400 16px/1.45 ui-serif,"New York","Songti SC",Georgia,serif;color:var(--ink2)}
+.sfy-intro{margin:-2px 16px 14px;font:400 15px/1.45 ui-serif,"New York","Songti SC",Georgia,serif;color:var(--ink2)}
 `;
   const st = document.createElement('style'); st.id = 'sfy-style'; st.textContent = css; document.head.appendChild(st);
 
@@ -168,8 +168,8 @@
   const sosHtml = () => `<div class="sfy-sos"><div><b>遇到危险</b>请先报警，再告诉朋友。</div><button data-dialog='${esc(JSON.stringify({ title: '拨打 110？', msg: '将用电话拨打 110。通话时，你的实时路线会继续分享给已选的朋友。', ok: '拨打 110', danger: true, then: { toast: '正在呼叫 110（演示）' } }))}'>拨打 110</button></div>`;
   const remain = () => {
     const sh = S.sharing; if (!sh) return '';
-    if (sh.dur === 0) return en() ? `<span style="font-size:26px">Until you arrive</span><small>${dest() === '外滩源' ? 'the Bund Origin' : esc(dest())}</small>` : `<span style="font-size:26px">到达${esc(dest())}</span><small>后自动结束</small>`;
-    if (sh.dur === 2) return en() ? '<span style="font-size:26px">Until you stop</span>' : '<span style="font-size:26px">直到你关闭</span>';
+    if (sh.dur === 0) return en() ? `<span style="font-size:24px">Until you arrive</span><small>${dest() === '外滩源' ? 'the Bund Origin' : esc(dest())}</small>` : `<span style="font-size:24px">到达${esc(dest())}</span><small>后自动结束</small>`;
+    if (sh.dur === 2) return en() ? '<span style="font-size:24px">Until you stop</span>' : '<span style="font-size:24px">直到你关闭</span>';
     const left = Math.max(0, Math.ceil((sh.ends - Date.now()) / 60000));
     return `<span data-sfy-left>${left}</span><small>${en() ? 'min left' : '分钟后结束'}</small>`;
   };

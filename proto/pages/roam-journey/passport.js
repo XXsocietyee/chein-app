@@ -37,7 +37,7 @@
 .rpp-trip .shade{position:absolute;inset:0;background:rgba(0,0,0,.32)}
 .rpp-trip b{position:relative;max-width:${r(520)};font:700 ${r(42)} var(--sysd);letter-spacing:2px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rpp-trip small{position:absolute;left:0;right:0;bottom:${r(26)};text-align:center;font-size:${r(22)};color:rgba(255,255,255,.75)}
-.rpp-err{margin:24px 16px;padding:28px 20px;border-radius:20px;border:.5px solid var(--line);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.rpp-err{margin:24px 16px;padding:28px 20px;border-radius:22px;border:.5px solid var(--line);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
 .rpp-err b{font:700 17px var(--sysd)}
 /* 城市迷雾 home (mist on) */
 .rpp-mist{margin:${r(23)} ${r(46)} ${r(31)};display:flex;flex-direction:column}
