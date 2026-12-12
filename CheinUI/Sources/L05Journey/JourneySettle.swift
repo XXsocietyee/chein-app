@@ -17,6 +17,7 @@ struct JourneySettlePage: View {
     @State private var toast: CheinCopy?
     @State private var submitting = false
     @State private var glow = false
+    @State private var risen = false
 
     private let steps = ["normal", "rank", "rate", "share"]
     private let tagCopies: [CheinCopy] = [
@@ -50,17 +51,26 @@ struct JourneySettlePage: View {
                     .safeAreaInset(edge: .bottom, spacing: 0) { cta }
             }
         }
-        .overlay { if state == "rated" { thanks } }
-        .sheet(isPresented: $share) {
-            L05ShareSheet { outcome in
-                share = false
-                toast = outcome
+        .overlay {
+            if state == "rated" {
+                thanks.transition(.opacity.combined(with: .scale(scale: 1.08)))
             }
-            .l05Detent(full: false)
+        }
+        .animation(reduce ? nil : CheinMotion.pop, value: state == "rated")
+        .overlay {
+            if share {
+                L05SheetHost(full: false, token: "share", onDismiss: { share = false }) {
+                    L05ShareSheet { outcome in
+                        share = false
+                        toast = outcome
+                    }
+                }
+            }
         }
         .l05Toast($toast)
         .onAppear {
             glow = true
+            risen = true
             if state == "rated" { stars = 5 }
             if state == "normal" { playScore() }
         }
@@ -173,6 +183,9 @@ struct JourneySettlePage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        .opacity(reduce || risen ? 1 : 0)
+        .offset(y: reduce || risen ? 0 : CheinSpace.side)
+        .animation(reduce ? nil : CheinMotion.push, value: risen)
     }
 
     private var statDivider: some View {
@@ -220,6 +233,7 @@ struct JourneySettlePage: View {
                     .accessibilityLabel(Text(CheinCopy(zh: "\(mark)星", en: mark == 1 ? "1 star" : "\(mark) stars").text(lang)))
                 }
             }
+            .animation(reduce ? nil : CheinMotion.pop, value: stars)
             if stars > 0 {
                 ForEach(Array(dimensionCopies.enumerated()), id: \.offset) { index, copy in
                     dimensionRow(index, copy)

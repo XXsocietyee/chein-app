@@ -47,6 +47,8 @@ struct BadgeWallPage: View {
     @Environment(\.cheinLang) private var lang
     @State private var badge: BadgePick?
     @State private var ringOn = false
+    @State private var landed = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
 
     private var blocked: Bool { state != "normal" }
     private var ringSize: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent }
@@ -62,10 +64,17 @@ struct BadgeWallPage: View {
                 }
             }
         }
-        .sheet(item: $badge) { pick in
-            BadgeSheet(index: pick.id).l05Detent(full: false)
+        .overlay {
+            if let pick = badge {
+                L05SheetHost(full: false, token: "badge-\(pick.id)", onDismiss: { badge = nil }) {
+                    ScrollView {
+                        BadgeSheet(index: pick.id) { badge = nil }
+                    }
+                }
+            }
         }
         .onAppear {
+            landed = true
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 200_000_000)
                 ringOn = true
@@ -171,6 +180,9 @@ struct BadgeWallPage: View {
                 L05Text(copy: item.locked ? item.condition : item.meta, style: .caption, color: CheinColor.textTertiary, align: .center)
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+            .opacity(reduce || landed ? 1 : 0)
+            .offset(y: reduce || landed ? 0 : CheinSpace.side)
+            .animation(reduce ? nil : CheinMotion.push.delay(Double(index) * 0.04), value: landed)
         }
         .accessibilityLabel(Text(item.name.text(lang)))
     }
@@ -182,9 +194,9 @@ struct BadgePick: Identifiable {
 
 struct BadgeSheet: View {
     let index: Int
+    var close: () -> Void
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
-    @Environment(\.dismiss) private var dismiss
 
     private var badge: L05Badge { L05Badges.all[index] }
 
@@ -193,7 +205,7 @@ struct BadgeSheet: View {
             HStack {
                 L05Text(copy: badge.name, style: .title3, weight: .bold)
                 Spacer(minLength: CheinRadius.xs)
-                CheinGlassClose { dismiss() }
+                CheinGlassClose { close() }
                     .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
             }
             VStack(spacing: CheinRadius.s) {
@@ -230,13 +242,13 @@ struct BadgeSheet: View {
             .padding(.horizontal, -CheinSpace.side)
             if badge.locked {
                 CheinButton(CheinCopy(zh: "去点亮", en: "Light up").text(lang)) {
-                    dismiss()
+                    close()
                     l05.open(CheinLink.to("roam-start"))
                 }
             } else {
                 L05HitButton(haptic: .medium) {
                     l05.chooseBadge(index)
-                    dismiss()
+                    close()
                     l05.open(CheinLink.to("p3-badge-3d"))
                 } label: {
                     HStack(spacing: CheinRadius.xs) {
@@ -308,12 +320,15 @@ struct Badge3DPage: View {
                 }
             }
         }
-        .sheet(isPresented: $share) {
-            L05ShareSheet { outcome in
-                share = false
-                toast = outcome
+        .overlay {
+            if share {
+                L05SheetHost(full: false, token: "share", onDismiss: { share = false }) {
+                    L05ShareSheet { outcome in
+                        share = false
+                        toast = outcome
+                    }
+                }
             }
-            .l05Detent(full: false)
         }
         .l05Toast($toast)
         .onAppear { scheduleIntro() }
@@ -454,6 +469,9 @@ struct StampAlbumPage: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @State private var openStamp: L05Stamp?
+    @State private var veilOn = false
+    @State private var landed = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
 
     private var blocked: Bool { ["signed-out", "no-permission", "error", "loading", "empty"].contains(state) }
     private var stamps: [L05Stamp] {
@@ -488,7 +506,7 @@ struct StampAlbumPage: View {
         .overlay {
             if let stamp = openStamp {
                 ZStack {
-                    CheinColor.primaryText.opacity(0.82).ignoresSafeArea()
+                    CheinColor.primaryText.opacity(veilOn ? 0.82 : 0).ignoresSafeArea()
                     VStack(spacing: CheinSpace.cardGap) {
                         PerfStamp(tone: L05Tone.color(stamp.tone))
                             .frame(width: CheinSpace.rowHeight * 4 + CheinRadius.s, height: CheinSpace.rowHeight * 5 + CheinRadius.s)
@@ -502,12 +520,15 @@ struct StampAlbumPage: View {
                         )
                     }
                     .padding(CheinSpace.side)
+                    .scaleEffect(veilOn ? 1 : 0.5)
+                    .rotationEffect(.degrees(veilOn ? 0 : -8))
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { openStamp = nil }
+                .onAppear { openVeil() }
+                .onTapGesture { closeVeil() }
             }
         }
-        .animation(CheinMotion.sheet, value: openStamp?.id)
+        .onAppear { landed = true }
     }
 
     @ViewBuilder
@@ -547,9 +568,10 @@ struct StampAlbumPage: View {
                                 .frame(width: box.width, height: box.height)
                         }
                         .rotationEffect(.degrees(box.turn))
-                        .offset(x: box.x, y: box.y)
+                        .offset(x: box.x, y: landed || reduce ? box.y : box.y + CheinSpace.side)
                         .zIndex(Double(index))
-                        .opacity(openStamp?.id == stamp.id ? 0 : 1)
+                        .opacity(openStamp?.id == stamp.id ? 0 : (landed || reduce ? 1 : 0))
+                        .animation(reduce ? nil : CheinMotion.push.delay(Double(index) * 0.06), value: landed)
                         .accessibilityLabel(Text(CheinCopy(zh: "\(stamp.place.zh) 的邮票", en: "\(stamp.place.en)’s stamp").text(lang)))
                     }
                 }
@@ -577,6 +599,21 @@ struct StampAlbumPage: View {
 
     private func stageHeight(_ count: Int) -> CGFloat {
         CGFloat((count + 2) / 3) * 150 + 40
+    }
+
+    private func openVeil() {
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) { veilOn = false }
+        withAnimation(reduce ? nil : CheinMotion.push) { veilOn = true }
+    }
+
+    private func closeVeil() {
+        withAnimation(reduce ? nil : CheinMotion.push, completionCriteria: .logicallyComplete) {
+            veilOn = false
+        } completion: {
+            openStamp = nil
+        }
     }
 }
 
@@ -621,6 +658,7 @@ struct StampCameraPage: View {
     @Environment(\.cheinLang) private var lang
     @State private var ask: L05Ask?
     @State private var flash = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var saveTask: Task<Void, Never>?
 
     private var shot: Bool { state == "shot" || state == "saving" || state == "save-error" }
@@ -659,7 +697,7 @@ struct StampCameraPage: View {
                 }
             }
         }
-        .l05AskOverlay($ask)
+        .l05PopAsk($ask)
         .onAppear { if state == "saving" { armSave() } }
         .onChange(of: state) { value in
             guard value == "saving" else {
@@ -699,10 +737,10 @@ struct StampCameraPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(.top, CheinRadius.s)
             }
-            if flash {
-                CheinColor.textPrimary
-                    .allowsHitTesting(false)
-            }
+            CheinColor.textPrimary
+                .opacity(flash ? 0.92 : 0)
+                .animation(reduce ? nil : CheinMotion.glass, value: flash)
+                .allowsHitTesting(false)
             if state == "save-error" {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -767,19 +805,6 @@ struct ObjectCardsPage: View {
     @State private var toast: CheinCopy?
     @State private var dropped = false
 
-    private enum ObjectSheet: Identifiable {
-        case categories
-        case card(String)
-        case rename(String)
-        var id: String {
-            switch self {
-            case .categories: "categories"
-            case .card(let id): "card-\(id)"
-            case .rename(let id): "rename-\(id)"
-            }
-        }
-    }
-
     private var blocked: Bool { ["signed-out", "no-permission", "error", "loading"].contains(state) }
     private var filterKey: String {
         if state == "filtered" { return "food" }
@@ -808,8 +833,14 @@ struct ObjectCardsPage: View {
                 }
             }
         }
-        .sheet(item: $sheet) { item in
-            sheetBody(item).l05Detent(full: item.id.hasPrefix("rename"))
+        .overlay {
+            if case .categories = sheet {
+                L05SheetHost(full: false, token: "categories", onDismiss: { sheet = nil }) {
+                    categorySheet
+                }
+            } else if sheet != nil {
+                ObjectSheetStack(sheet: $sheet) { toast = $0 }
+            }
         }
         .l05Toast($toast)
         .onAppear { dropped = true }
@@ -882,7 +913,7 @@ struct ObjectCardsPage: View {
                     L05HitButton { sheet = .card(object.id) } label: {
                         objectTile(object)
                     }
-                    .rotationEffect(.degrees(place.turn))
+                    .rotationEffect(.degrees((dropped || reduce) ? place.turn : -40))
                     .offset(x: place.point.x - tile / 2, y: place.point.y - tile / 2 + drop)
                     .animation(reduce ? nil : CheinMotion.pop.delay(Double(index) * 0.12), value: dropped)
                     .animation(reduce ? nil : CheinMotion.pop.delay(Double(index) * 0.12), value: state)
@@ -921,25 +952,6 @@ struct ObjectCardsPage: View {
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: tile, height: tile)
             .background(L05Tone.color(object.tone), in: CheinRadius.continuous(CheinRadius.m))
-    }
-
-    @ViewBuilder
-    private func sheetBody(_ item: ObjectSheet) -> some View {
-        switch item {
-        case .categories:
-            categorySheet
-        case .card(let id):
-            if let object = L05Objects.all.first(where: { $0.id == id }) {
-                ObjectDetailSheet(object: object, rename: { sheet = .rename(id) })
-            }
-        case .rename(let id):
-            if let object = L05Objects.all.first(where: { $0.id == id }) {
-                RenameSheet(object: object) { outcome in
-                    sheet = nil
-                    toast = outcome
-                }
-            }
-        }
     }
 
     private var categorySheet: some View {
@@ -1131,5 +1143,363 @@ struct RenameSheet: View {
             guard !Task.isCancelled else { return }
             onDone(CheinCopy(zh: "已改名为「\(trimmed)」", en: "Renamed to “\(trimmed)”"))
         }
+    }
+}
+
+fileprivate enum ObjectSheet: Identifiable {
+    case categories
+    case card(String)
+    case rename(String)
+    var id: String {
+        switch self {
+        case .categories: "categories"
+        case .card(let id): "card-\(id)"
+        case .rename(let id): "rename-\(id)"
+        }
+    }
+}
+
+enum L05SheetMath {
+    static func rubber(_ raw: CGFloat) -> CGFloat {
+        if raw < 0 { return -min(pow(-raw, 0.7), CheinSpace.rowHeight) }
+        return raw
+    }
+
+    static func fade(_ shift: CGFloat, _ travel: CGFloat) -> CGFloat {
+        max(0, 1 - max(0, shift) / max(travel, 1))
+    }
+}
+
+struct L05SheetHost<Content: View>: View {
+    var full: Bool
+    var token: String
+    var onDismiss: () -> Void
+    @ViewBuilder var content: () -> Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.cheinLang) private var lang
+    @State private var presented = false
+    @State private var drag: CGFloat = 0
+    @State private var closing = false
+    @State private var dismisses = 0
+    @State private var seen = ""
+
+    var body: some View {
+        GeometryReader { geo in
+            let travel = full ? max(geo.size.height - CheinSpace.hit, 1) : geo.size.height * 0.62
+            let shift = presented ? L05SheetMath.rubber(drag) : travel
+            let fade = L05SheetMath.fade(shift, travel)
+            ZStack(alignment: .bottom) {
+                CheinColor.primaryText.opacity(0.5 * fade)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { close(travel) }
+                    .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                L05SheetPanel(
+                    full: full,
+                    sunk: false,
+                    shift: shift,
+                    presented: presented,
+                    travel: travel,
+                    enabled: true,
+                    onDrag: { follow($0) },
+                    onRelease: { release($0, travel) },
+                    content: content
+                )
+            }
+        }
+        .ignoresSafeArea()
+        .cheinHaptic(.light, trigger: dismisses)
+        .onAppear { play(token) }
+        .onChange(of: token) { _, value in play(value) }
+    }
+
+    private func follow(_ raw: CGFloat) {
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) { drag = raw }
+    }
+
+    private func release(_ predicted: CGFloat, _ travel: CGFloat) {
+        if predicted > travel / 2 {
+            close(travel)
+        } else {
+            withAnimation(reduce ? nil : CheinMotion.sheet) { drag = 0 }
+        }
+    }
+
+    private func play(_ value: String) {
+        guard seen != value else { return }
+        seen = value
+        closing = false
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            presented = false
+            drag = 0
+        }
+        withAnimation(reduce ? nil : CheinMotion.sheet) { presented = true }
+    }
+
+    private func close(_ travel: CGFloat) {
+        guard !closing else { return }
+        closing = true
+        dismisses += 1
+        withAnimation(reduce ? nil : CheinMotion.sheet, completionCriteria: .logicallyComplete) {
+            drag = travel
+            presented = false
+        } completion: {
+            onDismiss()
+        }
+    }
+}
+
+struct L05SheetPanel<Content: View>: View {
+    var full: Bool
+    var sunk: Bool
+    var shift: CGFloat
+    var presented: Bool
+    var travel: CGFloat
+    var enabled: Bool
+    var onDrag: (CGFloat) -> Void
+    var onRelease: (CGFloat) -> Void
+    @ViewBuilder var content: () -> Content
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    var body: some View {
+        VStack(spacing: 0) {
+            grabber
+            content()
+                .frame(maxWidth: .infinity, maxHeight: full ? .infinity : nil, alignment: .top)
+                .overlay(alignment: .top) { headerStrip }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: full ? travel : nil, alignment: .top)
+        .frame(maxHeight: full ? nil : travel, alignment: .top)
+        .background { glass }
+        .clipShape(shape)
+        .padding(.horizontal, full ? 0 : CheinRadius.xs)
+        .padding(.bottom, full ? 0 : CheinRadius.xs)
+        .offset(y: sunk ? CheinRadius.xs : shift)
+        .scaleEffect(sunk ? 0.92 : 1, anchor: .bottom)
+        .brightness(sunk ? -0.2 : 0)
+        .animation(reduce ? nil : CheinMotion.sheet, value: sunk)
+        .allowsHitTesting(enabled && !sunk)
+    }
+
+    private var shape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(
+            cornerRadii: RectangleCornerRadii(
+                topLeading: CheinRadius.sheet,
+                bottomLeading: full ? 0 : CheinRadius.sheet,
+                bottomTrailing: full ? 0 : CheinRadius.sheet,
+                topTrailing: CheinRadius.sheet
+            ),
+            style: .continuous
+        )
+    }
+
+    private var glass: some View {
+        ZStack {
+            CheinColor.ground.opacity(0.66)
+            Rectangle().fill(.ultraThinMaterial)
+        }
+        .opacity(sunk || presented ? 1 : 0)
+        .animation(reduce ? nil : CheinMotion.glass, value: presented)
+    }
+
+    private var grabber: some View {
+        Capsule()
+            .fill(CheinColor.textPrimary.opacity(0.3))
+            .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 2)
+            .frame(maxWidth: .infinity)
+            .frame(height: CheinSpace.hit)
+            .contentShape(Rectangle())
+            .gesture(pull)
+            .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang)))
+            .accessibilityAddTraits(.isButton)
+    }
+
+    private var headerStrip: some View {
+        HStack(spacing: 0) {
+            Color.clear
+                .frame(height: CheinSpace.hit)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .gesture(pull)
+            Color.clear
+                .frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var pull: some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: .global)
+            .onChanged { value in onDrag(value.translation.height) }
+            .onEnded { value in onRelease(value.predictedEndTranslation.height) }
+    }
+}
+
+private struct ObjectSheetStack: View {
+    @Binding var sheet: ObjectSheet?
+    var onToast: (CheinCopy) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.cheinLang) private var lang
+    @State private var presented = false
+    @State private var drag: CGFloat = 0
+    @State private var closing = false
+    @State private var dismisses = 0
+
+    private var objectID: String? {
+        switch sheet {
+        case .card(let id), .rename(let id): id
+        default: nil
+        }
+    }
+    private var renameID: String? {
+        if case .rename(let id) = sheet { return id }
+        return nil
+    }
+    private var token: String { sheet?.id ?? "" }
+
+    var body: some View {
+        GeometryReader { geo in
+            let travel = max(geo.size.height - CheinSpace.hit, 1)
+            let shift = presented ? L05SheetMath.rubber(drag) : travel
+            let fade = L05SheetMath.fade(shift, travel)
+            ZStack(alignment: .bottom) {
+                CheinColor.primaryText.opacity(0.5 * fade)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { close(travel) }
+                    .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                if let id = objectID {
+                    L05SheetPanel(full: true, sunk: renameID != nil, shift: shift, presented: presented, travel: travel, enabled: renameID == nil, onDrag: follow, onRelease: { release($0, travel) }) {
+                        ScrollView {
+                            if let object = L05Objects.all.first(where: { $0.id == id }) {
+                                ObjectDetailSheet(object: object) { sheet = .rename(id) }
+                            }
+                        }
+                    }
+                    .zIndex(1)
+                }
+                if let id = renameID {
+                    L05SheetPanel(full: true, sunk: false, shift: shift, presented: presented, travel: travel, enabled: true, onDrag: follow, onRelease: { release($0, travel) }) {
+                        if let object = L05Objects.all.first(where: { $0.id == id }) {
+                            RenameSheet(object: object) { outcome in
+                                sheet = nil
+                                onToast(outcome)
+                            }
+                        }
+                    }
+                    .zIndex(2)
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .cheinHaptic(.light, trigger: dismisses)
+        .onAppear { play() }
+        .onChange(of: token) { old, new in
+            if old.hasPrefix("rename-"), new.hasPrefix("card-") { return }
+            play()
+        }
+    }
+
+    private func follow(_ raw: CGFloat) {
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) { drag = raw }
+    }
+
+    private func release(_ predicted: CGFloat, _ travel: CGFloat) {
+        if predicted > travel / 2 {
+            close(travel)
+        } else {
+            withAnimation(reduce ? nil : CheinMotion.sheet) { drag = 0 }
+        }
+    }
+
+    private func play() {
+        closing = false
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            presented = false
+            drag = 0
+        }
+        withAnimation(reduce ? nil : CheinMotion.sheet) { presented = true }
+    }
+
+    private func close(_ travel: CGFloat) {
+        guard !closing else { return }
+        closing = true
+        dismisses += 1
+        let next: ObjectSheet? = {
+            if case .rename(let id) = sheet { return .card(id) }
+            return nil
+        }()
+        withAnimation(reduce ? nil : CheinMotion.sheet, completionCriteria: .logicallyComplete) {
+            drag = travel
+            presented = false
+        } completion: {
+            var tx = Transaction()
+            tx.disablesAnimations = true
+            withTransaction(tx) {
+                drag = 0
+                presented = true
+                closing = false
+            }
+            sheet = next
+        }
+    }
+}
+
+private struct L05PopAsk: ViewModifier {
+    @Binding var ask: L05Ask?
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var shown = false
+    @State private var closing = false
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if ask != nil {
+                ZStack {
+                    CheinColor.primaryText.opacity(shown ? 0.72 : 0)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { dismiss() }
+                    if let item = ask {
+                        L05AskCard(ask: item) { dismiss() }
+                            .scaleEffect(shown ? 1 : 1.08)
+                            .opacity(shown ? 1 : 0)
+                    }
+                }
+                .onAppear {
+                    closing = false
+                    var tx = Transaction()
+                    tx.disablesAnimations = true
+                    withTransaction(tx) { shown = false }
+                    withAnimation(reduce ? nil : CheinMotion.pop) { shown = true }
+                }
+            }
+        }
+    }
+
+    private func dismiss() {
+        guard !closing else { return }
+        closing = true
+        withAnimation(reduce ? nil : CheinMotion.pop, completionCriteria: .logicallyComplete) {
+            shown = false
+        } completion: {
+            ask = nil
+            closing = false
+        }
+    }
+}
+
+extension View {
+    func l05PopAsk(_ ask: Binding<L05Ask?>) -> some View {
+        modifier(L05PopAsk(ask: ask))
     }
 }

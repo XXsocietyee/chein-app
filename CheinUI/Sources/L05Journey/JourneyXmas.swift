@@ -5,7 +5,9 @@ struct JourneyXmasPage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var offset: CGFloat = 0
+    @State private var risen = false
 
     private var heroHeight: CGFloat { CheinSpace.rowHeight * 5 + CheinRadius.s }
     private var titleShown: Bool { offset < -(CheinSpace.rowHeight * 3 + CheinRadius.s) }
@@ -58,6 +60,7 @@ struct JourneyXmasPage: View {
             }
             .coordinateSpace(name: "xmas")
             .onPreferenceChange(XmasScrollKey.self) { offset = $0 }
+            .onAppear { risen = true }
             nav
         }
     }
@@ -127,6 +130,9 @@ struct JourneyXmasPage: View {
             .aspectRatio(1 / 0.92, contentMode: .fit)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
+        .opacity(reduce || risen ? 1 : 0)
+        .offset(y: reduce || risen ? 0 : CheinSpace.side)
+        .animation(reduce ? nil : CheinMotion.push.delay(Double(index) * 0.05), value: risen)
         .accessibilityLabel(Text(lang == .en
             ? "\(city.name.en), \(city.trees.count) trees, \(city.routes.count) routes"
             : "\(city.name.zh)，\(city.trees.count) 棵树，\(city.routes.count) 条路线"))
@@ -137,10 +143,14 @@ struct JourneyXmasCityPage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var routeIndex = 0
     @State private var book = false
     @State private var ask: L05Ask?
     @State private var bookToast: CheinCopy?
+    @State private var dockIn = false
+    @State private var glassIn = false
+    @State private var flipOn = false
 
     private var city: L05City { L05Xmas.city(l05.cityID) ?? L05Xmas.cities[0] }
     private var picked: Bool { state == "picked" || state == "chosen" }
@@ -167,8 +177,18 @@ struct JourneyXmasCityPage: View {
                 mapScreen
             }
         }
-        .sheet(isPresented: $book) { bookSheet.l05Detent(full: true) }
-        .l05AskOverlay($ask)
+        .overlay {
+            if book {
+                L05SheetHost(full: true, token: "book", onDismiss: { book = false }) {
+                    bookSheet
+                }
+            }
+        }
+        .l05PopAsk($ask)
+        .onAppear { raiseDock() }
+        .onChange(of: state) { _, value in
+            if value == "chosen" { openFlip() }
+        }
     }
 
     private var mapScreen: some View {
@@ -222,14 +242,22 @@ struct JourneyXmasCityPage: View {
             .padding(CheinSpace.side)
         }
         .background {
-            CheinRadius.continuous(CheinRadius.l)
-                .fill(.ultraThinMaterial)
-                .background(CheinColor.ground.opacity(0.86), in: CheinRadius.continuous(CheinRadius.l))
+            ZStack {
+                CheinRadius.continuous(CheinRadius.l)
+                    .fill(.ultraThinMaterial)
+                    .opacity(glassIn ? 1 : 0)
+                CheinRadius.continuous(CheinRadius.l)
+                    .fill(CheinColor.ground.opacity(glassIn ? 0.86 : 0))
+            }
+            .animation(reduce ? nil : CheinMotion.glass, value: glassIn)
         }
         .overlay {
             CheinRadius.continuous(CheinRadius.l)
                 .stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
         }
+        .offset(y: dockIn ? 0 : CheinSpace.sectionTop)
+        .opacity(dockIn ? 1 : 0)
+        .animation(reduce ? nil : CheinMotion.sheet, value: dockIn)
     }
 
     @ViewBuilder
@@ -427,7 +455,7 @@ struct JourneyXmasCityPage: View {
     private var flip: some View {
         L05HitButton { l05.open(CheinLink.to("xmas-hunt")) } label: {
             ZStack {
-                CheinColor.primaryText.opacity(0.4).ignoresSafeArea()
+                CheinColor.primaryText.opacity(flipOn ? 0.4 : 0).ignoresSafeArea()
                 VStack(spacing: CheinRadius.s) {
                     L05Text(copy: route.name, style: .title2, weight: .bold, align: .center)
                     L05Text(
@@ -455,10 +483,25 @@ struct JourneyXmasCityPage: View {
                     }
                 }
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
+                .rotation3DEffect(.degrees(flipOn ? 0 : -95), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.5)
+                .animation(reduce ? nil : CheinMotion.push, value: flipOn)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityLabel(Text(CheinCopy(zh: "出发", en: "Go").text(lang)))
+    }
+
+    private func raiseDock() {
+        withAnimation(reduce ? nil : CheinMotion.glass) { glassIn = true }
+        withAnimation(reduce ? nil : CheinMotion.sheet) { dockIn = true }
+        if state == "chosen" { openFlip() }
+    }
+
+    private func openFlip() {
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) { flipOn = false }
+        withAnimation(reduce ? nil : CheinMotion.push) { flipOn = true }
     }
 
     private var bookSheet: some View {
