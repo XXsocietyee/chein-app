@@ -2,12 +2,13 @@ import SwiftUI
 import CheinDesign
 
 enum MapSheet: Identifiable, Equatable {
-    case layers, list, pin(String)
+    case layers, list, pin(String), place(String)
     var id: String {
         switch self {
         case .layers: "layers"
         case .list: "list"
         case .pin(let id): "pin-\(id)"
+        case .place(let id): "place-\(id)"
         }
     }
 }
@@ -23,20 +24,46 @@ struct RoamMapPage: View {
     @State private var fog = true
     @State private var pinsOn = true
     @State private var labels = true
-    @State private var route = false
+    @State private var routeOn = true
+    @State private var dimDot = false
+    @State private var segmentTaps = 0
 
     private var shown: String { mode ?? state }
     private var lit: Set<String> { shown == "empty" ? [] : L03Data.litCity }
     private var percent: Int { Int((Double(lit.count) / Double(L03Data.cityCount) * 100).rounded()) }
+    private var mapPins: [L03POI] {
+        guard pinsOn, shown != "zoomed-out" else { return [] }
+        return L03Data.pois
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
             if shown == "loading" {
-                L03Skeleton(rows: 3)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(CheinColor.ground.ignoresSafeArea())
+                CheinColor.surface.ignoresSafeArea()
+                VStack {
+                    Spacer()
+                    L03Skeleton(rows: 3)
+                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+                        .padding(.horizontal, CheinRadius.s)
+                        .padding(.bottom, CheinSpace.side)
+                }
+                zoomList
             } else {
-                map
+                L03Map(
+                    lit: lit,
+                    showFog: fog,
+                    showLabels: labels,
+                    showRoute: false,
+                    pins: mapPins,
+                    showPins: pinsOn,
+                    pinLabels: shown != "zoomed-out",
+                    dot: shown == "no-permission" ? nil : L03Data.cityDot,
+                    dimDot: dimDot,
+                    clusters: shown == "zoomed-out" ? L03Data.clusters : [],
+                    onPin: { sheet = .pin($0.id) },
+                    onCluster: { _ in mode = "normal" }
+                )
+                .ignoresSafeArea()
                 VStack(spacing: CheinSpace.cardGap) {
                     topPills
                     if shown == "no-permission" {
@@ -48,15 +75,15 @@ struct RoamMapPage: View {
                         }
                     }
                     if shown == "offline" {
-                        L03Banner(text: L03Text.offlineCache.text(lang))
+                        offlineBanner
                     }
                     Spacer()
                     dock
                 }
                 .padding(.top, L03Measure.hudDrop)
-                .padding(.bottom, CheinSpace.side)
-                side
+                sideButtons
             }
+            navBar
         }
         .background(CheinColor.surface.ignoresSafeArea())
         .l03HideBar()
@@ -64,75 +91,120 @@ struct RoamMapPage: View {
         .sheet(item: $sheet) { item in
             sheetBody(item).l03DetentLarge(item == .list)
         }
+        .cheinHaptic(.selection, trigger: segmentTaps)
     }
 
-    private var map: some View {
-        L03Map(
-            lit: lit,
-            showFog: fog,
-            showLabels: labels,
-            showRoute: route,
-            routeProgress: route ? 1 : 0,
-            pins: pinsOn && shown != "zoomed-out" ? L03Data.pois : [],
-            showPins: pinsOn,
-            pinLabels: shown != "zoomed-out",
-            dot: shown == "no-permission" ? nil : L03Data.cityDot,
-            clusters: shown == "zoomed-out" ? L03Data.clusters : [],
-            onPin: { sheet = .pin($0.id) },
-            onCluster: { _ in mode = "normal" }
-        )
-        .ignoresSafeArea()
+    private var navBar: some View {
+        HStack(spacing: CheinSpace.cardGap) {
+            if !isRoot {
+                CheinBackButton { chrome.pop() }
+            }
+            Spacer()
+            L03GlassButton(symbol: "magnifyingglass", label: L03Text.search.text(lang)) {
+                chrome.go(CheinLink.to("search-map"))
+            }
+            L03GlassButton(symbol: "person.2", label: L03Text.nearbyGames.text(lang)) {
+                chrome.go(CheinLink.to("roam-nearby"))
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+    }
+
+    private var zoomList: some View {
+        HStack {
+            Spacer()
+            zoomButton
+            listButton
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, L03Measure.hudDrop)
+    }
+
+    private var zoomButton: some View {
+        Button {
+            mode = shown == "zoomed-out" ? "normal" : "zoomed-out"
+        } label: {
+            pill(shown == "zoomed-out" ? "＋ " + L03Text.zoomIn.text(lang) : "－ " + L03Text.zoomOut.text(lang))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(shown == "zoomed-out" ? L03Text.zoomIn.text(lang) : L03Text.zoomOut.text(lang))
+    }
+
+    private var listButton: some View {
+        Button { sheet = .list } label: {
+            pill(L03Text.list.text(lang), symbol: "line.3.horizontal.decrease")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L03Text.list.text(lang))
     }
 
     private var topPills: some View {
-        HStack(spacing: L03Measure.tight) {
-            Button { chrome.go("city-picker") } label: { pill(L03Text.shanghai.text(lang)) }
-            Button { chrome.go("roam-passport") } label: {
+        HStack(alignment: .top, spacing: L03Measure.tight) {
+            Button { chrome.go(CheinLink.to("city-picker")) } label: {
+                pill(L03Text.shanghai.text(lang), symbol: "mappin", trailing: "chevron.down")
+            }
+            Button { chrome.go(CheinLink.to("roam-passport")) } label: {
                 pill(L03Text.litPct.text(lang) + " \(percent)%")
             }
             Spacer(minLength: L03Measure.tight)
-            Button { mode = shown == "zoomed-out" ? "normal" : "zoomed-out" } label: {
-                pill(shown == "zoomed-out" ? L03Text.zoomIn.text(lang) : L03Text.zoomOut.text(lang))
-            }
-            .accessibilityLabel(shown == "zoomed-out" ? L03Text.zoomIn.text(lang) : L03Text.zoomOut.text(lang))
-            Button { sheet = .list } label: { pill(L03Text.list.text(lang)) }
+            zoomButton
+            listButton
         }
         .buttonStyle(.plain)
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private func pill(_ title: String) -> some View {
-        Text(title)
-            .font(.chein(.footnote, weight: .semibold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinHit.minimum)
-            .background(.ultraThinMaterial, in: Capsule())
+    private func pill(_ title: String, symbol: String? = nil, trailing: String? = nil) -> some View {
+        HStack(spacing: L03Measure.tight) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.chein(.caption, weight: .semibold))
+            }
+            Text(title)
+                .font(.chein(.footnote, weight: .semibold))
+                .l03Fit()
+            if let trailing {
+                Image(systemName: trailing)
+                    .font(.chein(.caption, weight: .semibold))
+            }
+        }
+        .foregroundStyle(CheinColor.textPrimary)
+        .padding(.horizontal, CheinSpace.side)
+        .frame(minHeight: CheinHit.minimum)
+        .background(.ultraThinMaterial, in: Capsule())
     }
 
-    private var side: some View {
+    private var sideButtons: some View {
         VStack {
-            HStack {
-                if !isRoot {
-                    CheinBackButton { chrome.pop() }
-                }
-                Spacer()
-                L03GlassButton(symbol: "magnifyingglass", label: L03Text.search.text(lang)) { chrome.go("search-map") }
-                L03GlassButton(symbol: "person.2", label: L03Text.nearbyGames.text(lang)) { chrome.go("roam-nearby") }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            Spacer()
             HStack {
                 Spacer()
                 VStack(spacing: CheinSpace.cardGap) {
                     L03GlassButton(symbol: "map", label: L03Text.layers.text(lang)) { sheet = .layers }
-                    L03GlassButton(symbol: "location", label: L03Text.locate.text(lang)) { chrome.say(L03Text.backHere, lang) }
+                    L03GlassButton(symbol: "location", label: L03Text.locate.text(lang)) { locate() }
                 }
-                .padding(.trailing, CheinSpace.side)
-                .padding(.bottom, CheinSpace.rowHeight * 3)
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, L03Measure.railDrop)
+            Spacer()
         }
-        .padding(.top, CheinSpace.side)
+        .padding(.top, L03Measure.hudDrop)
+    }
+
+    private var offlineBanner: some View {
+        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+            Image(systemName: "wifi.slash")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.destructive)
+            Text(L03Text.offlineCache.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l03Fit()
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.destructive.opacity(0.18), in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
     }
 
     private var dock: some View {
@@ -141,64 +213,101 @@ struct RoamMapPage: View {
                 Text(L03Text.fogCity.text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .l03Fit()
             } else {
-                HStack(spacing: L03Measure.tight) {
-                    CheinChip(L03Text.recommended.text(lang), isOn: segment == 0) { segment = 0 }
-                    CheinChip(L03Text.recentTitle.text(lang), isOn: segment == 1) { segment = 1 }
-                }
+                segmentControl
                 if segment == 0 {
                     ForEach(L03Data.officials) { route in
                         Button {
                             chrome.routeID = route.id
-                            chrome.go("official-route")
+                            chrome.go(CheinLink.to("official-route"))
                         } label: { routeRow(route) }
-                            .buttonStyle(.plain)
+                        .buttonStyle(.plain)
                     }
                 } else {
                     ForEach(L03Data.recent) { past in
-                        Button { chrome.go("roam-record") } label: { pastRow(past) }
-                            .buttonStyle(.plain)
+                        Button {
+                            chrome.routeID = past.id
+                            chrome.go(CheinLink.to("roam-record"))
+                        } label: { pastRow(past) }
+                        .buttonStyle(.plain)
                     }
                 }
             }
-            CheinButton(L03Text.start.text(lang)) { chrome.go("roam-start") }
+            CheinButton(L03Text.start.text(lang)) { chrome.go(CheinLink.to("roam-start")) }
         }
         .padding(CheinSpace.side)
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinRadius.s)
+        .padding(.bottom, CheinSpace.side)
+    }
+
+    private var segmentControl: some View {
+        HStack(spacing: L03Measure.tight) {
+            segmentButton(0, L03Text.recommended.text(lang))
+            segmentButton(1, L03Text.recentTitle.text(lang))
+        }
+        .padding(L03Measure.tight)
+        .background(CheinColor.secondaryFill, in: Capsule())
+    }
+
+    private func segmentButton(_ index: Int, _ title: String) -> some View {
+        Button {
+            segment = index
+            segmentTaps += 1
+        } label: {
+            Text(title)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(segment == index ? CheinColor.primaryText : CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .l03Fit()
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .padding(.horizontal, L03Measure.tight)
+                .background(segment == index ? CheinColor.primaryFill : Color.clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func routeRow(_ route: L03Official) -> some View {
-        HStack(spacing: CheinSpace.cardGap) {
+        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
             CheinRadius.continuous(CheinRadius.s)
-                .fill(CheinColor.secondaryFill)
-                .frame(width: CheinSpace.fieldHeight, height: CheinSpace.cta)
+                .fill(route.id == "r1" ? CheinColor.warning.opacity(0.45) : CheinColor.accent.opacity(0.45))
+                .frame(width: CheinSpace.fieldHeight, height: CheinSpace.side + CheinSpace.titleToContent)
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
-                Text(route.name.text(lang)).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textPrimary).fixedSize(horizontal: false, vertical: true)
+                Text(route.name.text(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
                 Text(L03Data.routeLine(city: route.city.text(lang), km: route.km, mins: route.mins, lang: lang))
-                    .font(.chein(.caption)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
             }
             Spacer(minLength: L03Measure.tight)
             Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .frame(minHeight: CheinHit.minimum)
         .contentShape(Rectangle())
     }
 
     private func pastRow(_ past: L03Past) -> some View {
-        HStack(spacing: CheinSpace.cardGap) {
-            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .foregroundStyle(CheinColor.textPrimary)
-            VStack(alignment: .leading) {
-                Text(past.title.text(lang)).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
-                Text("\(past.when.text(lang)) · \(past.km) km").font(.chein(.caption)).foregroundStyle(CheinColor.textSecondary)
+        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+            L03HexBadge(symbol: "point.topleft.down.to.point.bottomright.curvepath")
+            VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                Text(past.title.text(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                Text("\(past.when.text(lang)) · \(past.km) km")
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
             }
-            Spacer()
+            Spacer(minLength: L03Measure.tight)
             Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .frame(minHeight: CheinSpace.rowHeight)
         .contentShape(Rectangle())
     }
@@ -206,52 +315,106 @@ struct RoamMapPage: View {
     @ViewBuilder private func sheetBody(_ item: MapSheet) -> some View {
         switch item {
         case .pin(let id):
-            L03SpotSheet(poi: L03Data.poi(id))
+            L03RoamPinSheet(poi: L03Data.poi(id)) { sheet = nil }
+        case .place(let id):
+            placeSheet(L03Data.poi(id))
         case .list:
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     L03SheetHeader(title: L03Text.mapContent.text(lang)) { sheet = nil }
-                    L03MapList(pois: L03Data.pois, status: { _ in L03Text.notArrived.text(lang) }, done: [], runners: L03Data.runners, lit: lit) { poi in
-                        sheet = .pin(poi.id)
+                    L03MapList(
+                        pois: L03Data.livePOIs.map(L03Data.poi),
+                        status: { _ in L03Text.notArrived.text(lang) },
+                        done: [],
+                        runners: L03Data.runners,
+                        lit: lit
+                    ) { poi in
+                        sheet = .place(poi.id)
                     }
                 }
                 .padding(CheinSpace.side)
             }
             .background(CheinColor.ground.ignoresSafeArea())
         case .layers:
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L03SheetHeader(title: L03Text.layers.text(lang)) { sheet = nil }
-                layer(L03Text.fog.text(lang), on: fog) { fog.toggle(); toast(L03Text.fog.text(lang), fog) }
-                layer(L03Text.pins.text(lang), on: pinsOn) { pinsOn.toggle(); toast(L03Text.pins.text(lang), pinsOn) }
-                layer(L03Text.names.text(lang), on: labels) { labels.toggle(); toast(L03Text.names.text(lang), labels) }
-                layer(L03Text.route.text(lang), on: route) { route.toggle(); toast(L03Text.route.text(lang), route) }
-                Text(L03Text.fogFoot.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.ground.ignoresSafeArea())
+            layersSheet
         }
     }
 
-    private func layer(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(title).font(.chein(.body)).foregroundStyle(CheinColor.textPrimary)
-                Spacer()
-                Text(on ? L03Text.on.text(lang) : L03Text.off.text(lang))
+    private func placeSheet(_ poi: L03POI) -> some View {
+        let meters = L03Data.meters(progress: 0, along: poi.along)
+        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            L03SheetHeader(title: poi.name.text(lang)) { sheet = nil }
+            HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+                Text(poi.kind.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .foregroundStyle(L03Paint.color(poi.tone))
+                    .l03Fit()
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
-                    .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                    .background(L03Paint.color(poi.tone).opacity(0.2), in: Capsule())
+                Text(L03Text.about.text(lang) + "\(meters)" + L03Text.metersUnit.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
             }
-            .frame(minHeight: CheinSpace.rowHeight)
+            CheinButton(L03Text.notYet.text(lang), kind: .secondary) {
+                chrome.say(L03Text.within, lang)
+            }
+            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                CheinButton(L03Text.spot.text(lang), kind: .secondary) {
+                    sheet = nil
+                    chrome.go(CheinLink.to("poi-detail"))
+                }
+                CheinButton(L03Text.code.text(lang), kind: .secondary) {
+                    sheet = nil
+                    chrome.go(CheinLink.to("citynode-code"))
+                }
+            }
         }
-        .buttonStyle(.plain)
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.ground.ignoresSafeArea())
+    }
+
+    private var layersSheet: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            L03SheetHeader(title: L03Text.layers.text(lang)) { sheet = nil }
+            layer(L03Text.fog.text(lang), on: fog) { fog.toggle(); toast(L03Text.fog.text(lang), fog) }
+            layer(L03Text.pins.text(lang), on: pinsOn) { pinsOn.toggle(); toast(L03Text.pins.text(lang), pinsOn) }
+            layer(L03Text.names.text(lang), on: labels) { labels.toggle(); toast(L03Text.names.text(lang), labels) }
+            layer(L03Text.route.text(lang), on: routeOn) { routeOn.toggle(); toast(L03Text.route.text(lang), routeOn) }
+            Text(L03Text.fogFoot.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l03Fit()
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.ground.ignoresSafeArea())
+    }
+
+    private func layer(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Toggle(isOn: Binding(get: { on }, set: { _ in action() })) {
+            Text(title)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l03Fit()
+        }
+        .tint(CheinColor.accent)
+        .frame(minHeight: CheinSpace.rowHeight)
     }
 
     private func toast(_ name: String, _ on: Bool) {
         let verb = (on ? L03Text.show : L03Text.hide).text(lang)
         chrome.say(lang == .en ? "\(verb) \(name)" : verb + name)
+    }
+
+    private func locate() {
+        dimDot = true
+        chrome.say(L03Text.backHere, lang)
+        Task {
+            try? await Task.sleep(for: .milliseconds(220))
+            dimDot = false
+        }
     }
 }

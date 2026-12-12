@@ -12,18 +12,37 @@ struct DiscordSearchPage: View {
         CheinCopy(zh: "消息", en: "Messages"),
         CheinCopy(zh: "成员", en: "Members"),
         CheinCopy(zh: "媒体", en: "Media"),
-        CheinCopy(zh: "链接", en: "Links"),
-        CheinCopy(zh: "文件", en: "Files"),
-        CheinCopy(zh: "置顶", en: "Pins")
+        CheinCopy(zh: "链接", en: "Link"),
+        CheinCopy(zh: "文件", en: "File"),
+        CheinCopy(zh: "置顶", en: "Pin")
     ]
 
     private var hits: [DiscordSearchHit] {
         let query = session.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return DiscordData.messages }
-        return DiscordData.messages.filter { hit in
-            let blob = [hit.name.zh, hit.name.en, hit.body.zh, hit.body.en, hit.channel.zh, hit.channel.en].joined(separator: " ")
+        guard !query.isEmpty else { return catalog }
+        return catalog.filter { hit in
+            let blob = [hit.name.zh, hit.name.en, hit.body.zh, hit.body.en, hit.channel.zh, hit.channel.en, hit.time?.zh ?? "", hit.time?.en ?? ""].joined(separator: " ")
             return blob.localizedCaseInsensitiveContains(query)
         }
+    }
+
+    private var catalog: [DiscordSearchHit] {
+        let host = DiscordData.host
+        let lin = CheinCopy(zh: "林野", en: "Lin Ye")
+        let mo = CheinCopy(zh: "墨墨", en: "Mo Mo")
+        let rules = CheinCopy(
+            zh: "📌 俱乐部守则：集合不迟到、拍照先征得同意、离队前在频道里说一声。",
+            en: "📌 Club rules: Be on time, ask before taking photos, and say so in the channel before you leave the group."
+        )
+        return [
+            DiscordSearchHit(id: "m1", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "公告", en: "Announcements"), time: CheinCopy(zh: "12月9日 10:00", en: "Dec 9, 10:00"), body: rules),
+            DiscordSearchHit(id: "m2", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "公告", en: "Announcements"), time: nil, body: CheinCopy(zh: "本周活动：周五外滩夜行，周日苏州河骑行。报名请看 #活动通知", en: "This week's events: Bund Night Walk on Friday, Suzhou Creek ride on Sunday. Sign up in #event-notices")),
+            DiscordSearchHit(id: "m3", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "闲聊", en: "Chat"), time: CheinCopy(zh: "今天 18:02", en: "Today 18:02"), body: CheinCopy(zh: "各位今晚的外滩夜行照常，天气不错 🌙", en: "Tonight's Bund Night Walk is on as usual. Nice weather 🌙")),
+            DiscordSearchHit(id: "m4", name: lin, letter: "野", tint: 1, channel: CheinCopy(zh: "闲聊", en: "Chat"), time: nil, body: CheinCopy(zh: "收到，我带两位朋友", en: "Got it, I'm bringing two friends")),
+            DiscordSearchHit(id: "m5", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "闲聊", en: "Chat"), time: CheinCopy(zh: "21:04", en: "21:04"), body: CheinCopy(zh: "群主：今晚 19:30 老码头集合 @探索者 记得带上次的通关卡", en: "Group owner: meet at the Old Dock at 19:30 tonight @Explorer remember to bring last time’s clear card")),
+            DiscordSearchHit(id: "m6", name: lin, letter: "野", tint: 1, channel: CheinCopy(zh: "集合点", en: "Meeting point"), time: nil, body: CheinCopy(zh: "@探索者 你从哪个口进来？我在 2 号门等", en: "@Explorer Which gate are you coming in from? I'm waiting at Gate 2")),
+            DiscordSearchHit(id: "m7", name: mo, letter: "墨", tint: 0, channel: CheinCopy(zh: "照片墙", en: "Photo wall"), time: nil, body: CheinCopy(zh: "这组好出片！", en: "This set is great for photos!"))
+        ]
     }
 
     var body: some View {
@@ -34,7 +53,7 @@ struct DiscordSearchPage: View {
                     text: session.binding(\.searchQuery)
                 )
                 .padding(.top, CheinRadius.s)
-                DiscordSkeleton(rows: 6)
+                searchSkeleton
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     DiscordSearchField(
@@ -95,10 +114,8 @@ struct DiscordSearchPage: View {
                             HStack(alignment: .top, spacing: CheinRadius.s) {
                                 DiscordAvatar(letter: hit.letter, tint: hit.tint, size: DiscordMeasure.avatar)
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
-                                        DiscordText(copy: hit.name, style: .body, weight: .semibold)
-                                        DiscordText(copy: channelLine(hit), style: .footnote, color: CheinColor.textTertiary)
-                                    }
+                                    DiscordText(copy: hit.name, style: .body, weight: .semibold)
+                                    DiscordText(copy: channelLine(hit), style: .footnote, color: CheinColor.textTertiary)
                                     DiscordText(copy: hit.body, style: .subhead, color: CheinColor.textSecondary)
                                 }
                                 Spacer(minLength: 0)
@@ -131,7 +148,7 @@ struct DiscordSearchPage: View {
                     HStack(spacing: CheinRadius.s) {
                         DiscordAvatar(letter: person.letter, tint: person.tint, size: DiscordMeasure.avatar)
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                            DiscordText(copy: person.name, style: .body, weight: .semibold, color: discordTint(person.tint))
+                            DiscordText(copy: person.name, style: .body, weight: .semibold, color: memberColor(person))
                             DiscordText(copy: personLine(person), style: .footnote, color: CheinColor.textSecondary)
                         }
                         Spacer(minLength: 0)
@@ -147,35 +164,59 @@ struct DiscordSearchPage: View {
     }
 
     private func personLine(_ person: DiscordPerson) -> CheinCopy {
+        let role = person.role.zh == "成员" ? CheinCopy(zh: "成员", en: "Members") : person.role
         if person.online {
-            return CheinCopy(zh: "\(person.role.zh) · 在线", en: "\(person.role.en) · online")
+            return CheinCopy(zh: "\(role.zh) · 在线", en: "\(role.en) · online")
         }
-        return person.role
+        return role
     }
 
     private var media: some View {
-        let tiles = [
-            (0, CheinCopy(zh: "夜色", en: "Night")),
-            (1, CheinCopy(zh: "河岸", en: "River")),
-            (0, CheinCopy(zh: "夜色", en: "Night"))
-        ]
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinRadius.xs) {
-            ForEach(tiles.indices, id: \.self) { index in
+        let fills = [CheinColor.success, CheinColor.accent, CheinColor.warning]
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
+            ForEach(fills.indices, id: \.self) { index in
                 Button {
                     session.show(CheinCopy(zh: "查看大图", en: "View full-size image"))
                 } label: {
-                    ZStack {
-                        LinearGradient(colors: [discordTint(tiles[index].0), CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                        DiscordText(copy: tiles[index].1, style: .caption, weight: .semibold)
-                    }
-                    .aspectRatio(1, contentMode: .fit)
-                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                    LinearGradient(colors: [fills[index], CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                        .aspectRatio(1, contentMode: .fit)
+                        .clipShape(CheinRadius.continuous(CheinRadius.xs))
                 }
                 .buttonStyle(DiscordPress())
                 .accessibilityLabel(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang))
             }
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var searchSkeleton: some View {
+        VStack(spacing: CheinRadius.s) {
+            ForEach(0..<6, id: \.self) { _ in
+                HStack(spacing: CheinRadius.s) {
+                    Circle()
+                        .fill(CheinColor.surface)
+                        .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
+                    VStack(alignment: .leading, spacing: CheinRadius.s) {
+                        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                            .fill(CheinColor.surface)
+                            .frame(height: CheinSpace.side)
+                        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                            .fill(CheinColor.surface)
+                            .frame(width: CheinSpace.rowHeight * 2, height: CheinRadius.s)
+                    }
+                }
+            }
+        }
+        .padding(CheinSpace.side)
+        .accessibilityLabel(CheinCopy(zh: "加载中", en: "Loading").text(lang))
+    }
+
+    private func memberColor(_ person: DiscordPerson) -> Color {
+        switch person.role.zh {
+        case "群主": CheinColor.warning
+        case "管理员": CheinColor.accent
+        default: CheinColor.textPrimary
+        }
     }
 
     private var links: some View {
@@ -208,14 +249,26 @@ struct DiscordSearchPage: View {
     }
 
     private var pins: some View {
-        resource(
-            symbol: "pin",
-            title: CheinCopy(zh: "俱乐部守则", en: "Club rules"),
-            detail: CheinCopy(
-                zh: "集合不迟到、拍照先征得同意、离队前在频道里说一声。",
-                en: "Be on time, ask before taking photos, and say so in the channel before you leave the group."
-            )
-        ) {}
+        HStack(alignment: .top, spacing: CheinRadius.s) {
+            Image(systemName: "pin")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                DiscordText(copy: CheinCopy(zh: "俱乐部守则", en: "Club rules"), style: .body, weight: .semibold)
+                DiscordText(
+                    copy: CheinCopy(
+                        zh: "集合不迟到、拍照先征得同意、离队前在频道里说一声。",
+                        en: "Be on time, ask before taking photos, and say so in the channel before you leave the group."
+                    ),
+                    style: .footnote,
+                    color: CheinColor.textSecondary
+                )
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
     }
 
     private func resource(symbol: String, title: CheinCopy, detail: CheinCopy, action: @escaping () -> Void) -> some View {
@@ -245,11 +298,22 @@ struct DiscordNotifyPage: View {
 
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
+    @State private var readIDs: Set<String> = []
+    @State private var pinnedIDs: Set<String> = []
+    @State private var readTaps = 0
+    @State private var pinTaps = 0
+    @State private var muteTaps = 0
 
     private var rows: [DiscordNotice] {
-        session.notices
+        let source = state == "mentions" ? session.notices.filter(\.mention) : session.notices
+        return source
             .filter { session.notifyTab == 0 || $0.mention }
-            .sorted { $0.order < $1.order }
+            .sorted { left, right in
+                let leftPinned = pinnedIDs.contains(left.id)
+                let rightPinned = pinnedIDs.contains(right.id)
+                if leftPinned != rightPinned { return leftPinned && !rightPinned }
+                return left.order < right.order
+            }
     }
 
     var body: some View {
@@ -287,31 +351,36 @@ struct DiscordNotifyPage: View {
                                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                                 .listRowBackground(Color.clear)
                                 .listRowSeparatorTint(CheinColor.textTertiary)
-                                .discordDeleteSwipe(title: CheinCopy(zh: "删除", en: "Delete").text(lang)) {
-                                    session.deleteNotice(notice.id)
-                                }
-                                .contextMenu {
-                                    Button(role: .destructive) {
-                                        session.dialog = DiscordDialog(
-                                            title: CheinCopy(zh: "删除这条通知？", en: "Delete this notification?"),
-                                            message: CheinCopy(
-                                            zh: "删除后可以在 \(Int(CheinUndo.window)) 秒内撤销。",
-                                            en: "You can undo this for \(Int(CheinUndo.window)) seconds."
-                                        ),
-                                            confirm: CheinCopy(zh: "删除", en: "Delete"),
-                                            destructive: true,
-                                            action: .deleteNotice(notice.id)
-                                        )
-                                    } label: {
-                                        Text(CheinCopy(zh: "删除", en: "Delete").text(lang))
-                                    }
-                                }
+                                .noticeSwipe(
+                                    readTitle: CheinCopy(zh: "已读", en: "Read").text(lang),
+                                    pinTitle: CheinCopy(zh: "置顶", en: "Pin").text(lang),
+                                    muteTitle: CheinCopy(zh: "静音", en: "Mute").text(lang),
+                                    deleteTitle: CheinCopy(zh: "删除", en: "Delete").text(lang),
+                                    read: {
+                                        readIDs.insert(notice.id)
+                                        readTaps += 1
+                                        session.show(CheinCopy(zh: "已标为已读", en: "Marked as read"))
+                                    },
+                                    pin: {
+                                        pinnedIDs.insert(notice.id)
+                                        pinTaps += 1
+                                        session.show(CheinCopy(zh: "已置顶", en: "Pinned"))
+                                    },
+                                    mute: {
+                                        muteTaps += 1
+                                        session.show(CheinCopy(zh: "已静音，@提及仍会提醒", en: "Muted. @mentions still notify you"))
+                                    },
+                                    delete: { session.deleteNotice(notice.id) }
+                                )
                         }
                     }
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
-                .cheinHaptic(.warning, trigger: session.deleteHaptic)
+                .cheinHaptic(.medium, trigger: session.deleteHaptic)
+                .cheinHaptic(.selection, trigger: readTaps)
+                .cheinHaptic(.light, trigger: pinTaps)
+                .cheinHaptic(.selection, trigger: muteTaps)
             }
         }
         .discordChrome(title: CheinCopy(zh: "通知", en: "Notifications").text(lang), showsBack: showsBack)
@@ -329,14 +398,18 @@ struct DiscordNotifyPage: View {
             session.open("channel-chat")
         } label: {
             HStack(alignment: .top, spacing: CheinRadius.s) {
-                DiscordAvatar(letter: notice.letter, tint: notice.tint, size: DiscordMeasure.avatar)
+                Text(notice.letter)
+                    .font(.chein(.footnote, weight: .bold))
+                    .foregroundStyle(notice.tint == 1 ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
+                    .background(serverFill(notice.tint), in: CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    DiscordText(copy: notice.title, style: .body, weight: .semibold)
-                    DiscordText(copy: notice.body, style: .subhead, color: CheinColor.textSecondary)
+                    DiscordText(copy: titleCopy(notice), style: .body, weight: .semibold)
+                    DiscordText(copy: bodyCopy(notice), style: .subhead, color: CheinColor.textSecondary)
                     DiscordText(copy: notice.when, style: .footnote, color: CheinColor.textTertiary)
                 }
                 Spacer(minLength: CheinRadius.s)
-                if notice.unread {
+                if notice.unread && !readIDs.contains(notice.id) {
                     Circle()
                         .fill(CheinColor.accent)
                         .frame(width: CheinRadius.xs, height: CheinRadius.xs)
@@ -349,5 +422,63 @@ struct DiscordNotifyPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(DiscordPress())
+    }
+
+    private func titleCopy(_ notice: DiscordNotice) -> CheinCopy {
+        if notice.id == "n2" {
+            return CheinCopy(zh: "群主·老陈 在 #闲聊 提到了你", en: "Group owner · Lao Chen mentioned you in #chat")
+        }
+        return notice.title
+    }
+
+    private func bodyCopy(_ notice: DiscordNotice) -> CheinCopy {
+        if notice.id == "n4" {
+            return CheinCopy(zh: "阿柚：别买过期卷就行 😂", en: "A-You: Just don't buy expired coupons 😂")
+        }
+        return notice.body
+    }
+
+    private func serverFill(_ tint: Int) -> Color {
+        switch tint {
+        case 1: CheinColor.success
+        case 3: CheinColor.sealInk
+        default: CheinColor.accent
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func noticeSwipe(
+        readTitle: String,
+        pinTitle: String,
+        muteTitle: String,
+        deleteTitle: String,
+        read: @escaping () -> Void,
+        pin: @escaping () -> Void,
+        mute: @escaping () -> Void,
+        delete: @escaping () -> Void
+    ) -> some View {
+        #if os(iOS)
+        self
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                Button(action: read) { Text(readTitle) }
+                    .tint(CheinColor.accent)
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button(role: .destructive, action: delete) { Text(deleteTitle) }
+                Button(action: mute) { Text(muteTitle) }
+                    .tint(CheinColor.sealInk)
+                Button(action: pin) { Text(pinTitle) }
+                    .tint(CheinColor.warning)
+            }
+        #else
+        self.contextMenu {
+            Button(readTitle, action: read)
+            Button(pinTitle, action: pin)
+            Button(muteTitle, action: mute)
+            Button(deleteTitle, role: .destructive, action: delete)
+        }
+        #endif
     }
 }

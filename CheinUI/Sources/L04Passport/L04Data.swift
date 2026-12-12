@@ -21,6 +21,7 @@ struct L04Place: Identifiable {
     var id: String
     var name: CheinCopy
     var kind: CheinCopy
+    var note: CheinCopy
 }
 
 enum L04Badge {
@@ -75,11 +76,22 @@ enum L04Data {
 
     static let extraRun = L04Run(id: "s5", title: L04Copy.wukang, dateCard: L04Copy.oct30, dateFull: L04Copy.c("2026年10月30日", "October 30, 2026"), start: "16:10", km: "2.4", shops: 2, time: "0:58", foot: 2, pct: 4, medals: [], stamps: 1, month: L04Copy.monthOct)
 
+    static func run(_ id: String) -> L04Run {
+        if let found = runs.first(where: { $0.id == id }) { return found }
+        if extraRun.id == id { return extraRun }
+        return runs[0]
+    }
+
     static let places: [L04Place] = [
-        L04Place(id: "p1", name: L04Copy.riverside, kind: L04Copy.coffee),
-        L04Place(id: "p2", name: L04Copy.rockbund, kind: L04Copy.landmark),
-        L04Place(id: "p3", name: L04Copy.oldGate, kind: L04Copy.placeKind)
+        L04Place(id: "p1", name: L04Copy.riverside, kind: L04Copy.coffee, note: L04Copy.baseInteract),
+        L04Place(id: "p2", name: L04Copy.rockbund, kind: L04Copy.landmark, note: L04Copy.officialStop),
+        L04Place(id: "p3", name: L04Copy.oldGate, kind: L04Copy.placeKind, note: L04Copy.fortuneSwap)
     ]
+
+    /// The footprint card reused from the live recap. It is not the selected history row.
+    static let cardKm = "3.2"
+    static let cardExplore = "18%"
+    static let cardReached = "4"
 
     static let goals: [L04Goal] = [
         L04Goal(id: "g1", progress: 2, target: 5, unit: L04Copy.routeUnit, metric: L04Copy.distinctRoutes, status: L04Copy.inProgress, tone: .progress, start: "2026-10-15", end: "2026-11-01"),

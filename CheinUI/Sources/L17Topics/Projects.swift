@@ -78,7 +78,7 @@ struct L17MyProjects: View {
                 VStack(spacing: L17Metric.stack) {
                     ForEach(saved) { item in
                         Button(action: { session.go("topic-template-detail") }) {
-                            templateHeader(title: item.title, symbol: item.symbol, meta: L17Copy("主题模板", "Theme template"))
+                            templateHeader(title: item.title, symbol: item.symbol, meta: L17Copy("主题模板", "Theme templates"))
                         }
                         .buttonStyle(.plain)
                     }
@@ -137,7 +137,7 @@ struct L17MyProjects: View {
         HStack(alignment: .top, spacing: L17Metric.stack) {
             L17Mark(symbol: symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
             VStack(alignment: .leading, spacing: L17Metric.tight) {
-                L17Text(meta, style: .caption, color: CheinColor.textSecondary)
+                        L17Text(meta, style: .caption, color: CheinColor.textSecondary)
                     .padding(.horizontal, L17Metric.tight)
                     .padding(.vertical, L17Metric.tight)
                     .background(CheinColor.secondaryFill, in: Capsule())
@@ -162,11 +162,12 @@ struct L17MyProjects: View {
             let project = L17Data.project(projectID)
             session.statusOverride[projectID] = project.kind == "activity" ? "报名中" : "进行中"
             session.report(L17Copy("操作成功", "Done"))
-        } else if id.hasPrefix("save-") {
+            } else if id.hasPrefix("save-") {
             let projectID = String(id.dropFirst(5))
+            let project = L17Data.project(projectID)
             session.ask(L17Dialog(
                 title: L17Copy("另存为模板", "Save as template"),
-                message: L17Copy("它会出现在主题模板货架上，其他人可以复制它作为草稿起点。", "It will show on the theme template shelf. Other people can copy it as a draft starting point."),
+                message: L17Copy("「\(project.title.zh)」会出现在主题模板货架上，其他人可以复制它作为草稿起点。", "“\(project.title.en)” will appear on the theme template shelf, where others can copy it as a starting draft."),
                 confirmTitle: L17Copy("另存为模板", "Save as template"),
                 cancelTitle: L17Copy("取消", "Cancel"),
                 confirmID: "confirm-save-\(projectID)"
@@ -175,11 +176,12 @@ struct L17MyProjects: View {
             askCancel(String(id.dropFirst(7)))
         } else if id.hasPrefix("withdraw-") {
             let projectID = String(id.dropFirst(9))
+            let project = L17Data.project(projectID)
             session.ask(L17Dialog(
-                title: L17Copy("取消发布？", "Unpublish?"),
-                message: L17Copy("撤回审核后回到草稿，可以继续编辑再提交。", "Pulling it from review returns it to drafts, so you can edit and submit again."),
+                title: L17Copy("取消发布「\(project.title.zh)」？", "Unpublish “\(project.title.en)”?"),
+                message: L17Copy("撤回审核后回到草稿，可以继续编辑再提交。", "After withdrawing from review, it returns to draft. Keep editing, then resubmit."),
                 confirmTitle: L17Copy("取消发布", "Unpublish"),
-                cancelTitle: L17Copy("留下", "Keep it"),
+                cancelTitle: L17Copy("留下", "Stay"),
                 confirmID: "confirm-withdraw-\(projectID)"
             ))
         } else if id.hasPrefix("delete-") {
@@ -202,8 +204,10 @@ struct L17MyProjects: View {
             session.statusOverride[String(id.dropFirst("confirm-off-".count))] = "已下架"
             session.report(L17Copy("操作成功", "Done"))
         } else if id.hasPrefix("confirm-cancel-") {
-            session.statusOverride[String(id.dropFirst("confirm-cancel-".count))] = "已取消"
-            session.report(L17Copy("主题已取消", "Theme cancelled"))
+            let projectID = String(id.dropFirst("confirm-cancel-".count))
+            session.statusOverride[projectID] = "已取消"
+            let project = L17Data.project(projectID)
+            session.report(project.kind == "activity" ? L17Copy("活动已取消", "Event canceled") : L17Copy("主题已取消", "Theme canceled"))
         } else if id.hasPrefix("confirm-delete-") {
             let projectID = String(id.dropFirst("confirm-delete-".count))
             session.removed.insert(projectID)
@@ -211,15 +215,15 @@ struct L17MyProjects: View {
             session.report(project.kind == "activity" ? L17Copy("场次已删除", "Session deleted") : L17Copy("路线已删除", "Route deleted"))
         } else if id.hasPrefix("confirm-delete-template-") {
             session.removed.insert(String(id.dropFirst("confirm-delete-template-".count)))
-            session.report(L17Copy("节点玩法已删除", "Node game deleted"))
+            session.report(L17Copy("节点玩法已删除", "Stop gameplay deleted"))
         }
     }
 
     private func askUnlist(_ id: String) {
         let project = L17Data.project(id)
         session.ask(L17Dialog(
-            title: L17Copy("下架「\(project.title.zh)」？", "Unlist “\(project.title.en)”?"),
-            message: L17Copy("下架后玩家看不到它，已售出的票不受影响，随时可以重新上架。", "Players will not see it. Tickets already sold stay valid, and you can list it again anytime."),
+            title: L17Copy("下架「\(project.title.zh)」？", "Unpublish “\(project.title.en)”?"),
+            message: L17Copy("下架后玩家看不到它，已售出的票不受影响，随时可以重新上架。", "Once unpublished, players can't see it; tickets already sold are unaffected, and you can republish anytime."),
             confirmTitle: L17Copy("下架", "Unpublish"),
             cancelTitle: L17Copy("取消", "Cancel"),
             confirmID: "confirm-off-\(id)"
@@ -228,14 +232,16 @@ struct L17MyProjects: View {
 
     private func askCancel(_ id: String) {
         let project = liveProject(id)
-        let sold = project.signups
+        let sold = project.sold > 0 ? project.sold : project.signups
         session.ask(L17Dialog(
             title: project.kind == "activity"
                 ? L17Copy("取消这场活动并退款？", "Cancel this event and refund?")
                 : L17Copy("取消「\(project.title.zh)」并退款？", "Cancel “\(project.title.en)” and refund?"),
-            message: L17Copy("将给 \(sold) 位已付款玩家全额退款，不可撤销。", "\(sold) paid players get a full refund. This cannot be undone."),
+            message: project.kind == "activity"
+                ? L17Copy("将给 \(sold) 位已付款玩家全额退款，不可撤销。活动同时下架。", "\(sold) paid players will be fully refunded. This can't be undone. The event is also unpublished.")
+                : L17Copy("将给 \(sold) 位已付款玩家全额退款，不可撤销。主题同时停售，名下场次一并取消。", "\(sold) paid players will be fully refunded. This can't be undone. The theme is also taken off sale and its sessions are canceled."),
             confirmTitle: L17Copy("取消并退款", "Cancel and refund"),
-            cancelTitle: L17Copy("留下", "Keep it"),
+            cancelTitle: L17Copy("留下", "Stay"),
             destructive: true,
             confirmID: "confirm-cancel-\(id)"
         ))
@@ -249,8 +255,8 @@ struct L17MyProjects: View {
                 ? L17Copy("删除场次「\(project.title.zh)」？", "Delete session “\(project.title.en)”?")
                 : L17Copy("删除路线「\(project.title.zh)」？", "Delete route “\(project.title.en)”?"),
             message: activity
-                ? L17Copy("只是想停止售卖的话，下架就够了。这一场的时间、名额和报名记录会一起删掉，此操作不可撤销。", "If you only want to stop selling, unlisting is enough. The time, capacity, and sign-ups are deleted together. This cannot be undone.")
-                : L17Copy("只是想让它不再出现在列表里的话，下架就够了。路线下的节点、玩法配置和已排的场次会一起删掉，此操作不可撤销。", "If you only want it off the list, unlisting is enough. Nodes, game setup, and scheduled sessions are deleted together. This cannot be undone."),
+                ? L17Copy("只是想停止售卖的话，下架就够了。这一场的时间、名额和报名记录会一起删掉，此操作不可撤销。", "If you only want to stop selling, unlisting is enough. This session's time, spots, and sign-up records will be deleted together. This can't be undone.")
+                : L17Copy("只是想让它不再出现在列表里的话，下架就够了。路线下的节点、玩法配置和已排的场次会一起删掉，此操作不可撤销。", "If you just want it out of the list, unlisting is enough. Nodes, game settings, and scheduled sessions under the route will be deleted together. This can't be undone."),
             confirmTitle: activity ? L17Copy("删除场次", "Delete session") : L17Copy("删除路线", "Delete route"),
             cancelTitle: L17Copy("取消", "Cancel"),
             destructive: true,
@@ -270,51 +276,75 @@ struct L17ProjectCard: View {
     @Binding var session: L17Session
 
     var body: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
-            Button(action: open) {
-                HStack(alignment: .top, spacing: L17Metric.stack) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: L17Metric.stack) {
+                Button(action: open) {
                     L17Mark(symbol: project.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
-                    VStack(alignment: .leading, spacing: L17Metric.tight) {
-                        HStack(alignment: .firstTextBaseline) {
-                            if rankDot { Circle().fill(CheinColor.destructive).frame(width: L17Metric.tight, height: L17Metric.tight).accessibilityLabel(Text("待处理")) }
-                            if project.invite {
-                                L17Text(L17Copy("受邀", "Invited"), style: .caption, color: CheinColor.textSecondary)
-                            }
+                }
+                .buttonStyle(.plain)
+                VStack(alignment: .leading, spacing: L17Metric.tight) {
+                    HStack(alignment: .top, spacing: L17Metric.tight) {
+                        if rankDot {
+                            Circle()
+                                .fill(CheinColor.destructive)
+                                .frame(width: L17Metric.tight, height: L17Metric.tight)
+                                .padding(.top, L17Metric.tight)
+                                .accessibilityLabel(Text(L17Copy("待处理", "Pending").text(lang)))
+                        }
+                        if project.invite {
+                            L17Text(L17Copy("受邀", "Invited"), style: .caption, color: CheinColor.textSecondary)
+                                .padding(.horizontal, L17Metric.tight)
+                                .frame(minHeight: CheinHit.minimum)
+                                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                        }
+                        Button(action: open) {
                             L17Text(project.when, style: .caption, color: CheinColor.textTertiary)
-                            Spacer(minLength: L17Metric.tight)
-                            L17Text(L17StatusCopy(project.status), style: .caption, weight: .semibold, color: statusColor)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                         }
-                        L17Text(project.title, style: .title3, weight: .bold)
-                        if let address = project.address {
-                            Button(action: { session.go("roam-map") }) {
-                                L17Text(address, style: .caption, color: CheinColor.textSecondary)
-                                    .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                        .buttonStyle(.plain)
+                        L17Text(L17StatusCopy(project.status), style: .caption, weight: .semibold, color: statusColor)
+                            .padding(.top, L17Metric.stack)
+                        if !project.invite, !menuItems.isEmpty {
+                            L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
+                                session.show(.menu(L17Menu(id: "pj-\(project.id)", title: project.title, items: menuItems)))
                             }
-                            .buttonStyle(.plain)
-                        }
-                        if project.status == "未通过", let reason = project.reason {
-                            L17Text(L17Copy("审核意见：\(reason.zh)", "Review note: \(reason.en)"), style: .caption, color: CheinColor.destructive)
                         }
                     }
+                    Button(action: open) {
+                        L17Text(project.title, style: .title3, weight: .bold)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    if let address = project.address {
+                        Button(action: { session.go("roam-map") }) {
+                            L17Text(address, style: .caption, color: CheinColor.textTertiary)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(L17Copy("在地图中打开 \(address.zh)", "Open in Maps \(address.en)").text(lang)))
+                    }
+                    if project.status == "未通过", let reason = project.reason {
+                        L17Text(L17Copy("审核意见：\(reason.zh)", "Review comments: \(reason.en)"), style: .caption, color: CheinColor.destructive)
+                    }
                 }
+            }
+            .padding(.bottom, L17Metric.stack)
+            Button(action: open) {
+                L17Text(footer, style: .footnote, color: CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             }
             .buttonStyle(.plain)
-            HStack {
-                L17Text(footer, style: .footnote, color: CheinColor.textSecondary)
-                Spacer()
-                if !project.invite, !menuItems.isEmpty {
-                    L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
-                        session.show(.menu(L17Menu(id: "pj-\(project.id)", title: project.title, items: menuItems)))
-                    }
-                }
-            }
+            .overlay(alignment: .top) { Rectangle().fill(CheinColor.secondaryFill).frame(height: 1) }
         }
-        .padding(L17Metric.inset)
+        .padding(.horizontal, L17Metric.inset)
+        .padding(.top, L17Metric.inset)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
     }
 
+    @Environment(\.cheinLang) private var lang
+
     private var footer: CheinCopy {
-        if project.invite { return L17Copy("待接受邀请", "Invitation waiting") }
+        if project.invite { return L17Copy("待接受邀请", "Awaiting invite acceptance") }
         return L17Copy("\(project.signups) 报名 · \(project.views) 浏览", "\(project.signups) signed up · \(project.views) views")
     }
 
@@ -324,9 +354,10 @@ struct L17ProjectCard: View {
 
     private var statusColor: Color {
         switch project.status {
-        case "报名中", "已上架": return CheinColor.success
+        case "报名中", "已上架", "通过": return CheinColor.success
         case "审核中": return CheinColor.warning
         case "未通过": return CheinColor.destructive
+        case "招募中": return CheinColor.accent
         default: return CheinColor.textSecondary
         }
     }
@@ -337,13 +368,13 @@ struct L17ProjectCard: View {
         let audit = L17MenuItem(id: "audit-\(id)", title: L17Copy("审核记录", "Review history"))
         let delete = L17MenuItem(id: "delete-\(id)", title: L17Copy("删除", "Delete"), destructive: true)
         let off = L17MenuItem(id: "off-\(id)", title: L17Copy("下架", "Unpublish"))
-        let on = L17MenuItem(id: "on-\(id)", title: L17Copy("上架", "List"))
+        let on = L17MenuItem(id: "on-\(id)", title: L17Copy("上架", "Publish"))
         let save = L17MenuItem(id: "save-\(id)", title: L17Copy("另存为模板", "Save as template"))
         let cancel = L17MenuItem(id: "cancel-\(id)", title: project.kind == "activity" ? L17Copy("取消活动", "Cancel event") : L17Copy("取消主题并退款", "Cancel theme and refund"), destructive: true)
-        let applies = L17MenuItem(id: "applies-\(id)", title: L17Copy("收到的申请", "Applications received"))
+        let applies = L17MenuItem(id: "applies-\(id)", title: L17Copy("收到的申请", "Received requests"))
         let withdraw = L17MenuItem(id: "withdraw-\(id)", title: L17Copy("取消发布", "Unpublish"))
         switch project.status {
-        case "进行中": return project.id == "pj1" ? [applies, off, cancel, save] : [off, cancel, save]
+        case "进行中": return project.acceptsApplications ? [applies, off, cancel, save] : [off, cancel, save]
         case "报名中": return [edit, off, cancel]
         case "审核中": return [withdraw, audit]
         case "草稿": return [edit, delete]
@@ -376,14 +407,17 @@ struct L17TemplateCard: View {
                 HStack(alignment: .top, spacing: L17Metric.stack) {
                     L17Mark(symbol: project.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
                     VStack(alignment: .leading, spacing: L17Metric.tight) {
-                        HStack {
-                            L17Text(L17Copy("节点玩法", "Node game"), style: .caption, color: CheinColor.textSecondary)
-                            Spacer()
+                        HStack(alignment: .top, spacing: L17Metric.tight) {
+                            L17Text(L17Copy("节点玩法", "Stop gameplay"), style: .caption, color: CheinColor.textSecondary)
+                                .padding(.horizontal, L17Metric.tight)
+                                .frame(minHeight: CheinHit.minimum)
+                                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                            L17Text(L17MarketCopy(market), style: .caption, color: CheinColor.textTertiary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             L17Text(L17StatusCopy(project.shortStatus.zh.isEmpty ? project.status : project.shortStatus.zh), style: .caption, weight: .semibold, color: project.shortStatus.zh == "通过" ? CheinColor.success : CheinColor.textSecondary)
                         }
                         L17Text(project.title, style: .title3, weight: .bold)
-                        L17Text(L17MarketCopy(market), style: .caption, color: CheinColor.textTertiary)
-                        L17Text(L17Copy("\(project.uses) 次引用 · \(project.minutes) 分钟", "\(project.uses) uses · \(project.minutes) min"), style: .caption, color: CheinColor.textTertiary)
+                        L17Text(L17Copy("\(project.uses) 次引用 · \(project.minutes) 分钟", "\(project.uses) citations · \(project.minutes) min"), style: .caption, color: CheinColor.textTertiary)
                     }
                 }
             }
@@ -397,16 +431,16 @@ struct L17TemplateCard: View {
     private var ops: some View {
         L17Flow {
             if market == "none" {
-                op(L17Copy("提交广场", "Submit to plaza")) {
+                op(L17Copy("提交广场", "Submit to Plaza")) {
                     session.market[project.id] = "review"
-                    session.report(L17Copy("已提交广场审核", "Submitted for plaza review"))
+                    session.report(L17Copy("已提交广场审核", "Submitted for Plaza review"))
                 }
             }
             if market == "on" {
-                op(L17Copy("从广场下架", "Remove from plaza")) {
+                op(L17Copy("从广场下架", "Remove from gallery")) {
                     session.ask(L17Dialog(
-                        title: L17Copy("从广场下架", "Remove from the plaza"),
-                        message: L17Copy("下架后，其他人不能再从广场选用它。", "After it is removed, other people cannot pick it from the plaza."),
+                        title: L17Copy("从广场下架", "Remove from gallery"),
+                        message: L17Copy("下架后，其他人不能再从广场选用「\(project.title.zh)」。", "Once unpublished, others can no longer pick “\(project.title.en)”."),
                         confirmTitle: L17Copy("下架", "Unpublish"),
                         cancelTitle: L17Copy("取消", "Cancel"),
                         confirmID: "market-off-\(project.id)"
@@ -416,13 +450,13 @@ struct L17TemplateCard: View {
             if market == "off" {
                 op(L17Copy("重新上架", "Relist")) {
                     session.market[project.id] = "on"
-                    session.report(L17Copy("已上架广场", "Listed on the plaza"))
+                    session.report(L17Copy("已上架广场", "Listed on Plaza"))
                 }
             }
             if market == "review" {
-                op(L17Copy("撤回审核", "Withdraw review")) {
+                op(L17Copy("撤回审核", "Withdraw from review")) {
                     session.market[project.id] = "none"
-                    session.report(L17Copy("已撤回广场审核，可重新提交", "Plaza review withdrawn. You can submit again"))
+                    session.report(L17Copy("已撤回广场审核，可重新提交", "Plaza review withdrawn; you can resubmit"))
                 }
             }
             if market != "none" {
@@ -432,7 +466,7 @@ struct L17TemplateCard: View {
             op(L17Copy("删除", "Delete"), destructive: true) {
                 session.ask(L17Dialog(
                     title: L17Copy("删除节点玩法「\(project.title.zh)」？", "Delete node game “\(project.title.en)”?"),
-                    message: L17Copy("只是不想让别人再用的话，从玩法库下架就够了。已经引用了这个玩法的节点不受影响，此操作不可撤销。", "If you only want to stop others from using it, unlisting it from the library is enough. Nodes that already use it stay as they are. This cannot be undone."),
+                    message: L17Copy("只是不想让别人再用的话，从玩法库下架就够了。已经引用了这个玩法的节点不受影响，此操作不可撤销。", "If you just don't want others using it, unlisting from the game library is enough. Nodes already using this game aren't affected. This can't be undone."),
                     confirmTitle: L17Copy("删除玩法", "Delete game"),
                     cancelTitle: L17Copy("取消", "Cancel"),
                     destructive: true,
@@ -443,7 +477,7 @@ struct L17TemplateCard: View {
         .onChange(of: session.dialogTick) { _, _ in
             if session.dialogPick == "market-off-\(project.id)" {
                 session.market[project.id] = "off"
-                session.report(L17Copy("已从广场下架，可随时重新上架", "Removed from the plaza. You can list it again anytime"))
+                session.report(L17Copy("已从广场下架，可随时重新上架", "Removed from Plaza; you can relist anytime"))
             }
         }
     }
@@ -505,25 +539,31 @@ struct L17ProjectDetail: View {
     }
 
     private var detail: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                hero
-                VStack(alignment: .leading, spacing: L17Metric.tight) {
-                    L17Text(project.title, style: .title2, weight: .bold)
-                    meta
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    hero
+                    VStack(alignment: .leading, spacing: L17Metric.tight) {
+                        L17Text(project.title, style: .title2, weight: .bold)
+                        meta
+                    }
+                    .padding(L17Metric.inset)
+                    banner
+                    quickActions.padding(.vertical, L17Metric.inset)
+                    metrics
+                    signups
+                    themeCard
+                    auditPreview
+                    progress
+                        .padding(.bottom, L17Metric.section)
                 }
-                .padding(L17Metric.inset)
-                banner
-                quickActions.padding(.vertical, L17Metric.inset)
-                metrics
-                signups
-                themeCard
-                auditPreview
-                progress
+            }
+            VStack(alignment: .leading, spacing: L17Metric.tight) {
                 rules
                 primary
-                    .padding(L17Metric.inset)
             }
+            .padding(L17Metric.inset)
+            .background(CheinColor.ground)
         }
     }
 
@@ -536,7 +576,9 @@ struct L17ProjectDetail: View {
             HStack {
                 CheinBackButton {}
                 Spacer()
-                L17ShareButton(title: project.title)
+                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
+                    session.show(.share(shareText))
+                }
                 L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) { session.show(.menu(moreMenu)) }
             }
             .padding(L17Metric.tight)
@@ -551,16 +593,25 @@ struct L17ProjectDetail: View {
                 .background(.ultraThinMaterial, in: Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text(L17Copy("状态：\(statusText.zh)，查看审核记录", "Status: \(statusText.en), review history").text(lang)))
             .padding(L17Metric.inset)
         }
+    }
+
+    private var hours: CheinCopy {
+        project.when.zh.isEmpty ? L17Copy("开放时间待定", "Opening hours TBD") : project.when
+    }
+
+    private var rejectReason: CheinCopy {
+        L17Data.project("pj4").reason ?? L17Copy("封面图包含第三方商标，请替换后重新提交", "The cover image contains a third-party trademark. Please replace it and resubmit")
     }
 
     private var statusText: CheinCopy {
         switch status {
         case "进行中": return L17Copy("售票中", "On sale")
-        case "审核中": return L17Copy("待审核", "Waiting for review")
-        case "未通过": return L17Copy("审核未通过", "Review didn't pass")
-        case "草稿": return L17Copy("草稿", "Draft")
+        case "审核中": return L17Copy("待审核", "Pending review")
+        case "未通过": return L17Copy("审核未通过", "Not approved")
+        case "草稿": return L17Copy("草稿", "Drafts")
         case "已下架": return L17Copy("已下架", "Unlisted")
         default: return L17StatusCopy(status)
         }
@@ -578,16 +629,16 @@ struct L17ProjectDetail: View {
     private var meta: some View {
         HStack(spacing: L17Metric.tight) {
             Button(action: { session.go("project-edit") }) {
-                chip(L17Copy(project.when.zh, project.when.en), symbol: "calendar")
+                chip(hours, symbol: "calendar")
             }
             .buttonStyle(.plain)
-            Button(action: { session.report(L17Copy("你是这条主题的主办方", "You host this theme")) }) {
+            Button(action: { session.report(L17Copy("你是这条主题的主办方", "You're the host of this theme")) }) {
                 chip(L17Copy("主办", "Host"), symbol: nil)
             }
             .buttonStyle(.plain)
             if !regs.isEmpty {
                 Button(action: { session.go("order-list") }) {
-                    chip(L17Copy("已售 \(regs.count) 份", "\(regs.count) sold"), symbol: nil)
+                    chip(L17Copy("已售 \(regs.count) 份", "Sold \(regs.count)"), symbol: nil)
                 }
                 .buttonStyle(.plain)
             }
@@ -607,21 +658,21 @@ struct L17ProjectDetail: View {
     @ViewBuilder
     private var banner: some View {
         if status == "审核中" {
-            L17Banner(symbol: "clock", text: L17Copy("平台审核中，通常 1 个工作日内完成", "In review. It usually finishes within one working day"), tone: CheinColor.warning, actionTitle: L17Copy("查看", "View")) { session.show(.audit(project.id)) }
+            L17Banner(symbol: "clock", text: L17Copy("平台审核中，通常 1 个工作日内完成", "Platform review in progress, usually done within 1 business day"), tone: CheinColor.warning, actionTitle: L17Copy("查看", "View")) { session.show(.audit(project.id)) }
                 .padding(.horizontal, L17Metric.inset)
         } else if status == "未通过" {
-            L17Banner(symbol: "exclamationmark.triangle", text: L17Copy("审核未通过：封面图包含第三方商标，请替换后重新提交", "Didn't pass: the cover includes a third-party logo. Replace it and submit again"), tone: CheinColor.destructive, actionTitle: L17Copy("申诉", "Appeal")) { session.show(.audit(project.id)) }
+            L17Banner(symbol: "exclamationmark.triangle", text: L17Copy("审核未通过：\(rejectReason.zh)", "Not approved: \(rejectReason.en)"), tone: CheinColor.destructive, actionTitle: L17Copy("申诉", "Appeal")) { session.show(.audit(project.id)) }
                 .padding(.horizontal, L17Metric.inset)
         } else if status == "草稿" {
-            L17Banner(symbol: "pencil", text: L17Copy("草稿还没有提交审核，玩家看不到", "This draft is not in review yet, so players cannot see it"), actionTitle: L17Copy("继续编辑", "Continue editing")) { session.go("project-edit") }
+            L17Banner(symbol: "pencil", text: L17Copy("草稿还没有提交审核，玩家看不到", "The draft hasn’t been submitted for review; players can’t see it"), actionTitle: L17Copy("继续编辑", "Continue editing")) { session.go("project-edit") }
                 .padding(.horizontal, L17Metric.inset)
         }
     }
 
     private var quickActions: some View {
         HStack {
-            qa("person.2", L17Copy("俱乐部", "Clubs")) { session.show(.clubs) }
-            qa("storefront", L17Copy("商家", "Merchants")) { session.show(.merchants) }
+            qa("person.2", L17Copy("俱乐部", "Club")) { session.show(.clubs) }
+            qa("storefront", L17Copy("商家", "Merchant")) { session.show(.merchants) }
             qa("person", L17Copy("客户", "Customers")) { session.show(.customers) }
             qa("qrcode", L17Copy("二维码", "QR code")) { session.show(.qr) }
             qa("pencil", L17Copy("更多", "More")) { session.show(.menu(editMenu)) }
@@ -644,23 +695,23 @@ struct L17ProjectDetail: View {
 
     private var metrics: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17SectionTitle(title: L17Copy("概览", "Overview"), trailing: L17Copy("结算", "Settlement")) { session.go("earnings") }
+            L17SectionTitle(title: L17Copy("概览", "Overview"), trailing: L17Copy("结算", "Checkout")) { session.go("earnings") }
             metricRow([
-                (regs.count.description, L17Copy("报名", "Sign-ups"), { session.show(.customers) }),
-                (status == "草稿" ? "0" : "\(project.views)", L17Copy("浏览", "Views"), { session.report(L17Copy("近 30 天浏览 \(project.views) 次", "\(project.views) views in the last 30 days")) }),
-                ("¥\(String(format: "%.2f", Double(regs.count * project.price)))", L17Copy("收入", "Income"), { session.go("income-detail") })
+                (regs.count.description, L17Copy("报名", "Sign up"), { session.show(.customers) }),
+                (status == "草稿" ? "0" : "\(project.views)", L17Copy("浏览", "Browse"), { session.report(L17Copy("近 30 天浏览 \(project.views) 次", "Viewed \(project.views) times in the last 30 days")) }),
+                ("¥\(L17Data.money(Double(regs.count * project.price)))", L17Copy("收入", "Income"), { session.go("income-detail") })
             ])
-            L17SectionTitle(title: L17Copy("售卖", "Sales"), trailing: L17Copy("定价", "Pricing")) { session.go("topic-pricing") }
+            L17SectionTitle(title: L17Copy("售卖", "On sale"), trailing: L17Copy("定价", "Pricing")) { session.go("topic-pricing") }
             metricRow([
-                ("\(regs.count)", L17Copy("已售份数", "Tickets sold"), { session.go("order-list") }),
-                ("\(live ? 4 : 0)", L17Copy("已招节点", "Stops filled"), { session.show(.merchants) }),
+                ("\(regs.count)", L17Copy("已售份数", "Copies sold"), { session.go("order-list") }),
+                ("\(live ? 4 : 0)", L17Copy("已招节点", "Nodes recruited"), { session.show(.merchants) }),
                 ("\(live ? 1 : 0)", L17Copy("合作俱乐部", "Partner clubs"), { session.show(.clubs) })
             ])
             if !regs.isEmpty {
-                L17SectionTitle(title: L17Copy("核销", "Check-in"), trailing: L17Copy("台账", "Ledger")) { session.go("order-list") }
+                L17SectionTitle(title: L17Copy("核销", "Redeem"), trailing: L17Copy("台账", "Ledger")) { session.go("order-list") }
                 metricRow([
-                    ("2", L17Copy("待核销", "Waiting"), { session.show(.customers) }),
-                    ("1", L17Copy("已核销", "Checked in"), { session.show(.customers) })
+                    ("2", L17Copy("待核销", "Awaiting redemption"), { session.show(.customers) }),
+                    ("1", L17Copy("已核销", "Redeemed"), { session.show(.customers) })
                 ])
             }
         }
@@ -685,15 +736,21 @@ struct L17ProjectDetail: View {
 
     private var signups: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17SectionTitle(title: L17Copy("报名", "Sign-ups"), trailing: regs.isEmpty ? nil : L17Copy("全部", "All")) {
-                session.show(.customers)
+            HStack(alignment: .firstTextBaseline) {
+                L17Text(L17Copy("报名", "Sign up"), style: .title3, weight: .bold)
+                L17Text(L17Copy("\(regs.count) 人", "\(regs.count) people"), style: .footnote, color: CheinColor.textTertiary)
+                Spacer(minLength: L17Metric.tight)
+                if !regs.isEmpty {
+                    L17TextLink(title: L17Copy("全部", "All")) { session.show(.customers) }
+                }
             }
             .padding(.horizontal, L17Metric.inset)
+            .padding(.top, L17Metric.section)
             if regs.isEmpty {
                 L17EmptyState(
                     symbol: "person.2",
                     title: status == "进行中" ? L17Copy("还没有人报名", "Nobody has signed up yet") : L17Copy("开售后这里会显示报名", "Sign-ups appear here once on sale"),
-                    detail: status == "进行中" ? L17Copy("分享给朋友，或者邀请俱乐部一起带团", "Share it with friends, or invite a club to lead a group") : L17Copy("审核通过并开售后，玩家的报名会出现在这里", "After review and the sale opens, sign-ups show up here"),
+                    detail: status == "进行中" ? L17Copy("分享给朋友，或者邀请俱乐部一起带团", "Share with friends, or invite clubs to co-host") : L17Copy("审核通过并开售后，玩家的报名会出现在这里", "Once approved and on sale, player sign-ups will appear here"),
                     actionTitle: status == "进行中" ? L17Copy("分享主题", "Share theme") : nil,
                     action: status == "进行中" ? { session.show(.share(shareText)) } : nil
                 )
@@ -733,7 +790,7 @@ struct L17ProjectDetail: View {
                     VStack(alignment: .leading, spacing: L17Metric.tight) {
                         L17Text(project.title, style: .body, weight: .semibold)
                         L17Text(L17Copy("城市定向 · 6 站", "City Orienteering · 6 stops"), style: .caption, color: CheinColor.textTertiary)
-                        L17Text(L17Copy("查看玩家视角", "See the player view"), style: .subhead, weight: .semibold)
+                        L17Text(L17Copy("查看玩家视角", "View player view"), style: .subhead, weight: .semibold)
                     }
                     Spacer()
                 }
@@ -751,7 +808,7 @@ struct L17ProjectDetail: View {
                 .padding(.horizontal, L17Metric.inset)
             L17Card {
                 if auditRows.isEmpty {
-                    L17Text(L17Copy("还没有提交审核", "Not submitted for review yet"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+                    L17Text(L17Copy("还没有提交审核", "Nothing submitted for review yet"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
                         .frame(maxWidth: .infinity)
                 } else {
                     VStack(alignment: .leading, spacing: L17Metric.stack) {
@@ -765,7 +822,7 @@ struct L17ProjectDetail: View {
                             }
                         }
                         if session.appealed.contains(project.id) {
-                            L17Text(L17Copy("申诉已提交，等待平台复核", "Appeal submitted, waiting for another look"), style: .footnote, color: CheinColor.warning)
+                            L17Text(L17Copy("已提交，等待平台复核", "Submitted, awaiting platform re-review"), style: .footnote, color: CheinColor.warning)
                         }
                     }
                 }
@@ -778,60 +835,72 @@ struct L17ProjectDetail: View {
         switch status {
         case "未通过":
             return [
-                (CheinColor.success, L17Copy("提交审核", "Submitted"), L17Copy("12月5日 18:20", "Dec 5, 18:20")),
-                (CheinColor.destructive, L17Copy("审核未通过", "Didn't pass"), L17Copy("封面图包含第三方商标，请替换后重新提交", "The cover includes a third-party logo. Replace it and submit again"))
+                (CheinColor.success, L17Copy("提交审核", "Submit for review"), L17Copy("12月5日 18:20", "Dec 5, 18:20")),
+                (CheinColor.destructive, L17Copy("审核未通过", "Not approved"), rejectReason)
             ]
         case "审核中":
             return [
-                (CheinColor.success, L17Copy("提交审核", "Submitted"), L17Copy("12月10日 09:12", "Dec 10, 09:12")),
-                (CheinColor.warning, L17Copy("等待平台审核", "Waiting for review"), L17Copy("通常 1 个工作日内完成", "Usually within one working day"))
+                (CheinColor.success, L17Copy("提交审核", "Submit for review"), L17Copy("12月10日 09:12", "Dec 10, 09:12")),
+                (CheinColor.warning, L17Copy("等待平台审核", "Awaiting platform review"), L17Copy("通常 1 个工作日内完成", "Usually done within 1 business day"))
             ]
         case "草稿":
             return []
         default:
             return [
-                (CheinColor.success, L17Copy("提交审核", "Submitted"), L17Copy("12月1日 10:02", "Dec 1, 10:02")),
-                (CheinColor.success, L17Copy("平台审核通过", "Review passed"), L17Copy("12月1日 15:40", "Dec 1, 15:40")),
-                (CheinColor.success, L17Copy("开始售票", "Tickets on sale"), L17Copy("12月2日 00:00", "Dec 2, 00:00"))
+                (CheinColor.success, L17Copy("提交审核", "Submit for review"), L17Copy("12月1日 10:02", "Dec 1, 10:02")),
+                (CheinColor.success, L17Copy("平台审核通过", "Platform review passed"), L17Copy("12月1日 15:40", "Dec 1, 15:40")),
+                (CheinColor.success, L17Copy("开始售票", "Start selling tickets"), L17Copy("12月2日 00:00", "Dec 2, 00:00"))
             ]
         }
     }
 
     private var progress: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17SectionTitle(title: L17Copy("进度", "Progress")).padding(.horizontal, L17Metric.inset)
-            L17Text(L17Copy("城市定向 · 主办", "City Orienteering · host"), style: .caption, color: CheinColor.textTertiary)
-                .padding(.horizontal, L17Metric.inset)
+            HStack(alignment: .firstTextBaseline) {
+                L17Text(L17Copy("进度", "Progress"), style: .title3, weight: .bold)
+                Spacer(minLength: L17Metric.tight)
+                L17Text(L17Copy("城市定向 · 主办", "City Orienteering · Hosted"), style: .footnote, color: CheinColor.textTertiary)
+            }
+            .padding(.horizontal, L17Metric.inset)
+            .padding(.top, L17Metric.section)
             L17Card {
                 VStack(alignment: .leading, spacing: L17Metric.stack) {
-                    step(L17Copy("发布主题", "Publish theme"), done: status != "草稿", now: status == "草稿", link: status == "草稿" ? L17Copy("继续编辑", "Continue editing") : nil) { session.go("project-edit") }
-                    step(L17Copy("平台审核", "Platform review"), done: status != "草稿" && status != "审核中" && status != "未通过", now: status == "审核中" || status == "未通过", link: status == "未通过" ? L17Copy("去修改", "Edit it") : (status == "审核中" ? L17Copy("审核中", "In review") : nil)) { session.go("project-edit") }
-                    step(L17Copy("招募节点", "Recruit stops"), done: false, now: live, link: live ? L17Copy("4/6 站", "4/6 stops") : nil) { session.show(.merchants) }
+                    step(L17Copy("发布主题", "Publish theme"), done: status != "草稿", now: status == "草稿", link: status == "草稿" ? L17Copy("继续编辑", "Continue editing") : nil, tappable: status == "草稿") { session.go("project-edit") }
+                    step(L17Copy("平台审核", "Platform review"), done: status != "草稿" && status != "审核中" && status != "未通过", now: status == "审核中" || status == "未通过", link: status == "未通过" ? L17Copy("去修改", "Edit") : (status == "审核中" ? L17Copy("审核中", "Under review") : nil), tappable: status == "未通过") { session.go("project-edit") }
+                    step(L17Copy("招募节点", "Recruiting node"), done: false, now: live, link: live ? L17Copy("4/6 站", "4/6 stops") : nil, tappable: false) {}
                     if live {
-                        L17Text(L17Copy("已承接 4 站", "4 stops taken"), style: .footnote, color: CheinColor.textSecondary)
-                        Button(action: { session.show(.merchants) }) {
-                            L17Text(L17Copy("还差 2 站没人接 · 去招商", "2 stops still open · find a host"), style: .footnote, weight: .semibold)
-                                .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                        HStack(spacing: L17Metric.tight) {
+                            L17Icon(name: "checkmark", style: .caption, color: CheinColor.success)
+                            L17Text(L17Copy("已承接 4 站", "Taken: 4 stops"), style: .footnote, color: CheinColor.textSecondary)
                         }
-                        .buttonStyle(.plain)
+                        HStack(spacing: L17Metric.tight) {
+                            L17Icon(name: "clock", style: .caption, color: CheinColor.textSecondary)
+                            L17Text(L17Copy("还差 2 站没人接", "2 stops still unclaimed"), style: .footnote, color: CheinColor.textSecondary)
+                            Spacer(minLength: L17Metric.tight)
+                            Button(action: { session.show(.merchants) }) {
+                                L17Text(L17Copy("去招商", "Recruit merchants"), style: .footnote, weight: .semibold)
+                                    .frame(minHeight: CheinHit.minimum)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
-                    step(L17Copy("开售", "On sale"), done: live, now: false, link: nil) {}
-                    step(L17Copy("结算", "Settlement"), done: false, now: false, link: live ? L17Copy("活动结束后", "After the event") : nil) {}
+                    step(L17Copy("开售", "On sale"), done: live, now: false, link: nil, tappable: false) {}
+                    step(L17Copy("结算", "Checkout"), done: false, now: false, link: live ? L17Copy("活动结束后", "After the event ends") : nil, tappable: false) {}
                 }
             }
             .padding(.horizontal, L17Metric.inset)
         }
     }
 
-    private func step(_ title: CheinCopy, done: Bool, now: Bool, link: CheinCopy?, action: @escaping () -> Void) -> some View {
+    private func step(_ title: CheinCopy, done: Bool, now: Bool, link: CheinCopy?, tappable: Bool, action: @escaping () -> Void) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Image(systemName: done ? "checkmark.circle.fill" : "circle")
                 .font(.chein(.body))
                 .foregroundStyle(done || now ? CheinColor.sealInk : CheinColor.textTertiary)
             L17Text(title, style: .body, weight: .semibold)
-            Spacer()
+            Spacer(minLength: L17Metric.tight)
             if let link {
-                if now && status != "审核中" {
+                if tappable {
                     Button(action: action) {
                         L17Text(link, style: .footnote, weight: .semibold)
                             .frame(minHeight: CheinHit.minimum)
@@ -867,14 +936,14 @@ struct L17ProjectDetail: View {
                 CheinButton(L17Copy("取消发布", "Unpublish").text(lang), kind: .secondary) {
                     session.ask(L17Dialog(
                         title: L17Copy("取消发布？", "Unpublish?"),
-                        message: L17Copy("撤回审核后回到草稿，可以继续编辑再提交。", "Pulling it from review returns it to drafts, so you can edit and submit again."),
+                        message: L17Copy("撤回审核后回到草稿，可以继续编辑再提交。", "After withdrawing from review, it returns to draft. Keep editing, then resubmit."),
                         confirmTitle: L17Copy("取消发布", "Unpublish"),
-                        cancelTitle: L17Copy("留下", "Keep it"),
+                        cancelTitle: L17Copy("留下", "Stay"),
                         confirmID: "detail-to-draft"
                     ))
                 }
             } else if status == "未通过" {
-                CheinButton(L17Copy("修改后重新提交", "Edit and submit again").text(lang)) { session.go("project-edit") }
+                CheinButton(L17Copy("修改后重新提交", "Resubmit after editing").text(lang)) { session.go("project-edit") }
             } else if status == "草稿" {
                 CheinButton(L17Copy("继续编辑", "Continue editing").text(lang)) { session.go("project-edit") }
             } else {
@@ -886,7 +955,7 @@ struct L17ProjectDetail: View {
     private var moreMenu: L17Menu {
         L17Menu(id: "detail-more", title: nil, items: [
             L17MenuItem(id: "detail-edit", title: L17Copy("编辑", "Edit")),
-            L17MenuItem(id: "detail-player", title: L17Copy("查看玩家视角", "See the player view")),
+            L17MenuItem(id: "detail-player", title: L17Copy("查看玩家视角", "View player view")),
             L17MenuItem(id: "detail-price", title: L17Copy("定价", "Pricing")),
             L17MenuItem(id: "detail-share", title: L17Copy("分享", "Share")),
             L17MenuItem(id: "detail-audit", title: L17Copy("审核记录", "Review history")),
@@ -898,8 +967,8 @@ struct L17ProjectDetail: View {
         L17Menu(id: "detail-edit-menu", title: nil, items: [
             L17MenuItem(id: "detail-edit", title: L17Copy("编辑", "Edit")),
             L17MenuItem(id: "detail-price", title: L17Copy("定价", "Pricing")),
-            L17MenuItem(id: "detail-tickets", title: L17Copy("票种", "Ticket types")),
-            L17MenuItem(id: "detail-player", title: L17Copy("查看玩家视角", "See the player view"))
+            L17MenuItem(id: "detail-tickets", title: L17Copy("票种", "Ticket type")),
+            L17MenuItem(id: "detail-player", title: L17Copy("查看玩家视角", "View player view"))
         ])
     }
 
@@ -919,7 +988,7 @@ struct L17ProjectDetail: View {
         case "detail-off":
             session.ask(L17Dialog(
                 title: L17Copy("下架这条主题？", "Unpublish this theme?"),
-                message: L17Copy("下架后玩家看不到它，已售出的票不受影响，随时可以重新上架。", "Players will not see it. Tickets already sold stay valid, and you can list it again anytime."),
+                message: L17Copy("下架后玩家看不到它，已售出的票不受影响，随时可以重新上架。", "Once unpublished, players can't see it; tickets already sold are unaffected, and you can republish anytime."),
                 confirmTitle: L17Copy("下架", "Unpublish"),
                 cancelTitle: L17Copy("取消", "Cancel"),
                 destructive: true,

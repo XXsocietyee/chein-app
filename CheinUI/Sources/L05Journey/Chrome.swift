@@ -10,6 +10,7 @@ struct L05Bridge {
     var chooseCity: (String) -> Void
     var chooseBadge: (Int) -> Void
     var notice: (CheinCopy) -> Void
+    var isRoot: Bool
 
     static let inactive = L05Bridge(
         open: { _ in },
@@ -19,7 +20,8 @@ struct L05Bridge {
         badgeIndex: 0,
         chooseCity: { _ in },
         chooseBadge: { _ in },
-        notice: { _ in }
+        notice: { _ in },
+        isRoot: true
     )
 }
 
@@ -109,17 +111,23 @@ struct L05Screen<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @Environment(\.l05) private var l05
 
+    private var showsChrome: Bool {
+        !hidesNav && (!l05.isRoot || (!showsLargeTitle && !overImage))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            if !hidesNav {
+            if showsChrome {
                 ZStack {
                     if !showsLargeTitle && !overImage {
                         L05Text(copy: title, style: .title3, weight: .semibold, align: .center)
                             .padding(.horizontal, CheinSpace.rowHeight)
                     }
-                    HStack {
-                        L05Back(overImage: overImage) { l05.back() }
-                        Spacer(minLength: 0)
+                    if !l05.isRoot {
+                        HStack {
+                            L05Back(overImage: overImage) { l05.back() }
+                            Spacer(minLength: 0)
+                        }
                     }
                 }
                 .padding(.horizontal, CheinRadius.xs)
@@ -157,6 +165,7 @@ struct L05Group<Content: View>: View {
         VStack(spacing: 0) { content() }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.cardGap)
     }
 }
 
@@ -172,20 +181,21 @@ struct L05Cell: View {
     var body: some View {
         let row = HStack(alignment: .center, spacing: CheinRadius.s) {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                L05Text(copy: title, style: .body, weight: .semibold)
+                L05Text(copy: title, style: .body, weight: .medium)
                 if let subtitle {
-                    L05Text(copy: subtitle, style: .footnote, color: CheinColor.textSecondary)
+                    L05Text(copy: subtitle, style: .subhead, color: CheinColor.textTertiary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let value {
                 L05Text(
                     copy: value,
-                    style: .body,
+                    style: .subhead,
                     weight: strong ? .semibold : .regular,
-                    color: strong ? CheinColor.textPrimary : CheinColor.textSecondary,
+                    color: strong ? CheinColor.textPrimary : CheinColor.textTertiary,
                     align: .trailing
                 )
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
             if chevron {
                 Image(systemName: "chevron.right")
@@ -225,11 +235,15 @@ struct L05Pill: View {
             copy: copy,
             style: .footnote,
             weight: .semibold,
-            color: emphasis ? CheinColor.warning : CheinColor.textPrimary
+            color: emphasis ? CheinColor.warning : CheinColor.textPrimary,
+            align: .center
         )
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.hit)
-        .background(CheinColor.secondaryFill, in: Capsule())
+        .padding(.vertical, CheinRadius.xs)
+        .background(
+            emphasis ? CheinColor.warning.opacity(0.18) : CheinColor.secondaryFill,
+            in: Capsule()
+        )
     }
 }
 
@@ -256,6 +270,8 @@ struct L05Status: View {
     let title: CheinCopy
     var actionTitle: CheinCopy? = nil
     var action: (() -> Void)? = nil
+    var boxed: Bool = false
+    var busy: Bool = false
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
@@ -263,12 +279,139 @@ struct L05Status: View {
             L05Symbol(name: symbol)
             L05Text(copy: title, style: .title3, weight: .bold, align: .center)
             if let actionTitle, let action {
-                CheinButton(actionTitle.text(lang), action: action)
-                    .frame(maxWidth: CheinSpace.rowHeight * 4)
+                Group {
+                    if busy {
+                        L05BusyButton(title: actionTitle, action: action)
+                    } else {
+                        CheinButton(actionTitle.text(lang), action: action)
+                    }
+                }
+                .frame(maxWidth: CheinSpace.rowHeight * 4)
             }
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 8)
+        .padding(CheinSpace.side + CheinRadius.xs)
+        .frame(maxWidth: .infinity)
+        .background {
+            if boxed {
+                CheinRadius.continuous(CheinRadius.card)
+                    .stroke(CheinColor.textTertiary.opacity(0.45), lineWidth: 0.5)
+            }
+        }
+        .padding(.horizontal, boxed ? CheinSpace.side : 0)
+        .padding(.top, boxed ? CheinSpace.sectionTop : 0)
+        .frame(minHeight: boxed ? 0 : CheinSpace.rowHeight * 8)
+    }
+}
+
+struct L05GroupLabel: View {
+    let title: CheinCopy
+
+    var body: some View {
+        L05Text(copy: title, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.sectionTop)
+            .padding(.bottom, CheinRadius.s)
+    }
+}
+
+struct L05BlockTitle: View {
+    let title: CheinCopy
+    var top: CGFloat = CheinSpace.titleToContent
+
+    var body: some View {
+        L05Text(copy: title, style: .body, weight: .bold)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, top)
+            .padding(.bottom, CheinRadius.s)
+    }
+}
+
+struct L05FillTabs: View {
+    let titles: [CheinCopy]
+    @Binding var index: Int
+    @State private var taps = 0
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(titles.enumerated()), id: \.offset) { item, title in
+                Button {
+                    index = item
+                    taps += 1
+                } label: {
+                    L05Text(
+                        copy: title,
+                        style: .subhead,
+                        weight: index == item ? .bold : .semibold,
+                        color: index == item ? CheinColor.textPrimary : CheinColor.textTertiary,
+                        align: .center
+                    )
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+                    .overlay(alignment: .bottom) {
+                        if index == item {
+                            Capsule()
+                                .fill(CheinColor.textPrimary)
+                                .frame(width: CheinSpace.hit - CheinRadius.xs, height: 3)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(CheinColor.textTertiary.opacity(0.45))
+                .frame(height: 0.5)
+        }
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L05BusyButton: View {
+    let title: CheinCopy
+    var kind: CheinButton.Kind = .primary
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var spinning = false
+    @State private var taps = 0
+    @State private var done = 0
+
+    var body: some View {
+        Button {
+            guard !spinning else { return }
+            taps += 1
+            spinning = true
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                spinning = false
+                done += 1
+                action()
+            }
+        } label: {
+            HStack(spacing: CheinRadius.xs) {
+                Text(title.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                if spinning {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                }
+            }
+            .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .padding(.horizontal, CheinSpace.side)
+            .background(
+                kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill,
+                in: Capsule()
+            )
+        }
+        .buttonStyle(L05PressStyle())
+        .disabled(spinning)
+        .cheinHaptic(.medium, trigger: taps)
+        .cheinHaptic(.success, trigger: done)
     }
 }
 
@@ -326,7 +469,8 @@ struct L05LinkButton: View {
                 color: danger ? CheinColor.destructive : CheinColor.textSecondary,
                 align: .center
             )
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+            .padding(.horizontal, CheinRadius.xs)
+            .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
         }
     }
 }

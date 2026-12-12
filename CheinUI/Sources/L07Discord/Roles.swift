@@ -1,6 +1,33 @@
 import SwiftUI
 import CheinDesign
 
+private func shownRole(_ name: String) -> CheinCopy {
+    if name == "成员" { return CheinCopy(zh: "成员", en: "Members") }
+    return DiscordData.roleName(name)
+}
+
+private func roleSwatch(_ index: Int) -> Color {
+    switch index {
+    case 0: CheinColor.warning
+    case 1: CheinColor.accent
+    case 2: CheinColor.success
+    case 3: CheinColor.textSecondary
+    case 4: CheinColor.sealInk
+    case 5: CheinColor.destructive
+    default: CheinColor.accent
+    }
+}
+
+private func permissionLine(_ group: DiscordCategory) -> CheinCopy {
+    if group.id == "voice" {
+        return CheinCopy(zh: "🔊夜行语音", en: "🔊Night Walk voice")
+    }
+    return CheinCopy(
+        zh: group.channels.map(\.zh).joined(separator: " · "),
+        en: group.channels.map(\.en).joined(separator: " · ")
+    )
+}
+
 struct DiscordRolesPage: View {
     let showsBack: Bool
 
@@ -20,14 +47,14 @@ struct DiscordRolesPage: View {
                         } label: {
                             HStack(spacing: CheinRadius.s) {
                                 Circle()
-                                    .fill(discordTint(DiscordData.colorIndex(for: row.name)))
+                                    .fill(roleSwatch(DiscordData.colorIndex(for: row.name)))
                                     .frame(width: CheinSpace.side, height: CheinSpace.side)
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                     DiscordText(
-                                        copy: DiscordData.roleName(row.name),
+                                        copy: shownRole(row.name),
                                         style: .body,
                                         weight: .semibold,
-                                        color: discordTint(DiscordData.colorIndex(for: row.name))
+                                        color: roleSwatch(DiscordData.colorIndex(for: row.name))
                                     )
                                     DiscordText(copy: row.detail, style: .footnote, color: CheinColor.textTertiary)
                                 }
@@ -48,7 +75,7 @@ struct DiscordRolesPage: View {
                         .buttonStyle(DiscordPress())
                         .accessibilityLabel(Text(CheinCopy(
                             zh: "编辑身份组 \(row.name)，\(row.count) 人",
-                            en: "Edit \(DiscordData.roleName(row.name).en), \(row.count) people"
+                            en: "Edit \(shownRole(row.name).en), \(row.count) people"
                         ).text(lang)))
                     }
                 }
@@ -56,10 +83,9 @@ struct DiscordRolesPage: View {
                 DiscordGroup {
                     ForEach(DiscordData.channelGroups) { group in
                         if group.id != DiscordData.channelGroups.first?.id { DiscordHairline() }
-                        let line = group.channels.map { lang == .en ? $0.en : $0.zh }.joined(separator: " · ")
                         DiscordRow(
                             title: group.title,
-                            subtitle: CheinCopy(zh: line, en: line),
+                            subtitle: permissionLine(group),
                             symbol: "tray",
                             chevron: true
                         ) {
@@ -114,6 +140,7 @@ struct DiscordRoleEditPage: View {
                     )
                     .discordInput()
                     .disabled(locked)
+                    .opacity(locked ? 0.45 : 1)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.s)
                     .onChange(of: session.roleNameText) { value in
@@ -134,7 +161,7 @@ struct DiscordRoleEditPage: View {
                                     session.roleColor = index
                                 } label: {
                                     Circle()
-                                        .fill(discordTint(index))
+                                        .fill(roleSwatch(index))
                                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                         .overlay {
                                             if session.roleColor == index {
@@ -165,6 +192,7 @@ struct DiscordRoleEditPage: View {
                         .disabled(locked)
                     }
                 }
+                .opacity(locked ? 0.45 : 1)
                 DiscordFoot(copy: locked
                     ? CheinCopy(zh: "群主拥有全部权限，不能修改。", en: "The owner has all permissions, which can't be changed.")
                     : CheinCopy(zh: "改动只影响这个俱乐部服务器。", en: "Changes only affect this club's server."))
@@ -197,7 +225,7 @@ struct DiscordRoleEditPage: View {
                     DiscordDangerButton(title: CheinCopy(zh: "删除身份组", en: "Delete role")) {
                         let name = session.roleNameText.isEmpty ? DiscordData.roleName(roleKey).text(lang) : session.roleNameText
                         session.dialog = DiscordDialog(
-                            title: CheinCopy(zh: "删除身份组「\(name)」？", en: "Delete the “\(name)” role?"),
+                            title: CheinCopy(zh: "删除身份组「\(name)」？", en: "Delete role \"\(name)\"?"),
                             message: CheinCopy(zh: "成员会回到「成员」身份组。", en: "Members will go back to the \"Members\" role."),
                             confirm: CheinCopy(zh: "删除", en: "Delete"),
                             destructive: true,
@@ -212,7 +240,7 @@ struct DiscordRoleEditPage: View {
         .safeAreaInset(edge: .bottom) {
             if !locked {
                 DiscordPrimaryBar(title: CheinCopy(zh: "保存", en: "Save"), isComplete: ready, missing: missing, saving: saving, onIncomplete: { session.roleNameError = true }) {
-                    session.saveRole()
+                    submitRole()
                 }
                 .padding(CheinSpace.side)
                 .background(CheinColor.settingsGround)
@@ -223,7 +251,7 @@ struct DiscordRoleEditPage: View {
             if !locked {
                 ToolbarItem(placement: DiscordBar.trailing) {
                     DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                        session.saveRole()
+                        submitRole()
                     }
                 }
             }
@@ -238,7 +266,18 @@ struct DiscordRoleEditPage: View {
         if roleKey.isEmpty {
             return CheinCopy(zh: "新建身份组", en: "New role group")
         }
-        return DiscordData.roleName(roleKey)
+        return shownRole(roleKey)
+    }
+
+    private func submitRole() {
+        if category == nil {
+            let name = session.roleNameText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else {
+                session.roleNameError = true
+                return
+            }
+        }
+        session.pop()
     }
 
     private var subtitle: CheinCopy {
@@ -264,7 +303,7 @@ struct DiscordRoleEditPage: View {
         if state == "owner-locked" {
             session.rolePerms = DiscordData.permDefaults(session.editingRole)
         }
-        session.roleNameText = DiscordData.roleName(session.editingRole).text(lang)
+        session.roleNameText = shownRole(session.editingRole).text(lang)
         if session.rolePerms.count != DiscordData.perms.count {
             session.rolePerms = DiscordData.permDefaults(session.editingRole)
         }
@@ -303,7 +342,7 @@ struct DiscordServerProfilePage: View {
                     en: "Only shown in “\(DiscordData.server.en)”"
                 ))
                 Button {
-                    session.show(CheinCopy(zh: "打开相册", en: "Open Photos"))
+                    session.show(CheinCopy(zh: "更换头像", en: "Change avatar"))
                 } label: {
                     ZStack(alignment: .topTrailing) {
                         DiscordAvatar(letter: "探", tint: 4, size: DiscordMeasure.upload)
@@ -344,7 +383,7 @@ struct DiscordServerProfilePage: View {
                 DiscordGroup {
                     DiscordRow(
                         title: CheinCopy(zh: "身份组", en: "Role group"),
-                        value: CheinCopy(zh: "成员", en: "Member").text(lang),
+                        value: CheinCopy(zh: "成员", en: "Members").text(lang),
                         symbol: "shield"
                     )
                 }

@@ -8,7 +8,7 @@ struct L05Person {
 
 enum L05Roster {
     static let people: [L05Person] = [
-        L05Person(name: CheinCopy(zh: "阿柚", en: "Ayou"), score: 980, isMe: false),
+        L05Person(name: CheinCopy(zh: "阿柚", en: "A-You"), score: 980, isMe: false),
         L05Person(name: CheinCopy(zh: "小北", en: "Xiao Bei"), score: 940, isMe: false),
         L05Person(name: CheinCopy(zh: "探索者", en: "Explorer"), score: 905, isMe: true),
         L05Person(name: CheinCopy(zh: "Momo", en: "Momo"), score: 870, isMe: false),
@@ -42,6 +42,44 @@ enum L05ReportData {
 
     static let event = CheinCopy(zh: "外滩夜行 · 12月10日", en: "Bund Night Walk · Dec 10")
     static let theme = CheinCopy(zh: "外滩夜行 · 圣诞颂歌", en: "Bund Night Walk · Christmas Carol")
+    static let meetTime = CheinCopy(zh: "12月12日 19:30", en: "Dec 12 19:30")
+    static let backpack = CheinCopy(zh: "2 件道具 · 1 张券", en: "2 items · 1 coupon")
+    static let hintCost = CheinCopy(zh: "−30 分", en: "−30 pts")
+}
+
+enum L05ReplayData {
+    static let title = CheinCopy(zh: "外滩夜行计划", en: "Bund Night Walk")
+    static let when = CheinCopy(zh: "回放 · 12月12日", en: "Replay · Dec 12")
+    static let footer = CheinCopy(zh: "12月12日 · 上海", en: "Dec 12 · Shanghai")
+    static let brand = CheinCopy(zh: "城瘾 · CITY SEAL", en: "Chein · CITY SEAL")
+    static let site = "chein.city"
+    static let glyph = "定"
+    static let marks = ["印", "游", "定", "点", "章"]
+    static let kilometers = 3.2
+    static let minutes = 74
+    static let stamps = 5
+    static let percent = 12.9
+    static let stops: [Double] = [0.12, 0.33, 0.52, 0.70, 0.88]
+    static let points: [(Double, Double)] = [
+        (40, 250), (70, 214), (96, 196), (120, 160), (150, 150), (182, 128),
+        (210, 132), (238, 104), (262, 96), (292, 120), (318, 112), (340, 84), (362, 60)
+    ]
+    static let kmLabel = CheinCopy(zh: "公里", en: "km")
+    static let minuteLabel = CheinCopy(zh: "分钟", en: "min")
+    static let stampLabel = CheinCopy(zh: "枚印章", en: "stamps")
+    static let cityPercent = CheinCopy(zh: "城市 %", en: "City %")
+    static let stampShort = CheinCopy(zh: "印章", en: "Stamps")
+    static let cityShort = CheinCopy(zh: "城市", en: "City")
+    static let hideEnds = CheinCopy(zh: "隐藏起终点 · 前后 150 米不显示", en: "Hide first and last 150 m")
+    static let hiddenNote = CheinCopy(zh: "已隐藏起终点 · 前后 150 米", en: "First and last 150 m hidden")
+    static let fullRoute = CheinCopy(zh: "显示完整路线", en: "Show full route")
+    static let again = CheinCopy(zh: "重播", en: "Replay")
+    static let stage = CheinCopy(
+        zh: "外滩夜行计划 路线回放：3.2 公里，5 枚印章",
+        en: "Bund Night Walk Route replay: 3.2 km, 5 stamps"
+    )
+
+    static var clip: Double { min(0.2, 0.15 / kilometers) }
 }
 
 struct L05Memory {

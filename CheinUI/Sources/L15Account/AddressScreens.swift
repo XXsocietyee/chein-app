@@ -51,7 +51,12 @@ struct AddressListScreen: View {
         } else if phase == "loading" {
             AccountSkeleton()
         } else if phase == "error" {
-            AccountStatus(systemImage: "exclamationmark.triangle", title: C("参与人信息加载失败", "Couldn't load attendee info"))
+            AccountStatus(
+                systemImage: "exclamationmark.triangle",
+                title: C("参与人信息加载失败", "Couldn't load attendee info"),
+                detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                actionTitle: C("重试", "Retry")
+            ) { phase = "normal" }
         } else if phase == "empty" || hub.addresses.isEmpty {
             AccountStatus(
                 systemImage: "person",
@@ -74,15 +79,17 @@ struct AddressListScreen: View {
                 picked = person.id
                 hub.say(C("已选择 \(person.name)", "Selected \(person.name)"), haptic: .selection)
             } label: {
-                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                HStack(alignment: .firstTextBaseline, spacing: AccountMetrics.tight) {
                     Text(person.name)
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
-                    Text(masked(person.phone))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(person.phone)
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -92,6 +99,7 @@ struct AddressListScreen: View {
                 Text(hub.text(C("编辑", "Edit")))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .padding(.horizontal, CheinSpace.side)
                     .background(CheinColor.secondaryFill, in: Capsule())
@@ -104,7 +112,9 @@ struct AddressListScreen: View {
                     confirm: C("删除", "Delete"),
                     destructive: true
                 ) {
-                    hub.addresses.removeAll { $0.id == person.id }
+                    withAnimation(CheinMotion.push) {
+                        hub.addresses.removeAll { $0.id == person.id }
+                    }
                     hub.say(C("已删除", "Deleted"))
                 }
             } label: {
@@ -120,12 +130,7 @@ struct AddressListScreen: View {
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
         .background(picked == person.id ? CheinColor.accent.opacity(AccountMetrics.dim) : Color.clear)
-    }
-
-    private func masked(_ phone: String) -> String {
-        let digits = phone.filter(\.isNumber)
-        guard digits.count >= 7 else { return phone }
-        return "\(digits.prefix(3))****\(digits.suffix(4))"
+        .animation(CheinMotion.glass, value: picked)
     }
 }
 
@@ -172,26 +177,28 @@ struct AddressEditScreen: View {
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("参与人信息读取失败", "Couldn't read attendee info"),
+                    detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                     actionTitle: C("重新加载", "Reload")
                 ) { phase = editing ? "edit" : "normal" }
             } else {
                 ScrollView {
                     AccountLargeTitle(title: heading)
-                    AccountField(
+                    ParticipantField(
                         title: C("姓名", "Name"),
-                        required: true,
+                        placeholder: C("输入姓名", "Enter your name"),
                         text: $name,
-                        hint: name.isEmpty ? C("", "") : (nameOK ? C("", "") : C("请填写姓名", "Enter your name")),
-                        error: !name.isEmpty && !nameOK,
+                        hint: nameError ? C("请填写姓名", "Enter your name") : C("", ""),
+                        error: nameError,
                         limit: 20
                     )
-                    AccountField(
+                    ParticipantField(
                         title: C("手机号", "Phone number"),
-                        required: true,
+                        placeholder: C("输入手机号", "Enter a phone number"),
                         text: $phone,
                         hint: phoneHint,
-                        error: phone.filter(\.isNumber).count >= 11 && !phoneOK,
-                        limit: 11
+                        error: phoneError,
+                        limit: 11,
+                        phone: true
                     )
                     AccountGroup {
                         AccountRow(
@@ -212,11 +219,15 @@ struct AddressEditScreen: View {
                         }
                     }
                 }
-                AccountPrimaryBar(
-                    title: phase == "submitting" ? C("保存中…", "Saving…") : C("保存参与人信息", "Save participant info"),
-                    enabled: complete && phase != "submitting",
-                    missing: complete ? nil : missing
-                ) { save() }
+                if phase == "submitting" {
+                    AccountBusyBar()
+                } else {
+                    AccountPrimaryBar(
+                        title: C("保存参与人信息", "Save participant info"),
+                        enabled: complete,
+                        missing: complete ? nil : missing
+                    ) { save() }
+                }
             }
         }
         .onAppear(perform: seed)
@@ -231,8 +242,19 @@ struct AddressEditScreen: View {
         editing ? C("编辑参与人", "Edit participants") : C("新增参与人", "Add participant")
     }
 
+    private var nameError: Bool {
+        !nameOK && (phase == "invalid" || !name.isEmpty)
+    }
+
+    private var phoneError: Bool {
+        let count = phone.filter(\.isNumber).count
+        if count >= 11 && !phoneOK { return true }
+        return phase == "invalid" && !phoneOK
+    }
+
     private var phoneHint: CheinCopy {
-        if phone.filter(\.isNumber).count >= 11 && !phoneOK {
+        let count = phone.filter(\.isNumber).count
+        if count >= 11 && !phoneOK {
             return C("手机号格式不正确", "Phone number format is incorrect")
         }
         if phase == "invalid" && !phoneOK {
@@ -288,5 +310,62 @@ struct AddressEditScreen: View {
             hub.say(C("已删除", "Deleted"))
             hub.back()
         }
+    }
+}
+
+private struct ParticipantField: View {
+    @EnvironmentObject private var hub: AccountHub
+    let title: CheinCopy
+    let placeholder: CheinCopy
+    @Binding var text: String
+    let hint: CheinCopy
+    let error: Bool
+    let limit: Int
+    var phone = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+            HStack(spacing: AccountMetrics.hair) {
+                Text(hub.text(title))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                Text("*")
+                    .font(.chein(.footnote, weight: .bold))
+                    .foregroundStyle(CheinColor.destructive)
+            }
+            TextField(hub.text(placeholder), text: $text)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(minHeight: CheinSpace.fieldHeight)
+                .padding(.horizontal, CheinSpace.side)
+                .background(error ? CheinColor.destructive.opacity(AccountMetrics.dim) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                #if os(iOS)
+                .keyboardType(phone ? .phonePad : .default)
+                #endif
+                .onChange(of: text) { _, newValue in
+                    if newValue.count > limit {
+                        text = String(newValue.prefix(limit))
+                    }
+                }
+            Text(hub.text(hint))
+                .font(.chein(.footnote))
+                .foregroundStyle(error ? CheinColor.destructive : CheinColor.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+private struct AccountBusyBar: View {
+    var destructive = false
+
+    var body: some View {
+        ProgressView()
+            .tint(destructive ? CheinColor.destructive : CheinColor.primaryText)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(destructive ? CheinColor.destructive.opacity(AccountMetrics.dim) : CheinColor.primaryFill, in: Capsule())
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, AccountMetrics.tight)
     }
 }

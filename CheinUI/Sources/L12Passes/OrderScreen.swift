@@ -8,8 +8,11 @@ struct MarketPassOrderScreen: View {
     let showsBack: Bool
     @State private var live: String
     @State private var reason = ""
+    @State private var reasonError = false
     @State private var busy = false
     @State private var dialog = false
+    @State private var retrying = false
+    @State private var warnTick = 0
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -30,8 +33,16 @@ struct MarketPassOrderScreen: View {
                             session.back()
                         }
                     } else if live == "error" {
-                        L12Status(symbol: "exclamationmark.triangle", title: L12Copy.loadFailed.text(lang), detail: L12Copy.networkBlip.text(lang), actionTitle: L12Copy.retry.text(lang)) {
-                            live = "normal"
+                        VStack(spacing: CheinSpace.side) {
+                            L12Status(
+                                symbol: "exclamationmark.triangle",
+                                title: L12Copy.loadFailed.text(lang),
+                                detail: L12Copy.networkBlip.text(lang),
+                                actionTitle: retrying ? nil : L12Copy.retry.text(lang)
+                            ) { retryLoad() }
+                            if retrying {
+                                L12BusyButton().padding(.horizontal, CheinSpace.side)
+                            }
                         }
                     } else {
                         rows
@@ -41,6 +52,7 @@ struct MarketPassOrderScreen: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
+        .cheinHaptic(.warning, trigger: warnTick)
         .overlay {
             if dialog {
                 L12DialogCover(
@@ -90,7 +102,8 @@ struct MarketPassOrderScreen: View {
                 }
                 Spacer(minLength: CheinSpace.side)
                 Text(L12Data.priceMonth)
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.body))
+                    .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
             }
             .padding(.horizontal, CheinSpace.side)
@@ -105,6 +118,7 @@ struct MarketPassOrderScreen: View {
             }
             if live == "refund-rejected" {
                 line(L12Copy.rejectReason, L12Copy.alreadyPlayed)
+                Divider().padding(.leading, CheinSpace.side)
                 Button {
                     session.open("im-chat", params: ["name": "城瘾小助手"])
                 } label: {
@@ -132,6 +146,7 @@ struct MarketPassOrderScreen: View {
                 line(L12Copy.validThrough, L12Copy.validDate)
                 line(L12Copy.paidAt, L12Copy.paidWhen)
             }
+            Divider().padding(.leading, CheinSpace.side)
             Button {
                 session.clipboard = L12Data.orderNumber
                 session.report(L12Copy.orderCopied, lang: lang, haptic: .success)
@@ -154,9 +169,11 @@ struct MarketPassOrderScreen: View {
         }
     }
 
-    private func line(_ key: CheinCopy, _ value: CheinCopy) -> some View {
+    private func line(_ key: CheinCopy, _ value: CheinCopy, rule: Bool = true) -> some View {
         VStack(spacing: L12Metric.none) {
-            Divider().padding(.leading, CheinSpace.side)
+            if rule {
+                Divider().padding(.leading, CheinSpace.side)
+            }
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 Text(key.text(lang))
                     .font(.chein(.body))
@@ -165,6 +182,7 @@ struct MarketPassOrderScreen: View {
                 Spacer(minLength: CheinSpace.side)
                 Text(value.text(lang))
                     .font(.chein(.body))
+                    .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
@@ -178,18 +196,7 @@ struct MarketPassOrderScreen: View {
     private var actions: some View {
         if live == "pending" {
             VStack(spacing: CheinSpace.side) {
-                HStack(spacing: L12Metric.tight) {
-                    Image(systemName: "clock")
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.warning)
-                    Text(L12Copy.closes.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.warning)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                L12Banner(text: L12Copy.closes.text(lang))
                 if busy {
                     L12BusyButton()
                 } else {
@@ -211,27 +218,24 @@ struct MarketPassOrderScreen: View {
         }
     }
 
-    private var refundReady: Bool {
-        !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
     private var refundForm: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L12Group {
-                line(L12Copy.renewKey, L12Copy.renewOff)
+                line(L12Copy.renewKey, L12Copy.renewOff, rule: false)
                 line(L12Copy.refundRules, L12Copy.wholeRefund)
             }
             VStack(alignment: .leading, spacing: L12Metric.tight) {
                 Text(L12Copy.refundReason.text(lang))
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(reasonError ? CheinColor.destructive : CheinColor.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
                 TextEditor(text: $reason)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: CheinSpace.fieldHeight * 2)
                     .padding(L12Metric.tight)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    .background(reasonError ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                     .overlay(alignment: .topLeading) {
                         if reason.isEmpty {
                             Text(L12Copy.refundPlaceholder.text(lang))
@@ -242,31 +246,36 @@ struct MarketPassOrderScreen: View {
                                 .allowsHitTesting(false)
                         }
                     }
+                    .accessibilityLabel(L12Copy.refundReason.text(lang))
                     .onChange(of: reason) { _, newValue in
                         if newValue.count > 200 {
                             reason = String(newValue.prefix(200))
                         }
+                        if !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            reasonError = false
+                        }
                     }
                 HStack {
-                    Spacer()
+                    Text(reasonError ? L12Copy.refundPlaceholder.text(lang) : "")
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.destructive)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: CheinSpace.side)
                     Text(L12Copy.count(reason.count).text(lang))
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(reasonError ? CheinColor.destructive : CheinColor.textTertiary)
                 }
             }
             .padding(.horizontal, CheinSpace.side)
             if busy {
                 L12BusyButton().padding(.horizontal, CheinSpace.side)
             } else {
-                L12GateButton(
-                    title: L12Copy.submitRequest.text(lang),
-                    isComplete: refundReady,
-                    missing: L12Copy.refundPlaceholder.text(lang)
-                ) { submitRefund() }
-                .padding(.horizontal, CheinSpace.side)
+                CheinButton(L12Copy.submitRequest.text(lang)) { submitRefund() }
+                    .padding(.horizontal, CheinSpace.side)
             }
             CheinButton(L12Copy.cancel.text(lang), kind: .secondary) {
                 reason = ""
+                reasonError = false
                 live = "normal"
             }
             .padding(.horizontal, CheinSpace.side)
@@ -283,12 +292,27 @@ struct MarketPassOrderScreen: View {
     }
 
     private func submitRefund() {
+        guard !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            reasonError = true
+            warnTick += 1
+            return
+        }
         busy = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
             busy = false
             live = "refunding"
             session.report(L12Copy.refundSent, lang: lang, haptic: .success)
+        }
+    }
+
+    private func retryLoad() {
+        guard !retrying else { return }
+        retrying = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            retrying = false
+            live = "normal"
         }
     }
 }

@@ -47,7 +47,12 @@ struct MarketingScreen: View {
                 .frame(maxWidth: .infinity)
             AccountSkeleton()
         } else if phase == "error" {
-            AccountStatus(systemImage: "exclamationmark.triangle", title: C("营销同意状态加载失败", "Couldn’t load marketing consent status"))
+            AccountStatus(
+                systemImage: "exclamationmark.triangle",
+                title: C("营销同意状态加载失败", "Couldn’t load marketing consent status"),
+                detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                actionTitle: C("重试", "Retry")
+            ) { phase = "normal" }
         } else if phase == "empty" {
             AccountStatus(
                 systemImage: "storefront",
@@ -69,6 +74,7 @@ struct MarketingScreen: View {
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.sectionTop)
