@@ -79,8 +79,7 @@ struct CharacterPage: View {
                     momentum
                 }
                 if refreshing {
-                    ProgressView()
-                        .tint(CheinColor.textPrimary)
+                    L16Spin()
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 } else {
                     L16ActionButton(title: CheinCopy(zh: "刷新角色卡", en: "Refresh role card").text(lang), systemName: "arrow.clockwise") {
@@ -98,7 +97,7 @@ struct CharacterPage: View {
         }
         .cheinHaptic(.success, trigger: reloaded)
         .cheinHaptic(.success, trigger: refreshed)
-        .sheet(item: $sheet) { item in
+        .l16Sheet(item: $sheet) { item in
             switch item {
             case .help:
                 L16Sheet(title: CheinCopy(zh: "角色卡是什么", en: "What is a role card")) {
@@ -110,7 +109,6 @@ struct CharacterPage: View {
                         sheet = nil
                     }
                 }
-                .l16SheetChrome()
             case .attribute(let attr):
                 L16Sheet(title: attr.label) {
                     labeled(CheinCopy(zh: "当前", en: "Current").text(lang), "\(attr.value) / \(attr.max)")
@@ -123,7 +121,6 @@ struct CharacterPage: View {
                         sheet = nil
                     }
                 }
-                .l16SheetChrome()
             }
         }
     }

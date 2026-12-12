@@ -6,13 +6,14 @@ struct L16BadgeDetail: View {
     @EnvironmentObject private var bus: L16Bus
     let badge: L16Badge
     var onClose: () -> Void
-    @State private var share = false
 
     var body: some View {
         L16Sheet(title: CheinCopy(zh: "", en: "")) {
             VStack(spacing: CheinSpace.side) {
-                medalFace(badge, lockedGlyph: false, side: CheinSpace.rowHeight * 2, corner: CheinRadius.sheet)
-                    .frame(maxWidth: .infinity)
+                L16PopIn {
+                    medalFace(badge, lockedGlyph: false, side: CheinSpace.rowHeight * 2, corner: CheinRadius.sheet)
+                        .frame(maxWidth: .infinity)
+                }
                 Text(badge.name.text(lang))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -39,13 +40,9 @@ struct L16BadgeDetail: View {
                     bus.push(CheinLink.to("badge-3d"), param: badge.name.zh, lang: lang)
                 }
                 CheinButton(CheinCopy(zh: "分享徽章", en: "Share badge").text(lang), kind: .secondary) {
-                    share = true
+                    bus.share()
                 }
             }
-        }
-        .l16SheetChrome(full: true)
-        .sheet(isPresented: $share) {
-            L16ShareSheet().l16SheetChrome()
         }
     }
 
@@ -145,7 +142,7 @@ struct BadgesPage: View {
                 ) { bus.push(CheinLink.to("roam-passport"), lang: lang) }
             }
         }
-        .sheet(item: $selected) { badge in
+        .l16Sheet(item: $selected, full: true) { badge in
             L16BadgeDetail(badge: badge) { selected = nil }
         }
     }
@@ -176,13 +173,15 @@ struct BadgesPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.sectionTop)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 3), spacing: CheinSpace.cardGap) {
-                    ForEach(group.items) { badge in
-                        Button {
-                            selected = badge
-                        } label: {
-                            medal(badge)
+                    ForEach(Array(group.items.enumerated()), id: \.element.id) { index, badge in
+                        L16Arrive(index: index) {
+                            Button {
+                                selected = badge
+                            } label: {
+                                medal(badge)
+                            }
+                            .buttonStyle(L16Press())
                         }
-                        .buttonStyle(L16Press())
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -352,9 +351,7 @@ struct Badge3DPage: View {
     private var stage: some View {
         ZStack {
             if phase == "loading" {
-                ProgressView()
-                    .tint(CheinColor.textPrimary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                L16Spin()
             } else {
                 TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !spins)) { context in
                     let spin = spins ? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6) / 6 * 360 : 0

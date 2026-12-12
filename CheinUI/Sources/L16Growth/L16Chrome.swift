@@ -646,9 +646,7 @@ struct L16Status: View {
     var body: some View {
         VStack(spacing: CheinSpace.side) {
             if spinning {
-                ProgressView()
-                    .tint(CheinColor.textPrimary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                L16Spin()
             } else {
                 Image(systemName: symbol)
                     .font(.chein(.title1))
@@ -847,9 +845,207 @@ struct L16Segments: View {
     }
 }
 
+final class L16Covers: ObservableObject {
+    @Published var depth = 0
+}
+
+private struct L16SheetControl {
+    var move: (CGFloat) -> Void
+    var end: (CGFloat) -> Void
+    var close: () -> Void
+}
+
+private struct L16SheetControlKey: EnvironmentKey {
+    static let defaultValue: L16SheetControl? = nil
+}
+
+extension EnvironmentValues {
+    fileprivate var l16SheetControl: L16SheetControl? {
+        get { self[L16SheetControlKey.self] }
+        set { self[L16SheetControlKey.self] = newValue }
+    }
+}
+
+struct L16Spin: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
+            let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.8) / 0.8
+            Circle()
+                .trim(from: 0, to: 0.72)
+                .stroke(CheinColor.textSecondary, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .frame(width: CheinSpace.titleToContent + CheinRadius.xs, height: CheinSpace.titleToContent + CheinRadius.xs)
+                .rotationEffect(.degrees(reduceMotion ? 0 : turn * 360))
+        }
+        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        .accessibilityLabel(Text("Loading"))
+    }
+}
+
+struct L16Arrive<Content: View>: View {
+    var index: Int = 0
+    @ViewBuilder var content: () -> Content
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        content()
+            .opacity(shown || reduceMotion ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : CheinRadius.xs)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.98)
+            .onAppear {
+                withAnimation(reduceMotion ? nil : CheinMotion.push.delay(Double(index) * 0.04)) {
+                    shown = true
+                }
+            }
+    }
+}
+
+struct L16PopIn<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        content()
+            .scaleEffect(shown || reduceMotion ? 1 : 0.4)
+            .opacity(shown || reduceMotion ? 1 : 0)
+            .onAppear {
+                withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = true }
+            }
+    }
+}
+
+struct L16GlassIn<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        content()
+            .opacity(shown || reduceMotion ? 1 : 0.6)
+            .onAppear {
+                withAnimation(reduceMotion ? nil : CheinMotion.glass.delay(0.17)) { shown = true }
+            }
+    }
+}
+
+struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
+    var base: Base
+    @Binding var item: Item?
+    var full: Bool
+    var sheet: (Item) -> Sheet
+    @EnvironmentObject private var covers: L16Covers
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var mounted: Item?
+    @State private var open = false
+    @State private var drag: CGFloat = 0
+    @State private var level = 0
+    @State private var counted = false
+    @State private var dismisses = 0
+
+    var body: some View {
+        base
+            .overlay {
+                GeometryReader { geo in
+                    if let mounted {
+                        let panel = full ? max(geo.size.height - CheinSpace.rowHeight, 1) : max(geo.size.height * 0.62, 1)
+                        let covered = counted && covers.depth > level + 1
+                        let y = open ? (covered ? CheinRadius.xs : drag) : panel
+                        let scrim = open ? max(0, 1 - max(0, drag) / panel) : 0
+                        ZStack(alignment: .bottom) {
+                            CheinColor.secondaryFill
+                                .opacity(scrim)
+                                .ignoresSafeArea()
+                                .onTapGesture { dismissSheet() }
+                            sheet(mounted)
+                                .environment(\.l16SheetControl, L16SheetControl(
+                                    move: { translation in
+                                        guard !covered else { return }
+                                        drag = max(0, translation)
+                                    },
+                                    end: { translation in
+                                        guard !covered else { return }
+                                        if translation > panel * 0.5 {
+                                            dismisses += 1
+                                            dismissSheet()
+                                        } else {
+                                            withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
+                                        }
+                                    },
+                                    close: { dismissSheet() }
+                                ))
+                                .frame(maxWidth: .infinity, maxHeight: panel, alignment: .top)
+                                .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.sheet))
+                                .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
+                                .offset(y: y)
+                        }
+                        .animation(reduceMotion ? nil : CheinMotion.sheet, value: covers.depth)
+                        .allowsHitTesting(open && !covered)
+                    }
+                }
+                .allowsHitTesting(open)
+                .ignoresSafeArea()
+            }
+            .cheinHaptic(.light, trigger: dismisses)
+            .onChange(of: item.map { String(describing: $0.id) } ?? "", initial: true) { _, newValue in
+                if newValue.isEmpty {
+                    if open { dismissSheet() }
+                } else if let item {
+                    present(item)
+                }
+            }
+    }
+
+    private func present(_ next: Item) {
+        mounted = next
+        drag = 0
+        if !counted {
+            level = covers.depth
+            covers.depth += 1
+            counted = true
+        }
+        guard !open else { return }
+        withAnimation(reduceMotion ? nil : CheinMotion.sheet) { open = true }
+    }
+
+    private func dismissSheet() {
+        guard open || counted else { return }
+        withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
+            drag = 0
+            open = false
+        }
+        if counted {
+            covers.depth = max(0, covers.depth - 1)
+            counted = false
+        }
+        if item != nil { item = nil }
+    }
+}
+
+extension View {
+    func l16Sheet<Item: Identifiable, Sheet: View>(item: Binding<Item?>, full: Bool = false, @ViewBuilder content: @escaping (Item) -> Sheet) -> some View {
+        L16SheetHost(base: self, item: item, full: full, sheet: content)
+    }
+
+    func l16Sheet<Sheet: View>(isPresented: Binding<Bool>, full: Bool = false, @ViewBuilder content: @escaping () -> Sheet) -> some View {
+        let binding = Binding<L16Flag?>(
+            get: { isPresented.wrappedValue ? L16Flag() : nil },
+            set: { isPresented.wrappedValue = $0 != nil }
+        )
+        return l16Sheet(item: binding, full: full) { _ in content() }
+    }
+}
+
+private struct L16Flag: Identifiable {
+    let id = "presented"
+}
+
 struct L16Sheet<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.l16SheetControl) private var control
     let title: CheinCopy
     var ready: Bool?
     var missing: String?
@@ -858,17 +1054,35 @@ struct L16Sheet<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
-                CheinGlassClose { dismiss() }
-                Text(title.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinSpace.side)
-                if let ready, let missing, let onConfirm {
-                    CheinFormConfirm(isComplete: ready, missing: missing, action: onConfirm)
+            VStack(spacing: CheinRadius.xs) {
+                if control != nil {
+                    Capsule()
+                        .fill(CheinColor.textTertiary)
+                        .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinRadius.xs / 2)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CheinRadius.xs)
+                        .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang)))
+                }
+                HStack(alignment: .center, spacing: CheinSpace.side) {
+                    L16GlassIn {
+                        CheinGlassClose {
+                            if let control { control.close() } else { dismiss() }
+                        }
+                    }
+                    Text(title.text(lang))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                    if let ready, let missing, let onConfirm {
+                        CheinFormConfirm(isComplete: ready, missing: missing, action: onConfirm)
+                    } else {
+                        Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    }
                 }
             }
+            .contentShape(Rectangle())
+            .gesture(headerDrag)
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content()
@@ -877,8 +1091,18 @@ struct L16Sheet<Content: View>: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
-        .padding(CheinSpace.side)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+    }
+
+    private var headerDrag: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                control?.move(value.translation.height)
+            }
+            .onEnded { value in
+                control?.end(value.translation.height)
+            }
     }
 }
 
@@ -913,11 +1137,13 @@ struct L16ShareSheet: View {
             bus.say(item.2, lang: lang)
         } label: {
             VStack(spacing: CheinRadius.xs) {
-                Image(systemName: item.1)
-                    .font(.chein(.title3))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                    .background(.ultraThinMaterial, in: Circle())
+                L16GlassIn {
+                    Image(systemName: item.1)
+                        .font(.chein(.title3))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                        .background(.ultraThinMaterial, in: Circle())
+                }
                 Text(item.0.text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -935,12 +1161,15 @@ struct L16ShareSheet: View {
 struct L16DialogView: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let spec: L16DialogSpec
     @State private var taps = 0
+    @State private var shown = false
 
     var body: some View {
         ZStack {
             CheinColor.secondaryFill
+                .opacity(shown || reduceMotion ? 1 : 0)
                 .ignoresSafeArea()
                 .onTapGesture { bus.closeDialog() }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -991,8 +1220,13 @@ struct L16DialogView: View {
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
             .padding(CheinSpace.side)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.6)
+            .opacity(shown || reduceMotion ? 1 : 0)
         }
         .accessibilityAddTraits(.isModal)
+        .onAppear {
+            withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = true }
+        }
     }
 }
 
@@ -1010,10 +1244,46 @@ extension View {
     }
 }
 
+struct L16Toast: View {
+    let text: String
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack {
+            Spacer()
+            Text(text)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.primaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.primaryFill, in: Capsule())
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.sectionTop)
+                .offset(y: shown || reduceMotion ? 0 : CheinSpace.sectionTop)
+                .opacity(shown || reduceMotion ? 1 : 0)
+        }
+        .allowsHitTesting(false)
+        .onAppear {
+            withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = true }
+        }
+    }
+}
+
 public struct L16Screen: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var bus = L16Bus()
+    @StateObject private var covers = L16Covers()
     @State private var stack: [L16Dest]
+    @State private var dragX: CGFloat = 0
+    @State private var swiping = false
+    @State private var width: CGFloat = 1
+    @State private var leaving = false
+    @State private var swipeFinish = 0
+    @State private var swipeCancel = 0
 
     public init(pageID: String, state: String = "normal", param: String? = nil) {
         _stack = State(initialValue: [L16Dest(pageID: pageID, state: state, param: param)])
@@ -1022,46 +1292,83 @@ public struct L16Screen: View {
     public var body: some View {
         let top = stack.last ?? L16Dest(pageID: "character", state: "normal", param: nil)
         ZStack {
-            page(top)
-                .id(top.id)
+            GeometryReader { geo in
+                let pageWidth = max(geo.size.width, 1)
+                ZStack {
+                    if stack.count > 1, let under = stack.dropLast().last {
+                        page(under)
+                            .offset(x: -pageWidth * 0.3 * (1 - min(1, max(0, dragX / pageWidth))))
+                    }
+                    page(top)
+                        .id(top.id)
+                        .offset(x: dragX)
+                        .gesture(backSwipe(pageWidth))
+                }
+                .onAppear { width = pageWidth }
+                .onChange(of: pageWidth) { _, newValue in width = newValue }
+            }
             if let dialog = bus.dialog {
                 L16DialogView(spec: dialog)
             }
             if let toast = bus.toast {
-                VStack {
-                    Spacer()
-                    Text(toast)
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.bottom, CheinSpace.sectionTop)
-                }
-                .allowsHitTesting(false)
+                L16Toast(text: toast)
             }
+        }
+        .l16Sheet(isPresented: $bus.showShare) {
+            L16ShareSheet()
         }
         .environmentObject(bus)
-        .sheet(isPresented: $bus.showShare) {
-            L16ShareSheet()
-                .l16SheetChrome()
-        }
+        .environmentObject(covers)
+        .cheinHaptic(.light, trigger: swipeFinish)
+        .cheinHaptic(.selection, trigger: swipeCancel)
         .onChange(of: bus.pushToken) { _, _ in
-            if let dest = bus.pending {
-                stack.append(dest)
-                bus.pending = nil
-            }
+            guard let dest = bus.pending else { return }
+            stack.append(dest)
+            bus.pending = nil
+            dragX = width
+            withAnimation(reduceMotion ? nil : CheinMotion.push) { dragX = 0 }
         }
         .onChange(of: bus.popToken) { _, _ in
-            if stack.count > 1 {
-                stack.removeLast()
-            } else {
+            guard stack.count > 1 else {
                 bus.say(CheinCopy(zh: "已返回", en: "Went back"), lang: lang)
+                return
             }
+            finishPop(animation: CheinMotion.push)
         }
+    }
+
+    private func finishPop(animation: Animation) {
+        guard !leaving else { return }
+        leaving = true
+        withAnimation(reduceMotion ? nil : animation) { dragX = width }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 360_000_000)
+            if stack.count > 1 { stack.removeLast() }
+            dragX = 0
+            leaving = false
+        }
+    }
+
+    private func backSwipe(_ pageWidth: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                guard stack.count > 1, covers.depth == 0, bus.dialog == nil, !leaving else { return }
+                guard value.startLocation.x < CheinSpace.titleToContent else { return }
+                if !swiping, abs(value.translation.width) < abs(value.translation.height) { return }
+                swiping = true
+                dragX = max(0, value.translation.width)
+            }
+            .onEnded { value in
+                guard swiping else { return }
+                swiping = false
+                if value.translation.width > pageWidth * 0.5 {
+                    swipeFinish += 1
+                    finishPop(animation: CheinMotion.swipeBackFinish)
+                } else {
+                    swipeCancel += 1
+                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { dragX = 0 }
+                }
+            }
     }
 
     @ViewBuilder

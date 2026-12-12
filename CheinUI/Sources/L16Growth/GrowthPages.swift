@@ -70,7 +70,7 @@ struct GrowthCenterPage: View {
             }
         }
         .animation(CheinMotion.pop, value: phase)
-        .sheet(item: $sheet) { item in
+        .l16Sheet(item: $sheet, full: sheetIsFull) { item in
             switch item {
             case .stat(let key):
                 statSheet(key)
@@ -323,7 +323,11 @@ struct GrowthCenterPage: View {
                 if isBadge { bus.push(CheinLink.to("badges"), lang: lang) }
             }
         }
-        .l16SheetChrome()
+    }
+
+    private var sheetIsFull: Bool {
+        if case .badge = sheet { return true }
+        return false
     }
 
     private func statCopy(_ key: String) -> (CheinCopy, CheinCopy) {
@@ -448,8 +452,10 @@ struct LeaderboardPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             ForEach(Array(scored.dropFirst(3).enumerated()), id: \.offset) { offset, item in
-                rankRow(place: offset + 4, name: item.0.name.text(lang), mark: item.0.mark, tone: item.0.tone, score: item.1, mine: false) {
-                    bus.push(CheinLink.to("user-profile"), lang: lang)
+                L16Arrive(index: offset) {
+                    rankRow(place: offset + 4, name: item.0.name.text(lang), mark: item.0.mark, tone: item.0.tone, score: item.1, mine: false) {
+                        bus.push(CheinLink.to("user-profile"), lang: lang)
+                    }
                 }
             }
         }
