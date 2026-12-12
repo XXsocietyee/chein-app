@@ -113,14 +113,16 @@ struct L12Status: View {
     let title: String
     var detail: String?
     var actionTitle: String?
+    var busy = false
     var action: (() -> Void)?
 
     var body: some View {
         VStack(spacing: CheinSpace.side) {
             Image(systemName: symbol)
-                .font(.chein(.title1))
+                .font(.chein(.title2))
                 .foregroundStyle(CheinColor.textSecondary)
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
             Text(title)
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -128,17 +130,25 @@ struct L12Status: View {
                 .fixedSize(horizontal: false, vertical: true)
             if let detail, !detail.isEmpty {
                 Text(detail)
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let actionTitle, let action {
+            if busy {
+                L12BusyButton()
+            } else if let actionTitle, let action {
                 CheinButton(actionTitle, action: action)
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.vertical, CheinSpace.sectionTop)
+        .padding(.horizontal, CheinSpace.side)
         .frame(maxWidth: .infinity)
+        .overlay {
+            CheinRadius.continuous(CheinRadius.card)
+                .stroke(CheinColor.textPrimary.opacity(0.12))
+        }
+        .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -146,13 +156,32 @@ struct L12Skeleton: View {
     @Environment(\.cheinLang) private var lang
     var rows: Int = 4
     var tall: Bool = false
+    var list: Bool = false
 
     var body: some View {
         VStack(spacing: CheinSpace.side) {
-            ForEach(0..<rows, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .fill(CheinColor.surface)
-                    .frame(height: tall ? L12Metric.hero : CheinSpace.rowHeight)
+            if list {
+                ForEach(0..<5, id: \.self) { _ in
+                    HStack(alignment: .center, spacing: CheinSpace.side) {
+                        RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                            .fill(CheinColor.surface)
+                            .frame(width: CheinSpace.rowHeight + CheinSpace.side * 3, height: CheinSpace.rowHeight + L12Metric.tight)
+                        VStack(alignment: .leading, spacing: L12Metric.tight) {
+                            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                                .fill(CheinColor.surface)
+                                .frame(height: CheinSpace.side)
+                            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                                .fill(CheinColor.surface)
+                                .frame(width: L12Metric.thumb, height: L12Metric.tight)
+                        }
+                    }
+                }
+            } else {
+                ForEach(0..<rows, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                        .fill(CheinColor.surface)
+                        .frame(height: tall ? L12Metric.hero : CheinSpace.rowHeight)
+                }
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -201,7 +230,7 @@ struct L12TabMark: View {
         GeometryReader { geo in
             let count = CGFloat(max(self.count, 1))
             let slot = geo.size.width / count
-            let mark = max(slot * 0.36, CheinSpace.titleToContent)
+            let mark = CheinSpace.side * 2 + L12Metric.hair
             Capsule()
                 .fill(CheinColor.textPrimary)
                 .frame(width: mark, height: L12Metric.hair)
@@ -290,21 +319,21 @@ struct L12Cell: View {
             }
             VStack(alignment: .leading, spacing: L12Metric.hair) {
                 Text(title)
-                    .font(.chein(.body))
+                    .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: CheinSpace.side)
             if let value {
                 Text(value)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textTertiary)
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -322,6 +351,7 @@ struct L12Cell: View {
 
 struct L12Group<Content: View>: View {
     var title: String?
+    var radius: CGFloat = CheinRadius.card
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -336,7 +366,7 @@ struct L12Group<Content: View>: View {
             VStack(spacing: L12Metric.none) {
                 content()
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .background(CheinColor.surface, in: CheinRadius.continuous(radius))
             .padding(.horizontal, CheinSpace.side)
         }
     }
@@ -421,7 +451,7 @@ struct L12PassCard: View {
         .frame(width: L12Metric.passWidth, height: L12Metric.passHeight, alignment: .leading)
         .background {
             LinearGradient(
-                colors: [CheinColor.primaryFill, CheinColor.warning],
+                colors: [CheinColor.warning, CheinColor.warning.opacity(0.45)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -593,13 +623,12 @@ struct L12ShareSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack {
-                Text(L12Copy.share.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Spacer()
-                CheinGlassClose(action: dismiss)
-            }
+            Text(L12Copy.share.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinSpace.side) {
                     ForEach(L12Data.shareActions) { action in
@@ -611,8 +640,8 @@ struct L12ShareSheet: View {
                                 Image(systemName: action.symbol)
                                     .font(.chein(.title3))
                                     .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                                    .background(CheinColor.secondaryFill, in: Circle())
+                                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
                                 Text(action.title.text(lang))
                                     .font(.chein(.caption))
                                     .foregroundStyle(CheinColor.textSecondary)
@@ -625,9 +654,6 @@ struct L12ShareSheet: View {
                         .buttonStyle(.plain)
                     }
                 }
-            }
-            if let toast = session.toast {
-                L12ToastBanner(text: toast)
             }
         }
         .padding(CheinSpace.side)
@@ -644,14 +670,14 @@ struct L12Banner: View {
         HStack(alignment: .center, spacing: L12Metric.tight) {
             Image(systemName: symbol)
                 .font(.chein(.footnote))
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             Text(text)
                 .font(.chein(.footnote))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(CheinColor.warning)
-        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-        .padding(.trailing, CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, L12Metric.tight)
         .background(CheinColor.warning.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
     }
 }

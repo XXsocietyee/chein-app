@@ -8,9 +8,11 @@ struct MarketMembershipScreen: View {
     let showsBack: Bool
     @State private var live: String
     @State private var consentTick = 0
+    @State private var consentAlert = false
     @State private var busy = false
     @State private var retrying = false
     @State private var planTaps = 0
+    @State private var settled = 0
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -25,19 +27,15 @@ struct MarketMembershipScreen: View {
         L12Nav(title: L12Copy.memberName.text(lang), showsBack: showsBack, clear: true) {
             Group {
                 if live == "loading" {
-                    L12Skeleton()
+                    L12Skeleton(list: true)
                 } else if live == "error" {
-                    VStack(spacing: CheinSpace.side) {
-                        L12Status(
-                            symbol: "exclamationmark.triangle",
-                            title: L12Copy.loadFailed.text(lang),
-                            detail: L12Copy.networkBlip.text(lang),
-                            actionTitle: retrying ? nil : L12Copy.retry.text(lang)
-                        ) { retryLoad() }
-                        if retrying {
-                            L12BusyButton().padding(.horizontal, CheinSpace.side)
-                        }
-                    }
+                    L12Status(
+                        symbol: "exclamationmark.triangle",
+                        title: L12Copy.loadFailed.text(lang),
+                        detail: L12Copy.networkBlip.text(lang),
+                        actionTitle: L12Copy.retry.text(lang),
+                        busy: retrying
+                    ) { retryLoad() }
                 } else if live == "merchant" {
                     L12Status(symbol: "lock", title: L12Copy.merchantNone.text(lang))
                 } else if live == "not-open" {
@@ -47,6 +45,7 @@ struct MarketMembershipScreen: View {
                 }
             }
         }
+        .cheinHaptic(.success, trigger: settled)
     }
 
     private var content: some View {
@@ -54,7 +53,7 @@ struct MarketMembershipScreen: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 hero
                 L12Group {
-                    L12Cell(title: L12Copy.viewThemes.text(lang), subtitle: L12Copy.twelveThemes.text(lang), symbol: "flag", symbolColor: CheinColor.warning.opacity(0.45), chevron: true) {
+                    L12Cell(title: L12Copy.viewThemes.text(lang), subtitle: L12Copy.twelveThemes.text(lang), symbol: "flag", symbolColor: CheinColor.warning.opacity(0.22), chevron: true) {
                         session.open("market-library")
                     }
                 }
@@ -71,7 +70,7 @@ struct MarketMembershipScreen: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: L12Metric.tight) {
                     Text(L12Copy.memberName.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
+                        .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(CheinColor.warning)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(active ? L12Copy.activated.text(lang) : L12Copy.notEnabled.text(lang))
@@ -91,20 +90,20 @@ struct MarketMembershipScreen: View {
                 Image(systemName: "key.fill")
                     .font(.chein(.largeTitle))
                     .foregroundStyle(CheinColor.warning)
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    .frame(width: CheinSpace.rowHeight + CheinSpace.side * 2, height: CheinSpace.rowHeight + CheinSpace.side * 2)
             }
             if active {
                 L12Progress(fraction: CGFloat(0.6), fill: CheinColor.warning)
                 Text(L12Copy.daysLeft.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(CheinSpace.side)
         .background {
             LinearGradient(
-                colors: [CheinColor.warning.opacity(0.35), CheinColor.ground],
+                colors: [CheinColor.warning.opacity(0.22), CheinColor.ground],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -114,7 +113,7 @@ struct MarketMembershipScreen: View {
     }
 
     private var plans: some View {
-        HStack(alignment: .top, spacing: CheinSpace.side) {
+        HStack(alignment: .top, spacing: L12Metric.tight) {
             planCard(code: "MONTH", price: L12Copy.monthPrice, line: L12Copy.monthPlan, best: false)
             planCard(code: "YEAR", price: L12Copy.yearPrice, line: L12Copy.yearPlan, best: true)
         }
@@ -131,7 +130,7 @@ struct MarketMembershipScreen: View {
         } label: {
             VStack(spacing: L12Metric.tight) {
                 Text(price.text(lang))
-                    .font(.chein(.title2, weight: .bold))
+                    .font(.chein(.title3, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
@@ -185,12 +184,12 @@ struct MarketMembershipScreen: View {
                     HStack {
                         VStack(alignment: .leading, spacing: L12Metric.hair) {
                             Text(row.1.text(lang))
-                                .font(.chein(.body))
+                                .font(.chein(.body, weight: .medium))
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                             Text(row.0.text(lang))
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinColor.textSecondary)
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textTertiary)
                         }
                         Spacer(minLength: CheinSpace.side)
                     }
@@ -207,11 +206,12 @@ struct MarketMembershipScreen: View {
         L12PayDock {
             Button {
                 session.agreed.toggle()
+                consentAlert = false
             } label: {
                 HStack(alignment: .center, spacing: L12Metric.tight) {
                     ZStack {
                         Circle()
-                            .stroke(consentTick > 0 && !session.agreed ? CheinColor.destructive : CheinColor.textTertiary)
+                            .stroke(consentAlert && !session.agreed ? CheinColor.destructive : CheinColor.textTertiary)
                         if session.agreed {
                             Circle().fill(CheinColor.success)
                             Image(systemName: "checkmark")
@@ -233,7 +233,12 @@ struct MarketMembershipScreen: View {
             .modifier(L12Shake(token: consentTick))
             .accessibilityAddTraits(session.agreed ? .isSelected : [])
             if busy {
-                L12BusyButton(title: L12Copy.processing.text(lang))
+                Text(L12Copy.processing.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.primaryFill, in: Capsule())
+                    .opacity(0.7)
             } else {
                 CheinButton(L12Copy.openPass(selectedPrice, renew: active).text(lang)) { buy() }
             }
@@ -243,6 +248,7 @@ struct MarketMembershipScreen: View {
     private func buy() {
         guard !busy else { return }
         guard session.agreed else {
+            consentAlert = true
             consentTick += 1
             session.report(L12Copy.needConsent, lang: lang, haptic: .warning)
             return
@@ -263,6 +269,7 @@ struct MarketMembershipScreen: View {
             try? await Task.sleep(nanoseconds: 900_000_000)
             retrying = false
             live = "normal"
+            settled += 1
         }
     }
 }

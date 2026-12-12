@@ -32,7 +32,7 @@ enum L12Copy {
     static let friendClaimed = CheinCopy(zh: "好友已领取", en: "Friend claimed")
     static let resend = CheinCopy(zh: "再次发给好友", en: "Send to friends again")
     static let revoke = CheinCopy(zh: "撤销礼品", en: "Revoke gift")
-    static let revokeOk = CheinCopy(zh: "撤销", en: "Revoke")
+    static let revokeOk = CheinCopy(zh: "撤销", en: "Undo")
     static let revokeTitle = CheinCopy(zh: "撤销这份礼品？", en: "Revoke this gift?")
     static let revokeBody = CheinCopy(zh: "撤销后通行证退回给你。", en: "Once undone, the pass returns to you.")
     static let revoked = CheinCopy(zh: "已撤销 · 退回给你", en: "Revoked · Returned to you")
@@ -321,18 +321,22 @@ enum L12Copy {
     static func pointsNeed(_ need: Int, have: Int) -> CheinCopy {
         CheinCopy(
             zh: "需要 \(need) 积分，你现在有 \(have) 积分。",
-            en: "You need \(need) points. You have \(have)."
+            en: "Needs \(need) points, you now have \(have) pts."
         )
     }
 
     static func pointsLine(_ points: Int) -> CheinCopy {
-        CheinCopy(zh: "\(points) 积分", en: "\(points) points")
+        CheinCopy(zh: "\(points) 积分", en: "\(points) pts")
     }
 
     static func pointsButton(_ points: Int, short: Bool) -> CheinCopy {
-        let base = CheinCopy(zh: "\(points) 积分兑换", en: "Redeem \(points) points")
+        let base = CheinCopy(zh: "\(points) 积分兑换", en: "\(points) Redeem points")
         guard short else { return base }
         return CheinCopy(zh: "\(base.zh)（积分不足）", en: "\(base.en) (Not enough points)")
+    }
+
+    static func pointsAccess(_ points: Int) -> CheinCopy {
+        CheinCopy(zh: "积分 \(points)，查看积分记录", en: "pts \(points), View points history")
     }
 
     static func pay(_ price: String) -> CheinCopy {

@@ -32,7 +32,16 @@ struct MarketPassScreen: View {
         L12Nav(title: "", showsBack: showsBack) {
             ZStack {
                 if live == "loading" {
-                    L12Skeleton(rows: 2, tall: true)
+                    VStack(spacing: CheinSpace.side) {
+                        RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                            .fill(CheinColor.surface)
+                            .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.side * 2)
+                        RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                            .fill(CheinColor.surface)
+                            .frame(height: CheinSpace.rowHeight * 3)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .accessibilityLabel(L12Copy.processing.text(lang))
                 } else if live == "missing-param" {
                     L12Status(symbol: "exclamationmark.triangle", title: L12Copy.missingItem.text(lang), actionTitle: L12Copy.back.text(lang)) {
                         session.back()
@@ -105,7 +114,7 @@ struct MarketPassScreen: View {
     }
 
     private var facts: some View {
-        L12Group {
+        L12Group(radius: CheinRadius.m) {
             fact(L12Copy.kind, product.kind)
             Divider().padding(.leading, CheinSpace.side)
             fact(L12Copy.city, product.city)
@@ -123,12 +132,12 @@ struct MarketPassScreen: View {
     private func fact(_ key: CheinCopy, _ value: CheinCopy) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
             Text(key.text(lang))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: CheinSpace.side)
             Text(value.text(lang))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.trailing)
@@ -145,13 +154,28 @@ struct MarketPassScreen: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
-            L12Group {
+            L12Group(radius: CheinRadius.m) {
                 ForEach(Array(product.topics.enumerated()), id: \.offset) { index, topic in
                     if index > 0 { Divider().padding(.leading, CheinSpace.side) }
-                    L12Cell(title: topic.text(lang), chevron: true) {
+                    Button {
                         let topicID = "t\((index % 6) + 1)"
                         session.open("topic-detail", params: ["id": topicID])
+                    } label: {
+                        HStack(spacing: CheinSpace.side) {
+                            Text(topic.text(lang))
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: CheinSpace.side)
+                            Image(systemName: "chevron.right")
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textTertiary)
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinSpace.rowHeight)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -164,7 +188,7 @@ struct MarketPassScreen: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
-            L12Group {
+            L12Group(radius: CheinRadius.m) {
                 fact(L12Copy.price, CheinCopy(zh: product.price, en: product.price))
                 Divider().padding(.leading, CheinSpace.side)
                 fact(L12Copy.cash, CheinCopy(zh: product.price, en: product.price))
@@ -182,7 +206,22 @@ struct MarketPassScreen: View {
             if live == "signed-out" {
                 CheinButton(L12Copy.buy.text(lang)) { session.open("login") }
             } else if live == "unavailable" {
-                CheinButton(L12Copy.cantBuy.text(lang), enabled: false, disabledReason: L12Copy.deviceBlock.text(lang)) {}
+                VStack(spacing: L12Metric.tight) {
+                    Text(L12Copy.cantBuy.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                        .opacity(L12Metric.dimOpacity)
+                        .saturation(0.7)
+                    Text(L12Copy.deviceBlock.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                }
+                .accessibilityElement(children: .combine)
             } else if live == "requote" {
                 Text(L12Copy.quoteDown.text(lang))
                     .font(.chein(.footnote))
@@ -210,8 +249,8 @@ struct MarketPassScreen: View {
                 }
                 if gift {
                     Text(L12Copy.giftHint.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -229,8 +268,8 @@ struct MarketPassScreen: View {
                             .font(.chein(.footnote, weight: .bold))
                             .foregroundStyle(CheinColor.success)
                         Text(line.text(lang))
-                            .font(.chein(.body))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -289,6 +328,7 @@ struct MarketPassScreen: View {
             try? await Task.sleep(nanoseconds: 900_000_000)
             busy = nil
             live = "normal"
+            successTick += 1
         }
     }
 

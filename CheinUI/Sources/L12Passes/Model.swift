@@ -158,9 +158,9 @@ enum L12Data {
     static let shareActions: [L12ShareAction] = [
         L12ShareAction(id: "wechat", title: L12Copy.wechat, outcome: L12Copy.sentWechat, symbol: "bubble.left", copiesLink: false),
         L12ShareAction(id: "moments", title: L12Copy.moments, outcome: L12Copy.sharedMoments, symbol: "sparkles", copiesLink: false),
-        L12ShareAction(id: "link", title: L12Copy.copyLink, outcome: L12Copy.linkCopied, symbol: "link", copiesLink: true),
-        L12ShareAction(id: "poster", title: L12Copy.poster, outcome: L12Copy.posterReady, symbol: "photo", copiesLink: false),
-        L12ShareAction(id: "save", title: L12Copy.saveImage, outcome: L12Copy.savedPhotos, symbol: "square.and.arrow.down", copiesLink: false)
+        L12ShareAction(id: "link", title: L12Copy.copyLink, outcome: L12Copy.linkCopied, symbol: "square.and.arrow.up", copiesLink: true),
+        L12ShareAction(id: "poster", title: L12Copy.poster, outcome: L12Copy.posterReady, symbol: "camera", copiesLink: false),
+        L12ShareAction(id: "save", title: L12Copy.saveImage, outcome: L12Copy.savedPhotos, symbol: "arrow.down", copiesLink: false)
     ]
 }
 
@@ -169,7 +169,7 @@ enum L12Metric {
     static let hair = CheinSpace.side / 4
     static let none = CheinSpace.side - CheinSpace.side
     static let passWidth = CheinSpace.rowHeight * 4
-    static let passHeight = CheinSpace.rowHeight * 2 + CheinSpace.side
+    static let passHeight = CheinSpace.cta * 3
     static let wash = CheinSpace.rowHeight * 8
     static let washFar = CheinSpace.rowHeight * 6
     static let thumb = CheinSpace.rowHeight * 2
