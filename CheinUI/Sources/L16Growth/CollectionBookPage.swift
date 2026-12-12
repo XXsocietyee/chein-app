@@ -71,19 +71,20 @@ struct CollectionBookPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .firstTextBaseline) {
                 Text(item.title.text(lang))
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CheinSpace.side)
                 Text("\(item.names.count) / \(item.names.count + item.locked)")
-                    .font(.chein(.subhead))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textTertiary)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 3), spacing: CheinSpace.cardGap) {
                 ForEach(item.names.indices, id: \.self) { i in
-                    card(item.names[i], seal: item.seal, locked: false)
+                    card(item.names[i], deck: item, index: i, locked: false)
                 }
                 ForEach(0..<item.locked, id: \.self) { _ in
-                    card(CheinCopy(zh: "未解锁", en: "Locked"), seal: false, locked: true)
+                    card(CheinCopy(zh: "未解锁", en: "Locked"), deck: item, index: 0, locked: true)
                 }
             }
         }
@@ -94,44 +95,71 @@ struct CollectionBookPage: View {
             : "\(item.title.zh)，已收集 \(item.names.count) 个，未解锁 \(item.locked) 个"))
     }
 
-    private func card(_ name: CheinCopy, seal: Bool, locked: Bool) -> some View {
-        Button {
+    private struct LockedHatch: View {
+        var body: some View {
+            Canvas { context, size in
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(CheinColor.surface))
+                let stripe = CheinRadius.xs
+                var x = -size.height
+                while x < size.width + size.height {
+                    var path = Path()
+                    path.move(to: CGPoint(x: x, y: size.height))
+                    path.addLine(to: CGPoint(x: x + stripe, y: size.height))
+                    path.addLine(to: CGPoint(x: x + stripe + size.height, y: 0))
+                    path.addLine(to: CGPoint(x: x + size.height, y: 0))
+                    path.closeSubpath()
+                    context.fill(path, with: .color(CheinColor.secondaryFill))
+                    x += stripe * 2
+                }
+            }
+        }
+    }
+
+    private func wash(_ index: Int) -> Color {
+        let tones = [CheinColor.accent, CheinColor.success, CheinColor.warning, CheinColor.sealInk, CheinColor.textSecondary]
+        return tones[index % tones.count].opacity(0.45)
+    }
+
+    private func card(_ name: CheinCopy, deck: CollectionDeck, index: Int, locked: Bool) -> some View {
+        L16HitButton {
             if locked {
                 bus.say(CheinCopy(zh: "继续探索解锁", en: "Keep exploring to unlock"), lang: lang)
-            } else if seal {
+            } else if deck.seal {
                 bus.say(CheinCopy(zh: "\(name.zh) · 已盖印", en: "\(name.en) · Stamped"), lang: lang)
             } else {
-                bus.say(CheinCopy(zh: "已查看「\(name.zh)」", en: "Opened “\(name.en)”"), lang: lang)
+                bus.say(name, lang: lang)
             }
         } label: {
             ZStack(alignment: .bottomLeading) {
-                if seal && !locked {
+                if deck.seal && !locked {
                     CheinColor.primaryFill
                     Text(String(name.zh.prefix(1)))
                         .font(.chein(.title2, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
                         .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
+                        .rotationEffect(.degrees(-6))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityHidden(true)
                 } else if locked {
-                    CheinColor.secondaryFill
+                    LockedHatch()
                 } else {
-                    CheinColor.surface
+                    wash(index)
                 }
-                Text(name.text(lang))
+                Text(locked ? CheinCopy(zh: "未解锁", en: "Locked").text(lang) : name.text(lang))
                     .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(seal && !locked ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .foregroundStyle(deck.seal && !locked ? CheinColor.primaryText : (locked ? CheinColor.textTertiary : CheinColor.textPrimary))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(CheinRadius.xs)
             }
-            .frame(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop)
+            .aspectRatio(3.0 / 4.0, contentMode: .fit)
+            .frame(maxWidth: .infinity)
             .clipShape(CheinRadius.continuous(CheinRadius.s))
         }
-        .buttonStyle(L16Press())
         .accessibilityLabel(Text(locked
             ? CheinCopy(zh: "未解锁", en: "Locked").text(lang)
-            : (seal
-                ? CheinCopy(zh: "印章 \(name.zh)", en: "Stamp \(name.en)").text(lang)
-                : name.text(lang))))
+            : (deck.seal
+                ? CheinCopy(zh: "印章 \(name.zh)", en: "Stamps \(name.en)").text(lang)
+                : CheinCopy(zh: "\(deck.title.zh) \(name.zh)", en: "\(deck.title.en) \(name.en)").text(lang))))
     }
 }

@@ -19,7 +19,7 @@ struct AppealPage: View {
     var body: some View {
         L16Page(title: CheinCopy(zh: "我的申诉", en: "My appeals"), trail: { EmptyView() }) {
             if phase == "signed-out" {
-                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看申诉", en: "Log in to view appeals"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) { bus.push("login", lang: lang) }
+                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看申诉", en: "Sign in to view appeals"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push("login", lang: lang) }
             } else {
                 L16Group {
                     Button {
@@ -52,7 +52,7 @@ struct AppealPage: View {
                 case "loading":
                     L16Skeleton()
                 case "error":
-                    L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "申诉记录加载失败", en: "Couldn’t load appeal records"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
+                    L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "申诉记录加载失败", en: "Couldn’t load appeal records"), detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
                 case "empty":
                     L16Status(symbol: "shield", title: CheinCopy(zh: "还没有申诉记录", en: "No appeal records yet"), detail: CheinCopy(zh: "对计分或成绩有异议时，可以在本局计分页申诉", en: "If you dispute scoring or results, you can appeal on this round's scoring page"))
                 default:
@@ -93,26 +93,41 @@ struct AppealPage: View {
     private var rows: some View {
         if filtered.isEmpty {
             L16Status(symbol: "tray", title: tab == 2
-                ? CheinCopy(zh: "还没有已有结论的申诉", en: "No appeals with a result yet")
+                ? CheinCopy(zh: "还没有已有结论的申诉", en: "No appeals with a ruling yet")
                 : CheinCopy(zh: "没有处理中的申诉", en: "No appeals in progress"))
         } else {
             L16Group {
                 ForEach(filtered) { item in
-                    L16LinkRow(
-                        title: item.title.text(lang),
-                        subtitle: item.result == nil ? item.sub.text(lang) : "\(item.sub.text(lang)) · \(item.result?.text(lang) ?? "")"
-                    ) {
+                    L16HitButton {
                         bus.push("orient-score", param: item.session, lang: lang)
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        L16Tag(
-                            text: item.decided
-                                ? CheinCopy(zh: "已有结论", en: "Concluded").text(lang)
-                                : CheinCopy(zh: "处理中", en: "Processing").text(lang),
-                            tone: item.decided && item.result?.zh == "已采纳" ? .success : (item.decided ? .secondary : .warning)
-                        )
-                        .padding(.trailing, CheinSpace.rowHeight)
-                        .allowsHitTesting(false)
+                    } label: {
+                        HStack(alignment: .center, spacing: CheinSpace.side) {
+                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                                    Text(item.title.text(lang))
+                                        .font(.chein(.body, weight: .semibold))
+                                        .foregroundStyle(CheinColor.textPrimary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    L16Tag(
+                                        text: item.decided
+                                            ? CheinCopy(zh: "已有结论", en: "Concluded").text(lang)
+                                            : CheinCopy(zh: "处理中", en: "Processing").text(lang),
+                                        tone: item.decided && item.result?.zh == "已采纳" ? .success : (item.decided ? .secondary : .warning)
+                                    )
+                                }
+                                Text(item.result == nil ? item.sub.text(lang) : "\(item.sub.text(lang)) · \(item.result?.text(lang) ?? "")")
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinColor.textTertiary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Image(systemName: "chevron.right")
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textTertiary)
+                        }
+                        .frame(minHeight: CheinSpace.rowHeight)
+                        .padding(.horizontal, CheinSpace.side)
+                        .contentShape(Rectangle())
                     }
                 }
             }

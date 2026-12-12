@@ -1,6 +1,28 @@
 import SwiftUI
 import CheinDesign
 
+struct L16HitButton<Label: View>: View {
+    private let haptic: CheinHaptic
+    private let action: () -> Void
+    private let label: () -> Label
+    @State private var taps = 0
+
+    init(haptic: CheinHaptic = .selection, action: @escaping () -> Void, @ViewBuilder label: @escaping () -> Label) {
+        self.haptic = haptic
+        self.action = action
+        self.label = label
+    }
+
+    var body: some View {
+        Button(action: {
+            taps += 1
+            action()
+        }, label: label)
+        .buttonStyle(L16Press())
+        .cheinHaptic(haptic, trigger: taps)
+    }
+}
+
 struct ReportPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
@@ -18,8 +40,16 @@ struct ReportPage: View {
         _phase = State(initialValue: state)
     }
 
-    private var title: CheinCopy {
-        CheinCopy(zh: "举报", en: "Report")
+    private var pageTitle: CheinCopy {
+        switch target {
+        case "帖文": CheinCopy(zh: "举报帖文", en: "Report post")
+        case "用户": CheinCopy(zh: "举报用户", en: "Report user")
+        case "活动": CheinCopy(zh: "举报活动", en: "Report event")
+        case "俱乐部": CheinCopy(zh: "举报俱乐部", en: "Report club")
+        case "内容": CheinCopy(zh: "举报内容", en: "Report content")
+        case let word? where !word.isEmpty: CheinCopy(zh: "举报\(word)", en: "Report \(word)")
+        default: CheinCopy(zh: "举报", en: "Report")
+        }
     }
 
     private var targetWord: CheinCopy {
@@ -40,33 +70,50 @@ struct ReportPage: View {
         detail.trimmingCharacters(in: .whitespacesAndNewlines).count >= 5
     }
 
+    private var showsBar: Bool {
+        switch phase {
+        case "loading", "load-failed", "submitting", "success", "failed", "unknown":
+            false
+        default:
+            true
+        }
+    }
+
     var body: some View {
-        L16Page(title: title) {
-            switch phase {
-            case "loading":
-                L16Status(spinning: true, title: CheinCopy(zh: "正在读取举报原因", en: "Loading report reasons"))
-            case "load-failed":
-                L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "暂时无法举报", en: "Can't report right now"), detail: CheinCopy(zh: "举报原因没有加载出来，请检查网络", en: "Report reasons didn't load. Check your network"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
-                CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { bus.pop() }
-                    .padding(.horizontal, CheinSpace.side)
-            case "submitting":
-                L16Status(spinning: true, title: CheinCopy(zh: "正在提交举报", en: "Submitting report"), detail: CheinCopy(zh: "请勿离开本页", en: "Please don't leave this page"))
-            case "success":
-                L16Status(symbol: "checkmark.circle", title: CheinCopy(zh: "举报已提交", en: "Report submitted"), detail: CheinCopy(zh: "受理编号 RP20261211-0231。处理进度会通过系统消息通知你。", en: "Case RP20261211-0231. Progress arrives in system messages."), actionTitle: CheinCopy(zh: "知道了", en: "Got it")) { bus.pop() }
-                CheinButton(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), kind: .secondary) { bus.push("report-list", lang: lang) }
-                    .padding(.horizontal, CheinSpace.side)
-            case "failed":
-                L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报没有提交成功", en: "Report couldn't be submitted"), detail: CheinCopy(zh: "说明里包含无法识别的内容，请修改后再试", en: "The description contains unrecognizable content. Edit it and try again"), actionTitle: CheinCopy(zh: "返回修改", en: "Back to edit")) { phase = "form" }
-                CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { bus.pop() }
-                    .padding(.horizontal, CheinSpace.side)
-            case "unknown":
-                L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "提交结果未知", en: "Submission result unknown"), detail: CheinCopy(zh: "网络中断，暂时无法确认是否已提交。再试一次不会重复提交。", en: "Network interrupted; can’t confirm if it was submitted yet. Trying again won’t submit twice."), actionTitle: CheinCopy(zh: "再试一次", en: "Try again")) { phase = "submitting" }
-                CheinButton(CheinCopy(zh: "稍后再说", en: "Maybe later").text(lang), kind: .secondary) { bus.pop() }
-                    .padding(.horizontal, CheinSpace.side)
-            case "form":
-                form
-            default:
-                reasons
+        ZStack(alignment: .bottom) {
+            L16Page(title: pageTitle) {
+                switch phase {
+                case "loading":
+                    L16Status(spinning: true, title: CheinCopy(zh: "正在读取举报原因", en: "Loading report reasons"))
+                case "load-failed":
+                    L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "暂时无法举报", en: "Can't report right now"), detail: CheinCopy(zh: "举报原因没有加载出来，请检查网络", en: "Report reasons didn't load. Check your network"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
+                    CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { bus.pop() }
+                        .padding(.horizontal, CheinSpace.side)
+                case "submitting":
+                    L16Status(spinning: true, title: CheinCopy(zh: "正在提交举报", en: "Submitting report"), detail: CheinCopy(zh: "请勿离开本页", en: "Please don't leave this page"))
+                case "success":
+                    L16Status(symbol: "checkmark.circle", title: CheinCopy(zh: "举报已提交", en: "Report submitted"), detail: CheinCopy(zh: "受理编号 RP20261211-0231。处理进度会通过系统消息通知你。", en: "Case no. RP20261211-0231. You'll be notified of progress through system messages."), actionTitle: CheinCopy(zh: "知道了", en: "Got it")) { bus.pop() }
+                    CheinButton(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), kind: .secondary) { bus.push("report-list", lang: lang) }
+                        .padding(.horizontal, CheinSpace.side)
+                case "failed":
+                    L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报没有提交成功", en: "Report couldn't be submitted"), detail: CheinCopy(zh: "说明里包含无法识别的内容，请修改后再试", en: "The description contains unrecognizable content. Edit it and try again"), actionTitle: CheinCopy(zh: "返回修改", en: "Back to edit")) { phase = "form" }
+                    CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { bus.pop() }
+                        .padding(.horizontal, CheinSpace.side)
+                case "unknown":
+                    L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "提交结果未知", en: "Submission result unknown"), detail: CheinCopy(zh: "网络中断，暂时无法确认是否已提交。再试一次不会重复提交。", en: "Network interrupted; can’t confirm if it was submitted yet. Trying again won’t submit twice."), actionTitle: CheinCopy(zh: "再试一次", en: "Try again")) { phase = "submitting" }
+                    CheinButton(CheinCopy(zh: "稍后再说", en: "Maybe later").text(lang), kind: .secondary) { bus.pop() }
+                        .padding(.horizontal, CheinSpace.side)
+                case "form":
+                    form
+                default:
+                    reasons
+                }
+                if showsBar {
+                    Color.clear.frame(height: CheinSpace.cta + CheinSpace.sectionTop)
+                }
+            }
+            if showsBar {
+                bar
             }
         }
         .task(id: phase) {
@@ -92,7 +139,7 @@ struct ReportPage: View {
             L16Group {
                 ForEach(L16Library.reportReasons.indices, id: \.self) { i in
                     let item = L16Library.reportReasons[i]
-                    Button {
+                    L16HitButton {
                         reason = item.0.zh
                     } label: {
                         HStack(alignment: .center, spacing: CheinSpace.side) {
@@ -109,16 +156,18 @@ struct ReportPage: View {
                                 }
                             }
                             Spacer(minLength: CheinSpace.side)
-                            Image(systemName: reason == item.0.zh ? "checkmark.circle.fill" : "circle")
-                                .font(.chein(.title3))
-                                .foregroundStyle(reason == item.0.zh ? CheinColor.success : CheinColor.textTertiary)
+                            Image(systemName: "checkmark")
+                                .font(.chein(.body, weight: .bold))
+                                .foregroundStyle(CheinColor.accent)
+                                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                                .opacity(reason == item.0.zh ? 1 : 0)
+                                .accessibilityHidden(reason != item.0.zh)
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
                         .padding(.horizontal, CheinSpace.side)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(L16Press())
-                    .accessibilityAddTraits(reason == item.0.zh ? .isSelected : [])
+                    .accessibilityAddTraits(reason == item.0.zh ? .isSelected : AccessibilityTraits())
                 }
             }
             Text(CheinCopy(zh: "恶意举报会影响你的账号信誉", en: "Malicious reports affect your account reputation").text(lang))
@@ -126,34 +175,41 @@ struct ReportPage: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
-            L16Submit(
-                title: CheinCopy(zh: "下一步", en: "Next").text(lang),
-                ready: !reason.isEmpty,
-                missing: CheinCopy(zh: "请选择原因", en: "Choose a reason").text(lang)
-            ) { phase = "form" }
-            .padding(.horizontal, CheinSpace.side)
         }
     }
 
     private var form: some View {
         let current = chosen ?? L16Library.reportReasons[2]
+        let shown = formHint
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Text(CheinCopy(zh: "举报原因：\(current.0.zh)", en: "Reason: \(current.0.en)").text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
+            (
+                Text(CheinCopy(zh: "举报原因：", en: "Report reason: ").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                + Text(current.0.text(lang))
+                    .font(.chein(.subhead, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+            )
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, CheinSpace.side)
             if let note = current.2 {
                 L16Banner(text: note.text(lang))
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                Text(CheinCopy(zh: "具体说明", en: "Details").text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                HStack(spacing: 0) {
+                    Text(CheinCopy(zh: "具体说明", en: "Details").text(lang))
+                        .foregroundStyle(CheinColor.textTertiary)
+                    Text(" *")
+                        .foregroundStyle(CheinColor.destructive)
+                }
+                .font(.chein(.footnote, weight: .medium))
                 L16TextArea(placeholder: CheinCopy(zh: "写一下具体发生了什么，便于平台核实", en: "Describe what happened so we can verify").text(lang), text: $detail, limit: 300)
-                Text(hint.isEmpty ? (formReady ? CheinCopy(zh: "描述清晰会更快处理", en: "A clear description gets handled faster").text(lang) : CheinCopy(zh: "至少 5 个字", en: "At least 5 characters").text(lang)) : hint)
+                    .onChange(of: detail) { _, _ in
+                        if formReady { hint = "" }
+                    }
+                Text(shown.0)
                     .font(.chein(.footnote))
-                    .foregroundStyle(hint.isEmpty ? CheinColor.textSecondary : CheinColor.destructive)
+                    .foregroundStyle(shown.1 ? CheinColor.destructive : CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, CheinSpace.side)
@@ -162,13 +218,14 @@ struct ReportPage: View {
                     ForEach(shots, id: \.self) { shot in
                         ZStack(alignment: .topTrailing) {
                             RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
-                                .fill(CheinColor.surface)
+                                .fill(CheinColor.secondaryFill)
+                                .aspectRatio(1, contentMode: .fit)
                                 .overlay {
                                     Image(systemName: "photo")
                                         .font(.chein(.title3))
                                         .foregroundStyle(CheinColor.textSecondary)
                                 }
-                            Button {
+                            L16HitButton {
                                 shots.removeAll { $0 == shot }
                             } label: {
                                 Image(systemName: "xmark")
@@ -176,12 +233,10 @@ struct ReportPage: View {
                                     .foregroundStyle(CheinColor.textPrimary)
                                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             }
-                            .buttonStyle(L16Press())
                             .accessibilityLabel(Text(CheinCopy(zh: "删除截图", en: "Delete screenshot").text(lang)))
                         }
-                        .frame(minHeight: CheinSpace.rowHeight + CheinSpace.side)
                     }
-                    Button {
+                    L16HitButton {
                         if shots.count >= 3 {
                             bus.say(CheinCopy(zh: "最多 3 张截图", en: "Up to 3 screenshots"), lang: lang)
                         } else {
@@ -196,11 +251,11 @@ struct ReportPage: View {
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.side)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .aspectRatio(1, contentMode: .fit)
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                     }
-                    .buttonStyle(L16Press())
                 }
                 Text(CheinCopy(zh: "被举报方看不到你的身份。", en: "The reported party can’t see your identity.").text(lang))
                     .font(.chein(.caption))
@@ -208,19 +263,47 @@ struct ReportPage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, CheinSpace.side)
-            HStack(spacing: CheinSpace.side) {
-                CheinButton(CheinCopy(zh: "换个原因", en: "Choose another reason").text(lang), kind: .secondary) { phase = "normal" }
-                L16Submit(
-                    title: CheinCopy(zh: "提交举报", en: "Submit report").text(lang),
-                    ready: formReady,
-                    missing: CheinCopy(zh: "请至少写 5 个字说明", en: "Write at least 5 characters").text(lang)
-                ) {
-                    hint = ""
-                    phase = "submitting"
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
         }
+    }
+
+    private var formHint: (String, Bool) {
+        if !hint.isEmpty { return (hint, true) }
+        if formReady {
+            return (CheinCopy(zh: "描述清晰会更快处理", en: "A clear description gets handled faster").text(lang), false)
+        }
+        return (CheinCopy(zh: "至少 5 个字", en: "At least 5 characters").text(lang), false)
+    }
+
+    @ViewBuilder
+    private var bar: some View {
+        Group {
+            if phase == "form" {
+                HStack(spacing: CheinSpace.side) {
+                    CheinButton(CheinCopy(zh: "换个原因", en: "Choose another reason").text(lang), kind: .secondary) { phase = "normal" }
+                    CheinButton(CheinCopy(zh: "提交举报", en: "Submit report").text(lang)) {
+                        let text = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if text.count < 5 {
+                            hint = CheinCopy(zh: "请至少写 5 个字说明", en: "Write at least 5 characters").text(lang)
+                        } else {
+                            hint = ""
+                            phase = "submitting"
+                        }
+                    }
+                    .opacity(formReady ? 1 : 0.38)
+                }
+            } else {
+                CheinButton(CheinCopy(zh: "下一步", en: "Next").text(lang), enabled: !reason.isEmpty) {
+                    phase = "form"
+                }
+                .opacity(reason.isEmpty ? 0.38 : 1)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinSpace.sectionTop)
+        .background(
+            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .center)
+        )
     }
 }
 
@@ -242,11 +325,11 @@ struct ReportListPage: View {
         L16Page(title: CheinCopy(zh: "我的举报", en: "My reports")) {
             switch phase {
             case "signed-out":
-                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看", en: "Log in to view"), detail: CheinCopy(zh: "登录后查看举报进度", en: "Log in to view report progress"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) { bus.push("login", lang: lang) }
+                L16Status(symbol: "person", title: CheinCopy(zh: "登录后查看", en: "Sign in to view"), detail: CheinCopy(zh: "登录后查看举报进度", en: "Sign in to view report progress"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push("login", lang: lang) }
             case "loading":
                 L16Skeleton()
             case "error":
-                L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Couldn't load report records"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
+                L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Report history failed to load"), detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
             case "empty":
                 L16Status(symbol: "shield", title: CheinCopy(zh: "还没有举报记录", en: "No reports yet"), detail: CheinCopy(zh: "在帖文、用户或活动的「更多」里可以举报", en: "You can report from “More” on a post, user, or event"))
             default:
@@ -278,17 +361,37 @@ struct ReportListPage: View {
         } else {
             L16Group {
                 ForEach(rows) { report in
-                    L16LinkRow(
-                        title: "\(report.target.text(lang)) · \(report.reason.text(lang))",
-                        subtitle: [report.created, report.eta?.text(lang)].compactMap { $0 }.joined(separator: "\n")
-                    ) {
+                    L16HitButton {
                         bus.push("report-detail", param: report.id, lang: lang)
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        L16Tag(text: report.stage.text(lang), tone: report.tone)
-                            .padding(.trailing, CheinSpace.rowHeight)
-                            .padding(.top, CheinRadius.xs)
-                            .allowsHitTesting(false)
+                    } label: {
+                        HStack(alignment: .center, spacing: CheinSpace.side) {
+                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                                    Text("\(report.target.text(lang)) · \(report.reason.text(lang))")
+                                        .font(.chein(.body, weight: .semibold))
+                                        .foregroundStyle(CheinColor.textPrimary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    L16Tag(text: report.stage.text(lang), tone: report.tone)
+                                }
+                                Text(report.created)
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinColor.textTertiary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if let eta = report.eta {
+                                    Text(eta.text(lang))
+                                        .font(.chein(.footnote))
+                                        .foregroundStyle(CheinColor.textTertiary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            Image(systemName: "chevron.right")
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textTertiary)
+                        }
+                        .frame(minHeight: CheinSpace.rowHeight)
+                        .padding(.horizontal, CheinSpace.side)
+                        .contentShape(Rectangle())
                     }
                 }
             }
@@ -345,7 +448,6 @@ struct ReportDetailPage: View {
     }
 
     private var appealing: Bool { phase == "appealing" }
-    private var ready: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines).count >= 10 }
     private var missing: String { CheinCopy(zh: "请至少写 10 个字说明异议", en: "Write at least 10 characters explaining your objection").text(lang) }
 
     var body: some View {
@@ -366,7 +468,7 @@ struct ReportDetailPage: View {
         .sheet(item: $sheet) { item in
             switch item {
             case .form:
-                L16Sheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal"), ready: ready, missing: missing, onConfirm: nextAppeal) {
+                L16Sheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
                     L16TextArea(placeholder: CheinCopy(zh: "说明你对处理结论的异议和相关事实", en: "Explain your objection to the decision and the relevant facts").text(lang), text: $draft, limit: 300)
                     if !hint.isEmpty {
                         Text(hint)
@@ -374,7 +476,7 @@ struct ReportDetailPage: View {
                             .foregroundStyle(CheinColor.destructive)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    L16Submit(title: CheinCopy(zh: "下一步", en: "Next").text(lang), ready: ready, missing: missing, action: nextAppeal)
+                    CheinButton(CheinCopy(zh: "下一步", en: "Next").text(lang), action: nextAppeal)
                 }
                 .l16SheetChrome(full: true)
             case .confirm:
@@ -389,7 +491,7 @@ struct ReportDetailPage: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(CheinSpace.side)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                     CheinButton(CheinCopy(zh: "返回修改", en: "Back to edit").text(lang), kind: .secondary) { sheet = .form }
                     CheinButton(CheinCopy(zh: "确认提交", en: "Confirm submission").text(lang)) {
                         sheet = .busy
@@ -499,7 +601,7 @@ struct ReportDetailPage: View {
     private var nodes: [(String, String)] {
         var list: [(CheinCopy, String)] = [(CheinCopy(zh: "举报已提交", en: "Report submitted"), report.created)]
         if report.stage.zh == "已受理" || report.stage.zh == "调查中" || report.decided {
-            list.append((CheinCopy(zh: "进入「已受理」", en: "Enter \"Accepted\""), report.created))
+            list.append((CheinCopy(zh: "进入「已受理」", en: "Enter \"Accepted\""), acceptedStamp(report.created)))
         }
         if report.stage.zh == "调查中" || report.decided {
             list.append((CheinCopy(zh: "进入「调查中」", en: "Enter \"Under investigation\""), "2026-12-09 10:00"))
@@ -513,13 +615,19 @@ struct ReportDetailPage: View {
         return list.map { ($0.0.text(lang), $0.1) }
     }
 
+    private func acceptedStamp(_ created: String) -> String {
+        guard let range = created.range(of: #"\d{2}:\d{2}$"#, options: .regularExpression) else { return created }
+        return created.replacingCharacters(in: range, with: "22:30")
+    }
+
     private var timeline: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             ForEach(nodes.indices, id: \.self) { i in
                 HStack(alignment: .top, spacing: CheinSpace.side) {
                     Circle()
-                        .fill(i == nodes.count - 1 ? CheinColor.success : CheinColor.textTertiary)
+                        .fill(i == nodes.count - 1 ? CheinColor.accent : CheinColor.textTertiary)
                         .frame(width: CheinRadius.s, height: CheinRadius.s)
+                        .padding(.top, CheinRadius.xs)
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         Text(nodes[i].0)
                             .font(.chein(.body, weight: i == nodes.count - 1 ? .semibold : .regular))
@@ -527,7 +635,7 @@ struct ReportDetailPage: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Text(nodes[i].1)
                             .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
+                            .foregroundStyle(CheinColor.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
