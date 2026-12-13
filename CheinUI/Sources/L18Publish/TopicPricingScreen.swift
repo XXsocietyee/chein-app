@@ -540,13 +540,13 @@ struct PriceQuote {
             shareMode: 1,
             shareRate: 20,
             fixedFee: 0,
-            blurb: CheinCopy(zh: "专注城市夜行与老建筑导览的俱乐部，每周两场带队活动。", en: "A club for night walks and old-building tours, with two guided sessions a week."),
+            blurb: CheinCopy(zh: "专注城市夜行与老建筑导览的俱乐部，每周两场带队活动。", en: "A club focused on city night walks and old-building tours, with two guided sessions a week."),
             rows: [
                 Row(key: CheinCopy(zh: "主理人", en: "Host"), value: CheinCopy(zh: "阿柚", en: "Ayou")),
                 Row(key: CheinCopy(zh: "所在城市", en: "City"), value: CheinCopy(zh: "上海", en: "Shanghai")),
-                Row(key: CheinCopy(zh: "俱乐部类型", en: "Club type"), value: CheinCopy(zh: "城市探索", en: "City exploring")),
+                Row(key: CheinCopy(zh: "俱乐部类型", en: "Club type"), value: CheinCopy(zh: "城市探索", en: "City exploration")),
                 Row(key: CheinCopy(zh: "成员数", en: "Members"), value: CheinCopy(zh: "26 人", en: "26 people")),
-                Row(key: CheinCopy(zh: "等级", en: "Level"), value: CheinCopy(zh: "Lv.3 活跃俱乐部", en: "Lv.3 Active club"))
+                Row(key: CheinCopy(zh: "等级", en: "Level"), value: CheinCopy(zh: "Lv.3 活跃俱乐部", en: "Lv.3 Active Club"))
             ],
             foot: CheinCopy(zh: "开售后条款锁定，按实际票款分成结算", en: "Terms lock once on sale; settled by revenue share of actual ticket sales")
         ),
@@ -558,15 +558,15 @@ struct PriceQuote {
             shareMode: 2,
             shareRate: 0,
             fixedFee: 15,
-            blurb: CheinCopy(zh: "外滩边上的烘焙工坊，可承接 20 人以内的小团。", en: "A bakery by the Bund that can host groups of up to 20."),
+            blurb: CheinCopy(zh: "外滩边上的烘焙工坊，可承接 20 人以内的小团。", en: "Bakery workshop on the Bund, hosts small groups of up to 20."),
             rows: [
                 Row(key: CheinCopy(zh: "品类", en: "Category"), value: CheinCopy(zh: "咖啡 · 烘焙", en: "Coffee · Bakery")),
                 Row(key: CheinCopy(zh: "可容纳", en: "Capacity"), value: CheinCopy(zh: "20 人", en: "20 people")),
-                Row(key: CheinCopy(zh: "适合路线", en: "Fits"), value: CheinCopy(zh: "城市定向 · 自由探索", en: "City Orienteering · Free Explore")),
-                Row(key: CheinCopy(zh: "可承接时段", en: "Hours they can host"), value: CheinCopy(zh: "每天 10:00–18:00", en: "Daily 10:00–18:00")),
-                Row(key: CheinCopy(zh: "收费方式", en: "Fee"), value: CheinCopy(zh: "收费承接", en: "Paid hosting")),
-                Row(key: CheinCopy(zh: "营业时间", en: "Opening hours"), value: CheinCopy(zh: "09:00–21:00", en: "09:00–21:00")),
-                Row(key: CheinCopy(zh: "门店地址", en: "Address"), value: CheinCopy(zh: "中山东二路 1 号", en: "1 Zhongshan East 2nd Road"), link: true)
+                Row(key: CheinCopy(zh: "适合路线", en: "Suitable routes"), value: CheinCopy(zh: "城市定向 · 自由探索", en: "City Orienteering · Free Explore")),
+                Row(key: CheinCopy(zh: "可承接时段", en: "Available time slots"), value: CheinCopy(zh: "每天 10:00–18:00", en: "Daily 10:00-18:00")),
+                Row(key: CheinCopy(zh: "收费方式", en: "Fee method"), value: CheinCopy(zh: "收费承接", en: "Paid hosting")),
+                Row(key: CheinCopy(zh: "营业时间", en: "Business hours"), value: CheinCopy(zh: "09:00–21:00", en: "09:00–21:00")),
+                Row(key: CheinCopy(zh: "门店地址", en: "Store address"), value: CheinCopy(zh: "中山东二路 1 号", en: "1 Zhongshan East 2nd Road"), link: true)
             ],
             foot: CheinCopy(zh: "开售后条款锁定，按实际核销人数结算", en: "Terms lock once on sale; settled by actual redeemed attendees")
         ),
@@ -582,9 +582,9 @@ struct PriceQuote {
             rows: [
                 Row(key: CheinCopy(zh: "品类", en: "Category"), value: CheinCopy(zh: "书店 · 文创", en: "Bookstores · Creative goods")),
                 Row(key: CheinCopy(zh: "可容纳", en: "Capacity"), value: CheinCopy(zh: "12 人", en: "12 people")),
-                Row(key: CheinCopy(zh: "收费方式", en: "Fee"), value: CheinCopy(zh: "免费承接", en: "Free hosting")),
-                Row(key: CheinCopy(zh: "合作诉求", en: "What they want"), value: CheinCopy(zh: "希望带来更多年轻读者", en: "Wants more young readers")),
-                Row(key: CheinCopy(zh: "门店地址", en: "Address"), value: CheinCopy(zh: "复兴中路 505 号", en: "505 Middle Fuxing Road"), link: true)
+                Row(key: CheinCopy(zh: "收费方式", en: "Fee method"), value: CheinCopy(zh: "免费承接", en: "Take on for free")),
+                Row(key: CheinCopy(zh: "合作诉求", en: "Collaboration request"), value: CheinCopy(zh: "希望带来更多年轻读者", en: "Hoping to bring in more young readers")),
+                Row(key: CheinCopy(zh: "门店地址", en: "Store address"), value: CheinCopy(zh: "复兴中路 505 号", en: "505 Middle Fuxing Road"), link: true)
             ],
             foot: CheinCopy(zh: "开售后阵容锁定，引流型合作不产生现金分成", en: "Lineup locks once on sale; promotional partnerships have no cash revenue share")
         )
