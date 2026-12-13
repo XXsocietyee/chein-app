@@ -11,6 +11,7 @@ struct PublishMapScreen: View {
     @State private var nodes: [MapStop]
     @State private var selected: Int = 0
     @State private var opened: String?
+    @State private var dragging: String?
 
     struct MapStop: Identifiable, Equatable {
         var id: String
@@ -35,10 +36,18 @@ struct PublishMapScreen: View {
             VStack {
                 nav
                 Spacer(minLength: CheinSpace.side)
+                HStack {
+                    Spacer(minLength: CheinSpace.side)
+                    addButton
+                }
+                .padding(.trailing, CheinSpace.side)
+                .padding(.bottom, CheinSpace.cardGap)
                 card
                 hint
             }
         }
+        .animation(CheinMotion.push, value: nodes.count)
+        .modifier(L18SwipeBack { report(CheinCopy(zh: "已返回", en: "Went back")) })
         .overlay(alignment: .bottom) { toastView }
         .onChange(of: state) { _, next in
             live = next
@@ -51,8 +60,7 @@ struct PublishMapScreen: View {
     private var nav: some View {
         HStack {
             CheinBackButton {
-                opened = CheinLink.to("publish-topic")
-                report(CheinCopy(zh: "已回到创作", en: "Back to the draft"))
+                report(CheinCopy(zh: "已返回", en: "Went back"))
             }
             Spacer(minLength: CheinSpace.side)
             L18Label(copy: CheinCopy(zh: "地图模式", en: "Map mode"), style: .body, weight: .semibold, align: .center)
@@ -79,8 +87,12 @@ struct PublishMapScreen: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             .background(selected == index ? CheinColor.primaryFill : CheinColor.warning, in: Circle())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(stop.name.text(lang)))
+                    .buttonStyle(L18PressStyle())
+                    .scaleEffect(dragging == stop.id ? 1.03 : 1)
+                    .animation(CheinMotion.pop, value: dragging == stop.id)
+                    .accessibilityLabel(Text(lang == .en
+                        ? "Stop \(index + 1) \(stop.name.en), drag to move"
+                        : "第 \(index + 1) 个节点 \(stop.name.zh)，拖动可移动"))
                     .position(x: geo.size.width * stop.x, y: geo.size.height * stop.y)
                     .gesture(drag(index: index, in: geo.size))
                 }
@@ -97,19 +109,22 @@ struct PublishMapScreen: View {
                 path.addLine(to: CGPoint(x: size.width * stop.x, y: size.height * stop.y))
             }
         }
-        .stroke(CheinColor.warning)
+        .stroke(CheinColor.warning, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round, dash: [1, 9]))
     }
 
     private func drag(index: Int, in size: CGSize) -> some Gesture {
-        DragGesture(coordinateSpace: .named("l18map"))
+        DragGesture(minimumDistance: 12, coordinateSpace: .named("l18map"))
             .onChanged { value in
-                let x = min(max(value.location.x / size.width, 0.08), 0.92)
-                let y = min(max(value.location.y / size.height, 0.12), 0.78)
+                dragging = nodes[index].id
+                let x = min(max(value.location.x / size.width, 0.04), 0.96)
+                let y = min(max(value.location.y / size.height, 0.10), 0.78)
                 nodes[index].x = x
                 nodes[index].y = y
             }
-            .onEnded { _ in
-                report(CheinCopy(zh: "已移动节点位置", en: "Stop moved"))
+            .onEnded { value in
+                dragging = nil
+                let moved = abs(value.translation.width) >= 12 || abs(value.translation.height) >= 12
+                if moved { report(CheinCopy(zh: "已移动节点位置", en: "Stop moved")) }
             }
     }
 
@@ -133,7 +148,7 @@ struct PublishMapScreen: View {
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .background(CheinColor.primaryFill, in: Circle())
                     VStack(alignment: .leading) {
-                        L18Label(copy: stop.name, style: .body, weight: .semibold)
+                        L18Label(copy: stop.name.zh.isEmpty ? CheinCopy(zh: "未命名节点", en: "Untitled stop") : stop.name, style: .body, weight: .semibold)
                         L18Label(
                             copy: CheinCopy(zh: "\(stop.chapter.zh) · \(stop.place.zh)", en: "\(stop.chapter.en) · \(stop.place.en)"),
                             style: .footnote,
@@ -143,24 +158,26 @@ struct PublishMapScreen: View {
                     }
                     Spacer(minLength: CheinSpace.side)
                     CheinButton(CheinCopy(zh: "编辑", en: "Edit").text(lang), kind: .secondary) {
-                        opened = CheinLink.to("publish-topic")
-                        report(CheinCopy(zh: "已回到创作", en: "Back to the draft"))
+                        report(CheinCopy(zh: "已返回", en: "Went back"))
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .overlay(alignment: .topTrailing) { addButton }
     }
 
     private var addButton: some View {
         Button {
+            guard let chapter = nodes.last?.chapter else {
+                report(CheinCopy(zh: "先创建一个章节", en: "Create a chapter first"))
+                return
+            }
             let next = nodes.count + 1
             nodes.append(MapStop(
                 id: "new-\(next)",
                 name: CheinCopy(zh: "新节点", en: "New stop"),
-                chapter: CheinCopy(zh: "第一章", en: "Chapter 1"),
+                chapter: chapter,
                 place: CheinCopy(zh: "还没选地点", en: "No place picked yet"),
                 game: CheinCopy(zh: "细节观察", en: "Detail Watch"),
                 x: 0.5,
@@ -176,10 +193,9 @@ struct PublishMapScreen: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(CheinColor.primaryFill, in: Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .accessibilityLabel(CheinCopy(zh: "添加节点", en: "Add stop").text(lang))
         .cheinHaptic(.medium, trigger: nodes.count)
-        .padding(.trailing, CheinSpace.side)
     }
 
     private var hint: some View {
