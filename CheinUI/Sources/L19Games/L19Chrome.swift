@@ -469,7 +469,7 @@ extension L19Look {
     var previewFill: Color {
         switch background {
         case "plain": return CheinColor.settingsGround
-        case "map": return CheinColor.secondaryFill
+        case "map": return CheinColor.ground
         case "cover": return CheinColor.surface
         default:
             return family == "paper" ? CheinColor.primaryFill : CheinColor.ground

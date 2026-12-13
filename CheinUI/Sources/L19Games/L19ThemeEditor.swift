@@ -108,7 +108,32 @@ struct L19ThemeEditor: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 6, alignment: .topLeading)
-        .background(paper, in: CheinRadius.continuous(CheinRadius.l))
+        .background { previewGround }
+        .clipShape(CheinRadius.continuous(CheinRadius.l))
+    }
+
+    /// `.gameplay-bg-cover::before`: the theme cover, blurred 18 px at brightness .45 and scaled 1.15;
+    /// `.gameplay-bg-map::before`: the dark city map at 50 % over the look's paper.
+    @ViewBuilder
+    private var previewGround: some View {
+        switch model.look.background {
+        case "cover":
+            ZStack {
+                paper
+                L19Photo(name: "cover-\(theme.id)")
+                    .scaleEffect(1.15)
+                    .blur(radius: 18)
+                CheinColor.settingsGround.opacity(0.55)
+            }
+            .animation(CheinMotion.push, value: theme.id)
+        case "map":
+            ZStack {
+                paper
+                L19Photo(name: L19Media.map).opacity(0.5)
+            }
+        default:
+            paper
+        }
     }
 
     /// `第一章 ·` chapter name.
