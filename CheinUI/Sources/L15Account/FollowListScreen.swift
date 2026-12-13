@@ -8,6 +8,7 @@ struct FollowListScreen: View {
     @State private var phase: String
     @State private var tab = 0
     @State private var query = ""
+    @State private var busyID: String?
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -46,7 +47,10 @@ struct FollowListScreen: View {
                     )
                     search
                     list(fans: tab == 1)
+                        .id(tab)
+                        .transition(.opacity)
                 }
+                .scrollDismissesKeyboard(.immediately)
             }
         }
         .accessibilityInputLabels([Text(hub.text(C("关注与粉丝", "Following and followers")))])
@@ -90,10 +94,13 @@ struct FollowListScreen: View {
             ) { hub.go("clubs") }
         } else if phase == "normal" {
             VStack(spacing: 0) {
-                ForEach(visible) { person in
+                ForEach(Array(visible.enumerated()), id: \.element.id) { index, person in
                     row(person, fans: fans)
+                        .accountRise(index)
+                        .transition(.opacity)
                 }
             }
+            .animation(CheinMotion.glass, value: query)
         }
     }
 
@@ -151,29 +158,51 @@ struct FollowListScreen: View {
         let on = isOn(person, fans: fans)
         let title: CheinCopy = on
             ? (fans ? C("互相关注", "Mutual follows") : C("已关注", "Following"))
-            : (fans ? C("回关", "Follow back") : C("关注", "Following"))
+            : (fans ? C("回关", "Follow back") : C("关注", "Follow"))
+        let busy = busyID == person.id
         return Button {
+            guard busyID == nil else { return }
             if on {
                 hub.choose(C("不再关注？", "Unfollow?"), [
                     AccountAction(title: C("取消关注", "Unfollow"), destructive: true) {
-                        hub.following[person.id] = false
-                        hub.say(C("已取消关注", "Unfollowed"))
+                        flip(person, to: false)
                     }
                 ])
             } else {
-                hub.following[person.id] = true
-                hub.say(C("已关注", "Following"))
+                flip(person, to: true)
             }
         } label: {
-            Text(hub.text(title))
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.center)
-                .frame(minHeight: CheinHit.minimum)
-                .padding(.horizontal, CheinSpace.side)
-                .background(on ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())
+            ZStack {
+                Text(hub.text(title))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+                    .opacity(busy ? 0 : 1)
+                    .contentTransition(.opacity)
+                if busy {
+                    ProgressView()
+                        .tint(on ? CheinColor.textPrimary : CheinColor.primaryText)
+                }
+            }
+            .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
+            .frame(minHeight: CheinHit.minimum)
+            .padding(.horizontal, CheinSpace.side)
+            .background(on ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())
+            .animation(CheinMotion.pop, value: on)
         }
         .buttonStyle(AccountPressStyle())
+        .accessibilityLabel(Text("\(hub.text(title)) \(hub.text(person.name))"))
+    }
+
+    /// proto followRow: M.busy(500), then the pill flips and the outcome toasts.
+    private func flip(_ person: AccountPerson, to next: Bool) {
+        busyID = person.id
+        hub.pulse(.light)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.5))
+            busyID = nil
+            hub.following[person.id] = next
+            hub.say(next ? C("已关注", "Following") : C("已取消关注", "Unfollowed"))
+        }
     }
 }

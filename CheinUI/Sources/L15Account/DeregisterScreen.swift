@@ -16,6 +16,8 @@ struct DeregisterScreen: View {
     @State private var retrying = false
     @State private var refreshing = false
     @State private var rechecking = false
+    @State private var cancelling = false
+    @State private var meter: CGFloat = 0
 
     init(state: String) {
         self.state = state
@@ -56,7 +58,9 @@ struct DeregisterScreen: View {
                                     message: C("提交后进入七日冷静期，账号功能将暂停。冷静期结束后账号无法恢复。", "After submitting, a 7-day cooling-off period starts and account features are paused. After it ends, the account can't be recovered."),
                                     confirm: C("确认注销", "Confirm deletion"),
                                     destructive: true
-                                ) { phase = "submitting" }
+                                ) {
+                                    withAnimation(CheinMotion.glass) { phase = "submitting" }
+                                }
                             } else {
                                 formNote = hub.text(missing)
                                 hub.pulse(.warning)
@@ -94,31 +98,34 @@ struct DeregisterScreen: View {
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            // proto deregister bind: submitting → pending after 1.2 s.
+            try? await Task.sleep(for: .seconds(1.2))
             guard phase == "submitting" else { return }
-            phase = "pending"
+            withAnimation(CheinMotion.pop) { phase = "pending" }
             hub.say(C("注销申请已提交", "Account deletion request submitted"))
         }
         .task(id: retrying) {
             guard retrying else { return }
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard retrying else { return }
             retrying = false
-            phase = "normal"
+            withAnimation(CheinMotion.pop) { phase = "normal" }
+            hub.pulse(.success)
         }
         .task(id: refreshing) {
             guard refreshing else { return }
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard refreshing else { return }
             refreshing = false
-            phase = "normal"
+            withAnimation(CheinMotion.pop) { phase = "normal" }
+            hub.pulse(.success)
         }
         .task(id: rechecking) {
             guard rechecking else { return }
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard rechecking else { return }
             rechecking = false
-            phase = "normal"
+            withAnimation(CheinMotion.pop) { phase = "normal" }
             hub.say(C("已无阻断事项", "No blockers left"))
         }
         .modifier(LaneChrome())
@@ -226,7 +233,10 @@ struct DeregisterScreen: View {
                         Capsule()
                             .fill(CheinColor.success)
                             .frame(maxWidth: .infinity)
-                            .scaleEffect(x: 1.0 / 7.0, anchor: .leading)
+                            .scaleEffect(x: max(meter, 0.001), anchor: .leading)
+                    }
+                    .onAppear {
+                        withAnimation(CheinMotion.sheet.delay(0.2)) { meter = 1.0 / 7.0 }
                     }
                 Text(hub.text(C("七日冷静期 · 第 1 天", "7-day cooling-off period · Day 1")))
                     .font(.chein(.caption))
@@ -238,25 +248,35 @@ struct DeregisterScreen: View {
                     message: C("撤销后账号立即恢复正常使用", "Once undone, your account returns to normal immediately"),
                     confirm: C("撤销申请", "Cancel request")
                 ) {
-                    Task {
-                        try? await Task.sleep(for: .seconds(AccountMetrics.settle))
-                        phase = "normal"
+                    // proto deregCancel: M.busy(600), then the form returns.
+                    cancelling = true
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(0.6))
+                        cancelling = false
+                        withAnimation(CheinMotion.pop) { phase = "normal" }
                         hub.say(C("已撤销注销申请，账号已恢复", "Account deletion canceled; your account is restored"))
                     }
                 }
             } label: {
-                Text(hub.text(C("撤销注销申请", "Cancel account deletion request")))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.secondaryFill, in: Capsule())
+                HStack(spacing: AccountMetrics.tight) {
+                    Text(hub.text(C("撤销注销申请", "Cancel account deletion request")))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if cancelling {
+                        ProgressView().tint(CheinColor.textPrimary)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.secondaryFill, in: Capsule())
             }
             .buttonStyle(LanePressStyle())
+            .disabled(cancelling)
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
+        .accountRise(0)
     }
 
     private var blocked: some View {
@@ -296,6 +316,7 @@ struct DeregisterScreen: View {
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
+        .accountRise(0)
     }
 
     private var form: some View {
@@ -317,14 +338,15 @@ struct DeregisterScreen: View {
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
-            AccountGroup {
+            .accountRise(0)
+            AccountGroup(rise: 1) {
                 AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", action: { hub.go(CheinLink.to("withdraw-history")) })
                 AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: "checkmark", action: { hub.go(CheinLink.to("order-list")) })
                 AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: "checkmark", action: { hub.go(CheinLink.to("my-teams")) })
             }
             AccountFoot(text: C("提交后进入七日冷静期，冷静期内可以撤销", "After submitting, a 7-day cooling-off period starts. You can cancel during it"))
             Button {
-                agreed.toggle()
+                withAnimation(CheinMotion.pop) { agreed.toggle() }
                 if agreed { formNote = nil }
                 hub.pulse(.selection)
             } label: {
@@ -407,8 +429,10 @@ struct DeregisterScreen: View {
     private func sendCode() {
         guard cooldown == 0, !sending else { return }
         sending = true
-        Task {
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+        hub.pulse(.light)
+        // proto sendSms: M.busy(700), then a 60 s countdown.
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.7))
             guard sending else { return }
             sending = false
             sent = true
