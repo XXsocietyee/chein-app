@@ -70,7 +70,7 @@ struct L17Earnings: View {
         .padding(.bottom, CheinSpace.sectionTop)
         .onChange(of: session.menuTick) { _, _ in
             switch session.menuPick {
-            case "earn-club": session.go("club-settlement")
+            case "earn-club": session.go("club-settlement", params: ["mine": "1"])
             case "earn-receiver": session.show(.receiver)
             case "earn-history": session.go("withdraw-history")
             case "earn-invite": session.go("invite")
@@ -182,7 +182,13 @@ struct L17Earnings: View {
                 let rows = monthRows
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { L17EarnHairline() }
-                    Button(action: { session.go(item.club ? "club-settlement" : "income-detail") }) {
+                    Button(action: {
+                        if item.club {
+                            session.go("club-settlement", params: ["mine": "1"])
+                        } else {
+                            session.go("income-detail", params: ["id": item.id])
+                        }
+                    }) {
                         row(symbol: item.symbol, title: item.title, tag: item.tag, date: item.date, value: item.value)
                     }
                     .buttonStyle(L17EarnRowPress())

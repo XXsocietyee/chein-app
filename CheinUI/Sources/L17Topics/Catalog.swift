@@ -46,36 +46,49 @@ public struct L17TopicsScreen: View {
 struct L17Route: Hashable {
     let id: String
     let serial: Int
+    var params: [String: String] = [:]
+    var state: String = "normal"
 }
 
 /// A pushed page owns a fresh session, like a newly rendered prototype screen.
 struct L17PushedPage: View {
     let route: L17Route
     @Binding var path: [L17Route]
-    @State private var session = L17Session(pageState: "normal")
+    @State private var session: L17Session
+
+    init(route: L17Route, path: Binding<[L17Route]>) {
+        self.route = route
+        _path = path
+        _session = State(initialValue: L17Session(pageState: route.state))
+    }
 
     var body: some View {
-        L17PageFrame(pageID: route.id, session: $session, path: $path)
+        L17PageFrame(pageID: route.id, params: route.params, session: $session, path: $path)
     }
 }
 
 /// Host chrome + page body, and the bridge from session intents (go / back) to the stack.
 struct L17PageFrame: View {
     let pageID: String
+    var params: [String: String] = [:]
     @Binding var session: L17Session
     @Binding var path: [L17Route]
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         L17Host(session: $session) {
-            L17TopicsPage(pageID: pageID, session: $session)
+            L17TopicsPage(pageID: pageID, params: params, session: $session)
         }
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: session.destination) { _, next in
             guard let next else { return }
+            let params = session.destinationParams
+            let state = session.destinationState
             session.destination = nil
+            session.destinationParams = [:]
+            session.destinationState = "normal"
             session.presented = nil
-            path.append(L17Route(id: next, serial: (path.last?.serial ?? 0) + 1))
+            path.append(L17Route(id: next, serial: (path.last?.serial ?? 0) + 1, params: params, state: state))
         }
         .onChange(of: session.backTick) { _, _ in
             dismiss()
@@ -94,6 +107,7 @@ struct L17BackButton: View {
 
 struct L17TopicsPage: View {
     let pageID: String
+    var params: [String: String] = [:]
     @Binding var session: L17Session
 
     var body: some View {
@@ -125,7 +139,7 @@ struct L17TopicsPage: View {
         case "topic-tickets":
             L17TopicTickets(session: $session)
         default:
-            CheinRoutedPage(id: pageID) { L17EmptyState(symbol: "info.circle", title: L17Copy("这一页不在主题这条线里", "This page is outside the topics lane")) }
+            CheinRoutedPage(id: pageID, state: session.pageState, params: params) { L17EmptyState(symbol: "info.circle", title: L17Copy("这一页不在主题这条线里", "This page is outside the topics lane")) }
         }
     }
 }
