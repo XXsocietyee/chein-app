@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -45,7 +46,7 @@ struct TemplateRoot: View {
         }
         .background {
             ZStack {
-                L01TplAmbient(tint: L01TplTint.of(ambientIndex))
+                L01TplAmbient(tint: L01TplTint.of(ambientIndex), picture: cards.indices.contains(ambientIndex) ? cards[ambientIndex].picture : nil)
                     .id(ambientIndex)
                     .transition(.opacity)
             }
@@ -112,7 +113,17 @@ struct TemplateRoot: View {
         L01TplLift(make: { session.cardHoldMenu(page: "template-detail") }) {
             Button { session.consumeTap { session.open("template-detail", fromCard: true) } } label: {
                 ZStack(alignment: .bottomLeading) {
-                    L01TplCover(tint: L01TplTint.of(index))
+                    L01TplCover(tint: L01TplTint.of(index), picture: topic.picture)
+                    // proto `.pcard::after`: clear to 78% black from 35% down.
+                    LinearGradient(
+                        stops: [
+                            .init(color: Color.clear, location: 0.35),
+                            .init(color: CheinColor.ground.opacity(0.78), location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .allowsHitTesting(false)
                     L01TplProgressiveBlur()
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                         L01TplTag(topic.tag)
@@ -226,7 +237,7 @@ struct TemplateRoot: View {
         L01TplLift(make: { session.cardHoldMenu(page: "template-detail") }) {
             Button { session.consumeTap { session.open("template-detail", fromCard: true) } } label: {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
-                    L01TplCover(tint: L01TplTint.of(id: topic.id))
+                    L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture)
                         .frame(width: CheinSpace.rowHeight * 1.8, height: CheinSpace.rowHeight + CheinRadius.xs)
                         .clipShape(CheinRadius.continuous(CheinRadius.m))
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -274,11 +285,21 @@ enum L01TplTint {
     }
 }
 
-/// A photo-like cover: a tinted wash with a soft highlight.
+/// A cover: the prototype picture (`t.img`, aspect-fill) when given, else a tinted wash with a soft highlight.
 struct L01TplCover: View {
     let tint: Color
+    var picture: String? = nil
 
     var body: some View {
+        if let picture {
+            CheinPicture(picture)
+                .accessibilityHidden(true)
+        } else {
+            wash
+        }
+    }
+
+    private var wash: some View {
         ZStack {
             CheinColor.surface
             LinearGradient(
@@ -300,8 +321,44 @@ struct L01TplCover: View {
 /// The page's blurred background (proto `.amb`), following a cover.
 struct L01TplAmbient: View {
     let tint: Color
+    var picture: String? = nil
 
     var body: some View {
+        if let picture {
+            photo(picture)
+        } else {
+            wash
+        }
+    }
+
+    /// proto `.amb > i.img > b`: the cover blurred 46 px, saturate 1.35, brightness 0.72 at 0.9, under a
+    /// 15% → 45% → ground (78%) wash; the cross-fade is the caller's `.transition(.opacity)`.
+    private func photo(_ path: String) -> some View {
+        ZStack {
+            CheinColor.ground
+            CheinPicture(path)
+                .padding(-CheinSpace.rowHeight * 1.8)
+                .blur(radius: 46)
+                .saturation(1.35)
+                .brightness(-0.28)
+                .opacity(0.9)
+            LinearGradient(
+                stops: [
+                    .init(color: CheinColor.ground.opacity(0.15), location: 0),
+                    .init(color: CheinColor.ground.opacity(0.45), location: 0.38),
+                    .init(color: CheinColor.ground, location: 0.78)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .clipped()
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var wash: some View {
         L01TplCover(tint: tint)
             .frame(maxWidth: .infinity)
             .frame(height: CheinSpace.rowHeight * 7)
