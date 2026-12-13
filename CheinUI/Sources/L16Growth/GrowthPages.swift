@@ -123,7 +123,8 @@ struct GrowthCenterPage: View {
         let fraction = Double(exp) / Double(expNext)
         // zz-opt.js levelCard writes the literal `EXP` in both languages (no dictionary entry translates it).
         let unit = "EXP"
-        return VStack(alignment: .leading, spacing: CheinRadius.s) {
+        // `.om-lv { gap: 10px }`
+        return VStack(alignment: .leading, spacing: CheinRadius.xs + 2) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
                     levelTitle

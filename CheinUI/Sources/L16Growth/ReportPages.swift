@@ -2045,13 +2045,13 @@ struct ReportDetailPage: View {
     private var nodes: [(String, String)] {
         var list: [(CheinCopy, String)] = [(CheinCopy(zh: "举报已提交", en: "Report submitted"), report.created)]
         if report.stage.zh == "已受理" || report.stage.zh == "调查中" || report.decided {
-            list.append((CheinCopy(zh: "进入「已受理」", en: "Enter “Accepted”"), acceptedStamp(report.created)))
+            list.append((CheinCopy(zh: "进入「已受理」", en: "Enter \"Accepted\""), acceptedStamp(report.created)))
         }
         if report.stage.zh == "调查中" || report.decided {
-            list.append((CheinCopy(zh: "进入「调查中」", en: "Enter “Under investigation”"), "2026-12-09 10:00"))
+            list.append((CheinCopy(zh: "进入「调查中」", en: "Enter \"Under investigation\""), "2026-12-09 10:00"))
         }
         if report.decided {
-            list.append((CheinCopy(zh: "进入「\(report.stage.zh)」", en: "Enter “\(report.stage.en)”"), "2026-12-05 18:20"))
+            list.append((CheinCopy(zh: "进入「\(report.stage.zh)」", en: "Enter \"\(report.stage.en)\""), "2026-12-05 18:20"))
         }
         if appealing {
             list.append((CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), CheinCopy(zh: "刚刚", en: "Just now").text(lang)))
