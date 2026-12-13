@@ -44,7 +44,7 @@ struct L17TopicPreview: View {
                 VStack(spacing: 0) {
                     L17TplBareNav()
                     Spacer(minLength: 0)
-                    L17BrokenLink { session.report(L17Copy("已返回上一页", "Went back")) }
+                    L17BrokenLink { session.back() }
                     Spacer(minLength: 0)
                 }
             default:
@@ -87,7 +87,7 @@ struct L17TopicPreview: View {
             backdrop
             VStack(spacing: 0) {
                 HStack {
-                    CheinBackButton {}
+                    L17BackButton()
                     Spacer()
                 }
                 .padding(.horizontal, L17Metric.tight)

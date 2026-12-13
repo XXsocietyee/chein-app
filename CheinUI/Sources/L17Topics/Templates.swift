@@ -36,7 +36,7 @@ struct L17TemplateDetail: View {
                         title: L17Copy("玩法没能打开", "Couldn’t open gameplay"),
                         detail: L17Copy("网络异常，玩法详情加载失败。", "Network error. The gameplay details failed to load."),
                         retry: { session.pageState = "normal" },
-                        back: { session.report(L17Copy("已返回上一页", "Went back")) }
+                        back: { session.back() }
                     )
                     Spacer(minLength: 0)
                 }
@@ -44,7 +44,7 @@ struct L17TemplateDetail: View {
                 VStack(spacing: 0) {
                     L17TplBareNav()
                     Spacer(minLength: 0)
-                    L17BrokenLink { session.report(L17Copy("已返回上一页", "Went back")) }
+                    L17BrokenLink { session.back() }
                     Spacer(minLength: 0)
                 }
             default:
@@ -912,7 +912,7 @@ struct L17TopicTemplateDetail: View {
                         title: L17Copy("主题模板没能打开", "Couldn't open the theme template"),
                         detail: L17Copy("网络异常，主题模板加载失败。", "Network error. The theme template failed to load."),
                         retry: { session.pageState = "normal" },
-                        back: { session.report(L17Copy("已返回上一页", "Went back")) }
+                        back: { session.back() }
                     )
                     Spacer(minLength: 0)
                 }
@@ -920,7 +920,7 @@ struct L17TopicTemplateDetail: View {
                 VStack(spacing: 0) {
                     L17TplBareNav()
                     Spacer(minLength: 0)
-                    L17BrokenLink { session.report(L17Copy("已返回上一页", "Went back")) }
+                    L17BrokenLink { session.back() }
                     Spacer(minLength: 0)
                 }
             default:

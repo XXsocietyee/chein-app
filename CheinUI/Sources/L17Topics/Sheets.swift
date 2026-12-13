@@ -557,7 +557,7 @@ private struct L17SwipeBack: ViewModifier {
                         let projected = value.predictedEndTranslation.width
                         if projected > width * 0.5 {
                             withAnimation(reduceMotion ? nil : CheinMotion.swipeBackFinish) { drag = width }
-                            session.report(L17Copy("已返回上一页", "Went back"))
+                            session.back()
                             drag = 0
                         } else {
                             withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { drag = 0 }

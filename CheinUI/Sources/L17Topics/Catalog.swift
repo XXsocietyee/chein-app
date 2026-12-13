@@ -23,6 +23,7 @@ public enum L17Topics {
 public struct L17TopicsScreen: View {
     private let pageID: String
     @State private var session: L17Session
+    @State private var path: [L17Route] = []
 
     public init(pageID: String, state: String) {
         self.pageID = pageID
@@ -30,9 +31,64 @@ public struct L17TopicsScreen: View {
     }
 
     public var body: some View {
+        // Every `session.go(id)` pushes a real page: this lane's own screen, or the owning lane's
+        // screen through `CheinRoutedPage` (proto `data-push`), with system swipe-back.
+        NavigationStack(path: $path) {
+            L17PageFrame(pageID: pageID, session: $session, path: $path)
+                .navigationDestination(for: L17Route.self) { route in
+                    L17PushedPage(route: route, path: $path)
+                }
+        }
+    }
+}
+
+/// One pushed page in the lane's stack. `serial` keeps two pushes of the same id distinct.
+struct L17Route: Hashable {
+    let id: String
+    let serial: Int
+}
+
+/// A pushed page owns a fresh session, like a newly rendered prototype screen.
+struct L17PushedPage: View {
+    let route: L17Route
+    @Binding var path: [L17Route]
+    @State private var session = L17Session(pageState: "normal")
+
+    var body: some View {
+        L17PageFrame(pageID: route.id, session: $session, path: $path)
+    }
+}
+
+/// Host chrome + page body, and the bridge from session intents (go / back) to the stack.
+struct L17PageFrame: View {
+    let pageID: String
+    @Binding var session: L17Session
+    @Binding var path: [L17Route]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
         L17Host(session: $session) {
             L17TopicsPage(pageID: pageID, session: $session)
         }
+        .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: session.destination) { _, next in
+            guard let next else { return }
+            session.destination = nil
+            session.presented = nil
+            path.append(L17Route(id: next, serial: (path.last?.serial ?? 0) + 1))
+        }
+        .onChange(of: session.backTick) { _, _ in
+            dismiss()
+        }
+    }
+}
+
+/// Back chevron that pops the page it sits on (wave 1 left these as no-ops).
+struct L17BackButton: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        CheinBackButton { dismiss() }
     }
 }
 

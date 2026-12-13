@@ -21,7 +21,7 @@ struct L17TemplateShelf: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack {
-                            CheinBackButton {}
+                            L17BackButton()
                             Spacer()
                         }
                         .padding(.horizontal, L17Metric.tight)

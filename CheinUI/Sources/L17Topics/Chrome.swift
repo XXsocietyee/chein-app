@@ -421,7 +421,7 @@ struct L17Screen<Content: View, Trailing: View>: View {
     private var bar: some View {
         HStack(spacing: L17Metric.tight) {
             if showsBack {
-                CheinBackButton {}
+                L17BackButton()
             }
             if collapsed {
                 L17Text(title, style: .body, weight: .semibold, alignment: .center)
@@ -951,7 +951,7 @@ struct L17PlainBack: View {
     let title: CheinCopy
     var body: some View {
         HStack {
-            CheinBackButton {}
+            L17BackButton()
             Spacer()
             L17Text(title, style: .body, weight: .semibold)
             Spacer()

@@ -74,7 +74,7 @@ extension View {
 struct L17TplBareNav: View {
     var body: some View {
         HStack {
-            CheinBackButton {}
+            L17BackButton()
             Spacer()
         }
         .padding(.horizontal, L17Metric.tight)
@@ -246,7 +246,7 @@ struct L17TplHeroScroll<Trailing: View, Content: View>: View {
 
     private var nav: some View {
         HStack(spacing: L17Metric.tight) {
-            CheinBackButton {}
+            L17BackButton()
             HStack(spacing: L17Metric.tight) {
                 L17Mark(symbol: symbol, picture: picture)
                     .frame(width: CheinSpace.titleToContent + 2, height: CheinSpace.titleToContent + 2)

@@ -132,6 +132,8 @@ struct L17Session: Equatable {
     var dialogPick: String?
     var dialogTick: Int = 0
     var destination: String?
+    /// Bumped by `back()`; the page frame dismisses (pops) on change.
+    var backTick: Int = 0
     var removed: Set<String> = []
     var statusOverride: [String: String] = [:]
     var market: [String: String] = [:]
@@ -152,6 +154,12 @@ struct L17Session: Equatable {
 
     mutating func go(_ pageID: String) {
         destination = CheinLink.to(pageID)
+    }
+
+    /// Leave this page (proto `P.nav.back()`).
+    mutating func back() {
+        presented = nil
+        backTick += 1
     }
 
     mutating func ask(_ dialog: L17Dialog) {
