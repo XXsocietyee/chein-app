@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import Combine
 import SwiftUI
@@ -70,16 +71,26 @@ struct ChannelRoot: View {
 
     // MARK: ambient (zz-bg.js: the page tint follows the selected server's banner)
 
+    @ViewBuilder
     private var ambient: some View {
-        let tint = selection == "dm" ? CheinColor.accent : L01ChanLook.tint(selection)
-        return LinearGradient(
-            colors: [tint.opacity(0.34), tint.opacity(0.08), CheinColor.ground.opacity(0)],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
-        .animation(reduce ? nil : CheinMotion.sheet, value: selection)
-        .allowsHitTesting(false)
+        if selection == "dm" || state == "signed-out" || state == "loading" {
+            LinearGradient(
+                colors: [CheinColor.accent.opacity(0.34), CheinColor.accent.opacity(0.08), CheinColor.ground.opacity(0)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .transition(.opacity)
+        } else {
+            // zz-bg.js hookChannel: the page's blurred photo backdrop follows the selected server's banner.
+            ZStack {
+                L01TplAmbient(tint: L01ChanLook.tint(selection), picture: L01Pictures.cServerBanner(selection))
+                    .id(selection)
+                    .transition(.opacity)
+            }
+            .animation(reduce ? nil : CheinMotion.sheet, value: selection)
+        }
     }
 
     // MARK: back bar (owner 12-12: channel opened from a club has a way back)
@@ -169,7 +180,7 @@ struct ChannelRoot: View {
                         let sums = totals(server)
                         let muted = session.mutedServers.contains(server.id)
                         L01ChanRailButton(
-                            content: .mark(server.mark),
+                            content: L01Pictures.cServerIcon(server.id).map { L01ChanRailButton.Face.picture($0) } ?? .mark(server.mark),
                             tint: L01ChanLook.tint(server.id),
                             selected: selection == server.id,
                             unread: sums.unread > 0,
@@ -366,14 +377,9 @@ struct ChannelRoot: View {
         let muted = session.mutedServers.contains(server.id)
         let tint = L01ChanLook.tint(server.id)
         return ZStack(alignment: .bottomLeading) {
-            LinearGradient(colors: [tint.opacity(0.9), tint.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Text(server.mark)
-                .font(.chein(.largeTitle, weight: .heavy))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.12))
-                .scaleEffect(2.4)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .padding(.top, CheinSpace.side)
-                .padding(.trailing, CheinSpace.sectionTop)
+            // `.dc-banner{background:center 30%/cover}` over the raised fill, then its ::before 5% → 72% scrim.
+            tint.opacity(0.35)
+            CheinPicture(L01Pictures.cServerBanner(server.id))
                 .accessibilityHidden(true)
             LinearGradient(colors: [CheinColor.ground.opacity(0.05), CheinColor.ground.opacity(0.72)], startPoint: .top, endPoint: .bottom)
             HStack(alignment: .bottom, spacing: CheinRadius.xs) {
@@ -845,6 +851,10 @@ struct ChannelRoot: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .background(item.tint, in: Circle())
+                } else if let picture = item.picture {
+                    CheinPicture(picture)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .clipShape(Circle())
                 } else {
                     L01ChanAvatar(glyph: item.glyph, tint: item.tint, size: CheinHit.minimum)
                 }
@@ -1206,6 +1216,8 @@ fileprivate struct L01ChanItem: Identifiable {
     var page: String = "im-chat"
     var startsMuted = false
     var status: L01ChanStatus? = nil
+    /// The avatar photo when the person has one (`CH.people[k].avatar`, e.g. 城瘾Hub).
+    var picture: String? = nil
 }
 
 /// Server and person looks. The prototype uses photos and hex tints; here every tint is a CheinColor token.
@@ -1268,7 +1280,7 @@ fileprivate enum L01ChanFeed {
             L01ChanItem(id: "n7", kind: .note, title: CheinCopy(zh: "商家入驻申请 审核中", en: "Merchant application under review"), body: CheinCopy(zh: "河畔咖啡 · 资料初审预计 1–3 个工作日。", en: "Riverside Cafe · Initial review takes 1–3 business days."), time: CheinCopy(zh: "周二", en: "Tue"), tint: CheinColor.secondaryFill, symbol: "storefront.fill", tag: system, page: "merchant-intro"),
             L01ChanItem(id: "bei", kind: .conv, title: CheinCopy(zh: "小北", en: "Xiao Bei"), body: CheinCopy(zh: "[语音]", en: "[Voice]"), time: CheinCopy(zh: "周二", en: "Tue"), glyph: bei.glyph, tint: bei.tint, unread: 4, startsMuted: true),
             L01ChanItem(id: "n6", kind: .note, title: CheinCopy(zh: "圣诞颂歌 · 城市夜游 即将开放报名", en: "Christmas Carol · City night walk opens for sign-up soon"), body: CheinCopy(zh: "12月15日 10:00 开放报名，先收藏不错过。", en: "Sign-up opens Dec 15 at 10:00. Save it so you don't miss it."), time: CheinCopy(zh: "周一", en: "Mon"), tint: CheinColor.destructive, symbol: "calendar", tag: system, page: "activity-list"),
-            L01ChanItem(id: "hubdm", kind: .conv, title: CheinCopy(zh: "城瘾官方", en: "Chein Official"), body: CheinCopy(zh: "[路线] 高温末日逃生", en: "[Route] Heatwave Escape"), time: CheinCopy(zh: "周一", en: "Mon"), glyph: "印", tint: CheinColor.warning, tag: CheinCopy(zh: "官方", en: "Official"), unread: 1),
+            L01ChanItem(id: "hubdm", kind: .conv, title: CheinCopy(zh: "城瘾官方", en: "Chein Official"), body: CheinCopy(zh: "[路线] 高温末日逃生", en: "[Route] Heatwave Escape"), time: CheinCopy(zh: "周一", en: "Mon"), glyph: "印", tint: CheinColor.warning, tag: CheinCopy(zh: "官方", en: "Official"), unread: 1, picture: L01Pictures.cHub),
             L01ChanItem(id: "iv2", kind: .outvite, title: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), body: CheinCopy(zh: "合作邀请 · 苏州河胶片计划", en: "Collaboration invite · Suzhou Creek Film Project"), time: CheinCopy(zh: "周日", en: "Sun"), glyph: "苏", tint: CheinColor.accent, badge: "paperplane.fill", badgeTint: CheinColor.secondaryFill, tag: sent, page: "invite", status: .accepted),
             L01ChanItem(id: "iv3", kind: .outvite, title: CheinCopy(zh: "寻味城市小队", en: "Taste the City squad"), body: CheinCopy(zh: "合作邀请 · 街头寻味猎人", en: "Collaboration invite · Street Food Hunter"), time: CheinCopy(zh: "11月30日", en: "Nov 30"), glyph: "寻", tint: CheinColor.accent, badge: "paperplane.fill", badgeTint: CheinColor.secondaryFill, tag: sent, page: "invite", status: .declined)
         ]
@@ -1281,6 +1293,8 @@ fileprivate struct L01ChanRailButton: View {
     enum Face {
         case symbol(String)
         case mark(String)
+        /// `.dc-sv .ic img` — the server photo, cover-cropped into the squircle.
+        case picture(String)
     }
 
     let content: Face
@@ -1360,6 +1374,9 @@ fileprivate struct L01ChanRailButton: View {
             Text(mark)
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
+        case .picture(let path):
+            CheinPicture(path)
+                .frame(width: L01ChanMetric.icon, height: L01ChanMetric.icon)
         }
     }
 }
