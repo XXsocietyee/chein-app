@@ -684,15 +684,15 @@ struct L17IncomeDetail: View {
             L17EmptyState(symbol: "tray", title: L17Copy("还没有分佣", "No commissions yet"))
         } else {
             VStack(spacing: L17Metric.stack) {
-                commissionCard(L17Copy("外滩夜行 · 周五场", "Bund Night Walk · Friday session"), L17Copy("已分配", "Assigned"), L17Copy("12月8日", "Dec 8"), lines: [(L17Copy("推广分佣", "Promotion commission"), "+12.00", false), (L17Copy("退款冲回", "Refund reversal"), "−3.40", true)])
-                commissionCard(L17Copy("城市线索路线", "City clue routes"), L17Copy("待分配", "Unassigned"), L17Copy("12月10日", "Dec 10"), lines: [(L17Copy("推广分佣", "Promotion commission"), "+5.85", false)])
+                commissionCard(L17Copy("外滩夜行 · 周五场", "Bund Night Walk · Friday session"), L17Copy("已分配", "Assigned"), L17Copy("12月8日", "Dec 8"), rev: "1", lines: [(L17Copy("推广分佣", "Promotion commission"), "+12.00", false), (L17Copy("退款冲回", "Refund reversal"), "−3.40", true)])
+                commissionCard(L17Copy("城市线索路线", "City clue routes"), L17Copy("待分配", "Unassigned"), L17Copy("12月10日", "Dec 10"), rev: "2", lines: [(L17Copy("推广分佣", "Promotion commission"), "+5.85", false)])
             }
             .padding(.horizontal, L17Metric.inset)
         }
     }
 
-    private func commissionCard(_ title: CheinCopy, _ state: CheinCopy, _ date: CheinCopy, lines: [(CheinCopy, String, Bool)]) -> some View {
-        Button(action: { session.go("club-settlement") }) {
+    private func commissionCard(_ title: CheinCopy, _ state: CheinCopy, _ date: CheinCopy, rev: String, lines: [(CheinCopy, String, Bool)]) -> some View {
+        Button(action: { session.go("club-settlement", params: ["rev": rev]) }) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: L17Metric.tight) {
                     L17Text(title, style: .body, weight: .semibold)
@@ -746,12 +746,12 @@ struct L17IncomeDetail: View {
             L17Text(L17Copy("各主题结算", "Settlement by theme"), style: .title3, weight: .bold)
                 .padding(.top, L17Metric.block)
             VStack(spacing: 0) {
-                Button(action: { session.go("club-settlement") }) {
+                Button(action: { session.go("club-settlement", params: ["topic": "pj1"]) }) {
                     labeled(L17Copy("城市线索路线", "City clue routes"), L17Copy("已入账 · 已打款", "Credited · Paid out"), "¥117.00")
                 }
                 .buttonStyle(L17EarnRowPress())
                 L17EarnHairline()
-                Button(action: { session.go("club-settlement") }) {
+                Button(action: { session.go("club-settlement", params: ["topic": "pj5"]) }) {
                     labeled(L17Copy("外滩夜行 · 周五场", "Bund Night Walk · Friday session"), L17Copy("待结算 · 待打款", "Awaiting settlement · Awaiting payout"), "—")
                 }
                 .buttonStyle(L17EarnRowPress())
@@ -916,8 +916,8 @@ struct L17Analysis: View {
                 let total = L17Data.sources.reduce(0) { $0 + $1.1 }
                 ForEach(Array(L17Data.sources.enumerated()), id: \.offset) { _, source in
                     Button(action: {
-                        L17Handoff.incomeFilter = source.2 == "brand" ? 2 : 0
-                        session.go("income-detail")
+                        // projects.js SOURCES: push income-detail with pstate 'brand' for 活动分润.
+                        session.go("income-detail", params: [:], state: source.2 == "brand" ? "brand" : "normal")
                     }) {
                         VStack(alignment: .leading, spacing: L17Metric.tight) {
                             HStack {
