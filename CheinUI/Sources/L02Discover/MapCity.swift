@@ -67,6 +67,23 @@ struct L02SearchMap: View {
             listID = L02Map.points.first?.id
         }
         .onChange(of: state) { mode = state }
+        .onChange(of: mode) { rerender() }
+    }
+
+    /// A state change re-renders the prototype page: the map recentres, markers drop in again,
+    /// the layer switch returns to 全部 and 搜索这片区域 hides.
+    private func rerender() {
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            pan = .zero
+            layer = 0
+            pinned = nil
+            showArea = false
+            searchingArea = false
+        }
+        dropStagger = L02MCTiming.drop
+        dropToken += 1
     }
 
     // MARK: map
@@ -87,7 +104,7 @@ struct L02SearchMap: View {
                 }
                 ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
                     pin(point, index: index)
-                        .position(x: size.width * point.x, y: size.height * point.y - L02MCMetric.pin * 0.7)
+                        .position(x: size.width * point.x, y: size.height * point.y - L02MCMetric.pin / 2)
                 }
             }
             .frame(width: size.width, height: size.height)
@@ -161,7 +178,7 @@ struct L02SearchMap: View {
         .overlay(alignment: .topTrailing) {
             layers
                 .padding(.trailing, CheinRadius.s)
-                .padding(.top, CheinHit.minimum + CheinSpace.cta + CheinRadius.s + (live == "offline" ? CheinSpace.rowHeight + CheinRadius.s : 0))
+                .padding(.top, CheinHit.minimum + CheinSpace.fieldHeight + (live == "offline" ? CheinSpace.rowHeight + CheinRadius.s : 0))
         }
     }
 
@@ -176,7 +193,7 @@ struct L02SearchMap: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .accessibilityHidden(true)
                 TextField(L02MCCopy.mapSearch.l02(lang), text: $query)
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .submitLabel(.search)
                     .onSubmit(runSearch)
@@ -185,6 +202,7 @@ struct L02SearchMap: View {
             .padding(.horizontal, CheinRadius.s)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().stroke(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
             L02IconButton(system: "line.3.horizontal.decrease", label: L02MCCopy.filterMap, haptic: .light) {
                 showFilter = true
             }
@@ -194,25 +212,31 @@ struct L02SearchMap: View {
         .padding(.top, CheinRadius.xs - 2)
     }
 
+    /// `P.ui.offline()` — the red `.banner.err` (12 pt radius, 14 × 12 pt, 13 pt text) with 重试连接 at its end.
     private var offlineBanner: some View {
-        HStack(spacing: CheinRadius.s - 2) {
+        HStack(spacing: CheinRadius.xs) {
             Image(systemName: "wifi.slash")
                 .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.warning)
                 .accessibilityHidden(true)
             Text(L02Copy.offline.l02(lang))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textPrimary)
                 .l02Wrap()
                 .frame(maxWidth: .infinity, alignment: .leading)
             L02MCBusyPill(title: L02MCCopy.retryConn.l02(lang), small: true) {
                 mode = "normal"
             }
         }
-        .padding(.leading, CheinSpace.side)
-        .padding(.trailing, CheinRadius.xs)
+        .foregroundStyle(CheinColor.destructive)
+        .padding(.leading, CheinRadius.s + 2)
+        .padding(.trailing, CheinRadius.xs / 2)
+        .padding(.vertical, CheinRadius.xs / 2)
         .frame(minHeight: CheinSpace.rowHeight)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+        .background {
+            ZStack {
+                CheinRadius.continuous(CheinRadius.s).fill(.ultraThinMaterial)
+                CheinRadius.continuous(CheinRadius.s).fill(CheinColor.destructive.opacity(0.14))
+            }
+        }
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .contain)
     }
@@ -413,8 +437,7 @@ struct L02SearchMap: View {
             .zIndex(4)
         }
         if let address {
-            L02AddressPanel(name: address.name, address: address.address, onClose: { self.address = nil }) { outcome in
-                self.address = nil
+            L02MCAddressSheet(name: address.name, address: address.address, onClose: { self.address = nil }) { outcome in
                 session.say(outcome, lang)
             }
             .zIndex(5)
@@ -455,7 +478,7 @@ struct L02SearchMap: View {
             CheinRadius.continuous(CheinRadius.m)
                 .fill(CheinColor.surface)
                 .frame(maxWidth: .infinity)
-                .frame(height: L02MCMetric.picture + CheinSpace.rowHeight + CheinSpace.titleToContent)
+                .frame(height: L02MCMetric.skeleton)
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(L02Copy.loadingMore.l02(lang)))
         default:
@@ -486,7 +509,7 @@ struct L02SearchMap: View {
     }
 
     private var pager: some View {
-        VStack(spacing: CheinRadius.s - 2) {
+        VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: CheinRadius.s) {
                     ForEach(L02Map.points) { point in
@@ -504,31 +527,40 @@ struct L02SearchMap: View {
             L02MCBusyPill(title: L02MCCopy.loadMore.l02(lang), wide: true) {
                 session.say(L02MCCopy.allLoaded, lang)
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side + 2)
+            .padding(.top, CheinRadius.xs)
             .padding(.bottom, CheinSpace.side + 4)
         }
     }
 
+    /// `.dots`: 6 pt dots 5 pt apart, the current one a 16 pt white bar; follows the card pager.
     private var dots: some View {
-        HStack(spacing: 0) {
+        let current = listID ?? L02Map.points.first?.id
+        let index = L02Map.points.firstIndex { $0.id == current } ?? 0
+        return HStack(spacing: CheinRadius.xs - 3) {
             ForEach(L02Map.points) { point in
-                let on = (listID ?? L02Map.points.first?.id) == point.id
-                Button {
-                    withAnimation(CheinMotion.push) { listID = point.id }
-                } label: {
-                    Capsule()
-                        .fill(on ? CheinColor.primaryFill : CheinColor.textTertiary)
-                        .frame(width: on ? CheinSpace.side : CheinRadius.xs * 0.75, height: CheinRadius.xs * 0.75)
-                        .frame(minWidth: CheinSpace.titleToContent, minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(point.name.l02(lang)))
-                .accessibilityAddTraits(on ? .isSelected : [])
+                let on = current == point.id
+                Capsule()
+                    .fill(on ? CheinColor.primaryFill : CheinColor.textTertiary)
+                    .frame(width: on ? CheinSpace.side : CheinRadius.xs * 0.75, height: CheinRadius.xs * 0.75)
             }
         }
         .animation(CheinMotion.pop, value: listID)
+        .padding(.top, CheinRadius.s - 2)
+        .padding(.bottom, CheinRadius.xs / 2)
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L02MCCopy.page.l02(lang)))
+        .accessibilityValue(Text("\(index + 1) / \(L02Map.points.count)"))
+        .accessibilityAdjustableAction { direction in
+            var next = index
+            switch direction {
+            case .increment: next = min(L02Map.points.count - 1, index + 1)
+            case .decrement: next = max(0, index - 1)
+            @unknown default: break
+            }
+            withAnimation(CheinMotion.push) { listID = L02Map.points[next].id }
+        }
     }
 
     private func card(_ point: L02MapPoint) -> some View {

@@ -15,6 +15,10 @@ enum L02MCMetric {
     static let panLimit: CGFloat = CheinSpace.cta + CheinSpace.sectionTop - 2
     /// A drag this long shows "Search this area" (prototype 24).
     static let areaDrag: CGFloat = CheinSpace.titleToContent
+    /// hs-addr mini map height (prototype 180).
+    static let miniMap: CGFloat = CheinSpace.rowHeight * 3 - CheinRadius.xs + 2
+    /// Results-sheet loading skeleton (prototype 260).
+    static let skeleton: CGFloat = CheinSpace.rowHeight * 4 + CheinRadius.s
     /// Action-card picture height (prototype 168).
     static let picture: CGFloat = CheinSpace.rowHeight * 2.7
     /// One A–Z index row (prototype 19).
@@ -70,7 +74,7 @@ enum L02MCCopy {
     static let eventDetail = CheinCopy(zh: "查看活动详情", en: "View event details")
     static let linkedTheme = CheinCopy(zh: "查看关联主题", en: "View linked themes")
     static let showAll = CheinCopy(zh: "显示全部活动", en: "Show all events")
-    static let adjust = CheinCopy(zh: "调整高度", en: "Adjust height")
+    static let page = CheinCopy(zh: "结果卡片", en: "Result cards")
 
     static let chooseCity = CheinCopy(zh: "选择城市", en: "Choose a city")
     static let searchCity = CheinCopy(zh: "搜索城市", en: "Search cities")
@@ -94,13 +98,17 @@ enum L02MCCopy {
 // MARK: - Sheet with the prototype's drag physics
 
 enum L02MCDetent {
+    /// `fit: true` — hugs its content, floats 8 pt from the edges, at most 86 % of the phone.
     case fit
+    /// The default sheet — hugs its content up to 62 % and floats; taller content opens full screen (owner 12-12 #22).
     case medium
+    /// `full: true` — edge to edge from the status bar down, top corners only.
     case full
 }
 
-/// Clear-glass bottom sheet: grabber + title, follows the finger 1:1, rubber-bands upward,
-/// snaps on projected position (dismiss past 45 %, medium → large on a flick up), scrim fades with it.
+/// Clear-glass bottom sheet (proto.css `.sheet` + proto.js sheetDrag): grabber + h4 title, follows the finger 1:1
+/// from the grabber or the title, rubber-bands upward (dy^0.7), snaps on the projected position (dismiss past 45 %
+/// with a light haptic), and the scrim fades with it. A sheet opened over it sinks behind (`.sheet.behind`).
 struct L02MCSheet<Content: View>: View {
     let title: String
     var detent: L02MCDetent = .medium
@@ -110,74 +118,101 @@ struct L02MCSheet<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @Environment(\.cheinLang) private var lang
     @State private var shown = false
-    @State private var large = false
     @State private var drag: CGFloat = 0
+    @State private var headerHeight: CGFloat = 0
+    @State private var contentHeight: CGFloat = 0
     @State private var measured: CGFloat = 0
     @State private var closing = false
     @State private var closeTaps = 0
-    @State private var detentTaps = 0
+
+    /// Sheet padding-bottom (26 pt).
+    private var bottomPad: CGFloat { CheinSpace.titleToContent + 2 }
+    /// left / right / bottom inset of a floating sheet (8 pt).
+    private var inset: CGFloat { CheinRadius.xs }
 
     var body: some View {
         GeometryReader { geo in
             let room = max(geo.size.height, 1)
+            let phone = room + geo.safeAreaInsets.top
+            let full = isFull(phone)
             ZStack(alignment: .bottom) {
-                scrim(room)
-                panel(room)
+                scrim
+                panel(room: room, phone: phone, full: full)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
+        .ignoresSafeArea(.container, edges: .bottom)
         .cheinHaptic(.light, trigger: closeTaps)
-        .cheinHaptic(.selection, trigger: detentTaps)
         .onAppear { withAnimation(CheinMotion.sheet) { shown = true } }
         .onChange(of: closeToken) { dismiss() }
     }
 
-    private func scrim(_ room: CGFloat) -> some View {
+    private var natural: CGFloat { headerHeight + contentHeight + bottomPad }
+
+    private func isFull(_ phone: CGFloat) -> Bool {
+        switch detent {
+        case .full: return true
+        case .fit: return false
+        case .medium: return contentHeight > 0 && natural > phone * 0.62
+        }
+    }
+
+    private var scrim: some View {
         let height = max(measured, 1)
         let fade = max(0, 1 - max(drag, 0) / height)
         return CheinColor.ground
             .opacity(shown ? 0.5 * fade : 0)
             .ignoresSafeArea()
             .onTapGesture { dismiss() }
+            .accessibilityHidden(true)
     }
 
-    private func panelHeight(_ room: CGFloat) -> CGFloat? {
+    private func panelHeight(room: CGFloat, phone: CGFloat, full: Bool) -> CGFloat? {
+        if full { return room }
         switch detent {
         case .fit: return nil
-        case .full: return room - CheinSpace.cta
-        case .medium: return large ? room - CheinSpace.cta : room * 0.6
+        case .full: return room
+        case .medium: return contentHeight > 0 ? natural : phone * 0.62
         }
     }
 
-    private func panel(_ room: CGFloat) -> some View {
-        let rest = max(measured, room * 0.6)
+    private func panel(room: CGFloat, phone: CGFloat, full: Bool) -> some View {
+        let height = panelHeight(room: room, phone: phone, full: full)
+        let rest = (height ?? max(measured, phone * 0.4)) + inset + CheinSpace.sectionTop
+        let shape = UnevenRoundedRectangle(
+            topLeadingRadius: CheinRadius.sheet,
+            bottomLeadingRadius: full ? 0 : CheinRadius.sheet,
+            bottomTrailingRadius: full ? 0 : CheinRadius.sheet,
+            topTrailingRadius: CheinRadius.sheet,
+            style: .continuous
+        )
         return VStack(spacing: 0) {
-            grabber
-            Text(title)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l02Wrap()
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, CheinHit.minimum)
-                .padding(.bottom, CheinSpace.cardGap)
-                .contentShape(Rectangle())
-                .gesture(pull)
-                .accessibilityAddTraits(.isHeader)
+            header
             if detent == .fit {
                 content()
+                    .padding(.bottom, bottomPad)
             } else {
-                ScrollView { content() }
-                    .scrollDismissesKeyboard(.interactively)
+                ScrollView {
+                    content()
+                        .background(
+                            GeometryReader { box in
+                                Color.clear
+                                    .onAppear { contentHeight = box.size.height }
+                                    .onChange(of: box.size.height) { contentHeight = box.size.height }
+                            }
+                        )
+                        .padding(.bottom, bottomPad)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: panelHeight(room), alignment: .top)
-        .background {
-            UnevenRoundedRectangle(topLeadingRadius: CheinRadius.sheet, topTrailingRadius: CheinRadius.sheet, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .ignoresSafeArea(edges: .bottom)
-        }
+        .frame(height: height, alignment: .top)
+        .frame(maxHeight: detent == .fit ? phone * 0.86 : nil, alignment: .top)
+        .background(.ultraThinMaterial, in: shape)
+        .overlay(shape.stroke(CheinColor.textTertiary.opacity(0.4), lineWidth: 0.5))
+        .clipShape(shape)
         .background(
             GeometryReader { box in
                 Color.clear
@@ -185,29 +220,45 @@ struct L02MCSheet<Content: View>: View {
                     .onChange(of: box.size.height) { measured = box.size.height }
             }
         )
-        .scaleEffect(sunk ? 0.92 : 1, anchor: .bottom)
-        .opacity(sunk ? 0.7 : 1)
-        .offset(y: shown ? drag : rest + CheinSpace.sectionTop)
+        .padding(.horizontal, full ? 0 : inset)
+        .padding(.bottom, full ? 0 : inset)
+        .scaleEffect(sunk ? 0.92 : 1)
+        .brightness(sunk ? -0.2 : 0)
+        .offset(y: shown ? drag + (sunk ? inset : 0) : rest)
         .animation(CheinMotion.sheet, value: sunk)
-        .animation(CheinMotion.sheet, value: large)
+        .animation(CheinMotion.sheet, value: full)
         .allowsHitTesting(!sunk && !closing)
+        .accessibilityAddTraits(.isModal)
     }
 
-    private var grabber: some View {
-        Button {
-            guard detent == .medium else { return }
-            detentTaps += 1
-            withAnimation(CheinMotion.sheet) { large.toggle() }
-        } label: {
+    private var header: some View {
+        VStack(spacing: 0) {
             Capsule()
                 .fill(CheinColor.textTertiary)
-                .frame(width: CheinSpace.sectionTop + CheinSpace.cardGap / 2, height: CheinRadius.xs / 2)
+                .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 2 + 1)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.titleToContent)
-                .contentShape(Rectangle())
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l02Wrap()
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, CheinHit.minimum)
+                .padding(.top, CheinRadius.xs + 2)
+                .padding(.bottom, CheinSpace.side + 2)
+                .accessibilityAddTraits(.isHeader)
         }
-        .buttonStyle(.plain)
-        .simultaneousGesture(pull)
-        .accessibilityLabel(Text(L02MCCopy.adjust.l02(lang)))
+        .contentShape(Rectangle())
+        .gesture(pull)
+        .background(
+            GeometryReader { box in
+                Color.clear
+                    .onAppear { headerHeight = box.size.height }
+                    .onChange(of: box.size.height) { headerHeight = box.size.height }
+            }
+        )
+        .accessibilityAction(named: Text(L02Copy.close.l02(lang))) { dismiss() }
     }
 
     private var pull: some Gesture {
@@ -228,10 +279,6 @@ struct L02MCSheet<Content: View>: View {
                     dismiss()
                     return
                 }
-                if projected < -CheinHit.minimum, detent == .medium, !large {
-                    detentTaps += 1
-                    withAnimation(CheinMotion.sheet) { large = true }
-                }
                 withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
             }
     }
@@ -239,7 +286,7 @@ struct L02MCSheet<Content: View>: View {
     private func dismiss() {
         guard !closing else { return }
         closing = true
-        withAnimation(CheinMotion.sheet) {
+        withAnimation(CheinMotion.swipeBackFinish) {
             shown = false
             drag = 0
         }
@@ -448,8 +495,35 @@ struct L02MCMeDot: View {
     }
 }
 
-/// Teardrop pin (border-radius 50% 50% 50% 4px, rotated −45°): white for events, orange for merchants.
-/// Drops in from above with the spring, staggered; the selected pin grows to 1.25×.
+/// The marker body (`.mk span`): a 38 pt teardrop (border-radius 50% 50% 50% 4px, rotated −45°) with the icon upright,
+/// white for events, orange for merchants, with the prototype's drop shadow.
+struct L02MCTeardrop: View {
+    var merchant = false
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.chein(.subhead, weight: .bold))
+            .foregroundStyle(CheinColor.primaryText)
+            .frame(width: L02MCMetric.pin, height: L02MCMetric.pin)
+            .background {
+                UnevenRoundedRectangle(
+                    topLeadingRadius: L02MCMetric.pin / 2,
+                    bottomLeadingRadius: CheinRadius.xs / 2,
+                    bottomTrailingRadius: L02MCMetric.pin / 2,
+                    topTrailingRadius: L02MCMetric.pin / 2,
+                    style: .continuous
+                )
+                .fill(merchant ? CheinColor.warning : CheinColor.primaryFill)
+                .rotationEffect(.degrees(-45))
+                .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinRadius.xs - 1, y: CheinRadius.xs - 2)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Map marker (`.mk`): drops in from above with the spring (`@keyframes drop`, 0.5 s, staggered 80 ms — 60 ms after
+/// 搜索这片区域); the selected marker grows to 1.25× on the spring.
 struct L02MCPin: View {
     let merchant: Bool
     let selected: Bool
@@ -466,22 +540,7 @@ struct L02MCPin: View {
             taps += 1
             action()
         } label: {
-            Image(systemName: merchant ? "storefront.fill" : "flag.fill")
-                .font(.chein(.subhead, weight: .bold))
-                .foregroundStyle(CheinColor.primaryText)
-                .frame(width: L02MCMetric.pin, height: L02MCMetric.pin)
-                .background {
-                    UnevenRoundedRectangle(
-                        topLeadingRadius: L02MCMetric.pin / 2,
-                        bottomLeadingRadius: CheinRadius.xs / 2,
-                        bottomTrailingRadius: L02MCMetric.pin / 2,
-                        topTrailingRadius: L02MCMetric.pin / 2,
-                        style: .continuous
-                    )
-                    .fill(merchant ? CheinColor.warning : CheinColor.primaryFill)
-                    .rotationEffect(.degrees(-45))
-                    .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinRadius.xs - 1, y: CheinRadius.xs - 2)
-                }
+            L02MCTeardrop(merchant: merchant, symbol: merchant ? "storefront.fill" : "flag.fill")
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
@@ -492,6 +551,7 @@ struct L02MCPin: View {
         .opacity(landed ? 1 : 0)
         .cheinHaptic(.selection, trigger: taps)
         .accessibilityLabel(Text(label))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .task(id: token) {
             var tx = Transaction()
             tx.disablesAnimations = true
@@ -516,7 +576,7 @@ struct L02MCActCard: View {
                 .onTapGesture(perform: onOpen)
             VStack(alignment: .leading, spacing: 0) {
                 Text(point.name.l02(lang))
-                    .font(.chein(.title3, weight: .bold))
+                    .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l02Wrap()
                 if !point.topicID.isEmpty {
@@ -553,6 +613,7 @@ struct L02MCActCard: View {
         ZStack(alignment: .topLeading) {
             CheinColor.surface
             CheinPicture(L02Pic.mapPoint(point.id))
+                .accessibilityHidden(true)
             chip(point.label.l02(lang))
                 .padding(CheinRadius.s - 2)
             HStack(spacing: CheinRadius.xs - 2) {
@@ -568,14 +629,15 @@ struct L02MCActCard: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// `.chip`: 500 12 pt, 3 × 9 pt, white 12 % pill.
     private func chip(_ text: String) -> some View {
         Text(text)
-            .font(.chein(.caption, weight: .semibold))
+            .font(.chein(.caption, weight: .medium))
             .foregroundStyle(CheinColor.textPrimary)
             .lineLimit(1)
-            .padding(.horizontal, CheinRadius.s - 2)
-            .padding(.vertical, CheinRadius.xs / 2)
-            .background(.ultraThinMaterial, in: Capsule())
+            .padding(.horizontal, CheinRadius.xs + 1)
+            .padding(.vertical, CheinRadius.xs / 2 - 1)
+            .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
     }
 
     private func meta(_ icon: String, _ text: String) -> some View {
@@ -592,6 +654,101 @@ struct L02MCActCard: View {
             Spacer(minLength: 0)
         }
         .padding(.top, CheinRadius.xs)
+    }
+}
+
+// MARK: - Address sheet (00-shared.js `hs-addr`)
+
+/// `hs-addr`: the place name as title, a 180 pt mini map (H.mapSvg) with a pin at 50 % / 58 %, the address,
+/// then 苹果地图 / 高德地图 / 腾讯地图 / 复制地址 rows. Opens over the list or marker sheet, which sinks behind it.
+struct L02MCAddressSheet: View {
+    let name: String
+    let address: String
+    let onClose: () -> Void
+    let onOutcome: (CheinCopy) -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    private var rows: [(String, CheinCopy, CheinCopy)] {
+        return [
+            ("map", CheinCopy(zh: "苹果地图", en: "Apple Maps"), CheinCopy(zh: "正在打开苹果地图", en: "Opening Apple Maps")),
+            ("point.topleft.down.to.point.bottomright.curvepath", CheinCopy(zh: "高德地图", en: "Amap"), CheinCopy(zh: "正在打开高德地图", en: "Opening Amap")),
+            ("safari", CheinCopy(zh: "腾讯地图", en: "Tencent Maps"), CheinCopy(zh: "正在打开腾讯地图", en: "Opening Tencent Maps")),
+            ("doc.on.doc", CheinCopy(zh: "复制地址", en: "Copy address"), CheinCopy(zh: "地址已复制", en: "Address copied"))
+        ]
+    }
+
+    var body: some View {
+        L02MCSheet(title: name, detent: .medium, onClose: onClose) {
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                miniMap
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
+                    Image(systemName: "mappin")
+                        .font(.chein(.caption))
+                        .accessibilityHidden(true)
+                    Text(address.isEmpty ? L02MCCopy.noAddress.l02(lang) : address)
+                        .l02Wrap()
+                }
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        cell(row.0, row.1, row.2)
+                    }
+                }
+                .padding(.vertical, CheinRadius.xs - 2)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            }
+            .padding(.horizontal, CheinSpace.side + 2)
+        }
+        .cheinHaptic(.light, trigger: taps)
+    }
+
+    private var miniMap: some View {
+        GeometryReader { geo in
+            ZStack {
+                L02MCBaseMap(lang: lang)
+                    .frame(width: geo.size.width * 1.4, height: geo.size.height * 1.2)
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                L02MCTeardrop(symbol: "mappin")
+                    .position(x: geo.size.width * 0.5, y: geo.size.height * 0.58 - L02MCMetric.pin / 2)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .frame(height: L02MCMetric.miniMap)
+        .background(CheinColor.ground)
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .accessibilityElement()
+        .accessibilityLabel(Text(address))
+    }
+
+    private func cell(_ icon: String, _ title: CheinCopy, _ outcome: CheinCopy) -> some View {
+        Button {
+            taps += 1
+            onOutcome(outcome)
+        } label: {
+            HStack(spacing: CheinSpace.side) {
+                Image(systemName: icon)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.titleToContent + CheinSpace.side, height: CheinSpace.titleToContent + CheinSpace.side)
+                    .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
+                    .accessibilityHidden(true)
+                Text(title.l02(lang))
+                    .font(.chein(.body, weight: .medium))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l02Wrap()
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, CheinSpace.side + 2)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L02PressStyle(scale: 0.97))
     }
 }
 
