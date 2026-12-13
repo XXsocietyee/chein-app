@@ -710,10 +710,10 @@ struct L13LargeTitle: View {
     let copy: CheinCopy
 
     var body: some View {
-        // Prototype .ticketing-b-lt: 700 34px, margin 4px 16px 14px.
+        // Prototype .lt / .ticketing-b-lt: 700 34px, margin ≈0 16px 14px under the 52 pt nav row
+        // (the native toolbar already sits a few points lower than the web nav).
         L13Text(copy: copy, style: .largeTitle, weight: .bold)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, 4)
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
