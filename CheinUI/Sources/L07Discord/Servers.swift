@@ -562,13 +562,14 @@ struct DiscordJoinPage: View {
                         zh: "邀请链接看起来像这样：chein.cn/i/c1x7Kz、c1x7Kz",
                         en: "An invite link looks like this: chein.cn/i/c1x7Kz or c1x7Kz"
                     ),
-                    error: showError ? CheinCopy(zh: "邀请链接无效或已过期", en: "Invite link is invalid or expired") : nil
+                    error: showError ? CheinCopy(zh: "邀请链接无效或已过期", en: "Invite link is invalid or expired") : nil,
+                    insetLabel: true
                 ) {
                     TextField("chein.cn/i/c1x7Kz", text: session.binding(\.joinLink))
                         .autocorrectionDisabled()
                         .submitLabel(.join)
                         .onSubmit { submitJoin() }
-                        .discordInput(error: showError)
+                        .discordInsetInput(error: showError)
                         .onChange(of: session.joinLink) { _ in
                             if DiscordData.linkIsValid(session.joinLink) { session.joinTried = false }
                         }
@@ -579,7 +580,7 @@ struct DiscordJoinPage: View {
                         session.show(CheinCopy(zh: "打开扫码", en: "Open scanner"))
                     }
                     DiscordHairline()
-                    DiscordRow(title: CheinCopy(zh: "去发现俱乐部", en: "Discover clubs"), symbol: "location.north.line", chevron: true) {
+                    DiscordRow(title: CheinCopy(zh: "去发现俱乐部", en: "Discover clubs"), symbol: "safari", chevron: true) {
                         session.open(CheinLink.to("clubs"))
                     }
                 }
@@ -600,7 +601,6 @@ struct DiscordJoinPage: View {
             .background(CheinColor.ground)
         }
         .discordChrome(title: CheinCopy(zh: "加入服务器", en: "Join server").text(lang), showsBack: showsBack)
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !joining, missing: missing) {
