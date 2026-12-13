@@ -265,8 +265,15 @@ struct L02SNPill: View {
     var busy = false
     var compact = false
     var haptic: CheinHaptic = .medium
+    /// `.state-box .btn{height:44px;padding:0 22px}`
+    var boxed = false
     let action: () -> Void
     @State private var taps = 0
+
+    private var minHeight: CGFloat {
+        if boxed { return CheinHit.minimum }
+        return compact ? CheinHit.minimum - CheinRadius.xs : CheinSpace.cta
+    }
 
     private var fill: Color {
         switch kind {
@@ -301,8 +308,8 @@ struct L02SNPill: View {
                     ProgressView().tint(ink)
                 }
             }
-            .padding(.horizontal, compact ? CheinSpace.side : CheinSpace.titleToContent)
-            .frame(maxWidth: compact ? nil : CGFloat.infinity, minHeight: compact ? CheinHit.minimum - CheinRadius.xs : CheinSpace.cta)
+            .padding(.horizontal, boxed ? CheinSpace.side + CheinRadius.xs - 2 : (compact ? CheinSpace.side : CheinSpace.titleToContent))
+            .frame(maxWidth: compact ? nil : CGFloat.infinity, minHeight: minHeight)
             .background(fill, in: Capsule())
             .contentShape(Capsule())
         }
@@ -498,12 +505,13 @@ struct L02SNStateBox: View {
     var busy = false
     var action: (() -> Void)?
 
+    // `.state-box{margin:28px 16px;padding:32px 22px;border-radius:22px;gap:14px}`, `.ico` 56 pt
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
+        VStack(spacing: CheinRadius.s + 2) {
             Image(systemName: symbol)
                 .font(.chein(.title2))
                 .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
                 .background(CheinColor.secondaryFill, in: Circle())
                 .accessibilityHidden(true)
             Text(title)
@@ -519,16 +527,16 @@ struct L02SNStateBox: View {
                     .l02Wrap()
             }
             if let actionTitle, let action {
-                L02SNPill(title: actionTitle, kind: primary ? .primary : .grey, busy: busy, compact: true, action: action)
-                    .padding(.top, CheinRadius.xs)
+                L02SNPill(title: actionTitle, kind: primary ? .primary : .grey, busy: busy, compact: true, boxed: true, action: action)
+                    .padding(.top, CheinRadius.xs + 2)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, CheinSpace.sectionTop + CheinSpace.cardGap / 2)
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.sectionTop + 2)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs - 2)
         .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.titleToContent)
-        .padding(.vertical, CheinSpace.sectionTop)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.sectionTop - 2)
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }
 }
