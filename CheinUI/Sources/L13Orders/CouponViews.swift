@@ -435,7 +435,9 @@ struct L13CouponDetailView: View {
                         session.pulse(.success)
                     }
                 }
-                VStack(spacing: CheinSpace.side) {
+                // `.ticketing-b-qrcard.plain`: 310 (scaled from the 375 pt design), padding 22/20/18,
+                // h2 · sub +4 · qr +16 · cd +12; no punched holes.
+                VStack(spacing: 0) {
                     Text(coupon.name.text(lang))
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.primaryText)
@@ -449,13 +451,20 @@ struct L13CouponDetailView: View {
                         .foregroundStyle(CheinColor.primaryText.opacity(0.55))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 4)
                     qrBlock
+                        .padding(.top, CheinSpace.side)
                     countdown
+                        .padding(.top, CheinRadius.s)
                 }
-                .padding(CheinSpace.side)
-                .frame(maxWidth: L13PresentMetrics.cardWidth)
-                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 20)
+                .padding(.top, 22)
+                .padding(.bottom, 18)
+                .containerRelativeFrame(.horizontal) { width, _ in
+                    min(width - CheinSpace.side * 2, width * L13PresentMetrics.cardWidth / L13PresentMetrics.designWidth)
+                }
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
+                .shadow(color: CheinColor.primaryText.opacity(0.55), radius: 26, y: 25)
                 .brightness(bright ? 0.08 : 0)
                 .shadow(color: CheinColor.textPrimary.opacity(bright ? 0.25 : 0), radius: bright ? 30 : 0)
                 .rotationEffect(.degrees(land ? 90 : 0))
@@ -555,7 +564,9 @@ struct L13CouponDetailView: View {
                     .foregroundStyle(L13TicketPaint.refreshLink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: CheinHit.minimum)
+                    .padding(.vertical, 14)
+                    .contentShape(Rectangle())
+                    .padding(.vertical, -14)
             }
             .buttonStyle(L13PressStyle())
         }
