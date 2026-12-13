@@ -427,26 +427,26 @@ struct L14InvoiceDetail: View {
             L14SectionTitle(text: session.t(L14Copy.invoiceInfo))
             L14Group {
                 L14KV(key: session.t(L14Copy.invoiceTitles), value: title?.name(session.lang) ?? session.t(L14Copy.personalTitle)) { session.go(CheinLink.to("invoice-titles")) }
-                L14KV(key: session.t(L14Copy.titleType), value: title?.kind == .company ? session.t(L14Copy.company) : session.t(L14Copy.personal))
+                L14KV(key: session.t(L14Copy.titleType), value: title?.kind == .company ? session.t(L14Copy.company) : session.t(L14Copy.personal), rule: true)
                 if let masked = title?.masked {
-                    L14KV(key: session.t(L14Copy.taxID), value: masked)
+                    L14KV(key: session.t(L14Copy.taxID), value: masked, rule: true)
                 }
-                L14KV(key: session.t(L14Copy.issuer), value: session.t(invoice.issuer))
+                L14KV(key: session.t(L14Copy.issuer), value: session.t(invoice.issuer), rule: true)
                 if let number = session.displayedNumber(for: invoice, key: key) {
-                    L14KV(key: session.t(L14Copy.invoiceNumber), value: number, showsCopy: true) {
+                    L14KV(key: session.t(L14Copy.invoiceNumber), value: number, showsCopy: true, rule: true) {
                         session.copyText(number, outcome: L14Copy.numberCopied)
                     }
                 }
                 if let issued = session.displayedIssued(for: invoice, key: key) {
-                    L14KV(key: session.t(L14Copy.issuedAt), value: session.t(issued))
+                    L14KV(key: session.t(L14Copy.issuedAt), value: session.t(issued), rule: true)
                 }
             }
             L14SectionTitle(text: session.t(L14Copy.includedOrders))
             L14Group {
-                ForEach(Array(invoice.orders.enumerated()), id: \.offset) { _, order in
-                    L14KV(key: session.t(order.name), value: L14Money.trim(order.amount)) { session.go(CheinLink.to("order-detail"), params: ["id": "o1"]) }
+                ForEach(Array(invoice.orders.enumerated()), id: \.offset) { index, order in
+                    L14KV(key: session.t(order.name), value: L14Money.trim(order.amount), rule: index > 0) { session.go(CheinLink.to("order-detail"), params: ["id": "o1"]) }
                 }
-                L14KV(key: session.t(L14Copy.invoiceAmount), value: L14Money.trim(invoice.total), strong: true)
+                L14KV(key: session.t(L14Copy.invoiceAmount), value: L14Money.trim(invoice.total), strong: true, rule: true)
             }
             VStack(spacing: CheinRadius.s) {
                 if key == "issued" {
