@@ -83,3 +83,20 @@ Wave 3 is merged and builds green (133/210 pages done). Branch `cloud/fid4-<LANE
 - **L18Publish**: template-editor publish-activity publish-topic project-edit publish-map topic-pricing topic-pricing-partner topic-merchant-info topic-merchant-apply 
 - **L19Games**: monopoly city-fog orienteering play-session 
 - **L20Play**: play-kit play-circle play-hub play-recap 
+
+---
+
+## Wave 5 (2026-12-13) — last remaining pages
+
+Waves 3–4 merged and green (166/210). Branch `cloud/fid5-<LANE>` from current `swift/integrate-1212`; same per-page procedure; commits `fid5 <LANE> <page-id>: …`; draft PR. Do only these pages, all of them, in order:
+
+- **L01Frame**: onb-location onb-stamp onb-account impact-month impact-memory safety-share privacy-nearby widgets-gallery 
+- **L03RoamLive**: official-routes official-route 
+- **L05Journey**: journey-landing journey-promo journey-settle journey-xmas p3-badge-wall p3-badge-3d p3-stamp-album p3-stamp-camera 
+- **L06Messages**: im-new friend-profile blocked-users social-privacy 
+- **L09ClubOffice**: club-workbench club-checkin club-settlement club-payout club-event-ops club-governance 
+- **L12Passes**: market-library 
+- **L16Growth**: badge-3d growth collection-book report-detail 
+- **L18Publish**: publish-topic project-edit topic-pricing topic-merchant-info topic-merchant-apply 
+- **L19Games**: city-fog orienteering 
+- **L20Play**: play-circle 
