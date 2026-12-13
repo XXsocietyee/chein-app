@@ -107,6 +107,7 @@ struct BadgesPage: View {
     @State private var retrying = false
     @State private var medalTaps = 0
     @State private var cardTaps = 0
+    @State private var reloaded = 0
 
     init(state: String) {
         self.state = state
@@ -155,6 +156,7 @@ struct BadgesPage: View {
         .animation(reduceMotion ? nil : CheinMotion.pop, value: phase)
         .cheinHaptic(.selection, trigger: medalTaps)
         .cheinHaptic(.selection, trigger: cardTaps)
+        .cheinHaptic(.success, trigger: reloaded)
         .l16Sheet(item: $selected, full: true) { badge in
             L16BadgeDetail(badge: badge) { selected = nil }
         }
@@ -230,6 +232,7 @@ struct BadgesPage: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
             retrying = false
+            reloaded += 1
             phase = "normal"
         }
     }
@@ -240,7 +243,7 @@ struct BadgesPage: View {
             selected = badge
         } label: {
             VStack(spacing: CheinRadius.xs * 0.75) {
-                L16BadgeWallMedal(badge: badge)
+                L16BadgeMedalTile(badge: badge)
                 Text(badge.name.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -256,7 +259,7 @@ struct BadgesPage: View {
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .top)
             .contentShape(Rectangle())
         }
-        .buttonStyle(L16BadgeWallPress(scale: 0.94))
+        .buttonStyle(L16BadgeMedalPress())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(medalLabel(badge)))
         .accessibilityHint(Text(CheinCopy(zh: "打开徽章详情", en: "Opens badge details").text(lang)))
@@ -312,6 +315,38 @@ struct BadgesPage: View {
         .accessibilityLabel(Text(title.text(lang) + (lang == .en ? ", " : "，") + detail.text(lang)))
         .accessibilityHint(Text(action.text(lang)))
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// `.member-medal:active .m { transform: scale(.94) }` — only the tile shrinks (0.25 s spring); the name and date
+/// under it stay put. The style hands the pressed flag down to the tile through the environment.
+fileprivate struct L16BadgeMedalPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .environment(\.l16BadgeMedalPressed, configuration.isPressed)
+    }
+}
+
+fileprivate struct L16BadgeMedalPressedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    fileprivate var l16BadgeMedalPressed: Bool {
+        get { self[L16BadgeMedalPressedKey.self] }
+        set { self[L16BadgeMedalPressedKey.self] = newValue }
+    }
+}
+
+fileprivate struct L16BadgeMedalTile: View {
+    @Environment(\.l16BadgeMedalPressed) private var pressed
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let badge: L16Badge
+
+    var body: some View {
+        L16BadgeWallMedal(badge: badge)
+            .scaleEffect(pressed ? 0.94 : 1)
+            .animation(reduceMotion ? nil : CheinMotion.pop, value: pressed)
     }
 }
 

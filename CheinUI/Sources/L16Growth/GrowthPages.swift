@@ -78,8 +78,8 @@ struct GrowthCenterPage: View {
         case "signed-out":
             L16GrowStateBox(
                 symbol: "person",
-                title: CheinCopy(zh: "登录后查看成长记录", en: "Log in to view your growth record"),
-                actionTitle: CheinCopy(zh: "登录", en: "Log in"),
+                title: CheinCopy(zh: "登录后查看成长记录", en: "Sign in to view your growth record"),
+                actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                 action: { bus.push(CheinLink.to("login"), lang: lang) }
             )
         case "no-permission":
@@ -500,11 +500,19 @@ struct LeaderboardPage: View {
     let state: String
     @State private var phase: String
     @State private var growth = false
+    /// `.member-rank.me { position: sticky; bottom: 12px }`: the row sits after the list and only pins to the bottom
+    /// edge while its place in the list is below the screen.
+    @State private var pageBottom: CGFloat = 0
+    @State private var meBottom: CGFloat = 0
 
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
         _growth = State(initialValue: false)
+    }
+
+    private var meStuck: Bool {
+        showsBoard && pageBottom > 0 && meBottom > 0 && meBottom + CheinRadius.s > pageBottom
     }
 
     private var title: CheinCopy { CheinCopy(zh: "完整排行榜", en: "Leaderboard") }
@@ -519,22 +527,30 @@ struct LeaderboardPage: View {
     private func score(_ points: Int) -> Int { growth ? L16Format.growthPoints(points) : points }
 
     var body: some View {
-        L16Page(title: title, footer: {
-            if showsBoard {
-                meRow
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.vertical, CheinRadius.xs)
-                    .background(.ultraThinMaterial)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }) {
+        L16Page(title: title) {
             controls
             VStack(alignment: .leading, spacing: 0) {
                 stateContent
             }
             .id("\(phase)-\(growth)")
         }
-        .animation(CheinMotion.sheet, value: showsBoard)
+        .overlay(alignment: .bottom) {
+            if meStuck {
+                meRow
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s)
+            }
+        }
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { pageBottom = geo.frame(in: .global).maxY }
+                    .onChange(of: geo.frame(in: .global).maxY) { _, value in pageBottom = value }
+            }
+        }
+        .onPreferenceChange(L16GrowMeBottomKey.self) { value in
+            meBottom = value
+        }
     }
 
     @ViewBuilder
@@ -631,6 +647,18 @@ struct LeaderboardPage: View {
                 rankRow(place: offset + 4, row: row)
                     .l16GrowSettle(delay: Double(offset) * L16GrowMotion.rankStep)
             }
+            // In-flow place of the sticky row (`margin: 8px 16px`); hidden while the pinned copy shows.
+            meRow
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.xs)
+                .opacity(meStuck ? 0 : 1)
+                .accessibilityHidden(meStuck)
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.preference(key: L16GrowMeBottomKey.self, value: geo.frame(in: .global).maxY - CheinRadius.xs)
+                    }
+                }
+                .l16GrowSettle()
         }
     }
 
@@ -742,6 +770,14 @@ struct LeaderboardPage: View {
                 .contentTransition(.numericText())
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Bottom edge (global) of the leaderboard's in-flow 「我」 row.
+fileprivate struct L16GrowMeBottomKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 

@@ -114,6 +114,9 @@ struct CollectionBookPage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.xs)
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(lang == .en
+            ? "\(item.title.en), \(item.names.count) collected, \(item.locked) locked"
+            : "\(item.title.zh)，已收集 \(item.names.count) 个，未解锁 \(item.locked) 个"))
     }
 
     private func card(_ name: CheinCopy, deck: L16CollDeck, index: Int) -> some View {
