@@ -303,7 +303,7 @@ struct L11SheetHost: View {
 
     private var participants: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Text(t("本单需要 \(store.need) 位参与人 · 已选 \(store.picked.count)", "This order needs \(store.need) participants · Selected \(store.picked.count)"))
+            Text(t("本单需要 \(store.need) 位参与人 · 已选 \(store.picked.count)", store.need == 1 ? "This order needs 1 participant · Selected \(store.picked.count)" : "This order needs \(store.need) participants · Selected \(store.picked.count)"))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .multilineTextAlignment(.center)
@@ -621,6 +621,7 @@ struct L11SheetHost: View {
                         .foregroundStyle(CheinColor.primaryText)
                 }
                 .frame(width: CheinSpace.rowHeight + CheinRadius.m, height: CheinSpace.rowHeight + CheinRadius.m)
+                .l11PopIn()
                 Text(store.quote.total > 0 ? t("支付成功", "Payment successful") : t("报名成功", "You're in"))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -642,12 +643,13 @@ struct L11SheetHost: View {
                     .background(CheinColor.secondaryFill, in: Capsule())
             case .fail:
                 ZStack {
-                    Circle().fill(CheinColor.secondaryFill)
+                    Circle().fill(CheinColor.destructive.opacity(0.2))
                     Image(systemName: "xmark")
                         .font(.chein(.title2, weight: .bold))
                         .foregroundStyle(CheinColor.destructive)
                 }
                 .frame(width: CheinSpace.rowHeight + CheinRadius.m, height: CheinSpace.rowHeight + CheinRadius.m)
+                .l11PopIn()
                 Text(t("这笔没有付成功", "This payment didn't go through"))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -788,7 +790,7 @@ struct L11SheetHost: View {
             closeSheet()
             store.toast(t("已保存", "Saved"), haptic: .success)
         } else {
-            let id = "p\(store.participants.count + 1)"
+            let id = "p\(Int(Date().timeIntervalSince1970 * 1000))"
             store.participants.append(L11Participant(id: id, name: name, phone: phone))
             if store.picked.count < store.need { store.picked.append(id) }
             if store.participantState == "empty" { store.participantState = "normal" }

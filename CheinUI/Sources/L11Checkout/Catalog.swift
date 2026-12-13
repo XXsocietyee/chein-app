@@ -17,7 +17,7 @@ public enum L11Checkout {
         CheinPageSpec(
             id: "checkout",
             title: "结算",
-            states: ["normal", "unchecked", "no-participant", "participant-error", "free", "loading", "error", "submit-failed", "paying", "failed", "pending", "nonrefundable", "sold-out", "waitlist", "offered", "closed", "already", "gate", "missing-param"]
+            states: ["normal", "unchecked", "no-participant", "participant-error", "free", "loading", "error", "submit-failed", "paying", "failed", "pending", "nonrefundable", "sold-out", "waitlist", "offered", "closed", "already", "gate", "missing-param", "quote", "quote-refused", "price-changed", "pending-order", "pay-unavailable", "family", "member-discount"]
         ),
         CheinPageSpec(
             id: "checkout-success",
