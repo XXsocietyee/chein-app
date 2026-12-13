@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 enum MapSheet: Identifiable, Equatable {
     case layers, list, pin(String), place(String)
@@ -303,9 +304,10 @@ struct RoamMapPage: View {
 
     private func routeRow(_ route: L03Official) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            CheinRadius.continuous(CheinRadius.xs)
-                .fill(route.id == "r1" ? CheinColor.warning : CheinColor.accent)
-                .frame(width: CheinSpace.fieldHeight, height: CheinSpace.side + CheinSpace.titleToContent)
+            // Prototype: the route's own cover, 56 × 42, radius 8, aspect-fill.
+            CheinPicture(route.cover)
+                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.side + CheinSpace.titleToContent + 2)
+                .clipShape(CheinRadius.continuous(CheinRadius.xs))
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(route.name.text(lang))
                     .font(.chein(.subhead, weight: .semibold))

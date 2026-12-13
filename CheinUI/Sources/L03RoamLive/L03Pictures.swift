@@ -45,3 +45,26 @@ struct L03Face: View {
             .accessibilityHidden(true)
     }
 }
+
+/// Prototype `.ro-run`: a nearby explorer on the live map — 34 pt avatar, 2 pt white ring,
+/// a 4 pt tinted halo (blue, green for team-mates), soft drop shadow, slow 1.08 breathing pulse.
+struct L03RunnerPin: View {
+    let runner: L03Runner
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var breathe = false
+
+    private var size: CGFloat { CheinSpace.sectionTop + L03Measure.tight / 2 }
+    private var halo: Color { runner.sameTeam ? CheinColor.success.opacity(0.35) : CheinColor.accent.opacity(0.25) }
+
+    var body: some View {
+        L03Face(path: runner.avatar, size: size, ring: CheinColor.primaryFill, ringWidth: L03Measure.tight / 4, fill: CheinColor.surface)
+            .padding(L03Measure.tight / 2)
+            .background(halo, in: Circle())
+            .shadow(color: CheinColor.ground.opacity(0.35), radius: L03Measure.tight / 2 + 1, y: L03Measure.tight / 2)
+            .scaleEffect(breathe ? 1.08 : 1)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(CheinMotion.sheet.speed(0.22).repeatForever(autoreverses: true)) { breathe = true }
+            }
+    }
+}

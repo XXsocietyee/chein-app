@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 enum SessionSheet: Identifiable {
     case layers, safety, people, list, shareCard, shareMenu
@@ -172,12 +173,8 @@ struct RoamSessionPage: View {
                     HStack(spacing: L03Measure.tight) {
                         HStack(spacing: -(L03Measure.tight / 2)) {
                             ForEach(L03Data.runners) { runner in
-                                Text(runner.mark)
-                                    .font(.chein(.caption, weight: .bold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.side + L03Measure.tight / 4, height: CheinSpace.side + L03Measure.tight / 4)
-                                    .background(CheinColor.secondaryFill, in: Circle())
-                                    .overlay(Circle().stroke(CheinColor.ground, lineWidth: L03Measure.tight / 4))
+                                // Prototype ro-chip: 18 pt avatars, 1.5 pt dark ring, overlapping by 5.
+                                L03Face(path: runner.avatar, size: CheinSpace.side + L03Measure.tight / 4, ring: CheinColor.surface, ringWidth: L03Measure.tight * 3 / 16)
                             }
                         }
                         Text(peopleChip)
@@ -454,11 +451,7 @@ struct RoamSessionPage: View {
 
     private func runnerRow(_ runner: L03Runner) -> some View {
         HStack(spacing: CheinSpace.cardGap) {
-            Text(runner.mark)
-                .font(.chein(.footnote, weight: .bold))
-                .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .foregroundStyle(CheinColor.textPrimary)
+            L03Face(path: runner.avatar, size: CheinSpace.sectionTop)
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(runner.name.text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
                 Text(lang == .en ? "\(runner.note.text(lang)) · lit up \(runner.pct)%" : "\(runner.note.text(lang)) · 点亮 \(runner.pct)%")
@@ -933,11 +926,8 @@ struct RoamSessionPage: View {
                 L03SheetHeader(title: L03Text.explorers.text(lang)) { closeSheet() }
                 ForEach(L03Data.runners) { runner in
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-                        Text(runner.mark)
-                            .font(.chein(.footnote, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
-                            .background(CheinColor.secondaryFill, in: Circle())
+                        // Prototype ro-nearby sheet: 40 pt round avatar.
+                        L03Face(path: runner.avatar, size: CheinSpace.side * 2 + CheinRadius.xs)
                         VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                             HStack(spacing: L03Measure.tight) {
                                 Text(runner.name.text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinColor.textPrimary).fixedSize(horizontal: false, vertical: true)
@@ -986,11 +976,8 @@ struct RoamSessionPage: View {
     private func runnerSheet(_ runner: L03Runner) -> some View {
         VStack(spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: runner.name.text(lang)) { closeSheet() }
-            Text(runner.mark)
-                .font(.chein(.title2, weight: .bold))
-                .frame(width: CheinSpace.rowHeight + CheinRadius.s, height: CheinSpace.rowHeight + CheinRadius.s)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .foregroundStyle(CheinColor.textPrimary)
+            // Prototype ro-runner sheet: 72 pt round avatar.
+            L03Face(path: runner.avatar, size: L03Measure.thumb)
             Text(runner.note.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 stat("\(runner.pct)%", L03Text.cityLit.text(lang))
