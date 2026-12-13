@@ -283,23 +283,12 @@ struct TeamCreateView: View {
     }
 
     private var successDetail: CheinCopy {
-        if size == 4 && !inviteOnly {
-            return CheinCopy(
-                zh: "4 人队伍 · 公开招募。把邀请码发给队友，他们就能加入。",
-                en: "4 -person team · Open recruitment. Send the invite code to teammates so they can join."
-            )
-        }
-        if size == 4 && inviteOnly {
-            return CheinCopy(
-                zh: "4 人队伍 · 仅邀请。把邀请码发给队友，他们就能加入。",
-                en: "4 -person team · Invite only. Send the invite code to teammates so they can join."
-            )
-        }
-        let modeZH = inviteOnly ? "仅邀请" : "公开招募"
-        let modeEN = inviteOnly ? "Invite only" : "Open recruitment"
+        // Prototype: `${createMax} 人队伍 · ${inviteOnly ? '仅邀请' : '公开招募'}。…`; zz-en joins "4-person".
+        let modeZH: String = inviteOnly ? "仅邀请" : "公开招募"
+        let modeEN: String = inviteOnly ? "Invite only" : "Open recruitment"
         return CheinCopy(
             zh: "\(size) 人队伍 · \(modeZH)。把邀请码发给队友，他们就能加入。",
-            en: "\(size) -person team · \(modeEN). Send the invite code to teammates so they can join."
+            en: "\(size)-person team · \(modeEN). Send the invite code to teammates so they can join."
         )
     }
 

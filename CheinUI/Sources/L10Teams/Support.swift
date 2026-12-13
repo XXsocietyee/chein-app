@@ -63,9 +63,19 @@ final class L10Session: ObservableObject {
 struct L10Router {
     var openPage: (String, String) -> Void
     var back: () -> Void
+    /// Push with the prototype's `data-params` (forwarded to `CheinRoutedPage` for other lanes).
+    var openWithParams: ((String, String, [String: String]) -> Void)? = nil
 
     func to(_ pageID: String, state: String = "normal") {
         openPage(CheinLink.to(pageID), state)
+    }
+
+    func to(_ pageID: String, state: String = "normal", params: [String: String]) {
+        if let openWithParams {
+            openWithParams(CheinLink.to(pageID), state, params)
+        } else {
+            openPage(CheinLink.to(pageID), state)
+        }
     }
 }
 

@@ -181,9 +181,10 @@ struct TopicDetailView: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
             // Prototype: `T.cover` (assets/fe-night.jpg) center/cover under a 0.25 → 0.1 (40 %) → black scrim.
+            // Prototype hero is 258 pt tall (234 + 24).
             CheinPicture("fe-night.jpg")
                 .frame(maxWidth: .infinity)
-                .frame(height: L10Layout.hero)
+                .frame(height: L10Layout.hero + CheinSpace.titleToContent)
                 .overlay {
                     LinearGradient(
                         stops: [
@@ -199,14 +200,15 @@ struct TopicDetailView: View {
                 .clipped()
                 .overlay(alignment: .bottomLeading) {
                     // Prototype: 承接商家 photo `clubs-b/mer1.jpg`, round, 3 pt black ring + 1 pt hairline.
+                    // 68 pt photo, bottom edge 30 pt below the cover.
                     CheinPicture("clubs-b/mer1.jpg")
-                        .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                        .frame(width: CheinSpace.rowHeight + CheinRadius.xs * 0.75, height: CheinSpace.rowHeight + CheinRadius.xs * 0.75)
                         .clipShape(Circle())
-                        .padding(CheinRadius.xs / 2)
+                        .padding(CheinRadius.xs * 0.375)
                         .background(CheinColor.ground, in: Circle())
                         .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.3)))
-                        .padding(.leading, CheinSpace.side)
-                        .offset(y: CheinRadius.l)
+                        .padding(.leading, CheinSpace.side - CheinRadius.xs * 0.375)
+                        .offset(y: CheinSpace.sectionTop + CheinRadius.xs * 0.375)
                         .accessibilityLabel(Text(CheinCopy(zh: "承接商家", en: "Taking merchant").text(lang)))
                 }
                 .overlay(alignment: .bottomTrailing) {
@@ -250,7 +252,8 @@ struct TopicDetailView: View {
             round("ellipsis", CheinCopy(zh: "更多", en: "More")) { present(.more) }
         }
         .padding(.horizontal, CheinRadius.xs)
-        .padding(.top, CheinSpace.side)
+        // Prototype quick-action row: margin 22 pt above.
+        .padding(.top, CheinSpace.side + CheinRadius.xs * 0.75)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "活动快捷入口", en: "Event shortcut").text(lang)))
     }
