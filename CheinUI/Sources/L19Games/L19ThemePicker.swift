@@ -21,10 +21,11 @@ struct L19ThemePicker: View {
             )
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("theme-top")
                         if model.state == "offline" {
-                            L19Banner(text: L19Proto.text(L19Copy.offline, lang))
+                            L19Banner(text: L19Proto.text(L19Copy.offline, lang), tone: CheinColor.destructive, icon: "wifi.slash")
+                                .padding(.bottom, L19PickerMetric.heroGap)
                         }
                         content
                     }
@@ -52,15 +53,19 @@ struct L19ThemePicker: View {
     private var content: some View {
         switch model.state {
         case "loading":
-            skeleton(height: CheinSpace.rowHeight * 6 + CheinSpace.side / 2, radius: CheinRadius.l)
-            ForEach(0..<4, id: \.self) { _ in
-                skeleton(height: CheinSpace.fieldHeight, radius: CheinRadius.m)
+            // `.pad.gap12`: a 380 pt hero block and four 56 pt strips, 12 pt apart
+            VStack(spacing: L19PickerMetric.heroGap) {
+                skeleton(height: L19PickerMetric.heroSkeleton, radius: CheinRadius.l)
+                ForEach(0..<4, id: \.self) { _ in
+                    skeleton(height: L19PickerMetric.strip, radius: CheinRadius.m)
+                }
             }
         case "empty":
             L19Empty(
                 title: L19Copy.noThemes.text(lang),
                 detail: L19Copy.noThemesDetail.text(lang),
-                actionTitle: L19Copy.changeCity.text(lang)
+                actionTitle: L19Copy.changeCity.text(lang),
+                icon: "point.topleft.down.to.point.bottomright.curvepath"
             ) {
                 model.go(CheinLink.to("city-picker"))
             }
@@ -68,6 +73,8 @@ struct L19ThemePicker: View {
             errorBody
         default:
             hero(selected, index: model.selectedTheme)
+                .id("hero-\(model.selectedTheme)")
+                .padding(.bottom, L19PickerMetric.heroGap)
             ForEach(Array(themes.enumerated()), id: \.offset) { index, theme in
                 if index != model.selectedTheme {
                     strip(
@@ -77,15 +84,16 @@ struct L19ThemePicker: View {
                     ) {
                         select(index)
                     }
+                    .padding(.bottom, L19PickerMetric.stripGap)
                 }
             }
             sectionTitle(L19Copy.cityGames.text(lang))
             LazyVGrid(
                 columns: [
-                    GridItem(.flexible(), spacing: CheinSpace.cardGap),
-                    GridItem(.flexible(), spacing: CheinSpace.cardGap),
+                    GridItem(.flexible(), spacing: L19PickerMetric.tileGap),
+                    GridItem(.flexible(), spacing: L19PickerMetric.tileGap),
                 ],
-                spacing: CheinSpace.cardGap
+                spacing: L19PickerMetric.tileGap
             ) {
                 gameTile(
                     title: screenTitle("xmas-intro"),
@@ -116,6 +124,7 @@ struct L19ThemePicker: View {
                     model.go(CheinLink.to("orienteering"))
                 }
             }
+            .padding(.bottom, L19PickerMetric.stripGap)
             sectionTitle(L19Copy.freeExplore.text(lang))
             strip(
                 title: L19Copy.nearbyFinds.text(lang),
@@ -125,6 +134,7 @@ struct L19ThemePicker: View {
                 model.packOpen = false
                 model.go(CheinLink.to("play-session"), state: "free")
             }
+            .padding(.bottom, L19PickerMetric.stripGap)
             strip(
                 title: L19Copy.perks.text(lang),
                 detail: L19Proto.text(L19Copy.perksDetail, lang),
@@ -132,22 +142,21 @@ struct L19ThemePicker: View {
             ) {
                 model.go(CheinLink.to("free-explore"))
             }
+            .padding(.bottom, L19PickerMetric.stripGap)
         }
     }
 
+    /// `ui.error({ title: '主题没加载出来' })`: warn disc, the shared network line, a primary 重试 that goes busy then normal.
     private var errorBody: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L19Text(text: L19Proto.text(L19Copy.themeFailed, lang), style: .title3, weight: .semibold)
-            L19Text(text: L19Proto.text(L19Copy.networkBlip, lang), style: .body, color: CheinColor.textSecondary)
-            if model.busy {
-                ProgressView()
-                    .tint(CheinColor.textPrimary)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            } else {
-                CheinButton(L19Copy.retry.text(lang), kind: .secondary) { retryThemes() }
-            }
+        L19Empty(
+            title: L19Proto.text(L19Copy.themeFailed, lang),
+            detail: L19Proto.text(L19Copy.networkBlip, lang),
+            actionTitle: L19Copy.retry.text(lang),
+            icon: "exclamationmark.triangle",
+            busy: model.busy
+        ) {
+            retryThemes()
         }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 4, alignment: .center)
     }
 
     private func retryThemes() {
@@ -378,8 +387,10 @@ struct L19ThemePicker: View {
     }
 
     private func sectionTitle(_ text: String) -> some View {
+        // `.sec{margin:24px 0 12px}`
         L19Text(text: text, style: .title3, weight: .bold)
-            .padding(.top, CheinSpace.titleToContent)
+            .padding(.top, CheinSpace.titleToContent - L19PickerMetric.stripGap)
+            .padding(.bottom, L19PickerMetric.heroGap)
     }
 
     private func skeleton(height: CGFloat, radius: CGFloat) -> some View {
@@ -426,9 +437,14 @@ fileprivate enum L19PickerFade {
     case strip
 }
 
-/// Card heights from the prototype CSS: hero 200, tile 150, strip 56.
+/// Card heights and gaps from the prototype CSS: hero 200, tile 150, strip 56; themecard margin 12, strip margin 8,
+/// grid gap 11, loading hero block 380.
 fileprivate enum L19PickerMetric {
     static let hero: CGFloat = 200
     static let tile: CGFloat = 150
     static let strip: CGFloat = 56
+    static let heroGap: CGFloat = CheinRadius.s
+    static let stripGap: CGFloat = CheinRadius.xs
+    static let tileGap: CGFloat = CheinRadius.s - 1
+    static let heroSkeleton: CGFloat = 380
 }

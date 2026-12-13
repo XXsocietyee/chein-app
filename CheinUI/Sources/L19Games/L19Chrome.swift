@@ -31,7 +31,8 @@ struct L19SectionTitle: View {
     let text: String
 
     var body: some View {
-        L19Text(text: text, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+        // `.group-title`: 15 pt semibold ink2, section-top above
+        L19Text(text: text, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
             .padding(.top, CheinSpace.sectionTop)
     }
 }
@@ -52,47 +53,142 @@ struct L19Card<Content: View>: View {
     }
 }
 
+/// proto.css `.banner`: 12 pt radius, 12/14 padding, the tone at 14 % behind tone-coloured 13 pt text, 16 pt leading icon,
+/// an optional trailing link pushed right (`margin-left:auto`). Default tone is the amber warning banner.
 struct L19Banner: View {
     let text: String
-    var tone: Color = CheinColor.textPrimary
+    var tone: Color = CheinColor.warning
+    var icon: String? = nil
     var actionTitle: String?
     var action: (() -> Void)?
 
+    init(text: String, tone: Color = CheinColor.warning, icon: String? = nil, actionTitle: String? = nil, action: (() -> Void)? = nil) {
+        self.text = text
+        self.tone = tone
+        self.icon = icon
+        self.actionTitle = actionTitle
+        self.action = action
+    }
+
     var body: some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
-            L19Text(text: text, style: .footnote, weight: .semibold, color: tone)
+        HStack(alignment: .center, spacing: CheinSpace.side / 2) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(tone)
+                    .accessibilityHidden(true)
+            }
+            L19Text(text: text, style: .footnote, color: tone)
             if let actionTitle, let action {
                 Button(action: action) {
                     Text(actionTitle)
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .frame(minHeight: CheinHit.minimum)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L19Press())
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinRadius.s + 2)
+        .padding(.vertical, actionTitle == nil ? CheinRadius.s : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tone.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
     }
 }
 
+/// proto.js `stateBox`: a centred 22 pt hairline card — 56 pt icon disc, title, detail (≤ 28ch), and a primary pill
+/// (44 pt, hugging its label) unless `primary` is false. Used for every empty / error / missing state in this lane.
 struct L19Empty: View {
     let title: String
     let detail: String
     var actionTitle: String?
+    var icon: String = "tray"
+    var primary: Bool = true
+    var busy: Bool = false
     var action: (() -> Void)?
 
+    init(
+        title: String,
+        detail: String,
+        actionTitle: String? = nil,
+        icon: String = "tray",
+        primary: Bool = true,
+        busy: Bool = false,
+        action: (() -> Void)? = nil
+    ) {
+        self.title = title
+        self.detail = detail
+        self.actionTitle = actionTitle
+        self.icon = icon
+        self.primary = primary
+        self.busy = busy
+        self.action = action
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L19Text(text: title, style: .title3, weight: .semibold)
-            L19Text(text: detail, style: .body, color: CheinColor.textSecondary)
+        VStack(spacing: CheinRadius.s + 2) {
+            Image(systemName: icon)
+                .font(.chein(.title3, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
+                .background(CheinColor.surface, in: Circle())
+                .accessibilityHidden(true)
+            L19Text(text: title, style: .title3, weight: .bold, align: .center)
+            if !detail.isEmpty {
+                L19Text(text: detail, style: .subhead, color: CheinColor.textSecondary, align: .center)
+                    .frame(maxWidth: CheinSpace.rowHeight * 4)
+            }
             if let actionTitle, let action {
-                CheinButton(actionTitle, kind: .secondary, action: action)
+                L19StateBoxButton(title: actionTitle, primary: primary, busy: busy, action: action)
+                    .padding(.top, CheinRadius.xs + 2)
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side + 6)
+        .padding(.vertical, CheinSpace.sectionTop + 2)
+        .frame(maxWidth: .infinity)
+        .overlay(
+            CheinRadius.continuous(CheinRadius.card)
+                .strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5)
+        )
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.titleToContent + 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// `.state-box .btn`: width auto, 0 22 padding, 44 pt tall; primary is the white pill.
+fileprivate struct L19StateBoxButton: View {
+    let title: String
+    let primary: Bool
+    let busy: Bool
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            guard !busy else { return }
+            taps += 1
+            action()
+        } label: {
+            ZStack {
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .opacity(busy ? 0 : 1)
+                if busy {
+                    ProgressView()
+                        .tint(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                }
+            }
+            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .padding(.horizontal, CheinSpace.side + 6)
+            .frame(minHeight: CheinHit.minimum)
+            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(L19PressStyle())
+        .cheinHaptic(.medium, trigger: taps)
+        .accessibilityLabel(Text(title))
     }
 }
 
