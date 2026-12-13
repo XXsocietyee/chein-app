@@ -85,9 +85,10 @@ struct DiscordRolesPage: View {
                             openRole(name: row.name)
                         } label: {
                             HStack(spacing: CheinRadius.s) {
+                                // Prototype `.dcx-role i`: a 14 pt colour dot.
                                 Circle()
                                     .fill(roleSwatch(DiscordData.colorIndex(for: row.name)))
-                                    .frame(width: CheinSpace.side, height: CheinSpace.side)
+                                    .frame(width: 14, height: 14)
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                     DiscordText(
                                         copy: shownRole(row.name),
@@ -136,14 +137,13 @@ struct DiscordRolesPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .discordChrome(title: CheinCopy(zh: "频道和身份组", en: "Channels and roles").text(lang), showsBack: showsBack, settings: true)
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .onAppear {
             guard session.rootPage == "dc-roles", session.rootState == "normal" else { return }
             session.editingCategory = nil
         }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordIconButton(systemName: "plus", label: CheinCopy(zh: "新建身份组", en: "New role group")) {
+                DiscordIconButton(systemName: "plus", label: CheinCopy(zh: "新建身份组", en: "New role group"), plate: .glass) {
                     openRole(name: "")
                 }
             }
