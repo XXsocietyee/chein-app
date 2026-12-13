@@ -70,11 +70,19 @@ struct L04Sway: ViewModifier {
         content
             .scaleEffect(out ? 1.08 : 1)
             .offset(x: out ? -CheinRadius.xs : 0, y: out ? CheinRadius.xs * 0.75 : 0)
-            .onAppear {
-                guard active, reduceMotion == false else { return }
-                // CheinMotion.sheet slowed to the prototype's 6 s drift.
-                withAnimation(CheinMotion.sheet.speed(0.06).repeatForever(autoreverses: true)) { out = true }
-            }
+            .onAppear { start() }
+            .onChange(of: active) { _, _ in start() }
+    }
+
+    private func start() {
+        guard active, reduceMotion == false else {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { out = false }
+            return
+        }
+        // CheinMotion.sheet slowed to the prototype's 6 s drift.
+        withAnimation(CheinMotion.sheet.speed(0.06).repeatForever(autoreverses: true)) { out = true }
     }
 }
 
