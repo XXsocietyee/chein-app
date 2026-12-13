@@ -501,6 +501,7 @@ struct DiscordInviteCard: View {
                         Image(systemName: "checkmark")
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .transition(.scale(scale: 0.4).combined(with: .opacity))
                     } else {
                         DiscordText(
                             copy: CheinCopy(zh: "接受邀请", en: "Accept invitation"),
@@ -624,6 +625,8 @@ struct DiscordEventCard: View {
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
     @State private var risen = false
+    /// Prototype `.dc-new`: a just-created event slides in from the left on a blue wash that fades out.
+    @State private var fresh = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -716,12 +719,25 @@ struct DiscordEventCard: View {
             CheinRadius.continuous(CheinRadius.m)
                 .strokeBorder(CheinColor.textPrimary.opacity(0.08))
         }
+        .overlay {
+            CheinRadius.continuous(CheinRadius.m)
+                .fill(CheinColor.accent.opacity(fresh ? 0.3 : 0))
+                .allowsHitTesting(false)
+        }
+        .offset(x: fresh ? -CheinSpace.side : 0)
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
         .opacity(settleDelay == nil || risen ? 1 : 0)
         .offset(y: settleDelay == nil || risen ? 0 : CheinSpace.side)
         .scaleEffect(settleDelay == nil || risen ? 1 : 0.985)
         .onAppear {
+            if session.justCreatedEvent == event.id {
+                session.justCreatedEvent = nil
+                fresh = true
+                DispatchQueue.main.async {
+                    withAnimation(CheinMotion.pop.delay(0.1)) { fresh = false }
+                }
+            }
             guard let settleDelay else { return }
             withAnimation(CheinMotion.push.delay(settleDelay)) { risen = true }
         }
@@ -1050,41 +1066,59 @@ struct DiscordEventCreatePage: View {
     }
 }
 
+/// Prototype `.acc-btn .cf`: 28 slips fan upward from the button, spin, then drift down and fade.
 private struct DiscordConfetti: View {
     let token: Int
     @State private var fly = false
+    @State private var fall = false
 
     private let colors: [Color] = [
         CheinColor.destructive, CheinColor.warning, CheinColor.success,
         CheinColor.accent, CheinColor.sealInk, CheinColor.warning
     ]
-    private var steps: [(CGFloat, CGFloat)] {
-        let far = CheinSpace.rowHeight
-        let mid = CheinSpace.sectionTop
-        let near = CheinSpace.titleToContent
-        let nudge = CheinSpace.side
-        return [
-            (-far, -mid), (far, -near), (-mid, -far), (near + nudge, -far),
-            (-far - nudge, CheinRadius.xs), (far + nudge, CheinRadius.s),
-            (-near, -mid), (nudge, -near - near), (-far + nudge, near),
-            (far - nudge, near), (0, -far), (mid, nudge)
-        ]
+
+    private struct Slip {
+        let x: CGFloat
+        let y: CGFloat
+        let spin: Double
+    }
+
+    /// Deterministic spread (no RNG so previews and snapshots stay stable).
+    private var slips: [Slip] {
+        let reach = CheinSpace.rowHeight
+        return (0..<28).map { index in
+            let t = Double(index) / 28
+            let angle = Double.pi + Double.pi * ((t * 7.3).truncatingRemainder(dividingBy: 1))
+            let distance = reach * (0.9 + 1.2 * CGFloat((t * 3.7).truncatingRemainder(dividingBy: 1)))
+            let spin = (t * 11.0).truncatingRemainder(dividingBy: 1) * 540 - 270
+            return Slip(
+                x: CGFloat(cos(angle)) * distance * 1.6,
+                y: CGFloat(sin(angle)) * distance,
+                spin: spin
+            )
+        }
     }
 
     var body: some View {
         ZStack {
-            ForEach(steps.indices, id: \.self) { index in
-                Capsule()
+            ForEach(Array(slips.enumerated()), id: \.offset) { index, slip in
+                RoundedRectangle(cornerRadius: CheinRadius.xs / 2, style: .continuous)
                     .fill(colors[index % colors.count])
-                    .frame(width: CheinRadius.xs, height: CheinRadius.s)
-                    .offset(x: fly ? steps[index].0 : 0, y: fly ? steps[index].1 : 0)
-                    .opacity(fly ? 0 : 1)
+                    .frame(width: CheinRadius.xs + 2, height: CheinRadius.s + 1)
+                    .rotationEffect(.degrees(fly ? slip.spin : 0))
+                    .offset(
+                        x: fly ? slip.x : 0,
+                        y: (fly ? slip.y : 0) + (fall ? CheinSpace.sectionTop + CheinRadius.s : 0)
+                    )
+                    .opacity(fall ? 0 : 1)
             }
         }
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
         .id(token)
         .onAppear {
             withAnimation(CheinMotion.pop) { fly = true }
+            withAnimation(CheinMotion.sheet.delay(0.3)) { fall = true }
         }
     }
 }

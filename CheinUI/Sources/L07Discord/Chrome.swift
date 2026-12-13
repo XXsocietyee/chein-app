@@ -1067,7 +1067,7 @@ struct DiscordUndoBar: View {
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
                 .buttonStyle(DiscordPress())
-                .cheinHaptic(.success, trigger: taps)
+                .cheinHaptic(.light, trigger: taps)
             }
             .padding(.leading, CheinSpace.side)
             .padding(.trailing, CheinRadius.s)

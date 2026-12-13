@@ -382,7 +382,7 @@ struct DiscordNotifyPage: View {
                                         session.show(CheinCopy(zh: "已标为已读", en: "Marked as read"))
                                     },
                                     pin: {
-                                        pinnedIDs.insert(notice.id)
+                                        withAnimation(CheinMotion.push) { _ = pinnedIDs.insert(notice.id) }
                                         pinTaps += 1
                                         session.show(CheinCopy(zh: "已置顶", en: "Pinned"))
                                     },
@@ -397,6 +397,8 @@ struct DiscordNotifyPage: View {
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
+                .animation(CheinMotion.push, value: session.notices)
+                .animation(CheinMotion.push, value: readIDs)
                 .cheinHaptic(.medium, trigger: session.deleteHaptic)
                 .cheinHaptic(.selection, trigger: readTaps)
                 .cheinHaptic(.light, trigger: pinTaps)
@@ -542,15 +544,15 @@ private extension View {
         #if os(iOS)
         self
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                Button(action: read) { Text(readTitle) }
+                Button(action: read) { Label(readTitle, systemImage: "checkmark") }
                     .tint(CheinColor.accent)
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                Button(role: .destructive, action: delete) { Text(deleteTitle) }
-                Button(action: mute) { Text(muteTitle) }
+                Button(role: .destructive, action: delete) { Label(deleteTitle, systemImage: "trash") }
+                Button(action: mute) { Label(muteTitle, systemImage: "bell.slash") }
                     .tint(CheinColor.sealInk)
-                Button(action: pin) { Text(pinTitle) }
-                    .tint(CheinColor.warning)
+                Button(action: pin) { Label(pinTitle, systemImage: "pin") }
+                    .tint(CheinColor.textTertiary)
             }
         #else
         self.modifier(DiscordNoticeDrag(

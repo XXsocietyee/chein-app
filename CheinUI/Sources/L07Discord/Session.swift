@@ -688,6 +688,7 @@ final class DiscordSession: ObservableObject {
     @Published var selectedDay = 12
     @Published var selectedEvent = "e1"
     @Published var draftDay = 20
+    var justCreatedEvent: String?
 
     @Published var eventVoice = true
     @Published var eventName = ""
@@ -924,6 +925,7 @@ final class DiscordSession: ObservableObject {
             tint: 0
         )
         events.append(event)
+        justCreatedEvent = event.id
         interestOn.insert(event.id)
         seededInterest.insert(event.id)
         show(CheinCopy(zh: "活动已创建 · 已同步到 #活动通知", en: "Event created · Synced to #event-notices"))
