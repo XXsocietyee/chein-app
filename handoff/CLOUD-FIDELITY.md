@@ -100,3 +100,33 @@ Waves 3–4 merged and green (166/210). Branch `cloud/fid5-<LANE>` from current 
 - **L18Publish**: publish-topic project-edit topic-pricing topic-merchant-info topic-merchant-apply 
 - **L19Games**: city-fog orienteering 
 - **L20Play**: play-circle 
+
+---
+
+## Wave 6 (2026-12-13) — fix what the screenshots show
+
+Every page has now been rendered twice on the same iPhone 17 simulator, at the same size:
+- `compare/proto/<page-id>.jpg` — the **approved prototype** in the simulator's Safari (truth; ignore the Safari toolbar at the very bottom and the fake 9:41 / Dynamic Island strip at the top).
+- `compare/native/<page-id>.jpg` — the **native app** (CheinHost review app) on the same page.
+
+They are on branch **`compare/1213`** (`git fetch origin '+refs/heads/compare/1213:refs/remotes/origin/compare/1213'` then `git show origin/compare/1213:compare/proto/<id>.jpg > /tmp/p.jpg` and Read the image). Branch `cloud/fid6-<LANE>[-<part>]` from current `swift/integrate-1212`; draft PR into it.
+
+For each page id assigned to you, in order:
+1. Open both images and list every visible difference: missing or extra elements, order, sizes, spacing, corner radii, fonts/weights, colours, pictures, icons, title style (large title vs inline), back-button style (bare chevron on plain ground, glass only over imagery), cards vs flat rows, button style, copy.
+2. Fix each difference in the native code to match the prototype image (and the prototype source under `proto/pages/**` for exact values). If a native page is blank, crashes, or shows a placeholder/"opened …" text, that is the first thing to fix.
+3. Commit per page: `fid6 <LANE> <page-id>: <differences fixed>`. If the two images already match, commit nothing and list the page as "matches" in the PR.
+
+Notes: the native shots boot each page directly, so a page that is normally pushed may show without its back chevron only because nothing is under it — ignore that one difference. Known owner decisions still win over the prototype image: white primary buttons (no blue text buttons), solid black settings pages, no UI sounds. Same compile-safety and frozen-module rules as before (CheinDesign, CheinRoute, CheinAssets, CheinApp).
+
+### Wave 6 assignments
+Lanes not listed here do every page in their `pages.txt`. The four large lanes are split; each half does only its own pages:
+- **L01Frame-a**: home roam clubs post-feed template me channel login onb-hero
+- **L01Frame-b**: onb-location onb-stamp onb-account impact-month impact-memory safety-share privacy-nearby widgets-gallery
+- **L07Discord-a**: dc-events dc-event dc-calendar dc-event-create dc-channel-create dc-category-create dc-channel-settings
+- **L07Discord-b**: dc-server-create dc-join dc-search dc-notify dc-roles dc-role-edit dc-server-profile
+- **L08Clubs-a**: club-detail club-members club-mine club-badges club-apply club-create club-edit
+- **L08Clubs-b**: club-enroll club-join-requests club-roles club-group-code club-notify club-transfer club-ai-plan
+- **L16Growth-a**: character orient-score badges badge-3d growth leaderboard video-bounty
+- **L16Growth-b**: collection-book report report-list report-detail complaint appeal invite
+
+Halves of one lane touch different pages but may share Chrome/helper files: keep shared-file edits minimal and say in the PR which shared lines you changed.
