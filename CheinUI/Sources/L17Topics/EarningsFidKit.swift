@@ -158,7 +158,10 @@ struct L17EarnCirclePress: ButtonStyle {
     }
 }
 
-/// `ui.seg`: one surface capsule with a white thumb that slides between items on a spring.
+/// `ui.seg(items, sel, pane)` → the `cyt-fill` tabs (owner review 12-11: pane tabs follow the
+/// mini-program's cy-tabs, not a segmented pill). 44 pt row, hairline underneath, a 36 × 3 pt ink
+/// bar centred under the selection that springs across (`left .42s cubic-bezier(.3,1.35,.5,1)`).
+/// zh: equal widths; en: labels keep their width, spread edge to edge (`justify-content:space-between`).
 struct L17EarnSegment: View {
     let titles: [CheinCopy]
     @Binding var selection: Int
@@ -172,30 +175,41 @@ struct L17EarnSegment: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(titles.indices, id: \.self) { index in
-                Button(action: { pick(index) }) {
-                    Text(titles[index].text(lang))
-                        .font(.chein(style, weight: .semibold))
-                        .foregroundStyle(selection == index ? CheinColor.primaryText : CheinColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, L17Metric.tight)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .background {
-                            if selection == index {
-                                Capsule()
-                                    .fill(CheinColor.primaryFill)
-                                    .matchedGeometryEffect(id: "thumb", in: thumb)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(L17PressStyle())
-                .accessibilityAddTraits(selection == index ? .isSelected : [])
+                if lang == .en && index > 0 { Spacer(minLength: 0) }
+                tab(index)
             }
         }
-        .padding(CheinRadius.xs / 2)
-        .background(CheinColor.surface, in: Capsule())
+        .padding(.horizontal, lang == .en ? CheinRadius.xs * 3 / 4 : 0)
+        .background(alignment: .bottom) {
+            Rectangle()
+                .fill(CheinColor.secondaryFill)
+                .frame(height: 1)
+        }
+        .accessibilityElement(children: .contain)
         .cheinHaptic(.selection, trigger: taps)
+    }
+
+    private func tab(_ index: Int) -> some View {
+        let on = selection == index
+        return Button(action: { pick(index) }) {
+            Text(titles[index].text(lang))
+                .font(.chein(style, weight: on ? .bold : .semibold))
+                .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
+                .lineLimit(1)
+                .padding(.horizontal, lang == .en ? L17Metric.tight : CheinRadius.xs / 4)
+                .frame(maxWidth: lang == .en ? nil : .infinity, minHeight: CheinHit.minimum)
+                .overlay(alignment: .bottom) {
+                    if on {
+                        Capsule()
+                            .fill(CheinColor.textPrimary)
+                            .frame(width: L17Metric.block + L17Metric.stack, height: CheinRadius.xs * 3 / 8)
+                            .matchedGeometryEffect(id: "thumb", in: thumb)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L17PressStyle())
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func pick(_ index: Int) {
@@ -204,7 +218,7 @@ struct L17EarnSegment: View {
         if reduceMotion {
             selection = index
         } else {
-            withAnimation(CheinMotion.push) { selection = index }
+            withAnimation(CheinMotion.pop) { selection = index }
         }
     }
 }

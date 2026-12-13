@@ -26,8 +26,13 @@ public struct L17TopicsScreen: View {
     @State private var path: [L17Route] = []
 
     public init(pageID: String, state: String) {
+        self.init(pageID: pageID, state: state, params: [:])
+    }
+
+    /// Entry with the prototype's push `params` (id, host, mine …), for routers that carry them.
+    public init(pageID: String, state: String, params: [String: String]) {
         self.pageID = pageID
-        _session = State(initialValue: L17Session(pageState: state))
+        _session = State(initialValue: L17Session(pageState: state, params: params))
     }
 
     public var body: some View {
@@ -59,7 +64,7 @@ struct L17PushedPage: View {
     init(route: L17Route, path: Binding<[L17Route]>) {
         self.route = route
         _path = path
-        _session = State(initialValue: L17Session(pageState: route.state))
+        _session = State(initialValue: L17Session(pageState: route.state, params: route.params))
     }
 
     var body: some View {

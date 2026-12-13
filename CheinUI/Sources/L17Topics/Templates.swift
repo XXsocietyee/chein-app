@@ -889,10 +889,18 @@ struct L17TopicTemplateDetail: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var reading = L17Reading.shared
-    @State private var tab = 0
+    @State private var tab: Int
     @State private var open = false
     @State private var flip: Int?
-    @State private var theme = L17TplHandoff.theme()
+    @State private var theme: L17Theme
+
+    init(session: Binding<L17Session>) {
+        _session = session
+        let params = session.wrappedValue.params
+        _theme = State(initialValue: L17TplHandoff.theme(params["id"]))
+        // proto `tt.tabs(['详情', '能力'], params.tab === 'capabilities' ? 1 : 0)`.
+        _tab = State(initialValue: params["tab"] == "capabilities" ? 1 : 0)
+    }
 
     private var chapters: [L17Chapter] { L17Data.slicedChapters(nodeBudget: min(theme.games, 6)) }
     private var stops: [L17Node] { chapters.flatMap(\.nodes) }
@@ -1222,7 +1230,7 @@ struct L17TopicTemplateDetail: View {
                 L17Text(stop.name, style: .subhead, weight: .bold)
                 Button(action: {
                     L17TplHandoff.gameID = stop.gameID
-                    session.go("template-detail")
+                    session.go("template-detail", params: ["id": stop.gameID])
                 }) {
                     HStack(spacing: L17Metric.tight - 2) {
                         L17Mark(symbol: stop.symbol, picture: stop.cover)
