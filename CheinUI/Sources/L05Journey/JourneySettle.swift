@@ -462,7 +462,7 @@ struct JourneySettlePage: View {
             L05RptBusyLink(title: CheinCopy(zh: "保存纪念海报", en: "Save commemorative poster")) {
                 toast = CheinCopy(zh: "纪念海报已保存", en: "Souvenir poster saved")
             }
-            L05HitButton(action: { l05.open(CheinLink.to("template-detail")) }) {
+            L05HitButton(action: { l05.open(CheinLink.to("template-detail?id=t2")) }) {
                 HStack(spacing: CheinRadius.s) {
                     L05Text(copy: CheinCopy(zh: "推荐下一程", en: "Suggest the next leg"), style: .footnote, color: CheinColor.textSecondary)
                     L05Text(copy: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), style: .body, weight: .bold, align: .trailing)

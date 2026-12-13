@@ -6,6 +6,21 @@ struct L05Frame: Identifiable {
     let id = UUID()
     var pageID: String
     var state: String
+    var params: [String: String] = [:]
+
+    /// `"template-detail?id=t2"` → id + params (the prototype's `data-push` + `data-params`).
+    static func parse(_ raw: String) -> (id: String, params: [String: String]) {
+        let parts = raw.split(separator: "?", maxSplits: 1).map(String.init)
+        guard let id = parts.first else { return (raw, [:]) }
+        var params: [String: String] = [:]
+        if parts.count > 1 {
+            for pair in parts[1].split(separator: "&") {
+                let kv = pair.split(separator: "=", maxSplits: 1).map(String.init)
+                if kv.count == 2 { params[kv[0]] = kv[1] }
+            }
+        }
+        return (id, params)
+    }
 }
 
 public struct L05JourneyFlow: View {
@@ -28,7 +43,7 @@ public struct L05JourneyFlow: View {
             let width = max(geo.size.width, 1)
             ZStack {
                 ForEach(Array(stack.enumerated()), id: \.element.id) { index, frame in
-                    page(frame.pageID, state: binding(index))
+                    page(frame.pageID, params: frame.params, state: binding(index))
                         .environment(\.l05, bridge(isRoot: index == 0))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .offset(x: travel(index: index, width: width))
@@ -45,8 +60,9 @@ public struct L05JourneyFlow: View {
     private func bridge(isRoot: Bool) -> L05Bridge {
         L05Bridge(
             open: { raw in
+                let link = L05Frame.parse(CheinLink.to(raw))
                 withAnimation(CheinMotion.push) {
-                    stack.append(L05Frame(pageID: CheinLink.to(raw), state: "normal"))
+                    stack.append(L05Frame(pageID: link.id, state: "normal", params: link.params))
                 }
             },
             back: {
@@ -54,10 +70,11 @@ public struct L05JourneyFlow: View {
                 withAnimation(CheinMotion.swipeBackFinish) { stack.removeLast() }
             },
             swap: { raw in
-                let id = CheinLink.to(raw)
+                let link = L05Frame.parse(CheinLink.to(raw))
                 let last = stack.count - 1
-                guard stack[last].pageID != id else { return }
-                stack[last].pageID = id
+                guard stack[last].pageID != link.id else { return }
+                stack[last].pageID = link.id
+                stack[last].params = link.params
                 stack[last].state = "normal"
             },
             cityID: cityID,
@@ -120,7 +137,7 @@ public struct L05JourneyFlow: View {
     }
 
     @ViewBuilder
-    private func page(_ id: String, state: Binding<String>) -> some View {
+    private func page(_ id: String, params: [String: String], state: Binding<String>) -> some View {
         switch id {
         case "journey-report": JourneyReportPage(state: state)
         case "journey-landing": JourneyLandingPage(state: state)
@@ -134,16 +151,17 @@ public struct L05JourneyFlow: View {
         case "p3-stamp-album": StampAlbumPage(state: state)
         case "p3-stamp-camera": StampCameraPage(state: state)
         case "p3-object-cards": ObjectCardsPage(state: state)
-        default: L05ExternalPage(pageID: id)
+        default: L05ExternalPage(pageID: id, params: params)
         }
     }
 }
 
 struct L05ExternalPage: View {
     let pageID: String
+    var params: [String: String] = [:]
 
     var body: some View {
-        CheinRoutedPage(id: pageID) { laneFallback }
+        CheinRoutedPage(id: pageID, params: params) { laneFallback }
     }
 
     @ViewBuilder private var laneFallback: some View {

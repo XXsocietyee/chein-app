@@ -302,7 +302,7 @@ struct ObjectDetailSheet: View {
             L05AlbGroupTitle(copy: CheinCopy(zh: "物品信息", en: "Item info"))
                 .padding(.top, -CheinSpace.cardGap)
             L05Group {
-                L05HitButton { l05.open(CheinLink.to("poi-detail")) } label: {
+                L05HitButton { l05.open(CheinLink.to("poi-detail?id=p1")) } label: {
                     row(symbol: "mappin", tone: CheinColor.success, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
                 }
             }
