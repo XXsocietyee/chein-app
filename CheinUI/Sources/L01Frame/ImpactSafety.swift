@@ -1693,7 +1693,7 @@ struct SafetySharePage: View {
                 ],
                 index: $session.safetyDur
             )
-            .padding(.horizontal, CheinSpace.side + CheinRadius.card) // prototype shot: track sits well inside the page gutter
+            .padding(.horizontal, CheinSpace.side * 2) // prototype shot: track inset 32 pt from the screen edge
             L01Text(durationNote)
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
