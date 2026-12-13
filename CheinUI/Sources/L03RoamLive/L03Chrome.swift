@@ -393,6 +393,7 @@ struct L03GlassIn: ViewModifier {
 struct L03Root: View {
     let pageID: String
     let state: String
+    var params: [String: String] = [:]
     @StateObject private var chrome = L03Chrome()
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -405,7 +406,7 @@ struct L03Root: View {
             let progress = min(1, max(0, dragX / width))
             ZStack(alignment: .topLeading) {
                 if chrome.path.count < 2 {
-                    lane(pageID, state: state, root: true)
+                    lane(pageID, state: state, params: params, root: true)
                         .offset(x: chrome.path.isEmpty ? 0 : -width * 0.3 * (1 - progress))
                 }
                 if chrome.path.count >= 2 {
@@ -547,13 +548,13 @@ struct L03Page: View {
 
     var body: some View {
         switch pageID {
-        case "roam-start": RoamStartPage(state: state, isRoot: isRoot)
+        case "roam-start": RoamStartPage(state: state, isRoot: isRoot, topicID: params["id"])
         case "roam-session": RoamSessionPage(state: state, isRoot: isRoot)
         case "roam-map": RoamMapPage(state: state, isRoot: isRoot)
         case "roam-nearby": RoamNearbyPage(state: state, isRoot: isRoot)
         case "poi-detail": POIDetailPage(state: state, isRoot: isRoot, poiID: params["id"] ?? "p1")
         case "official-routes": OfficialRoutesPage(state: state, isRoot: isRoot)
-        case "official-route": OfficialRoutePage(state: state, isRoot: isRoot)
+        case "official-route": OfficialRoutePage(state: state, isRoot: isRoot, routeParam: params["id"])
         default: L03HandoffPage(pageID: pageID, state: state, params: params, isRoot: isRoot)
         }
     }

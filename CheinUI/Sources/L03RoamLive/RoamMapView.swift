@@ -240,7 +240,7 @@ struct RoamMapPage: View {
                     ForEach(L03Data.officials) { route in
                         Button {
                             chrome.routeID = route.id
-                            chrome.go(CheinLink.to("official-route"))
+                            chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
                         } label: { routeRow(route) }
                         .buttonStyle(L03L03MapPressStyle())
                     }
@@ -447,7 +447,7 @@ struct RoamMapPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .l03Fit()
         }
-        .tint(CheinColor.accent)
+        .tint(CheinColor.success)
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
