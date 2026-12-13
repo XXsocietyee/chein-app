@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 /// 首页 feed (proto home-search/feed.js `home-feed`): six full-height snap pages
 /// (推荐主题 · 附近活动 · 成为俱乐部 · 成为商家 · 发布你的城市主题 · 圣诞颂歌), then the 主题 / 活动 feed.
@@ -215,14 +216,9 @@ struct L02HomeFeed: View {
             .clipShape(Capsule())
     }
 
+    /// feed.js splash: three ads rotate every 3 s (fe-night · fog · friends).
     private func splashWash(_ ad: Int) -> some View {
-        let colors: [Color]
-        switch ad {
-        case 0: colors = [CheinColor.sealInk, CheinColor.ground]
-        case 1: colors = [CheinColor.surface, CheinColor.secondaryFill, CheinColor.ground]
-        default: colors = [CheinColor.warning, CheinColor.ground]
-        }
-        return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
+        CheinPicture(L02Pic.splashAds[min(max(ad, 0), L02Pic.splashAds.count - 1)])
     }
 
     private var promo: some View {
@@ -392,7 +388,8 @@ struct L02HomeFeed: View {
             body: CheinCopy(zh: "建一个俱乐部，带成员去走城市主题、办线下活动。成员报名、签到和结算都在城瘾里完成。", en: "Create a club to lead members on city themes and offline events. Member sign-ups, check-ins, and settlement all happen in Chein."),
             button: CheinCopy(zh: "创建俱乐部", en: "Create club"),
             page: "clubs",
-            tint: CheinColor.accent
+            tint: CheinColor.accent,
+            photo: L02Pic.club
         )
         story(
             index: 3,
@@ -404,7 +401,8 @@ struct L02HomeFeed: View {
             body: CheinCopy(zh: "玩家沿着路线走到你店门口，打卡、停留、消费。入驻后你的店会出现在附近玩家的地图和主题里。", en: "Players follow the route to your door to check in, stay, and spend. Once you join, your shop appears on nearby players’ maps and in themes."),
             button: CheinCopy(zh: "申请入驻", en: "Apply to join"),
             page: "merchant-intro",
-            tint: CheinColor.warning
+            tint: CheinColor.warning,
+            photo: L02Pic.shop
         )
         publish(proxy, height: height)
         xmas(proxy, height: height)
@@ -567,7 +565,7 @@ struct L02HomeFeed: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: L02HFMetric.railGap) {
                     ForEach(L02Topics.reco) { topic in
-                        Button { session.open(CheinLink.to("topic-detail")) } label: {
+                        Button { session.open(CheinLink.to("topic-detail"), item: topic.id) } label: {
                             recoCard(topic)
                         }
                         .buttonStyle(L02PressStyle())
@@ -585,7 +583,7 @@ struct L02HomeFeed: View {
 
     private func recoCard(_ topic: L02Topic) -> some View {
         ZStack(alignment: .bottomLeading) {
-            LinearGradient(colors: [CheinColor.secondaryFill, CheinColor.surface], startPoint: .topTrailing, endPoint: .bottomLeading)
+            CheinPicture(L02Pic.topic(topic.id))
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0.4),
@@ -705,10 +703,10 @@ struct L02HomeFeed: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: L02HFMetric.railGap) {
                     ForEach(L02Topics.nearby) { topic in
-                        nearCard(badge: topic.kind.text(lang), dist: topic.dist?.text(lang), title: topic.title.text(lang), page: "topic-detail")
+                        nearCard(badge: topic.kind.text(lang), dist: topic.dist?.text(lang), title: topic.title.text(lang), page: "topic-detail", item: topic.id, photo: L02Pic.topic(topic.id))
                     }
                     ForEach(L02UpcomingEvents.all) { item in
-                        nearCard(badge: item.remaining.text(lang), dist: nil, title: item.name.text(lang), page: item.page)
+                        nearCard(badge: item.remaining.text(lang), dist: nil, title: item.name.text(lang), page: item.page, item: item.id, photo: L02Pic.activity(item.id) ?? L02Pic.license)
                     }
                 }
                 .scrollTargetLayout()
@@ -718,11 +716,12 @@ struct L02HomeFeed: View {
         }
     }
 
-    private func nearCard(badge: String, dist: String?, title: String, page: String) -> some View {
-        Button { session.open(CheinLink.to(page)) } label: {
+    private func nearCard(badge: String, dist: String?, title: String, page: String, item: String, photo: String) -> some View {
+        Button { session.open(CheinLink.to(page), item: item) } label: {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap * 0.8) {
-                LinearGradient(colors: [CheinColor.secondaryFill, CheinColor.surface], startPoint: .top, endPoint: .bottom)
+                CheinColor.surface
                     .aspectRatio(L02HFMetric.eventAspect, contentMode: .fit)
+                    .overlay { CheinPicture(photo) }
                     .overlay(alignment: .topLeading) {
                         Text(badge)
                             .font(.chein(.footnote, weight: .bold))
@@ -782,10 +781,11 @@ struct L02HomeFeed: View {
         body: CheinCopy,
         button: CheinCopy,
         page target: String,
-        tint: Color
+        tint: Color,
+        photo: String
     ) -> some View {
         page(index, height: height) {
-            LinearGradient(colors: [tint.opacity(0.55), CheinColor.surface, CheinColor.ground], startPoint: .topTrailing, endPoint: .bottomLeading)
+            CheinPicture(photo)
             LinearGradient(
                 stops: [
                     .init(color: CheinColor.ground.opacity(0.55), location: 0),
@@ -958,7 +958,7 @@ struct L02HomeFeed: View {
 
     private func xmasCity(_ city: L02Xmas) -> some View {
         ZStack(alignment: .bottomLeading) {
-            LinearGradient(colors: [CheinColor.sealInk.opacity(0.6), CheinColor.surface], startPoint: .topTrailing, endPoint: .bottomLeading)
+            CheinPicture(L02Pic.xmas(city.id))
             Text("\(city.no) / \(L02XmasCities.all.count)")
                 .font(.chein(.caption, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -990,7 +990,7 @@ struct L02HomeFeed: View {
                 L02HFBusyPill(
                     title: CheinCopy(zh: "进入", en: "Enter").text(lang),
                     ink: CheinColor.sealInk
-                ) { session.open(CheinLink.to("xmas-hunt")) }
+                ) { session.open(CheinLink.to("xmas-hunt"), params: ["city": city.id]) }
                 .padding(.top, CheinSpace.cardGap * 0.75)
                 .accessibilityLabel(Text(CheinCopy(zh: "进入\(city.name.zh)", en: "Enter \(city.name.en)").text(lang)))
             }
@@ -999,7 +999,7 @@ struct L02HomeFeed: View {
         .clipShape(CheinRadius.continuous(CheinRadius.card))
         .contentShape(CheinRadius.continuous(CheinRadius.card))
         .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinSpace.side, y: CheinSpace.cardGap * 0.8)
-        .onTapGesture { session.open(CheinLink.to("xmas-hunt")) }
+        .onTapGesture { session.open(CheinLink.to("xmas-hunt"), params: ["city": city.id]) }
     }
 
     // MARK: - 主题 / 活动 feed
@@ -1122,14 +1122,14 @@ struct L02HomeFeed: View {
     /// H.feedItem: 200-pt cover card, then 价格 / 时间 / 地点 status rows; rises in with a 50 ms stagger.
     private func feedItem(_ card: L02FeedCard, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { session.open(CheinLink.to(card.page)) } label: {
+            Button { session.open(CheinLink.to(card.page), item: card.id) } label: {
                 feedCover(card)
             }
             .buttonStyle(L02PressStyle())
             VStack(spacing: 0) {
-                statusRow(L02Copy.price, card.priceText(lang), bold: true, chevron: false) { session.open(CheinLink.to(card.page)) }
+                statusRow(L02Copy.price, card.priceText(lang), bold: true, chevron: false) { session.open(CheinLink.to(card.page), item: card.id) }
                 hairline
-                statusRow(L02Copy.time, card.time.text(lang), bold: false, chevron: false) { session.open(CheinLink.to(card.page)) }
+                statusRow(L02Copy.time, card.time.text(lang), bold: false, chevron: false) { session.open(CheinLink.to(card.page), item: card.id) }
                 hairline
                 statusRow(L02Copy.place, card.place.text(lang), bold: false, chevron: true, map: true) {
                     address = (card.name.text(lang), card.place.text(lang))
@@ -1145,7 +1145,7 @@ struct L02HomeFeed: View {
 
     private func feedCover(_ card: L02FeedCard) -> some View {
         ZStack(alignment: .bottomLeading) {
-            LinearGradient(colors: [CheinColor.secondaryFill, CheinColor.surface], startPoint: .topTrailing, endPoint: .bottomLeading)
+            CheinPicture(card.page == "activity-detail" ? (L02Pic.activity(card.id) ?? L02Pic.license) : L02Pic.topic(card.id))
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0.3),

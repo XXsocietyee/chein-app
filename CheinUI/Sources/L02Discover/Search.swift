@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // MARK: - search (/pages/search2/index)
 
@@ -673,7 +674,7 @@ struct L02SearchResults: View {
     private func topicCard(_ item: L02Result) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
-                L02SRArt(symbol: "map", tint: item.id == "t1" ? CheinColor.warning : CheinColor.accent)
+                CheinPicture(L02Pic.result(type: item.type, id: item.id))
                 badge(CheinCopy(zh: "主题", en: "Themes").l02(lang))
                     .padding(CheinRadius.s)
             }
@@ -703,7 +704,7 @@ struct L02SearchResults: View {
     /// `.home-search-big`: 190 pt photo card, bottom scrim, tag, title, detail + 查看.
     private func templateCard(_ item: L02Result) -> some View {
         ZStack(alignment: .topLeading) {
-            L02SRArt(symbol: "camera", tint: CheinColor.success)
+            CheinPicture(L02Pic.result(type: item.type, id: item.id))
             LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.8)], startPoint: .center, endPoint: .bottom)
             badge(item.label.l02(lang))
                 .padding(CheinRadius.s)
@@ -732,7 +733,7 @@ struct L02SearchResults: View {
     /// `.pcard` 170 pt: 👥 俱乐部 chip top-left; caption with name, detail, 免费加入 chip and a white 查看.
     private func clubCard(_ item: L02Result) -> some View {
         ZStack(alignment: .topLeading) {
-            L02SRArt(symbol: "person.2", tint: CheinColor.accent)
+            CheinPicture(L02Pic.result(type: item.type, id: item.id))
             LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.75)], startPoint: .top, endPoint: .bottom)
             HStack(spacing: CheinSpace.cardGap / 4) {
                 Image(systemName: "person.2.fill")
@@ -785,7 +786,7 @@ struct L02SearchResults: View {
             .buttonStyle(L02PressStyle(scale: 0.97))
             .accessibilityLabel(Text(CheinCopy(zh: "查看商家：\(item.title.zh)", en: "View merchant: \(item.title.en)").l02(lang)))
             L02SRPill(title: CheinCopy(zh: "到店权益", en: "In-store benefits").l02(lang), haptic: .light) {
-                session.open(CheinLink.to("poi-detail"))
+                session.open(CheinLink.to("poi-detail"), item: item.id)
             }
             .fixedSize()
         }
@@ -796,7 +797,7 @@ struct L02SearchResults: View {
 
     private func rowBody(_ item: L02Result, note: String, chevron: Bool) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
-            L02SRArt(symbol: symbol(for: item), tint: item.type == "merchant" ? CheinColor.warning : CheinColor.accent)
+            CheinPicture(L02Pic.result(type: item.type, id: item.id))
                 .frame(width: CheinSpace.rowHeight + CheinRadius.s - 2, height: CheinSpace.rowHeight + CheinRadius.s - 2)
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
             VStack(alignment: .leading, spacing: CheinSpace.cardGap / 8) {
@@ -975,7 +976,7 @@ struct L02SearchResults: View {
         Task {
             try? await Task.sleep(nanoseconds: L02SRTime.tap)
             flashed = ""
-            session.open(destination(item))
+            session.open(destination(item), item: item.id)
         }
     }
 

@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // 帖文 (square) — post detail. Prototype: proto/pages/home-search/social.js (square section) and the
 // `.home-search-ph / pb / media / acts / cm / cbar / playcard / viewer` styles in 00-shared.js; sheets follow
@@ -102,6 +103,8 @@ private enum L02SQPop: Equatable {
 
 struct L02Square: View {
     let state: String
+    /// social.js `square`: `params.id` picks a post from `P.data.posts` (p1 / p2); otherwise the 城瘾Hub post.
+    var params: [String: String] = [:]
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -211,22 +214,32 @@ struct L02Square: View {
 
     // MARK: Copy
 
-    private var postText: CheinCopy {
-        if let edited { return edited }
-        return live == "long-value" ? L02SquareCopy.long : L02SQData.hub
+    /// The fixture post named by `params.id` (social.js: `P.data.posts.find(id)`).
+    private var basePost: L02PostCard? {
+        guard let id = params["id"] else { return nil }
+        return L02Favs.posts.first { $0.id == id }
     }
 
-    private var author: CheinCopy { own ? L02SQData.me : L02SQData.hubName }
+    private var postText: CheinCopy {
+        if let edited { return edited }
+        if live == "long-value" { return L02SquareCopy.long }
+        return basePost?.text ?? L02SQData.hub
+    }
+
+    private var author: CheinCopy { own ? L02SQData.me : (basePost?.who ?? L02SQData.hubName) }
 
     private var when: CheinCopy {
-        own ? CheinCopy(zh: "2 小时前", en: "2 hours ago") : CheinCopy(zh: "405天前", en: "405d ago")
+        if own { return CheinCopy(zh: "2 小时前", en: "2 hours ago") }
+        return basePost?.when ?? CheinCopy(zh: "405天前", en: "405d ago")
     }
 
     private var pics: [L02SQPic] {
         switch live {
         case "no-media": return []
         case "long-value": return L02SQData.longPics
-        default: return L02SQData.hubPics
+        default:
+            if let post = basePost { return [post.id == "p2" ? L02SQData.slice : L02SQData.night] }
+            return L02SQData.hubPics
         }
     }
 
@@ -480,10 +493,10 @@ struct L02Square: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 L02SQBusyPill(title: CheinCopy(zh: "用这个模板", en: "Use this template").text(lang), primary: false, small: true) {
-                    session.open(CheinLink.to("template-detail"))
+                    session.open(CheinLink.to("template-detail"), item: "t2")
                 }
                 L02SQBusyPill(title: CheinCopy(zh: "去玩", en: "Play").text(lang), small: true) {
-                    session.open(CheinLink.to("roam-start"))
+                    session.open(CheinLink.to("roam-start"), item: "t2")
                 }
             }
             .padding(.horizontal, CheinSpace.side * 7 / 8)
@@ -494,7 +507,7 @@ struct L02Square: View {
         .contentShape(CheinRadius.continuous(CheinRadius.m))
         .onTapGesture {
             buzz(.light)
-            session.open(CheinLink.to("topic-detail"))
+            session.open(CheinLink.to("topic-detail"), item: "t2")
         }
         .accessibilityAddTraits(.isButton)
         .padding(.top, CheinSpace.cardGap * 3 / 4)
@@ -628,7 +641,7 @@ struct L02Square: View {
 
     private func commentAvatar(_ item: L02Comment) -> some View {
         Button {
-            session.open(CheinLink.to("friend-profile"))
+            session.open(CheinLink.to("friend-profile"), params: ["name": item.who.zh])
         } label: {
             L02SQAvatar(name: item.who.text(lang), size: L02SQMetric.small, mine: item.mine)
         }
@@ -1195,11 +1208,11 @@ struct L02Square: View {
         [
             (CheinCopy(zh: "查看主页", en: "View profile").text(lang), false, {
                 closePop()
-                session.open(CheinLink.to("friend-profile"))
+                session.open(CheinLink.to("friend-profile"), params: ["name": author.zh])
             }),
             (CheinCopy(zh: "发私信", en: "Send direct message").text(lang), false, {
                 closePop()
-                session.open(CheinLink.to("im-chat"))
+                session.open(CheinLink.to("im-chat"), params: ["name": author.zh])
             }),
             (L02Copy.follow.text(lang), false, {
                 closePop()
@@ -1582,17 +1595,11 @@ private struct L02SQPicView: View {
     let pic: L02SQPic
     var large = false
 
+    /// The post photo itself (`assets/<id>.jpg`); the viewer shows it whole (contain).
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [pic.tint.opacity(0.55), CheinColor.surface],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            Image(systemName: pic.symbol)
-                .font(.chein(large ? .largeTitle : .title2))
-                .foregroundStyle(CheinColor.textSecondary)
-                .accessibilityHidden(true)
+            CheinColor.surface
+            CheinPicture("\(pic.id).jpg", mode: large ? .fit : .fill)
         }
     }
 }
@@ -1602,12 +1609,11 @@ private struct L02SQAvatar: View {
     let size: CGFloat
     var mine = false
 
+    /// social.js: every author, commenter and `me` uses `assets/avatar.jpg`.
     var body: some View {
-        Text(String(name.prefix(1)))
-            .font(.chein(size >= CheinHit.minimum ? .body : .footnote, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
+        CheinPicture(L02Pic.avatar)
             .frame(width: size, height: size)
-            .background(mine ? CheinColor.accent.opacity(0.35) : CheinColor.secondaryFill, in: Circle())
+            .clipShape(Circle())
             .accessibilityHidden(true)
     }
 }

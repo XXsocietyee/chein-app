@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // Shared pieces for search-map and city-picker (prototype: home-search/00-shared.js map + sheets,
 // search.js, zz-discover.js, zz-citysheet.js, zz-fix.js; proto.js sheetDrag).
@@ -550,12 +551,8 @@ struct L02MCActCard: View {
 
     private var picture: some View {
         ZStack(alignment: .topLeading) {
-            LinearGradient(colors: [tint.opacity(0.55), CheinColor.surface], startPoint: .topTrailing, endPoint: .bottomLeading)
-            Image(systemName: point.merchant ? "cup.and.saucer" : "flag.checkered")
-                .font(.chein(.largeTitle))
-                .foregroundStyle(CheinColor.textTertiary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityHidden(true)
+            CheinColor.surface
+            CheinPicture(L02Pic.mapPoint(point.id))
             chip(point.label.l02(lang))
                 .padding(CheinRadius.s - 2)
             HStack(spacing: CheinRadius.xs - 2) {

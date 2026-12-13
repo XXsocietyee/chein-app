@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // MARK: - topic-list (推荐主题 · 全部)
 // proto: home-search/feed.js `topic-list` + 00-shared.js `.home-search-tcard / -rlist / -fly / -refresh / -end`.
@@ -156,7 +157,7 @@ struct L02TopicList: View {
     }
 
     private func topicCard(_ topic: L02Topic) -> some View {
-        Button { session.open(CheinLink.to("topic-detail")) } label: {
+        Button { session.open(CheinLink.to("topic-detail"), item: topic.id) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 topicMedia(topic)
                 topicBody(topic)
@@ -174,6 +175,7 @@ struct L02TopicList: View {
     private func topicMedia(_ topic: L02Topic) -> some View {
         ZStack(alignment: .topLeading) {
             CheinColor.secondaryFill
+            CheinPicture(L02Pic.topic(topic.id))
             Text(topic.tag.text(lang))
                 .font(.chein(.caption, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -433,7 +435,7 @@ struct L02ActivityList: View {
     private func eventCard(_ event: L02Event) -> some View {
         Button {
             searching = false
-            session.open(CheinLink.to("activity-detail"))
+            session.open(CheinLink.to("activity-detail"), item: event.id)
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 eventCover(event)
@@ -451,7 +453,9 @@ struct L02ActivityList: View {
     private func eventCover(_ event: L02Event) -> some View {
         ZStack {
             CheinColor.secondaryFill
-            if !event.hasCover {
+            if event.hasCover, let cover = L02Pic.event(event.id) {
+                CheinPicture(cover)
+            } else {
                 Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
                     .font(.chein(.largeTitle))
                     .foregroundStyle(CheinColor.textTertiary)

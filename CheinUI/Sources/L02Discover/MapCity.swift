@@ -547,7 +547,7 @@ struct L02SearchMap: View {
             if !point.topicID.isEmpty {
                 CheinButton(L02MCCopy.linkedTheme.l02(lang), kind: .secondary, haptic: .light) {
                     selectedID = nil
-                    session.open(CheinLink.to("topic-detail"))
+                    session.open(CheinLink.to("topic-detail"), item: point.topicID)
                 }
             }
         }
@@ -560,7 +560,7 @@ struct L02SearchMap: View {
     private func open(_ point: L02MapPoint) {
         selectedID = nil
         showList = false
-        session.open(CheinLink.to(point.page))
+        session.open(CheinLink.to(point.page), item: point.id)
     }
 
     private func captionTap() {
