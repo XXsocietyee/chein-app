@@ -35,7 +35,6 @@ struct L02SearchMap: View {
     @State private var areaDone = 0
     @State private var captionTaps = 0
     @State private var retryDone = 0
-    @State private var locateTaps = 0
     @Namespace private var layerLens
 
     private var live: String { mode.isEmpty ? state : mode }
@@ -63,7 +62,6 @@ struct L02SearchMap: View {
         .animation(CheinMotion.pop, value: askLocation)
         .l02Screen()
         .cheinHaptic(.selection, trigger: layerTaps)
-        .cheinHaptic(.light, trigger: locateTaps)
         .onAppear {
             if mode.isEmpty { mode = state }
             listID = L02Map.points.first?.id
@@ -845,7 +843,7 @@ struct L02CityPicker: View {
                 let on = marksCurrent && city.zh == session.city.zh
                 Button { choose(city) } label: {
                     Text(city.short(lang))
-                        .font(.chein(.subhead, weight: on ? .semibold : .medium))
+                        .font(.chein(.subhead, weight: on ? Font.Weight.semibold : Font.Weight.medium))
                         .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
