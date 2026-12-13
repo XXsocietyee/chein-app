@@ -682,7 +682,8 @@ struct LeaderboardPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: side, height: side)
                         .background(row.tone.color, in: Circle())
-                        .overlay(Circle().strokeBorder(CheinColor.warning, lineWidth: 3))
+                        // `box-shadow: 0 0 0 3px #E8C55A`: the gold ring sits outside the avatar, not over it.
+                        .background(Circle().fill(CheinColor.warning).padding(-3))
                     Text("\(rank)")
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(CheinColor.primaryText)
