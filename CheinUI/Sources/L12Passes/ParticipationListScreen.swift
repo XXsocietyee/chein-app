@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -163,9 +164,7 @@ struct ParticipationListScreen: View {
     private func thumb(_ record: L12Record) -> some View {
         ZStack {
             CheinColor.secondaryFill
-            Image(systemName: record.symbol)
-                .font(.chein(.title1))
-                .foregroundStyle(toneInk(record.tone))
+            CheinPicture(record.img)
         }
         .frame(width: L12PassMetric.thumb, height: L12PassMetric.thumb)
         .clipShape(CheinRadius.continuous(CheinRadius.s))
