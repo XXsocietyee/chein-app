@@ -645,7 +645,7 @@ enum L03Text {
     static let placeAlbum = CheinCopy(zh: "地点相册", en: "Place album")
     static let processing = CheinCopy(zh: "处理中…", en: "Processing…")
     static let xmas = CheinCopy(zh: "圣诞寻树", en: "Christmas Tree Hunt")
-    static let xmasSub = CheinCopy(zh: "10 座城 · 88 棵圣诞树 · 一个狄更斯的圣诞故事", en: "10 cities · 88 trees · one Dickens Christmas story")
+    static let xmasSub = CheinCopy(zh: "10 座城 · 88 棵圣诞树 · 一个狄更斯的圣诞故事", en: "10 cities · 88 Christmas trees · one Dickens Christmas story")
     static let routeFail = CheinCopy(zh: "线路加载失败", en: "Couldn’t load route")
     static let noRoutes = CheinCopy(zh: "还没有上架的官方线路", en: "No official routes listed yet")
     static let along = CheinCopy(zh: "沿这条线路漫游", en: "Roam along this route")

@@ -44,7 +44,7 @@ struct OfficialRoutesPage: View {
                 Button { chrome.go(CheinLink.to("journey-xmas")) } label: {
                     card(picture: "fe-night.jpg", snowing: true, festive: true, title: L03Text.xmas.text(lang), line: L03Text.xmasSub.text(lang))
                 }
-                .buttonStyle(L03L03MapPressStyle())
+                .buttonStyle(L03OfficialPressStyle())
                 .l03Settle()
                 .accessibilityLabel(L03Text.xmas.text(lang))
                 ForEach(Array(L03Data.officials.enumerated()), id: \.element.id) { index, route in
@@ -60,7 +60,7 @@ struct OfficialRoutesPage: View {
                             line: L03Data.routeLine(city: route.city.text(lang), km: route.km, mins: route.mins, lang: lang)
                         )
                     }
-                    .buttonStyle(L03L03MapPressStyle())
+                    .buttonStyle(L03OfficialPressStyle())
                     .l03Settle(stagger: Double(index + 1) * 0.06)
                     .accessibilityLabel(viewLabel(route))
                 }
@@ -99,7 +99,7 @@ struct OfficialRoutesPage: View {
         .background {
             // Prototype `.§xm`: the 圣诞寻树 card sits on a deep night-blue gradient instead of the plain card fill.
             if festive {
-                LinearGradient(colors: [CheinColor.accent.opacity(0.22), CheinColor.ground], startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: [CheinColor.accent.opacity(0.22), CheinColor.ground], startPoint: UnitPoint(x: 0.33, y: 0), endPoint: UnitPoint(x: 0.67, y: 1))
                     .background(CheinColor.ground)
             } else {
                 CheinColor.surface
@@ -116,13 +116,17 @@ struct OfficialRoutesPage: View {
             GeometryReader { geo in
                 ForEach(0..<14, id: \.self) { index in
                     let duration = 4.0 + Double(index % 5)
-                    let phase = reduceMotion ? Double((index * 17) % 80 + 10) / 100 : ((t + Double(index) * 0.7) / duration).truncatingRemainder(dividingBy: 1)
+                    // Prototype keyframe rjsnow: straight down 900 pt from top −10, linear, no sway.
+                    let phase: Double = reduceMotion
+                        ? Double((index * 17) % 80 + 10) / 100 * Double(geo.size.height) / 900
+                        : ((t + Double(index) * 0.7) / duration).truncatingRemainder(dividingBy: 1)
+                    let flake: CGFloat = CheinRadius.xs * 5 / 8
                     Circle()
-                        .fill(CheinColor.textPrimary.opacity(0.85))
-                        .frame(width: L03Measure.tight / 2, height: L03Measure.tight / 2)
+                        .fill(CheinColor.textPrimary.opacity(0.8))
+                        .frame(width: flake, height: flake)
                         .position(
-                            x: geo.size.width * CGFloat((index * 37) % 100) / 100 + CGFloat(sin(phase * .pi * 2)) * L03Measure.tight,
-                            y: -L03Measure.tight + (geo.size.height + L03Measure.tight * 2) * CGFloat(phase)
+                            x: geo.size.width * CGFloat((index * 37) % 100) / 100 + flake / 2,
+                            y: -CheinRadius.xs - CheinRadius.xs / 4 + flake / 2 + 900 * CGFloat(phase)
                         )
                 }
             }
@@ -233,12 +237,13 @@ struct OfficialRoutePage: View {
 
     private var detail: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(subtitle)
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
                     .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s + 2)
                 L03Map(
                     lit: L03Data.litLive,
                     showLabels: false,
@@ -253,20 +258,25 @@ struct OfficialRoutePage: View {
                     ),
                     onPin: { present(.pin($0.id)) }
                 )
-                .frame(height: CheinSpace.rowHeight * 3)
+                // Prototype map card: 180 high, 16 corner, margin 0 16 16.
+                .frame(height: CheinSpace.sectionTop * 6)
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                 .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
+                // Prototype: 600 15 ink2, margin 0 20 10.
                 Text(stopsTitle)
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.horizontal, CheinSpace.side + L03Measure.tight / 2)
+                    .padding(.bottom, L03Measure.tight * 1.25)
                 if nodes.isEmpty {
+                    // Prototype `.pad.small.muted`: 13 pt, 16 pt padding.
                     Text(CheinCopy(zh: "这条线路还没有节点", en: "This route has no nodes yet").text(lang))
-                        .font(.chein(.body))
+                        .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .l03Fit()
-                        .padding(.horizontal, CheinSpace.side)
+                        .padding(CheinSpace.side)
                 }
                 VStack(spacing: L03Measure.tight * 1.25) {
                     ForEach(nodes) { stop in
@@ -284,7 +294,7 @@ struct OfficialRoutePage: View {
     }
 
     private var stopsTitle: String {
-        if lang == .en { return "Stops (\(nodes.count))" }
+        if lang == .en { return "Stop (\(nodes.count))" }
         return "节点（\(nodes.count)）"
     }
 
@@ -294,7 +304,7 @@ struct OfficialRoutePage: View {
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                .overlay(Circle().stroke(CheinColor.textSecondary, lineWidth: L03Measure.tight / 4))
+                .overlay(Circle().stroke(CheinColor.textSecondary, lineWidth: L03Measure.tight * 3 / 16))
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(stop.name.text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -320,15 +330,15 @@ struct OfficialRoutePage: View {
         .padding(.horizontal, CheinRadius.s + 2)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+        .contentShape(CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
-        .contentShape(Rectangle())
 
         return Group {
             if stop.located {
                 Button {
                     sheet = .node(stop.id)
                 } label: { row }
-                .buttonStyle(L03L03MapPressStyle())
+                .buttonStyle(L03OfficialPressStyle())
                 .accessibilityLabel(stopLabel(stop))
             } else {
                 row.accessibilityElement(children: .combine)
@@ -340,11 +350,11 @@ struct OfficialRoutePage: View {
     private func sheetStay(_ minutes: Int) -> String {
         let phrase: CheinCopy
         switch minutes {
-        case 15: phrase = CheinCopy(zh: " · 参考停留 15 分钟", en: "· Suggested stay 15 min")
-        case 20: phrase = CheinCopy(zh: " · 参考停留 20 分钟", en: "· Suggested stay 20 min")
-        case 25: phrase = CheinCopy(zh: " · 参考停留 25 分钟", en: "· Suggested stay 25 min")
-        case 30: phrase = CheinCopy(zh: " · 参考停留 30 分钟", en: "· Suggested stay 30 min")
-        default: phrase = CheinCopy(zh: " · 参考停留 \(minutes) 分钟", en: "· Suggested stay \(minutes) min")
+        case 15: phrase = CheinCopy(zh: " · 参考停留 15 分钟", en: " · Suggested stay 15 min")
+        case 20: phrase = CheinCopy(zh: " · 参考停留 20 分钟", en: " · Suggested stay 20 min")
+        case 25: phrase = CheinCopy(zh: " · 参考停留 25 分钟", en: " · Suggested stay 25 min")
+        case 30: phrase = CheinCopy(zh: " · 参考停留 30 分钟", en: " · Suggested stay 30 min")
+        default: phrase = CheinCopy(zh: " · 参考停留 \(minutes) 分钟", en: " · Suggested stay \(minutes) min")
         }
         return phrase.text(lang)
     }
@@ -440,5 +450,14 @@ struct OfficialRoutePage: View {
             .init(title: L03Text.apple, destructive: false) { chrome.say(L03Text.openApple, lang) },
             .init(title: L03Text.amap, destructive: false) { chrome.say(L03Text.openAmap, lang) }
         ])
+    }
+}
+
+/// Prototype `.§orl:active` / `.§node.loc:active`: scale .97 on the spring press curve.
+fileprivate struct L03OfficialPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
