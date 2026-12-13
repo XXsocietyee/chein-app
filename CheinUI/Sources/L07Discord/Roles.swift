@@ -492,13 +492,6 @@ struct DiscordServerProfilePage: View {
             .background(CheinColor.settingsGround)
         }
         .discordChrome(title: CheinCopy(zh: "服务器个人资料", en: "Server profile").text(lang), showsBack: showsBack, settings: true)
-        .toolbar {
-            ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    saveProfile()
-                }
-            }
-        }
         .onAppear {
             switch state {
             case "saving", "normal":
