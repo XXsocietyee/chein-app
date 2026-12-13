@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 #if canImport(UIKit)
@@ -116,7 +117,7 @@ final class L06Session: ObservableObject {
     func go(_ pageID: String, state: String = "normal", context: [String: String]? = nil, outcome: CheinCopy? = nil, zoom: Bool = false) {
         let id = CheinLink.to(pageID)
         bump(.selection)
-        if L06Messages.pages.contains(where: { $0.id == id }) {
+        if L06Messages.pages.contains(where: { $0.id == id }) || CheinRoute.canOpen(id) {
             withAnimation(CheinMotion.push) {
                 self.zoom = zoom
                 if let context { self.context = context }

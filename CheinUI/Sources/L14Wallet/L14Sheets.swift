@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 
@@ -850,7 +851,7 @@ struct L14PageSwitch: View {
         case "withdraw-apply":
             L14WithdrawApply(session: session).id(session.route.token)
         default:
-            EmptyView()
+            CheinRoutedPage(id: session.route.pageID, state: session.route.state).id(session.route.token)
         }
     }
 }
