@@ -17,7 +17,7 @@ public struct L13OrdersRoot: View {
         NavigationStack(path: $session.path) {
             L13Page(id: pageID, state: state)
                 .navigationDestination(for: L13Hop.self) { hop in
-                    L13Page(id: hop.id, state: hop.state, zoom: hop.zoom)
+                    L13Page(id: hop.id, state: hop.state, zoom: hop.zoom, params: hop.params)
                         .id(hop)
                 }
         }
@@ -36,6 +36,7 @@ struct L13Page: View {
     let id: String
     let state: String
     var zoom = false
+    var params: [String: String] = [:]
 
     var body: some View {
         page
@@ -60,7 +61,7 @@ struct L13Page: View {
         case CheinLink.to("coupon-detail"):
             L13CouponDetailView(state: state)
         default:
-            CheinRoutedPage(id: id, state: state) {
+            CheinRoutedPage(id: id, state: state, params: params) {
                 L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.unavailableDetail, symbol: "exclamationmark.triangle")
             }
         }
@@ -616,7 +617,7 @@ struct L13SheetHost: View {
             .frame(maxWidth: .infinity)
             ForEach([2, 3, 4, 6], id: \.self) { count in
                 Button {
-                    session.go("team-create")
+                    session.go("team-create", params: ["size": String(count), "order": session.orderID])
                 } label: {
                     HStack(spacing: CheinSpace.side) {
                         Image(systemName: "person.2")

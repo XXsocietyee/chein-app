@@ -469,7 +469,7 @@ struct L13TicketWalletView: View {
         ZStack {
             if let team = current.team, !flipped {
                 Button {
-                    session.go(CheinLink.to("team-detail"))
+                    session.go(CheinLink.to("team-detail"), params: ["title": team.title.zh])
                 } label: {
                     HStack(spacing: CheinRadius.xs) {
                         Text(L13Copy.myTeam.text(lang))
@@ -880,7 +880,7 @@ struct L13TicketWalletView: View {
         try? await Task.sleep(nanoseconds: 1_000_000_000)
         guard !Task.isCancelled, launching else { return }
         session.ticketID = current.id
-        session.go(CheinLink.to("play-session"))
+        session.go(CheinLink.to("play-session"), params: ["id": current.id, "title": current.title.zh])
         launching = false
     }
 }
@@ -1436,7 +1436,7 @@ struct L13TicketDetailView: View {
                 )
                 CheinButton(L13Copy.startGame.text(lang), haptic: .medium) {
                     session.ticketID = ticket.id
-                    session.go(CheinLink.to("play-session"))
+                    session.go(CheinLink.to("play-session"), params: ["id": ticket.id, "title": ticket.title.zh])
                 }
                 CheinButton(L13Copy.backTickets.text(lang), kind: .secondary, haptic: .selection) {
                     session.back()
