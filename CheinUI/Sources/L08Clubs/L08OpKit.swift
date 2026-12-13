@@ -50,14 +50,25 @@ struct L08OpAvatar: View {
     @Environment(\.cheinLang) private var lang
     let name: CheinCopy
     var size: CGFloat = CheinSpace.titleToContent + CheinRadius.xs
+    /// Prototype avatar; when empty, the member fixture's own avatar (`A.members[].avatar`) is used.
+    var path: String = ""
+
+    private var resolved: String {
+        if !path.isEmpty { return path }
+        return L08Data.people.first { $0.name.zh == name.zh }?.avatar ?? ""
+    }
 
     var body: some View {
-        Text(String(name.text(lang).prefix(1)))
-            .font(.chein(size < CheinHit.minimum ? .footnote : .body, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(width: size, height: size)
-            .background(CheinColor.secondaryFill, in: Circle())
-            .accessibilityHidden(true)
+        if resolved.isEmpty {
+            Text(String(name.text(lang).prefix(1)))
+                .font(.chein(size < CheinHit.minimum ? .footnote : .body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: size, height: size)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .accessibilityHidden(true)
+        } else {
+            L08Face(path: resolved, side: size)
+        }
     }
 }
 

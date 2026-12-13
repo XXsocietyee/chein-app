@@ -642,56 +642,47 @@ struct L08FmSpinnerBox: View {
     }
 }
 
-/// Stand-in artwork for the prototype's photos (cover, logo, credential thumbnails, picker tiles).
+/// The prototype's photos for cover, logo, credential thumbnails and picker tiles, picked by pool index
+/// (`forms.js`: fe-night, city-camera, shanghai-slice, treasure-hunter, flavor-tour; the 拍摄 tile uses home-bg).
 struct L08FmArt: View {
     var index: Int
     var symbolScale: CheinTextStyle = .title2
+    var pool: [String] = L08FmArt.pickerPool
 
-    static let symbols = ["moon.stars.fill", "camera.fill", "water.waves", "map.fill", "fork.knife", "camera.viewfinder"]
+    static let pickerPool: [String] = L08Pic.pool + ["home-bg.jpg"]
+    /// `cert-add` pool in `forms.js`.
+    static let certPool: [String] = ["fe-night.jpg", "city-camera.jpg", "treasure-hunter.jpg", "flavor-tour.jpg"]
 
     static func index(of name: String) -> Int {
         if let found = L08ClubCopy.pictures.firstIndex(where: { $0.zh == name || $0.en == name }) { return found }
-        return symbols.count - 1
+        if let found = pickerPool.firstIndex(of: name) { return found }
+        return pickerPool.count - 1
     }
 
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: index % 2 == 0
-                    ? [CheinColor.secondaryFill, CheinColor.surface]
-                    : [CheinColor.surface, CheinColor.secondaryFill],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            Image(systemName: L08FmArt.symbols[abs(index) % L08FmArt.symbols.count])
-                .font(.chein(symbolScale, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
-        }
-        .accessibilityHidden(true)
+        let path: String = pool.isEmpty ? "" : pool[abs(index) % pool.count]
+        return L08Photo(path: path)
+            .accessibilityHidden(true)
     }
 }
 
-/// Full-bleed intro hero (`club_apply_hero.jpg` stand-in) that darkens into the page ground.
+/// Full-bleed intro hero (`.clubs-a-introhero`: club_apply_hero.jpg, center/cover) that darkens into black.
 struct L08FmHero: View {
     var body: some View {
-        ZStack {
-            LinearGradient(colors: [CheinColor.secondaryFill, CheinColor.surface], startPoint: .top, endPoint: .bottom)
-            Image(systemName: "person.3.sequence.fill")
-                .font(.chein(.largeTitle, weight: .semibold))
-                .imageScale(.large)
-                .scaleEffect(2.4)
-                .foregroundStyle(CheinColor.textTertiary)
-                .offset(y: -CheinSpace.rowHeight)
+        let ink: Color = CheinColor.primaryText
+        return ZStack {
+            L08Photo(path: "club_apply_hero.jpg")
             LinearGradient(
                 stops: [
-                    .init(color: CheinColor.ground.opacity(0.1), location: 0),
-                    .init(color: CheinColor.ground.opacity(0.2), location: 0.4),
-                    .init(color: CheinColor.ground, location: 0.92)
+                    .init(color: ink.opacity(0.1), location: 0),
+                    .init(color: ink.opacity(0.2), location: 0.4),
+                    .init(color: ink, location: 0.92)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
         }
+        .clipped()
         .accessibilityHidden(true)
     }
 }
@@ -1271,7 +1262,7 @@ struct ClubApplyPage: View {
     }
 
     private func certCell(_ cert: L08Cert, index: Int) -> some View {
-        L08FmArt(index: certArt[cert.id] ?? 0)
+        L08FmArt(index: certArt[cert.id] ?? 0, pool: L08FmArt.certPool)
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if cert.uploading {
@@ -2398,7 +2389,16 @@ struct ClubEditPage: View {
         let side: CGFloat = 135
         return VStack(spacing: 6) {
             Button(action: action) {
-                L08FmArt(index: value.isEmpty ? fallback : L08FmArt.index(of: value))
+                Group {
+                    if value.isEmpty {
+                        // Prototype: cl.logo || d_logo.png, cl.cover || club_cover_default.jpg.
+                        L08Photo(path: square
+                            ? (L08Data.bund.logo.isEmpty ? "clubs-a/d_logo.png" : L08Data.bund.logo)
+                            : (L08Data.bund.cover.isEmpty ? "clubs-a/club_cover_default.jpg" : L08Data.bund.cover))
+                    } else {
+                        L08FmArt(index: L08FmArt.index(of: value))
+                    }
+                }
                     .frame(maxWidth: square ? side : .infinity)
                     .frame(width: square ? side : nil, height: side)
                     .clipShape(CheinRadius.continuous(CheinRadius.m))
