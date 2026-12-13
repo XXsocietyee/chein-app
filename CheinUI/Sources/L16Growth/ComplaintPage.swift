@@ -41,7 +41,7 @@ struct ComplaintPage: View {
             status: CheinCopy(zh: "已处理", en: "Handled"),
             tone: .success,
             reason: CheinCopy(zh: "集合点临时变更没有提前通知。", en: "The meeting point changed with no notice."),
-            note: CheinCopy(zh: "已提醒俱乐部主理人提前 24 小时发布变更通知。", en: "The club host has been reminded to post change notices 24 hours ahead.")
+            note: CheinCopy(zh: "已提醒俱乐部主理人提前 24 小时发布变更通知。", en: "The club manager has been reminded to post change notices 24 hours ahead.")
         ),
     ]
 

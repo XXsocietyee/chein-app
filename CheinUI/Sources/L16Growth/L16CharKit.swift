@@ -184,7 +184,7 @@ struct L16CharMeter: View {
     }
 }
 
-/// `.member-kv`: a hairline above, the label on the left, a tabular semibold value on the right.
+/// `.member-kv`: a hairline above, the label on the left, a tabular semibold value on the right (15 px → subhead).
 struct L16CharKV: View {
     let name: String
     let value: String
@@ -197,12 +197,12 @@ struct L16CharKV: View {
             Divider()
             HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
                 Text(name)
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(nameTone)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CheinSpace.side)
                 Text(value)
-                    .font(.chein(.body, weight: valueWeight))
+                    .font(.chein(.subhead, weight: valueWeight))
                     .monospacedDigit()
                     .foregroundStyle(valueTone)
                     .multilineTextAlignment(.trailing)

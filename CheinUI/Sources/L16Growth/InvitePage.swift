@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct InvitePage: View {
     @Environment(\.cheinLang) private var lang
@@ -157,12 +158,12 @@ struct InvitePage: View {
                 .padding(.bottom, CheinRadius.xs)
             HStack(spacing: CheinRadius.s) {
                 HStack(spacing: -CheinRadius.xs) {
-                    ForEach(Array(faceMarks.enumerated()), id: \.offset) { offset, mark in
-                        Text(mark)
-                            .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
+                    // `.member-stack img`: 30 pt round photos, 2 pt ground ring, −8 pt overlap.
+                    ForEach(Array(faceAvatars.enumerated()), id: \.offset) { offset, path in
+                        CheinPicture(path)
                             .frame(width: faceSize, height: faceSize)
-                            .background(faceTone(offset), in: Circle())
+                            .background(faceTone(offset))
+                            .clipShape(Circle())
                             .overlay(Circle().stroke(CheinColor.surface, lineWidth: CheinRadius.xs / 4))
                     }
                 }
@@ -203,8 +204,8 @@ struct InvitePage: View {
         }
     }
 
-    private var faceMarks: [String] {
-        L16Library.invites.flatMap(\.people).prefix(4).map(\.mark)
+    private var faceAvatars: [String] {
+        L16Library.invites.flatMap(\.people).prefix(4).map(\.avatar)
     }
 
     /// `.member-earn`: the newest reward, with the green scan beam over the avatar and the check that pops in after it.
@@ -213,7 +214,7 @@ struct InvitePage: View {
             bus.push(CheinLink.to("user-profile"), param: "u2", lang: lang)
         } label: {
             HStack(spacing: CheinSpace.side - CheinRadius.xs / 4) {
-                L16InvScan(mark: L16Library.invites[0].people[0].mark)
+                L16InvScan(avatar: L16Library.invites[0].people[0].avatar)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     Text(CheinCopy(zh: "+120 积分", en: "+120 pts").text(lang))
                         .font(.chein(.body, weight: .bold))
@@ -265,11 +266,11 @@ struct InvitePage: View {
             bus.push(CheinLink.to("user-profile"), param: "u2", lang: lang)
         } label: {
             HStack(spacing: CheinRadius.s) {
-                Text(person.mark)
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                // trust.js: `<img src="${x.a}" style="width:40px;height:40px;border-radius:50%">`.
+                CheinPicture(person.avatar)
                     .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
-                    .background(CheinColor.secondaryFill, in: Circle())
+                    .background(CheinColor.secondaryFill)
+                    .clipShape(Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     Text(shownName(person))
@@ -351,7 +352,7 @@ struct InvitePage: View {
 /// `.member-scan`: a 52 pt avatar with a green beam that sweeps down and back twice (1.4 s each),
 /// then a check badge that pops in with the spring at 2.6 s. Reduce Motion shows the badge with no beam.
 private struct L16InvScan: View {
-    let mark: String
+    let avatar: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var down = false
     @State private var beamOn = true
@@ -361,11 +362,11 @@ private struct L16InvScan: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Text(mark)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.primaryText)
+            // `.member-scan img`: 52 pt round photo of the invitee.
+            CheinPicture(avatar)
                 .frame(width: size, height: size)
-                .background(CheinColor.success.opacity(0.85), in: Circle())
+                .background(CheinColor.secondaryFill)
+                .clipShape(Circle())
             if !reduceMotion && beamOn {
                 LinearGradient(colors: [Color.clear, CheinColor.success, Color.clear], startPoint: .leading, endPoint: .trailing)
                     .frame(width: size, height: CheinRadius.xs / 2 - CheinRadius.xs / 8)

@@ -206,6 +206,7 @@ struct OrientScorePage: View {
                 Text("60")
                     .font(.chein(.largeTitle, weight: .heavy))
                     .monospacedDigit()
+                    .fontWidth(.condensed)
                     .foregroundStyle(CheinColor.textPrimary)
                     .padding(.top, CheinRadius.xs)
                     .padding(.bottom, CheinRadius.s)
@@ -221,7 +222,7 @@ struct OrientScorePage: View {
         L16Card {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 Text(CheinCopy(zh: "上一步还在确认中", en: "Previous step is still being confirmed").text(lang))
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(CheinCopy(zh: "同步任务", en: "Sync tasks").text(lang))
@@ -266,11 +267,11 @@ struct OrientScorePage: View {
             if settled {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     Text(CheinCopy(zh: "本局已结算 · 60", en: "This round settled · 60").text(lang))
-                        .font(.chein(.body))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(CheinCopy(zh: "积分 60 · 探索值 120", en: "Points 60 · Exploration 120").text(lang))
-                        .font(.chein(.body))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("2026-12-10 21:05")
@@ -281,7 +282,7 @@ struct OrientScorePage: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
             } else {
                 Text(CheinCopy(zh: "本局还没结算", en: "This round isn't settled yet").text(lang))
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {

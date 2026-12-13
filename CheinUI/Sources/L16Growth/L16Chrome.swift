@@ -1404,7 +1404,7 @@ public struct L16Screen: View {
         case "invite":
             InvitePage(state: dest.state)
         default:
-            CheinRoutedPage(id: dest.pageID, state: dest.state) {
+            CheinRoutedPage(id: dest.pageID, state: dest.state, params: dest.param.map { ["id": $0] } ?? [:]) {
                 L16Status(
                     symbol: "questionmark",
                     title: CheinCopy(zh: "页面未完成", en: "This page is not ready"),

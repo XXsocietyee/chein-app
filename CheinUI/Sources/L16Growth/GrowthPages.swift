@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 private enum GrowthSheet: Identifiable {
     case stat(String)
@@ -213,14 +214,11 @@ struct GrowthCenterPage: View {
     private var summary: some View {
         VStack(alignment: .leading, spacing: CheinRadius.m - 2) {
             HStack(spacing: CheinRadius.s) {
-                Circle()
-                    .fill(CheinColor.warning)
+                // `.member-sum img`: S.profile.avatar (`assets/avatar.jpg`), 44 pt circle on a #F5D9A8-style warm fill.
+                CheinPicture("avatar.jpg")
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .overlay {
-                        Text("城")
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
-                    }
+                    .background(CheinColor.warning)
+                    .clipShape(Circle())
                     .accessibilityHidden(true)
                 Text(CheinCopy(zh: "城瘾玩家", en: "Chein player").text(lang))
                     .font(.chein(.body, weight: .bold))

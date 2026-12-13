@@ -415,7 +415,6 @@ struct VideoBountyPage: View {
             title: CheinCopy(zh: "取消这条投稿？", en: "Withdraw this submission?"),
             message: CheinCopy(zh: "取消后不再统计播放，也不能恢复", en: "Plays will no longer be counted after canceling, and it can't be restored"),
             confirm: CheinCopy(zh: "取消投稿", en: "Withdraw submission"),
-            cancel: CheinCopy(zh: "再想想", en: "Keep it"),
             destructive: true,
             onConfirm: {
                 update(id) { sub in
