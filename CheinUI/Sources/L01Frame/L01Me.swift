@@ -807,7 +807,8 @@ struct L01MeLevelCard: View {
                 }
             }
             .frame(height: L01MeSize.expBar)
-            Text(empty ? "0 / 100 EXP" : "1,280 / 1,500 EXP")
+            // zz-en.js GLOSS: EXP → XP in English.
+            Text(verbatim: (empty ? "0 / 100 " : "1,280 / 1,500 ") + (lang == .en ? "XP" : "EXP"))
                 .font(.chein(.caption))
                 .monospacedDigit()
                 .foregroundStyle(CheinColor.textSecondary)
