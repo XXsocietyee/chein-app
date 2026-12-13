@@ -795,7 +795,7 @@ struct L02SearchResults: View {
             }
             .buttonStyle(L02PressStyle(scale: 0.97))
             .accessibilityLabel(Text(CheinCopy(zh: "查看商家：\(item.title.zh)", en: "View merchant: \(item.title.en)").l02(lang)))
-            L02SRPill(title: CheinCopy(zh: "到店权益", en: "In-store benefits").l02(lang), haptic: .light) {
+            L02SRPill(title: CheinCopy(zh: "到店权益", en: "In-store benefits").l02(lang), small: true, haptic: .light) {
                 session.open(CheinLink.to("poi-detail"), item: item.id)
             }
             .fixedSize()
@@ -815,14 +815,17 @@ struct L02SearchResults: View {
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
                     .l02Wrap()
+                // `.home-search-rcard b` / `.dt`: one line each, ellipsised.
                 Text(item.title.l02(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .l02Wrap()
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 Text(item.detail.l02(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
-                    .l02Wrap()
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 tagRow(item.tags)
                     .padding(.top, CheinSpace.cardGap / 4)
             }

@@ -70,6 +70,8 @@ struct L02SRPill: View {
     var primary = false
     var busy = false
     var wide = false
+    /// `.btn.small`: 36 pt visible pill, 13 pt label, inside the 44 pt hit area.
+    var small = false
     var haptic: CheinHaptic = .medium
     let action: () -> Void
     @State private var taps = 0
@@ -87,7 +89,7 @@ struct L02SRPill: View {
                             .font(.chein(.subhead, weight: .semibold))
                     }
                     Text(title)
-                        .font(.chein(wide ? .body : .subhead, weight: .semibold))
+                        .font(.chein(small ? .footnote : .body, weight: .semibold))
                         .l02Wrap()
                         .multilineTextAlignment(.center)
                 }
@@ -98,9 +100,9 @@ struct L02SRPill: View {
                 }
             }
             .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-            .padding(.horizontal, wide ? CheinSpace.side : CheinSpace.titleToContent + CheinRadius.xs / 2)
+            .padding(.horizontal, wide || small ? CheinSpace.side : CheinSpace.titleToContent + CheinRadius.xs / 2)
             .frame(maxWidth: wide ? .infinity : nil)
-            .frame(minHeight: wide ? CheinSpace.cta : CheinHit.minimum)
+            .frame(minHeight: wide ? CheinSpace.cta : (small ? CheinHit.minimum - CheinRadius.xs : CheinHit.minimum))
             .background {
                 Capsule().fill(primary ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08))
             }
@@ -109,7 +111,8 @@ struct L02SRPill: View {
                     Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
                 }
             }
-            .contentShape(Capsule())
+            .padding(.vertical, small ? CheinRadius.xs / 2 : 0)
+            .contentShape(Rectangle())
         }
         .buttonStyle(L02PressStyle(scale: 0.97))
         .allowsHitTesting(!busy)
