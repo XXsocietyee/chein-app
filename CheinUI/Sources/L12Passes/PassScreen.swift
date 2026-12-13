@@ -335,6 +335,8 @@ struct MarketPassScreen: View {
             unlock = nil
             if asGift {
                 session.forGift = true
+                giftOn = true
+                live = "gift"
                 sheet = .giftDone
             } else {
                 session.open(CheinLink.to("pass-reveal"), state: "active")
