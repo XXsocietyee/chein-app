@@ -766,7 +766,8 @@ struct L17ProjectDetail: View {
 
     init(session: Binding<L17Session>) {
         _session = session
-        _projectID = State(initialValue: L17ProjHandoff.projectID ?? "pj1")
+        // proto `proj(params.id || 'pj1')`: the pushed id wins, then the my-projects card handoff.
+        _projectID = State(initialValue: session.wrappedValue.params["id"] ?? L17ProjHandoff.projectID ?? "pj1")
         _baseStatus = State(initialValue: L17ProjHandoff.status)
     }
 
@@ -961,7 +962,7 @@ struct L17ProjectDetail: View {
 
     private var meta: some View {
         L17ProjFlow(spacing: L17Metric.tight) {
-            Button(action: { session.go("project-edit") }) {
+            Button(action: { session.go("project-edit", params: ["id": project.id, "focus": "schedule"]) }) {
                 chip(hours, symbol: "calendar")
             }
             .buttonStyle(L17PressStyle())
@@ -970,7 +971,7 @@ struct L17ProjectDetail: View {
             }
             .buttonStyle(L17PressStyle())
             if !regs.isEmpty {
-                Button(action: { session.go("order-list") }) {
+                Button(action: { session.go("order-list", params: ["topic": project.id]) }) {
                     chip(L17Copy("已售 \(regs.count) 份", "Sold \(regs.count)"), symbol: nil)
                 }
                 .buttonStyle(L17PressStyle())
@@ -1005,7 +1006,7 @@ struct L17ProjectDetail: View {
             .transition(.opacity)
         } else if status == "草稿" {
             L17ProjBanner(symbol: "pencil", text: L17Copy("草稿还没有提交审核，玩家看不到", "The draft hasn’t been submitted for review; players can’t see it"), tone: CheinColor.accent, actionTitle: L17Copy("继续编辑", "Continue editing")) {
-                session.go("project-edit")
+                session.go("project-edit", params: ["id": project.id])
             }
             .padding(.horizontal, L17Metric.inset)
             .transition(.opacity)
@@ -1040,14 +1041,14 @@ struct L17ProjectDetail: View {
                 (status == "草稿" ? "0" : "\(project.views)", L17Copy("浏览", "Browse"), { session.report(L17Copy("近 30 天浏览 \(project.views) 次", "Viewed in last 30 days \(project.views) times")) }),
                 ("¥\(L17Data.money(Double(regs.count * project.price)))", L17Copy("收入", "Income"), { session.go("income-detail") })
             ])
-            L17SectionTitle(title: L17Copy("售卖", "On sale"), trailing: L17Copy("定价", "Pricing")) { session.go("topic-pricing") }
+            L17SectionTitle(title: L17Copy("售卖", "On sale"), trailing: L17Copy("定价", "Pricing")) { session.go("topic-pricing", params: ["id": project.id]) }
             metricRow([
-                ("\(regs.count)", L17Copy("已售份数", "Copies sold"), { session.go("order-list") }),
+                ("\(regs.count)", L17Copy("已售份数", "Copies sold"), { session.go("order-list", params: ["topic": project.id]) }),
                 ("\(live ? 4 : 0)", L17Copy("已招节点", "Nodes recruited"), { session.show(.merchants) }),
                 ("\(live ? 1 : 0)", L17Copy("合作俱乐部", "Partner clubs"), { session.show(.clubs) })
             ])
             if !regs.isEmpty {
-                L17SectionTitle(title: L17Copy("核销", "Redeem"), trailing: L17Copy("台账", "Ledger")) { session.go("order-list") }
+                L17SectionTitle(title: L17Copy("核销", "Redeem"), trailing: L17Copy("台账", "Ledger")) { session.go("order-list", params: ["topic": project.id, "view": "ledger"]) }
                 metricRow([
                     ("2", L17Copy("待核销", "Awaiting redemption"), { session.show(.customers) }),
                     ("1", L17Copy("已核销", "Redeemed"), { session.show(.customers) })
@@ -1102,7 +1103,7 @@ struct L17ProjectDetail: View {
                 VStack(spacing: 0) {
                     ForEach(Array(regs.enumerated()), id: \.element.0) { index, row in
                         if index > 0 { Divider().padding(.leading, CheinSpace.rowHeight + L17Metric.tight) }
-                        Button(action: { session.go("order-detail") }) {
+                        Button(action: { session.go("order-detail", params: ["id": row.0]) }) {
                             HStack(spacing: L17Metric.stack) {
                                 Group {
                                     // projects.js D.regs: only 阿柚 carries a photo (`img: avatar.jpg`); the rest show an initial.
@@ -1141,7 +1142,7 @@ struct L17ProjectDetail: View {
     private var themeCard: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
             L17SectionTitle(title: L17Copy("主题", "Themes")).padding(.horizontal, L17Metric.inset)
-            Button(action: { session.go("topic-detail") }) {
+            Button(action: { session.go("topic-detail", params: ["id": "t1", "host": "1"]) }) {
                 HStack(spacing: L17Metric.stack) {
                     L17Mark(symbol: project.symbol, picture: project.cover).frame(width: CheinSpace.rowHeight + L17Metric.tight, height: CheinSpace.rowHeight + L17Metric.tight)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -1217,13 +1218,13 @@ struct L17ProjectDetail: View {
                 title: L17Copy("发布主题", "Publish theme"),
                 phase: draft ? 1 : 2,
                 link: draft ? L17Copy("继续编辑", "Continue editing") : nil,
-                action: draft ? { session.go("project-edit") } : nil
+                action: draft ? { session.go("project-edit", params: ["id": project.id]) } : nil
             ),
             L17ProjStep(
                 title: L17Copy("平台审核", "Platform review"),
                 phase: review || rejected ? 1 : (draft ? 0 : 2),
                 link: review ? L17Copy("审核中", "Under review") : (rejected ? L17Copy("去修改", "Edit") : nil),
-                action: rejected ? { session.go("project-edit") } : nil
+                action: rejected ? { session.go("project-edit", params: ["id": project.id]) } : nil
             ),
             L17ProjStep(
                 title: L17Copy("招募节点", "Recruiting node"),
@@ -1360,19 +1361,19 @@ struct L17ProjectDetail: View {
                 ))
             }
         } else if status == "未通过" {
-            CheinButton(L17Copy("修改后重新提交", "Resubmit after editing").text(lang)) { session.go("project-edit") }
+            CheinButton(L17Copy("修改后重新提交", "Resubmit after editing").text(lang)) { session.go("project-edit", params: ["id": project.id]) }
         } else if status == "草稿" {
-            CheinButton(L17Copy("继续编辑", "Continue editing").text(lang)) { session.go("project-edit") }
+            CheinButton(L17Copy("继续编辑", "Continue editing").text(lang)) { session.go("project-edit", params: ["id": project.id]) }
         } else {
-            CheinButton(L17Copy("编辑", "Edit").text(lang)) { session.go("project-edit") }
+            CheinButton(L17Copy("编辑", "Edit").text(lang)) { session.go("project-edit", params: ["id": project.id]) }
         }
     }
 
     private var moreActions: [L17ProjAction] {
         [
-            L17ProjAction(id: "detail-edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { session.go("project-edit") },
-            L17ProjAction(id: "detail-player", title: L17Copy("查看玩家视角", "View player view"), symbol: "eye") { session.go("topic-detail") },
-            L17ProjAction(id: "detail-price", title: L17Copy("定价", "Pricing"), symbol: "yensign.circle") { session.go("topic-pricing") },
+            L17ProjAction(id: "detail-edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { session.go("project-edit", params: ["id": project.id]) },
+            L17ProjAction(id: "detail-player", title: L17Copy("查看玩家视角", "View player view"), symbol: "eye") { session.go("topic-detail", params: ["id": "t1"]) },
+            L17ProjAction(id: "detail-price", title: L17Copy("定价", "Pricing"), symbol: "yensign.circle") { session.go("topic-pricing", params: ["id": project.id]) },
             L17ProjAction(id: "detail-share", title: L17Copy("分享", "Share"), symbol: "square.and.arrow.up") { session.show(.share(shareText)) },
             L17ProjAction(id: "detail-audit", title: L17Copy("审核记录", "Review history"), symbol: "clock") { session.show(.audit(project.id)) },
             L17ProjAction(id: "detail-off", title: L17Copy("下架", "Unpublish"), symbol: "arrow.down.circle", destructive: true) {
@@ -1390,10 +1391,10 @@ struct L17ProjectDetail: View {
 
     private var editActions: [L17ProjAction] {
         [
-            L17ProjAction(id: "qa-edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { session.go("project-edit") },
-            L17ProjAction(id: "qa-price", title: L17Copy("定价", "Pricing"), symbol: "yensign.circle") { session.go("topic-pricing") },
-            L17ProjAction(id: "qa-tickets", title: L17Copy("票种", "Ticket type"), symbol: "ticket") { session.go("topic-tickets") },
-            L17ProjAction(id: "qa-player", title: L17Copy("查看玩家视角", "View player view"), symbol: "eye") { session.go("topic-detail") }
+            L17ProjAction(id: "qa-edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { session.go("project-edit", params: ["id": project.id]) },
+            L17ProjAction(id: "qa-price", title: L17Copy("定价", "Pricing"), symbol: "yensign.circle") { session.go("topic-pricing", params: ["id": project.id]) },
+            L17ProjAction(id: "qa-tickets", title: L17Copy("票种", "Ticket type"), symbol: "ticket") { session.go("topic-tickets", params: ["id": project.id]) },
+            L17ProjAction(id: "qa-player", title: L17Copy("查看玩家视角", "View player view"), symbol: "eye") { session.go("topic-detail", params: ["id": "t1"]) }
         ]
     }
 

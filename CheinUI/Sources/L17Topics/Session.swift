@@ -119,10 +119,14 @@ enum L17Presented: Identifiable, Equatable {
 }
 
 struct L17Session: Equatable {
-    init(pageState: String) {
+    init(pageState: String, params: [String: String] = [:]) {
         self.pageState = pageState
-        self.docID = L17Handoff.docID
+        self.params = params
+        self.docID = params["id"] ?? L17Handoff.docID
     }
+
+    /// Prototype `params` this page was pushed with (e.g. project-detail `{ id }`, info-detail `{ id }`).
+    var params: [String: String] = [:]
 
     var pageState: String
     var notice: CheinCopy?
