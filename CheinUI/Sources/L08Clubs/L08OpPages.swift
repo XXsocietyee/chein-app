@@ -1290,6 +1290,15 @@ struct ClubAIPlanPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if phase == "normal" {
+                // `.cta`: 生成方案 (data-busy → state result) rides a sticky bar over the form.
+                L08OpBottomBar {
+                    L08OpPill(title: CheinCopy(zh: "生成方案", en: "Generate plans"), symbol: "sparkles", kind: .primary, ready: ideaReady, busy: busy) { generate() }
+                }
+                .transition(.opacity)
+            }
+        }
         .background(CheinColor.ground)
         .onAppear(perform: localize)
         .onDisappear { token = UUID() }
@@ -1325,17 +1334,15 @@ struct ClubAIPlanPage: View {
 
     private var generating: some View {
         VStack(spacing: CheinRadius.s + 2) {
-            ProgressView()
-                .controlSize(.large)
-                .tint(CheinColor.accent)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            L08OpSpinner()
             L08Text(copy: CheinCopy(zh: "正在策划…", en: "Planning…"), style: .body, weight: .bold)
             L08Text(copy: CheinCopy(zh: "参考俱乐部过去 6 场活动和附近的主题路线", en: "Based on the club's last 6 events and nearby theme routes"), style: .subhead, color: CheinColor.textSecondary)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, CheinSpace.titleToContent)
-        .padding(.vertical, CheinSpace.rowHeight)
+        .padding(.vertical, CheinSpace.rowHeight - 2)
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
         .l08OpRise()
     }
 
@@ -1344,7 +1351,7 @@ struct ClubAIPlanPage: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs - 2) {
                     L08Text(copy: CheinCopy(zh: "让 AI 帮你策划一场活动", en: "Let AI plan an event for you"), style: .title3, weight: .bold)
-                    L08Text(copy: CheinCopy(zh: "说说想办什么样的活动，几个人、什么时候、什么氛围。会给你两份可以直接发布的方案。", en: "Describe the event — how many people, when, what vibe. You'll get two plans ready to publish."), style: .subhead, color: CheinColor.textSecondary)
+                    L08Text(copy: CheinCopy(zh: "说说想办什么样的活动，几个人、什么时候、什么氛围。会给你两份可以直接发布的方案。", en: "Describe the event — how many people, when, what vibe. You'll get two plans ready to publish."), style: .footnote, color: CheinColor.textSecondary)
                 }
                 .padding(CheinSpace.side + 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1352,7 +1359,7 @@ struct ClubAIPlanPage: View {
                     LinearGradient(colors: [CheinColor.accent.opacity(0.35), CheinColor.accent.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: CheinRadius.continuous(CheinRadius.card)
                 )
-                .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textTertiary, lineWidth: 0.5))
+                .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textTertiary.opacity(0.4), lineWidth: 0.5))
                 .l08OpRise(0)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L08Text(copy: CheinCopy(zh: "活动想法", en: "Event idea"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
@@ -1365,8 +1372,6 @@ struct ClubAIPlanPage: View {
                     countField
                 }
                 .l08OpRise(2)
-                L08OpPill(title: CheinCopy(zh: "生成方案", en: "Generate plans"), symbol: "sparkles", kind: .primary, ready: ideaReady, busy: busy) { generate() }
-                    .padding(.top, CheinRadius.xs)
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinSpace.sectionTop)
@@ -1632,5 +1637,29 @@ enum L08AISheet: Identifiable {
         case .publish: return "publish"
         case .theme: return "theme"
         }
+    }
+}
+
+/// `.cz-ai .think i`: a 44 pt ring (3 pt, white 15 %) whose top quarter is accent blue, one turn a second.
+/// Driven by the frame clock; it holds still under Reduce Motion.
+struct L08OpSpinner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { context in
+            let turn: Double = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
+            ZStack {
+                Circle()
+                    .stroke(CheinColor.textPrimary.opacity(0.15), lineWidth: 3)
+                Circle()
+                    .trim(from: 0, to: 0.25)
+                    .stroke(CheinColor.accent, style: StrokeStyle(lineWidth: 3, lineCap: .butt))
+                    .rotationEffect(.degrees(turn * 360 - 135))
+            }
+            .padding(1.5)
+            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        }
+        .accessibilityLabel(Text(CheinCopy(zh: "正在策划", en: "Planning").text(lang)))
     }
 }
