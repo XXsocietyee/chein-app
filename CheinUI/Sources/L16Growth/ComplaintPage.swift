@@ -73,7 +73,7 @@ struct ComplaintPage: View {
         L16Page(title: CheinCopy(zh: "投诉与建议", en: "Complaints & suggestions")) {
             switch phase {
             case "signed-out":
-                L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后发起投诉与查看进展", en: "Log in to file complaints and track progress"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
+                L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后发起投诉与查看进展", en: "Sign in to file complaints and track progress"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
                     bus.push(CheinLink.to("login"), lang: lang)
                 }
             case "no-permission":
