@@ -5,19 +5,19 @@ struct L01RootChrome<Actions: View>: View {
     let title: CheinCopy
     @ViewBuilder var actions: () -> Actions
 
+    /// Prototype `.nav-large`: the large title shares one row with the right-hand glass circle buttons
+    /// (same geometry as the roam header), not a toolbar row above the title.
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            HStack(spacing: CheinSpace.cardGap) {
-                Spacer(minLength: 0)
-                actions()
-            }
-            .padding(.horizontal, CheinSpace.side)
+        HStack(alignment: .center, spacing: CheinRadius.xs) {
             L01Text(title)
                 .font(.chein(.largeTitle, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
                 .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: CheinSpace.side)
+            actions()
         }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
     }
 }
 
