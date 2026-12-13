@@ -75,7 +75,7 @@ struct TeamJoinView: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     #if os(iOS)
-                    .textInputAutocapitalization(.never)
+                    .textInputAutocapitalization(.characters)
                     #endif
                     .autocorrectionDisabled()
                     .frame(minHeight: CheinSpace.fieldHeight)
@@ -152,6 +152,11 @@ struct TeamJoinView: View {
                                             )
                                         }
                                     }
+                                    .contentTransition(.symbolEffect(.replace))
+                                    .l10Settle(index: index)
+                                    .accessibilityLabel(Text(filled
+                                        ? CheinCopy(zh: "已有队员", en: "Taken seat").text(lang)
+                                        : CheinCopy(zh: "空位", en: "Open seat").text(lang)))
                             }
                         }
                         Spacer(minLength: 0)
@@ -226,7 +231,17 @@ struct TeamJoinView: View {
                 disabledReason: CheinCopy(zh: "队伍已结束", en: "Team ended").text(lang)
             ) {}
         case "joining":
-            CheinButton(CheinCopy(zh: "加入中…", en: "Joining…").text(lang), enabled: false) {}
+            HStack(spacing: CheinRadius.s) {
+                ProgressView()
+                    .tint(CheinColor.primaryText)
+                Text(CheinCopy(zh: "加入中…", en: "Joining…").text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryText)
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(CheinColor.primaryFill, in: Capsule())
+            .opacity(0.72)
+            .accessibilityElement(children: .combine)
         case "join-error":
             CheinButton(
                 CheinCopy(zh: "接受邀请并加入", en: "Accept invitation and join").text(lang),
@@ -276,7 +291,9 @@ struct TeamJoinView: View {
         session.say(CheinCopy(zh: "正在查找队伍…", en: "Finding teams…"), lang)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 700_000_000)
-            phase = typed == L10Word.teamCode ? "normal" : "code-error"
+            withAnimation(CheinMotion.push) {
+                phase = typed == L10Word.teamCode ? "normal" : "code-error"
+            }
             if phase == "code-error" { session.feel(.error) }
         }
     }
@@ -285,7 +302,7 @@ struct TeamJoinView: View {
         guard phase == "joining" else { return }
         try? await Task.sleep(nanoseconds: 1_100_000_000)
         guard !Task.isCancelled, phase == "joining" else { return }
-        phase = "joined"
+        withAnimation(CheinMotion.pop) { phase = "joined" }
         session.feel(.success)
         session.say(CheinCopy(zh: "已加入队伍", en: "Joined the team"), lang)
     }
