@@ -1572,7 +1572,7 @@ struct ReportListPage: View {
             Group {
                 switch phase {
                 case "signed-out":
-                    L16RepStateBox(symbol: "person", title: CheinCopy(zh: "登录后查看", en: "Log in to view"), detail: CheinCopy(zh: "登录后查看举报进度", en: "Log in to view report progress"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
+                    L16RepStateBox(symbol: "person", title: CheinCopy(zh: "登录后查看", en: "Sign in to view"), detail: CheinCopy(zh: "登录后查看举报进度", en: "Sign in to view report progress"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
                         bus.push(CheinLink.to("login"), lang: lang)
                     }
                 case "loading":
