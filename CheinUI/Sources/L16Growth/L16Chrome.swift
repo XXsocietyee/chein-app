@@ -126,6 +126,15 @@ struct L16Press: ButtonStyle {
     }
 }
 
+/// `.glass-btn:active{transform:scale(.9)}` on the spring curve.
+struct L16GlassPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
 struct L16ScrollKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
@@ -216,7 +225,7 @@ struct L16Page<Content: View>: View {
                 .padding(.horizontal, CheinSpace.rowHeight)
                 .opacity(large ? (collapses ? scroll : 0) : 1)
         }
-        .frame(minHeight: CheinSpace.hit)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
         .background {
             if collapses && scroll > 0 {
                 Rectangle().fill(.ultraThinMaterial)
@@ -248,9 +257,11 @@ struct L16IconButton: View {
             Image(systemName: systemName)
                 .font(.chein(.body, weight: .semibold))
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .contentShape(Rectangle())
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
+                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L16GlassPress())
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(.selection, trigger: taps)
