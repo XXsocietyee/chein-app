@@ -9,6 +9,7 @@ struct L08Role {
         case "admin": return "admin"
         case "guest", "guest-review", "rejected": return "guest"
         case "pending": return "pending"
+        case "normal", "posts-empty", "posts-error", "events-empty", "offline": return "member"
         default: return "member"
         }
     }
@@ -301,7 +302,7 @@ enum L08Data {
         L08BoardRow(id: "b1", rank: 1, name: CheinCopy(zh: "阿柚", en: "Ayou"), detail: CheinCopy(zh: "6 场 · 18.4km · 用时 5h12m", en: "6 events · 18.4km · Time taken 5h12m"), points: "920", me: false, gap: false, hidden: 0),
         L08BoardRow(id: "b2", rank: 2, name: CheinCopy(zh: "Kiki", en: "Kiki"), detail: CheinCopy(zh: "5 场 · 15.0km · 用时 4h40m", en: "5 events · 15.0km · Time taken 4h40m"), points: "810", me: false, gap: false, hidden: 0),
         L08BoardRow(id: "b3", rank: 3, name: CheinCopy(zh: "老周", en: "Lao Zhou"), detail: CheinCopy(zh: "4 场 · 12.2km · 用时 3h55m", en: "4 events · 12.2km · Time taken 3h55m"), points: "760", me: false, gap: false, hidden: 0),
-        L08BoardRow(id: "gap", rank: 0, name: CheinCopy(zh: "", en: ""), detail: CheinCopy(zh: "中间 9 人", en: "9 people in between"), points: "", me: false, gap: true, hidden: 9),
+        L08BoardRow(id: "gap", rank: 0, name: CheinCopy(zh: "", en: ""), detail: CheinCopy(zh: "⋯ 中间 9 人", en: "⋯ 9 people in between"), points: "", me: false, gap: true, hidden: 9),
         L08BoardRow(id: "me", rank: 13, name: CheinCopy(zh: "你", en: "You"), detail: CheinCopy(zh: "1 场 · 3.2km · 用时 1h05m", en: "1 event · 3.2km · Time taken 1h05m"), points: "120", me: true, gap: false, hidden: 0)
     ]
 

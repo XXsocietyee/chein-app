@@ -33,6 +33,7 @@ final class L08Session: ObservableObject {
     @Published var toast: CheinCopy?
     @Published var dialog: L08Dialog?
     @Published var sharePresented = false
+    @Published var shareClose = 0
     @Published var undo: L08UndoOffer?
     @Published var undoToken = 0
 
@@ -58,6 +59,10 @@ final class L08Session: ObservableObject {
 
     func showShare() {
         sharePresented = true
+    }
+
+    func closeShare() {
+        shareClose += 1
     }
 
     func offerUndo(_ message: CheinCopy, restore: @escaping () -> Void) {
@@ -227,7 +232,7 @@ struct L08InlineNote: View {
                     L08Text(copy: action, style: .subhead, weight: .semibold, color: CheinColor.textPrimary)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L08PressStyle())
             }
         }
         .padding(CheinSpace.side)
@@ -288,7 +293,7 @@ struct L08IconButton: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L08PressStyle())
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(haptic, trigger: taps)
     }
@@ -314,7 +319,7 @@ struct L08DangerButton: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.destructive, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L08PressStyle())
             .disabled(!enabled)
             .cheinHaptic(.warning, trigger: taps)
             if !enabled, let reason {
@@ -344,7 +349,7 @@ struct L08ShareSheet: View {
                 HStack(alignment: .top, spacing: CheinSpace.side) {
                     ForEach(items, id: \.0.zh) { item in
                         Button {
-                            session.sharePresented = false
+                            session.closeShare()
                             session.say(item.2)
                         } label: {
                             VStack(spacing: CheinSpace.cardGap) {
@@ -352,12 +357,13 @@ struct L08ShareSheet: View {
                                     .font(.chein(.title3, weight: .semibold))
                                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                                     .background(.ultraThinMaterial, in: Circle())
+                                    .l08GlassIn()
                                 L08Text(copy: item.0, style: .caption, color: CheinColor.textSecondary)
                                     .multilineTextAlignment(.center)
                             }
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L08PressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                     }
                 }
@@ -374,12 +380,14 @@ struct L08DialogCard: View {
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
     let dialog: L08Dialog
+    @State private var shown = false
 
     var body: some View {
         ZStack {
             Rectangle()
                 .fill(.ultraThinMaterial)
                 .ignoresSafeArea()
+                .opacity(shown ? 1 : 0)
                 .onTapGesture { session.dialog = nil }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L08Text(copy: dialog.title, style: .title3, weight: .bold)
@@ -406,6 +414,11 @@ struct L08DialogCard: View {
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
             .padding(CheinSpace.side)
+            .scaleEffect(shown ? 1 : 0.86)
+            .opacity(shown ? 1 : 0)
+        }
+        .onAppear {
+            withAnimation(CheinMotion.pop) { shown = true }
         }
     }
 }
@@ -430,7 +443,7 @@ struct L08Banners: View {
                             .padding(.horizontal, CheinSpace.side)
                             .background(CheinColor.primaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L08PressStyle())
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .background(CheinColor.surface, in: Capsule())
@@ -447,8 +460,9 @@ struct L08Banners: View {
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .padding(.horizontal, CheinSpace.side)
                         .background(.ultraThinMaterial, in: Capsule())
+                        .l08GlassIn()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L08PressStyle())
                 .padding(.horizontal, CheinSpace.side)
             }
         }
@@ -468,11 +482,15 @@ public struct L08Screen: View {
 
     public var body: some View {
         NavigationStack(path: $session.path) {
-            L08PageBody(pageID: pageID, state: state)
-                .navigationDestination(for: L08Route.self) { route in
+            L08SwipeBack {
+                L08PageBody(pageID: pageID, state: state)
+            }
+            .navigationDestination(for: L08Route.self) { route in
+                L08SwipeBack {
                     L08PageBody(pageID: route.pageID, state: route.state)
-                        .environment(\.l08Root, false)
                 }
+                .environment(\.l08Root, false)
+            }
         }
         .environmentObject(session)
         .environment(\.l08Root, true)
@@ -480,15 +498,17 @@ public struct L08Screen: View {
         .overlay {
             if let dialog = session.dialog {
                 L08DialogCard(dialog: dialog)
+                    .transition(.opacity)
             }
         }
+        .animation(CheinMotion.pop, value: session.dialog?.id)
         .overlay(alignment: .bottom) {
             L08Banners()
         }
-        .sheet(isPresented: $session.sharePresented) {
-            L08ShareSheet()
-                .presentationDetents([.medium])
-                .presentationDragIndicator(.visible)
+        .overlay {
+            if session.sharePresented {
+                L08ShareCover()
+            }
         }
         .task(id: session.undoToken) {
             let token = session.undoToken
@@ -546,14 +566,15 @@ struct L08ExternalPage: View {
 enum L08ExternalTitle {
     static func title(_ pageID: String) -> CheinCopy {
         switch pageID {
-        case "login": CheinCopy(zh: "登录", en: "Sign in")
-        case "channel": CheinCopy(zh: "频道", en: "Channel")
+        case "login": CheinCopy(zh: "登录", en: "Log in")
+        case "clubs": CheinCopy(zh: "俱乐部", en: "Club")
+        case "channel": CheinCopy(zh: "频道", en: "Channels")
         case "channel-chat": CheinCopy(zh: "会话", en: "Chat")
         case "friend-profile": CheinCopy(zh: "成员主页", en: "Member profile")
-        case "activity-detail": CheinCopy(zh: "活动", en: "Event")
+        case "activity-detail": CheinCopy(zh: "活动", en: "Events")
         case "report": CheinCopy(zh: "举报", en: "Report")
         case "appeal": CheinCopy(zh: "申诉", en: "Appeal")
-        case "post-detail": CheinCopy(zh: "帖文", en: "Post")
+        case "post-detail": CheinCopy(zh: "帖文", en: "Posts")
         case "post-compose": CheinCopy(zh: "发布俱乐部动态", en: "Post a club update")
         case "city-picker": CheinCopy(zh: "切换城市", en: "Switch city")
         case "search": CheinCopy(zh: "搜索", en: "Search")
@@ -561,11 +582,11 @@ enum L08ExternalTitle {
         case "merchant-intro": CheinCopy(zh: "商家", en: "Merchant")
         case "club-event-ops": CheinCopy(zh: "现场名册与核销", en: "On-site roster and redemption")
         case "club-settlement": CheinCopy(zh: "结算与分润", en: "Settlement and revenue share")
-        case "club-customers": CheinCopy(zh: "查看客户", en: "View customers")
+        case "club-customers": CheinCopy(zh: "查看客户", en: "View customer")
         case "club-workbench": CheinCopy(zh: "俱乐部管理", en: "Club management")
         case "club-topic-detail": CheinCopy(zh: "项目", en: "Project")
         case "club-governance": CheinCopy(zh: "成员治理", en: "Member governance")
-        case "club-checkin": CheinCopy(zh: "核销", en: "Redemption")
+        case "club-checkin": CheinCopy(zh: "核销", en: "Redeem")
         case "publish-template": CheinCopy(zh: "发布玩法模板", en: "Publish game")
         case "publish-topic": CheinCopy(zh: "发布主题", en: "Publish theme")
         default: CheinCopy(zh: "已打开", en: "Opened")
@@ -575,4 +596,311 @@ enum L08ExternalTitle {
 
 extension CheinCopy {
     func line(_ lang: CheinLang) -> String { text(lang) }
+}
+
+struct L08PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+private struct L08GlassInModifier: ViewModifier {
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown ? 1 : 0.92)
+            .onAppear {
+                withAnimation(CheinMotion.glass) { shown = true }
+            }
+    }
+}
+
+private struct L08PushInModifier: ViewModifier {
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown ? 1 : 0.96)
+            .onAppear {
+                withAnimation(CheinMotion.push) { shown = true }
+            }
+    }
+}
+
+struct L08HoldModifier: ViewModifier {
+    let lifted: Bool
+    @Binding var lock: Bool
+    let onHold: () -> Void
+    @GestureState private var pressing = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(lifted ? 1.02 : (pressing ? 0.98 : 1))
+            .animation(CheinMotion.press, value: pressing)
+            .animation(CheinMotion.pop, value: lifted)
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.48, maximumDistance: 8)
+                    .updating($pressing) { _, state, _ in
+                        state = true
+                    }
+                    .onEnded { _ in
+                        lock = true
+                        onHold()
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(400))
+                            lock = false
+                        }
+                    }
+            )
+    }
+}
+
+extension View {
+    func l08GlassIn() -> some View { modifier(L08GlassInModifier()) }
+    func l08PushIn() -> some View { modifier(L08PushInModifier()) }
+    func l08Hold(lifted: Bool, lock: Binding<Bool>, perform: @escaping () -> Void) -> some View {
+        modifier(L08HoldModifier(lifted: lifted, lock: lock, onHold: perform))
+    }
+}
+
+struct L08SwipeBack<Content: View>: View {
+    @EnvironmentObject private var session: L08Session
+    @Environment(\.l08Root) private var isRoot
+    @ViewBuilder var content: () -> Content
+    @State private var drag: CGFloat = 0
+    @State private var width: CGFloat = 1
+    @State private var armed = false
+
+    var body: some View {
+        content()
+            .offset(x: max(drag, 0))
+            .background {
+                GeometryReader { geo in
+                    CheinColor.ground.opacity(0)
+                        .onAppear { width = geo.size.width }
+                        .onChange(of: geo.size.width) { _, new in width = new }
+                }
+            }
+            .simultaneousGesture(edge)
+            .l08PushIn()
+    }
+
+    private var edge: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.s, coordinateSpace: .local)
+            .onChanged { value in
+                let fromEdge = value.startLocation.x <= CheinSpace.side + CheinRadius.xs
+                let horizontal = abs(value.translation.width) > abs(value.translation.height)
+                let canPop = !(isRoot && session.path.isEmpty)
+                if !armed {
+                    guard fromEdge, horizontal, canPop, value.translation.width > 0 else { return }
+                    armed = true
+                }
+                drag = max(0, value.translation.width)
+            }
+            .onEnded { value in
+                let wasArmed = armed
+                armed = false
+                guard wasArmed else { return }
+                let projected = value.predictedEndTranslation.width
+                if projected > width * 0.5 {
+                    withAnimation(CheinMotion.swipeBackFinish) {
+                        drag = width
+                    } completion: {
+                        drag = 0
+                        session.back()
+                    }
+                } else {
+                    withAnimation(CheinMotion.swipeBackCancel) {
+                        drag = 0
+                    }
+                }
+            }
+    }
+}
+
+private struct L08ShareCover: View {
+    @EnvironmentObject private var session: L08Session
+
+    var body: some View {
+        L08MotionLayer(menu: false, top: true, covered: false, requestClose: session.shareClose, onPop: { _ in
+            session.sharePresented = false
+        }) {
+            L08ShareSheet()
+        }
+    }
+}
+
+struct L08MotionCover<Item: Identifiable, Content: View>: View {
+    let items: [Item]
+    let menu: (Item) -> Bool
+    let requestClose: Int
+    var requestPop: Int = 0
+    let pop: (Bool) -> Void
+    @ViewBuilder var content: (Item) -> Content
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                L08MotionLayer(
+                    menu: menu(item),
+                    top: index == items.count - 1,
+                    covered: index < items.count - 1,
+                    requestClose: requestClose,
+                    requestPop: requestPop,
+                    onPop: pop
+                ) {
+                    content(item)
+                }
+                .zIndex(Double(index))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct L08MenuDrag<G: Gesture>: ViewModifier {
+    let enabled: Bool
+    let gesture: G
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled {
+            content.simultaneousGesture(gesture)
+        } else {
+            content
+        }
+    }
+}
+
+struct L08MotionLayer<Content: View>: View {
+    let menu: Bool
+    let top: Bool
+    let covered: Bool
+    let requestClose: Int
+    var requestPop: Int = 0
+    let onPop: (Bool) -> Void
+    @ViewBuilder var content: () -> Content
+
+    @State private var revealed = false
+    @State private var drag: CGFloat = 0
+    @State private var scrim: Double = 0
+    @State private var sent = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let height = max(geo.size.height, 1)
+            ZStack(alignment: .bottom) {
+                if top {
+                    CheinColor.settingsGround
+                        .opacity(0.45 * scrim)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { finish(height, closeAll: false) }
+                }
+                panel(height)
+                    .scaleEffect(scale, anchor: .bottom)
+                    .animation(CheinMotion.sheet, value: covered)
+                    .offset(y: menu ? drag : (revealed ? drag : height))
+                    .opacity(menu && !revealed ? 0 : 1)
+            }
+            .onAppear {
+                withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) {
+                    revealed = true
+                    scrim = 1
+                }
+            }
+            .onChange(of: covered) { _, isCovered in
+                withAnimation(CheinMotion.sheet) {
+                    if !isCovered { drag = 0 }
+                }
+            }
+            .onChange(of: requestClose) { _, _ in
+                guard top else { return }
+                finish(height, closeAll: true)
+            }
+            .onChange(of: requestPop) { _, _ in
+                guard top else { return }
+                finish(height, closeAll: false)
+            }
+        }
+        .ignoresSafeArea(edges: .bottom)
+    }
+
+    private var scale: CGFloat {
+        if covered { return 0.92 }
+        if menu && !revealed { return 0.86 }
+        return 1
+    }
+
+    private func panel(_ height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            if !menu {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: CheinSpace.sectionTop, height: CheinRadius.xs)
+                    .padding(.top, CheinSpace.side)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                    .gesture(finger(height))
+            }
+            content()
+                .overlay(alignment: .top) {
+                    if !menu {
+                        CheinColor.ground.opacity(0)
+                            .frame(height: CheinSpace.rowHeight)
+                            .contentShape(Rectangle())
+                            .gesture(finger(height))
+                    }
+                }
+        }
+        .frame(maxWidth: .infinity, maxHeight: menu ? nil : height * 0.92, alignment: .top)
+        .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.sheet))
+        .padding(.horizontal, menu ? CheinSpace.side : 0)
+        .padding(.bottom, menu ? CheinSpace.sectionTop : 0)
+        .modifier(L08MenuDrag(enabled: menu, gesture: finger(height)))
+    }
+
+    private func finger(_ height: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs)
+            .onChanged { value in
+                guard top else { return }
+                let dy = value.translation.height
+                guard dy > 0 else { return }
+                drag = dy
+                if !menu {
+                    let sheetHeight = height * 0.92
+                    scrim = max(0, 1 - Double(dy / sheetHeight))
+                }
+            }
+            .onEnded { value in
+                guard top else { return }
+                let projected = value.predictedEndTranslation.height
+                let sheetHeight = menu ? height : height * 0.92
+                if projected > sheetHeight * 0.5 {
+                    finish(height, closeAll: false)
+                } else {
+                    withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) {
+                        drag = 0
+                        scrim = 1
+                    }
+                }
+            }
+    }
+
+    private func finish(_ height: CGFloat, closeAll: Bool) {
+        guard top, !sent else { return }
+        sent = true
+        withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) {
+            revealed = false
+            scrim = 0
+            if !menu { drag = height }
+        } completion: {
+            onPop(closeAll)
+        }
+    }
 }
