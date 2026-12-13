@@ -63,3 +63,23 @@ For each page id, then each of its states and sheets (from `proto/manifest.js` /
 
 At the end, list in the PR description: pages done, pages with remaining gaps (and why).
 Same compile-safety rules; same frozen modules (CheinDesign, CheinRoute, CheinAssets, CheinApp).
+
+---
+
+## Wave 4 (2026-12-13) — the pages wave 3 did not reach
+
+Wave 3 is merged and builds green (133/210 pages done). Branch `cloud/fid4-<LANE>` from the current `swift/integrate-1212`; same per-page procedure, commit format `fid4 <LANE> <page-id>: …`, draft PR. Do **only** these pages, in this order, all of them:
+
+- **L01Frame**: roam post-feed template channel login onb-location onb-stamp onb-account impact-month impact-memory safety-share privacy-nearby widgets-gallery 
+- **L03RoamLive**: official-routes official-route 
+- **L04Passport**: roam-history tools-monthly-recap tools-export 
+- **L05Journey**: journey-landing journey-seats journey-promo journey-settle journey-xmas journey-xmas-city p3-badge-wall p3-badge-3d p3-stamp-album p3-stamp-camera p3-object-cards 
+- **L06Messages**: im-new friend-profile blocked-users social-privacy channel-chat 
+- **L09ClubOffice**: club-workbench club-checkin club-customer-detail club-settlement club-payout club-event-ops club-governance 
+- **L12Passes**: market-pass-order market-membership market-library market-gift pass-reveal participation-list 
+- **L15Account**: address-list 
+- **L16Growth**: badges badge-3d growth leaderboard collection-book report report-detail 
+- **L17Topics**: project-detail info-detail income-detail earnings-analysis topic-template-detail 
+- **L18Publish**: template-editor publish-activity publish-topic project-edit publish-map topic-pricing topic-pricing-partner topic-merchant-info topic-merchant-apply 
+- **L19Games**: monopoly city-fog orienteering play-session 
+- **L20Play**: play-kit play-circle play-hub play-recap 
