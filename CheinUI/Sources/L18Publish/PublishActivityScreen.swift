@@ -169,10 +169,10 @@ struct PublishActivityScreen: View {
 
     // MARK: chrome
 
-    /// Glass back. On an unfinished form it asks before discarding (`accancel`); elsewhere it just pops (`data-back`).
+    /// Bare chevron on plain ground (owner rule). On an unfinished form it asks before discarding (`accancel`); elsewhere it just pops (`data-back`).
     private var navBar: some View {
         HStack {
-            L18PAGlassButton(system: "chevron.left", label: L18Copy.back, action: back)
+            CheinBackButton { back() }
             Spacer(minLength: CheinSpace.side)
         }
         .padding(.horizontal, CheinSpace.side)
