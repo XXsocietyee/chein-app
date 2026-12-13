@@ -116,7 +116,7 @@ struct L02Upcoming: Identifiable {
 
 enum L02UpcomingEvents {
     static let all: [L02Upcoming] = [
-        .init(id: "a3", name: CheinCopy(zh: "寻宝猎人 · 豫园站", en: "Treasure Hunter · Yu Garden stop"), remaining: CheinCopy(zh: "3 天后开始", en: "in 3d Start"), page: "activity-detail")
+        .init(id: "a3", name: CheinCopy(zh: "寻宝猎人 · 豫园站", en: "Treasure Hunter · Yu Garden stop"), remaining: CheinCopy(zh: "3 天后开始", en: "Starts in 3 days"), page: "activity-detail")
     ]
 }
 
