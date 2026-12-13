@@ -400,7 +400,7 @@ struct ClubDetailPage: View {
                         .padding(.leading, CheinSpace.side)
                 }
             }
-            .padding(.horizontal, -CheinSpace.side)
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 Button {
                     viewerPath = club.logo
@@ -479,10 +479,11 @@ struct ClubDetailPage: View {
                     color: CheinColor.warning
                 )
             }
+            }
+            .padding(.horizontal, CheinSpace.side)
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(CheinColor.ground)
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private var tabs: some View {
@@ -2191,10 +2192,8 @@ struct ClubDetailPage: View {
     private var scanSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "扫码核销", en: "Scan to redeem"), style: .title3, weight: .bold)
-            RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.rowHeight)
-                .overlay { Image(systemName: "qrcode.viewfinder").font(.chein(.largeTitle)).foregroundStyle(CheinColor.success) }
+            L08DtScanWindow()
+                .frame(maxWidth: .infinity)
             L08Text(copy: CheinCopy(zh: "对准玩家出示的核销码", en: "Scan the redemption code the player shows"), style: .footnote, color: CheinColor.textSecondary)
             CheinButton(CheinCopy(zh: "模拟识别成功", en: "Simulated recognition succeeded").text(lang)) {
                 sheet = nil
@@ -2969,4 +2968,28 @@ fileprivate struct L08DtJoinPill: View {
 
 #Preview("club-detail") {
     L08Screen(pageID: "club-detail", state: "owner")
+}
+
+/// `clubs-a-scan`: 240×240 rounded window over fe-night with a glowing green line pulsing (clubs-a-pulse 1.2s).
+private struct L08DtScanWindow: View {
+    @State private var lit = false
+
+    var body: some View {
+        ZStack {
+            L08Photo(path: "fe-night.jpg")
+            Rectangle()
+                .fill(CheinColor.success)
+                .frame(height: 2)
+                .shadow(color: CheinColor.success, radius: 6)
+                .padding(.horizontal, 20)
+                .opacity(lit ? 1 : 0.35)
+        }
+        .frame(width: 240, height: 240)
+        .background(CheinColor.primaryText)
+        .clipShape(RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
+        .accessibilityHidden(true)
+        .onAppear {
+            withAnimation(CheinMotion.sheet.speed(0.3).repeatForever(autoreverses: true)) { lit = true }
+        }
+    }
 }
