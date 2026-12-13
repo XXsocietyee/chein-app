@@ -892,7 +892,8 @@ struct L06ChatView: View {
     }
 
     func openCard(_ bubble: L06Bubble) {
-        session.go(bubble.topicID ?? "im-list", zoom: true)
+        // _shared.js CH.acts.cardOpen: `P.nav.push(page || 'notifications')`.
+        session.go(bubble.topicID ?? "notifications", zoom: true)
     }
 
     func playVoice(_ bubble: L06Bubble) {
@@ -1307,7 +1308,7 @@ struct L06ChatView: View {
         } else if model.roomReadonly {
             tipBar(CheinCopy(zh: "你没有在此频道发言的权限", en: "You don't have permission to speak in this channel"), icon: "lock.fill")
         } else {
-            tipBar(CheinCopy(zh: "频道已归档，不能再发送消息", en: "Channel archived. You can't send messages"), icon: "archivebox")
+            tipBar(CheinCopy(zh: "频道已归档，不能再发送消息", en: "Channel archived. You can't send messages"))
         }
     }
 
