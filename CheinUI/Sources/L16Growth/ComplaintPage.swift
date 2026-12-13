@@ -224,8 +224,8 @@ struct ComplaintPage: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            // `.group-title { margin: 22px 32px 7px }` sits 7 pt above its group.
-            VStack(alignment: .leading, spacing: CheinRadius.xs - 1) {
+            // `.group-title { margin: var(--sec-top) 20px 12px }` sits 12 pt above its group.
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
                 groupTitle(CheinCopy(zh: "投诉活动", en: "Report an event"), required: true)
                 L16Arrive(index: 0) {
                     L16Group {
@@ -233,7 +233,7 @@ struct ComplaintPage: View {
                     }
                 }
             }
-            VStack(alignment: .leading, spacing: CheinRadius.xs - 1) {
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
                 groupTitle(CheinCopy(zh: "投诉类型", en: "Complaint type"), required: false)
                 L16Arrive(index: 1) {
                     L16Group {
@@ -286,30 +286,31 @@ struct ComplaintPage: View {
     private func groupTitle(_ copy: CheinCopy, required: Bool) -> some View {
         HStack(spacing: 0) {
             Text(copy.text(lang))
-                .foregroundStyle(CheinColor.textTertiary)
-            if required {
-                Text(" *")
-                    .foregroundStyle(CheinColor.destructive)
-            }
-        }
-        // `.group-title { font-size: 13px; color: var(--ink3); margin: 22px 32px 7px }`
-        .font(.chein(.footnote))
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, CheinSpace.side * 2)
-        .padding(.top, CheinRadius.xs - 2)
-    }
-
-    private func fieldLabel(_ copy: CheinCopy, required: Bool) -> some View {
-        HStack(spacing: 0) {
-            Text(copy.text(lang))
                 .foregroundStyle(CheinColor.textSecondary)
             if required {
                 Text(" *")
                     .foregroundStyle(CheinColor.destructive)
             }
         }
-        // `.field label { font: 500 13px; color: var(--ink2); margin: 0 4px 6px }`
+        // `.group-title { margin: var(--sec-top) 20px 12px; font: 600 15px; color: var(--ink2) }`; the 30 pt top
+        // collapses with the large title's margin, so only the page stack gap is added on top of it.
+        .font(.chein(.subhead, weight: .semibold))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+        .padding(.top, CheinSpace.sectionTop - CheinSpace.cardGap)
+    }
+
+    private func fieldLabel(_ copy: CheinCopy, required: Bool) -> some View {
+        HStack(spacing: 0) {
+            Text(copy.text(lang))
+                .foregroundStyle(CheinColor.textTertiary)
+            if required {
+                Text(" *")
+                    .foregroundStyle(CheinColor.destructive)
+            }
+        }
+        // `.field label { font: 500 13px; color: var(--ink3); margin: 0 4px 8px }`
         .font(.chein(.footnote, weight: .medium))
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, CheinRadius.xs / 2)
