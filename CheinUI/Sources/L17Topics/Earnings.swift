@@ -836,7 +836,8 @@ struct L17Analysis: View {
         return VStack(alignment: .leading, spacing: 0) {
             L17Text(L17Copy("\(L17Data.months[selected].zh)\(mode == 0 ? "收入" : "提现")", "\(L17Data.months[selected].en) \(mode == 0 ? "income" : "withdrawals")"), style: .footnote, color: CheinColor.textTertiary)
             Text(verbatim: "¥\(L17Data.money(values[selected]))")
-                .font(.chein(.title1, weight: .bold))
+                // `.topic-template-an-v`: 700 34px → largeTitle.
+                .font(.chein(.largeTitle, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
                 .contentTransition(.numericText(value: values[selected]))
@@ -905,7 +906,8 @@ struct L17Analysis: View {
 
     private var sources: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L17Text(L17Copy("收入来源", "Income source"), style: .title3, weight: .bold)
+            // `.topic-template-an-sec`: 700 17px → body bold.
+            L17Text(L17Copy("收入来源", "Income source"), style: .body, weight: .bold)
                 .padding(.bottom, CheinRadius.xs / 2)
             if session.pageState == "empty" {
                 L17Text(L17Copy("这个月还没有收入", "No income this month yet"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
