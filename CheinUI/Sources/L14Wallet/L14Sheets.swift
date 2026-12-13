@@ -117,7 +117,7 @@ struct L14SheetRouter: View {
             CheinButton(session.t(L14Copy.contactInvoiceSupport), kind: .secondary) { session.present(.support) }
             CheinButton(session.t(L14Copy.cancel), kind: .secondary) { session.closeSheet() }
         case .support:
-            supportRow(system: "bubble.left", title: session.t(L14Copy.liveSupport), detail: session.t(L14Copy.liveSupportDetail), chevron: false) { session.go(CheinLink.to("channel-chat")) }
+            supportRow(system: "bubble.left", title: session.t(L14Copy.liveSupport), detail: session.t(L14Copy.liveSupportDetail), chevron: false) { session.go(CheinLink.to("channel-chat"), params: ["name": L14Fixture.supportName]) }
             supportRow(system: "phone", title: session.t(L14Copy.phoneSupport), detail: session.t(L14Copy.phoneNumber), chevron: false) {
                 session.dismissSheets()
                 session.ask(.callSupport)
@@ -187,8 +187,8 @@ struct L14SheetRouter: View {
                     L14KV(key: session.t(L14Copy.balanceAfter), value: "\(point.after)")
                 }
                 switch point.link {
-                case .order:
-                    CheinButton(session.t(L14Copy.viewOrder), kind: .secondary) { session.go("order-detail") }
+                case .order(let orderID):
+                    CheinButton(session.t(L14Copy.viewOrder), kind: .secondary) { session.go("order-detail", params: ["id": orderID]) }
                 case .coupon:
                     CheinButton(session.t(L14Copy.viewRedeem), kind: .secondary) { session.go("coupon-wallet") }
                 case .dismiss:
@@ -210,7 +210,7 @@ struct L14SheetRouter: View {
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            CheinButton(session.t(L14Copy.openChat)) { session.go(CheinLink.to("channel-chat")) }
+            CheinButton(session.t(L14Copy.openChat)) { session.go(CheinLink.to("channel-chat"), params: ["name": L14Fixture.supportName]) }
             CheinButton(session.t(L14Copy.gotIt), kind: .secondary) { session.closeSheet() }
         }
     }
@@ -851,7 +851,7 @@ struct L14PageSwitch: View {
         case "withdraw-apply":
             L14WithdrawApply(session: session).id(session.route.token)
         default:
-            CheinRoutedPage(id: session.route.pageID, state: session.route.state).id(session.route.token)
+            CheinRoutedPage(id: session.route.pageID, state: session.route.state, params: session.route.params).id(session.route.token)
         }
     }
 }
