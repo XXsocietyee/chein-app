@@ -71,6 +71,8 @@ struct L06Page<Content: View>: View {
 struct L06IconButton: View {
     let systemName: String
     let label: CheinCopy
+    /// Prototype `.glass-btn`: a 44pt frosted circle with a hairline edge.
+    var glass: Bool = false
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -80,6 +82,13 @@ struct L06IconButton: View {
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background {
+                    if glass {
+                        Circle()
+                            .fill(.ultraThinMaterial)
+                            .overlay(Circle().strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(L06PressStyle())

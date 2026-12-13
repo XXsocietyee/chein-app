@@ -34,10 +34,10 @@ struct IMListView: View {
     var body: some View {
         L06Page(title: CheinCopy(zh: "消息", en: "Messages"), settings: false, trailing: {
             HStack(spacing: CheinRadius.xs) {
-                L06IconButton(systemName: "square.and.pencil", label: CheinCopy(zh: "新消息", en: "New messages")) {
+                L06IconButton(systemName: "pencil", label: CheinCopy(zh: "新消息", en: "New messages"), glass: true) {
                     session.go(CheinLink.to("im-new"))
                 }
-                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
+                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) {
                     more()
                 }
             }
