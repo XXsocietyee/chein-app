@@ -108,7 +108,7 @@ struct LoginRoot: View {
     private var actions: some View {
         VStack(spacing: CheinRadius.s) {
             L01LoginPill(
-                title: CheinCopy(zh: "登录", en: "Log in"),
+                title: CheinCopy(zh: "登录", en: "Sign in"),
                 primary: true,
                 compact: false,
                 busy: submitting || loginBusy,

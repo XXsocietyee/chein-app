@@ -141,7 +141,7 @@ enum L01Fixtures {
 
     static let channels: [Channel] = [
         Channel(id: "night", mark: "夜", name: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), time: CheinCopy(zh: "21:04", en: "21:04"), preview: CheinCopy(zh: "群主：今晚 19:30 老码头集合", en: "Group owner: meet at the Old Dock at 19:30 tonight"), unread: 3),
-        Channel(id: "photo", mark: "摄", name: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), time: CheinCopy(zh: "昨天", en: "Yesterday"), preview: CheinCopy(zh: "阿柚：第二站的照片已上传", en: "Ayou: photos for stop 2 are uploaded"), unread: 0),
+        Channel(id: "photo", mark: "摄", name: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), time: CheinCopy(zh: "昨天", en: "Yesterday"), preview: CheinCopy(zh: "阿柚：第二站的照片已上传", en: "A-You: photos for stop 2 are uploaded"), unread: 0),
         Channel(id: "carol", mark: "圣", name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City night walk"), time: CheinCopy(zh: "周一", en: "Monday"), preview: CheinCopy(zh: "活动通知：线索更新", en: "Event notice: clue updated"), unread: 1),
         Channel(id: "official", mark: "印", name: CheinCopy(zh: "城瘾官方", en: "Chein Official"), time: CheinCopy(zh: "12月8日", en: "Dec 8"), preview: CheinCopy(zh: "新的城市主题上线了", en: "A new city theme is live"), unread: 0)
     ]

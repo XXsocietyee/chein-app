@@ -29,9 +29,9 @@ struct RoamPage: View {
                 if signedOut {
                     L01RoamStateBox(
                         symbol: "person.fill",
-                        title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
-                        detail: CheinCopy(zh: "登录后开始漫游，点亮你走过的城市", en: "Log in to start roaming and light up the cities you’ve walked"),
-                        actionTitle: CheinCopy(zh: "登录", en: "Log in")
+                        title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                        detail: CheinCopy(zh: "登录后开始漫游，点亮你走过的城市", en: "Sign in to start roaming and light up the cities you’ve walked"),
+                        actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                     ) {
                         taps += 1
                         session.open("login")

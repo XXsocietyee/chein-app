@@ -1088,7 +1088,7 @@ struct L01SignedOut: View {
         L01Empty(
             title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
             detail: detail,
-            actionTitle: CheinCopy(zh: "登录", en: "Log in")
+            actionTitle: CheinCopy(zh: "登录", en: "Sign in")
         ) { session.open("login") }
     }
 }

@@ -791,7 +791,7 @@ struct WidgetsGalleryPage: View {
         case "city": CheinCopy(zh: "城市进度", en: "City progress")
         case "streak": CheinCopy(zh: "连续探索", en: "Streak")
         case "event": CheinCopy(zh: "下一场活动", en: "Next event")
-        default: CheinCopy(zh: "漫游护照", en: "Roam passport")
+        default: CheinCopy(zh: "漫游护照", en: "Roam Passport")
         }
     }
 
@@ -1064,7 +1064,7 @@ struct WidgetsGalleryPage: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
-                    L01Text(CheinCopy(zh: "漫游护照", en: "Roam passport"))
+                    L01Text(CheinCopy(zh: "漫游护照", en: "Roam Passport"))
                         .font(.chein(.title3, weight: .heavy))
                     L01Text(CheinCopy(zh: "上海 · 已集 18 枚", en: "Shanghai · 18 stamps"))
                         .font(.chein(.caption, weight: .semibold))
@@ -2040,7 +2040,7 @@ struct WidgetEditSheet: View {
             )
         case "passport":
             return (
-                CheinCopy(zh: "漫游护照", en: "Roam passport"),
+                CheinCopy(zh: "漫游护照", en: "Roam Passport"),
                 CheinCopy(zh: "城瘾 · 大", en: "Chein · Large"),
                 [
                     (CheinCopy(zh: "城市", en: "City"), [CheinCopy(zh: "上海", en: "Shanghai"), CheinCopy(zh: "全部城市", en: "All cities")]),
@@ -2187,7 +2187,7 @@ struct L01StandbyPair: View {
     private var passport: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
             HStack(alignment: .firstTextBaseline) {
-                L01Text(CheinCopy(zh: "漫游护照", en: "Roam passport"))
+                L01Text(CheinCopy(zh: "漫游护照", en: "Roam Passport"))
                     .font(.chein(.subhead, weight: .heavy))
                 Spacer(minLength: CheinRadius.xs / 2)
                 L01Text(CheinCopy(zh: "上海 · 18 枚", en: "Shanghai · 18"))

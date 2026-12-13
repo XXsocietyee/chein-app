@@ -1458,7 +1458,7 @@ struct OnbStampPage: View {
                     .accessibilityAddTraits(.isImage)
                     .accessibilityLabel(Text(CheinCopy(
                         zh: "漫游护照：1 枚印章，\(d.name.zh)",
-                        en: "Roam passport: 1 stamp, \(d.name.en)"
+                        en: "Roam Passport: 1 stamp, \(d.name.en)"
                     ).text(lang)))
                     .padding(.bottom, 22)
                     .l01OnbRise(0)

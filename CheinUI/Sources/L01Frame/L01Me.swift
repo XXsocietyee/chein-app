@@ -42,9 +42,9 @@ struct MeRoot: View {
                 if state == "signed-out" {
                     L01TplStateBox(
                         symbol: "person",
-                        title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
-                        detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
-                        actionTitle: CheinCopy(zh: "登录", en: "Log in")
+                        title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                        detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your Tickets, clubs, and city stamps"),
+                        actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                     ) { session.open("login") }
                 } else if state == "loading" {
                     L01TplSkeleton(kind: .profile)
@@ -792,8 +792,8 @@ struct L01MeLevelCard: View {
                     .foregroundStyle(CheinColor.textPrimary)
                 Spacer(minLength: CheinRadius.xs)
                 L01Text(empty
-                    ? CheinCopy(zh: "再 100 经验升级", en: "100 EXP to next level")
-                    : CheinCopy(zh: "再 \(L01Fixtures.expNext - L01Fixtures.exp) 经验升级", en: "\(L01Fixtures.expNext - L01Fixtures.exp) EXP to next level"))
+                    ? CheinCopy(zh: "再 100 经验升级", en: "100 XP to next level")
+                    : CheinCopy(zh: "再 \(L01Fixtures.expNext - L01Fixtures.exp) 经验升级", en: "\(L01Fixtures.expNext - L01Fixtures.exp) XP to next level"))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.trailing)
@@ -835,10 +835,10 @@ struct L01MeLevelCard: View {
         .padding(.bottom, CheinRadius.s + 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text((empty
-            ? CheinCopy(zh: "等级 1，0 经验，还没有开始探索", en: "Level 1, 0 EXP, not started yet")
+            ? CheinCopy(zh: "等级 1，0 经验，还没有开始探索", en: "Level 1, 0 XP, not started yet")
             : CheinCopy(
                 zh: "等级 6，1280 / 1500 经验，连续探索 \(L01Fixtures.streak) 天",
-                en: "Level 6, 1,280 of 1,500 EXP, \(L01Fixtures.streak)-day streak"
+                en: "Level 6, 1,280 of 1,500 XP, \(L01Fixtures.streak)-day streak"
             )
         ).text(lang)))
         .onAppear {
