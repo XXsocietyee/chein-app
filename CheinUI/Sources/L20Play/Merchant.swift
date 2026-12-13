@@ -16,13 +16,19 @@ struct PlayMerchantPage: View {
                     .padding(.top, CheinSpace.rowHeight)
             case "signed-out":
                 StateBox(system: "person", title: "登录后查看", detail: "登录后才能到店打卡和出示核销码", action: "登录") {
-                    session.open("login")
+                    session.open(CheinLink.to("login"))
                 }
                 .padding(.top, CheinSpace.rowHeight)
+            case "normal", "arrived", "photo", "done", "receipt-unknown", "supply-exited":
+                content
             default:
                 content
             }
             PlayNav(title: nil)
+        }
+        .modifier(LaneSwipeBack())
+        .overlay {
+            LaneLayer(owned: [.merchantGame, .merchantTask, .merchantMore, .merchantCode, .merchantRate])
         }
     }
 
@@ -40,6 +46,21 @@ struct PlayMerchantPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     hero
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        Text(L20Copy.s(tag).text(lang))
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(session.state == "done" ? CheinColor.success : CheinColor.textPrimary)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinSpace.side + CheinRadius.xs)
+                            .background(session.state == "done" ? CheinColor.success.opacity(0.18) : CheinColor.secondaryFill, in: Capsule())
+                        Text(L20Copy.s(session.shop.name).text(lang))
+                            .font(.chein(.title1, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, -CheinSpace.sectionTop)
                     HStack(alignment: .top, spacing: CheinSpace.sectionTop) {
                         fact("营业", "10:00–21:00", en: "10:00–21:00")
                         fact("现场", session.shop.crowd, en: L20Copy.s(session.shop.crowd).en)
@@ -65,25 +86,12 @@ struct PlayMerchantPage: View {
     }
 
     private var hero: some View {
-        ZStack(alignment: .bottomLeading) {
+        ZStack(alignment: .bottom) {
             LinearGradient(colors: [CheinColor.surface, CheinColor.accent.opacity(0.45), CheinColor.ground], startPoint: .top, endPoint: .bottom)
-            LinearGradient(colors: [CheinColor.ground.opacity(0.35), .clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                Text(L20Copy.s(tag).text(lang))
-                    .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(session.state == "done" ? CheinColor.success : CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.side + CheinRadius.xs)
-                    .background(session.state == "done" ? CheinColor.success.opacity(0.18) : CheinColor.secondaryFill, in: Capsule())
-                Text(L20Copy.s(session.shop.name).text(lang))
-                    .font(.chein(.title1, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .padding(CheinSpace.side)
+            LinearGradient(colors: [CheinColor.ground.opacity(0.2), .clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
         }
-        .frame(height: PlayMeasure.hero + CheinSpace.side)
+        .frame(height: PlayMeasure.hero)
+        .accessibilityHidden(true)
     }
 
     private func fact(_ kicker: String, _ value: String, en: String) -> some View {
@@ -227,7 +235,7 @@ struct PlayMerchantPage: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .overlay {
             CheinRadius.continuous(CheinRadius.card)
-                .stroke(finished ? CheinColor.textSecondary.opacity(0.45) : .clear, lineWidth: 1)
+                .stroke(finished ? CheinColor.textPrimary.opacity(0.3) : .clear, lineWidth: 1)
         }
     }
 
@@ -280,7 +288,7 @@ struct PlayMerchantPage: View {
         switch session.state {
         case "receipt-unknown":
             PButton("结果待确认 · 点这里确认", haptic: .warning) {
-                session.report("已确认到店")
+                session.report("已记录到店")
                 session.setState("arrived")
             }
         case "supply-exited":
@@ -312,45 +320,48 @@ struct PlayMerchantPage: View {
 }
 
 struct MerchantTaskSheet: View {
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "到店任务") {
+        LaneSheetCard(title: "到店任务") {
             Txt("拍一张能证明已到店的照片", align: .center).frame(maxWidth: .infinity)
             Txt("照片只给门店核对，不公开。", role: .secondary, align: .center).frame(maxWidth: .infinity)
             PButton("去拍照", haptic: .success) {
-                session.sheet = nil
+                laneClose(session, laneNav)
                 session.setState("photo")
                 session.report("到店照片已记录，可以向店员出示核销码")
             }
-            PButton("稍后再拍", kind: .secondary) { session.sheet = nil }
+            PButton("稍后再拍", kind: .secondary) { laneClose(session, laneNav) }
         }
     }
 }
 
 struct MerchantMoreSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "更多") {
+        LaneSheetCard(title: "更多") {
             if session.state == "normal" {
                 CheinRow(L20Copy.s("扫描门店码").text(lang)) {
-                    session.sheet = nil
-                    session.report("已确认到店")
+                    laneClose(session, laneNav)
+                    session.report("已记录到店")
                     session.setState("arrived")
                 }
             } else {
-                CheinRow(L20Copy.s("拍摄到店凭证").text(lang)) { session.sheet = .merchantTask }
-                CheinRow(L20Copy.s("本站任务").text(lang)) { session.sheet = .merchantGame }
+                CheinRow(L20Copy.s("拍摄到店凭证").text(lang)) { laneOpen(session, laneNav, .merchantTask) }
+                CheinRow(L20Copy.s("本站任务").text(lang)) { laneOpen(session, laneNav, .merchantGame) }
             }
-            PButton("取消", kind: .secondary) { session.sheet = nil }
+            PButton("取消", kind: .secondary) { laneClose(session, laneNav) }
         }
     }
 }
 
 struct MerchantGameSheet: View {
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "本站任务") {
+        LaneSheetCard(title: "本站任务") {
             QuizKit(
                 lead: nil,
                 title: "店里墙上那张老照片拍的是哪一年？",
@@ -361,7 +372,7 @@ struct MerchantGameSheet: View {
                 ],
                 hints: ["照片右下角有一行小字。"],
                 onContinue: {
-                    session.sheet = nil
+                    laneClose(session, laneNav)
                     session.report("已记在你的收藏里")
                 }
             )
@@ -371,10 +382,11 @@ struct MerchantGameSheet: View {
 
 struct MerchantCodeSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "核销码") {
+        LaneSheetCard(title: "核销码") {
             VStack(spacing: CheinSpace.cardGap) {
                 FixtureCode()
                     .accessibilityLabel(Text(L20Copy.s("核销码").text(lang)))
@@ -391,7 +403,10 @@ struct MerchantCodeSheet: View {
         .task {
             try? await Task.sleep(nanoseconds: 3_500_000_000)
             if Task.isCancelled { return }
-            guard session.sheet == .merchantCode else { return }
+            guard LaneBoard.shared.lane.contains(.merchantCode) || session.sheet == .merchantCode else { return }
+            if LaneBoard.shared.lane.last == .merchantCode {
+                LaneBoard.shared.lane.removeLast()
+            }
             session.sheet = nil
             session.setState("done")
             session.report("商家已核销")
@@ -401,6 +416,7 @@ struct MerchantCodeSheet: View {
 
 struct MerchantRateSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
 
     private var ready: Bool {
@@ -414,8 +430,8 @@ struct MerchantRateSheet: View {
     }
 
     @ViewBuilder var body: some View {
-        SheetScaffold(title: "评价这家店", complete: ready, missing: missing, onConfirm: {
-            session.sheet = nil
+        LaneSheetCard(title: "评价这家店", complete: ready, missing: missing, onConfirm: {
+            laneClose(session, laneNav)
             session.report("评价已提交，审核通过后公开")
         }) {
             HStack(spacing: CheinSpace.cardGap) {
@@ -432,6 +448,11 @@ struct MerchantRateSheet: View {
             .frame(maxWidth: .infinity)
             NoteField(prompt: "填写本次体验（2～1000字）", text: $session.reviewText, minHeight: CheinSpace.fieldHeight * 2)
         }
+        .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit the review").text(lang))) {
+            guard ready else { session.report(missing); return }
+            laneClose(session, laneNav)
+            session.report("评价已提交，审核通过后公开")
+        }
     }
 }
 
@@ -443,7 +464,7 @@ struct PlayCirclePage: View {
             switch session.state {
             case "missing-param":
                 StateBox(system: "exclamationmark.triangle", title: "探索链接不完整", action: "返回首页") {
-                    session.open("home")
+                    session.open(CheinLink.to("home"))
                 }
             case "loading":
                 VStack(spacing: CheinSpace.cardGap) {
@@ -451,12 +472,14 @@ struct PlayCirclePage: View {
                     Txt("正在准备自由探索", weight: .bold, align: .center).frame(maxWidth: .infinity)
                 }
                 .padding(.top, CheinSpace.sectionTop)
-            default:
+            case "normal":
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     Banner(zh: "旧版商圈探索已合并到「自由探索」，正在跳转…", role: .secondary, system: "info.circle")
-                    PButton("打开自由探索") { session.open("play-session", state: "free", outcome: "已打开自由探索") }
+                    PButton("打开自由探索") { session.open(CheinLink.to("play-session"), state: "free", outcome: "已打开自由探索") }
                 }
                 .padding(.horizontal, CheinSpace.side)
+            default:
+                EmptyView()
             }
         }
         .task(id: session.state) {
@@ -464,7 +487,8 @@ struct PlayCirclePage: View {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             if Task.isCancelled { return }
             guard session.pageID == "play-circle", session.state == "normal" else { return }
-            session.open("play-session", state: "free", outcome: "已打开自由探索")
+            session.open(CheinLink.to("play-session"), state: "free")
         }
+        .modifier(LaneSwipeBack())
     }
 }
