@@ -581,10 +581,29 @@ struct L14MiniButton: View {
     }
 }
 
+/// `.glass-btn` (proto.css): 44pt glass circle / capsule with a 0.5pt light edge; presses to 0.9.
+struct L14GlassPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+fileprivate struct L14GlassGround: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
+    }
+}
+
 struct L14IconButton: View {
     let system: String
     let label: String
     var tint = CheinColor.textPrimary
+    /// Nav-bar trailing actions sit in the prototype's glass circle; in-row icons stay bare.
+    var glass = false
     let action: () -> Void
     @State private var taps = 0
 
@@ -593,12 +612,22 @@ struct L14IconButton: View {
             taps += 1
             action()
         } label: {
-            Image(systemName: system)
-                .font(.chein(.body, weight: .semibold))
-                .symbolRenderingMode(.monochrome)
-                .foregroundStyle(tint)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .contentShape(Rectangle())
+            if glass {
+                Image(systemName: system)
+                    .font(.chein(.body, weight: .semibold))
+                    .symbolRenderingMode(.monochrome)
+                    .foregroundStyle(tint)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .modifier(L14GlassGround())
+                    .contentShape(Circle())
+            } else {
+                Image(systemName: system)
+                    .font(.chein(.body, weight: .semibold))
+                    .symbolRenderingMode(.monochrome)
+                    .foregroundStyle(tint)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
         }
         .buttonStyle(L14Press())
         .accessibilityLabel(Text(label))
@@ -616,14 +645,17 @@ struct L14TextNavButton: View {
             taps += 1
             action()
         } label: {
+            // `.glass-btn` with text: 44pt tall capsule, 10pt side padding, 44pt minimum width.
             Text(title)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: CheinHit.minimum)
+                .fixedSize(horizontal: true, vertical: true)
                 .padding(.horizontal, CheinRadius.s)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .modifier(L14GlassGround())
+                .contentShape(Capsule())
         }
-        .buttonStyle(L14Press())
+        .buttonStyle(L14GlassPress())
         .cheinHaptic(.selection, trigger: taps)
     }
 }
