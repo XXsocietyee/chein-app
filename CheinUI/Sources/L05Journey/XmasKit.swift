@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // Shared pieces for journey-xmas / journey-xmas-city (prototype lane CSS: §snow §knit §xr §mapwrap §rt-x §rt-start §pill).
 
@@ -333,26 +334,13 @@ struct L05XmsKnit: View {
     }
 }
 
-/// Stand-in for the prototype's cover photos (night city scenes): a toned, darkened frame with a warm light.
+/// The prototype's `cityCover(i)` = `RJ.covers[i % RJ.covers.length]`, `center/cover`.
 struct L05XmsCover: View {
     let index: Int
 
     var body: some View {
-        ZStack {
-            L05Tone.color(index + 2)
-            LinearGradient(
-                colors: [CheinColor.ground.opacity(0.2), CheinColor.ground.opacity(0.7)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            RadialGradient(
-                colors: [CheinColor.warning.opacity(0.55), CheinColor.warning.opacity(0)],
-                center: UnitPoint(x: 0.25 + 0.15 * Double(index % 4), y: 0.3 + 0.1 * Double(index % 3)),
-                startRadius: 0,
-                endRadius: CheinSpace.rowHeight * 2
-            )
-        }
-        .accessibilityHidden(true)
+        CheinPicture(L05Pic.cover(index))
+            .accessibilityHidden(true)
     }
 }
 

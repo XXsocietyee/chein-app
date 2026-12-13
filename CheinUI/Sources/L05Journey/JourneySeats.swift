@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct JourneySeatsPage: View {
     @Binding var state: String
@@ -85,7 +86,7 @@ struct JourneySeatsPage: View {
     /// 150 pt theme cover, darkened towards the bottom, title bottom-left.
     private var cover: some View {
         ZStack(alignment: .bottomLeading) {
-            L05Tone.color(0)
+            CheinPicture(L05Pic.cover(0))
             LinearGradient(
                 colors: [CheinColor.settingsGround.opacity(0), CheinColor.settingsGround.opacity(0.8)],
                 startPoint: .top,
@@ -118,12 +119,13 @@ struct JourneySeatsPage: View {
                 seat(
                     name: CheinCopy(zh: "探索者", en: "Explorer"),
                     mark: "探",
-                    tag: CheinCopy(zh: "房主", en: "Homeowner"),
+                    picture: L05Pic.memoji(2),
+                    tag: CheinCopy(zh: "房主", en: "Host"),
                     open: false
                 ) {
                     toast = CheinCopy(zh: "这是你", en: "This is you")
                 }
-                seat(name: CheinCopy(zh: "阿柚 · 第 2 席", en: "A-You · Seat 2"), mark: "柚", tag: nil, open: false) {
+                seat(name: CheinCopy(zh: "阿柚 · 第 2 席", en: "A-You · Seat 2"), mark: "柚", picture: L05Pic.memoji(0), tag: nil, open: false) {
                     l05.open(CheinLink.to("friend-profile"))
                 }
                 seat(name: CheinCopy(zh: "空位", en: "Open spot"), mark: "+", tag: nil, open: true) { presentInvite() }
@@ -180,7 +182,7 @@ struct JourneySeatsPage: View {
 
     /// `.§seat` — 62 pt column, 56 pt circle (white memoji ground, or dashed + for an open spot), yellow tag over the
     /// bottom edge, 12 pt caption under it.
-    private func seat(name: CheinCopy, mark: String, tag: CheinCopy?, open: Bool, action: @escaping () -> Void) -> some View {
+    private func seat(name: CheinCopy, mark: String, picture: String? = nil, tag: CheinCopy?, open: Bool, action: @escaping () -> Void) -> some View {
         L05HitButton(action: action) {
             VStack(spacing: CheinRadius.xs - CheinRadius.xs / 4) {
                 ZStack(alignment: .bottom) {
@@ -196,9 +198,14 @@ struct JourneySeatsPage: View {
                                 .foregroundStyle(CheinColor.textSecondary)
                         } else {
                             Circle().fill(CheinColor.primaryFill)
-                            Text(mark)
-                                .font(.chein(.title3, weight: .bold))
-                                .foregroundStyle(CheinColor.primaryText)
+                            if let picture {
+                                CheinPicture(picture, mode: .fit)
+                                    .clipShape(Circle())
+                            } else {
+                                Text(mark)
+                                    .font(.chein(.title3, weight: .bold))
+                                    .foregroundStyle(CheinColor.primaryText)
+                            }
                         }
                     }
                     .frame(width: L05InvSize.seatCircle, height: L05InvSize.seatCircle)
@@ -232,7 +239,7 @@ private struct InviteSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
             ZStack(alignment: .bottomLeading) {
-                L05Tone.color(0)
+                CheinPicture(L05Pic.cover(0))
                 CheinColor.settingsGround.opacity(0.55)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     L05Text(copy: L05ReportData.theme, style: .title3, weight: .bold)

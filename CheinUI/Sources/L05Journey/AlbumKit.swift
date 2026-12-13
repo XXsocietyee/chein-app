@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // Shared pieces of the 收集册 pages (p3-badge-wall / p3-stamp-album / p3-object-cards / p3-badge-3d / p3-stamp-camera).
 // Prototype: proto/pages/roam-journey/p3.js + the §ahbar / §mono / §perf / §medal3d / skeleton CSS in _base.js / proto.css.
@@ -335,13 +336,14 @@ struct L05AlbSilver: View {
 }
 
 /// Perforated stamp (§perf): white frame 7 pt wide with punched edges, photo inside, drop shadow 0 6 10 / .45.
+/// `.§perf`: 7 pt white perforated frame round the stamp's own photo (`object-fit:cover`).
 struct L05AlbPerf: View {
-    let tone: Int
+    let picture: String
 
     var body: some View {
         ZStack {
             CheinColor.primaryFill
-            L05AlbStampArt(tone: tone)
+            CheinPicture(picture)
                 .padding(CheinRadius.xs - 1)
         }
         .compositingGroup()
@@ -376,24 +378,11 @@ private struct L05AlbPerfMask: View {
     }
 }
 
-/// Stand-in for the stamp photo: the lane tone with a soft light falling from the top-left.
+/// The camera's live view: `.§cam` paints `RJ.covers[3]` (city-camera.jpg) `center/cover`.
 struct L05AlbStampArt: View {
-    let tone: Int
+    var picture: String = L05Pic.cover(3)
 
     var body: some View {
-        ZStack {
-            CheinColor.primaryText
-            LinearGradient(
-                colors: [L05Tone.color(tone).opacity(0.95), L05Tone.color(tone + 1).opacity(0.55)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            RadialGradient(
-                colors: [CheinColor.primaryFill.opacity(0.35), CheinColor.primaryFill.opacity(0)],
-                center: UnitPoint(x: 0.25, y: 0.2),
-                startRadius: 0,
-                endRadius: CheinSpace.rowHeight * 2
-            )
-        }
+        CheinPicture(picture)
     }
 }

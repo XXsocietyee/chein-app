@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // p3-object-cards: the object pile (drop / gathered), category filter sheet, object coin sheet, layered rename sheet.
 // Prototype: proto/pages/roam-journey/p3.js.
@@ -60,8 +61,8 @@ struct ObjectCardsPage: View {
         HStack(spacing: CheinRadius.xs) {
             L05AlbTap(scale: 0.96) { sheet = .categories } label: {
                 HStack(spacing: CheinRadius.xs * 0.75) {
-                    Image(systemName: L05Objects.categories.first { $0.key == filterKey }?.symbol ?? "square.grid.2x2")
-                        .font(.chein(.footnote, weight: .semibold))
+                    CheinPicture(L05Pic.category(filterKey), mode: .fit)
+                        .frame(width: CheinSpace.side + 2, height: CheinSpace.side + 2)
                     Text(filterName.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
                         .fixedSize(horizontal: false, vertical: true)
@@ -210,17 +211,12 @@ private struct L05AlbPile: View {
     }
 }
 
-/// Stand-in for the object photo (cat-*.png): the filled symbol in its tone with the 0 8 10 / .6 drop shadow.
+/// `.§obj img`: the object's own picture (`RJ.objects[i].img`, cat-*.png), `object-fit:contain`, 0 8 10 / .6 drop shadow.
 private struct L05AlbObjectArt: View {
     let object: L05Object
 
     var body: some View {
-        Image(systemName: object.symbol)
-            .resizable()
-            .symbolVariant(.fill)
-            .scaledToFit()
-            .foregroundStyle(L05Tone.color(object.tone))
-            .padding(CheinRadius.s)
+        CheinPicture(object.picture, mode: .fit)
             .shadow(color: CheinColor.primaryText.opacity(0.6), radius: CheinRadius.xs * 0.625, y: CheinRadius.xs)
     }
 }
@@ -253,11 +249,8 @@ private struct L05AlbCategorySheet: View {
             dismissSheet()
         } label: {
             VStack(spacing: CheinRadius.xs * 0.75) {
-                Image(systemName: category.symbol)
-                    .symbolVariant(.fill)
-                    .font(.chein(.title2))
+                CheinPicture(category.picture, mode: .fit)
                     .frame(width: CheinSpace.sectionTop + CheinRadius.xs - 1, height: CheinSpace.sectionTop + CheinRadius.xs - 1)
-                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                 L05Text(copy: category.name, style: .footnote, color: on ? CheinColor.primaryText : CheinColor.textPrimary, align: .center)
             }
             .padding(.vertical, CheinRadius.s)
