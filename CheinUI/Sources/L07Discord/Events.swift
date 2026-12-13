@@ -976,7 +976,8 @@ struct DiscordEventCreatePage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordSubtitle(copy: DiscordData.inServer)
-                DiscordField(label: CheinCopy(zh: "活动地点", en: "Event location")) {
+                // Prototype `.field>label` floats at the top-left of the field (12 pt ink3), not as a section title.
+                DiscordField(label: CheinCopy(zh: "活动地点", en: "Event location"), insetLabel: true) {
                     VStack(spacing: CheinRadius.s) {
                         DiscordChoice(
                             title: CheinCopy(zh: "语音频道", en: "Voice channel"),
@@ -991,6 +992,7 @@ struct DiscordEventCreatePage: View {
                             selected: !session.eventVoice
                         ) { session.eventVoice = false }
                     }
+                    .padding(.top, CheinSpace.sectionTop)
                 }
                 DiscordField(
                     label: CheinCopy(zh: "活动名称", en: "Event name"),
@@ -1009,12 +1011,12 @@ struct DiscordEventCreatePage: View {
                             }
                         }
                 }
-                DiscordField(label: CheinCopy(zh: "开始时间", en: "Start time")) {
+                DiscordField(label: CheinCopy(zh: "开始时间", en: "Start time"), insetLabel: true) {
                     HStack(spacing: CheinRadius.s) {
                         TextField(CheinCopy(zh: "日期", en: "Date").text(lang), text: $dateDraft)
-                            .discordInput()
+                            .discordInsetInput()
                         TextField(CheinCopy(zh: "时间", en: "Time").text(lang), text: $timeDraft)
-                            .discordInput()
+                            .discordInsetInput()
                             .frame(maxWidth: CheinSpace.rowHeight + CheinSpace.side * 3)
                     }
                 }
