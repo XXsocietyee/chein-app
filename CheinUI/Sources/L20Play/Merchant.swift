@@ -40,7 +40,6 @@ struct PlayMerchantPage: View {
             if next == "done" { arrivedTick += 1 }
         }
         .cheinHaptic(.success, trigger: arrivedTick)
-        .modifier(LaneSwipeBack())
         .overlay {
             LaneLayer(owned: [.merchantGame, .merchantTask, .merchantMore, .merchantCode, .merchantRate])
         }
@@ -111,7 +110,14 @@ struct PlayMerchantPage: View {
             bar
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, CheinSpace.side)
-                .background(CheinColor.ground)
+                .background(
+                    LinearGradient(
+                        stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.35)],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                    .padding(.top, -CheinSpace.side)
+                    .ignoresSafeArea(edges: .bottom)
+                )
         }
     }
 
@@ -168,15 +174,20 @@ struct PlayMerchantPage: View {
             if session.state == "photo" || session.state == "done" {
                 Txt("当前门店授权", style: .footnote, weight: .semibold, role: .secondary)
                     .padding(.horizontal, CheinSpace.side)
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                VStack(alignment: .leading, spacing: 0) {
                     Txt(
                         "仅 \(session.shop.name) 可按现场事实查看必要信息",
                         en: "Only \(L20Copy.s(session.shop.name).en) can see what the visit needs",
+                        style: .footnote,
                         role: .secondary
                     )
                     Tap(action: { session.dialog = .withdrawAuth }, haptic: .warning) {
-                        Txt("撤回授权", weight: .semibold)
+                        Text(L20Copy.s("撤回授权").text(lang))
+                            .font(.chein(.footnote))
+                            .underline()
+                            .foregroundStyle(CheinColor.textSecondary)
                             .frame(minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -259,8 +270,9 @@ struct PlayMerchantPage: View {
             Text(finished ? "✓" : "\(index + 1)")
                 .font(.chein(.footnote, weight: .bold))
                 .foregroundStyle(finished ? CheinColor.primaryText : CheinColor.textPrimary)
-                .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                .frame(width: 26, height: 26)
                 .background(finished ? CheinColor.success : CheinColor.secondaryFill, in: Circle())
+                .contentTransition(.opacity)
             VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                 Txt(title, weight: .semibold)
                 Txt(detail, style: .footnote, role: .secondary)
@@ -270,13 +282,14 @@ struct PlayMerchantPage: View {
                 Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
             }
         }
-        .padding(CheinSpace.side)
+        .padding(12)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .overlay {
             CheinRadius.continuous(CheinRadius.card)
                 .stroke(finished ? CheinColor.textPrimary.opacity(0.3) : .clear, lineWidth: 1)
         }
+        .animation(CheinMotion.pop, value: finished)
     }
 
     private func act(_ index: Int) {
@@ -486,6 +499,14 @@ struct MerchantRateSheet: View {
             }
             .frame(maxWidth: .infinity)
             NoteField(prompt: "填写本次体验（2～1000字）", text: $session.reviewText, minHeight: CheinSpace.fieldHeight * 2)
+            if ready {
+                FidCBusyPill(zh: "提交评价", haptic: .success) {
+                    laneClose(session, laneNav)
+                    session.report("评价已提交，审核通过后公开")
+                }
+            } else {
+                PButton("提交评价", enabled: false, reason: missing) {}
+            }
         }
         .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit the review").text(lang))) {
             guard ready else { session.report(missing); return }
@@ -528,7 +549,6 @@ struct PlayCirclePage: View {
             guard session.pageID == "play-circle", session.state == "normal" else { return }
             session.open(CheinLink.to("play-session"), state: "free")
         }
-        .modifier(LaneSwipeBack())
     }
 }
 

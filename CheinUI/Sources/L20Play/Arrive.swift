@@ -7,7 +7,7 @@ struct PlayArrivePage: View {
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
-        PlayScreen(navTitle: "到达核验", trailing: .scan) {
+        PlayScreen(navTitle: "到达核验", trailing: .scan, clear: true) {
             if session.state == "offline" {
                 offline
             } else if let fix = Arrivals.all[session.state] {
@@ -115,6 +115,7 @@ struct PlayArrivePage: View {
 
     private var offline: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            Color.clear.frame(height: CheinSpace.rowHeight * 2)
             Banner(zh: "网络未连接，显示的是上次缓存的内容", role: .destructive, system: "wifi.slash")
             PlayCard {
                 Txt("网络没连上", style: .title3, weight: .bold)
@@ -221,6 +222,11 @@ struct AppealSheet: View {
             }
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .accessibilityLabel(Text(L20Copy.s("已附现场照片").text(lang)))
+            PButton("提交申诉", enabled: !session.appealText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, reason: "先写清当时发生了什么", haptic: .success) {
+                session.sheet = nil
+                session.setState("appeal-sent")
+                session.report("申诉已提交")
+            }
         }
     }
 }
@@ -246,7 +252,7 @@ struct PlayScanPage: View {
             } else {
                 camera
             }
-            PlayNav(title: nil)
+            PlayNav(title: nil, glass: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.ground.ignoresSafeArea())
@@ -256,8 +262,8 @@ struct PlayScanPage: View {
 
     private var denied: some View {
         VStack {
-            Spacer()
-            StateBox(system: "lock", title: "需要相机权限", detail: "扫码到达要用相机。你也可以手动输入码下方的 6 位数字。", action: "手动输入") {
+            Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent)
+            StateBox(system: "camera", title: "需要相机权限", detail: "扫码到达要用相机。你也可以手动输入码下方的 6 位数字。", action: "手动输入") {
                 session.setState("manual")
             }
             Spacer()
@@ -298,46 +304,53 @@ struct PlayScanPage: View {
     private var camera: some View {
         let ok = session.state == "success"
         let bad = session.state == "invalid"
-        return VStack(spacing: CheinSpace.cardGap) {
-            Spacer()
+        return VStack(spacing: 0) {
+            Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.side)
             Txt(ok ? "已确认到达" : bad ? "这个码不属于这一站" : "对准站点的城瘾码", style: .title3, weight: .bold, align: .center)
                 .frame(maxWidth: .infinity)
-            Txt(ok ? "老码头 · 第 3 站" : bad ? "这是「外白渡桥」的码。走到老码头再扫一次。" : "码牌一般贴在门口或柜台上", role: .secondary, align: .center)
+                .id("t-\(session.state)")
+                .transition(.opacity)
+            Txt(ok ? "老码头 · 第 3 站" : bad ? "这是「外白渡桥」的码。走到老码头再扫一次。" : "码牌一般贴在门口或柜台上", style: .footnote, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
+                .padding(.top, CheinRadius.xs)
             ZStack {
-                CheinColor.ground.opacity(session.state == "torch" ? 0.25 : 0.45)
                 if !ok && !bad { ScanSweep() }
                 CornerFrame()
             }
-            .frame(width: PlayMeasure.code, height: PlayMeasure.code)
-            .scaleEffect(ok ? 1.02 : 1)
-            .animation(CheinMotion.pop, value: ok)
+            .frame(width: L20PlayScanFrame.side, height: L20PlayScanFrame.side)
             .overlay {
                 if ok {
-                    CheinRadius.continuous(CheinRadius.l)
-                        .stroke(CheinColor.success, lineWidth: CheinRadius.xs)
+                    CheinRadius.continuous(L20PlayScanFrame.radius)
+                        .strokeBorder(CheinColor.success, lineWidth: 3)
+                        .transition(.opacity)
                 }
             }
+            .scaleEffect(ok ? 1.02 : 1)
+            .animation(CheinMotion.pop, value: ok)
+            .anchorPreference(key: L20PlayScanHoleKey.self, value: .bounds) { $0 }
+            .padding(.vertical, CheinSpace.titleToContent)
             .accessibilityLabel(Text(L20Copy.s("扫码框").text(lang)))
             if ok {
                 SealHold(title: "按住盖印", glyph: "码", seal: "老码头", detail: "扫码到达") {
                     session.open("play-arrive", state: "passed")
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.titleToContent)
+                .transition(.scale(scale: 0.96).combined(with: .opacity))
             } else if bad {
                 PButton("再扫一次") { session.setState("normal") }
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.horizontal, CheinSpace.titleToContent)
+                    .transition(.scale(scale: 0.96).combined(with: .opacity))
             }
-            HStack(spacing: CheinSpace.sectionTop) {
+            Spacer(minLength: CheinSpace.side)
+            HStack(spacing: CheinSpace.sectionTop - 2) {
                 round("flashlight.on.fill", "手电筒", on: session.state == "torch") {
                     session.setState(session.state == "torch" ? "normal" : "torch")
                 }
                 Tap(action: { recognize() }, haptic: .rigid) {
                     Circle()
                         .fill(CheinColor.primaryFill)
-                        .frame(width: CheinSpace.rowHeight + CheinRadius.s + 2, height: CheinSpace.rowHeight + CheinRadius.s + 2)
-                        .padding(5)
-                        .background(CheinColor.textPrimary.opacity(0.35), in: Circle())
+                        .frame(width: 76, height: 76)
+                        .overlay { Circle().stroke(CheinColor.textPrimary.opacity(0.35), lineWidth: 5).padding(-2.5) }
                         .overlay {
                             if shuttering { FidBSpinner(tint: CheinColor.primaryText) }
                         }
@@ -347,7 +360,22 @@ struct PlayScanPage: View {
                 round("pencil", "手动输入编号", on: false) { session.setState("manual") }
             }
             .foregroundStyle(CheinColor.textPrimary)
-            .padding(.bottom, CheinSpace.sectionTop)
+            .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
+        }
+        .padding(.horizontal, CheinSpace.titleToContent)
+        .backgroundPreferenceValue(L20PlayScanHoleKey.self) { anchor in
+            GeometryReader { geo in
+                if let anchor {
+                    let hole = geo[anchor]
+                    Path { path in
+                        path.addRect(CGRect(x: -2000, y: -2000, width: geo.size.width + 4000, height: geo.size.height + 4000))
+                        path.addRoundedRect(in: hole, cornerSize: CGSize(width: L20PlayScanFrame.radius, height: L20PlayScanFrame.radius), style: .continuous)
+                    }
+                    .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
+                    .allowsHitTesting(false)
+                }
+            }
+            .accessibilityHidden(true)
         }
     }
 
@@ -427,9 +455,9 @@ struct PlayProofPage: View {
 
     private var task: some View {
         PlayCard {
-            Txt("任务", style: .caption, weight: .semibold, role: .secondary)
-            Txt("拍下门牌上的年份", style: .title3, weight: .bold)
-            Txt("门牌在老码头 3 号门左侧，铜色，数字要清楚。")
+            FidBTag(zh: "任务", tone: .primary)
+            Txt("拍下门牌上的年份", weight: .bold)
+            Txt("门牌在老码头 3 号门左侧，铜色，数字要清楚。", role: .secondary)
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -438,8 +466,8 @@ struct PlayProofPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             task
             PlayCard {
-                Txt("照片怎么用", style: .title3, weight: .bold)
-                Txt("照片只用来判定这一站是否完成，会给你一个参考分。不公开，30 天后自动删除；你可以随时在设置里撤回。")
+                Txt("照片怎么用", weight: .bold)
+                Txt("照片只用来判定这一站是否完成，会给你一个参考分。不公开，30 天后自动删除；你可以随时在设置里撤回。", role: .secondary)
             }
             .padding(.horizontal, CheinSpace.side)
         }
@@ -448,29 +476,44 @@ struct PlayProofPage: View {
     private var captureScreen: some View {
         ZStack(alignment: .top) {
             FidBCameraBackdrop()
-            VStack(spacing: CheinSpace.cardGap) {
-                Spacer()
+            VStack(spacing: 0) {
+                Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.side)
                 Txt("把门牌放进框里", style: .title3, weight: .bold, align: .center).frame(maxWidth: .infinity)
-                Txt("数字清楚、不要反光", role: .secondary, align: .center).frame(maxWidth: .infinity)
-                ZStack {
-                    CheinColor.ground.opacity(0.45)
-                    CornerFrame()
-                }
-                .frame(width: 250, height: 180)
-                Spacer()
-                HStack(spacing: CheinSpace.sectionTop) {
+                Txt("数字清楚、不要反光", style: .footnote, role: .secondary, align: .center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CheinRadius.xs)
+                CornerFrame()
+                    .frame(width: L20PlayScanFrame.side, height: 180)
+                    .anchorPreference(key: L20PlayScanHoleKey.self, value: .bounds) { $0 }
+                    .padding(.vertical, CheinSpace.titleToContent)
+                Spacer(minLength: CheinSpace.side)
+                HStack(spacing: CheinSpace.sectionTop - 2) {
                     proofIcon("photo", "从相册选") { session.report("已打开相册") }
                     Tap(action: { session.setState("scoring") }, haptic: .rigid) {
                         Circle().fill(CheinColor.primaryFill)
-                            .frame(width: CheinSpace.rowHeight + CheinRadius.s + 2, height: CheinSpace.rowHeight + CheinRadius.s + 2)
-                            .padding(5)
-                            .background(CheinColor.textPrimary.opacity(0.35), in: Circle())
+                            .frame(width: 76, height: 76)
+                            .overlay { Circle().stroke(CheinColor.textPrimary.opacity(0.35), lineWidth: 5).padding(-2.5) }
                     }
                     .accessibilityLabel(Text(L20Copy.s("拍照").text(lang)))
                     proofIcon("camera.rotate", "切换镜头") { session.report("已切换镜头") }
                 }
                 .foregroundStyle(CheinColor.textPrimary)
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
+            }
+            .padding(.horizontal, CheinSpace.titleToContent)
+            .backgroundPreferenceValue(L20PlayScanHoleKey.self) { anchor in
+                GeometryReader { geo in
+                    if let anchor {
+                        let hole = geo[anchor]
+                        Path { path in
+                            path.addRect(CGRect(x: -2000, y: -2000, width: geo.size.width + 4000, height: geo.size.height + 4000))
+                            path.addRoundedRect(in: hole, cornerSize: CGSize(width: L20PlayScanFrame.radius, height: L20PlayScanFrame.radius), style: .continuous)
+                        }
+                        .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
+                        .allowsHitTesting(false)
+                    }
+                }
+                .accessibilityHidden(true)
             }
             PlayNav(title: "拍照证明")
         }
@@ -485,7 +528,7 @@ struct PlayProofPage: View {
             PlayCard {
                 SpinMark()
                     .frame(maxWidth: .infinity)
-                Txt(title, style: .title3, weight: .bold, align: .center).frame(maxWidth: .infinity)
+                Txt(title, weight: .bold, align: .center).frame(maxWidth: .infinity)
                 Txt(body, role: .secondary, align: .center).frame(maxWidth: .infinity)
                 if retry {
                     FidBBusyButton("现在重试", kind: .secondary, small: true) { session.setState("pass") }
@@ -520,8 +563,8 @@ struct PlayProofPage: View {
                     FidBScoreRing(score: score, pass: pass)
                         .id(score)
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                        Txt(pass ? "参考分 86 · 通过" : "参考分 42 · 再拍一张", style: .title3, weight: .bold)
-                        Txt(pass ? "70 分以上就算完成这一站" : "70 分以上算完成。换个角度避开反光试试。")
+                        Txt(pass ? "参考分 86 · 通过" : "参考分 42 · 再拍一张", weight: .bold)
+                        Txt(pass ? "70 分以上就算完成这一站" : "70 分以上算完成。换个角度避开反光试试。", role: .secondary)
                     }
                 }
                 ForEach(Array(checks.enumerated()), id: \.offset) { _, check in
@@ -529,11 +572,12 @@ struct PlayProofPage: View {
                         Image(systemName: check.0 ? "checkmark" : "exclamationmark")
                             .font(.chein(.footnote, weight: .bold))
                             .foregroundStyle(check.0 ? CheinColor.success : CheinColor.destructive)
-                            .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                            .frame(width: 22, height: 22)
                             .background((check.0 ? CheinColor.success : CheinColor.destructive).opacity(0.2), in: Circle())
                         Txt(check.1)
                     }
-                    .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text((check.0 ? L20Copy.s(check.1) : L20Copy.both("未通过：\(check.1)", "Not passed: \(L20Copy.s(check.1).en)")).text(lang)))
                 }
@@ -600,28 +644,43 @@ struct ScanSweep: View {
     }
 }
 
+/// `.op-frame` corners: four 40pt arms, 4pt white stroke, 24pt rounded outer corner.
 struct CornerFrame: View {
     @ViewBuilder var body: some View {
         GeometryReader { geo in
-            let arm = CheinSpace.sectionTop
+            let arm: CGFloat = 40
+            let r: CGFloat = 24
             let w = geo.size.width
             let h = geo.size.height
             Path { path in
                 path.move(to: CGPoint(x: 0, y: arm))
-                path.addLine(to: CGPoint(x: 0, y: 0))
+                path.addArc(tangent1End: CGPoint(x: 0, y: 0), tangent2End: CGPoint(x: arm, y: 0), radius: r)
                 path.addLine(to: CGPoint(x: arm, y: 0))
                 path.move(to: CGPoint(x: w - arm, y: 0))
-                path.addLine(to: CGPoint(x: w, y: 0))
+                path.addArc(tangent1End: CGPoint(x: w, y: 0), tangent2End: CGPoint(x: w, y: arm), radius: r)
                 path.addLine(to: CGPoint(x: w, y: arm))
                 path.move(to: CGPoint(x: 0, y: h - arm))
-                path.addLine(to: CGPoint(x: 0, y: h))
+                path.addArc(tangent1End: CGPoint(x: 0, y: h), tangent2End: CGPoint(x: arm, y: h), radius: r)
                 path.addLine(to: CGPoint(x: arm, y: h))
                 path.move(to: CGPoint(x: w - arm, y: h))
-                path.addLine(to: CGPoint(x: w, y: h))
+                path.addArc(tangent1End: CGPoint(x: w, y: h), tangent2End: CGPoint(x: w, y: h - arm), radius: r)
                 path.addLine(to: CGPoint(x: w, y: h - arm))
             }
-            .stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs)
+            .stroke(CheinColor.textPrimary, style: StrokeStyle(lineWidth: 4, lineCap: .butt))
         }
+        .accessibilityHidden(true)
+    }
+}
+
+enum L20PlayScanFrame {
+    static let side: CGFloat = 250
+    static let radius: CGFloat = 28
+}
+
+struct L20PlayScanHoleKey: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }
 
@@ -637,6 +696,10 @@ struct AppealPhotoSheet: View {
             Txt("我们会请人工再看一次照片，24 小时内给结果。")
             Txt("补充说明（选填）", style: .footnote, weight: .semibold, role: .secondary)
             NoteField(prompt: "例如：年份在门牌最下面一行", text: $note)
+            PButton("提交", haptic: .success) {
+                session.sheet = nil
+                session.report("已提交申诉 · 结果会通知你")
+            }
         }
     }
 }

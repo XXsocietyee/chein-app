@@ -665,10 +665,15 @@ struct PlayNav: View {
     var title: String?
     var trailing: PlayTrail?
     var showTitle: Bool = true
+    /// `nav.clear` hero pages: glass circle buttons over the picture.
+    var glass: Bool = false
 
     @ViewBuilder var body: some View {
         HStack(spacing: 0) {
             CheinBackButton { session.back() }
+                .background {
+                    if glass { Circle().fill(.ultraThinMaterial) }
+                }
             Spacer(minLength: 0)
             if showTitle, let title {
                 Text(L20Copy.s(title).text(lang))
@@ -707,6 +712,9 @@ struct PlayNav: View {
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background {
+                    if glass { Circle().fill(.ultraThinMaterial) }
+                }
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(L20Copy.s(label).text(lang)))
@@ -719,19 +727,82 @@ struct PlayScreen<Content: View, Bottom: View>: View {
     var navTitle: String?
     var largeTitle: String?
     var trailing: PlayTrail?
+    /// `nav: { clear: true }`: the nav floats over a full-bleed hero; its title and glass backing
+    /// fade in once the hero has scrolled under it (`.screen.hero-past`).
+    var clear: Bool = false
     private let content: Content
     private let bottom: Bottom
     @State private var collapsed = false
+    @State private var heroPast = false
 
-    init(navTitle: String? = nil, largeTitle: String? = nil, trailing: PlayTrail? = nil, @ViewBuilder content: () -> Content, @ViewBuilder bottom: () -> Bottom) {
+    init(navTitle: String? = nil, largeTitle: String? = nil, trailing: PlayTrail? = nil, clear: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder bottom: () -> Bottom) {
         self.navTitle = navTitle
         self.largeTitle = largeTitle
         self.trailing = trailing
+        self.clear = clear
         self.content = content()
         self.bottom = bottom()
     }
 
     @ViewBuilder var body: some View {
+        if clear {
+            clearBody
+        } else {
+            plainBody
+        }
+    }
+
+    @ViewBuilder private var clearBody: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    GeometryReader { proxy in
+                        Color.clear.preference(
+                            key: PlayScrollKey.self,
+                            value: proxy.frame(in: .named("play-scroll")).minY
+                        )
+                    }
+                    .frame(height: 0)
+                    content
+                }
+                .padding(.bottom, CheinSpace.sectionTop)
+            }
+            .coordinateSpace(name: "play-scroll")
+            .ignoresSafeArea(edges: .top)
+            .onPreferenceChange(PlayScrollKey.self) { y in
+                let next = y < -(PlayMeasure.hero - CheinSpace.rowHeight * 2)
+                if next != heroPast {
+                    withAnimation(CheinMotion.glass) { heroPast = next }
+                }
+            }
+            .overlay(alignment: .top) {
+                PlayNav(title: navTitle, trailing: trailing, showTitle: heroPast, glass: !heroPast)
+                    .background {
+                        ZStack {
+                            LinearGradient(colors: [CheinColor.ground.opacity(0.45), CheinColor.ground.opacity(0)], startPoint: .top, endPoint: .bottom)
+                                .opacity(heroPast ? 0 : 1)
+                            Rectangle().fill(.ultraThinMaterial).opacity(heroPast ? 1 : 0)
+                        }
+                        .ignoresSafeArea(edges: .top)
+                        .allowsHitTesting(false)
+                    }
+            }
+            bottom
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
+                .background(
+                    LinearGradient(
+                        stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.4)],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                    .ignoresSafeArea(edges: .bottom)
+                )
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinColor.ground.ignoresSafeArea())
+    }
+
+    @ViewBuilder private var plainBody: some View {
         VStack(spacing: 0) {
             PlayNav(title: navTitle ?? largeTitle, trailing: trailing, showTitle: largeTitle == nil || collapsed)
             ScrollView {
@@ -773,8 +844,8 @@ struct PlayScreen<Content: View, Bottom: View>: View {
 }
 
 extension PlayScreen where Bottom == EmptyView {
-    init(navTitle: String? = nil, largeTitle: String? = nil, trailing: PlayTrail? = nil, @ViewBuilder content: () -> Content) {
-        self.init(navTitle: navTitle, largeTitle: largeTitle, trailing: trailing, content: content, bottom: { EmptyView() })
+    init(navTitle: String? = nil, largeTitle: String? = nil, trailing: PlayTrail? = nil, clear: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(navTitle: navTitle, largeTitle: largeTitle, trailing: trailing, clear: clear, content: content, bottom: { EmptyView() })
     }
 }
 
@@ -1261,6 +1332,7 @@ struct L20Router: View {
         DragGesture(minimumDistance: CheinRadius.s)
             .onChanged { value in
                 guard session.canGoBack, session.sheet == nil, session.dialog == nil, session.seal == nil else { return }
+                guard LaneBoard.shared.lane.isEmpty, !(session.pageID == "fe-play" && session.heroID != nil) else { return }
                 guard value.startLocation.x < CheinSpace.side + CheinRadius.s else { return }
                 guard abs(value.translation.width) > abs(value.translation.height) else { return }
                 var transaction = Transaction()

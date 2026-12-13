@@ -59,7 +59,6 @@ struct PoiChallengePage: View {
             }
         }
         .animation(CheinMotion.glass, value: session.state)
-        .modifier(LaneSwipeBack())
     }
 
     /// `ui.error` box: 重试 runs busy for 0.9 s, plays success, then reopens the photo step.
