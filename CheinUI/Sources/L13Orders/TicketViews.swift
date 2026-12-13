@@ -423,7 +423,8 @@ struct L13TicketWalletView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .padding(.bottom, CheinSpace.rowHeight)
             .allowsHitTesting(false)
-            .animation(CheinMotion.push, value: launching)
+            // `.ticketing-b-burst`: grows only after the white fill has swept the button (.45 s delay).
+            .animation(launching ? CheinMotion.push.speed(0.65).delay(0.45) : CheinMotion.push, value: launching)
     }
 
     @ViewBuilder
@@ -527,7 +528,8 @@ struct L13TicketWalletView: View {
                 .scaleEffect(launching ? 1.18 : 1)
                 .offset(y: launching ? -20 : 0)
                 .opacity(launching ? 0 : 1)
-                .animation(CheinMotion.push, value: launching)
+                // `.ticketing-b-wl.go .ticketing-b-deck`: lifts away .3 s into the launch.
+                .animation(launching ? CheinMotion.push.delay(0.3) : CheinMotion.push, value: launching)
                 .simultaneousGesture(swipe)
                 .focusable()
                 .onKeyPress(.rightArrow) {
@@ -790,7 +792,8 @@ struct L13TicketWalletView: View {
         ).text(lang)))
         .frame(maxWidth: .infinity)
         .onAppear {
-            withAnimation(CheinMotion.push) { lit = true }
+            // `.ticketing-b-start.lit .shine`: one slow 1.1 s sweep, 120 ms after the page lands.
+            withAnimation(CheinMotion.push.speed(0.33).delay(0.12)) { lit = true }
         }
         .animation(CheinMotion.push, value: launching)
         .cheinHaptic(.medium, trigger: launchHaptic)
