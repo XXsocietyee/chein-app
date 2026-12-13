@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct ActivityDetailView: View {
     var store: L11Store
@@ -57,7 +58,7 @@ struct ActivityDetailView: View {
                     title: pair("来自俱乐部的活动，加入后查看", "An event from a club. Join to view"),
                     detail: pair("这是外滩夜行俱乐部的成员活动", "This is a Bund Night Walk club member event"),
                     actionTitle: pair("去加入俱乐部", "Join a club"),
-                    action: { store.go(CheinLink.to("club-detail")) }
+                    action: { store.go(CheinLink.to("club-detail"), params: ["id": "c1"]) }
                 )
             } else if state == "normal" || state == "joined" || state == "sold-out" || state == "ended" || state == "cancelled" || state == "owner" {
                 loaded
@@ -110,12 +111,16 @@ struct ActivityDetailView: View {
 
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
+            CheinPicture(activity.img)
+                .l11CoverZoom()
             LinearGradient(
-                colors: [CheinColor.accent.opacity(0.45), CheinColor.sealInk.opacity(0.55), CheinColor.ground],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+                stops: [
+                    .init(color: CheinColor.primaryText.opacity(0.05), location: 0.2),
+                    .init(color: CheinColor.primaryText.opacity(0.78), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
             )
-            LinearGradient(colors: [Color.clear, CheinColor.ground.opacity(0.82)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L11Badge(text: badgeText, tone: badgeTone, fill: badgeFill)
                 Text(activity.name.text(lang))
@@ -129,9 +134,10 @@ struct ActivityDetailView: View {
             }
             .padding(CheinSpace.side)
         }
+        .frame(maxWidth: .infinity)
         .frame(height: 200)
+        .background(CheinColor.surface)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
-        .l11CoverZoom()
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
     }
@@ -201,7 +207,7 @@ struct ActivityDetailView: View {
             }
             factLine
             L11ValueRow(title: pair("主题路线", "Theme route"), value: pair("查看路线", "View route"), showsChevron: true) {
-                store.go(CheinLink.to("topic-detail"))
+                store.go(CheinLink.to("topic-detail"), params: ["id": activity.topic])
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -227,7 +233,7 @@ struct ActivityDetailView: View {
     private var host: some View {
         L11Section(title: activity.shop ? pair("主办方", "Host") : pair("主理人", "Host")) {
             Button {
-                store.go(activity.shop ? CheinLink.to("merchant-intro") : CheinLink.to("friend-profile"))
+                if activity.shop { store.go(CheinLink.to("merchant-intro")) } else { store.go(CheinLink.to("friend-profile"), params: ["id": "u1"]) }
             } label: {
                 HStack(spacing: CheinRadius.s) {
                     L11Avatar(name: activity.host.text(lang), index: 0)
@@ -262,7 +268,7 @@ struct ActivityDetailView: View {
             ) {
                 ForEach(Array(L11Fixtures.people.enumerated()), id: \.element.id) { index, person in
                     Button {
-                        store.go(CheinLink.to("friend-profile"))
+                        store.go(CheinLink.to("friend-profile"), params: ["id": person.id])
                     } label: {
                         L11Avatar(name: person.name.text(lang), index: index)
                     }
@@ -291,12 +297,12 @@ struct ActivityDetailView: View {
         L11Section(title: pair("关联玩法模板", "Linked game template")) {
             ForEach(activity.templates, id: \.id) { template in
                 Button {
-                    store.go(CheinLink.to("template-detail"))
+                    store.go(CheinLink.to("template-detail"), params: ["id": template.id])
                 } label: {
                     HStack(spacing: CheinRadius.s) {
-                        CheinRadius.continuous(CheinRadius.xs)
-                            .fill(CheinColor.secondaryFill)
-                            .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                        CheinPicture(template.img)
+                            .frame(width: 47, height: 47)
+                            .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
                             Text(template.name.text(lang))
                                 .font(.chein(.body, weight: .semibold))
@@ -434,7 +440,7 @@ struct ActivityDetailView: View {
                 ForEach(names, id: \.1.id) { item in
                     let person = item.1
                     Button {
-                        store.go(CheinLink.to("friend-profile"))
+                        store.go(CheinLink.to("friend-profile"), params: ["id": person.id])
                     } label: {
                         VStack(spacing: CheinRadius.xs) {
                             L11Avatar(name: person.name.text(lang), index: item.0)
@@ -613,11 +619,11 @@ struct ActivityDetailView: View {
             }
         case "joined":
             CheinButton(pair("查看报名", "View sign-up")) {
-                store.go(CheinLink.to("ticket-detail"))
+                store.go(CheinLink.to("ticket-detail"), params: ["id": "k1"])
             }
         case "ended":
             CheinButton(pair("查看足迹", "View footprints")) {
-                store.go(CheinLink.to("participation-detail"))
+                store.go(CheinLink.to("participation-detail"), params: ["id": store.activity.id])
             }
         case "sold-out":
             L11Pill(title: pair("暂无可报名票种", "No ticket types open for sign-up"), dimmed: true) {
@@ -773,7 +779,7 @@ struct L11ReviewSheet: View {
                     Button {
                         store.toast(t("查看大图", "View full-size image"))
                     } label: {
-                        CheinColor.secondaryFill
+                        CheinPicture(L11Fixtures.reviewImage(index))
                             .frame(width: 64, height: 64)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
@@ -786,7 +792,11 @@ struct L11ReviewSheet: View {
                         Image(systemName: "xmark")
                             .font(.chein(.caption, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .frame(width: 20, height: 20)
+                            .background(CheinColor.primaryText.opacity(0.6), in: Circle())
+                            .padding(3)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topTrailing)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(L11PressStyle())
                     .accessibilityLabel(t("删除这张评论图", "Delete this comment image"))

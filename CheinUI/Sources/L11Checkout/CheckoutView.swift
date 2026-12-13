@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct CheckoutView: View {
     var store: L11Store
@@ -56,7 +57,7 @@ struct CheckoutView: View {
                     title: t("仅俱乐部成员可报名", "Only club members can sign up"),
                     detail: t("入会后可报名", "Can sign up after joining"),
                     actionTitle: t("去加入俱乐部", "Join a club"),
-                    action: { store.go(CheinLink.to("club-detail")) }
+                    action: { store.go(CheinLink.to("club-detail"), params: ["id": "c1"]) }
                 )
             case "quote":
                 quoteState
@@ -437,13 +438,9 @@ struct CheckoutView: View {
                 store.pulse(.selection)
             } label: {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
-                    ZStack {
-                        CheinRadius.continuous(CheinRadius.s).fill(CheinColor.secondaryFill)
-                        Image(systemName: "mappin.circle")
-                            .font(.chein(.title3))
-                            .foregroundStyle(CheinColor.textPrimary)
-                    }
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    CheinPicture(activity.img)
+                        .frame(width: 64, height: 64)
+                        .clipShape(CheinRadius.continuous(CheinRadius.s))
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         Text(activity.name.text(lang))
                             .font(.chein(.subhead, weight: .semibold))
@@ -1020,7 +1017,7 @@ struct CheckoutView: View {
                     actionTitle: t("查看订单", "View order"),
                     busy: false
                 ) {
-                    store.go(CheinLink.to("order-detail"))
+                    store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
                 }
             }
             consent
@@ -1208,7 +1205,7 @@ struct CheckoutView: View {
                 } else {
                     CheinButton(t("去支付", "Pay")) {
                         self.notice = nil
-                        store.go(CheinLink.to("order-detail"))
+                        store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
                     }
                     CheinButton(t("取消旧订单", "Cancel old order"), kind: .secondary) {
                         self.notice = nil

@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 private struct L11Mission: Identifiable {
     let id: Int
@@ -87,13 +88,9 @@ struct OfficialDetailView: View {
 
     private var hero: some View {
         ZStack(alignment: .bottom) {
+            CheinPicture("fe-night.jpg")
             LinearGradient(
-                colors: [CheinColor.accent.opacity(0.35), CheinColor.sealInk.opacity(0.7), CheinColor.ground],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            LinearGradient(
-                colors: [CheinColor.ground.opacity(0.2), CheinColor.ground.opacity(0.75)],
+                colors: [CheinColor.primaryText.opacity(0.2), CheinColor.primaryText.opacity(0.75)],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -115,7 +112,7 @@ struct OfficialDetailView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: 250)
-        .l11CoverZoom()
+        .clipped()
     }
 
     private var officialMark: Text {
@@ -210,21 +207,22 @@ struct OfficialDetailView: View {
         L11Section(title: t("活动介绍", "Event description")) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: CheinSpace.cardGap) {
-                    chapter(0, t("沿江线索", "River clues"), CheinColor.accent)
-                    chapter(1, t("老码头", "Old Dock"), CheinColor.warning)
-                    chapter(2, t("终点热饮", "Hot drink at the finish"), CheinColor.success)
+                    chapter(0, t("沿江线索", "River clues"), "fe-night.jpg")
+                    chapter(1, t("老码头", "Old Dock"), "shanghai-slice.jpg")
+                    chapter(2, t("终点热饮", "Hot drink at the finish"), "flavor-tour.jpg")
                 }
             }
         }
     }
 
-    private func chapter(_ index: Int, _ title: String, _ tone: Color) -> some View {
+    private func chapter(_ index: Int, _ title: String, _ picture: String) -> some View {
         Button {
             store.toast(title)
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                LinearGradient(colors: [tone.opacity(0.55), CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                    .frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinRadius.xs)
+                CheinPicture(picture)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 100)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(title)
                         .font(.chein(.body, weight: .semibold))
@@ -237,8 +235,9 @@ struct OfficialDetailView: View {
                 }
                 .padding(CheinRadius.s)
             }
-            .frame(width: CheinHit.minimum * 4 + CheinSpace.titleToContent, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .frame(width: 200, alignment: .leading)
+            .background(CheinColor.surface)
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(L11PressStyle())
         .l11Settle()
@@ -343,7 +342,7 @@ struct OfficialDetailView: View {
             store.go(CheinLink.to("roam"))
             return
         }
-        store.go(CheinLink.to("topic-detail"))
+        store.go(CheinLink.to("topic-detail"), params: ["id": "t1"])
     }
 
     private func status(_ mission: L11Mission) -> CheinCopy {
@@ -380,7 +379,7 @@ struct OfficialDetailView: View {
 
     private func rank(_ place: Int, _ name: CheinCopy, _ value: CheinCopy, tone: Color) -> some View {
         Button {
-            store.go(CheinLink.to("friend-profile"))
+            store.go(CheinLink.to("friend-profile"), params: ["id": "u\(place + 2)"])
         } label: {
             HStack(spacing: CheinRadius.s) {
                 Text("\(place)")

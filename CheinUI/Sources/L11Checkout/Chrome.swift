@@ -1004,11 +1004,11 @@ struct L11Prompt: View {
                 },
                 L11PromptItem(title: t("查看主题路线", "View theme route"), role: .plain) {
                     store.dialog = nil
-                    store.go(CheinLink.to("topic-detail"))
+                    store.go(CheinLink.to("topic-detail"), params: ["id": store.activity.topic])
                 },
                 L11PromptItem(title: t("举报活动", "Report event"), role: .plainDanger) {
                     store.dialog = nil
-                    store.go(CheinLink.to("report"))
+                    store.go(CheinLink.to("report"), params: ["type": "activity"])
                 },
                 L11PromptItem(title: t("取消", "Cancel"), role: .ghost) { close() }
             ]

@@ -68,6 +68,8 @@ struct L11Template: Identifiable, Equatable {
     let id: String
     let name: CheinCopy
     let meta: CheinCopy
+    /// Prototype picture path relative to `assets/` (`a.templates[].img`).
+    var img: String = "fe-night.jpg"
 }
 
 struct L11Activity: Identifiable, Equatable {
@@ -89,6 +91,8 @@ struct L11Activity: Identifiable, Equatable {
     let tickets: [L11Ticket]
     let rating: String
     let comments: [L11Comment]
+    /// Prototype cover path relative to `assets/` (`a.img`).
+    var img: String = "fe-night.jpg"
 }
 
 struct L11Participant: Identifiable, Equatable {
@@ -153,6 +157,16 @@ struct L11TextPair {
 }
 
 enum L11Fixtures {
+    /// Review upload tiles, in the prototype's order (`activity.js` upTiles).
+    static let reviewImages: [String] = [
+        "fe-night.jpg", "city-camera.jpg", "flavor-tour.jpg", "shanghai-slice.jpg", "heat-escape.jpg",
+        "treasure-hunter.jpg", "midlife-day.jpg", "home-bg.jpg", "avatar.jpg"
+    ]
+
+    static func reviewImage(_ index: Int) -> String {
+        reviewImages[min(max(index, 0), reviewImages.count - 1)]
+    }
+
     static let points = 320
     static let maxPerOrder = 5
     static let promoDiscount = 8.0
@@ -201,8 +215,8 @@ enum L11Fixtures {
             en: "Start at Bund Origin and head south along Old Dock. At night the Bund has its own clues: door plates, neon signs, reflections on the river.\nFollow 5 stops through a city night walk — hot drinks wait at the finish."
         ),
         templates: [
-            L11Template(id: "t1", name: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive"), meta: CheinCopy(zh: "5 个节点 · 约 2 小时", en: "5 stops · about 2h")),
-            L11Template(id: "t6", name: CheinCopy(zh: "城市相机", en: "City Camera"), meta: CheinCopy(zh: "拍照玩法 · 2 小时", en: "Photo game · 2 hours"))
+            L11Template(id: "t1", name: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive"), meta: CheinCopy(zh: "5 个节点 · 约 2 小时", en: "5 stops · about 2h"), img: "fe-night.jpg"),
+            L11Template(id: "t6", name: CheinCopy(zh: "城市相机", en: "City Camera"), meta: CheinCopy(zh: "拍照玩法 · 2 小时", en: "Photo game · 2 hours"), img: "city-camera.jpg")
         ],
         tickets: [
             L11Ticket(id: "std", name: CheinCopy(zh: "标准票", en: "Standard ticket"), price: 68, left: 6, date: CheinCopy(zh: "12月12日 19:30", en: "Dec 12 19:30"), deadline: CheinCopy(zh: "12月12日 18:00", en: "Dec 12 18:00"), detail: CheinCopy(zh: "含夜行线索卡一套、终点热饮一杯。", en: "Includes a set of night-walk clue cards and a hot drink at the finish."), people: [0, 1, 2]),
@@ -214,7 +228,8 @@ enum L11Fixtures {
         comments: [
             L11Comment(id: "m1", name: CheinCopy(zh: "小满", en: "Xiao Man"), time: CheinCopy(zh: "12月6日", en: "Dec 6"), rating: 5, text: CheinCopy(zh: "第三个线索在老码头，找了好久，终点的热可可很加分。", en: "The third clue was at the Old Dock; I searched forever, and the hot cocoa at the finish was a nice bonus.")),
             L11Comment(id: "m2", name: CheinCopy(zh: "北岛", en: "Bei Dao"), time: CheinCopy(zh: "11月29日", en: "Nov 29"), rating: 4, text: CheinCopy(zh: "路线节奏刚好，夜景很好拍。集合点稍微有点难找。", en: "Just the right pace, and great night shots. The meeting point was a bit hard to find."))
-        ]
+        ],
+        img: "fe-night.jpg"
     )
 
     static let camera = L11Activity(
@@ -233,13 +248,14 @@ enum L11Fixtures {
         shop: true,
         about: CheinCopy(zh: "带上手机或胶片机，用一卷 24 张记住武康路。", en: "Bring your phone or a film camera and remember Wukang Road in a roll of 24 shots."),
         templates: [
-            L11Template(id: "t6", name: CheinCopy(zh: "城市相机", en: "City Camera"), meta: CheinCopy(zh: "拍照玩法 · 2 小时", en: "Photo game · 2 hours"))
+            L11Template(id: "t6", name: CheinCopy(zh: "城市相机", en: "City Camera"), meta: CheinCopy(zh: "拍照玩法 · 2 小时", en: "Photo game · 2 hours"), img: "city-camera.jpg")
         ],
         tickets: [
             L11Ticket(id: "free", name: CheinCopy(zh: "免费体验票", en: "Free trial ticket"), price: 0, left: 12, date: CheinCopy(zh: "12月13日 14:00", en: "Dec 13 14:00"), deadline: CheinCopy(zh: "12月13日 12:00", en: "Dec 13 12:00"), detail: CheinCopy(zh: "无需付费，到场核验即可。", en: "Free. Just verify on site."), people: [1, 2])
         ],
         rating: "4.6",
-        comments: []
+        comments: [],
+        img: "city-camera.jpg"
     )
 
     static func activity(_ id: String) -> L11Activity {
