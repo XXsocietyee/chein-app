@@ -10,7 +10,11 @@ struct PublishTemplateScreen: View {
     @State private var info = false
     @State private var morph = false
     @State private var opened: String?
-    @State private var nudge = 0
+    @State private var shown = false
+    @State private var retrying = false
+    @State private var retried = 0
+    @State private var pulse = false
+    @State private var toastSeq = 0
 
     init(state: String) {
         self.state = state
@@ -24,28 +28,44 @@ struct PublishTemplateScreen: View {
             CheinColor.ground.ignoresSafeArea()
             Group {
                 if showsOrbit {
+                    // Prototype: the field blooms in (opacity 0 → 1, 0.6 s).
                     orbit
                         .allowsHitTesting(!morph)
+                        .opacity(shown || reduceMotion ? 1 : 0)
+                        .animation(reduceMotion ? nil : CheinMotion.push, value: shown)
                     rim
                 }
+                // Copy rises 10 pt after 0.2 s; the CTA after 0.4 s.
                 copy
                     .padding(.leading, CheinSpace.side)
                     .padding(.trailing, CheinSpace.rowHeight * 2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .allowsHitTesting(false)
+                    .opacity(shown || reduceMotion ? 1 : 0)
+                    .offset(y: shown || reduceMotion ? 0 : CheinRadius.xs + 2)
+                    .animation(reduceMotion ? nil : CheinMotion.push.delay(0.2), value: shown)
                 VStack(spacing: 0) {
                     nav
                     stage
                     Spacer(minLength: 0)
                     cta
+                        .opacity(shown || reduceMotion ? 1 : 0)
+                        .offset(y: shown || reduceMotion ? 0 : CheinRadius.xs + 2)
+                        .animation(reduceMotion ? nil : CheinMotion.push.delay(0.4), value: shown)
                 }
             }
             .scaleEffect(morph ? 1.08 : 1)
             .blur(radius: morph ? 22 : 0)
-            if morph {
-                CheinColor.accent.opacity(0.45).ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
+            // Prototype wash: a radial violet-to-black bloom that fades in with the blur.
+            RadialGradient(
+                colors: [CheinColor.accent.opacity(0.6), CheinColor.ground.opacity(0.55)],
+                center: UnitPoint(x: 0.5, y: 0.4),
+                startRadius: 0,
+                endRadius: CheinSpace.rowHeight * 7
+            )
+            .ignoresSafeArea()
+            .opacity(morph ? 1 : 0)
+            .allowsHitTesting(false)
             if info { infoDialog.l18Pop() }
         }
         .overlay(alignment: .bottom) { toastView }
@@ -55,7 +75,19 @@ struct PublishTemplateScreen: View {
         .l18SwipeBack(enabled: !info) {
             report(CheinCopy(zh: "已返回", en: "Went back"), route: nil)
         }
-        .onChange(of: state) { _, new in live = new }
+        .onChange(of: state) { _, new in
+            live = new
+            retrying = false
+        }
+        .onAppear { shown = true }
+        .task(id: toastSeq) {
+            // Prototype toast stays 1.6 s.
+            guard toast != nil else { return }
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(CheinMotion.glass) { toast = nil }
+        }
+        .cheinHaptic(.success, trigger: retried)
         .accessibilityIdentifier(opened ?? "publish-template")
     }
 
@@ -75,29 +107,89 @@ struct PublishTemplateScreen: View {
     @ViewBuilder
     private var stage: some View {
         if live == "loading" {
-            L18Skeleton(rows: 3)
-                .padding(.top, CheinSpace.sectionTop)
-        } else if live == "error" {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.chein(.title3))
-                        .foregroundStyle(CheinColor.destructive)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    VStack(alignment: .leading, spacing: 2) {
-                        L18Label(copy: CheinCopy(zh: "精选示例暂未加载", en: "Featured examples haven’t loaded yet"), style: .body, weight: .semibold)
-                        L18Label(copy: CheinCopy(zh: "精选示例加载失败，请重试", en: "Couldn’t load featured examples. Please try again"), style: .footnote, color: CheinColor.textSecondary)
-                    }
-                }
-                CheinButton(L18Copy.retry.text(lang), kind: .secondary) {
-                    live = "normal"
-                    report(CheinCopy(zh: "正在重新加载精选示例", en: "Featured examples are loading again"), route: nil)
+            // Prototype stage: three 80 pt shimmer blocks centred in a 300 pt band under the nav.
+            VStack(spacing: CheinSpace.cardGap - 4) {
+                ForEach(0..<3, id: \.self) { _ in
+                    CheinRadius.continuous(CheinRadius.s)
+                        .fill(CheinColor.surface)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: CheinSpace.rowHeight + CheinSpace.side + 2)
+                        .opacity(pulse ? 0.55 : 1)
                 }
             }
-            .l18Card()
+            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
+            .padding(.top, CheinSpace.sectionTop)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(CheinMotion.push.repeatForever(autoreverses: true)) { pulse = true }
+            }
+        } else if live == "error" {
+            errorBox(
+                title: CheinCopy(zh: "精选示例暂未加载", en: "Featured examples haven’t loaded yet"),
+                message: CheinCopy(zh: "精选示例加载失败，请重试", en: "Couldn’t load featured examples. Please try again"),
+                busy: retrying,
+                action: retryExamples
+            )
+            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 5)
             .padding(.top, CheinSpace.sectionTop)
         } else if live == "empty" {
             EmptyView()
+        }
+    }
+
+    /// Prototype `.topic-template-pi-err`: red-tinted strip, warning glyph, title + reason, small 重试 on the right.
+    private func errorBox(title: CheinCopy, message: CheinCopy, busy: Bool, action: @escaping () -> Void) -> some View {
+        HStack(alignment: .top, spacing: CheinRadius.xs + 2) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.destructive)
+                .padding(.top, 2)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                L18Label(copy: title, style: .body, weight: .semibold)
+                L18Label(copy: message, style: .footnote, color: CheinColor.destructive)
+            }
+            Spacer(minLength: CheinRadius.xs)
+            Button(action: action) {
+                HStack(spacing: 6) {
+                    Text(L18Copy.retry.text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                    if busy {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(CheinColor.textPrimary)
+                    }
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.secondaryFill, in: Capsule())
+            }
+            .buttonStyle(L18PressStyle())
+            .disabled(busy)
+            .accessibilityLabel(Text(L18Copy.retry.text(lang)))
+        }
+        .padding(.vertical, CheinRadius.s)
+        .padding(.horizontal, CheinRadius.s + 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Prototype `data-busy` retry: spinner for 0.9 s, then the page flips to normal with a success tap. No toast; the covers are the outcome.
+    private func retryExamples() {
+        guard !retrying else { return }
+        retrying = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard retrying, live == "error" else { return }
+            retrying = false
+            retried += 1
+            live = "normal"
         }
     }
 
@@ -119,49 +211,62 @@ struct PublishTemplateScreen: View {
     private var cta: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             if live == "failed" {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.chein(.title3))
-                            .foregroundStyle(CheinColor.destructive)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        VStack(alignment: .leading, spacing: 2) {
-                            L18Label(copy: CheinCopy(zh: "创建页面没有打开", en: "Create page didn't open"), style: .body, weight: .semibold)
-                            L18Label(copy: CheinCopy(zh: "创建页面没有打开，请重试", en: "Couldn't open the create page. Try again."), style: .footnote, color: CheinColor.textSecondary)
-                        }
-                    }
-                    CheinButton(L18Copy.retry.text(lang), kind: .secondary, action: startCreating)
-                }
-                .padding(CheinSpace.side)
-                .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+                errorBox(
+                    title: CheinCopy(zh: "创建页面没有打开", en: "Create page didn't open"),
+                    message: CheinCopy(zh: "创建页面没有打开，请重试", en: "Couldn't open the create page. Try again."),
+                    busy: morph,
+                    action: startCreating
+                )
             }
             CheinButton(CheinCopy(zh: "开始创建", en: "Start creating").text(lang), action: startCreating)
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
+        .padding(.bottom, CheinSpace.sectionTop + 4)
     }
 
     private var orbit: some View {
         CoverOrbit(reduceMotion: reduceMotion) {
-            nudge += 1
             report(CheinCopy(zh: "上下拖动可以推着转", en: "Drag up or down to spin it"), route: nil)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(zh: "精选玩法封面", en: "Featured gameplay covers").text(lang)))
         .accessibilityAddTraits(.allowsDirectInteraction)
-        .cheinHaptic(.selection, trigger: nudge)
     }
 
+    /// Prototype rims: 46 pt frosted strips, blue fading to teal on the left and to red on the right.
     private var rim: some View {
         HStack {
-            LinearGradient(colors: [CheinColor.accent.opacity(0.22), .clear], startPoint: .leading, endPoint: .trailing)
-                .frame(width: CheinHit.minimum)
+            rimStrip(LinearGradient(
+                stops: [
+                    .init(color: CheinColor.accent.opacity(0.22), location: 0),
+                    .init(color: CheinColor.success.opacity(0.08), location: 0.6),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            ))
             Spacer(minLength: 0)
-            LinearGradient(colors: [CheinColor.accent.opacity(0.22), .clear], startPoint: .trailing, endPoint: .leading)
-                .frame(width: CheinHit.minimum)
+            rimStrip(LinearGradient(
+                stops: [
+                    .init(color: CheinColor.accent.opacity(0.22), location: 0),
+                    .init(color: CheinColor.sealInk.opacity(0.08), location: 0.6),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .trailing,
+                endPoint: .leading
+            ))
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func rimStrip(_ ink: LinearGradient) -> some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial).opacity(0.35)
+            Rectangle().fill(ink)
+        }
+        .frame(width: CheinHit.minimum + 2)
     }
 
     private var infoDialog: some View {
@@ -187,6 +292,7 @@ struct PublishTemplateScreen: View {
         if let toast {
             L18Toast(copy: toast)
                 .padding(.bottom, CheinSpace.cta)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
         }
     }
 
@@ -210,6 +316,7 @@ struct PublishTemplateScreen: View {
 
     private func report(_ copy: CheinCopy, route: String?) {
         toast = copy
+        toastSeq += 1
         if let route { opened = route }
     }
 }
@@ -293,6 +400,7 @@ private struct CoverOrbit: View {
                 Circle()
                     .fill(inks[index % inks.count])
                     .frame(width: spot.diameter, height: spot.diameter)
+                    .shadow(color: CheinColor.ground.opacity(0.35), radius: 9, y: 6)
                     .position(x: spot.x, y: spot.y)
             }
         }
