@@ -378,7 +378,8 @@ struct GoalsPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+            // The goals list runs on a 12pt rhythm (section head, cards, 读取更多), not 30pt section gaps.
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L04Header(title: L04Copy.goals)
                 if mode == "error" {
                     L04Banner(text: L04Copy.goalUnread, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
@@ -396,6 +397,7 @@ struct GoalsPage: View {
                 if mode == "detail", let goal = goals.first { detail(goal) }
                 if mode == "creating" { form }
                 header
+                    .padding(.top, CheinRadius.s)
                 if mode == "loading" {
                     Text(L04Copy.loading.text(lang))
                         .font(.chein(.subhead))
@@ -636,7 +638,7 @@ struct GoalsPage: View {
 
     private func goalCard(_ goal: L04Goal) -> some View {
         L04Hit(haptic: .selection) { mode = "detail" } label: {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
                 HStack {
                     Text(goalTitle(goal).text(lang))
                         .font(.chein(.body, weight: .bold))
@@ -651,12 +653,13 @@ struct GoalsPage: View {
                         .padding(.vertical, CheinRadius.xs / 2)
                         .background(goal.tone.color.opacity(0.16), in: Capsule())
                 }
-                L04Bar(fraction: CGFloat(goal.progress) / CGFloat(max(goal.target, 1)))
+                L04Bar(fraction: CGFloat(goal.progress) / CGFloat(max(goal.target, 1)), height: CheinRadius.xs - CheinRadius.xs / 4)
                 Text(goalMeta(goal).text(lang))
-                    .font(.chein(.caption))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap()
             }
+            // `.§card`: 16pt padding, 16pt radius, 12pt below.
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .padding(.horizontal, CheinSpace.side)
