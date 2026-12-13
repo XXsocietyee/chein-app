@@ -234,7 +234,7 @@ struct L02MyLikes: View {
                 Button {
                     likeTaps += 1
                     withAnimation(CheinMotion.pop) {
-                        if on { liked.remove(post.id) } else { liked.insert(post.id) }
+                        if on { _ = liked.remove(post.id) } else { _ = liked.insert(post.id) }
                     }
                 } label: {
                     lineLabel(on ? "heart.fill" : "heart", "\(post.likes + (on ? 1 : 0))", on ? CheinColor.sealInk : CheinColor.textSecondary)
