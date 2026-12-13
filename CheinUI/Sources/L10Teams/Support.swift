@@ -971,7 +971,11 @@ struct L10Scaffold<Content: View>: View {
 
     private var bar: some View {
         HStack(spacing: CheinRadius.xs) {
+            // Bare chevron on plain ground; glass disc only when the bar floats over hero imagery.
             CheinBackButton { router.back() }
+                .background {
+                    if bleeds { Circle().fill(.ultraThinMaterial) }
+                }
             Spacer(minLength: CheinRadius.xs)
             if let title, !bleeds {
                 L10Text(copy: title, style: .body, weight: .semibold, alignment: .center)
@@ -982,6 +986,9 @@ struct L10Scaffold<Content: View>: View {
             Spacer(minLength: CheinRadius.xs)
             if share {
                 L10ShareButton(shown: $showShare, action: onShare)
+                    .background {
+                        if bleeds { Circle().fill(.ultraThinMaterial) }
+                    }
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
