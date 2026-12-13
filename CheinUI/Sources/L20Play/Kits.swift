@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -1021,11 +1022,9 @@ struct PhotoKit: View {
                     .padding(CheinSpace.side)
                     .transition(.opacity)
                 } else {
-                    shape
-                        .fill(LinearGradient(colors: [CheinColor.warning.opacity(0.5), CheinColor.sealInk.opacity(0.35), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    Image(systemName: "photo")
-                        .font(.chein(.largeTitle))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
+                    CheinPicture("gameplay/ch-9914611.jpg")
+                        .clipShape(shape)
+                        .accessibilityElement()
                         .accessibilityLabel(Text(L20Copy.s("已拍摄的照片").text(lang)))
                         .transition(.opacity)
                 }

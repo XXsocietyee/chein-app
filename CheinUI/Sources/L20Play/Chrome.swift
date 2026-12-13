@@ -192,7 +192,8 @@ final class L20Session: ObservableObject {
             heroID = nil
             dialog = nil
             apply(resolved)
-            if let zh { report(zh) }
+            // The pushed page is the outcome; only keep notes that say something the page does not.
+            if let zh, !zh.hasPrefix("已打开") { report(zh) }
         } else {
             report(zh ?? L20Open.outcome(for: id))
         }
