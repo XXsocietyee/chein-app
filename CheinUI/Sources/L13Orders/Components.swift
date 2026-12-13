@@ -155,8 +155,31 @@ struct L13SectionTitle: View {
         L13Text(copy: copy, style: .footnote, color: CheinColor.textTertiary)
             .padding(.horizontal, CheinSpace.side)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.sectionTop)
+            .padding(.top, CheinSpace.titleToContent)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// `.ticketing-b-row + .ticketing-b-row::before`: a hairline from 16 pt between rows, none above the first.
+struct L13RowGroup: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                CheinColor.surface
+                    .frame(height: 1)
+                    .accessibilityHidden(true)
+            }
+            .background(CheinColor.surface)
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
+    }
+}
+
+/// `.ticketing-b-row.tap:active { background: rgba(255,255,255,.06) }`.
+struct L13RowPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(CheinColor.textPrimary.opacity(configuration.isPressed ? 0.06 : 0))
+            .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
 
@@ -165,9 +188,9 @@ struct L13Group<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content() }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .modifier(L13RowGroup())
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
     }
 }
 
@@ -185,7 +208,7 @@ struct L13KVRow: View {
     var body: some View {
         if let action {
             Button(action: action) { row }
-                .buttonStyle(.plain)
+                .buttonStyle(L13RowPressStyle())
         } else {
             row
         }
@@ -214,8 +237,16 @@ struct L13KVRow: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.rowHeight)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: CheinHit.minimum)
         .contentShape(Rectangle())
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(CheinColor.textTertiary.opacity(0.4))
+                .frame(height: 0.5)
+                .padding(.leading, CheinSpace.side)
+                .accessibilityHidden(true)
+        }
     }
 
     private var trailing: some View {

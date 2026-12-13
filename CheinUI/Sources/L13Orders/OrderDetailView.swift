@@ -166,12 +166,17 @@ struct L13OrderDetailView: View {
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+            // `.ticketing-b-pill` (+ tone): a muted status keeps the plain white-on-glass pill.
             Text(status.text.text(lang))
                 .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(L13ToneColor.ink(status.tone))
-                .padding(.horizontal, CheinRadius.s)
-                .padding(.vertical, CheinRadius.xs)
-                .background(L13ToneColor.ink(status.tone).opacity(0.2), in: Capsule())
+                .foregroundStyle(status.tone == .mute ? CheinColor.textPrimary : L13ToneColor.ink(status.tone))
+                .padding(.horizontal, CheinRadius.s - 2)
+                .frame(minHeight: CheinRadius.l - 4)
+                .background(
+                    status.tone == .mute ? CheinColor.textPrimary.opacity(0.14) : L13ToneColor.ink(status.tone).opacity(0.2),
+                    in: Capsule()
+                )
+                .padding(.top, CheinRadius.xs - 2)
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, minHeight: 300, alignment: .bottomLeading)
@@ -199,15 +204,16 @@ struct L13OrderDetailView: View {
     private var notice: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
             HStack(alignment: .firstTextBaseline) {
-                L13Text(copy: status.headline, style: .body, weight: .semibold)
+                L13Text(copy: status.headline, style: .subhead, weight: .semibold)
                 Spacer(minLength: CheinSpace.side)
                 L13Text(copy: status.text, style: .caption, color: L13ToneColor.ink(status.tone))
             }
-            L13Text(copy: status.detail, style: .subhead, color: CheinColor.textSecondary)
+            L13Text(copy: status.detail, style: .footnote, color: CheinColor.textSecondary)
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.side - 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
     }
@@ -233,9 +239,10 @@ struct L13OrderDetailView: View {
         if paid && order.team && (status == .notStarted || status == .inProgress) {
             section(L13Copy.withTeam) {
                 Text(L13Copy.teamNote.text(lang) + (status == .inProgress ? "\n" + L13Copy.teamStarted.text(lang) : ""))
-                    .font(.chein(.subhead))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(CheinSpace.side)
                 if status != .inProgress {
                     HStack {
@@ -279,7 +286,9 @@ struct L13OrderDetailView: View {
                         .frame(width: 22, height: 22)
                         .animation(CheinMotion.pop, value: on)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        L13Text(copy: L13Copy.merchantOptIn(order.org.text(lang)), style: .subhead, color: CheinColor.textSecondary)
+                        L13Text(copy: L13Copy.merchantOptIn(order.org.text(lang)), style: .footnote, color: CheinColor.textSecondary)
+                            .padding(.top, CheinRadius.s)
+                        Spacer(minLength: 0)
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
@@ -384,7 +393,7 @@ struct L13OrderDetailView: View {
                                 .font(.chein(.body))
                                 .foregroundStyle(stamp.1 ? CheinColor.warning : CheinColor.textTertiary)
                             Text(stamp.0.text(lang))
-                                .font(.chein(.caption, weight: .semibold))
+                                .font(.chein(.footnote, weight: .semibold))
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -400,6 +409,7 @@ struct L13OrderDetailView: View {
                             stamp.1 ? CheinColor.warning.opacity(0.08) : CheinColor.surface,
                             in: CheinRadius.continuous(CheinRadius.s)
                         )
+                        .contentShape(CheinRadius.continuous(CheinRadius.s))
                         .overlay {
                             RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
                                 .stroke(
@@ -408,11 +418,11 @@ struct L13OrderDetailView: View {
                                 )
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L13PressButtonStyle())
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
             L13Text(copy: L13Copy.collectedCount, style: .caption, color: CheinColor.textTertiary, alignment: .center)
                 .frame(maxWidth: .infinity)
                 .padding(.top, CheinSpace.side)
@@ -453,9 +463,10 @@ struct L13OrderDetailView: View {
     private var policy: some View {
         section(order.free ? L13Copy.signupSupport : L13Copy.refundSupport) {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                L13Text(copy: policyCopy, style: .subhead, color: CheinColor.textSecondary)
-                L13Text(copy: L13Copy.host(order.org.text(lang)), style: .footnote, color: CheinColor.textTertiary)
+                L13Text(copy: policyCopy, style: .footnote, color: CheinColor.textPrimary)
+                L13Text(copy: L13Copy.host(order.org.text(lang)), style: .caption, color: CheinColor.textTertiary)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(CheinSpace.side)
         }
     }
@@ -579,9 +590,9 @@ struct L13OrderDetailView: View {
             VStack(spacing: 0) {
                 content()
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .modifier(L13RowGroup())
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
         }
     }
 
@@ -669,7 +680,7 @@ struct L13Timeline: View {
                     L13TimelineDot(phase: step.phase)
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         Text(step.title.text(lang))
-                            .font(.chein(.body, weight: step.phase == .todo ? .regular : .semibold))
+                            .font(.chein(.subhead))
                             .foregroundStyle(step.phase == .todo ? CheinColor.textTertiary : CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                         if let time = step.time {
@@ -686,7 +697,7 @@ struct L13Timeline: View {
                 .background(alignment: .topLeading) {
                     if index < steps.count - 1 {
                         Rectangle()
-                            .fill(CheinColor.textTertiary.opacity(0.45))
+                            .fill(CheinColor.textPrimary.opacity(0.14))
                             .frame(width: 1.5)
                             .padding(.leading, CheinSpace.side + (CheinRadius.s - 1.5) / 2)
                             .padding(.top, CheinSpace.side)
