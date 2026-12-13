@@ -47,32 +47,51 @@ extension View {
     }
 }
 
-struct L04Dest: Hashable {
-    var id: String
+struct L04Step: Identifiable, Hashable {
+    let id: UUID
+    var pageID: String
     var state: String
 }
 
 @MainActor
 final class L04Session: ObservableObject {
-    @Published var path: [L04Dest] = []
+    @Published var path: [L04Step] = []
     @Published var toast: CheinCopy?
     @Published var toastTick = 0
     @Published var shareOpen = false
+    /// How far the top sheet's scrim has faded, from 1 (rest) to 0 (dragged away).
+    @Published var sheetScrim: CGFloat = 0
+    @Published var overlayTick = 0
     @Published var sealTick = 0
     @Published var successTick = 0
     @Published var warningTick = 0
     @Published var runID = "s1"
+    @Published var placeID = "p1"
 
     func open(_ id: String, state: String = "normal") {
-        path.append(L04Dest(id: CheinLink.to(id), state: state))
+        let step = L04Step(id: UUID(), pageID: CheinLink.to(id), state: state)
+        withAnimation(CheinMotion.push) { path.append(step) }
     }
 
     func selectRun(_ id: String) {
         runID = id
     }
 
+    func selectPlace(_ id: String) {
+        placeID = id
+    }
+
     func pop() {
-        if path.isEmpty == false { path.removeLast() }
+        if path.isEmpty == false {
+            withAnimation(CheinMotion.push) { path.removeLast() }
+        }
+    }
+
+    /// Closes every presented surface, matching a tap whose outcome leaves the overlay.
+    func dismissOverlays() {
+        shareOpen = false
+        sheetScrim = 0
+        overlayTick += 1
     }
 
     func say(_ copy: CheinCopy) {
@@ -129,27 +148,199 @@ struct L04Chip: View {
     }
 }
 
+/// Dims the page behind every sheet. Sheets themselves sit above this dim.
+struct L04SheetBackdrop: View {
+    var level: CGFloat
+    var onTap: () -> Void
+
+    var body: some View {
+        CheinColor.settingsGround
+            .opacity(0.45 * min(1, max(0, level)))
+            .ignoresSafeArea()
+            .contentShape(Rectangle())
+            .onTapGesture { if level > 0.2 { onTap() } }
+            .allowsHitTesting(level > 0.05)
+    }
+}
+
+/// A bottom sheet. It presents and dismisses with CheinMotion.sheet (or .pop for a small menu).
+/// Dragging the grabber or the header follows the finger. Past half the height it dismisses; otherwise it snaps back.
+struct L04Panel<Content: View>: View {
+    @Binding var isPresented: Bool
+    var covered: Bool = false
+    var pop: Bool = false
+    var reportsScrim: Bool = true
+    var onLevel: (CGFloat) -> Void = { _ in }
+    @ViewBuilder var content: () -> Content
+
+    @Environment(\.cheinLang) private var lang
+    @State private var rendered = false
+    @State private var offset: CGFloat = 0
+    @State private var glass = false
+    @State private var height: CGFloat = 1
+    @State private var dragging = false
+
+    private var motion: Animation { pop ? CheinMotion.pop : CheinMotion.sheet }
+
+    private var scrimAmount: CGFloat {
+        let travel = max(height, 1)
+        return min(1, max(0, 1 - max(0, offset) / travel))
+    }
+
+    var body: some View {
+        Group {
+            if rendered {
+                VStack(spacing: 0) {
+                    Capsule()
+                        .fill(CheinColor.textPrimary.opacity(0.3))
+                        .frame(width: CheinSpace.titleToContent + CheinRadius.m, height: CheinRadius.xs / 2)
+                        .padding(.top, CheinRadius.s)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .accessibilityLabel(L04Copy.adjustHeight.text(lang))
+                    content()
+                }
+                .background {
+                    CheinRadius.continuous(CheinRadius.sheet)
+                        .fill(.ultraThinMaterial)
+                        .opacity(glass ? 1 : 0)
+                        .animation(CheinMotion.glass, value: glass)
+                }
+                .background(CheinColor.surface.opacity(0.66), in: CheinRadius.continuous(CheinRadius.sheet))
+                .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+                .padding(.horizontal, CheinRadius.xs)
+                .padding(.bottom, CheinRadius.xs)
+                .background(heightReader)
+                .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
+                .offset(y: covered ? -CheinSpace.side : 0)
+                .offset(y: offset)
+                .allowsHitTesting(covered == false)
+                .animation(CheinMotion.sheet, value: covered)
+                .gesture(drag)
+                .onChange(of: offset) { _, _ in publish() }
+                .onChange(of: reportsScrim) { _, _ in publish() }
+            }
+        }
+        .onAppear { if isPresented { present() } }
+        .onChange(of: isPresented) { _, show in
+            if show { present() } else { dismiss() }
+        }
+    }
+
+    private var heightReader: some View {
+        GeometryReader { proxy in
+            Color.clear.preference(key: L04HeightKey.self, value: proxy.size.height)
+        }
+        .onPreferenceChange(L04HeightKey.self) { height = max($0, 1) }
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .local)
+            .onChanged { value in
+                guard value.startLocation.y < CheinSpace.fieldHeight + CheinHit.minimum else { return }
+                dragging = true
+                let raw = value.translation.height
+                let y = raw < 0 ? -pow(-raw, 0.7) : raw
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { offset = y }
+            }
+            .onEnded { value in
+                guard dragging else { return }
+                dragging = false
+                let projected = value.predictedEndTranslation.height
+                if projected > height * 0.5 {
+                    isPresented = false
+                } else {
+                    withAnimation(motion) { offset = 0 }
+                }
+            }
+    }
+
+    private func present() {
+        offset = CheinSpace.rowHeight * 16
+        glass = false
+        rendered = true
+        Task { @MainActor in
+            withAnimation(motion) { offset = 0 }
+            withAnimation(CheinMotion.glass) { glass = true }
+        }
+    }
+
+    private func dismiss() {
+        withAnimation(motion) { offset = height + CheinSpace.rowHeight }
+        withAnimation(CheinMotion.glass) { glass = false }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(380))
+            if isPresented == false { rendered = false }
+        }
+    }
+
+    private func publish() {
+        onLevel(reportsScrim && rendered ? scrimAmount : 0)
+    }
+}
+
+private struct L04HeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 struct L04Host: View {
     let pageID: String
     let state: String
     @StateObject private var session = L04Session()
     @State private var sealOn = false
+    @State private var edgeX: CGFloat = 0
+    @State private var edgeLive = false
+    @State private var finishTick = 0
+    @State private var cancelTick = 0
+
+    private var topID: String { session.path.last?.pageID ?? pageID }
+    private var pageDrawsScrim: Bool { topID == "roam-passport" || topID == "roam-record" }
 
     var body: some View {
-        NavigationStack(path: $session.path) {
-            L04Router(pageID: pageID, state: state)
-                .navigationDestination(for: L04Dest.self) { dest in
-                    L04Router(pageID: dest.id, state: dest.state)
+        GeometryReader { geo in
+            let width = geo.size.width
+            ZStack {
+                L04Router(pageID: pageID, state: state)
+                    .offset(x: baseX(width))
+                ForEach(Array(session.path.enumerated()), id: \.element.id) { index, step in
+                    L04Router(pageID: step.pageID, state: step.state)
+                        .offset(x: layerX(index, width))
+                        .zIndex(Double(index + 1))
+                        .transition(.offset(x: width))
                 }
+            }
+            .animation(edgeLive ? nil : CheinMotion.push, value: session.path.count)
+            .overlay(alignment: .leading) {
+                Color.clear
+                    .frame(width: CheinSpace.titleToContent)
+                    .contentShape(Rectangle())
+                    .gesture(edgeSwipe(width))
+                    .allowsHitTesting(session.path.isEmpty == false)
+            }
         }
         .environmentObject(session)
         .cheinHaptic(.success, trigger: session.successTick)
         .cheinHaptic(.warning, trigger: session.warningTick)
         .cheinHaptic(.heavy, trigger: session.sealTick)
+        .cheinHaptic(.light, trigger: finishTick)
+        .cheinHaptic(.selection, trigger: cancelTick)
         .overlay(alignment: .bottom) { toast }
         .overlay { if sealOn { L04Seal().transition(.opacity) } }
         .animation(CheinMotion.pop, value: sealOn)
-        .sheet(isPresented: $session.shareOpen) { L04ShareSheet() }
+        .overlay {
+            if session.shareOpen && pageDrawsScrim == false {
+                L04SheetBackdrop(level: session.sheetScrim) { session.shareOpen = false }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            L04Panel(isPresented: $session.shareOpen, onLevel: { session.sheetScrim = $0 }) {
+                L04ShareSheet()
+            }
+        }
         .onChange(of: session.toastTick) { _, tick in
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(1600))
@@ -172,6 +363,58 @@ struct L04Host: View {
                 .padding(.bottom, CheinSpace.sectionTop)
                 .padding(.horizontal, CheinSpace.side)
         }
+    }
+
+    private func baseX(_ width: CGFloat) -> CGFloat {
+        guard session.path.count == 1 else { return 0 }
+        let progress = min(1, max(0, edgeX / max(width, 1)))
+        return -width * 0.3 * (1 - progress)
+    }
+
+    private func layerX(_ index: Int, _ width: CGFloat) -> CGFloat {
+        let top = session.path.count - 1
+        if index == top { return edgeX }
+        if index == top - 1 {
+            let progress = min(1, max(0, edgeX / max(width, 1)))
+            return -width * 0.3 * (1 - progress)
+        }
+        return 0
+    }
+
+    private func edgeSwipe(_ width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .onChanged { value in
+                guard session.path.isEmpty == false else { return }
+                guard value.startLocation.x < CheinSpace.titleToContent + CheinSpace.side else { return }
+                edgeLive = true
+                let raw = value.translation.width
+                let x = raw < 0 ? raw / 3 : raw
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { edgeX = max(-CheinSpace.rowHeight, x) }
+            }
+            .onEnded { value in
+                guard session.path.isEmpty == false, edgeLive else { return }
+                let go = value.predictedEndTranslation.width > width * 0.5
+                edgeLive = false
+                if go {
+                    finishTick += 1
+                    withAnimation(CheinMotion.swipeBackFinish) { edgeX = width }
+                    let token = session.path.last?.id
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(360))
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
+                            if session.path.last?.id == token { session.path.removeLast() }
+                            edgeX = 0
+                        }
+                    }
+                } else {
+                    cancelTick += 1
+                    withAnimation(CheinMotion.swipeBackCancel) { edgeX = 0 }
+                }
+            }
     }
 }
 
@@ -423,8 +666,8 @@ struct L04Confirm: View {
 
 struct L04ShareSheet: View {
     @Environment(\.cheinLang) private var lang
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var session: L04Session
+    @State private var glass = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -435,22 +678,21 @@ struct L04ShareSheet: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinSpace.side) {
                     share(L04Copy.wechatFriend, "bubble.left", L04Copy.sentWeChat)
-                    share(L04Copy.moments, "sparkles", L04Copy.sharedMoments)
-                    share(L04Copy.copyLink, "link", L04Copy.linkCopied)
-                    share(L04Copy.makePoster, "photo", L04Copy.posterReady)
+                    share(L04Copy.moments, "sparkle", L04Copy.sharedMoments)
+                    share(L04Copy.copyLink, "square.and.arrow.up", L04Copy.linkCopied)
+                    share(L04Copy.makePoster, "camera", L04Copy.posterReady)
                     share(L04Copy.saveImage, "square.and.arrow.down", L04Copy.savedPhotos)
                 }
                 .padding(.vertical, CheinSpace.side)
             }
-            CheinButton(L04Copy.cancel.text(lang), kind: .secondary) { dismiss() }
         }
         .padding(CheinSpace.side)
-        .l04Fill(CheinColor.ground)
+        .onAppear { withAnimation(CheinMotion.glass) { glass = true } }
     }
 
     private func share(_ title: CheinCopy, _ symbol: String, _ outcome: CheinCopy) -> some View {
         L04Hit(haptic: .light) {
-            dismiss()
+            session.dismissOverlays()
             session.say(outcome)
         } label: {
             VStack(spacing: CheinRadius.xs) {
@@ -459,6 +701,8 @@ struct L04ShareSheet: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                     .background(.ultraThinMaterial, in: Circle())
+                    .scaleEffect(glass ? 1 : 0.6)
+                    .opacity(glass ? 1 : 0)
                 Text(title.text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -466,6 +710,7 @@ struct L04ShareSheet: View {
                     .frame(width: CheinSpace.rowHeight)
             }
             .frame(minHeight: CheinHit.minimum)
+            .animation(CheinMotion.glass, value: glass)
         }
     }
 }
@@ -524,9 +769,20 @@ struct L04Bar: View {
 struct L04FogMap: View {
     var litCount: Int = 8
     var showsRoute: Bool = false
+    var scene: L04MapScene? = nil
+    var walked: CGFloat = 1
+    var onPin: ((String) -> Void)? = nil
     @Environment(\.cheinLang) private var lang
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if let scene {
+            city(scene)
+        } else {
+            grid
+        }
+    }
+
+    private var grid: some View {
         Canvas { context, size in
             let columns = 4
             let rows = 6
@@ -546,11 +802,143 @@ struct L04FogMap: View {
                 path.addLine(to: CGPoint(x: size.width * 0.45, y: size.height * 0.55))
                 path.addLine(to: CGPoint(x: size.width * 0.7, y: size.height * 0.4))
                 path.addLine(to: CGPoint(x: size.width * 0.82, y: size.height * 0.22))
-                context.stroke(path, with: .color(CheinColor.textPrimary), lineWidth: CheinRadius.xs / 2)
+                context.stroke(path, with: .color(CheinColor.warning), lineWidth: CheinRadius.xs / 2)
             }
         }
         .background(CheinColor.surface)
         .accessibilityLabel(Text(L04Copy.litAreas.text(lang)))
+    }
+
+    private func city(_ scene: L04MapScene) -> some View {
+        let box = box(scene)
+        let meet = meet(scene)
+        let keys = routeKeys(scene)
+        let lit = L04City.lit[litKey(scene)] ?? []
+        return GeometryReader { geo in
+            let size = geo.size
+            ZStack {
+                Canvas { context, canvasSize in
+                    river(&context, box: box, size: canvasSize, meet: meet)
+                    for index in 0..<L04Copy.mapDistricts.count {
+                        let path = polygon(L04City.district(index), box: box, size: canvasSize, meet: meet)
+                        let fill = lit.contains(index) ? CheinColor.warning.opacity(0.2) : CheinColor.secondaryFill
+                        context.fill(path, with: .color(fill))
+                    }
+                    for (offset, key) in keys.enumerated() {
+                        let full = L04City.route(key)
+                        stroke(&context, full, box: box, size: canvasSize, meet: meet, color: CheinColor.textPrimary.opacity(0.35), width: CheinRadius.xs / 2)
+                        let fraction: CGFloat = keys.count == 1 ? walked : 1
+                        let tone = offset == 0 ? CheinColor.warning : CheinColor.warning.opacity(0.6)
+                        stroke(&context, L04City.walked(full, fraction: fraction), box: box, size: canvasSize, meet: meet, color: tone, width: CheinRadius.xs / 2)
+                    }
+                }
+                if showsLabels(scene) {
+                    ForEach(Array(L04Copy.mapDistricts.enumerated()), id: \.offset) { index, name in
+                        Text(name.text(lang))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(lit.contains(index) ? CheinColor.warning : CheinColor.textTertiary)
+                            .position(L04City.project(L04City.center(index), box: box, size: size, meet: meet))
+                    }
+                }
+                if showsPins(scene) {
+                    ForEach(L04Data.places) { place in
+                        L04Hit(haptic: .light) { onPin?(place.id) } label: {
+                            ZStack {
+                                Circle().fill(place.tint).frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                                Circle().stroke(CheinColor.textPrimary, lineWidth: CheinRadius.xs / 4).frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                                Circle().fill(CheinColor.textPrimary).frame(width: CheinRadius.xs, height: CheinRadius.xs)
+                            }
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        }
+                        .position(L04City.project(place.at, box: box, size: size, meet: meet))
+                        .accessibilityLabel(Text(place.name.text(lang)))
+                    }
+                }
+            }
+        }
+        .background(CheinColor.surface)
+        .accessibilityLabel(Text(L04Copy.cityMap.text(lang)))
+    }
+
+    private func box(_ scene: L04MapScene) -> CGRect {
+        switch scene {
+        case .overview: L04City.historyBox
+        case .card: L04City.cardBox
+        case .record: L04City.recordBox
+        case .share: L04City.shareBox
+        }
+    }
+
+    private func meet(_ scene: L04MapScene) -> Bool {
+        if case .record = scene { return true }
+        return false
+    }
+
+    private func routeKeys(_ scene: L04MapScene) -> [String] {
+        switch scene {
+        case .overview: ["live", "c"]
+        case .card(let key), .record(let key): [key]
+        case .share: ["live"]
+        }
+    }
+
+    private func litKey(_ scene: L04MapScene) -> String {
+        switch scene {
+        case .overview: "overview"
+        case .card(let key), .record(let key): key
+        case .share: "live"
+        }
+    }
+
+    private func showsLabels(_ scene: L04MapScene) -> Bool {
+        if case .record = scene { return true }
+        return false
+    }
+
+    private func showsPins(_ scene: L04MapScene) -> Bool {
+        if case .record = scene { return true }
+        return false
+    }
+
+    private func polygon(_ points: [CGPoint], box: CGRect, size: CGSize, meet: Bool) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: L04City.project(first, box: box, size: size, meet: meet))
+        for point in points.dropFirst() {
+            path.addLine(to: L04City.project(point, box: box, size: size, meet: meet))
+        }
+        path.closeSubpath()
+        return path
+    }
+
+    private func stroke(_ context: inout GraphicsContext, _ points: [CGPoint], box: CGRect, size: CGSize, meet: Bool, color: Color, width: CGFloat) {
+        guard let first = points.first else { return }
+        var path = Path()
+        path.move(to: L04City.project(first, box: box, size: size, meet: meet))
+        for point in points.dropFirst() {
+            path.addLine(to: L04City.project(point, box: box, size: size, meet: meet))
+        }
+        context.stroke(path, with: .color(color), lineWidth: width)
+    }
+
+    private func river(_ context: inout GraphicsContext, box: CGRect, size: CGSize, meet: Bool) {
+        let start = CGPoint(x: -10, y: 318)
+        let first = curve(start, CGPoint(x: 80, y: 300), CGPoint(x: 140, y: 360), CGPoint(x: 210, y: 352))
+        let second = curve(CGPoint(x: 210, y: 352), CGPoint(x: 280, y: 344), CGPoint(x: 330, y: 300), CGPoint(x: 410, y: 330))
+        var points = first
+        points.append(contentsOf: second.dropFirst())
+        stroke(&context, points, box: box, size: size, meet: meet, color: CheinColor.accent.opacity(0.45), width: CheinSpace.titleToContent)
+    }
+
+    private func curve(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ d: CGPoint) -> [CGPoint] {
+        (0...8).map { step in
+            let t = CGFloat(step) / 8
+            let u = 1 - t
+            return CGPoint(
+                x: u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x,
+                y: u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y
+            )
+        }
     }
 }
 
@@ -563,7 +951,10 @@ struct L04Legend: View {
             key(CheinColor.secondaryFill, L04Copy.fogRemains)
         }
         .font(.chein(.caption))
-        .foregroundStyle(CheinColor.textSecondary)
+        .foregroundStyle(CheinColor.textPrimary)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.xs)
+        .background(CheinColor.settingsGround.opacity(0.6), in: Capsule())
     }
 
     private func key(_ color: Color, _ label: CheinCopy) -> some View {

@@ -23,7 +23,7 @@ struct HistoryPage: View {
                 L04Header(title: L04Copy.history)
                 if mode == "signed-out" {
                     L04StateBox(symbol: "person", title: L04Copy.loginToView, detail: L04Copy.loginHistory, actionTitle: L04Copy.login) {
-                        session.open("login")
+                        session.open(CheinLink.to("login"))
                     }
                 } else if mode == "error" {
                     L04StateBox(symbol: "exclamationmark.triangle", title: L04Copy.historyFailed, actionTitle: L04Copy.retry) {
@@ -65,16 +65,15 @@ struct HistoryPage: View {
                         map
                         cards
                         if canLoadMore { more }
-                    } else {
+                    } else if mode == "in-progress" {
                         tools
-                        if mode == "in-progress" {
-                            L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.roamingNow, detail: L04Copy.collectedAfter, actionTitle: L04Copy.backToMap) {
-                                session.open("roam-session")
-                            }
-                        } else {
-                            L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.noHistory, actionTitle: L04Copy.firstRoam) {
-                                session.open("roam-start")
-                            }
+                        L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.roamingNow, detail: L04Copy.collectedAfter, actionTitle: L04Copy.backToMap) {
+                            session.open(CheinLink.to("roam-session"))
+                        }
+                    } else if mode == "empty" {
+                        tools
+                        L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.noHistory, actionTitle: L04Copy.firstRoam) {
+                            session.open(CheinLink.to("roam-start"))
                         }
                     }
                 }
@@ -118,9 +117,9 @@ struct HistoryPage: View {
 
     private var tools: some View {
         HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-            tool("calendar", L04Copy.anniversary, "tools-anniversary")
-            tool("line.3.horizontal.decrease.circle", L04Copy.monthly, "tools-monthly-recap")
-            tool("square.and.arrow.down", L04Copy.exportShort, "tools-export")
+            tool("calendar", L04Copy.anniversary, CheinLink.to("tools-anniversary"))
+            tool("line.3.horizontal.decrease.circle", L04Copy.monthly, CheinLink.to("tools-monthly-recap"))
+            tool("square.and.arrow.down", L04Copy.exportShort, CheinLink.to("tools-export"))
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -144,9 +143,9 @@ struct HistoryPage: View {
     }
 
     private var map: some View {
-        L04Hit(haptic: .light) { session.open("roam-map") } label: {
+        L04Hit(haptic: .light) { session.open(CheinLink.to("roam-map")) } label: {
             ZStack(alignment: .bottomLeading) {
-                L04FogMap(litCount: 10, showsRoute: true)
+                L04FogMap(scene: .overview)
                 L04Legend()
                     .padding(CheinSpace.side)
             }
@@ -156,7 +155,7 @@ struct HistoryPage: View {
             .contentShape(Rectangle())
         }
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel(Text(L04Copy.litAreas.text(lang)))
+        .accessibilityLabel(Text(L04Copy.cityMap.text(lang)))
     }
 
     private var cards: some View {
@@ -176,10 +175,10 @@ struct HistoryPage: View {
     private func runCard(_ run: L04Run) -> some View {
         L04Hit(haptic: .light) {
             session.selectRun(run.id)
-            session.open("roam-record", state: "normal")
+            session.open(CheinLink.to("roam-record"), state: "normal")
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                L04FogMap(litCount: 6, showsRoute: true)
+                L04FogMap(scene: .card(run.route))
                     .frame(height: L04Metric.cardMap)
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
@@ -202,7 +201,7 @@ struct HistoryPage: View {
                     if run.medals.isEmpty == false || run.stamps > 0 {
                         HStack(spacing: CheinRadius.xs) {
                             ForEach(run.medals, id: \.zh) { _ in
-                                L04Mark(symbol: "star.fill", gold: true, compact: true)
+                                L04Mark(symbol: "star", gold: true, compact: true)
                             }
                             if run.stamps > 0 {
                                 Text(L04Copy.stamps(run.stamps).text(lang))
@@ -253,7 +252,7 @@ struct HistoryPage: View {
             ForEach(0..<3, id: \.self) { _ in
                 CheinRadius.continuous(CheinRadius.card)
                     .fill(CheinColor.surface)
-                    .frame(height: L04Metric.cardMap + CheinSpace.rowHeight)
+                    .frame(height: L04Metric.cardMap)
                     .padding(.horizontal, CheinSpace.side)
             }
         }

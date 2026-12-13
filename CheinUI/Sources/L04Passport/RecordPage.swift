@@ -12,6 +12,8 @@ struct RecordPage: View {
     @State private var showCard = false
     @State private var pinID: String?
     @State private var showDirections = false
+    @State private var castTick = 0
+    @State private var localScrim: CGFloat = 0
 
     init(state: String) {
         self.state = state
@@ -36,8 +38,12 @@ struct RecordPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .l04Fill(CheinColor.ground)
-        .sheet(isPresented: $showCard) { footprintSheet }
-        .sheet(isPresented: pinPresented) { pinSheet }
+        .overlay { recordSheets }
+        .onChange(of: session.overlayTick) { _, _ in
+            showCard = false
+            pinID = nil
+            showDirections = false
+        }
     }
 
     private var pinPresented: Binding<Bool> {
@@ -69,9 +75,9 @@ struct RecordPage: View {
             }
         case "gone":
             L04StateBox(symbol: "lock", title: L04Copy.footprintHidden, actionTitle: L04Copy.goRoam) {
-                session.open("roam")
+                session.open(CheinLink.to("roam"))
             }
-        default:
+        case "normal":
             replay
             facts
             section(L04Copy.rewards)
@@ -97,6 +103,8 @@ struct RecordPage: View {
             CheinButton(L04Copy.shareCard.text(lang)) { showCard = true }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
+        default:
+            EmptyView()
         }
     }
 
@@ -138,7 +146,7 @@ struct RecordPage: View {
                             .font(.chein(.footnote, weight: .semibold))
                             .l04Wrap()
                         if playing == false {
-                            Image(systemName: "play.fill")
+                            Image(systemName: "play")
                                 .font(.chein(.caption, weight: .bold))
                         }
                     }
@@ -149,11 +157,10 @@ struct RecordPage: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            L04FogMap(litCount: 8, showsRoute: true)
-                .frame(height: L04Metric.replay)
-                .overlay(alignment: .bottomLeading) { pin(L04Data.places[0]).padding(CheinSpace.side) }
-                .overlay(alignment: .center) { pin(L04Data.places[1]) }
-                .overlay(alignment: .topTrailing) { pin(L04Data.places[2]).padding(CheinSpace.side) }
+            L04FogMap(scene: .record(run.route), walked: CGFloat(progress) / 100) { id in
+                pinID = id
+            }
+            .frame(height: L04Metric.replay)
             track
             Text(progressLabel.text(lang))
                 .font(.chein(.caption))
@@ -166,17 +173,6 @@ struct RecordPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private func pin(_ place: L04Place) -> some View {
-        L04Hit(haptic: .light) { pinID = place.id } label: {
-            Image(systemName: "mappin.circle.fill")
-                .font(.chein(.title3))
-                .foregroundStyle(CheinColor.primaryText)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.warning, in: Circle())
-        }
-        .accessibilityLabel(Text(place.name.text(lang)))
-    }
-
     private var track: some View {
         GeometryReader { geo in
             let width = geo.size.width * CGFloat(progress) / 100
@@ -187,6 +183,7 @@ struct RecordPage: View {
         }
         .frame(height: CheinRadius.xs)
         .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.push, value: progress)
         .accessibilityValue(Text("\(progress)"))
     }
 
@@ -197,7 +194,7 @@ struct RecordPage: View {
     }
 
     private var progressLabel: CheinCopy {
-        if playing { return L04Copy.following(progress) }
+        if playing && progress < 100 { return L04Copy.following(progress) }
         return L04Copy.replayDone
     }
 
@@ -227,12 +224,17 @@ struct RecordPage: View {
         }
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(CheinColor.textPrimary.opacity(0.10))
+                .frame(height: CheinRadius.xs / 16)
+        }
     }
 
     private func rewardRow(_ medal: CheinCopy) -> some View {
-        L04Hit(haptic: .light) { session.open("p3-badge-wall") } label: {
+        L04Hit(haptic: .light) { session.open(CheinLink.to("p3-badge-wall")) } label: {
             HStack(spacing: CheinSpace.side) {
-                L04Mark(symbol: "star.fill", gold: true)
+                L04Mark(symbol: "star", gold: true)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(medal.text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -252,7 +254,10 @@ struct RecordPage: View {
     }
 
     private func placeRow(_ place: L04Place) -> some View {
-        L04Hit(haptic: .light) { session.open("poi-detail") } label: {
+        L04Hit(haptic: .light) {
+            session.selectPlace(place.id)
+            session.open(CheinLink.to("poi-detail"))
+        } label: {
             HStack(spacing: CheinSpace.side) {
                 L04Mark(symbol: "mappin")
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -278,7 +283,7 @@ struct RecordPage: View {
             ForEach(0..<3, id: \.self) { _ in
                 CheinRadius.continuous(CheinRadius.m)
                     .fill(CheinColor.surface)
-                    .frame(height: CheinHit.minimum)
+                    .frame(height: CheinSpace.titleToContent + CheinSpace.side + CheinRadius.xs)
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -287,33 +292,89 @@ struct RecordPage: View {
 
     private var detailSkeleton: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            CheinRadius.continuous(CheinRadius.card)
-                .fill(CheinColor.surface)
-                .frame(height: L04Metric.map)
             CheinRadius.continuous(CheinRadius.s)
                 .fill(CheinColor.surface)
-                .frame(width: L04Metric.photoWidth, height: CheinSpace.titleToContent)
-            CheinRadius.continuous(CheinRadius.s)
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.side)
+                .frame(height: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.side)
+            GeometryReader { geo in
+                CheinRadius.continuous(CheinRadius.s)
+                    .fill(CheinColor.surface)
+                    .frame(width: geo.size.width * 0.7, height: CheinSpace.titleToContent)
+            }
+            .frame(height: CheinSpace.titleToContent)
+            GeometryReader { geo in
+                CheinRadius.continuous(CheinRadius.s)
+                    .fill(CheinColor.surface)
+                    .frame(width: geo.size.width * 0.5, height: CheinSpace.side)
+            }
+            .frame(height: CheinSpace.side)
             CheinRadius.continuous(CheinRadius.m)
                 .fill(CheinColor.surface)
-                .frame(height: L04Metric.cardMap)
+                .frame(height: CheinSpace.rowHeight + CheinSpace.fieldHeight)
+            CheinRadius.continuous(CheinRadius.m)
+                .fill(CheinColor.surface)
+                .frame(height: CheinSpace.rowHeight + CheinSpace.fieldHeight)
         }
         .padding(.horizontal, CheinSpace.side)
         .accessibilityHidden(true)
     }
 
+    private var recordSheets: some View {
+        let shareOn = session.shareOpen
+        let pinOn = pinID != nil
+        ZStack(alignment: .bottom) {
+            L04SheetBackdrop(level: shareOn ? session.sheetScrim : localScrim) { closeTop() }
+            L04Panel(
+                isPresented: $showCard,
+                covered: shareOn,
+                reportsScrim: showCard && pinOn == false && showDirections == false && shareOn == false,
+                onLevel: { localScrim = $0 }
+            ) {
+                footprintSheet
+            }
+            L04Panel(
+                isPresented: pinPresented,
+                covered: showDirections || shareOn,
+                reportsScrim: pinOn && showDirections == false && shareOn == false,
+                onLevel: { localScrim = $0 }
+            ) {
+                pinBody
+            }
+            L04Panel(
+                isPresented: $showDirections,
+                pop: true,
+                reportsScrim: showDirections && shareOn == false,
+                onLevel: { localScrim = $0 }
+            ) {
+                if let place = L04Data.places.first(where: { $0.id == pinID }) {
+                    directions(place)
+                }
+            }
+        }
+        .allowsHitTesting(showCard || pinOn || showDirections || shareOn || localScrim > 0.05)
+    }
+
+    private func closeTop() {
+        if session.shareOpen {
+            session.shareOpen = false
+        } else if showDirections {
+            showDirections = false
+        } else if pinID != nil {
+            pinID = nil
+        } else {
+            showCard = false
+        }
+    }
+
     private var footprintSheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                Text(L04Copy.shareCard.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l04Wrap(.center)
-                    .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            Text(L04Copy.shareCard.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l04Wrap(.center)
+                .frame(maxWidth: .infinity)
+            ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    L04FogMap(litCount: 8, showsRoute: true)
+                    L04FogMap(scene: .share)
                         .frame(height: L04Metric.cardMap)
                         .clipShape(CheinRadius.continuous(CheinRadius.m))
                     Text(L04Copy.miniLoop.text(lang))
@@ -338,23 +399,20 @@ struct RecordPage: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 HStack(alignment: .top, spacing: CheinSpace.side) {
                     L04BusyButton(title: L04Copy.savePhotos, busyTitle: L04Copy.savedPhotos) {
+                        session.dismissOverlays()
                         session.say(L04Copy.savedPhotos)
                     }
                     CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
-                        showCard = false
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(420))
-                            session.presentShare()
-                        }
+                        session.presentShare()
                     }
                 }
                 CheinButton(L04Copy.backToThisRoam.text(lang), kind: .secondary) { showCard = false }
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
         }
-        .l04Fill(CheinColor.ground)
-        .l04Toast()
-        .presentationDetents([.large])
+        .padding(.top, CheinSpace.side)
+        .frame(maxHeight: L04Metric.photoWidth + L04Metric.replay + L04Metric.tile)
     }
 
     private func cardStat(_ value: String, _ label: CheinCopy) -> some View {
@@ -371,18 +429,9 @@ struct RecordPage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder private var pinSheet: some View {
+    @ViewBuilder private var pinBody: some View {
         if let place = L04Data.places.first(where: { $0.id == pinID }) {
-            ScrollView {
-                if showDirections {
-                    directions(place)
-                } else {
-                    placeCard(place)
-                }
-            }
-            .l04Fill(CheinColor.ground)
-            .l04Toast()
-            .presentationDetents([.large])
+            placeCard(place)
         }
     }
 
@@ -407,18 +456,35 @@ struct RecordPage: View {
             }
             HStack(alignment: .top, spacing: CheinSpace.side) {
                 CheinButton(L04Copy.stronghold.text(lang), kind: .secondary) {
+                    if let pinID { session.selectPlace(pinID) }
                     pinID = nil
-                    session.open("poi-detail")
+                    session.open(CheinLink.to("poi-detail"))
                 }
                 CheinButton(L04Copy.directions.text(lang)) { showDirections = true }
             }
-            CheinButton(L04Copy.castHere.text(lang), kind: .secondary) {
-                pinID = nil
-                session.open("city-stamp")
-            }
-            CheinButton(L04Copy.close.text(lang), kind: .secondary) { pinID = nil }
+            castButton
         }
         .padding(CheinSpace.side)
+    }
+
+    private var castButton: some View {
+        Button {
+            castTick += 1
+            pinID = nil
+            session.open(CheinLink.to("city-stamp"))
+        } label: {
+            HStack(spacing: CheinRadius.xs) {
+                Image(systemName: "camera")
+                Text(L04Copy.castHere.text(lang))
+                    .l04Wrap(.center)
+            }
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(L04Press())
+        .cheinHaptic(.medium, trigger: castTick)
     }
 
     private func directions(_ place: L04Place) -> some View {
@@ -457,7 +523,7 @@ struct RecordPage: View {
             while playing && progress < 100 {
                 try? await Task.sleep(for: .milliseconds(160))
                 if playing == false { return }
-                progress = min(100, progress + 5)
+                withAnimation(CheinMotion.push) { progress = min(100, progress + 5) }
             }
             if playing {
                 playing = false

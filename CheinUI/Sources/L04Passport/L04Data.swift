@@ -15,6 +15,7 @@ struct L04Run: Identifiable {
     var medals: [CheinCopy]
     var stamps: Int
     var month: CheinCopy?
+    var route: String
 }
 
 struct L04Place: Identifiable {
@@ -22,6 +23,9 @@ struct L04Place: Identifiable {
     var name: CheinCopy
     var kind: CheinCopy
     var note: CheinCopy
+    /// Prototype pin tone, mapped onto a CheinColor. p1 warning, p2 success, p3 accent.
+    var tint: Color
+    var at: CGPoint
 }
 
 enum L04Badge {
@@ -68,24 +72,24 @@ enum L04Data {
     static let anchor = "2026-12-11"
 
     static let runs: [L04Run] = [
-        L04Run(id: "s1", title: L04Copy.miniLoop, dateCard: L04Copy.dec10, dateFull: L04Copy.fullDec10, start: "15:42", km: "3.2", shops: 3, time: "1:12", foot: 6, pct: 18, medals: [L04Copy.oldTownWalker], stamps: 2, month: L04Copy.monthDec),
-        L04Run(id: "s2", title: L04Copy.filmPlan, dateCard: L04Copy.dec6, dateFull: L04Copy.fullDec6, start: "10:05", km: "4.6", shops: 2, time: "1:48", foot: 5, pct: 12, medals: [], stamps: 1, month: nil),
-        L04Run(id: "s3", title: L04Copy.freeRoam, dateCard: L04Copy.nov29, dateFull: L04Copy.fullNov29, start: "19:20", km: "1.8", shops: 1, time: "0:41", foot: 3, pct: 6, medals: [], stamps: 0, month: L04Copy.monthNov),
-        L04Run(id: "s4", title: L04Copy.oldTown, dateCard: L04Copy.nov15, dateFull: L04Copy.fullNov15, start: "14:00", km: "4.0", shops: 4, time: "1:30", foot: 7, pct: 9, medals: [L04Copy.firstRoamBadge], stamps: 1, month: nil)
+        L04Run(id: "s1", title: L04Copy.miniLoop, dateCard: L04Copy.dec10, dateFull: L04Copy.fullDec10, start: "15:42", km: "3.2", shops: 3, time: "1:12", foot: 6, pct: 18, medals: [L04Copy.oldTownWalker], stamps: 2, month: L04Copy.monthDec, route: "live"),
+        L04Run(id: "s2", title: L04Copy.filmPlan, dateCard: L04Copy.dec6, dateFull: L04Copy.fullDec6, start: "10:05", km: "4.6", shops: 2, time: "1:48", foot: 5, pct: 12, medals: [], stamps: 1, month: nil, route: "c"),
+        L04Run(id: "s3", title: L04Copy.freeRoam, dateCard: L04Copy.nov29, dateFull: L04Copy.fullNov29, start: "19:20", km: "1.8", shops: 1, time: "0:41", foot: 3, pct: 6, medals: [], stamps: 0, month: L04Copy.monthNov, route: "a"),
+        L04Run(id: "s4", title: L04Copy.oldTown, dateCard: L04Copy.nov15, dateFull: L04Copy.fullNov15, start: "14:00", km: "4.0", shops: 4, time: "1:30", foot: 7, pct: 9, medals: [L04Copy.firstRoamBadge], stamps: 1, month: nil, route: "b")
     ]
 
-    static let extraRun = L04Run(id: "s5", title: L04Copy.wukang, dateCard: L04Copy.oct30, dateFull: L04Copy.c("2026年10月30日", "October 30, 2026"), start: "16:10", km: "2.4", shops: 2, time: "0:58", foot: 2, pct: 4, medals: [], stamps: 1, month: L04Copy.monthOct)
+    static let extraRun = L04Run(id: "s5", title: L04Copy.wukang, dateCard: L04Copy.oct30, dateFull: L04Copy.oct30, start: "", km: "2.4", shops: 2, time: "0:58", foot: 0, pct: 0, medals: [], stamps: 1, month: L04Copy.monthOct, route: "d")
 
+    /// A history card can carry a timestamp that is not in the session list.
+    /// The record page then shows the first session, matching `sessions.find(ts) || sessions[0]`.
     static func run(_ id: String) -> L04Run {
-        if let found = runs.first(where: { $0.id == id }) { return found }
-        if extraRun.id == id { return extraRun }
-        return runs[0]
+        runs.first { $0.id == id } ?? runs[0]
     }
 
     static let places: [L04Place] = [
-        L04Place(id: "p1", name: L04Copy.riverside, kind: L04Copy.coffee, note: L04Copy.baseInteract),
-        L04Place(id: "p2", name: L04Copy.rockbund, kind: L04Copy.landmark, note: L04Copy.officialStop),
-        L04Place(id: "p3", name: L04Copy.oldGate, kind: L04Copy.placeKind, note: L04Copy.fortuneSwap)
+        L04Place(id: "p1", name: L04Copy.riverside, kind: L04Copy.coffee, note: L04Copy.baseInteract, tint: CheinColor.warning, at: L04City.point(5, 2)),
+        L04Place(id: "p2", name: L04Copy.rockbund, kind: L04Copy.landmark, note: L04Copy.officialStop, tint: CheinColor.success, at: L04City.point(4, 3)),
+        L04Place(id: "p3", name: L04Copy.oldGate, kind: L04Copy.placeKind, note: L04Copy.fortuneSwap, tint: CheinColor.accent, at: L04City.point(3, 2))
     ]
 
     /// The footprint card reused from the live recap. It is not the selected history row.
@@ -138,4 +142,99 @@ enum L04Data {
         (L04Copy.thisYear, "2026-01-01", "2026-12-12"),
         (L04Copy.lastYear, "2025-12-11", "2026-12-12")
     ]
+}
+
+enum L04MapScene: Equatable {
+    case overview
+    case card(String)
+    case record(String)
+    case share
+}
+
+/// City board from the prototype map: a 4×6 district grid, the river, and the saved routes.
+enum L04City {
+    static let historyBox = CGRect(x: 0, y: 160, width: 400, height: 520)
+    static let cardBox = CGRect(x: 20, y: 200, width: 360, height: 360)
+    static let recordBox = CGRect(x: 20, y: 200, width: 360, height: 420)
+    static let shareBox = CGRect(x: 40, y: 220, width: 320, height: 470)
+
+    static func point(_ row: Int, _ column: Int) -> CGPoint { grid[row][column] }
+
+    static let grid: [[CGPoint]] = [
+        [CGPoint(x: 0, y: 0), CGPoint(x: 100, y: 0), CGPoint(x: 200, y: 0), CGPoint(x: 300, y: 0), CGPoint(x: 400, y: 0)],
+        [CGPoint(x: 0, y: 133), CGPoint(x: 104, y: 126), CGPoint(x: 185, y: 117), CGPoint(x: 315, y: 153), CGPoint(x: 400, y: 133)],
+        [CGPoint(x: 0, y: 267), CGPoint(x: 102, y: 283), CGPoint(x: 182, y: 274), CGPoint(x: 313, y: 264), CGPoint(x: 400, y: 267)],
+        [CGPoint(x: 0, y: 400), CGPoint(x: 100, y: 395), CGPoint(x: 180, y: 386), CGPoint(x: 311, y: 422), CGPoint(x: 400, y: 400)],
+        [CGPoint(x: 0, y: 533), CGPoint(x: 98, y: 553), CGPoint(x: 178, y: 543), CGPoint(x: 309, y: 533), CGPoint(x: 400, y: 533)],
+        [CGPoint(x: 0, y: 667), CGPoint(x: 96, y: 664), CGPoint(x: 176, y: 655), CGPoint(x: 307, y: 645), CGPoint(x: 400, y: 667)],
+        [CGPoint(x: 0, y: 800), CGPoint(x: 100, y: 800), CGPoint(x: 200, y: 800), CGPoint(x: 300, y: 800), CGPoint(x: 400, y: 800)]
+    ]
+
+    static let routeStops: [String: [(Int, Int)]] = [
+        "live": [(5, 1), (5, 2), (4, 2), (4, 3), (3, 3), (3, 2), (2, 2), (2, 1), (3, 1)],
+        "a": [(4, 1), (4, 2), (3, 2), (3, 3), (2, 3)],
+        "b": [(2, 2), (2, 3), (3, 3), (4, 3), (4, 2)],
+        "c": [(5, 2), (4, 2), (4, 1), (3, 1), (3, 2), (2, 2)],
+        "d": [(3, 1), (3, 2), (4, 2)]
+    ]
+
+    static let lit: [String: Set<Int>] = [
+        "live": [9, 10, 13, 14, 15, 18, 19, 21, 22],
+        "a": [11, 14, 15, 17, 18],
+        "b": [10, 11, 15, 18, 19],
+        "c": [10, 13, 14, 17, 18, 22],
+        "d": [13, 14, 18],
+        "overview": [9, 10, 11, 13, 14, 15, 17, 18, 19, 21, 22]
+    ]
+
+    static func route(_ key: String) -> [CGPoint] {
+        (routeStops[key] ?? []).map { grid[$0.0][$0.1] }
+    }
+
+    static func district(_ index: Int) -> [CGPoint] {
+        let row = index / 4
+        let column = index % 4
+        return [grid[row][column], grid[row][column + 1], grid[row + 1][column + 1], grid[row + 1][column]]
+    }
+
+    static func center(_ index: Int) -> CGPoint {
+        let corners = district(index)
+        let x = corners.reduce(CGFloat(0)) { $0 + $1.x } / CGFloat(corners.count)
+        let y = corners.reduce(CGFloat(0)) { $0 + $1.y } / CGFloat(corners.count)
+        return CGPoint(x: x, y: y)
+    }
+
+    static func project(_ point: CGPoint, box: CGRect, size: CGSize, meet: Bool) -> CGPoint {
+        let scaleX = size.width / box.width
+        let scaleY = size.height / box.height
+        let scale = meet ? min(scaleX, scaleY) : max(scaleX, scaleY)
+        let originX = (size.width - box.width * scale) / 2
+        let originY = (size.height - box.height * scale) / 2
+        return CGPoint(x: originX + (point.x - box.minX) * scale, y: originY + (point.y - box.minY) * scale)
+    }
+
+    static func walked(_ points: [CGPoint], fraction: CGFloat) -> [CGPoint] {
+        guard points.count > 1 else { return points }
+        let fraction = min(1, max(0, fraction))
+        if fraction >= 1 { return points }
+        var total = CGFloat(0)
+        for index in 1..<points.count {
+            total += hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y)
+        }
+        var remain = total * fraction
+        var prefix = [points[0]]
+        for index in 1..<points.count {
+            let start = points[index - 1]
+            let end = points[index]
+            let length = hypot(end.x - start.x, end.y - start.y)
+            if remain <= length {
+                let step = length == 0 ? 0 : remain / length
+                prefix.append(CGPoint(x: start.x + (end.x - start.x) * step, y: start.y + (end.y - start.y) * step))
+                return prefix
+            }
+            remain -= length
+            prefix.append(end)
+        }
+        return prefix
+    }
 }
