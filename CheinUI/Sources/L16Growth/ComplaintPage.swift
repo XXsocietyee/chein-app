@@ -31,6 +31,7 @@ struct ComplaintPage: View {
     @State private var reason = ""
     @State private var contact = ""
     @State private var sheet: ComplaintSheet?
+    @State private var sheetClose = 0
     @State private var didFinish = false
     @State private var history: [ComplaintItem] = [
         ComplaintItem(
@@ -39,7 +40,7 @@ struct ComplaintPage: View {
             status: CheinCopy(zh: "已处理", en: "Handled"),
             tone: .success,
             reason: CheinCopy(zh: "集合点临时变更没有提前通知。", en: "The meeting point changed with no notice."),
-            note: CheinCopy(zh: "已提醒俱乐部主理人提前 24 小时发布变更通知。", en: "The club manager has been reminded to post change notices 24 hours ahead.")
+            note: CheinCopy(zh: "已提醒俱乐部主理人提前 24 小时发布变更通知。", en: "The club host has been reminded to post change notices 24 hours ahead.")
         ),
     ]
 
@@ -62,16 +63,16 @@ struct ComplaintPage: View {
     }
 
     private var ready: Bool { topic >= 0 && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private var missing: String {
+    private var missingField: String {
         if topic < 0 { return CheinCopy(zh: "请选择要投诉的活动", en: "Choose the event to report").text(lang) }
-        return CheinCopy(zh: "请详细描述遇到的问题", en: "Describe the problem").text(lang)
+        return CheinCopy(zh: "请详细描述遇到的问题…", en: "Describe the problem in detail…").text(lang)
     }
 
     var body: some View {
         L16Page(title: CheinCopy(zh: "投诉与建议", en: "Complaints & suggestions")) {
             switch phase {
             case "signed-out":
-                L16Status(symbol: "person", title: CheinCopy(zh: "登录后发起投诉与查看进展", en: "Log in to file complaints and track progress"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) { bus.push("login", lang: lang) }
+                L16Status(symbol: "person", title: CheinCopy(zh: "登录后发起投诉与查看进展", en: "Sign in to file complaints and track progress"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { bus.push(CheinLink.to("login"), lang: lang) }
             case "no-permission":
                 L16Status(symbol: "lock", title: CheinCopy(zh: "当前身份不能发起投诉", en: "Your current role can't file complaints"), detail: CheinCopy(zh: "商家身份请在商家后台联系平台", en: "Merchant identities: contact the platform in the merchant console"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
             case "loading":
@@ -81,7 +82,7 @@ struct ComplaintPage: View {
                     .foregroundStyle(CheinColor.textTertiary)
                     .frame(maxWidth: .infinity)
             case "error":
-                L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "可投诉活动加载失败", en: "Couldn't load events eligible for complaints"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
+                L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "可投诉活动加载失败", en: "Couldn't load events eligible for complaints"), detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."), actionTitle: CheinCopy(zh: "重试", en: "Retry")) { phase = "normal" }
             case "empty":
                 L16Status(symbol: "ticket", title: CheinCopy(zh: "暂无可投诉的活动", en: "No events to complain about"), detail: CheinCopy(zh: "参加过的活动结束后 30 天内可以投诉", en: "You can file a complaint within 30 days after an event you joined ends"))
                 historyBlock
@@ -90,36 +91,73 @@ struct ComplaintPage: View {
                 CheinButton(CheinCopy(zh: "再提一条", en: "Ask another").text(lang), kind: .secondary) { phase = "normal" }
                     .padding(.horizontal, CheinSpace.side)
                 historyBlock
-            default:
+            case "normal", "submitting", "failed":
                 if phase == "failed" {
-                    L16Banner(text: CheinCopy(zh: "投诉没有提交：网络超时", en: "Complaint not submitted: network timeout").text(lang))
-                    L16TextButton(title: CheinCopy(zh: "重试", en: "Retry").text(lang)) {
-                        didFinish = false
-                        phase = "submitting"
+                    HStack(alignment: .center, spacing: CheinSpace.side) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.destructive)
+                        Text(CheinCopy(zh: "投诉没有提交：网络超时", en: "Complaint not submitted: network timeout").text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: CheinSpace.side)
+                        L16HitButton {
+                            didFinish = false
+                            phase = "submitting"
+                        } label: {
+                            Text(CheinCopy(zh: "重试", en: "Retry").text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(minHeight: CheinHit.minimum)
+                        }
                     }
+                    .padding(CheinSpace.side)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    .padding(.horizontal, CheinSpace.side)
                 }
                 form
                 historyBlock
+            default:
+                EmptyView()
             }
         }
-        .sheet(item: $sheet) { item in
-            switch item {
-            case .topic:
-                picker(CheinCopy(zh: "选择投诉活动", en: "Choose the event to complain about"), options: topics, selected: topic) { topic = $0; sheet = nil }
-            case .type:
-                picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheet = nil }
-            case .history(let item):
-                L16Sheet(title: item.topic) {
-                    CheinButton(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang), kind: .secondary) {
-                        sheet = nil
-                        bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
+        .l16EdgeBack(enabled: sheet == nil)
+        .overlay {
+            if let item = sheet {
+                switch item {
+                case .topic:
+                    L16MotionSheet(dismissSignal: sheetClose, onDismiss: { sheet = nil }) {
+                        picker(CheinCopy(zh: "选择投诉活动", en: "Choose the event to complain about"), options: topics, selected: topic) { topic = $0; sheetClose += 1 }
                     }
-                    CheinButton(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang)) {
-                        sheet = nil
-                        phase = "normal"
+                case .type:
+                    L16MotionSheet(dismissSignal: sheetClose, onDismiss: { sheet = nil }) {
+                        picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheetClose += 1 }
+                    }
+                case .history(let row):
+                    L16MotionSheet(menu: true, dismissSignal: sheetClose, onDismiss: { sheet = nil }) {
+                        VStack(spacing: CheinSpace.side) {
+                            Text(row.topic.text(lang))
+                                .font(.chein(.title3, weight: .bold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                                .contentShape(Rectangle())
+                                .l16HeaderDrag()
+                            CheinButton(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang), kind: .secondary) {
+                                bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
+                                sheetClose += 1
+                            }
+                            CheinButton(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang), kind: .secondary) {
+                                phase = "normal"
+                                sheetClose += 1
+                            }
+                            CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { sheetClose += 1 }
+                        }
+                        .padding(CheinSpace.side)
                     }
                 }
-                .l16SheetChrome()
             }
         }
         .task(id: phase) {
@@ -143,26 +181,26 @@ struct ComplaintPage: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L16Section(title: CheinCopy(zh: "投诉活动", en: "Report an event").text(lang))
+            groupTitle(CheinCopy(zh: "投诉活动", en: "Report an event"), required: true)
             L16Group {
                 L16LinkRow(title: topic >= 0 ? topics[topic].text(lang) : CheinCopy(zh: "请选择要投诉的活动", en: "Choose the event to report").text(lang)) { sheet = .topic }
             }
-            L16Section(title: CheinCopy(zh: "投诉类型", en: "Complaint type").text(lang))
+            groupTitle(CheinCopy(zh: "投诉类型", en: "Complaint type"), required: false)
             L16Group {
                 L16LinkRow(title: type >= 0 ? types[type].text(lang) : CheinCopy(zh: "请选择投诉类型（可选）", en: "Choose a complaint type (optional)").text(lang)) { sheet = .type }
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                Text(CheinCopy(zh: "投诉内容", en: "Complaint details").text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                fieldLabel(CheinCopy(zh: "投诉内容", en: "Complaint details"), required: true)
                 L16TextArea(placeholder: CheinCopy(zh: "请详细描述遇到的问题…", en: "Describe the problem in detail…").text(lang), text: $reason, limit: 500)
             }
             .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                Text(CheinCopy(zh: "联系方式", en: "Contact info").text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                fieldLabel(CheinCopy(zh: "联系方式", en: "Contact info"), required: false)
                 CheinField(CheinCopy(zh: "手机号/微信（可选）", en: "Phone/WeChat (optional)").text(lang), text: $contact)
+                    .onChange(of: contact) { _, newValue in
+                        if newValue.count > 50 { contact = String(newValue.prefix(50)) }
+                    }
             }
             .padding(.horizontal, CheinSpace.side)
             if phase == "submitting" {
@@ -172,13 +210,52 @@ struct ComplaintPage: View {
                     .background(CheinColor.primaryFill, in: Capsule())
                     .padding(.horizontal, CheinSpace.side)
             } else {
-                L16Submit(title: CheinCopy(zh: "提交投诉", en: "Submit complaint").text(lang), ready: ready, missing: missing) {
-                    didFinish = false
-                    phase = "submitting"
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    CheinButton(CheinCopy(zh: "提交投诉", en: "Submit complaint").text(lang), enabled: ready) {
+                        didFinish = false
+                        phase = "submitting"
+                    }
+                    .opacity(ready ? 1 : 0.38)
+                    if !ready {
+                        Text(missingField)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
         }
+    }
+
+    private func groupTitle(_ copy: CheinCopy, required: Bool) -> some View {
+        HStack(spacing: 0) {
+            Text(copy.text(lang))
+                .foregroundStyle(CheinColor.textSecondary)
+            if required {
+                Text(" *")
+                    .foregroundStyle(CheinColor.destructive)
+            }
+        }
+        .font(.chein(.subhead, weight: .semibold))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
+    }
+
+    private func fieldLabel(_ copy: CheinCopy, required: Bool) -> some View {
+        HStack(spacing: 0) {
+            Text(copy.text(lang))
+                .foregroundStyle(CheinColor.textTertiary)
+            if required {
+                Text(" *")
+                    .foregroundStyle(CheinColor.destructive)
+            }
+        }
+        .font(.chein(.footnote, weight: .medium))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var historyBlock: some View {
@@ -211,7 +288,7 @@ struct ComplaintPage: View {
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(item.topic.text(lang))
-                                    .font(.chein(.body, weight: .semibold))
+                                    .font(.chein(.body, weight: .medium))
                                     .foregroundStyle(CheinColor.textPrimary)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: CheinSpace.side)
@@ -222,9 +299,9 @@ struct ComplaintPage: View {
                                 .foregroundStyle(CheinColor.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                             if !item.note.zh.isEmpty {
-                                Text(CheinCopy(zh: "处理说明：\(item.note.zh)", en: "Resolution: \(item.note.en)").text(lang))
+                                Text(CheinCopy(zh: "处理说明：\(item.note.zh)", en: "Resolution note: \(item.note.en)").text(lang))
                                     .font(.chein(.footnote))
-                                    .foregroundStyle(CheinColor.textSecondary)
+                                    .foregroundStyle(CheinColor.textTertiary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -233,13 +310,14 @@ struct ComplaintPage: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L16Press())
+                    .l16Settle()
                 }
             }
         }
     }
 
     private func picker(_ title: CheinCopy, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
-        L16Sheet(title: title) {
+        L16HeadedSheet(title: title) {
             ForEach(options.indices, id: \.self) { i in
                 Button {
                     choose(i)
@@ -253,7 +331,11 @@ struct ComplaintPage: View {
                         if selected == i {
                             Image(systemName: "checkmark")
                                 .font(.chein(.body, weight: .bold))
-                                .foregroundStyle(CheinColor.success)
+                                .foregroundStyle(CheinColor.accent)
+                                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                        } else {
+                            Color.clear
+                                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
                         }
                     }
                     .frame(minHeight: CheinSpace.rowHeight)
@@ -262,6 +344,5 @@ struct ComplaintPage: View {
                 .buttonStyle(L16Press())
             }
         }
-        .l16SheetChrome()
     }
 }
