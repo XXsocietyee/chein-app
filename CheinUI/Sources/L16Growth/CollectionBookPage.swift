@@ -36,7 +36,7 @@ struct CollectionBookPage: View {
             CheinCopy(zh: "外滩夜色", en: "Bund at night"), CheinCopy(zh: "苏州河", en: "Suzhou Creek"), CheinCopy(zh: "梧桐区", en: "Plane tree district"),
             CheinCopy(zh: "老码头", en: "Old Dock"), CheinCopy(zh: "豫园灯会", en: "Yu Garden Lantern Festival"), CheinCopy(zh: "北外滩", en: "North Bund"),
         ], locked: 2, seal: false),
-        L16CollDeck(id: "char", title: CheinCopy(zh: "角色卡", en: "Role cards"), one: CheinCopy(zh: "角色卡", en: "Role card"), symbol: "person.crop.rectangle", names: [
+        L16CollDeck(id: "char", title: CheinCopy(zh: "角色卡", en: "Role card"), one: CheinCopy(zh: "角色卡", en: "Role card"), symbol: "person.crop.rectangle", names: [
             CheinCopy(zh: "夜行侦探", en: "Night Walk Detective"), CheinCopy(zh: "钟表匠老周", en: "Watchmaker Lao Zhou"),
             CheinCopy(zh: "林小姐", en: "Ms. Lin"), CheinCopy(zh: "邮差阿福", en: "Postman A-Fu"),
         ], locked: 4, seal: false),
@@ -86,7 +86,8 @@ struct CollectionBookPage: View {
     }
 
     private func deckView(_ item: L16CollDeck) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
+        // `.cb-deck .hd { margin-bottom: 10px }`
+        VStack(alignment: .leading, spacing: CheinRadius.xs + 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text(item.title.text(lang))
                     .font(.chein(.body, weight: .bold))
@@ -149,14 +150,14 @@ struct CollectionBookPage: View {
         .accessibilityLabel(Text(lang == .en ? "\(deck.one.en) \(name.en)" : "\(deck.one.zh) \(name.zh)"))
     }
 
-    /// `.cb-seal`: paper ground, a red square seal rotated −6° that takes 58 % of the card width, serif glyph.
+    /// `.cb-seal`: paper ground, a red square seal rotated −6° centred on the card at 58 % of its width, 20 pt serif glyph.
     private func sealFace(_ name: CheinCopy) -> some View {
         GeometryReader { geo in
             let w = geo.size.width * 0.58
             ZStack {
                 CheinColor.primaryFill
                 Text(String(name.zh.prefix(1)))
-                    .font(.chein(.title2, weight: .bold))
+                    .font(.chein(.title3, weight: .bold))
                     .fontDesign(.serif)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: w, height: w)
@@ -164,7 +165,6 @@ struct CollectionBookPage: View {
                     .rotationEffect(.degrees(-6))
                     .accessibilityHidden(true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.bottom, CheinRadius.s)
             }
         }
     }
