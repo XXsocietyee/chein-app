@@ -19,6 +19,17 @@ struct ClubCustomer: Identifiable {
 
     var showsCall: Bool { phone.zh.contains("*") }
 
+    /// The fixture's own `avatar` (clubs-b/00-shared.js `B.customers`); 未留姓名 has none and shows its initial.
+    var avatar: String {
+        switch id {
+        case 41: return OfficeAvatar.all[0]
+        case 52: return OfficeAvatar.all[1]
+        case 63: return OfficeAvatar.all[2]
+        case 85: return OfficeAvatar.all[3]
+        default: return ""
+        }
+    }
+
     /// `custList` in club-ops.js: 回头客 = verified ≥ 2, 新客 = isNew, 有备注 = has a remark; the keyword
     /// matches name + remark + last event (Chinese source text, like the prototype).
     func matches(filter: Int, keyword: String) -> Bool {
@@ -289,7 +300,7 @@ struct CustomersScreen: View {
             office.open(CheinLink.to("club-customer-detail") + "?memberId=\(customer.id)")
         } label: {
             HStack(alignment: .center, spacing: CheinRadius.s) {
-                OfficeMark(name: customer.name.zh, diameter: CheinHit.minimum)
+                OfficeMark(name: customer.name.zh, diameter: CheinHit.minimum, avatar: customer.avatar)
                 VStack(alignment: .leading, spacing: 0) {
                     OfficeWrap(spacing: CheinSpace.xsSpace) {
                         Text(customer.name.text(lang))

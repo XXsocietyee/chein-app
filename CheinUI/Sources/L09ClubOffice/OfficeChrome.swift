@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinRoute
 import CheinDesign
 import SwiftUI
@@ -185,23 +186,31 @@ struct OfficeLinkedPage: View {
     let pageID: String
     @Environment(\.office) private var office
 
+    /// Pages this lane owns open in place (inside the current `OfficeHost`, keeping `memberId` / `state`);
+    /// every other page id is pushed as the owning lane's real screen through `CheinRoutedPage`, with
+    /// the link's query passed on as params — the prototype's `P.nav.push(id, params)`.
     var body: some View {
-        CheinRoutedPage(id: pageID) { laneFallback }
+        let route = OfficeRoutes.parse(pageID)
+        let params = OfficeRoutes.params(pageID)
+        let linkedState = params["state"] ?? "normal"
+        if route.id == "club-customer-detail" {
+            CustomerDetailScreen(state: linkedState, memberId: route.memberId ?? 41)
+        } else if L09ClubOffice.pages.contains(where: { $0.id == route.id }) {
+            L09ClubOffice.page(id: route.id, state: linkedState)
+        } else {
+            CheinRoutedPage(id: route.id, state: linkedState, params: params) { laneFallback(route.id) }
+        }
     }
 
-    @ViewBuilder private var laneFallback: some View {
-        let route = OfficeRoutes.parse(pageID)
-        if route.id == "club-customer-detail" {
-            CustomerDetailScreen(state: "normal", memberId: route.memberId ?? 41)
-        } else {
-            VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
-                CheinBackButton { office.back() }
-                OfficeText(copy: OfficeRoutes.title(route.id), style: .largeTitle, weight: .bold)
-            }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(CheinColor.ground.ignoresSafeArea())
+    /// Previews and unit tests run without the app resolver: a titled page with a back button.
+    private func laneFallback(_ id: String) -> some View {
+        return VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
+            CheinBackButton { office.back() }
+            OfficeText(copy: OfficeRoutes.title(id), style: .largeTitle, weight: .bold)
         }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(CheinColor.ground.ignoresSafeArea())
     }
 }
 
@@ -219,6 +228,20 @@ enum OfficeRoutes {
             }
         }
         return (id, memberId)
+    }
+
+    /// The link's query (`?a=1&b=2`) as route params.
+    static func params(_ raw: String) -> [String: String] {
+        let parts = raw.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+        var result: [String: String] = [:]
+        guard parts.count > 1 else { return result }
+        for pair in parts[1].split(separator: "&") {
+            let item = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            if item.count == 2 {
+                result[String(item[0])] = String(item[1])
+            }
+        }
+        return result
     }
 
     static func title(_ pageID: String) -> CheinCopy {
@@ -870,18 +893,37 @@ struct OfficeShareSheet: View {
     }
 }
 
+/// Prototype `B.mark(name, src, size)`: a round avatar — the fixture's own picture (aspect-fill,
+/// `object-fit:cover`) when it has one, otherwise the name's first character on the raised fill.
 struct OfficeMark: View {
     let name: String
     var diameter: CGFloat = CheinSpace.hit
+    /// Picture path relative to `assets/`, exactly as the prototype fixture writes it. Empty = initial.
+    var avatar: String = ""
 
     var body: some View {
-        Text(String(name.prefix(1)))
-            .font(.chein(.body, weight: .semibold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(width: diameter, height: diameter)
-            .background(CheinColor.secondaryFill, in: Circle())
-            .accessibilityHidden(true)
+        Group {
+            if avatar.isEmpty {
+                Text(String((name.isEmpty ? "城" : name).prefix(1)))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: diameter, height: diameter)
+                    .background(CheinColor.secondaryFill, in: Circle())
+            } else {
+                CheinPicture(avatar)
+                    .frame(width: diameter, height: diameter)
+                    .background(CheinColor.secondaryFill)
+                    .clipShape(Circle())
+            }
+        }
+        .accessibilityHidden(true)
     }
+}
+
+/// `B.AV` in clubs-b/00-shared.js — the club fixtures' avatars, in the prototype's order.
+enum OfficeAvatar {
+    static let all: [String] = ["clubs-b/memoji-1.webp", "clubs-b/memoji-2.webp", "clubs-b/memoji-3.webp", "avatar.jpg", "clubs-b/d_profile.webp"]
+    static let linXia = all[0]
 }
 
 struct OfficeFieldLabel: View {
