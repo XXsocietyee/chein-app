@@ -245,7 +245,7 @@ struct L17TopicDetail: View {
         VStack(spacing: CheinSpace.side) {
             L17Icon(name: "info.circle", style: .title1, color: CheinColor.textSecondary)
             L17Text(L17Copy("链接已失效", "Link has expired"), style: .body, weight: .semibold, alignment: .center)
-            Button(action: { session.report(L17Copy("已返回上一页", "Went back")) }) {
+            Button(action: { session.back() }) {
                 L17Text(L17Copy("返回", "Back"), style: .subhead, weight: .semibold, color: CheinColor.primaryText)
                     .padding(.horizontal, CheinSpace.titleToContent - 2)
                     .frame(minHeight: CheinHit.minimum)
@@ -262,7 +262,7 @@ struct L17TopicDetail: View {
     private func nav(solid: Bool, menu: Bool) -> some View {
         let titled = state == "route" || solid
         return HStack(spacing: 0) {
-            CheinBackButton {}
+            L17BackButton()
             Spacer(minLength: L17Metric.tight)
             if menu {
                 L17IconButton(name: "ellipsis", label: L17Copy("更多", "More"), action: openMore)
@@ -2530,7 +2530,7 @@ struct L17TopicTickets: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                CheinBackButton {}
+                L17BackButton()
                 Spacer(minLength: L17Metric.tight)
                 L17IconButton(name: "magnifyingglass", label: L17Copy("搜索", "Search")) { session.go(CheinLink.to("topic-list")) }
             }
