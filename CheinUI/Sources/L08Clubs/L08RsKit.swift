@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // Shared pieces for the club list / ops pages in ClubRest.swift (成员, 我的俱乐部, 勋章, 报名名册, 入会申请).
 // They mirror the prototype's `clubs-a-*` fragments: nav row + large title, `clubs-a-mini` pills,
@@ -204,14 +205,20 @@ struct L08RsAvatar: View {
     @Environment(\.cheinLang) private var lang
     let name: CheinCopy
     var size: CGFloat = CheinHit.minimum
+    /// Prototype avatar picture (`assets/…` without the prefix); empty falls back to the initial.
+    var path: String = ""
 
     var body: some View {
-        Text(String(name.text(lang).prefix(1)))
-            .font(.chein(.subhead, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(width: size, height: size)
-            .background(CheinColor.secondaryFill, in: Circle())
-            .accessibilityHidden(true)
+        if path.isEmpty {
+            Text(String(name.text(lang).prefix(1)))
+                .font(.chein(.subhead, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: size, height: size)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .accessibilityHidden(true)
+        } else {
+            L08Face(path: path, side: size)
+        }
     }
 }
 
@@ -459,6 +466,7 @@ struct L08RsTeam: Identifiable {
     let summary: CheinCopy
     let money: [L08RsMoney]
     let tickets: [L08RsTicket]
+    var picture: String = ""
 
     static let all: [L08RsTeam] = [
         L08RsTeam(
@@ -484,7 +492,8 @@ struct L08RsTeam: Identifiable {
                     L08RsReg(id: "r6", name: CheinCopy(zh: "老周", en: "Lao Zhou"), redeemed: true)
                 ]),
                 L08RsTicket(id: "k3", name: CheinCopy(zh: "早鸟票", en: "Early bird ticket"), count: CheinCopy(zh: "0 人", en: "0 people"), regs: [])
-            ]
+            ],
+            picture: "clubs-a/d_frametu.jpg"
         ),
         L08RsTeam(
             id: "t2",
@@ -496,7 +505,8 @@ struct L08RsTeam: Identifiable {
             money: [
                 L08RsMoney(id: "m3", title: CheinCopy(zh: "12-14 14:00 场", en: "12-14 14:00 session"), received: "¥1,056.00", refunded: "¥0.00", net: "¥1,056.00", cancelled: false)
             ],
-            tickets: []
+            tickets: [],
+            picture: "treasure-hunter.jpg"
         )
     ]
 }

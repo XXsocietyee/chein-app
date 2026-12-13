@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // club-roles, club-group-code, club-notify, club-transfer (proto ops.js + zz-club3.js) and club-ai-plan (zz-fix.js).
 // Moved out of ClubRest.swift so the owner-tool pages live in one file.
@@ -1025,6 +1026,8 @@ struct ClubTransferPage: View {
         (CheinCopy(zh: "林野", en: "Lin Ye"), CheinCopy(zh: "领队 · 带队 12 次", en: "Lead · Led 12 times")),
         (CheinCopy(zh: "老周", en: "Lao Zhou"), CheinCopy(zh: "成员 · 加入 1 年", en: "Member · Joined 1 year ago"))
     ]
+    /// zz-club3 transfer candidates' memoji, in the same order as `people`.
+    private let faces: [String] = ["member/memoji-2.webp", "member/memoji-1.webp", "member/memoji-3.webp"]
 
     init(state: String) {
         self.state = state
@@ -1069,7 +1072,7 @@ struct ClubTransferPage: View {
                                 withAnimation(CheinMotion.glass) { selected = index }
                             } label: {
                                 HStack(alignment: .center, spacing: CheinRadius.s) {
-                                    L08OpAvatar(name: person.0, size: CheinSpace.titleToContent + CheinRadius.s)
+                                    L08OpAvatar(name: person.0, size: CheinSpace.titleToContent + CheinRadius.s, path: faces[index % faces.count])
                                     VStack(alignment: .leading, spacing: 0) {
                                         L08Text(copy: person.0, style: .body, weight: .semibold)
                                         L08Text(copy: person.1, style: .footnote, color: CheinColor.textSecondary)

@@ -1,6 +1,7 @@
 import CheinRoute
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct L08Route: Hashable {
     let pageID: String

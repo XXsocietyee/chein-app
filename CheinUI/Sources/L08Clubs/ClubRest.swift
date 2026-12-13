@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct ClubMembersPage: View {
     @EnvironmentObject private var session: L08Session
@@ -170,7 +171,7 @@ struct ClubMembersPage: View {
             HStack(spacing: CheinRadius.s) {
                 Button { session.open("friend-profile") } label: {
                     HStack(spacing: CheinRadius.s) {
-                        L08RsAvatar(name: person.name, size: CheinHit.minimum - CheinRadius.xs / 2)
+                        L08RsAvatar(name: person.name, size: CheinHit.minimum - CheinRadius.xs / 2, path: person.avatar)
                         VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                             HStack(spacing: CheinRadius.xs * 0.75) {
                                 L08Text(copy: person.name, style: .body, weight: .semibold)
@@ -386,23 +387,10 @@ struct ClubMinePage: View {
         .buttonStyle(L08ClubFormsPressStyle())
     }
 
-    private func logo(_ club: L08Club) -> String {
-        switch club.id {
-        case "c1": return "moon.stars"
-        case "c2": return "camera"
-        case "c3": return "fork.knife"
-        default: return "camera.aperture"
-        }
-    }
-
     private func clubRow(_ club: L08Club, state: String, index: Int) -> some View {
         Button { session.open("club-detail", state: state) } label: {
             HStack(spacing: CheinRadius.s) {
-                Image(systemName: logo(club))
-                    .font(.chein(.title2, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                L08Thumb(path: club.logo.isEmpty ? "clubs-a/d_logo.png" : club.logo, width: 64, height: 64, radius: CheinRadius.m)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     L08Text(copy: club.name, style: .body, weight: .semibold)
                     L08Text(copy: CheinCopy(zh: "\(club.type.zh) · \(club.members) 名成员 · \(club.policy.zh)", en: "\(club.type.en) · \(club.members) members · \(club.policy.en)"), style: .footnote, color: CheinColor.textTertiary)
@@ -638,7 +626,7 @@ struct ClubBadgesPage: View {
                         }
                         Button { grant(id, to: person) } label: {
                             HStack(spacing: CheinRadius.s) {
-                                L08RsAvatar(name: person.name, size: CheinHit.minimum - CheinRadius.s)
+                                L08RsAvatar(name: person.name, size: CheinHit.minimum - CheinRadius.s, path: person.avatar)
                                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                                     L08Text(copy: person.name, style: .body, weight: .semibold)
                                     L08Text(copy: person.role == "owner" ? L08Strings.host : person.joined, style: .footnote, color: CheinColor.textTertiary)
@@ -866,11 +854,7 @@ struct ClubEnrollPage: View {
         return VStack(alignment: .leading, spacing: 0) {
             Button { toggle(team.id) } label: {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
-                    Image(systemName: team.symbol)
-                        .font(.chein(.title2, weight: .semibold))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .frame(width: CheinSpace.rowHeight + CheinRadius.xs, height: CheinSpace.rowHeight + CheinRadius.xs)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                    L08Thumb(path: team.picture, width: 91, height: 91, radius: CheinRadius.s)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                         L08Text(copy: team.name, style: .body, weight: .bold)
                         L08Text(copy: CheinCopy(zh: "\(team.date) · 已报名 \(team.signups) 人", en: "\(team.date) · \(team.signups) signed up"), style: .footnote, color: CheinColor.textTertiary)
@@ -998,7 +982,7 @@ struct ClubEnrollPage: View {
                 HStack(spacing: CheinRadius.s) {
                     Button { session.open(CheinLink.to("club-checkin")) } label: {
                         HStack(spacing: CheinRadius.s) {
-                            L08RsAvatar(name: reg.name, size: CheinHit.minimum - CheinRadius.m + CheinRadius.xs / 4)
+                            L08RsAvatar(name: reg.name, size: CheinHit.minimum - CheinRadius.m + CheinRadius.xs / 4, path: (L08Data.people.first { $0.name.zh == reg.name.zh } ?? L08Data.people[5]).avatar)
                             L08Text(copy: reg.name, style: .body)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -1092,7 +1076,7 @@ struct ClubJoinRequestsPage: View {
     private func requestRow(_ row: L08JoinRequest) -> some View {
         let busy = leaving[row.id] != nil
         return HStack(alignment: .top, spacing: CheinRadius.s) {
-            L08RsAvatar(name: row.name, size: CheinHit.minimum)
+            L08RsAvatar(name: row.name, size: CheinHit.minimum, path: row.avatar)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 0.75) {
                     L08Text(copy: row.name, style: .body, weight: .semibold)
@@ -1192,10 +1176,11 @@ struct L08JoinRequest: Identifiable {
     let when: CheinCopy
     let note: CheinCopy
     let mutual: CheinCopy
+    var avatar: String = ""
     static let samples: [L08JoinRequest] = [
-        L08JoinRequest(id: "r1", name: CheinCopy(zh: "小满", en: "Xiao Man"), when: CheinCopy(zh: "10 分钟前", en: "10 min ago"), note: CheinCopy(zh: "想拍外滩夜景，周五晚上都有空", en: "Want to shoot the Bund at night. Free every Friday evening."), mutual: CheinCopy(zh: "阿柚 等 2 位成员是好友", en: "Friends with Ayou and 2 other members")),
-        L08JoinRequest(id: "r2", name: CheinCopy(zh: "Kiki", en: "Kiki"), when: CheinCopy(zh: "1 小时前", en: "1h ago"), note: CheinCopy(zh: "苏州河摄影社的，想一起走夜行线", en: "From the Suzhou Creek photo club, wants to join the night walk"), mutual: CheinCopy(zh: "", en: "")),
-        L08JoinRequest(id: "r3", name: CheinCopy(zh: "阿北", en: "A-Bei"), when: CheinCopy(zh: "昨天", en: "Yesterday"), note: CheinCopy(zh: "", en: ""), mutual: CheinCopy(zh: "杭州 · 第一次来上海", en: "Hangzhou · First time in Shanghai"))
+        L08JoinRequest(id: "r1", name: CheinCopy(zh: "小满", en: "Xiao Man"), when: CheinCopy(zh: "10 分钟前", en: "10 min ago"), note: CheinCopy(zh: "想拍外滩夜景，周五晚上都有空", en: "Want to shoot the Bund at night. Free every Friday evening."), mutual: CheinCopy(zh: "阿柚 等 2 位成员是好友", en: "Friends with Ayou and 2 other members"), avatar: "member/memoji-2.webp"),
+        L08JoinRequest(id: "r2", name: CheinCopy(zh: "Kiki", en: "Kiki"), when: CheinCopy(zh: "1 小时前", en: "1h ago"), note: CheinCopy(zh: "苏州河摄影社的，想一起走夜行线", en: "From the Suzhou Creek photo club, wants to join the night walk"), mutual: CheinCopy(zh: "", en: ""), avatar: "member/memoji-1.webp"),
+        L08JoinRequest(id: "r3", name: CheinCopy(zh: "阿北", en: "A-Bei"), when: CheinCopy(zh: "昨天", en: "Yesterday"), note: CheinCopy(zh: "", en: ""), mutual: CheinCopy(zh: "杭州 · 第一次来上海", en: "Hangzhou · First time in Shanghai"), avatar: "avatar.jpg")
     ]
 }
 
