@@ -1003,6 +1003,8 @@ struct AccountBanner: View {
     var actionTitle: CheinCopy?
     /// proto .member-spin inside the banner while a save is in flight.
     var busy: Bool = false
+    /// Overrides the tone glyph (proto ui.offline uses wifioff).
+    var glyph: String?
     var action: (() -> Void)?
 
     var body: some View {
@@ -1010,7 +1012,7 @@ struct AccountBanner: View {
             if busy {
                 AccountSpinner(color: color, size: CheinRadius.m)
             } else {
-                Image(systemName: symbol)
+                Image(systemName: glyph ?? symbol)
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(color)
             }

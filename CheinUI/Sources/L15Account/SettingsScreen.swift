@@ -19,7 +19,7 @@ struct SettingsScreen: View {
             ScrollView {
                 AccountLargeTitle(title: C("设置", "Settings"))
                 if phase == "offline" {
-                    LaneBanner(tone: .failure, text: C("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"))
+                    AccountBanner(tone: .failure, text: C("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"), glyph: "wifi.slash")
                 }
                 AccountGroup(rise: 0) {
                     firstRow
@@ -76,7 +76,8 @@ struct SettingsScreen: View {
                     AccountRow(title: C("账号注销", "Delete account"), systemImage: "person.crop.circle.badge.xmark", action: { hub.go(CheinLink.to("deregister")) })
                     AccountRow(title: C("关于", "About"), systemImage: "info.circle", action: { hub.go(CheinLink.to("about")) })
                 }
-                .padding(.top, CheinSpace.sectionTop)
+                // proto: a 22 pt spacer before the 协议 / 注销 / 关于 group.
+                .padding(.top, CheinRadius.card)
                 if phase != "signed-out" {
                     Button {
                         deck.dialog(
@@ -85,7 +86,7 @@ struct SettingsScreen: View {
                             confirm: C("退出", "Sign out")
                         ) { hub.go(CheinLink.to("me"), state: "signed-out") }
                     } label: {
-                        HStack(spacing: AccountMetrics.tight) {
+                        HStack(spacing: AccountMetrics.stackGap) {
                             Image(systemName: "rectangle.portrait.and.arrow.right")
                             Text(hub.text(C("退出账号", "Sign out")))
                                 .fixedSize(horizontal: false, vertical: true)
@@ -98,8 +99,9 @@ struct SettingsScreen: View {
                     }
                     .buttonStyle(LanePressStyle())
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinSpace.sectionTop)
-                    .padding(.bottom, CheinSpace.sectionTop)
+                    // proto logout .pad: margin 26 0 40.
+                    .padding(.top, CheinSpace.titleToContent + 2)
+                    .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s - 2)
                 }
             }
         }
@@ -127,8 +129,7 @@ struct SettingsScreen: View {
                     refreshingPermission = true
                 })
                 if refreshingPermission {
-                    ProgressView()
-                        .tint(CheinColor.textSecondary)
+                    AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
                         .padding(.trailing, CheinSpace.side + CheinHit.minimum)
                         .allowsHitTesting(false)
                 }
@@ -331,43 +332,5 @@ private struct GovernanceSheet: View {
             }
             .padding(.top, CheinSpace.side)
         }
-    }
-}
-
-private struct LaneBanner: View {
-    @EnvironmentObject private var hub: AccountHub
-    enum Tone { case info, success, failure }
-    var tone: Tone = .info
-    let text: CheinCopy
-    var actionTitle: CheinCopy?
-    var action: (() -> Void)?
-
-    var body: some View {
-        let ink = tone == .failure ? CheinColor.destructive : (tone == .success ? CheinColor.success : CheinColor.accent)
-        let wash = (tone == .failure ? CheinColor.sealInk : ink).opacity(0.14)
-        HStack(alignment: .center, spacing: AccountMetrics.tight) {
-            Image(systemName: tone == .failure ? "exclamationmark.triangle" : (tone == .success ? "checkmark.circle" : "info.circle"))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(ink)
-            Text(hub.text(text))
-                .font(.chein(.footnote))
-                .foregroundStyle(ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let actionTitle, let action {
-                Button(action: action) {
-                    Text(hub.text(actionTitle))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(LanePressStyle())
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, AccountMetrics.tight)
-        .background(wash, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
     }
 }
