@@ -20,7 +20,8 @@ public enum L19Games {
         ),
         CheinPageSpec(
             id: "play-session",
-            title: "游玩",
+            // zz-games.js: def('play-session', 'orient', { title: '城市定向' }) — the play screen is the theme-world game
+            title: "城市定向",
             states: ["normal", "loading", "intro", "flight", "gate", "leg", "hold", "journal", "story", "success", "free", "ended", "offline", "need-pass", "signup", "signed-out", "error", "empty", "missing-param"]
         ),
         CheinPageSpec(

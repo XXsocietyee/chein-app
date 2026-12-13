@@ -26,6 +26,15 @@ enum L19GameFile {
         return L19Media.locate(relative)
     }
 
+    /// zz-games.js titles (i18n.js English): 城市大富翁 City Monopoly, 城市迷雾 City Mist, 城市定向 City Orienteering.
+    static func title(for pageID: String) -> CheinCopy {
+        switch pageID {
+        case "monopoly": return CheinCopy(zh: "城市大富翁", en: "City Monopoly")
+        case "city-fog": return CheinCopy(zh: "城市迷雾", en: "City Mist")
+        default: return CheinCopy(zh: "城市定向", en: "City Orienteering")
+        }
+    }
+
     static func cover(for pageID: String) -> String {
         switch pageID {
         case "monopoly": return "cover-9914601"
@@ -100,7 +109,7 @@ struct L19GameShell: View {
             )
             .ignoresSafeArea()
             L19Empty(
-                title: L19Games.title(for: model.pageID),
+                title: L19GameFile.title(for: model.pageID).text(lang),
                 detail: L19Copy.gameMissing.text(lang),
                 actionTitle: L19Copy.back.text(lang),
                 action: { model.leaveGame() }
