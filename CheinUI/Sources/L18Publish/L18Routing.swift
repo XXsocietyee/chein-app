@@ -79,7 +79,9 @@ private struct L18RoutePushModifier: ViewModifier {
                         .background(CheinColor.ground.ignoresSafeArea())
                         .offset(x: onScreen ? 0 : width)
                         .shadow(color: CheinColor.primaryText.opacity(0.35), radius: CheinRadius.m, x: -CheinRadius.xs, y: 0)
-                        .l18SwipeBack { pop() }
+                        // A lane page swipes itself back through `l18PopAction`, so its own guards
+                        // (unsaved-draft dialogs, open sheets) apply; only other lanes' pages need this one.
+                        .l18SwipeBack(enabled: !L18RoutePage.ownsPage(page.pageID)) { pop() }
                         .id(page.token)
                 }
             }
@@ -106,41 +108,53 @@ private struct L18RoutePushModifier: ViewModifier {
     }
 }
 
-/// The pushed page itself: lane pages render directly, other lanes' pages through `CheinRoutedPage`.
-/// An opaque round back button sits where the navigation bar's back control would be, covering the
-/// pushed page's own back control (which cannot pop this lane's push).
+/// The pushed page itself: lane pages render directly and pop themselves through `l18PopAction`
+/// (their own back button, swipe and in-page `data-back` controls, with their unsaved-change guards);
+/// other lanes' pages render through `CheinRoutedPage` under an opaque round back button that covers
+/// their own back control (which cannot pop this lane's push).
 private struct L18RoutePage: View {
     @Environment(\.cheinLang) private var lang
     var route: L18Route
     var back: () -> Void
     @State private var backs = 0
 
+    static func ownsPage(_ id: String) -> Bool {
+        L18Publish.pages.contains(where: { $0.id == id })
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .environment(\.l18PopAction, L18PopAction(run: back))
-            Button {
-                backs += 1
-                back()
-            } label: {
-                Image(systemName: "chevron.left")
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.hit, height: CheinSpace.hit)
-                    .background(CheinColor.surface, in: Circle())
-                    .contentShape(Circle())
+            if !Self.ownsPage(route.pageID) {
+                coverBack
             }
-            .buttonStyle(L18PressStyle(scale: 0.88))
-            .padding(.leading, CheinSpace.side)
-            .padding(.top, CheinRadius.xs)
-            .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
-            .cheinHaptic(.light, trigger: backs)
         }
     }
 
+    /// Another lane's page keeps its own back control, which cannot pop this push; this one covers it.
+    private var coverBack: some View {
+        Button {
+            backs += 1
+            back()
+        } label: {
+            Image(systemName: "chevron.left")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                .background(CheinColor.surface, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(L18PressStyle(scale: 0.88))
+        .padding(.leading, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
+        .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
+        .cheinHaptic(.light, trigger: backs)
+    }
+
     @ViewBuilder private var page: some View {
-        if L18Publish.pages.contains(where: { $0.id == route.pageID }) {
+        if Self.ownsPage(route.pageID) {
             L18PublishScreen(pageID: route.pageID, state: route.state)
         } else {
             CheinRoutedPage(id: route.pageID, state: route.state, params: route.params) {
