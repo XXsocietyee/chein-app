@@ -1290,9 +1290,16 @@ struct ClubApplyPage: View {
 
     // MARK: chrome
 
-    private func header(showsStep: Bool) -> some View {
+    /// `overImage`: the intro hero sits under the chevron, so it gets the glass circle
+    /// (prototype `.navbtn` over imagery); plain-ground steps keep the bare chevron.
+    private func header(showsStep: Bool, overImage: Bool = false) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            CheinBackButton { goBack() }
+            if overImage {
+                CheinBackButton { goBack() }
+                    .background(.ultraThinMaterial, in: Circle())
+            } else {
+                CheinBackButton { goBack() }
+            }
             Spacer(minLength: CheinSpace.side)
             if showsStep {
                 Text("\(step) / 4")
@@ -1326,7 +1333,7 @@ struct ClubApplyPage: View {
             .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
         }
         .overlay(alignment: .topLeading) {
-            header(showsStep: false)
+            header(showsStep: false, overImage: true)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "主理人申请封面", en: "Host application cover").text(lang)))
@@ -1902,9 +1909,15 @@ struct ClubCreatePage: View {
 
     // MARK: chrome
 
-    private func header(showsStep: Bool) -> some View {
+    /// `overImage`: glass circle over the intro hero; bare chevron on plain ground.
+    private func header(showsStep: Bool, overImage: Bool = false) -> some View {
         HStack {
-            CheinBackButton { goBack() }
+            if overImage {
+                CheinBackButton { goBack() }
+                    .background(.ultraThinMaterial, in: Circle())
+            } else {
+                CheinBackButton { goBack() }
+            }
             Spacer(minLength: CheinSpace.side)
             if showsStep {
                 Text("\(step) / 4")
@@ -1982,7 +1995,7 @@ struct ClubCreatePage: View {
         }
         .overlay(alignment: .topLeading) {
             if mode == "intro" {
-                header(showsStep: false)
+                header(showsStep: false, overImage: true)
             }
         }
         .safeAreaInset(edge: .bottom) {

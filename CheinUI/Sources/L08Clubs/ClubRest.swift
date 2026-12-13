@@ -343,11 +343,17 @@ struct ClubMinePage: View {
 
     var body: some View {
         L08RsPage(title: CheinCopy(zh: "俱乐部", en: "Clubs"), forceBack: false) {
-            L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) {
-                pushes += 1
-                pushed = L08DtPush(page: "search", state: "normal", params: ["scope": "club"], token: pushes)
+            // Prototype `nav.right` renders `.glass-btn`: 44 pt glass circles side by side.
+            HStack(spacing: CheinRadius.s) {
+                L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) {
+                    pushes += 1
+                    pushed = L08DtPush(page: "search", state: "normal", params: ["scope": "club"], token: pushes)
+                }
+                .background(.ultraThinMaterial, in: Circle())
+                L08IconButton(symbol: "plus", label: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
+                    .background(.ultraThinMaterial, in: Circle())
             }
-            L08IconButton(symbol: "plus", label: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
+            .padding(.trailing, CheinRadius.xs)
         } content: {
             content
         }

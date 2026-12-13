@@ -70,15 +70,17 @@ struct L08RsTitle: View {
     var subtitle: CheinCopy?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+        // `.lt{margin-bottom:22px}` + `.clubs-a-sub{margin-top:-2px}`: ~20 pt between title and subtitle.
+        VStack(alignment: .leading, spacing: subtitle == nil ? 0 : CheinRadius.m) {
             L08Text(copy: title, style: .largeTitle, weight: .bold)
             if let subtitle {
                 L08Text(copy: subtitle, style: .footnote, color: CheinColor.textTertiary)
-                    .padding(.bottom, CheinRadius.xs)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
+        // `.screen:not(.is-root)>.lt{margin-bottom:24px}`: the page stack's 16 pt + 8 pt = 24 pt to content.
+        .padding(.bottom, CheinRadius.xs)
     }
 }
 
