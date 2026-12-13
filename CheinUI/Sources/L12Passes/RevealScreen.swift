@@ -102,12 +102,14 @@ struct PassRevealScreen: View {
 
     private var gold: some View {
         GeometryReader { geo in
+            // .grad: transparent 0 → #2A1E08 30 % → #8A6414 55 % → #D4A72C 80 % → #F2CF63 100 %
             LinearGradient(
-                colors: [
-                    CheinColor.ground.opacity(0),
-                    CheinColor.warning.opacity(0.35),
-                    CheinColor.warning.opacity(0.72),
-                    CheinColor.warning
+                stops: [
+                    .init(color: CheinColor.ground.opacity(0), location: 0),
+                    .init(color: CheinColor.warning.opacity(0.16), location: 0.3),
+                    .init(color: CheinColor.warning.opacity(0.52), location: 0.55),
+                    .init(color: CheinColor.warning.opacity(0.84), location: 0.8),
+                    .init(color: CheinColor.warning, location: 1)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -115,7 +117,8 @@ struct PassRevealScreen: View {
             .frame(height: geo.size.height * 0.62)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .offset(y: showGradient ? geo.size.height * 0.14 : geo.size.height)
-            .animation(reduceMotion ? nil : CheinMotion.push, value: showGradient)
+            // transform 1.1s cubic-bezier(.2,.7,.2,1): a long, critically damped rise
+            .animation(reduceMotion ? nil : L12RevealMotion.rise, value: showGradient)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -129,15 +132,15 @@ struct PassRevealScreen: View {
                     .font(.chein(.caption, weight: .semibold))
                     .tracking(4)
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
-                    .rise(showEyebrow, distance: L12Metric.tight, reduce: reduceMotion)
+                    .rise(showEyebrow, distance: L12Metric.tight + 1, reduce: reduceMotion)
                 Text(active ? L12Copy.allPlayable.text(lang) : L12Copy.winKey.text(lang))
                     .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .rise(showHeadline, distance: L12Metric.tight, reduce: reduceMotion)
+                    .rise(showHeadline, distance: L12Metric.tight + 1, reduce: reduceMotion)
                 Text(active ? L12Copy.untilDec29.text(lang) : L12Copy.holdPass.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
-                    .rise(showParagraph, distance: L12Metric.tight, reduce: reduceMotion)
+                    .rise(showParagraph, distance: L12Metric.tight + 1, reduce: reduceMotion)
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -150,10 +153,10 @@ struct PassRevealScreen: View {
                 }
             }
             .opacity(showButton ? 1 : 0)
-            .offset(y: showButton ? 0 : L12Metric.tight)
+            .offset(y: showButton ? 0 : L12Metric.tight + 1)
             .allowsHitTesting(showButton)
             .accessibilityHidden(!showButton)
-            .animation(reduceMotion ? nil : CheinMotion.push, value: showButton)
+            .animation(reduceMotion ? nil : L12RevealMotion.text, value: showButton)
         }
         .padding(.horizontal, CheinSpace.sectionTop)
         .padding(.bottom, CheinSpace.sectionTop + CheinSpace.side)
@@ -236,6 +239,13 @@ private extension View {
         opacity(on ? 1 : 0)
             .offset(y: on ? 0 : distance)
             .accessibilityHidden(!on)
-            .animation(reduce ? nil : CheinMotion.push, value: on)
+            .animation(reduce ? nil : L12RevealMotion.text, value: on)
     }
+}
+
+/// The reveal's slow timings, derived from the design springs:
+/// `.grad` rises over 1.1 s, each `.in` line fades + lifts 9 px over .55 s.
+fileprivate enum L12RevealMotion {
+    static let rise: Animation = CheinMotion.sheet.speed(0.3)
+    static let text: Animation = CheinMotion.push.speed(0.65)
 }
