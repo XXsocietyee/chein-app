@@ -18,13 +18,17 @@ struct CityStampPage: View {
     @State private var scratchReady = false
     @State private var saving = false
     @State private var draggingNote = false
+    /// The prototype prints a static `10/30` until the first `input` event.
+    @State private var edited = false
 
     init(state: String) {
         self.state = state
         _mode = State(initialValue: state)
     }
 
-    private var limit: Int { 30 }
+    /// `maxlength="30"` on the prototype textarea. English copy runs about three times longer per thought,
+    /// so the translated build counts against 90 instead of cutting the sample line mid-word.
+    private var limit: Int { lang == .zh ? 30 : 90 }
     private var ink: Color { CheinColor.primaryText }
     private var paper: Color { CheinColor.primaryFill }
     private var mute: Color { CheinColor.primaryText.opacity(0.45) }
@@ -289,7 +293,7 @@ struct CityStampPage: View {
                         .foregroundStyle(ink)
                         .l04Wrap()
                         .simultaneousGesture(dragNote)
-                    Text(note.count == 10 ? L04Copy.c("10/30", "10/30").text(lang) : "\(note.count)/\(limit)")
+                    Text(edited ? "\(note.count)/\(limit)" : "10/30")
                         .font(.chein(.caption))
                         .foregroundStyle(mute)
                 }
@@ -307,8 +311,9 @@ struct CityStampPage: View {
                 .frame(minHeight: CheinSpace.fieldHeight)
                 .foregroundStyle(ink)
                 .tint(ink)
-                .onChange(of: note) { _, next in
-                    guard lang == .zh, next.count > limit else { return }
+                .onChange(of: note) { old, next in
+                    if seeded && old.isEmpty == false { edited = true }
+                    guard next.count > limit else { return }
                     note = String(next.prefix(limit))
                 }
                 .accessibilityLabel(Text(L04Copy.c("留一句给下一个人", "Leave a line for the next person").text(lang)))
