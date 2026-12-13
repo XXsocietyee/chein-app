@@ -236,62 +236,6 @@ struct L05RptPaper: View {
     }
 }
 
-/// Stylised street map used behind the replay route (the prototype uses a dark / light map photo).
-struct L05RptMap: View {
-    var light: Bool = false
-
-    var body: some View {
-        Canvas { context, size in
-            let ink = light ? CheinColor.primaryText.opacity(0.1) : CheinColor.textPrimary.opacity(0.07)
-            let major = light ? CheinColor.primaryText.opacity(0.16) : CheinColor.textPrimary.opacity(0.12)
-            let step = CheinSpace.titleToContent + CheinRadius.s
-            var minor = Path()
-            var x: CGFloat = -size.height
-            while x < size.width + size.height {
-                minor.move(to: CGPoint(x: x, y: 0))
-                minor.addLine(to: CGPoint(x: x + size.height * 0.35, y: size.height))
-                x += step
-            }
-            var y: CGFloat = 0
-            while y < size.height {
-                minor.move(to: CGPoint(x: 0, y: y))
-                minor.addLine(to: CGPoint(x: size.width, y: y - size.width * 0.12))
-                y += step
-            }
-            context.stroke(minor, with: .color(ink), lineWidth: 1)
-            var roads = Path()
-            roads.move(to: CGPoint(x: 0, y: size.height * 0.72))
-            roads.addCurve(
-                to: CGPoint(x: size.width, y: size.height * 0.3),
-                control1: CGPoint(x: size.width * 0.35, y: size.height * 0.62),
-                control2: CGPoint(x: size.width * 0.6, y: size.height * 0.18)
-            )
-            roads.move(to: CGPoint(x: size.width * 0.28, y: 0))
-            roads.addLine(to: CGPoint(x: size.width * 0.46, y: size.height))
-            context.stroke(roads, with: .color(major), lineWidth: CheinRadius.xs / 2)
-            var river = Path()
-            river.move(to: CGPoint(x: size.width * 0.78, y: 0))
-            river.addCurve(
-                to: CGPoint(x: size.width * 0.92, y: size.height),
-                control1: CGPoint(x: size.width * 0.7, y: size.height * 0.4),
-                control2: CGPoint(x: size.width, y: size.height * 0.6)
-            )
-            context.stroke(river, with: .color(CheinColor.accent.opacity(light ? 0.18 : 0.22)), lineWidth: CheinRadius.s)
-        }
-        .overlay {
-            RadialGradient(
-                colors: light
-                    ? [CheinColor.primaryFill.opacity(0), CheinColor.primaryFill.opacity(0.2)]
-                    : [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.7)],
-                center: UnitPoint(x: 0.5, y: 0.45),
-                startRadius: 0,
-                endRadius: CheinSpace.rowHeight * 4
-            )
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 /// `.sk` shimmer block: a soft highlight sweeps every 1.2 s; the block fades in after 0.3 s.
 struct L05RptShimmer: View {
     var height: CGFloat
