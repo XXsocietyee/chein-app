@@ -215,7 +215,7 @@ fileprivate struct L03SealCeremony: View {
             let target = CGSize(width: geo.size.width / 2 - CheinSpace.rowHeight, height: -geo.size.height * 0.46 + CheinSpace.rowHeight)
             ZStack {
                 CheinColor.ground.opacity(wash ? 0.62 : 0)
-                    .background(.ultraThinMaterial.opacity(wash ? 0.6 : 0))
+                    .background(Material.ultraThinMaterial.opacity(wash ? 0.6 : 0))
                     .ignoresSafeArea()
                 VStack(spacing: CheinSpace.sectionTop + CheinSpace.side) {
                     seal
