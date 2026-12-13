@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -214,11 +215,11 @@ struct AppealSheet: View {
             Txt("发生了什么", style: .footnote, weight: .semibold, role: .secondary)
             NoteField(prompt: "例如：我站在老码头 3 号门口，定位一直漂到江对岸", text: $session.appealText, minHeight: CheinSpace.fieldHeight * 2)
             ZStack(alignment: .bottomTrailing) {
-                CheinColor.surface.frame(height: PlayMeasure.tile)
+                CheinPicture("fe-night.jpg").frame(height: 220)
                 FidBTag(zh: "已附现场照片", tone: .success)
                     .padding(CheinRadius.s)
             }
-            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
             .accessibilityLabel(Text(L20Copy.s("已附现场照片").text(lang)))
         }
     }
@@ -477,8 +478,9 @@ struct PlayProofPage: View {
 
     private func scoring(title: String, body: String, retry: Bool) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            CheinColor.surface.frame(height: PlayMeasure.tile)
-                .clipShape(CheinRadius.continuous(CheinRadius.card))
+            CheinPicture("fe-night.jpg").frame(height: 220)
+                .clipShape(CheinRadius.continuous(CheinRadius.m))
+                .accessibilityElement()
                 .accessibilityLabel(Text(L20Copy.s("你拍的照片").text(lang)))
             PlayCard {
                 SpinMark()
@@ -502,15 +504,16 @@ struct PlayProofPage: View {
             : [(true, "能看出是门牌"), (false, "数字反光，看不清年份"), (false, "画面太暗")]
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             ZStack(alignment: .bottomTrailing) {
-                CheinColor.surface
+                CheinPicture("fe-night.jpg")
                 if pass {
                     FidBTag(zh: "已通过", tone: .success)
                         .padding(CheinRadius.s)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
-            .frame(height: PlayMeasure.tile)
-            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .frame(height: 220)
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
+            .accessibilityElement(children: .combine)
             .accessibilityLabel(Text(L20Copy.s("你拍的照片").text(lang)))
             PlayCard {
                 HStack(spacing: CheinSpace.cardGap) {
