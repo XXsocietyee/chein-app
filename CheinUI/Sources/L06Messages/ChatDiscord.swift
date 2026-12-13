@@ -426,14 +426,14 @@ extension L06ChatView {
     func dcEmbedTitle(_ bubble: L06Bubble) -> CheinCopy {
         switch bubble.kind {
         case .location: return CheinCopy(zh: "位置", en: "Location")
-        case .route: return CheinCopy(zh: "城瘾路线", en: "Chein route")
+        case .route: return CheinCopy(zh: "城瘾路线", en: "Chein routes")
         default: return CheinCopy(zh: "活动通知", en: "Event notice")
         }
     }
 
     func dcEmbedFooter(_ bubble: L06Bubble) -> CheinCopy? {
         switch bubble.kind {
-        case .location: return CheinCopy(zh: "导航过去 ›", en: "Get directions ›")
+        case .location: return CheinCopy(zh: "导航过去 ›", en: "Navigate there ›")
         case .card:
             return bubble.topicID == "activity-detail" ? CheinCopy(zh: "查看活动 ›", en: "View event ›") : CheinCopy(zh: "查看详情 ›", en: "View details ›")
         default: return nil

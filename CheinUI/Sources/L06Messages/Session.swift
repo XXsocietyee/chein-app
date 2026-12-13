@@ -104,6 +104,13 @@ final class L06Session: ObservableObject {
     @Published var haptic: CheinHaptic = .selection
     @Published var hapticTick = 0
     @Published var clearedRooms: Set<String> = []
+    /// System lines channel-create / channel-info append to a room's message flow (prototype `c.msgs.push({ type: 'sysline' })`):
+    /// 你创建了群聊，并邀请了… / 你发布了新的置顶公告 / 你把 X 移出了频道 / 你邀请 X 加入了频道.
+    @Published var roomLog: [String: [CheinCopy]] = [:]
+    /// People a freshly created group invited (CH.draft.picks, else 阿柚).
+    var createdPicks: [String] = []
+    /// zz-social.js P.report: every 举报… button opens ONE reason sheet ("举报" + what), never the report page.
+    @Published var reportWhat: CheinCopy?
     var lang: CheinLang = .zh
 
     init(pageID: String, state: String) {
@@ -112,6 +119,20 @@ final class L06Session: ObservableObject {
     }
 
     func text(_ copy: CheinCopy) -> String { copy.text(lang) }
+
+    func report(_ what: CheinCopy = CheinCopy(zh: "内容", en: "content")) {
+        menu = nil
+        dialog = nil
+        bump(.light)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(60))
+            withAnimation(CheinMotion.sheet) { reportWhat = what }
+        }
+    }
+
+    func logRoom(_ roomID: String, _ line: CheinCopy) {
+        roomLog[roomID, default: []].append(line)
+    }
 
     func bump(_ kind: CheinHaptic) {
         haptic = kind
@@ -225,8 +246,17 @@ struct L06Chrome: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
 
+    private var reportShown: Binding<Bool> {
+        Binding(get: { session.reportWhat != nil }, set: { if !$0 { session.reportWhat = nil } })
+    }
+
     var body: some View {
         ZStack {
+            L06DragSheet(isPresented: reportShown) {
+                L06PeopleReportSheet(what: session.reportWhat ?? CheinCopy(zh: "内容", en: "content")) {
+                    session.reportWhat = nil
+                }
+            }
             if session.dialog != nil || session.menu != nil {
                 Color.black.opacity(0.72)
                     .ignoresSafeArea()

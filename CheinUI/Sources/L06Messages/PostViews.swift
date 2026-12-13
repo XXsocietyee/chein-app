@@ -261,7 +261,8 @@ struct PostDetailView: View {
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             Spacer()
-            Button { open("notifications") } label: {
+            // threads.js 查看动态 pushes `notifications`, which zz-messages.js redirects to the one 消息 list.
+            Button { open("im-list") } label: {
                 HStack(spacing: CheinRadius.xs / 2) {
                     L06Label(CheinCopy(zh: "查看动态", en: "View updates"), style: .footnote, color: CheinColor.textTertiary)
                     Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
@@ -434,7 +435,7 @@ struct PostDetailView: View {
             L06MenuItem("收藏", "Save") { session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved") },
             L06MenuItem("复制链接", "Copy link") { session.copyLink() },
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
-            L06MenuItem("举报", "Report", destructive: true) { open("report") }
+            L06MenuItem("举报", "Report", destructive: true) { session.report() }
         ])
     }
 
@@ -449,7 +450,7 @@ struct PostDetailView: View {
         if reply.authorID == "me" {
             items.append(L06MenuItem("删除", "Delete", destructive: true) { deleteReply(reply) })
         } else {
-            items.append(L06MenuItem("举报", "Report", destructive: true) { open("report") })
+            items.append(L06MenuItem("举报", "Report", destructive: true) { session.report() })
         }
         stageMenu(reply.who, items: items)
     }
@@ -682,7 +683,7 @@ struct PostDetailView: View {
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "删除评论", en: "Delete comment").text(lang)))
                         } else {
-                            Button { open("report") } label: {
+                            Button { session.report() } label: {
                                 L06Label(CheinCopy(zh: "举报", en: "Report"), style: .footnote, color: CheinColor.textSecondary)
                                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             }
@@ -975,7 +976,7 @@ struct PostDetailView: View {
         stageMenu(nil, items: [
             L06MenuItem("复制链接", "Copy link") { session.copyLink() },
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
-            L06MenuItem("举报", "Report", destructive: true) { open("report") }
+            L06MenuItem("举报", "Report", destructive: true) { session.report() }
         ])
     }
 
@@ -998,7 +999,7 @@ struct PostDetailView: View {
             L06MenuItem("复制链接", "Copy link") { session.copyLink() },
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
             L06MenuItem("屏蔽", "Block") { session.toast("已屏蔽", "Blocked") },
-            L06MenuItem("举报", "Report", destructive: true) { open("report") }
+            L06MenuItem("举报", "Report", destructive: true) { session.report() }
         ])
     }
 
@@ -1008,7 +1009,7 @@ struct PostDetailView: View {
             L06MenuItem("识别图中二维码", "Scan QR code in image") { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) },
             L06MenuItem("举报", "Report") {
                 showViewer = false
-                open("report")
+                session.report()
             }
         ])
     }
@@ -1056,11 +1057,11 @@ struct PostDetailView: View {
     private static func catalog(_ id: String) -> DetailPost {
         switch id {
         case "p1":
-            return DetailPost(id: "p1", authorID: "me", name: L06People.name("me"), verified: false, topic: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), when: CheinCopy(zh: "2小时", en: "2 h"), text: CheinCopy(zh: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", en: "Last night's Bund Night Walk was great. The third clue is at the Old Dock."), images: 1, likes: 23, comments: 5, reposts: 4, shares: 3, mine: true)
+            return DetailPost(id: "p1", authorID: "me", name: L06People.name("me"), verified: false, topic: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), when: CheinCopy(zh: "2小时", en: "2 h"), text: CheinCopy(zh: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", en: "Last night's Bund Night Walk route was so much fun. The third clue was at Old Dock."), images: 1, likes: 23, comments: 5, reposts: 4, shares: 3, mine: true)
         case "p2":
-            return DetailPost(id: "p2", authorID: "you", name: L06People.name("you"), verified: false, topic: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), when: CheinCopy(zh: "昨天", en: "Yesterday"), text: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Second stop of the film project. The light was just right."), images: 3, likes: 41, comments: 9, reposts: 7, shares: 5, mine: false)
+            return DetailPost(id: "p2", authorID: "you", name: L06People.name("you"), verified: false, topic: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), when: CheinCopy(zh: "昨天", en: "Yesterday"), text: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Film plan stop 2, the light is just right."), images: 3, likes: 41, comments: 9, reposts: 7, shares: 5, mine: false)
         case "hub1":
-            return DetailPost(id: "hub1", authorID: "hub", name: L06People.name("hub"), verified: false, topic: CheinCopy(zh: "城市漫游", en: "City Roam"), when: CheinCopy(zh: "405天前", en: "405 days ago"), text: CheinCopy(zh: "发现小程序的“路线智能规划”太懂上海了！输入外滩、豫园两个目的地，自动生成“老城厢逛吃 + 外滩夜景”一日游路线，还标了豫园里必吃的南翔小笼窗口，懒人直接抄作业～", en: "The route planner really gets Shanghai. Bund and Yu Garden become a day of old-town snacks and a night view, with the must-try Xiaolongbao window marked."), images: 1, likes: 0, comments: 2, reposts: 0, shares: 0, mine: false)
+            return DetailPost(id: "hub1", authorID: "hub", name: L06People.name("hub"), verified: false, topic: CheinCopy(zh: "城市漫游", en: "City Roam"), when: CheinCopy(zh: "405天前", en: "405 days ago"), text: CheinCopy(zh: "发现小程序的“路线智能规划”太懂上海了！输入外滩、豫园两个目的地，自动生成“老城厢逛吃 + 外滩夜景”一日游路线，还标了豫园里必吃的南翔小笼窗口，懒人直接抄作业～", en: "Found the mini-program's “smart route planning” gets Shanghai so well! Enter the Bund and Yu Garden, and it builds a one-day “Old City eats + Bund night view” route, even marking the must-try Nanxiang soup dumpling window in Yu Garden. Lazy folks, just copy it~"), images: 1, likes: 0, comments: 2, reposts: 0, shares: 0, mine: false)
         default:
             return DetailPost(id: "th-a", authorID: "hub", name: CheinCopy(zh: "chein.official", en: "chein.official"), verified: true, topic: CheinCopy(zh: "城市夜行", en: "City night walk"), when: CheinCopy(zh: "23小时", en: "23 h"), text: CheinCopy(zh: "外滩夜行本周更新：第 3 站换到老码头，夜里江面的灯最好看。你还记得第一次走这条线是哪天吗？", en: "Bund Night Walk update this week: stop 3 moves to Old Dock, where the river lights look best at night. Remember what day you first walked this route?"), images: 3, likes: 2935, comments: 50, reposts: 136, shares: 476, mine: false)
         }
@@ -1086,9 +1087,9 @@ struct PostDetailView: View {
 
     private static func seed(_ id: String) -> [L06Comment] {
         [
-            L06Comment(id: id + "c1", who: "lin", text: CheinCopy(zh: "今天沿着街区找到了一处新的城市细节。", en: "Found a new city detail along the block today."), time: CheinCopy(zh: "08-05 10:00", en: "08-05 10:00"), likes: 3, liked: false, follow: false, deleted: false, subs: []),
-            L06Comment(id: id + "c2", who: "you", text: CheinCopy(zh: "收藏了，周末就去抄作业 🥟", en: "Saved this. I'll copy it this weekend."), time: CheinCopy(zh: "08-06 21:13", en: "08-06 21:13"), likes: 12, liked: true, follow: true, deleted: false, subs: [L06Reply(name: L06People.name("hub"), text: CheinCopy(zh: "记得避开周末中午排队高峰～", en: "Skip the weekend lunch rush."))]),
-            L06Comment(id: id + "c3", who: "me", text: CheinCopy(zh: "小笼窗口在九曲桥边上，排队 20 分钟左右。", en: "The Xiaolongbao window is by the zigzag bridge. About a 20-minute line."), time: CheinCopy(zh: "昨天 18:20", en: "Yesterday 18:20"), likes: 1, liked: false, follow: false, deleted: false, subs: []),
+            L06Comment(id: id + "c1", who: "lin", text: CheinCopy(zh: "今天沿着街区找到了一处新的城市细节。", en: "Found a new city detail along the neighborhood today."), time: CheinCopy(zh: "08-05 10:00", en: "08-05 10:00"), likes: 3, liked: false, follow: false, deleted: false, subs: []),
+            L06Comment(id: id + "c2", who: "you", text: CheinCopy(zh: "收藏了，周末就去抄作业 🥟", en: "Saved. Going this weekend to copy the homework 🥟"), time: CheinCopy(zh: "08-06 21:13", en: "08-06 21:13"), likes: 12, liked: true, follow: true, deleted: false, subs: [L06Reply(name: L06People.name("hub"), text: CheinCopy(zh: "记得避开周末中午排队高峰～", en: "Avoid the weekend lunch rush~"))]),
+            L06Comment(id: id + "c3", who: "me", text: CheinCopy(zh: "小笼窗口在九曲桥边上，排队 20 分钟左右。", en: "The xiaolongbao window is by Nine-Turn Bridge; expect about a 20-minute wait."), time: CheinCopy(zh: "昨天 18:20", en: "Yesterday 18:20"), likes: 1, liked: false, follow: false, deleted: false, subs: []),
             L06Comment(id: id + "c4", who: "lin", text: CheinCopy(zh: "", en: ""), time: CheinCopy(zh: "", en: ""), likes: 0, liked: false, follow: false, deleted: true, subs: [])
         ]
     }
@@ -1176,8 +1177,8 @@ struct PostComposeView: View {
     @State private var picSerial = 0
     @FocusState private var typing: Bool
     @State private var drafts: [L06Draft] = [
-        L06Draft(id: "d1", text: CheinCopy(zh: "外滩夜行第三站的线索，我觉得在老码头附近……", en: "The third Bund Night Walk clue feels like it's near the Old Dock…"), when: CheinCopy(zh: "昨天 22:14", en: "Yesterday 22:14"), pics: 1),
-        L06Draft(id: "d2", text: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Second stop of the film project. The light was just right."), when: CheinCopy(zh: "12月6日", en: "Dec 6"), pics: 0)
+        L06Draft(id: "d1", text: CheinCopy(zh: "外滩夜行第三站的线索，我觉得在老码头附近……", en: "I think the clue for Bund Night Walk stop 3 is near Old Dock…"), when: CheinCopy(zh: "昨天 22:14", en: "Yesterday 22:14"), pics: 1),
+        L06Draft(id: "d2", text: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Film plan stop 2, the light is just right."), when: CheinCopy(zh: "12月6日", en: "Dec 6"), pics: 0)
     ]
 
     private let vis: [CheinCopy] = [
@@ -1487,7 +1488,7 @@ struct PostComposeView: View {
                                         .contentShape(Rectangle())
                                 }
                                 .buttonStyle(L06ChannelViewsPressStyle())
-                                .accessibilityLabel(Text(CheinCopy(zh: "删除这张图片", en: "Delete this photo").text(lang)))
+                                .accessibilityLabel(Text(CheinCopy(zh: "删除这张图片", en: "Delete this image").text(lang)))
                             }
                             .id(pic.id)
                             .transition(.scale(scale: 0.6).combined(with: .opacity))
@@ -1752,7 +1753,7 @@ struct PostComposeView: View {
             L06MenuItem("识别图中二维码", "Scan QR code in image") { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) },
             L06MenuItem("举报", "Report") {
                 showViewer = false
-                session.go(CheinLink.to("report"))
+                session.report()
             }
         ])
     }
@@ -1817,8 +1818,10 @@ struct PostComposeView: View {
         }
     }
 
+    /// post.js gotoFeed: `P.nav.switchTab('posts')` + 已发布到 帖文 — the 帖文 root (post-feed, L01) opens with the new post on top.
     private func goFeed() {
-        open("posts", outcome: CheinCopy(zh: "已发布到 帖文", en: "Published to Posts"))
+        session.go(CheinLink.to("post-feed"))
+        session.toast("已发布到 帖文", "Published to Posts")
     }
 
     private func open(_ id: String, outcome: CheinCopy? = nil) {

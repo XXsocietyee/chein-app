@@ -421,9 +421,9 @@ struct FriendProfileView: View {
         if empty { return [] }
         switch person {
         case "you":
-            return [L06PeoplePost(id: "p2", place: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), when: CheinCopy(zh: "昨天", en: "Yesterday"), text: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Second stop of the film project. The light was just right."), symbol: "camera", likes: 41, comments: 9)]
+            return [L06PeoplePost(id: "p2", place: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), when: CheinCopy(zh: "昨天", en: "Yesterday"), text: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Film plan stop 2, the light is just right."), symbol: "camera", likes: 41, comments: 9)]
         case "me":
-            return [L06PeoplePost(id: "p1", place: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), when: CheinCopy(zh: "2 小时前", en: "2 hours ago"), text: CheinCopy(zh: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", en: "Last night's Bund Night Walk was great. The third clue is at the Old Dock."), symbol: "moon.stars", likes: 23, comments: 5)]
+            return [L06PeoplePost(id: "p1", place: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), when: CheinCopy(zh: "2 小时前", en: "2 hours ago"), text: CheinCopy(zh: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", en: "Last night's Bund Night Walk route was so much fun. The third clue was at Old Dock."), symbol: "moon.stars", likes: 23, comments: 5)]
         default:
             return []
         }

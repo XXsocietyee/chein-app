@@ -223,7 +223,7 @@ struct L06ChatView: View {
             return L06ChatStateBox(
                 icon: "person",
                 title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
-                detail: kind == .room ? CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Log in to view club channels and messages") : CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your tickets, clubs and city seals"),
+                detail: kind == .room ? CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Log in to view club channels and messages") : CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
                 actionTitle: CheinCopy(zh: "登录", en: "Log in")
             ) { session.go("login") }
         case "error":
@@ -239,7 +239,7 @@ struct L06ChatView: View {
         case "ended" where kind == .direct:
             return L06ChatStateBox(icon: "flag", title: CheinCopy(zh: "这个组局已结束", en: "This meetup has ended"), actionTitle: CheinCopy(zh: "返回消息列表", en: "Back to messages")) { session.back() }
         case "no-permission" where kind == .direct:
-            return L06ChatStateBox(icon: "lock", title: CheinCopy(zh: "这个会话无法打开", en: "This chat can't be opened"), detail: CheinCopy(zh: "对方已注销或会话已失效", en: "The other person deleted their account or the chat expired"), actionTitle: CheinCopy(zh: "返回消息列表", en: "Back to messages")) { session.back() }
+            return L06ChatStateBox(icon: "lock", title: CheinCopy(zh: "这个会话无法打开", en: "This chat can't be opened"), detail: CheinCopy(zh: "对方已注销或会话已失效", en: "The other party has deleted their account or the chat has expired"), actionTitle: CheinCopy(zh: "返回消息列表", en: "Back to messages")) { session.back() }
         case "not-member" where kind == .room:
             return L06ChatStateBox(icon: "lock", title: CheinCopy(zh: "加入俱乐部后可查看频道", en: "Join the club to view channels"), detail: CheinCopy(zh: "这个频道只对俱乐部成员开放", en: "This channel is for club members only"), actionTitle: CheinCopy(zh: "去加入俱乐部", en: "Join the club")) {
                 session.go("club-detail", context: ["id": model.club ?? "c1"])
@@ -892,7 +892,7 @@ struct L06ChatView: View {
     }
 
     func openCard(_ bubble: L06Bubble) {
-        session.go(bubble.topicID ?? "notifications", zoom: true)
+        session.go(bubble.topicID ?? "im-list", zoom: true)
     }
 
     func playVoice(_ bubble: L06Bubble) {
@@ -1184,7 +1184,7 @@ struct L06ChatView: View {
     var reportReasonList: [CheinCopy] {
         [
             CheinCopy(zh: "广告或营销骚扰", en: "Ads or marketing spam"),
-            CheinCopy(zh: "色情低俗或违法内容", en: "Sexual, vulgar or illegal content"),
+            CheinCopy(zh: "色情低俗或违法内容", en: "Pornographic, vulgar, or illegal content"),
             CheinCopy(zh: "诈骗或虚假信息", en: "Scam or misinformation"),
             CheinCopy(zh: "辱骂或人身攻击", en: "Abuse or personal attacks"),
             CheinCopy(zh: "其他问题", en: "Other issue")
@@ -1658,8 +1658,8 @@ struct L06ChatView: View {
                 model.muted.toggle()
                 session.toast(model.muted ? "已开启免打扰" : "已关闭免打扰", model.muted ? "Do Not Disturb on" : "Do Not Disturb turned off", haptic: .selection)
             },
-            L06MenuItem("举报这条消息", "Report this message") { reportReasons() },
-            L06MenuItem("举报对方", "Report them") { session.go("report", context: ["person": model.peer]) },
+            L06MenuItem("举报这条消息", "Report this message") { session.report(CheinCopy(zh: "这条消息", en: "this message")) },
+            L06MenuItem("举报对方", "Report them") { session.report(CheinCopy(zh: "对方", en: "them")) },
             L06MenuItem(blocked ? "解除拉黑" : "拉黑", blocked ? "Unblock" : "Block", destructive: !blocked) {
                 if blocked {
                     confirmUnblock()
@@ -2031,6 +2031,8 @@ final class L06ChatBox: ObservableObject {
     @Published var followed = false
     /// Name of a group just made in channel-create (`channel: "new"`); overrides the seeded room name.
     @Published var createdName: CheinCopy?
+    /// The people channel-create invited (members = me + picks).
+    var createdPicks: [String] = []
     /// Message to keep at the top after older history is prepended.
     var keepTop: String?
     /// Skip the next auto-scroll (an undo re-inserting a deleted message).
@@ -2049,7 +2051,7 @@ final class L06ChatBox: ObservableObject {
 
     var roomName: CheinCopy { createdName ?? Self.room(roomID).name }
     var notice: CheinCopy? { createdName == nil ? Self.room(roomID).notice : nil }
-    var members: [String] { createdName == nil ? Self.room(roomID).members : ["me"] }
+    var members: [String] { createdName == nil ? Self.room(roomID).members : ["me"] + createdPicks }
     var roomReadonly: Bool { phase == "readonly" || Self.room(roomID).readonly }
     var serverID: String { Self.server(roomID) }
     var isSub: Bool { roomID.contains("~") }
@@ -2096,14 +2098,23 @@ final class L06ChatBox: ObservableObject {
         guard !["loading", "error", "missing", "signed-out", "not-member"].contains(phase) else { return }
         if kind == .direct, ["ended", "no-permission"].contains(phase) { return }
         if createdName != nil, kind == .room {
-            let title = createdName ?? CheinCopy(zh: "", en: "")
-            messages = [L06Bubble(id: "new-sys", author: "me", kind: .system, text: CheinCopy(zh: "你创建了群聊「\(title.zh)」", en: "You created the group “\(title.en)”"), time: CheinCopy(zh: "刚刚", en: "Just now"))]
+            // channel-admin.js createFinish: "你创建了群聊，并邀请了 阿柚、林野", then the scripted replies.
+            let invited: [String] = session.createdPicks.isEmpty ? ["you"] : session.createdPicks
+            createdPicks = invited
+            let zhNames: String = invited.map { L06People.name($0).zh }.joined(separator: "、")
+            let enNames: String = invited.map { L06People.name($0).en }.joined(separator: ", ")
+            let opening = L06Bubble(id: "new-sys", author: "me", kind: .system, text: CheinCopy(zh: "你创建了群聊，并邀请了 \(zhNames)", en: "You created the group and invited \(enNames)"), time: CheinCopy(zh: "刚刚", en: "Just now"))
+            messages = [opening] + logLines(session, room: "new")
             noMore = true
-            replies = []
+            replies = [
+                ("you", CheinCopy(zh: "来了来了 🙌", en: "Here we come 🙌")),
+                ("lin", CheinCopy(zh: "这个群名不错", en: "Nice group name")),
+                ("mo", CheinCopy(zh: "大家好！", en: "Hi everyone!"))
+            ]
             return
         }
         if session.clearedRooms.contains(roomID), kind == .room {
-            messages = []
+            messages = logLines(session, room: roomID)
             noMore = true
             return
         }
@@ -2112,9 +2123,17 @@ final class L06ChatBox: ObservableObject {
             replies = Self.replies(for: kind == .direct ? peer : serverID)
             return
         }
-        messages = kind == .direct ? Self.direct(peer) : Self.roomMessages(roomID)
+        messages = kind == .direct ? Self.direct(peer) : Self.roomMessages(roomID) + logLines(session, room: roomID)
         replies = Self.replies(for: kind == .direct ? peer : serverID)
         if phase == "blocked" { peer = session.context["peer"] ?? peer }
+    }
+
+    /// System lines channel-info wrote into this room (notice posted, member invited / removed).
+    private func logLines(_ session: L06Session, room: String) -> [L06Bubble] {
+        let lines: [CheinCopy] = session.roomLog[room] ?? []
+        return lines.enumerated().map { index, line in
+            L06Bubble(id: "log-\(room)-\(index)", author: "me", kind: .system, text: line)
+        }
     }
 
     func sendDraft(_ session: L06Session, warnIfEmpty: Bool = false) {
@@ -2319,7 +2338,7 @@ final class L06ChatBox: ObservableObject {
             return [
                 L06Bubble(id: "c1p-1", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image"), time: CheinCopy(zh: "昨天 22:10", en: "Yesterday 22:10"), src: "shanghai-slice.jpg"),
                 L06Bubble(id: "c1p-2", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image"), src: "fe-night.jpg"),
-                L06Bubble(id: "c1p-3", author: "mo", kind: .text, text: CheinCopy(zh: "这组好出片！", en: "This set looks great!"), reacts: ["🔥": ["host", "lin"]])
+                L06Bubble(id: "c1p-3", author: "mo", kind: .text, text: CheinCopy(zh: "这组好出片！", en: "This set is great for photos!"), reacts: ["🔥": ["host", "lin"]])
             ]
         case "c2~notice":
             return [say("c2n-1", "me", "欢迎加入苏州河摄影社。作品请发 #闲聊，器材问题去 #器材交流。", "Welcome to Suzhou Creek Photo Club. Post your work in #chat and gear questions in #gear-talk.", time: CheinCopy(zh: "12月1日 09:00", en: "Dec 1 09:00"))]
