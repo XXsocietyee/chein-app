@@ -156,3 +156,11 @@ import SwiftUI
 #Preview("participation-detail-completed") {
     L12PassesRoot(pageID: "participation-detail", state: "completed", params: ["id": "r1"])
 }
+
+#Preview("participation-detail-cancel-confirm") {
+    L12PassesRoot(pageID: "participation-detail", state: "cancel-confirm", params: ["id": "r1"])
+}
+
+#Preview("participation-detail-cancelled") {
+    L12PassesRoot(pageID: "participation-detail", state: "cancelled", params: ["id": "r1"])
+}

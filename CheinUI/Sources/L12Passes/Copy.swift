@@ -325,7 +325,7 @@ enum L12Copy {
     static let redeem990Short = CheinCopy(zh: "990 积分兑换（积分不足）", en: "990 Redeem points (Not enough points)")
     static let readyThree = CheinCopy(zh: "3 个作品可随时开玩", en: "3 works playable anytime")
     static let readyFive = CheinCopy(zh: "5 个作品可随时开玩", en: "5 works playable anytime")
-    static let readyOne = CheinCopy(zh: "1 个作品可随时开玩", en: "1 works playable anytime")
+    static let readyOne = CheinCopy(zh: "1 个作品可随时开玩", en: "1 work playable anytime")
     static let need690 = CheinCopy(zh: "需要 690 积分，你现在有 320 积分。", en: "Needs 690 points, you now have 320 pts.")
     static let need990 = CheinCopy(zh: "需要 990 积分，你现在有 320 积分。", en: "Needs 990 points, you now have 320 pts.")
     static let factMonth = CheinCopy(zh: "有效期：30 天", en: "Valid until: 30 days")

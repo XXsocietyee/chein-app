@@ -229,28 +229,26 @@ struct MarketPassOrderScreen: View {
                 line(L12Copy.refundRules, L12Copy.wholeRefund)
             }
             VStack(alignment: .leading, spacing: L12Metric.tight) {
+                // .field > label sits above the textarea (13 px, secondary ink), not inside it
+                Text(L12Copy.refundReason.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(reasonError ? CheinColor.destructive : CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 ZStack(alignment: .topLeading) {
                     TextEditor(text: $reason)
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
                         .scrollContentBackground(.hidden)
-                        .frame(minHeight: CheinSpace.rowHeight)
-                        .padding(.top, CheinSpace.titleToContent)
+                        .frame(minHeight: CheinSpace.rowHeight * 2)
+                        .padding(.vertical, L12Metric.hair)
                         .padding(.horizontal, L12Metric.tight)
-                    Text(L12Copy.refundReason.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, L12Metric.tight)
-                        .padding(.leading, CheinSpace.side)
-                        .allowsHitTesting(false)
                     if reason.isEmpty {
                         Text(L12Copy.refundPlaceholder.text(lang))
                             .font(.chein(.body))
                             .foregroundStyle(CheinColor.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, CheinSpace.titleToContent + L12Metric.tight)
-                            .padding(.leading, CheinSpace.side)
+                            .padding(.top, L12Metric.tight + L12Metric.hair)
+                            .padding(.leading, L12Metric.tight + L12Metric.hair)
                             .allowsHitTesting(false)
                     }
                 }

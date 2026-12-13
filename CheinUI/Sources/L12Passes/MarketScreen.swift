@@ -280,7 +280,7 @@ struct MarketScreen: View {
                     Divider().padding(.leading, CheinSpace.side)
                 }
                 Button {
-                    session.open(CheinLink.to("market-pass-order"), state: order.pageState)
+                    session.open(CheinLink.to("market-pass-order"), state: order.pageState, params: ["no": order.id])
                 } label: {
                     HStack(alignment: .center, spacing: CheinSpace.side) {
                         VStack(alignment: .leading, spacing: L12Metric.hair) {
