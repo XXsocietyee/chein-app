@@ -102,6 +102,8 @@ struct L01Undo: Identifiable {
 final class L01Session: ObservableObject {
     @Published var rootID = "home"
     @Published var stack: [String] = []
+    /// `data-params` of the last push of each page (e.g. `topic-detail` → `["id": "t1"]`), handed to the owning lane.
+    @Published var params: [String: [String: String]] = [:]
     @Published var states: [String: String] = [:]
     @Published var tab: CheinTab = .home
     @Published var menuExpanded = false
@@ -286,7 +288,7 @@ final class L01Session: ObservableObject {
         }
     }
 
-    func open(_ id: String, fromCard: Bool = false) {
+    func open(_ id: String, params: [String: String] = [:], fromCard: Bool = false) {
         let linked = CheinLink.to(id)
         let dest = Self.tabPage[linked] ?? linked
         statusOpen = false
@@ -312,6 +314,7 @@ final class L01Session: ObservableObject {
             return
         }
         cardOrigin = fromCard
+        self.params[dest] = params
         stack.append(dest)
         if states[dest] == nil { states[dest] = "normal" }
         applyPageState(dest, state(for: dest))
@@ -1197,13 +1200,13 @@ struct L01LinkedPage: View {
     @EnvironmentObject private var session: L01Session
 
     var body: some View {
-        CheinRoutedPage(id: id) { laneFallback }
+        CheinRoutedPage(id: id, state: session.states[id] ?? "normal", params: session.params[id] ?? [:]) { laneFallback }
     }
 
     @ViewBuilder private var laneFallback: some View {
         VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
             L01PushedHeader(title: L01Copy.title(id))
-            L01Text(CheinCopy(zh: "打开了 \(id)", en: "Opened \(id)"))
+            L01Text(CheinCopy(zh: "这个页面暂时打不开，请稍后再试", en: "This page can't be opened right now. Try again later."))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)

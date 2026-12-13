@@ -329,10 +329,10 @@ struct L01ShellBody: View {
                 session.consumeTap { session.tapAvatar() }
             } label: {
                 ZStack(alignment: .bottomTrailing) {
-                    CheinPicture("member/memoji-1.webp")
+                    // `#tab-avatar img`: assets/avatar.jpg, 40 pt, 2 pt white-22 % ring.
+                    L01Avatar(path: L01Pictures.meAvatar, size: 40)
+                        .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.22), lineWidth: 2))
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.surface)
-                        .clipShape(Circle())
                     Circle()
                         .fill(presenceColor)
                         .frame(width: CheinRadius.xs, height: CheinRadius.xs)

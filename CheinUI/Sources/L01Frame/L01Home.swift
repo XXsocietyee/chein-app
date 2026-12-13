@@ -102,13 +102,9 @@ struct HomePage: View {
                 taps += 1
                 session.open(state == "signed-out" ? "login" : "me")
             } label: {
-                Image(systemName: "person.crop.circle.fill")
-                    .font(.chein(.largeTitle))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: 40, height: 40)
-                    .background(CheinColor.surface, in: Circle())
-                    .overlay(Circle().stroke(CheinColor.textTertiary, lineWidth: 2))
+                // `.avatar-btn img` = data.me.avatar (assets/avatar.jpg), 40 pt, 2 pt white-22 % ring.
+                L01Avatar(path: L01Pictures.meAvatar, size: 40)
+                    .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.22), lineWidth: 2))
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Circle())
             }
@@ -504,43 +500,17 @@ struct L01HomeShimmer: View {
     }
 }
 
-/// Stand-in for a cover photo: a dusk-city wash built from the palette, varied by `seed`.
+/// A cover photo (`<img class="fill">` / `background-image:url(...)`): the item's own prototype picture,
+/// aspect-filled and clipped.
 struct L01HomePhoto: View {
-    let seed: Int
+    let path: String
 
-    /// The prototype's photo set (`proto/assets`), picked by seed like the prototype's fixtures.
-    static let photos = ["fe-night.jpg", "shanghai-slice.jpg", "city-camera.jpg", "flavor-tour.jpg", "treasure-hunter.jpg", "heat-escape.jpg", "midlife-day.jpg", "club_apply_hero.jpg"]
-
-    var body: some View {
-        CheinPicture(Self.photos[abs(seed) % Self.photos.count])
+    init(_ path: String) {
+        self.path = path
     }
 
-    private var gradientFallback: some View {
-        let tones = [CheinColor.accent, CheinColor.sealInk, CheinColor.warning, CheinColor.success]
-        let a = tones[abs(seed) % tones.count]
-        let b = tones[(abs(seed) + 1 + abs(seed) / 4) % tones.count]
-        let x = 0.2 + 0.15 * Double(abs(seed) % 5)
-        return ZStack {
-            CheinColor.surface
-            LinearGradient(
-                colors: [a.opacity(0.55), CheinColor.ground.opacity(0.25), b.opacity(0.4)],
-                startPoint: seed.isMultiple(of: 2) ? .topLeading : .topTrailing,
-                endPoint: .bottom
-            )
-            RadialGradient(
-                colors: [b.opacity(0.5), b.opacity(0)],
-                center: UnitPoint(x: x, y: 0.32),
-                startRadius: 0,
-                endRadius: CheinSpace.rowHeight * 4
-            )
-            RadialGradient(
-                colors: [CheinColor.textPrimary.opacity(0.16), CheinColor.textPrimary.opacity(0)],
-                center: UnitPoint(x: 1 - x, y: 0.7),
-                startRadius: 0,
-                endRadius: CheinSpace.rowHeight * 2
-            )
-        }
-        .accessibilityHidden(true)
+    var body: some View {
+        CheinPicture(path)
     }
 }
 

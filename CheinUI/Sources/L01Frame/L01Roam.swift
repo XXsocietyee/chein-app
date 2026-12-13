@@ -149,7 +149,7 @@ struct RoamPage: View {
                             Button {
                                 session.consumeTap {
                                     taps += 1
-                                    session.open("play-hub", fromCard: true)
+                                    session.open("play-hub", params: ["id": topic.id], fromCard: true)
                                 }
                             } label: {
                                 L01RoamTicket(index: index, title: topic.title, sub: topic.sub)
@@ -257,11 +257,11 @@ struct RoamPage: View {
                         Button {
                             session.consumeTap {
                                 taps += 1
-                                session.open("activity-detail", fromCard: true)
+                                session.open("activity-detail", params: ["id": activity.id], fromCard: true)
                             }
                         } label: {
                             ZStack(alignment: .bottomLeading) {
-                                L01HomePhoto(seed: index + 5)
+                                L01HomePhoto(activity.picture)
                                 LinearGradient(
                                     stops: [
                                         .init(color: CheinColor.settingsGround.opacity(0), location: 0.45),
@@ -357,7 +357,7 @@ struct RoamPage: View {
                             session.open(play.page, fromCard: true)
                         } label: {
                             ZStack {
-                                L01HomePhoto(seed: index + 2)
+                                L01HomePhoto(L01Pictures.aPassportCover(play.id))
                                 CheinColor.settingsGround.opacity(0.32)
                                 L01Text(play.title)
                                     .font(.chein(.title2, weight: .bold))
@@ -655,37 +655,26 @@ private struct L01RoamMe: View {
     }
 }
 
-/// White `.rpp-box` with the tile's glyph; `big` is the grown card.
+/// White `.rpp-box` with the tile's 3D icon (`assets/roam-journey/passport/<key>.png`, contain, 74 %; goals 58 % with
+/// a soft drop shadow); `big` is the grown card (`.rpp-open .ic img`: 62 % wide).
 private struct L01RoamTileArt: View {
     let tile: L01Fixtures.PassTile
     let index: Int
     let big: Bool
 
-    private var symbol: String {
-        switch tile.id {
-        case "history": return "clock.arrow.circlepath"
-        case "stamp": return "book.closed.fill"
-        default: return "scope"
-        }
-    }
-
-    private var tone: Color {
-        [CheinColor.accent, CheinColor.sealInk, CheinColor.success][min(index, 2)]
+    private var scale: CGFloat {
+        if big { return 0.62 }
+        return tile.id == "goals" ? 0.58 : 0.74
     }
 
     var body: some View {
         ZStack {
             CheinColor.primaryFill
             GeometryReader { geo in
-                Image(systemName: symbol)
-                    .resizable()
-                    .scaledToFit()
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(tone)
-                    .frame(width: geo.size.width * (big ? 0.5 : 0.52), height: geo.size.height * (big ? 0.42 : 0.52))
-                    .scaleEffect(big ? 1 : 0.92)
+                CheinPicture(L01Pictures.aPassportIcon(tile.id), mode: .fit)
+                    .frame(width: geo.size.width * scale, height: geo.size.height * (big ? 0.42 : scale))
                     .position(x: geo.size.width / 2, y: geo.size.height * (big ? 0.38 : 0.5))
-                    .shadow(color: CheinColor.settingsGround.opacity(0.22), radius: 5, y: 7)
+                    .shadow(color: CheinColor.settingsGround.opacity(tile.id == "goals" ? 0.22 : 0), radius: 4.5, y: 7)
             }
         }
         .accessibilityHidden(true)

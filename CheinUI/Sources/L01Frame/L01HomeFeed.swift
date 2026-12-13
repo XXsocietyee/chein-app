@@ -23,7 +23,7 @@ struct L01HomeFeed: View {
             nearbyPage
             storyPage(
                 id: Self.order[2],
-                seed: 1,
+                picture: L01Pictures.aClubPage,
                 title: CheinCopy(zh: "成为俱乐部", en: "Start a club"),
                 eyebrow: "CLUBS",
                 lead: CheinCopy(zh: "把同好聚在一起。", en: "Bring like-minded people together."),
@@ -33,7 +33,7 @@ struct L01HomeFeed: View {
             )
             storyPage(
                 id: Self.order[3],
-                seed: 2,
+                picture: L01Pictures.aShopPage,
                 title: CheinCopy(zh: "成为商家", en: "Partner with Chein"),
                 eyebrow: "MERCHANTS",
                 lead: CheinCopy(zh: "让你的店成为城市据点。", en: "Make your store a city hub."),
@@ -53,9 +53,9 @@ struct L01HomeFeed: View {
         return Self.order[i + 1]
     }
 
-    private func go(_ page: String, card: Bool = true) {
+    private func go(_ page: String, params: [String: String] = [:], card: Bool = true) {
         taps += 1
-        session.open(page, fromCard: card)
+        session.open(page, params: params, fromCard: card)
     }
 
     // MARK: page frame
@@ -152,9 +152,9 @@ struct L01HomeFeed: View {
     }
 
     private func recoCard(_ item: L01HomeData.Reco) -> some View {
-        Button { go("topic-detail") } label: {
+        Button { go("topic-detail", params: ["id": item.id]) } label: {
             ZStack(alignment: .bottomLeading) {
-                L01HomePhoto(seed: item.seed)
+                L01HomePhoto(item.picture)
                 LinearGradient(
                     stops: [
                         .init(color: CheinColor.settingsGround.opacity(0), location: 0.4),
@@ -234,9 +234,9 @@ struct L01HomeFeed: View {
     }
 
     private func eventCard(_ item: L01HomeData.Event) -> some View {
-        Button { go(item.page) } label: {
+        Button { go(item.page, params: ["id": item.id]) } label: {
             VStack(alignment: .leading, spacing: CheinRadius.s + 1) {
-                L01HomePhoto(seed: item.seed)
+                L01HomePhoto(item.picture)
                     .frame(width: L01HomeData.eventWidth, height: L01HomeData.eventHeight)
                     .clipShape(CheinRadius.continuous(CheinRadius.s))
                     .overlay(alignment: .topLeading) {
@@ -277,10 +277,10 @@ struct L01HomeFeed: View {
 
     // MARK: 成为俱乐部 / 成为商家
 
-    private func storyPage(id: String, seed: Int, title: CheinCopy, eyebrow: String, lead: CheinCopy, detail: CheinCopy, button: CheinCopy, page: String) -> some View {
+    private func storyPage(id: String, picture: String, title: CheinCopy, eyebrow: String, lead: CheinCopy, detail: CheinCopy, button: CheinCopy, page: String) -> some View {
         screenPage(id) { size in
             ZStack(alignment: .topLeading) {
-                L01HomePhoto(seed: seed)
+                L01HomePhoto(picture)
                 LinearGradient(
                     stops: [
                         .init(color: CheinColor.settingsGround.opacity(0.55), location: 0),
@@ -428,8 +428,8 @@ struct L01HomeFeed: View {
 
     private func xmasCard(_ city: L01HomeData.XmasCity) -> some View {
         ZStack(alignment: .bottomLeading) {
-            Button { go("xmas-hunt") } label: {
-                L01HomePhoto(seed: city.seed)
+            Button { go("xmas-hunt", params: ["city": city.id]) } label: {
+                L01HomePhoto(city.picture)
                     .overlay(alignment: .topTrailing) {
                         Text(verbatim: "\(city.no) / \(L01HomeData.xmas.count)")
                             .font(.chein(.caption, weight: .bold))
@@ -457,7 +457,7 @@ struct L01HomeFeed: View {
                 .font(.chein(.caption, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary.opacity(0.75))
                 .padding(.top, CheinRadius.xs)
-                Button { go("xmas-hunt") } label: {
+                Button { go("xmas-hunt", params: ["city": city.id]) } label: {
                     Text(CheinCopy(zh: "进入", en: "Enter").text(lang))
                         .font(.chein(.subhead, weight: .heavy))
                         .foregroundStyle(CheinColor.sealInk)
@@ -549,9 +549,9 @@ struct L01HomeFeed: View {
     private func feedItem(_ item: L01HomeData.FeedItem, kind: L01HomeData.Kind) -> some View {
         let page = kind == .activity ? "activity-detail" : "topic-detail"
         return VStack(spacing: 3) {
-            Button { go(page) } label: {
+            Button { go(page, params: ["id": item.id]) } label: {
                 ZStack(alignment: .bottomLeading) {
-                    L01HomePhoto(seed: item.seed)
+                    L01HomePhoto(item.picture)
                     LinearGradient(
                         stops: [
                             .init(color: CheinColor.settingsGround.opacity(0), location: 0.3),
@@ -586,9 +586,9 @@ struct L01HomeFeed: View {
             .buttonStyle(L01PressStyle())
             .accessibilityLabel(Text(item.eyebrow.text(lang) + "，" + item.name.text(lang)))
             VStack(spacing: 0) {
-                statusRow(CheinCopy(zh: "价格", en: "Price"), value: price(item.price), bold: true) { go(page) }
+                statusRow(CheinCopy(zh: "价格", en: "Price"), value: price(item.price), bold: true) { go(page, params: ["id": item.id]) }
                 Divider().overlay(CheinColor.textTertiary)
-                statusRow(CheinCopy(zh: "时间", en: "Time"), value: item.time, bold: false) { go(page) }
+                statusRow(CheinCopy(zh: "时间", en: "Time"), value: item.time, bold: false) { go(page, params: ["id": item.id]) }
                 Divider().overlay(CheinColor.textTertiary)
                 statusRow(CheinCopy(zh: "地点", en: "Place"), value: item.place, bold: false, chevron: true) {
                     taps += 1
