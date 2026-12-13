@@ -8,9 +8,9 @@ struct L17SheetRouter: View {
     var body: some View {
         switch item {
         case .menu(let menu):
-            L17MenuSheet(menu: menu, session: $session)
+            L17StageMenu(menu: menu, session: $session)
         case .share(let text):
-            L17ShareSheet(text: text)
+            L17StageShare(text: text, session: $session)
         case .audit(let id):
             L17AuditSheet(projectID: id, session: $session)
         case .appeal(let id):
@@ -103,7 +103,7 @@ struct L17AuditSheet: View {
     var body: some View {
         let appealed = session.appealed.contains(projectID)
         return VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17SheetHeader(title: L17Copy("审核记录", "Review history")) { session.presented = nil }
+            L17SheetHeader(title: L17Copy("审核记录", "Review history")) { session.dismissSheet() }
             if rows.isEmpty {
                 L17Text(L17Copy("暂无记录", "No history yet"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
                     .frame(maxWidth: .infinity)
@@ -122,14 +122,14 @@ struct L17AuditSheet: View {
                 L17Text(L17Copy("申诉已提交，等待平台复核", "Appeal submitted, waiting for another look"), style: .footnote, color: CheinColor.warning)
             }
             if status == "未通过" && !appealed {
-                CheinButton(L17Copy("申诉", "Appeal").text(lang)) { session.show(.appeal(projectID)) }
+                CheinButton(L17Copy("申诉", "Appeal").text(lang)) { session.present(.appeal(projectID)) }
             }
             if appealed {
                 CheinButton(L17Copy("读取原申诉结果", "Read the original appeal").text(lang), kind: .secondary) {
                     session.report(L17Copy("原申诉结果：平台复核中", "Original appeal: the platform is reviewing it again"))
                 }
             }
-            CheinButton(L17Copy("关闭", "Close").text(lang), kind: .secondary) { session.presented = nil }
+            CheinButton(L17Copy("关闭", "Close").text(lang), kind: .secondary) { session.dismissSheet() }
         }
         .padding(L17Metric.inset)
     }
@@ -147,7 +147,7 @@ struct L17AppealSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17SheetHeader(title: L17Copy("申诉", "Appeal"), isComplete: ready, missing: missing, onConfirm: submit) { session.presented = nil }
+            L17SheetHeader(title: L17Copy("申诉", "Appeal"), isComplete: ready, missing: missing, onConfirm: submit) { session.dismissSheet() }
             CheinField(L17Copy("写清你认为处理有误的理由，每条内容只能申诉一次", "Say why the decision is wrong. Each item can be appealed once").text(lang), text: $reason)
             L17Text(L17Copy("\(min(reason.count, 500))/500", "\(min(reason.count, 500))/500"), style: .caption, color: CheinColor.textTertiary)
             L17Text(L17Copy("申诉图片（选填，最多 6 张）", "Appeal photos (optional, up to 6)"), style: .footnote, color: CheinColor.textSecondary)
@@ -156,19 +156,19 @@ struct L17AppealSheet: View {
                     Button(action: { photos = max(0, photos - 1) }) {
                         L17Mark(symbol: "photo").frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                     .accessibilityLabel(Text(L17Copy("移除第\(index + 1)张申诉图片", "Remove appeal photo \(index + 1)").text(lang)))
                 }
                 if photos < 6 {
                     Button(action: { photos += 1 }) {
                         L17Icon(name: "plus").frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                     .accessibilityLabel(Text(L17Copy("添加申诉图片", "Add an appeal photo").text(lang)))
                 }
             }
             L17Commit(title: L17Copy("提交申诉", "Submit appeal"), isComplete: ready, missing: missing, action: submit)
-            CheinButton(L17Copy("返回审核记录", "Back to review history").text(lang), kind: .secondary) { session.show(.audit(projectID)) }
+            CheinButton(L17Copy("返回审核记录", "Back to review history").text(lang), kind: .secondary) { session.present(.audit(projectID)) }
         }
         .padding(L17Metric.inset)
     }
@@ -183,7 +183,7 @@ struct L17AppealSheet: View {
             return
         }
         session.appealed.insert(projectID)
-        session.presented = nil
+        session.dismissSheet()
         session.report(L17Copy("申诉已提交，正在核对结果", "Appeal submitted. We're checking the result"))
     }
 }
@@ -196,7 +196,7 @@ struct L17ClubsSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: L17Metric.stack) {
-                L17SheetHeader(title: L17Copy("合作俱乐部", "Partner clubs")) { session.presented = nil }
+                L17SheetHeader(title: L17Copy("合作俱乐部", "Partner clubs")) { session.dismissSheet() }
                 HStack {
                     count("1", L17Copy("已合作", "Partnered"))
                     count("1", L17Copy("等回复", "Waiting"))
@@ -222,7 +222,7 @@ struct L17ClubsSheet: View {
     }
 
     private func club(_ title: CheinCopy, _ sub: CheinCopy) -> some View {
-        Button(action: { session.go("club-detail"); session.presented = nil }) {
+        Button(action: { session.go("club-detail"); session.dismissSheet() }) {
             HStack {
                 VStack(alignment: .leading, spacing: L17Metric.tight) {
                     L17Text(title, style: .body, weight: .semibold)
@@ -233,7 +233,7 @@ struct L17ClubsSheet: View {
             }
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L17PressStyle())
     }
 
     private func invite(id: String, _ title: CheinCopy, _ sub: CheinCopy) -> some View {
@@ -250,13 +250,13 @@ struct L17ClubsSheet: View {
                 L17Text(invited.contains(id) ? L17Copy("已发出邀约", "Invite sent") : L17Copy("邀约", "Invite"), style: .footnote, weight: .semibold)
                     .frame(minWidth: CheinSpace.rowHeight, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
             .disabled(invited.contains(id))
-            Button(action: { session.go("club-detail"); session.presented = nil }) {
+            Button(action: { session.go("club-detail"); session.dismissSheet() }) {
                 L17Text(L17Copy("主页", "Home"), style: .footnote, weight: .semibold)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L17PressStyle())
         }
         .frame(minHeight: CheinSpace.rowHeight)
     }
@@ -279,7 +279,7 @@ struct L17MerchantsSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: L17Metric.stack) {
-                L17SheetHeader(title: L17Copy("招商", "Merchants")) { session.presented = nil }
+                L17SheetHeader(title: L17Copy("招商", "Merchants")) { session.dismissSheet() }
                 HStack {
                     metric("4/6", L17Copy("已招站点", "Stops filled"))
                     metric("1", L17Copy("待处理申请", "Open applications"))
@@ -287,7 +287,7 @@ struct L17MerchantsSheet: View {
                 }
                 ForEach(Array(nodes.enumerated()), id: \.element.id) { index, node in
                     Button(action: {
-                        session.presented = nil
+                        session.dismissSheet()
                         session.go(index < taken.count ? "topic-merchant-info" : "topic-merchant-apply")
                     }) {
                         HStack {
@@ -300,10 +300,10 @@ struct L17MerchantsSheet: View {
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L17PressStyle())
                 }
                 CheinButton(L17Copy("收到的申请（1）", "Applications (1)").text(lang)) {
-                    session.presented = nil
+                    session.dismissSheet()
                     session.go("topic-merchant-info")
                 }
             }
@@ -326,9 +326,9 @@ struct L17CustomersSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17SheetHeader(title: L17Copy("客户", "Customers")) { session.presented = nil }
+            L17SheetHeader(title: L17Copy("客户", "Customers")) { session.dismissSheet() }
             ForEach(L17Data.regs, id: \.0) { row in
-                Button(action: { session.presented = nil; session.go("order-detail") }) {
+                Button(action: { session.dismissSheet(); session.go("order-detail") }) {
                     HStack {
                         VStack(alignment: .leading, spacing: L17Metric.tight) {
                             L17Text(row.1, style: .body, weight: .semibold)
@@ -339,9 +339,9 @@ struct L17CustomersSheet: View {
                     }
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L17PressStyle())
             }
-            CheinButton(L17Copy("定向广播", "Direct notice").text(lang)) { session.show(.broadcast) }
+            CheinButton(L17Copy("定向广播", "Direct notice").text(lang)) { session.present(.broadcast) }
         }
         .padding(L17Metric.inset)
     }
@@ -356,7 +356,7 @@ struct L17BroadcastSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17SheetHeader(title: L17Copy("定向广播", "Direct notice"), isComplete: ready, missing: missing, onConfirm: send) { session.presented = nil }
+            L17SheetHeader(title: L17Copy("定向广播", "Direct notice"), isComplete: ready, missing: missing, onConfirm: send) { session.dismissSheet() }
             CheinField(L17Copy("写给已购票玩家的一段通知（例如集合地点变更）", "A note for players who already bought (for example, a new meeting point)").text(lang), text: $text)
             L17Commit(title: L17Copy("发送", "Send"), isComplete: ready, missing: missing, action: send)
         }
@@ -370,7 +370,7 @@ struct L17BroadcastSheet: View {
             session.report(missing)
             return
         }
-        session.presented = nil
+        session.dismissSheet()
         session.report(L17Copy("已发送给 3 位玩家", "Sent to 3 players"))
     }
 }
@@ -381,7 +381,7 @@ struct L17QRSheet: View {
 
     var body: some View {
         VStack(spacing: L17Metric.inset) {
-            L17SheetHeader(title: L17Copy("主题二维码", "Theme QR code")) { session.presented = nil }
+            L17SheetHeader(title: L17Copy("主题二维码", "Theme QR code")) { session.dismissSheet() }
             L17Mark(symbol: "qrcode").frame(width: L17Metric.hero, height: L17Metric.hero)
             L17Text(L17Copy("玩家扫码直接进入主题购票页", "A scan opens the theme's ticket page"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
             CheinButton(L17Copy("保存图片", "Save image").text(lang)) {
@@ -389,5 +389,380 @@ struct L17QRSheet: View {
             }
         }
         .padding(L17Metric.inset)
+    }
+}
+
+extension L17Session {
+    @MainActor
+    mutating func present(_ item: L17Presented) {
+        if L17StageModel.shared.engaged {
+            dialog = nil
+            L17StageModel.shared.show(.item(item))
+        } else {
+            show(item)
+        }
+    }
+
+    @MainActor
+    mutating func presentFace(_ face: L17Face) {
+        if L17StageModel.shared.engaged {
+            dialog = nil
+            L17StageModel.shared.show(face)
+        }
+    }
+
+    @MainActor
+    mutating func dismissSheet() {
+        if L17StageModel.shared.engaged, !L17StageModel.shared.stack.isEmpty {
+            L17StageModel.shared.close()
+        } else {
+            presented = nil
+        }
+    }
+
+    @MainActor
+    mutating func dismissSheets() {
+        if L17StageModel.shared.engaged {
+            L17StageModel.shared.closeAll()
+        }
+        presented = nil
+    }
+}
+
+enum L17Face: Identifiable, Equatable {
+    case item(L17Presented)
+    case history
+    case textSize
+
+    var id: String {
+        switch self {
+        case .item(let item): return item.id
+        case .history: return "tto-history"
+        case .textSize: return "tto-textsize"
+        }
+    }
+
+    var pops: Bool {
+        if case .item(.menu) = self { return true }
+        return false
+    }
+
+    var full: Bool {
+        if case .item(let item) = self { return item.isFull }
+        return true
+    }
+}
+
+@MainActor
+final class L17StageModel: ObservableObject {
+    static let shared = L17StageModel()
+    @Published var stack: [L17Face] = []
+    @Published var pop = false
+    private var depth = 0
+
+    var engaged: Bool { depth > 0 }
+
+    func engage() { depth += 1 }
+
+    func disengage() {
+        depth = max(0, depth - 1)
+        if depth == 0 { stack.removeAll() }
+    }
+
+    func show(_ face: L17Face) {
+        pop = face.pops
+        stack.removeAll { $0.id == face.id }
+        stack.append(face)
+    }
+
+    func close() {
+        guard !stack.isEmpty else { return }
+        pop = stack.last?.pops == true
+        stack.removeLast()
+    }
+
+    func closeAll() {
+        pop = stack.last?.pops == true
+        stack.removeAll()
+    }
+}
+
+struct L17PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L17KenBurns: ViewModifier {
+    @State private var lifted = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(lifted && !reduceMotion ? 1.12 : 1)
+            .offset(y: lifted && !reduceMotion ? -10 : 0)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(CheinMotion.push.repeatForever(autoreverses: true)) { lifted = true }
+            }
+    }
+}
+
+private struct L17Chrome: ViewModifier {
+    @Binding var session: L17Session
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(L17SwipeBack(session: $session))
+            .overlay { L17StageHost(session: $session) }
+    }
+}
+
+extension View {
+    func l17Chrome(_ session: Binding<L17Session>) -> some View {
+        modifier(L17Chrome(session: session))
+    }
+}
+
+private struct L17SwipeBack: ViewModifier {
+    @Binding var session: L17Session
+    @State private var drag: CGFloat = 0
+    @State private var width: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: max(0, drag))
+            .background {
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { width = max(proxy.size.width, 1) }
+                        .onChange(of: proxy.size.width) { _, next in width = max(next, 1) }
+                }
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8)
+                    .onChanged { value in
+                        guard value.startLocation.x < CheinSpace.titleToContent else { return }
+                        let raw = value.translation.width
+                        drag = raw < 0 ? raw / 3 : raw
+                    }
+                    .onEnded { value in
+                        guard value.startLocation.x < CheinSpace.titleToContent else {
+                            if drag != 0 { withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { drag = 0 } }
+                            return
+                        }
+                        let projected = value.predictedEndTranslation.width
+                        if projected > width * 0.5 {
+                            withAnimation(reduceMotion ? nil : CheinMotion.swipeBackFinish) { drag = width }
+                            session.report(L17Copy("已返回上一页", "Went back"))
+                            drag = 0
+                        } else {
+                            withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { drag = 0 }
+                        }
+                    }
+            )
+    }
+}
+
+private struct L17StageHost: View {
+    @Binding var session: L17Session
+    @ObservedObject private var model = L17StageModel.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(model.stack.enumerated()), id: \.element.id) { index, face in
+                L17FaceLayer(face: face, session: $session, behind: index < model.stack.count - 1)
+                    .scaleEffect(index < model.stack.count - 1 ? 0.92 : 1)
+                    .zIndex(Double(index))
+            }
+        }
+        .allowsHitTesting(!model.stack.isEmpty)
+        .animation(reduceMotion ? nil : (model.pop ? CheinMotion.pop : CheinMotion.sheet), value: model.stack.map(\.id))
+        .onAppear { model.engage() }
+        .onDisappear { model.disengage() }
+        .onChange(of: session.dialog != nil) { _, open in
+            if open { model.closeAll() }
+        }
+    }
+}
+
+private struct L17FaceLayer: View {
+    let face: L17Face
+    @Binding var session: L17Session
+    var behind: Bool
+    @State private var drag: CGFloat = 0
+    @State private var glass = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { geo in
+            let travel = max(geo.size.height, 1)
+            ZStack(alignment: face.pops ? .bottom : .bottom) {
+                if !behind {
+                    CheinColor.ground
+                        .opacity(0.55 * max(0, 1 - max(0, drag) / travel))
+                        .ignoresSafeArea()
+                        .onTapGesture { session.dismissSheet() }
+                        .animation(reduceMotion ? nil : CheinMotion.sheet, value: drag)
+                }
+                layer(travel)
+                    .offset(y: face.pops ? 0 : drag)
+            }
+        }
+        .transition(face.pops ? .scale(scale: 0.6).combined(with: .opacity) : .move(edge: .bottom))
+        .onAppear {
+            withAnimation(reduceMotion ? nil : CheinMotion.glass) { glass = true }
+        }
+    }
+
+    @ViewBuilder
+    private func layer(_ travel: CGFloat) -> some View {
+        if face.pops, case .item(.menu(let menu)) = face {
+            L17StageMenu(menu: menu, session: $session)
+                .padding(L17Metric.inset)
+        } else {
+            VStack(spacing: 0) {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: CheinSpace.titleToContent + CheinSpace.s, height: CheinSpace.xs)
+                    .padding(.top, L17Metric.tight)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: CheinHit.minimum)
+                    .accessibilityLabel(Text(L17Copy("调整高度", "Adjust height").text(lang)))
+                Group {
+                    switch face {
+                    case .item(let item):
+                        L17SheetRouter(item: item, session: $session)
+                    case .history:
+                        L17RunHistorySheet(session: $session)
+                    case .textSize:
+                        L17TextSizeSheet(session: $session)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: face.full ? .infinity : travel * 0.62, alignment: .top)
+            .background {
+                CheinRadius.continuous(CheinRadius.sheet)
+                    .fill(.ultraThinMaterial)
+                    .opacity(glass ? 1 : 0.6)
+            }
+            .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+            .simultaneousGesture(dragGesture(travel))
+        }
+    }
+
+    private func dragGesture(_ travel: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { value in
+                guard value.startLocation.y < CheinSpace.rowHeight + CheinSpace.titleToContent else { return }
+                let raw = value.translation.height
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
+                }
+            }
+            .onEnded { value in
+                guard value.startLocation.y < CheinSpace.rowHeight + CheinSpace.titleToContent else {
+                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
+                    return
+                }
+                let projected = value.predictedEndTranslation.height
+                if projected > travel * 0.5 {
+                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = travel }
+                    session.dismissSheet()
+                } else {
+                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    @Environment(\.cheinLang) private var lang
+}
+
+struct L17StageMenu: View {
+    let menu: L17Menu
+    @Binding var session: L17Session
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: L17Metric.tight) {
+            if let title = menu.title {
+                L17Text(title, style: .title3, weight: .bold)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.horizontal, L17Metric.inset)
+            }
+            ForEach(menu.items) { item in
+                Button(action: {
+                    session.dismissSheet()
+                    session.pickMenu(item.id)
+                }) {
+                    L17Text(item.title, style: .body, weight: .semibold, color: item.destructive ? CheinColor.destructive : CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(minHeight: CheinSpace.rowHeight)
+                        .padding(.horizontal, L17Metric.inset)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L17PressStyle())
+            }
+            Button(action: { session.dismissSheet() }) {
+                L17Text(L17Copy("取消", "Cancel"), style: .body, weight: .semibold, color: CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+            }
+            .buttonStyle(L17PressStyle())
+        }
+        .padding(.vertical, L17Metric.inset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
+    }
+}
+
+struct L17StageShare: View {
+    let text: String
+    @Binding var session: L17Session
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    private var actions: [(String, CheinCopy, CheinCopy)] {
+        [
+            ("bubble.left", L17Copy("微信好友", "WeChat friends"), L17Copy("已发送给微信好友", "Sent to WeChat friend")),
+            ("sparkles", L17Copy("朋友圈", "Moments"), L17Copy("已分享到朋友圈", "Shared to Moments")),
+            ("link", L17Copy("复制链接", "Copy link"), L17Copy("已复制链接", "Link copied")),
+            ("photo", L17Copy("生成海报", "Create poster"), L17Copy("海报已生成，长按可保存", "Poster is ready. Press and hold to save it")),
+            ("arrow.down", L17Copy("保存图片", "Save image"), L17Copy("已保存到相册", "Saved to Photos"))
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: L17Metric.inset) {
+            L17Text(L17Copy("分享", "Share"), style: .body, weight: .bold, alignment: .center)
+                .frame(maxWidth: .infinity)
+            HStack(alignment: .top, spacing: L17Metric.tight) {
+                ForEach(actions.indices, id: \.self) { index in
+                    let action = actions[index]
+                    Button(action: {
+                        taps += 1
+                        session.dismissSheet()
+                        session.report(action.2)
+                    }) {
+                        VStack(spacing: L17Metric.tight) {
+                            L17Icon(name: action.0)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                            L17Text(action.1, style: .caption, alignment: .center)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L17PressStyle())
+                    .accessibilityValue(action.1.zh == "复制链接" ? Text(text) : Text(""))
+                }
+            }
+        }
+        .padding(L17Metric.inset)
+        .cheinHaptic(.success, trigger: taps)
     }
 }
