@@ -453,10 +453,12 @@ struct DiscordServerProfilePage: View {
 
                 DiscordField(
                     label: CheinCopy(zh: "服务器昵称", en: "Server nickname"),
-                    error: session.profileError ? missing : nil
+                    error: session.profileError ? missing : nil,
+                    insetLabel: true
                 ) {
                     TextField("", text: session.binding(\.profileName))
-                        .discordInput()
+                        .submitLabel(.done)
+                        .discordInsetInput(error: session.profileError)
                         .onChange(of: session.profileName) { value in
                             if value.count > 32 { session.profileName = String(value.prefix(32)) }
                             if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -464,14 +466,16 @@ struct DiscordServerProfilePage: View {
                             }
                         }
                 }
-                DiscordField(label: CheinCopy(zh: "个人简介", en: "Bio")) {
+                DiscordField(label: CheinCopy(zh: "个人简介", en: "Bio"), insetLabel: true) {
                     TextField(
                         CheinCopy(zh: "在这个服务器里介绍一下自己", en: "Introduce yourself in this server").text(lang),
                         text: session.binding(\.profileBio),
                         axis: .vertical
                     )
-                    .lineLimit(3...6)
-                    .discordInput()
+                    .lineLimit(4...8)
+                    // Prototype `.field textarea`: at least 110 pt tall.
+                    .frame(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side, alignment: .topLeading)
+                    .discordInsetInput()
                 }
                 DiscordGroup {
                     DiscordRow(
@@ -491,7 +495,6 @@ struct DiscordServerProfilePage: View {
             .background(CheinColor.settingsGround)
         }
         .discordChrome(title: CheinCopy(zh: "服务器个人资料", en: "Server profile").text(lang), showsBack: showsBack, settings: true)
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
