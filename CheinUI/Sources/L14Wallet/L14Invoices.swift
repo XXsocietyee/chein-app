@@ -587,9 +587,12 @@ struct L14InvoiceTitles: View {
                 L14StateBox(system: "doc.text", title: session.t(L14Copy.noTitles), detail: session.t(L14Copy.noTitlesDetail), framed: true)
             } else {
                 L14Group {
-                    ForEach(session.titles) { title in
-                        row(title)
-                            .transition(.l14Row)
+                    ForEach(Array(session.titles.enumerated()), id: \.element.id) { index, title in
+                        VStack(spacing: 0) {
+                            if index > 0 { L14Rule() }
+                            row(title)
+                        }
+                        .transition(.l14Row)
                     }
                 }
                 .animation(CheinMotion.push, value: session.titles.map(\.id))
