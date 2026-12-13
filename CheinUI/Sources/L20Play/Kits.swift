@@ -15,7 +15,6 @@ struct PlayKitPage: View {
             PlayCard {
                 KitHost(id: id, onContinue: { session.report("已记在你的收藏里") })
             }
-            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
             .id(id)
             .transition(.opacity)
             .padding(.horizontal, CheinSpace.side)
@@ -192,7 +191,7 @@ struct KitVerdict: View {
         .padding(.top, CheinSpace.side)
         .accessibilityElement(children: .contain)
         .fidAPop()
-        .cheinHaptic(ok ? .light : .warning, trigger: landed)
+        .cheinHaptic(.light, trigger: ok ? landed : 0)
         .onAppear { landed += 1 }
     }
 }
@@ -290,6 +289,7 @@ struct QuizKit: View {
 }
 
 struct TypeKit: View {
+    @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     var onContinue: () -> Void
     @State private var text = ""
@@ -303,7 +303,7 @@ struct TypeKit: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "文字问答", title: "石库门的“石库”指的是门框的什么材料？打一个字。", system: "bubble.left")
             CheinField("把你找到的字填在这里", text: $text)
-                .accessibilityLabel(Text(L20Copy.s("答案").zh))
+                .accessibilityLabel(Text(L20Copy.s("答案").text(lang)))
             if hintLevel > 0 {
                 FidAHint(text: "提示 \(hintLevel)/\(hints.count)　\(hints[hintLevel - 1])", en: "Hint \(hintLevel)/\(hints.count)  \(L20Copy.s(hints[hintLevel - 1]).en)")
             }
@@ -430,20 +430,21 @@ struct HangmanKit: View {
                     shape.stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: CheinRadius.xs / 4, dash: [CheinRadius.xs / 2, CheinRadius.xs / 2]))
                 }
             }
-            .scaleEffect(blank && !text.isEmpty ? 1.0 : 1)
     }
 }
 
 struct SortKit: View {
     @Environment(\.cheinLang) private var lang
     var onContinue: () -> Void
-    @State private var rows = [("东方明珠落成", "1994"), ("外滩开埠", "1843"), ("大世界开业", "1917"), ("国际饭店落成", "1934")]
+    private let items = [("东方明珠落成", "1994"), ("外滩开埠", "1843"), ("大世界开业", "1917"), ("国际饭店落成", "1934")]
+    @State private var order = [0, 1, 2, 3]
     @State private var verdict: (Bool, String, String)?
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "排序", title: "按年代从早到晚排好", system: "line.3.horizontal.decrease")
-            ForEach(Array(rows.enumerated()), id: \.element.0) { index, row in
+            ForEach(Array(order.enumerated()), id: \.element) { index, item in
+                let row = items[item]
                 HStack(spacing: CheinSpace.cardGap / 2) {
                     Txt("\(index + 1)", en: "\(index + 1)", weight: .bold)
                         .frame(minWidth: CheinSpace.side + CheinRadius.xs / 4)
@@ -465,7 +466,7 @@ struct SortKit: View {
     }
 
     private var inverted: Int {
-        let years = rows.map { Int($0.1) ?? 0 }
+        let years = order.map { Int(items[$0].1) ?? 0 }
         return zip(years, years.dropFirst()).filter { $0 > $1 }.count
     }
 
@@ -484,8 +485,8 @@ struct SortKit: View {
 
     private func move(_ index: Int, _ delta: Int) {
         let next = index + delta
-        guard rows.indices.contains(next) else { return }
-        withAnimation(CheinMotion.push) { rows.swapAt(index, next) }
+        guard order.indices.contains(next) else { return }
+        withAnimation(CheinMotion.push) { order.swapAt(index, next) }
     }
 
     private func grade() {
@@ -550,8 +551,7 @@ struct MatchKit: View {
     }
 
     private func grade() {
-        let ok = pairs[0] == 1 && pairs[1] == 2 && pairs[2] == 0
-            || (pairs[0] == 0 && pairs[1] == 1 && pairs[2] == 2)
+        let ok = pairs[0] == 0 && pairs[1] == 1 && pairs[2] == 2
         verdict = (ok, ok ? "全部连对" : "有连错的", ok ? "霞飞路=淮海中路，福开森路=武康路，贝当路=衡山路" : "点「重新作答」再连一次")
     }
 }
@@ -673,8 +673,7 @@ private struct FidALCD: View {
 
     @ViewBuilder var body: some View {
         Text(text)
-            .font(.chein(.largeTitle, weight: .bold).monospacedDigit())
-            .monospaced()
+            .font(.chein(.largeTitle, weight: .bold).monospaced())
             .foregroundStyle(role.color)
             .contentTransition(.numericText())
             .frame(maxWidth: .infinity)
@@ -697,7 +696,7 @@ struct EstimateKit: View {
                 .tint(CheinColor.textPrimary)
                 .disabled(locked != nil)
                 .accessibilityLabel(Text(L20Copy.s("估计数量").text(lang)))
-                .sensoryFeedback(.selection, trigger: Int(value) / 10)
+                .cheinHaptic(.selection, trigger: Int(value) / 10)
             Txt("答案与容差都不下发 · 明天 10:00 揭晓", style: .footnote, role: .secondary)
             PButton("押这个数", enabled: locked == nil, reason: locked == nil ? nil : "已押注，揭晓后通知你") { locked = Int(value) }
             if let locked {
@@ -839,11 +838,16 @@ private struct FidABingoPress: ButtonStyle {
     }
 }
 
+private struct FidANote: Identifiable {
+    let id = UUID()
+    let text: String
+}
+
 struct NoteKit: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     var onContinue: () -> Void
-    @State private var notes = ["猫在三号门口晒太阳。", "慎成里的阿婆人很好。"]
+    @State private var notes = [FidANote(text: "猫在三号门口晒太阳。"), FidANote(text: "慎成里的阿婆人很好。")]
     @State private var draft = ""
     @State private var chip: String?
     @State private var posted = false
@@ -852,10 +856,10 @@ struct NoteKit: View {
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "留言", title: "给下一个路过的人留一句", system: "pencil")
-            ForEach(Array(notes.enumerated()), id: \.element) { index, note in
+            ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
                 let fresh = posted && index == 0
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Txt(note, style: .footnote)
+                    Txt(note.text, style: .footnote)
                     if fresh {
                         Txt(" · 刚刚", en: " · Just now", style: .footnote, role: .secondary)
                     }
@@ -886,7 +890,7 @@ struct NoteKit: View {
                 let line = typed.isEmpty ? (chip ?? "") : typed
                 guard !line.isEmpty else { session.report("先写一句"); return }
                 withAnimation(CheinMotion.push) {
-                    notes.insert(line, at: 0)
+                    notes.insert(FidANote(text: line), at: 0)
                     draft = ""
                     posted = true
                 }
@@ -984,6 +988,7 @@ struct BoardKit: View {
 /// `K.photo`: dashed viewfinder → 拍照上传 (0.7 s busy) → 重新拍摄 + 提交 (0.9 s busy) → verdict.
 /// `reject` mirrors `data-reject="1"`: the first photo is turned down, the retake passes.
 struct PhotoKit: View {
+    @Environment(\.cheinLang) private var lang
     let title: String
     let note: String
     let requirement: String
@@ -1021,7 +1026,7 @@ struct PhotoKit: View {
                     Image(systemName: "photo")
                         .font(.chein(.largeTitle))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
-                        .accessibilityLabel(Text(L20Copy.s("已拍摄的照片").text(.zh)))
+                        .accessibilityLabel(Text(L20Copy.s("已拍摄的照片").text(lang)))
                         .transition(.opacity)
                 }
             }
@@ -1116,6 +1121,7 @@ struct ScanKit: View {
 }
 
 struct ReactionKit: View {
+    @Environment(\.cheinLang) private var lang
     var onContinue: () -> Void
     @State private var phase = "idle"
     @State private var round = 0
@@ -1138,7 +1144,7 @@ struct ReactionKit: View {
             }
             .buttonStyle(.plain)
             .cheinHaptic(phase == "go" ? .rigid : .light, trigger: label)
-            .accessibilityLabel(Text(L20Copy.s(label).zh))
+            .accessibilityLabel(Text(labelEn != nil && lang == .en ? (labelEn ?? label) : L20Copy.s(label).text(lang)))
             Txt("三轮 · \(round) / 3", en: "Three rounds · \(round) / 3", style: .footnote, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
             if done {
@@ -1208,7 +1214,7 @@ struct StopwatchKit: View {
             }
             Txt("容差 ±0.20 秒 · 还能停 \(left) 次", en: "Within ±0.20 s · \(left) stops left", style: .footnote, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
-            PButton(running ? "停" : (tried ? "再来" : "开始"), enabled: running || left > 0 || verdict?.0 == true, reason: left == 0 && !running ? "次数用完了" : nil, haptic: .rigid) { toggle() }
+            PButton(running ? "停" : (tried ? "再来" : "开始"), enabled: running || left > 0, reason: left == 0 && !running ? "次数用完了" : nil, haptic: .rigid) { toggle() }
             if let verdict {
                 KitVerdict(
                     ok: verdict.0,
