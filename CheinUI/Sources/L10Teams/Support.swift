@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 #if canImport(UIKit)
 import UIKit
 #elseif canImport(AppKit)
@@ -371,15 +372,37 @@ struct L10Badge: View {
 struct L10Avatar: View {
     let name: String
     var diameter: CGFloat = CheinSpace.cta
+    /// Prototype picture path relative to `assets/` (e.g. `clubs-b/memoji-1.webp`); initial-letter disc when nil.
+    var picture: String? = nil
 
     var body: some View {
-        Text(String(name.prefix(1)))
-            .font(.chein(.body, weight: .semibold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(width: diameter, height: diameter)
-            .background(CheinColor.secondaryFill, in: Circle())
-            .accessibilityHidden(true)
+        if let picture {
+            CheinPicture(picture)
+                .frame(width: diameter, height: diameter)
+                .background(CheinColor.secondaryFill)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+        } else {
+            Text(String(name.prefix(1)))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: diameter, height: diameter)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .accessibilityHidden(true)
+        }
     }
+}
+
+/// The clubs-b fixture avatars (`B.AV` in proto/pages/clubs-b/00-shared.js), in prototype order.
+enum L10Faces {
+    static let all: [String] = [
+        "clubs-b/memoji-1.webp",
+        "clubs-b/memoji-2.webp",
+        "clubs-b/memoji-3.webp",
+        "avatar.jpg",
+        "clubs-b/d_profile.webp"
+    ]
+    static let me = "avatar.jpg"
 }
 
 struct L10SectionTitle: View {
@@ -1058,13 +1081,10 @@ struct L10InviteSheet: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L10SheetTitle(title: L10Word.invite)
             VStack(alignment: .leading, spacing: 0) {
-                LinearGradient(colors: [CheinColor.secondaryFill, CheinColor.surface], startPoint: .top, endPoint: .bottom)
+                // Prototype teamInvite: 120 pt `assets/fe-night.jpg` center/cover.
+                CheinPicture("fe-night.jpg")
+                    .frame(maxWidth: .infinity)
                     .frame(height: CheinSpace.rowHeight + CheinSpace.cta)
-                    .overlay {
-                        Image(systemName: "moon.stars")
-                            .font(.chein(.title2))
-                            .foregroundStyle(CheinColor.textSecondary)
-                    }
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     L10Text(copy: L10Word.comeTeam, style: .body, weight: .semibold)
                     L10Text(copy: L10Word.inviteWhen, style: .footnote, color: CheinColor.textSecondary)
@@ -1085,6 +1105,7 @@ struct L10InviteSheet: View {
                 .padding(CheinSpace.side)
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
 
             HStack(alignment: .top, spacing: CheinSpace.side) {

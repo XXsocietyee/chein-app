@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct TopicDetailView: View {
     @Environment(\.cheinLang) private var lang
@@ -179,11 +180,31 @@ struct TopicDetailView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
-            LinearGradient(colors: [CheinColor.secondaryFill, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            // Prototype: `T.cover` (assets/fe-night.jpg) center/cover under a 0.25 → 0.1 (40 %) → black scrim.
+            CheinPicture("fe-night.jpg")
+                .frame(maxWidth: .infinity)
                 .frame(height: L10Layout.hero)
+                .overlay {
+                    LinearGradient(
+                        stops: [
+                            .init(color: CheinColor.ground.opacity(0.25), location: 0),
+                            .init(color: CheinColor.ground.opacity(0.1), location: 0.4),
+                            .init(color: CheinColor.ground, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .allowsHitTesting(false)
+                }
+                .clipped()
                 .overlay(alignment: .bottomLeading) {
-                    L10Avatar(name: CheinCopy(zh: "巷", en: "X").text(lang), diameter: CheinSpace.rowHeight)
-                        .overlay(Circle().strokeBorder(CheinColor.ground))
+                    // Prototype: 承接商家 photo `clubs-b/mer1.jpg`, round, 3 pt black ring + 1 pt hairline.
+                    CheinPicture("clubs-b/mer1.jpg")
+                        .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                        .clipShape(Circle())
+                        .padding(CheinRadius.xs / 2)
+                        .background(CheinColor.ground, in: Circle())
+                        .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.3)))
                         .padding(.leading, CheinSpace.side)
                         .offset(y: CheinRadius.l)
                         .accessibilityLabel(Text(CheinCopy(zh: "承接商家", en: "Taking merchant").text(lang)))
@@ -304,13 +325,9 @@ struct TopicDetailView: View {
             L10SectionTitle(title: CheinCopy(zh: "主题", en: "Themes"))
             Button { router.to(CheinLink.to("club-topic-story")) } label: {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    LinearGradient(colors: [CheinColor.secondaryFill, CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    CheinPicture("fe-night.jpg")
+                        .frame(maxWidth: .infinity)
                         .frame(height: L10Layout.poster)
-                        .overlay {
-                            Image(systemName: "moon.stars")
-                                .font(.chein(.title1))
-                                .foregroundStyle(CheinColor.textSecondary)
-                        }
                     VStack(alignment: .leading, spacing: CheinRadius.s) {
                         L10Text(copy: L10Word.topicName, style: .body, weight: .semibold)
                         L10Text(
@@ -333,6 +350,7 @@ struct TopicDetailView: View {
                     .padding(CheinSpace.side)
                 }
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
             }
             .buttonStyle(L10Press())
@@ -820,9 +838,9 @@ struct TopicDetailView: View {
                 }
                 L10Foot(copy: CheinCopy(zh: "按参与日期 · 报名人数", en: "By participation date · sign-ups"))
                 L10Card(raised: true) {
-                    valueRow(CheinCopy(zh: "12月13日", en: "Dec 13"), CheinCopy(zh: "8 人", en: "8 people"), .neutral, note: .text(CheinCopy(zh: "12月13日 · 8 人", en: "Dec 13 · 8 people")))
-                    valueRow(CheinCopy(zh: "12月20日", en: "Dec 20"), CheinCopy(zh: "0 人", en: "0 people"), .neutral, note: .text(CheinCopy(zh: "12月20日 · 0 人", en: "Dec 20 · 0 people")))
-                    valueRow(CheinCopy(zh: "12月6日", en: "Dec 6"), CheinCopy(zh: "16 人", en: "16 people"), .neutral, note: .text(CheinCopy(zh: "12月6日 · 16 人", en: "Dec 6 · 16 people")))
+                    valueRow(CheinCopy(zh: "12月13日", en: "Dec 13"), CheinCopy(zh: "8 人", en: "8 people"), .neutral, note: .text(CheinCopy(zh: "12月13日 · 8 人", en: "Dec 13 · 8 people")), closes: true)
+                    valueRow(CheinCopy(zh: "12月20日", en: "Dec 20"), CheinCopy(zh: "0 人", en: "0 people"), .neutral, note: .text(CheinCopy(zh: "12月20日 · 0 人", en: "Dec 20 · 0 people")), closes: true)
+                    valueRow(CheinCopy(zh: "12月6日", en: "Dec 6"), CheinCopy(zh: "16 人", en: "16 people"), .neutral, note: .text(CheinCopy(zh: "12月6日 · 16 人", en: "Dec 6 · 16 people")), closes: true)
                 }
             }
             .padding(.bottom, CheinSpace.side)
@@ -959,6 +977,7 @@ struct TopicDetailView: View {
             }
             .padding(.horizontal, CheinSpace.side)
             CheinButton(CheinCopy(zh: "手动输入核销码", en: "Enter redemption code manually").text(lang), kind: .secondary) {
+                closeAll()
                 session.say(CheinCopy(zh: "已打开输码核销", en: "Enter-code redemption opened"), lang)
             }
             .padding(.horizontal, CheinSpace.side)
@@ -1076,6 +1095,7 @@ struct TopicDetailView: View {
                     ForEach(teams.indices, id: \.self) { index in
                         let team = teams[index]
                         Button {
+                            closeAll()
                             session.say(team.2, lang)
                         } label: {
                             HStack(alignment: .center, spacing: CheinRadius.s) {
@@ -1435,8 +1455,10 @@ struct TopicDetailView: View {
 
     private var broadcastLimit: Int { 200 }
 
-    private func valueRow(_ title: CheinCopy, _ value: CheinCopy, _ tone: L10Badge.Tone, note: RowNote = .pair, action: @escaping () -> Void = {}) -> some View {
+    /// `closes`: prototype `run()` closes the sheet stack before a declarative toast fired from inside a sheet.
+    private func valueRow(_ title: CheinCopy, _ value: CheinCopy, _ tone: L10Badge.Tone, note: RowNote = .pair, closes: Bool = false, action: @escaping () -> Void = {}) -> some View {
         Button {
+            if closes { closeAll() }
             switch note {
             case .pair:
                 session.say(CheinCopy(zh: "\(title.zh) · \(value.zh)", en: "\(title.en) · \(value.en)"), lang)
@@ -1463,7 +1485,7 @@ struct TopicDetailView: View {
     }
 
     private func merchantLine(_ title: CheinCopy, _ value: CheinCopy, _ tone: L10Badge.Tone, _ outcome: CheinCopy) -> some View {
-        valueRow(title, value, tone, note: .text(outcome))
+        valueRow(title, value, tone, note: .text(outcome), closes: true)
     }
 
     private func merchantContact(_ name: CheinCopy, _ sub: CheinCopy, _ phone: String?) -> some View {
@@ -1483,6 +1505,7 @@ struct TopicDetailView: View {
             Spacer(minLength: CheinRadius.xs)
             if phone != nil {
                 L10MiniButton(title: CheinCopy(zh: "复制", en: "Copy").text(lang)) {
+                    L10Pasteboard.copy(phone ?? "")
                     session.say(CheinCopy(zh: "手机号已复制", en: "Phone number copied"), lang)
                     session.feel(.success)
                 }

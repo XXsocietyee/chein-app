@@ -70,8 +70,8 @@ struct TeamJoinView: View {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L10Text(copy: L10Word.joinCodeLabel, style: .footnote, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
-                TextField(CheinCopy(zh: "粘贴队长给的加入码", en: "Paste the join code from your captain").text(lang), text: $code, axis: .vertical)
-                    .lineLimit(1...4)
+                TextField(CheinCopy(zh: "粘贴队长给的加入码", en: "Paste the join code from your captain").text(lang), text: $code)
+                    .lineLimit(1)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     #if os(iOS)
