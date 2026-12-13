@@ -1003,3 +1003,21 @@ struct L08RsSmall: View {
         .cheinHaptic(haptic, trigger: taps)
     }
 }
+
+/// Cross-lane `data-push` with the prototype's params: the owning lane's real page (`L08DtPushedPage` →
+/// `CheinRoutedPage(id:state:params:)`) pushed onto this navigation stack, with its own edge swipe-back.
+struct L08RsPushes: ViewModifier {
+    @Binding var push: L08DtPush?
+
+    func body(content: Content) -> some View {
+        content.navigationDestination(item: $push) { item in
+            L08DtPushedPage(push: item)
+        }
+    }
+}
+
+extension View {
+    func l08RsPushes(_ push: Binding<L08DtPush?>) -> some View {
+        modifier(L08RsPushes(push: push))
+    }
+}

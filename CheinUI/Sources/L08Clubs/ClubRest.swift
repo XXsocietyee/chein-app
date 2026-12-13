@@ -13,6 +13,8 @@ struct ClubMembersPage: View {
     @State private var people: [L08Person]
     @State private var banned: Set<String> = []
     @State private var leaving: Set<String> = []
+    @State private var pushed: L08DtPush?
+    @State private var pushes = 0
 
     init(state: String) {
         self.state = state
@@ -53,6 +55,13 @@ struct ClubMembersPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground)
         .toolbar(.hidden, for: .navigationBar)
+        .l08RsPushes($pushed)
+    }
+
+    /// `data-push="friend-profile" data-params={name}`.
+    private func openProfile(_ person: L08Person) {
+        pushes += 1
+        pushed = L08DtPush(page: "friend-profile", state: "normal", params: ["name": person.name.zh], token: pushes)
     }
 
     @ViewBuilder private var content: some View {
@@ -211,7 +220,7 @@ struct ClubMembersPage: View {
     }
 
     private func identity(_ person: L08Person) -> some View {
-        Button { session.open("friend-profile") } label: {
+        Button { openProfile(person) } label: {
             HStack(spacing: CheinRadius.s) {
                 L08RsAvatar(name: person.name, size: CheinHit.minimum - CheinRadius.xs / 2, path: person.avatar)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -236,6 +245,7 @@ struct ClubMembersPage: View {
     private func acts(_ person: L08Person) -> some View {
         L08RsWrap(spacing: CheinRadius.xs * 0.75) {
             L08RsMini(title: CheinCopy(zh: "权限", en: "Permissions"), haptic: .selection, label: CheinCopy(zh: "\(person.name.zh) 的权限", en: "Permissions for \(person.name.en)")) {
+                L08OpLaunch.member = person.name.zh
                 session.open("club-roles")
             }
             if person.role != "owner" {
@@ -323,6 +333,8 @@ struct ClubMinePage: View {
     @Environment(\.cheinLang) private var lang
     let state: String
     @State private var phase: String
+    @State private var pushed: L08DtPush?
+    @State private var pushes = 0
 
     init(state: String) {
         self.state = state
@@ -331,11 +343,15 @@ struct ClubMinePage: View {
 
     var body: some View {
         L08RsPage(title: CheinCopy(zh: "俱乐部", en: "Clubs"), forceBack: false) {
-            L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
+            L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) {
+                pushes += 1
+                pushed = L08DtPush(page: "search", state: "normal", params: ["scope": "club"], token: pushes)
+            }
             L08IconButton(symbol: "plus", label: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
         } content: {
             content
         }
+        .l08RsPushes($pushed)
     }
 
     @ViewBuilder private var content: some View {
@@ -875,6 +891,8 @@ struct ClubEnrollPage: View {
     @State private var stale: Bool
     @State private var search = false
     @State private var token = UUID()
+    @State private var pushed: L08DtPush?
+    @State private var pushes = 0
 
     init(state: String) {
         self.state = state
@@ -929,11 +947,11 @@ struct ClubEnrollPage: View {
         .animation(CheinMotion.push, value: refreshing)
         .animation(CheinMotion.push, value: stale)
         .sheet(isPresented: $search) {
-            L08RsRosterSearch(teams: teams, onClose: { search = false }) { _ in
+            L08RsRosterSearch(teams: teams, onClose: { search = false }) { reg in
                 search = false
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(320))
-                    session.open(CheinLink.to("club-checkin"))
+                    checkin(registration: registrationID(reg), redeemed: true)
                 }
             }
             .presentationDetents([.medium, .large])
@@ -951,6 +969,23 @@ struct ClubEnrollPage: View {
             }
         }
         .onDisappear { token = UUID() }
+        .l08RsPushes($pushed)
+    }
+
+    /// `data-push="club-checkin" data-params={registrationId} data-pstate`: the 核销 page of the club-office lane.
+    private func checkin(registration: String, redeemed: Bool) {
+        pushes += 1
+        pushed = L08DtPush(page: CheinLink.to("club-checkin"), state: redeemed ? "normal" : "pending", params: ["registrationId": registration], token: pushes)
+    }
+
+    /// The prototype numbers registrations by their position inside their ticket (`j + 1`).
+    private func registrationID(_ reg: L08RsReg) -> String {
+        for team in teams {
+            for ticket in team.tickets {
+                if let index = ticket.regs.firstIndex(where: { $0.id == reg.id }) { return String(index + 1) }
+            }
+        }
+        return "1"
     }
 
     @ViewBuilder private var list: some View {
@@ -1114,9 +1149,9 @@ struct ClubEnrollPage: View {
                 L08Text(copy: CheinCopy(zh: "还没有人报名", en: "Nobody has signed up yet"), style: .footnote, color: CheinColor.textTertiary)
                     .padding(.vertical, CheinRadius.xs)
             }
-            ForEach(item.regs) { reg in
+            ForEach(Array(item.regs.enumerated()), id: \.element.id) { index, reg in
                 HStack(spacing: CheinRadius.s) {
-                    Button { session.open(CheinLink.to("club-checkin")) } label: {
+                    Button { checkin(registration: String(index + 1), redeemed: true) } label: {
                         HStack(spacing: CheinRadius.s) {
                             L08RsAvatar(name: reg.name, size: CheinHit.minimum - CheinRadius.m + CheinRadius.xs / 4, path: (L08Data.people.first { $0.name.zh == reg.name.zh } ?? L08Data.people[5]).avatar)
                             L08Text(copy: reg.name, style: .body)
@@ -1127,7 +1162,7 @@ struct ClubEnrollPage: View {
                     }
                     .buttonStyle(L08PressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "查看 \(reg.name.zh) 的报名与退款", en: "View \(reg.name.en) sign-up and refund").text(lang)))
-                    Button { session.open(CheinLink.to("club-checkin"), state: reg.redeemed ? "normal" : "pending") } label: {
+                    Button { checkin(registration: String(index + 1), redeemed: reg.redeemed) } label: {
                         Text((reg.redeemed ? CheinCopy(zh: "已核销", en: "Redeemed") : CheinCopy(zh: "待核销", en: "Awaiting redemption")).text(lang))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(reg.redeemed ? CheinColor.success : CheinColor.warning)
