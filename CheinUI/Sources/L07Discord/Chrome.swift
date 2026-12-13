@@ -69,12 +69,25 @@ extension View {
         #endif
     }
 
+    /// Prototype `.field input`: 58 pt box, 22 pt continuous corners, red wash on `.err`.
     func discordInput(error: Bool = false) -> some View {
         font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
-            .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    /// Prototype `.field>label+input`: the label sits inside the 62 pt box (pair with `DiscordField(insetLabel: true)`).
+    func discordInsetInput(error: Bool = false) -> some View {
+        font(.chein(.body))
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(.top, CheinSpace.sectionTop)
+            .padding(.bottom, CheinRadius.s)
+            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .animation(CheinMotion.press, value: error)
     }
 }
 

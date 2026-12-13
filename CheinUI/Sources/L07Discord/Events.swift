@@ -1001,7 +1001,7 @@ struct DiscordEventCreatePage: View {
                     TextField(CheinCopy(zh: "例如：周五外滩夜行", en: "e.g. Friday Bund Night Walk").text(lang), text: session.binding(\.eventName))
                         .focused($nameFocused)
                         .submitLabel(.done)
-                        .insetField(error: session.eventNameError)
+                        .discordInsetInput(error: session.eventNameError)
                         .onChange(of: session.eventName) { value in
                             if value.count > 40 { session.eventName = String(value.prefix(40)) }
                             if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1028,7 +1028,7 @@ struct DiscordEventCreatePage: View {
                         axis: .vertical
                     )
                     .lineLimit(3...6)
-                    .insetField(error: false)
+                    .discordInsetInput()
                 }
                 DiscordGroup {
                     DiscordRow(
@@ -1156,17 +1156,6 @@ private struct DiscordEventHeading: View {
     }
 }
 
-private extension View {
-    func insetField(error: Bool) -> some View {
-        font(.chein(.body))
-            .foregroundStyle(CheinColor.textPrimary)
-            .padding(.top, CheinSpace.sectionTop)
-            .padding(.bottom, CheinRadius.s)
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-    }
-}
 
 private struct DiscordScrollOffset: PreferenceKey {
     static var defaultValue: CGFloat = 0
