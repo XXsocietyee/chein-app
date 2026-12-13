@@ -34,12 +34,10 @@ struct MarketGiftScreen: View {
     private var claimed: Bool { live == "claimed" }
 
     var body: some View {
-        L12Nav(title: "", showsBack: showsBack) {
+        L12Nav(title: (codeMode ? L12Copy.redeemCode : L12Copy.claimGift).text(lang), showsBack: showsBack) {
             Group {
                 if live == "missing-param" {
                     VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
-                        giftTitle
-                            .padding(.horizontal, CheinSpace.side)
                         L12Status(symbol: "exclamationmark.triangle", title: L12Copy.linkDead.text(lang), actionTitle: L12Copy.back.text(lang)) {
                             session.back()
                         }
@@ -48,8 +46,7 @@ struct MarketGiftScreen: View {
                     .padding(.top, L12Metric.tight)
                 } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: CheinSpace.titleToContent + CheinSpace.side) {
-                            giftTitle
+                        VStack(alignment: .leading, spacing: CheinSpace.sectionTop + CheinSpace.side) {
                             VStack(spacing: CheinSpace.side) {
                                 mark
                                 Text(headline)
@@ -69,8 +66,9 @@ struct MarketGiftScreen: View {
                             actions
                         }
                         .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, L12Metric.tight)
+                        .padding(.top, CheinSpace.sectionTop + CheinSpace.side)
                         .padding(.bottom, CheinSpace.sectionTop)
+                        .animation(reduceMotion ? nil : CheinMotion.push, value: live)
                     }
                 }
             }
@@ -87,10 +85,6 @@ struct MarketGiftScreen: View {
             }
         }
         .l12EdgeBack(enabled: showsBack) { session.back() }
-    }
-
-    private var giftTitle: some View {
-        L12LargeTitle(text: (codeMode ? L12Copy.redeemCode : L12Copy.claimGift).text(lang))
     }
 
     private var headline: String {
@@ -188,8 +182,12 @@ struct MarketGiftScreen: View {
                 if busy {
                     L12BusyButton()
                 } else {
-                    L12GateButton(title: L12Copy.redeem.text(lang), isComplete: ready, missing: L12Copy.needCode.text(lang)) {
-                        claimCode()
+                    GiftRedeemButton(title: L12Copy.redeem.text(lang), ready: ready) {
+                        if ready {
+                            claimCode()
+                        } else {
+                            session.report(L12Copy.needCode, lang: lang, haptic: .warning)
+                        }
                     }
                 }
             } else {
@@ -231,5 +229,34 @@ struct MarketGiftScreen: View {
             live = "claimed"
             session.report(L12Copy.claimedOk, lang: lang, haptic: .success)
         }
+    }
+}
+
+/// 兑换: stays dim (opacity .45) until a code is typed; a tap while dim toasts 请输入兑换码 instead of doing nothing.
+fileprivate struct GiftRedeemButton: View {
+    @Environment(\.cheinLang) private var lang
+    let title: String
+    let ready: Bool
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            if ready { taps += 1 }
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.primaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
+                .opacity(ready ? 1 : 0.45)
+        }
+        .buttonStyle(L12PressStyle())
+        .animation(CheinMotion.glass, value: ready)
+        .cheinHaptic(.medium, trigger: taps)
+        .accessibilityHint(ready ? "" : L12Copy.needCode.text(lang))
     }
 }

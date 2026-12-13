@@ -55,6 +55,8 @@ struct ParticipationListScreen: View {
                             selection: $tab
                         )
                         list
+                            .id(tab)
+                            .transition(.opacity)
                             .padding(.top, L12PassMetric.tilePad)
                     }
                 }
@@ -72,6 +74,8 @@ struct ParticipationListScreen: View {
                 L12LibraryDragSheet(onDismiss: { sheet = nil }) { privacy }
             }
         }
+        .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
+        .animation(reduceMotion ? nil : CheinMotion.push, value: live)
         .l12EdgeBack(enabled: showsBack && sheet == nil) { session.back() }
     }
 
