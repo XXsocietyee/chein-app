@@ -34,6 +34,8 @@ enum L04QR {
 
 struct CityCodePage: View {
     let state: String
+    /// `data-params='{"poiId":"…"}'` — the card is titled with that 据点's name (`RJ.poi(params.poiId || 'p1').name`).
+    var params: [String: String] = [:]
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
@@ -44,9 +46,15 @@ struct CityCodePage: View {
     @State private var cycle = 0
     @State private var refreshing = false
 
-    init(state: String) {
+    init(state: String, params: [String: String] = [:]) {
         self.state = state
+        self.params = params
         _mode = State(initialValue: state)
+    }
+
+    private var placeName: CheinCopy {
+        let id = params["poiId"] ?? "p1"
+        return L04Data.places.first(where: { $0.id == id })?.name ?? L04Copy.riverside
     }
 
     private var failed: Bool { mode == "error" }
@@ -140,7 +148,7 @@ struct CityCodePage: View {
                     withAnimation(CheinMotion.push) { mode = "normal" }
                 }
             } else {
-                Text(L04Copy.riverside.text(lang))
+                Text(placeName.text(lang))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(cardInk)
                     .l04Wrap(.center)

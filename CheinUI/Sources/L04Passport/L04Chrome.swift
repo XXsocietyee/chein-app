@@ -510,7 +510,7 @@ struct L04Router: View {
             case "roam-history": HistoryPage(state: state)
             case "roam-record": RecordPage(state: state, params: params)
             case "city-stamp": CityStampPage(state: state)
-            case "citynode-code": CityCodePage(state: state)
+            case "citynode-code": CityCodePage(state: state, params: params)
             case "tools-monthly-recap": MonthlyPage(state: state)
             case "tools-goals": GoalsPage(state: state)
             case "tools-anniversary": AnniversaryPage(state: state)
