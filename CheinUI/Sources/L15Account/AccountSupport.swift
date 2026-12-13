@@ -680,6 +680,14 @@ struct AccountChromeModifier: ViewModifier {
     }
 }
 
+/// Prototype colours with no CheinDesign token.
+enum AccountTint {
+    /// proto --purple #7B5BD6: the 2 pt ring around a user-profile photo.
+    static let ring = Color(red: 123 / 255, green: 91 / 255, blue: 214 / 255)
+    /// proto .member-ptop img background #F5D9A8 behind transparent avatars.
+    static let photoGround = Color(red: 245 / 255, green: 217 / 255, blue: 168 / 255)
+}
+
 struct AccountIconButton: View {
     @EnvironmentObject private var hub: AccountHub
     let systemImage: String
@@ -696,7 +704,10 @@ struct AccountIconButton: View {
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .contentShape(Rectangle())
+                // proto .glass-btn: 44 pt glass circle with a 0.5 pt edge (bare only for the back chevron).
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
+                .contentShape(Circle())
         }
         .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text(hub.text(label)))
