@@ -123,7 +123,7 @@ enum L16Library {
 
     static let invites: [L16InviteMonth] = [
         L16InviteMonth(label: CheinCopy(zh: "2026年12月", en: "December 2026"), reward: CheinCopy(zh: "+240 积分", en: "+240 pts"), people: [
-            L16InvitePerson(name: CheinCopy(zh: "阿柚", en: "Ayou"), mark: "柚", avatar: "member/memoji-1.webp", when: CheinCopy(zh: "12月9日 20:14", en: "Dec 9, 20:14"), status: CheinCopy(zh: "首购奖励已到账", en: "First purchase reward received"), reward: CheinCopy(zh: "+120", en: "+120"), muted: false),
+            L16InvitePerson(name: CheinCopy(zh: "阿柚", en: "A-You"), mark: "柚", avatar: "member/memoji-1.webp", when: CheinCopy(zh: "12月9日 20:14", en: "Dec 9, 20:14"), status: CheinCopy(zh: "首购奖励已到账", en: "First purchase reward received"), reward: CheinCopy(zh: "+120", en: "+120"), muted: false),
             L16InvitePerson(name: CheinCopy(zh: "老周", en: "Lao Zhou"), mark: "周", avatar: "member/memoji-2.webp", when: CheinCopy(zh: "12月3日 11:02", en: "Dec 3, 11:02"), status: CheinCopy(zh: "首购奖励已到账", en: "First purchase reward received"), reward: CheinCopy(zh: "+120", en: "+120"), muted: false),
         ]),
         L16InviteMonth(label: CheinCopy(zh: "2026年11月", en: "November 2026"), reward: CheinCopy(zh: "+120 积分", en: "+120 pts"), people: [
@@ -143,13 +143,13 @@ enum L16Library {
         L16BoardRow(name: CheinCopy(zh: "河岸记录者", en: "Riverbank recorder"), mark: "河", tone: .seal, points: 860),
         L16BoardRow(name: CheinCopy(zh: "夜行地图册", en: "Night Walk atlas"), mark: "夜", tone: .destructive, points: 720),
         L16BoardRow(name: CheinCopy(zh: "一颗橙", en: "An orange"), mark: "橙", tone: .warning, points: 690),
-        L16BoardRow(name: CheinCopy(zh: "阿柚", en: "Ayou"), mark: "柚", tone: .accent, points: 610),
+        L16BoardRow(name: CheinCopy(zh: "阿柚", en: "A-You"), mark: "柚", tone: .accent, points: 610),
     ]
 
     static let totalBoard: [L16BoardRow] = [
         L16BoardRow(name: CheinCopy(zh: "夜行地图册", en: "Night Walk atlas"), mark: "夜", tone: .destructive, points: 12840),
         L16BoardRow(name: CheinCopy(zh: "城市漫游者", en: "City roamer"), mark: "城", tone: .accent, points: 11200),
-        L16BoardRow(name: CheinCopy(zh: "阿柚", en: "Ayou"), mark: "柚", tone: .seal, points: 9930),
+        L16BoardRow(name: CheinCopy(zh: "阿柚", en: "A-You"), mark: "柚", tone: .seal, points: 9930),
         L16BoardRow(name: CheinCopy(zh: "街巷观察员", en: "Street observer"), mark: "街", tone: .success, points: 9020),
         L16BoardRow(name: CheinCopy(zh: "黄昏骑行者", en: "Dusk cyclist"), mark: "黄", tone: .warning, points: 8110),
         L16BoardRow(name: CheinCopy(zh: "河岸记录者", en: "Riverbank recorder"), mark: "河", tone: .accent, points: 7600),

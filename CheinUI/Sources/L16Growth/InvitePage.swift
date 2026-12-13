@@ -34,7 +34,7 @@ struct InvitePage: View {
         }) {
             switch phase {
             case "signed-out":
-                L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后查看邀请记录", en: "Log in to view invitation records"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
+                L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后查看邀请记录", en: "Sign in to view invitation records"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
                     bus.push(CheinLink.to("login"), lang: lang)
                 }
             case "loading":
