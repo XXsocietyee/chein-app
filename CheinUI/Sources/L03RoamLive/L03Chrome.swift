@@ -14,6 +14,12 @@ enum L03Measure {
     static var hudDrop: CGFloat { CheinSpace.rowHeight + CheinSpace.cta }
     static var railDrop: CGFloat { CheinSpace.rowHeight * 3 }
     static var tight: CGFloat { CheinRadius.xs }
+    /// Prototype 64 pt picture tiles / avatars (featured dish, merchant face).
+    static var tile: CGFloat { CheinSpace.side * 4 }
+    /// Prototype 72 pt gallery thumbnails.
+    static var thumb: CGFloat { CheinSpace.side * 4 + CheinRadius.xs }
+    /// Prototype 3 pt avatar ring.
+    static var ring: CGFloat { CheinRadius.xs * 3 / 8 }
 }
 
 enum L03Paint {

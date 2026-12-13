@@ -43,6 +43,8 @@ struct L03Node: Identifiable {
     let address: CheinCopy
     let stay: Int
     let located: Bool
+    /// Prototype `img` (path under `assets/`); empty when the node has no photo.
+    var image: String = ""
 }
 
 struct L03Official: Identifiable {
@@ -52,6 +54,8 @@ struct L03Official: Identifiable {
     let km: Double
     let mins: Int
     let nodes: [L03Node]
+    /// Prototype `cover` (path under `assets/`).
+    var cover: String = ""
 }
 
 struct L03StartChoice: Identifiable {
@@ -71,6 +75,8 @@ struct L03Runner: Identifiable {
     let x: Double
     let y: Double
     let sameTeam: Bool
+    /// Prototype `av` (path under `assets/`).
+    var avatar: String = ""
 
     var mark: String { String(name.zh.prefix(1)) }
 }
@@ -83,6 +89,8 @@ struct L03Team: Identifiable {
     let x: Double
     let y: Double
     let blurb: CheinCopy
+    /// Prototype list thumbnail (`RJ.covers[tm1 ? 0 : 1]`).
+    var cover: String = ""
 }
 
 struct L03Past: Identifiable {
@@ -116,6 +124,11 @@ struct L03Cluster: Identifiable {
 
 enum L03Data {
     static let cityCount = 24
+
+    /// `RJ.covers` — the prototype's sample photos, in order.
+    static let covers: [String] = ["fe-night.jpg", "shanghai-slice.jpg", "flavor-tour.jpg", "city-camera.jpg", "treasure-hunter.jpg", "midlife-day.jpg", "heat-escape.jpg", "home-bg.jpg"]
+    /// `RJ.memoji` — merchant / team-member faces.
+    static let memoji: [String] = ["roam-journey/memoji-1.png", "roam-journey/memoji-2.png", "roam-journey/memoji-3.png"]
 
     static let districts: [L03District] = [
         .init(id: "d0", name: CheinCopy(zh: "苏州河", en: "Suzhou Creek"), x: 0.128, y: 0.081),
@@ -183,15 +196,15 @@ enum L03Data {
 
     static let officials: [L03Official] = [
         .init(id: "r1", name: CheinCopy(zh: "老城慢行", en: "Old town stroll"), city: CheinCopy(zh: "上海", en: "Shanghai"), km: 4, mins: 90, nodes: [
-            .init(id: 0, name: CheinCopy(zh: "第一站", en: "Stop 1"), address: CheinCopy(zh: "上海市黄浦区中山东一路", en: "Zhongshan East 1st Road, Huangpu District, Shanghai"), stay: 20, located: true),
-            .init(id: 1, name: CheinCopy(zh: "外滩源", en: "Rockbund"), address: CheinCopy(zh: "黄浦区圆明园路", en: "Yuanmingyuan Road, Huangpu District"), stay: 30, located: true),
+            .init(id: 0, name: CheinCopy(zh: "第一站", en: "Stop 1"), address: CheinCopy(zh: "上海市黄浦区中山东一路", en: "Zhongshan East 1st Road, Huangpu District, Shanghai"), stay: 20, located: true, image: "fe-night.jpg"),
+            .init(id: 1, name: CheinCopy(zh: "外滩源", en: "Rockbund"), address: CheinCopy(zh: "黄浦区圆明园路", en: "Yuanmingyuan Road, Huangpu District"), stay: 30, located: true, image: "shanghai-slice.jpg"),
             .init(id: 2, name: CheinCopy(zh: "老门柱", en: "Old gatepost"), address: CheinCopy(zh: "黄浦区四川中路 220 号", en: "220 Middle Sichuan Road, Huangpu District"), stay: 15, located: false),
-            .init(id: 3, name: CheinCopy(zh: "巷口豆浆", en: "Soy milk at the alley entrance"), address: CheinCopy(zh: "黄浦区福州路 88 号", en: "88 Fuzhou Road, Huangpu District"), stay: 20, located: true)
-        ]),
+            .init(id: 3, name: CheinCopy(zh: "巷口豆浆", en: "Soy milk at the alley entrance"), address: CheinCopy(zh: "黄浦区福州路 88 号", en: "88 Fuzhou Road, Huangpu District"), stay: 20, located: true, image: "flavor-tour.jpg")
+        ], cover: "roam-journey/home-route-city-placeholder.jpg"),
         .init(id: "r2", name: CheinCopy(zh: "苏州河慢走", en: "Suzhou Creek slow walk"), city: CheinCopy(zh: "上海", en: "Shanghai"), km: 5.2, mins: 120, nodes: [
-            .init(id: 0, name: CheinCopy(zh: "四行仓库", en: "Four Banks Warehouse"), address: CheinCopy(zh: "静安区光复路 1 号", en: "1 Guangfu Road, Jing'an District"), stay: 25, located: true),
+            .init(id: 0, name: CheinCopy(zh: "四行仓库", en: "Four Banks Warehouse"), address: CheinCopy(zh: "静安区光复路 1 号", en: "1 Guangfu Road, Jing'an District"), stay: 25, located: true, image: "city-camera.jpg"),
             .init(id: 1, name: CheinCopy(zh: "苏州河书店", en: "Suzhou Creek Bookstore"), address: CheinCopy(zh: "静安区南苏州路 1295 号", en: "1295 South Suzhou Road, Jing'an District"), stay: 20, located: true)
-        ])
+        ], cover: "shanghai-slice.jpg")
     ]
 
     static func official(_ id: String?) -> L03Official {
@@ -199,14 +212,14 @@ enum L03Data {
     }
 
     static let runners: [L03Runner] = [
-        .init(id: "r1", name: CheinCopy(zh: "林野", en: "Lin Ye"), note: CheinCopy(zh: "正在走苏州河沿岸", en: "Walking along Suzhou Creek"), pct: 31, km: 2.4, x: 0.56, y: 0.38, sameTeam: false),
-        .init(id: "r2", name: CheinCopy(zh: "阿柚", en: "Ayou"), note: CheinCopy(zh: "刚点亮 外滩源", en: "Just lit up Rockbund"), pct: 18, km: 1.1, x: 0.34, y: 0.55, sameTeam: true),
-        .init(id: "r3", name: CheinCopy(zh: "老周", en: "Lao Zhou"), note: CheinCopy(zh: "在挑战 · 外白渡桥", en: "Challenging · Waibaidu Bridge"), pct: 44, km: 5.6, x: 0.70, y: 0.62, sameTeam: false)
+        .init(id: "r1", name: CheinCopy(zh: "林野", en: "Lin Ye"), note: CheinCopy(zh: "正在走苏州河沿岸", en: "Walking along Suzhou Creek"), pct: 31, km: 2.4, x: 0.56, y: 0.38, sameTeam: false, avatar: "member/memoji-1.webp"),
+        .init(id: "r2", name: CheinCopy(zh: "阿柚", en: "Ayou"), note: CheinCopy(zh: "刚点亮 外滩源", en: "Just lit up Rockbund"), pct: 18, km: 1.1, x: 0.34, y: 0.55, sameTeam: true, avatar: "member/memoji-2.webp"),
+        .init(id: "r3", name: CheinCopy(zh: "老周", en: "Lao Zhou"), note: CheinCopy(zh: "在挑战 · 外白渡桥", en: "Challenging · Waibaidu Bridge"), pct: 44, km: 5.6, x: 0.70, y: 0.62, sameTeam: false, avatar: "member/memoji-3.webp")
     ]
 
     static let teams: [L03Team] = [
-        .init(id: "tm1", name: CheinCopy(zh: "外滩夜行 · 三缺一", en: "Bund Night Walk · One more needed"), sub: CheinCopy(zh: "今晚 19:30 · 外滩源出发 · 3/4 人", en: "Tonight 19:30 · Departs from Rockbund · 3/4 people"), faces: 3, x: 0.7725, y: 0.6663, blurb: CheinCopy(zh: "一起走外滩源一小圈，路上解三道谜题。新手友好。", en: "Walk a small loop around Rockbund together and solve three puzzles along the way. Beginner friendly.")),
-        .init(id: "tm2", name: CheinCopy(zh: "苏州河胶片小队", en: "Suzhou Creek film squad"), sub: CheinCopy(zh: "周六 14:00 · 四行仓库 · 2/5 人", en: "Sat 14:00 · Four Banks Warehouse · 2/5 players"), faces: 2, x: 0.455, y: 0.3425, blurb: CheinCopy(zh: "一起走外滩源一小圈，路上解三道谜题。新手友好。", en: "Walk a small loop around Rockbund together and solve three puzzles along the way. Beginner friendly."))
+        .init(id: "tm1", name: CheinCopy(zh: "外滩夜行 · 三缺一", en: "Bund Night Walk · One more needed"), sub: CheinCopy(zh: "今晚 19:30 · 外滩源出发 · 3/4 人", en: "Tonight 19:30 · Departs from Rockbund · 3/4 people"), faces: 3, x: 0.7725, y: 0.6663, blurb: CheinCopy(zh: "一起走外滩源一小圈，路上解三道谜题。新手友好。", en: "Walk a small loop around Rockbund together and solve three puzzles along the way. Beginner friendly."), cover: "fe-night.jpg"),
+        .init(id: "tm2", name: CheinCopy(zh: "苏州河胶片小队", en: "Suzhou Creek film squad"), sub: CheinCopy(zh: "周六 14:00 · 四行仓库 · 2/5 人", en: "Sat 14:00 · Four Banks Warehouse · 2/5 players"), faces: 2, x: 0.455, y: 0.3425, blurb: CheinCopy(zh: "一起走外滩源一小圈，路上解三道谜题。新手友好。", en: "Walk a small loop around Rockbund together and solve three puzzles along the way. Beginner friendly."), cover: "shanghai-slice.jpg")
     ]
 
     static let recent: [L03Past] = [
