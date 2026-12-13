@@ -185,7 +185,7 @@ struct CheckinScreen: View {
             }
             .padding(.horizontal, CheinSpace.side)
 
-            OfficeCard {
+            OfficeCard(raised: true) {
                 Button {
                     office.open(CheinLink.to("club-topic-detail") + "?topicId=9")
                 } label: {

@@ -362,6 +362,9 @@ extension OfficeSection where Trailing == EmptyView {
 }
 
 struct OfficeCard<Content: View>: View {
+    /// `.clubs-b-card.raised` — the prototype's `--raised` (#2A2A2C) step above `--elev`, built from tokens:
+    /// half of the secondary fill over the surface lands on the same grey.
+    var raised: Bool = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -369,7 +372,14 @@ struct OfficeCard<Content: View>: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background {
+            ZStack {
+                CheinRadius.continuous(CheinRadius.card).fill(CheinColor.surface)
+                if raised {
+                    CheinRadius.continuous(CheinRadius.card).fill(CheinColor.secondaryFill.opacity(0.5))
+                }
+            }
+        }
         .padding(.horizontal, CheinSpace.side)
     }
 }
