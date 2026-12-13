@@ -24,6 +24,10 @@ struct RoamNearbyPage: View {
     @State private var style = 0
     @State private var sheet: NearbySheet?
     @State private var joining = false
+    @State private var menu: L03Menu?
+    @State private var confirm: L03Confirm?
+    @State private var zoomPlace = false
+    @State private var zoomActivity = false
 
     private var shown: String { mode ?? state }
     private var expanded: Bool { shown == "list" }
@@ -46,10 +50,10 @@ struct RoamNearbyPage: View {
                     chips
                     if shown == "no-permission" {
                         L03Banner(text: L03Text.needNearby.text(lang), actionTitle: L03Text.turnOn.text(lang)) {
-                            chrome.ask(L03Dialog(title: L03Text.allowTitle, message: nil, confirm: L03Text.allow, destructive: false) {
+                            confirm = L03Confirm(title: L03Text.allowTitle, message: nil, confirm: L03Text.allow, destructive: false) {
                                 mode = "normal"
                                 chrome.say(L03Text.locationOn, lang)
-                            })
+                            }
                         }
                     }
                     Spacer(minLength: 0)
@@ -63,9 +67,22 @@ struct RoamNearbyPage: View {
         .background(CheinColor.surface.ignoresSafeArea())
         .l03HideBar()
         .l03HideSystemBack()
-        .sheet(item: $sheet) { item in
-            sheetBody(item).l03DetentLarge(item.id.hasPrefix("team"))
+        .overlay {
+            L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.id.hasPrefix("team") }, onPop: { sheet = nil }) { item in
+                sheetBody(item)
+            }
         }
+        .overlay {
+            if let menu {
+                L03PopMenuBox(menu: menu) { self.menu = nil }
+            }
+        }
+        .overlay {
+            if let confirm {
+                L03ConfirmBox(confirm: confirm) { self.confirm = nil }
+            }
+        }
+        .l03EdgeBack(enabled: !isRoot)
         .cheinHaptic(.selection, trigger: filter)
     }
 
@@ -80,7 +97,7 @@ struct RoamNearbyPage: View {
             HStack {
                 if !isRoot { CheinBackButton { chrome.pop() } }
                 Spacer()
-                L03GlassButton(symbol: "plus", label: L03Text.startTeam.text(lang)) {
+                L03LiveGlass(symbol: "plus", label: L03Text.startTeam.text(lang)) {
                     chrome.go(CheinLink.to("team-create"))
                 }
             }
@@ -102,17 +119,7 @@ struct RoamNearbyPage: View {
     }
 
     private func chip(_ title: String, index: Int) -> some View {
-        Button { filter = index } label: {
-            Text(title)
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(filter == index ? CheinColor.primaryText : CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .l03Fit()
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                .background(filter == index ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-        }
-        .buttonStyle(.plain)
+        CheinChip(title, isOn: filter == index) { filter = index }
     }
 
     private var sideButtons: some View {
@@ -120,18 +127,17 @@ struct RoamNearbyPage: View {
             HStack {
                 Spacer()
                 VStack(spacing: CheinSpace.cardGap) {
-                    L03GlassButton(symbol: "location", label: L03Text.radius.text(lang)) { sheet = .range }
-                    L03GlassButton(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
-                    L03GlassButton(symbol: "person.2", label: L03Text.myTeams.text(lang), badge: "2") {
+                    L03LiveGlass(symbol: "location.north.line", label: L03Text.radius.text(lang)) { sheet = .range }
+                    L03LiveGlass(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
+                    L03LiveGlass(symbol: "person.2", label: L03Text.myTeams.text(lang), badge: "2") {
                         chrome.go(CheinLink.to("my-teams"))
                     }
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, L03Measure.railDrop)
             Spacer()
         }
-        .padding(.top, CheinSpace.side)
+        .padding(.top, CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + L03Measure.tight)
     }
 
     private var panel: some View {
@@ -151,7 +157,7 @@ struct RoamNearbyPage: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L03PressStyle())
             ScrollView {
                 panelBody
             }
@@ -189,11 +195,17 @@ struct RoamNearbyPage: View {
             if filter != 2 {
                 ForEach(L03Data.teams) { team in
                     Button { sheet = .team(team.id) } label: { teamRow(team) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L03PressStyle())
                 }
             }
             if filter != 1 {
-                Button { chrome.go(CheinLink.to("poi-detail")) } label: {
+                Button {
+                    zoomPlace = true
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(360))
+                        chrome.go(CheinLink.to("poi-detail"))
+                    }
+                } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                         L03HexBadge(symbol: "mappin")
                         VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
@@ -211,11 +223,19 @@ struct RoamNearbyPage: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(minHeight: CheinSpace.rowHeight)
+                    .scaleEffect(zoomPlace ? 1.4 : 1)
+                    .animation(CheinMotion.push, value: zoomPlace)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L03PressStyle())
             }
             if filter == 0 {
-                Button { chrome.go(CheinLink.to("activity-detail")) } label: {
+                Button {
+                    zoomActivity = true
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(360))
+                        chrome.go(CheinLink.to("activity-detail"))
+                    }
+                } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                         L03HexBadge(symbol: "ticket", gold: true)
                         VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
@@ -233,8 +253,10 @@ struct RoamNearbyPage: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(minHeight: CheinSpace.rowHeight)
+                    .scaleEffect(zoomActivity ? 1.4 : 1)
+                    .animation(CheinMotion.push, value: zoomActivity)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L03PressStyle())
             }
         }
     }
@@ -242,13 +264,8 @@ struct RoamNearbyPage: View {
     private func teamRow(_ team: L03Team) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
             CheinRadius.continuous(CheinRadius.s)
-                .fill(team.id == "tm1" ? CheinColor.accent.opacity(0.45) : CheinColor.warning.opacity(0.45))
+                .fill(team.id == "tm1" ? CheinColor.accent : CheinColor.warning)
                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                .overlay {
-                    Text("\(team.faces)")
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                }
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(team.name.text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -297,6 +314,7 @@ struct RoamNearbyPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L03SheetHeader(title: team.name.text(lang)) { sheet = nil }
+                    .l03HeaderDrag()
                 HStack(spacing: -CheinRadius.s) {
                     ForEach(0..<team.faces, id: \.self) { index in
                         Text(face(index))
@@ -320,20 +338,21 @@ struct RoamNearbyPage: View {
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                     CheinButton(L03Text.more.text(lang), kind: .secondary) {
-                        chrome.showMenu(L03Menu(title: nil, items: [
+                        menu = L03Menu(title: nil, items: [
                             .init(title: L03Text.reportTeam, destructive: false) {
                                 sheet = nil
                                 chrome.go(CheinLink.to("report"))
                             },
                             .init(title: L03Text.copyPlace, destructive: false) {
+                                sheet = nil
                                 chrome.say(L03Text.copied, lang)
                             }
-                        ]))
+                        ])
                     }
-                    CheinButton(joining ? L03Text.processing.text(lang) : L03Text.join.text(lang), enabled: !joining) {
+                    CheinButton(L03Text.join.text(lang), enabled: !joining) {
                         joining = true
                         Task {
-                            try? await Task.sleep(for: .milliseconds(600))
+                            try? await Task.sleep(for: .milliseconds(900))
                             joining = false
                             chrome.say(L03Text.joined, lang)
                         }
@@ -357,6 +376,7 @@ struct RoamNearbyPage: View {
     private func pickSheet(_ title: String, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: title) { sheet = nil }
+                .l03HeaderDrag()
             VStack(spacing: 0) {
                 ForEach(Array(options.enumerated()), id: \.offset) { index, option in
                     Button {
@@ -368,15 +388,16 @@ struct RoamNearbyPage: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .l03Fit()
                             Spacer(minLength: L03Measure.tight)
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(CheinColor.accent)
-                                .opacity(selected == index ? 1 : 0)
+                            if selected == index {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(CheinColor.textPrimary)
+                            }
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
                 }
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))

@@ -21,14 +21,15 @@ struct POIDetailPage: View {
     @State private var removed: L03Review?
     @State private var stars = 0
     @State private var reviewText = ""
-    @State private var reviewNote: String?
     @State private var answer: Int?
     @State private var sending = false
     @State private var checking = false
     @State private var sheet: POISheet?
+    @State private var menu: L03Menu?
+    @State private var confirm: L03Confirm?
     @State private var starTaps = 0
     @State private var photoTaps = 0
-    @State private var reviewTaps = 0
+    @State private var camTaps = 0
 
     private var shown: String { mode ?? state }
     private var poi: L03POI { L03Data.poi("p1") }
@@ -72,15 +73,29 @@ struct POIDetailPage: View {
                 .accessibilityLabel(L03Text.share.text(lang))
             }
         }
-        .sheet(item: $sheet) { item in
-            sheetBody(item).l03DetentLarge(item.tall)
+        .overlay {
+            L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.tall }, onPop: { sheet = nil }) { item in
+                sheetBody(item)
+            }
         }
+        .overlay {
+            if let menu {
+                L03PopMenuBox(menu: menu) { self.menu = nil }
+            }
+        }
+        .overlay {
+            if let confirm {
+                L03ConfirmBox(confirm: confirm) { self.confirm = nil }
+            }
+        }
+        .l03EdgeBack(enabled: !isRoot)
         .safeAreaInset(edge: .bottom) {
             if interactive { cta }
         }
         .overlay(alignment: .bottom) { L03UndoBar().padding(.bottom, CheinSpace.cta) }
         .cheinHaptic(.selection, trigger: starTaps)
         .cheinHaptic(.selection, trigger: photoTaps)
+        .cheinHaptic(.medium, trigger: camTaps)
     }
 
     private var catalog: some View {
@@ -93,10 +108,10 @@ struct POIDetailPage: View {
                 Button { maps(L03Text.navigate, tencent: false) } label: {
                     pill(L03Text.navigate.text(lang), symbol: "mappin", on: false)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L03PressStyle())
                 tagRow([L03Text.historic, L03Text.free, L03Text.photogenic])
                 section(L03Text.placeAlbum.text(lang)) {
-                    plate(1).frame(height: L03Measure.hero).clipShape(CheinRadius.continuous(CheinRadius.m))
+                    plate(1).frame(height: L03Measure.hero).clipShape(CheinRadius.continuous(CheinRadius.s))
                 }
                 section(L03Text.placeDetails.text(lang)) {
                     Text(L03Text.catalogBody.text(lang))
@@ -178,9 +193,9 @@ struct POIDetailPage: View {
     private var gallery: some View {
         VStack(alignment: .leading, spacing: L03Measure.tight) {
             Button { sheet = .photo } label: {
-                plate(photo).frame(height: L03Measure.hero).clipShape(CheinRadius.continuous(CheinRadius.m))
+                plate(photo).frame(height: L03Measure.hero).clipShape(CheinRadius.continuous(CheinRadius.s))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L03PressStyle())
             .accessibilityLabel(L03Text.fullPhoto.text(lang))
             Text("\(photo + 1) / \(plates.count)")
                 .font(.chein(.caption))
@@ -193,11 +208,16 @@ struct POIDetailPage: View {
                             photoTaps += 1
                         } label: {
                             plate(index)
-                                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                                .clipShape(CheinRadius.continuous(CheinRadius.s))
-                                .opacity(photo == index ? 1 : 0.5)
+                                .frame(width: CheinSpace.rowHeight + L03Measure.tight, height: CheinSpace.rowHeight + L03Measure.tight)
+                                .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                                .overlay {
+                                    if photo == index {
+                                        CheinRadius.continuous(CheinRadius.xs)
+                                            .stroke(CheinColor.textPrimary, lineWidth: L03Measure.tight / 4)
+                                    }
+                                }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L03PressStyle())
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .accessibilityLabel(photoLabel(index))
                     }
@@ -211,7 +231,7 @@ struct POIDetailPage: View {
             HStack(spacing: CheinSpace.cardGap) {
                 plate(2)
                     .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                    .clipShape(CheinRadius.continuous(CheinRadius.s))
+                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
                 Text(L03Text.blend.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -223,7 +243,7 @@ struct POIDetailPage: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L03PressStyle())
     }
 
     private var challengeCard: some View {
@@ -260,18 +280,18 @@ struct POIDetailPage: View {
                     Button { toggleSave() } label: {
                         pill(saving ? L03Text.processing.text(lang) : (saved ? L03Text.saved.text(lang) : L03Text.save.text(lang)), symbol: nil, on: saved)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
                     .disabled(saving)
                     Button {
                         maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Navigate to \(poi.name.en)"), tencent: true)
                     } label: {
                         pill(L03Text.navigate.text(lang), symbol: nil, on: false)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
                     Button { chrome.go(CheinLink.to("city-stamp")) } label: {
                         pill(L03Text.drop.text(lang), symbol: nil, on: false)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
                 }
             }
         }
@@ -290,7 +310,7 @@ struct POIDetailPage: View {
             Button { maps(L03Text.navigate, tencent: false) } label: {
                 infoRow(L03Text.address.text(lang), L03Text.addressValue.text(lang), link: true)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L03PressStyle())
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
     }
@@ -321,7 +341,7 @@ struct POIDetailPage: View {
                 .l03Fit()
             ForEach(reviews) { review in
                 VStack(alignment: .leading, spacing: L03Measure.tight) {
-                    Text(review.name.text(lang) + " · " + L03Text.didChallenge.text(lang))
+                    Text(reviewHead(review))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l03Fit()
@@ -340,7 +360,7 @@ struct POIDetailPage: View {
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.destructive, in: Capsule())
-                            .buttonStyle(.plain)
+                            .buttonStyle(L03PressStyle())
                     }
                 }
                 .padding(CheinSpace.side)
@@ -360,10 +380,10 @@ struct POIDetailPage: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l03Fit()
-            CheinButton(checking ? L03Text.processing.text(lang) : L03Text.checkStatus.text(lang), kind: .secondary, enabled: !checking) {
+            CheinButton(L03Text.checkStatus.text(lang), kind: .secondary, enabled: !checking) {
                 checking = true
                 Task {
-                    try? await Task.sleep(for: .milliseconds(600))
+                    try? await Task.sleep(for: .milliseconds(900))
                     checking = false
                     chrome.say(L03Text.stillChecking, lang)
                 }
@@ -371,7 +391,7 @@ struct POIDetailPage: View {
             CheinButton(L03Text.recheck.text(lang), kind: .secondary, enabled: !checking) {
                 checking = true
                 Task {
-                    try? await Task.sleep(for: .milliseconds(600))
+                    try? await Task.sleep(for: .milliseconds(900))
                     checking = false
                     mode = "normal"
                 }
@@ -387,37 +407,41 @@ struct POIDetailPage: View {
                 .foregroundStyle(CheinColor.destructive)
                 .l03Fit()
             Spacer(minLength: L03Measure.tight)
-            Button(L03Text.retry.text(lang)) { mode = "normal" }
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.destructive.opacity(0.22), in: Capsule())
-                .buttonStyle(.plain)
+            Button { mode = "normal" } label: {
+                Text(L03Text.retry.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.destructive, in: Capsule())
+            }
+            .buttonStyle(L03PressStyle())
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
     }
 
     private var cta: some View {
-        HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-            CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
-                maps(L03Text.navigate, tencent: false)
-            }
-            CheinButton(primaryTitle, enabled: shown != "completed" && shown != "pending", disabledReason: primaryReason) {
-                sheet = .challenge
+        GeometryReader { geo in
+            let gap = CheinSpace.cardGap
+            let unit = (geo.size.width - gap) / 2.4
+            HStack(alignment: .top, spacing: gap) {
+                CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
+                    maps(L03Text.navigate, tencent: false)
+                }
+                .frame(width: unit, alignment: .top)
+                CheinButton(primaryTitle, enabled: shown != "completed" && shown != "pending", disabledReason: primaryReason) {
+                    sheet = .challenge
+                }
+                .frame(width: unit * 1.4, alignment: .top)
             }
         }
+        .frame(height: primaryReason == nil ? CheinSpace.cta : CheinSpace.cta + CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, L03Measure.tight)
         .background(CheinColor.ground)
-    }
-
-    private var primaryTitle: String {
-        if shown == "completed" { return L03Text.challengeDone.text(lang) }
-        if shown == "pending" { return L03Text.pending.text(lang) }
-        return L03Text.startChallenge.text(lang)
     }
 
     private var primaryReason: String? {
@@ -426,14 +450,23 @@ struct POIDetailPage: View {
         return nil
     }
 
+    private var primaryTitle: String {
+        if shown == "completed" { return L03Text.challengeDone.text(lang) }
+        if shown == "pending" { return L03Text.pending.text(lang) }
+        return L03Text.startChallenge.text(lang)
+    }
+
     @ViewBuilder private func sheetBody(_ item: POISheet) -> some View {
         switch item {
         case .share:
             L03ShareSheet { sheet = nil }
         case .photo:
             VStack(spacing: CheinSpace.cardGap) {
-                L03SheetHeader(title: L03Text.fullPhoto.text(lang)) { sheet = nil }
-                plate(photo).frame(height: L03Measure.mapBand).clipShape(CheinRadius.continuous(CheinRadius.m))
+                plate(0)
+                    .frame(height: L03Measure.hero)
+                    .clipShape(CheinRadius.continuous(CheinRadius.m))
+                    .l03Settle()
+                    .accessibilityLabel(L03Text.fullPhoto.text(lang))
                 CheinButton(L03Text.close.text(lang), kind: .secondary) { sheet = nil }
             }
             .padding(CheinSpace.side)
@@ -441,7 +474,8 @@ struct POIDetailPage: View {
         case .featured:
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L03SheetHeader(title: L03Text.blend.text(lang)) { sheet = nil }
-                plate(2).frame(height: L03Measure.hero).clipShape(CheinRadius.continuous(CheinRadius.m))
+                    .l03HeaderDrag()
+                plate(2).frame(height: L03Measure.hero).clipShape(CheinRadius.continuous(CheinRadius.s))
                 Text(L03Text.limited.text(lang))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -461,36 +495,59 @@ struct POIDetailPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L03SheetHeader(title: L03Text.coffeeTitle.text(lang)) { sheet = nil }
-                Text(CheinCopy(zh: "① 拍一张窗边那盆龟背竹", en: "① Photograph the monstera by the window").text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l03Fit()
-                CheinButton(L03Text.takePhoto.text(lang), kind: .secondary) {
-                    sheet = nil
-                    chrome.go(CheinLink.to("p3-stamp-camera"))
-                }
-                Text(CheinCopy(zh: "② 观察题：吧台上方挂着几盏灯？", en: "② Observation question: how many lamps hang above the bar?").text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l03Fit()
-                ForEach(Array(L03Data.answers.enumerated()), id: \.offset) { index, choice in
+                    .l03HeaderDrag()
+                VStack(alignment: .leading, spacing: L03Measure.tight) {
+                    Text(CheinCopy(zh: "① 拍一张窗边那盆龟背竹", en: "① Photograph the monstera by the window").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .l03Fit()
                     Button {
-                        answer = index
+                        camTaps += 1
+                        sheet = nil
+                        chrome.go(CheinLink.to("p3-stamp-camera"))
                     } label: {
-                        Text(choice.text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(answer == index ? CheinColor.primaryText : CheinColor.textPrimary)
-                            .l03Fit()
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .padding(.horizontal, CheinSpace.side)
-                            .background(answer == index ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                        HStack(spacing: L03Measure.tight) {
+                            Image(systemName: "camera")
+                            Text(L03Text.takePhoto.text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .l03Fit()
+                        }
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L03PressStyle())
                 }
-                CheinButton(sending ? L03Text.processing.text(lang) : L03Text.submit.text(lang), enabled: !sending) {
+                .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                VStack(alignment: .leading, spacing: L03Measure.tight) {
+                    Text(CheinCopy(zh: "② 观察题：吧台上方挂着几盏灯？", en: "② Observation question: how many lamps hang above the bar?").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .l03Fit()
+                    ForEach(Array(L03Data.answers.enumerated()), id: \.offset) { index, choice in
+                        Button {
+                            answer = index
+                        } label: {
+                            Text(choice.text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .l03Fit()
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                                .padding(.horizontal, CheinSpace.side)
+                                .background(CheinColor.secondaryFill, in: Capsule())
+                        }
+                        .buttonStyle(L03PressStyle())
+                    }
+                }
+                .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                CheinButton(L03Text.submit.text(lang), enabled: !sending) {
                     sending = true
                     Task {
-                        try? await Task.sleep(for: .milliseconds(600))
+                        try? await Task.sleep(for: .milliseconds(900))
                         sending = false
                         sheet = nil
                         mode = "completed"
@@ -505,20 +562,20 @@ struct POIDetailPage: View {
     private var reviewSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: L03Text.rate.text(lang)) { sheet = nil }
+                .l03HeaderDrag()
             HStack {
                 ForEach(1...5, id: \.self) { index in
                     Button {
                         stars = index
                         starTaps += 1
-                        reviewNote = nil
                     } label: {
                         Image(systemName: index <= stars ? "star.fill" : "star")
                             .font(.chein(.title2))
                             .foregroundStyle(index <= stars ? CheinColor.warning : CheinColor.textTertiary)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(index)" + L03Text.starLabel.text(lang))
+                    .buttonStyle(L03PressStyle())
+                    .accessibilityLabel(lang == .en ? "\(index) Star" : "\(index)星")
                 }
             }
             TextField(L03Text.reviewHint.text(lang), text: $reviewText, axis: .vertical)
@@ -528,23 +585,17 @@ struct POIDetailPage: View {
                 .padding(CheinSpace.side)
                 .frame(minHeight: CheinSpace.fieldHeight, alignment: .topLeading)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            Button(action: submitReview) {
-                Text(L03Text.submitReview.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .l03Fit()
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
-                    .opacity(reviewReady ? 1 : 0.35)
+                .onChange(of: reviewText) { _, next in
+                    if next.count > 500 { reviewText = String(next.prefix(500)) }
+                }
+            CheinButton(L03Text.submitReview.text(lang), enabled: !sending) {
+                guard reviewReady else {
+                    chrome.say(stars == 0 ? L03Text.needStars : L03Text.needWords, lang)
+                    return
+                }
+                submitReview()
             }
-            .buttonStyle(.plain)
-            .cheinHaptic(.medium, trigger: reviewTaps)
-            if let reviewNote {
-                Text(reviewNote)
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l03Fit()
-            }
+            .opacity(reviewReady ? 1 : 0.35)
         }
         .padding(CheinSpace.side)
         .background(CheinColor.ground.ignoresSafeArea())
@@ -598,11 +649,14 @@ struct POIDetailPage: View {
 
     private func creditButton(_ source: String) -> some View {
         VStack(alignment: .leading, spacing: L03Measure.tight) {
-            Button(credit ? L03Text.sourceLess.text(lang) : L03Text.sourceMore.text(lang)) { credit.toggle() }
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(minHeight: CheinHit.minimum, alignment: .leading)
-                .buttonStyle(.plain)
+            Button { credit.toggle() } label: {
+                Text(credit ? CheinCopy(zh: "资料来源 收起", en: "Source Collapse").text(lang) : L03Text.sourceMore.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            }
+            .buttonStyle(L03PressStyle())
             if credit {
                 Text(source)
                     .font(.chein(.footnote))
@@ -616,8 +670,13 @@ struct POIDetailPage: View {
         String(repeating: "★", count: count) + String(repeating: "☆", count: 5 - count) + " \(count) / 5"
     }
 
+    private func reviewHead(_ review: L03Review) -> String {
+        if lang == .en { return review.name.en + "· " + L03Text.didChallenge.en }
+        return review.name.zh + " · 已完成挑战"
+    }
+
     private func photoLabel(_ index: Int) -> String {
-        lang == .en ? "Photo \(index + 1)" : "切换第\(index + 1)张照片"
+        lang == .en ? "Switch to # \(index + 1) photos" : "切换第\(index + 1)张照片"
     }
 
     private func maps(_ title: CheinCopy, tencent: Bool) {
@@ -628,7 +687,7 @@ struct POIDetailPage: View {
         if tencent {
             items.append(L03MenuItem(title: L03Text.tencent, destructive: false) { chrome.say(L03Text.openTencent, lang) })
         }
-        chrome.showMenu(L03Menu(title: title, items: items))
+        menu = L03Menu(title: title, items: items)
     }
 
     private func toggleSave() {
@@ -642,21 +701,20 @@ struct POIDetailPage: View {
     }
 
     private func submitReview() {
-        reviewTaps += 1
-        guard reviewReady else {
-            reviewNote = stars == 0 ? L03Text.needStars.text(lang) : L03Text.needWords.text(lang)
-            return
+        sending = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            sending = false
+            sheet = nil
+            chrome.say(L03Text.submitted, lang)
         }
-        reviewNote = nil
-        sheet = nil
-        chrome.say(L03Text.submitted, lang)
     }
 
     private func confirmDelete(_ review: L03Review) {
-        chrome.ask(L03Dialog(title: L03Text.deleteReview, message: nil, confirm: L03Text.delete, destructive: true) {
+        confirm = L03Confirm(title: L03Text.deleteReview, message: nil, confirm: L03Text.delete, destructive: true) {
             reviews.removeAll { $0.id == review.id }
             chrome.say(L03Text.deleted, lang)
-        })
+        }
     }
 
     private func swipeDelete(_ review: L03Review) {
