@@ -54,7 +54,8 @@ enum L05ReplayData {
     static let brand = CheinCopy(zh: "城瘾 · CITY SEAL", en: "Chein · CITY SEAL")
     static let site = "chein.city"
     static let glyph = "定"
-    static let marks = ["印", "游", "定", "点", "章"]
+    static let sealMarks = CheinCopy(zh: "印游定点章", en: "Seal at fixed stop")
+    static let marks: [String] = sealMarks.zh.map { String($0) }
     static let kilometers = 3.2
     static let minutes = 74
     static let stamps = 5
@@ -71,6 +72,7 @@ enum L05ReplayData {
     static let stampShort = CheinCopy(zh: "印章", en: "Stamps")
     static let cityShort = CheinCopy(zh: "城市", en: "City")
     static let hideEnds = CheinCopy(zh: "隐藏起终点 · 前后 150 米不显示", en: "Hide first and last 150 m")
+    static let hideEndsLabel = CheinCopy(zh: "隐藏起终点", en: "Hide start and end")
     static let hiddenNote = CheinCopy(zh: "已隐藏起终点 · 前后 150 米", en: "First and last 150 m hidden")
     static let fullRoute = CheinCopy(zh: "显示完整路线", en: "Show full route")
     static let again = CheinCopy(zh: "重播", en: "Replay")

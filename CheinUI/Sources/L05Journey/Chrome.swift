@@ -268,6 +268,7 @@ struct L05Symbol: View {
 struct L05Status: View {
     let symbol: String
     let title: CheinCopy
+    var detail: CheinCopy? = nil
     var actionTitle: CheinCopy? = nil
     var action: (() -> Void)? = nil
     var boxed: Bool = false
@@ -278,6 +279,9 @@ struct L05Status: View {
         VStack(spacing: CheinSpace.cardGap) {
             L05Symbol(name: symbol)
             L05Text(copy: title, style: .title3, weight: .bold, align: .center)
+            if let detail {
+                L05Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, align: .center)
+            }
             if let actionTitle, let action {
                 Group {
                     if busy {
@@ -487,9 +491,12 @@ struct L05DestructiveButton: View {
         }) {
             Text(title)
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.destructive)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.destructive, in: Capsule())
+                .padding(.horizontal, CheinSpace.side)
+                .background(CheinColor.primaryFill, in: Capsule())
         }
         .buttonStyle(L05PressStyle())
         .cheinHaptic(.warning, trigger: taps)
@@ -512,10 +519,16 @@ struct L05AskCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            if ask.destructive {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.chein(.title2, weight: .semibold))
+                    .foregroundStyle(CheinColor.warning)
+                    .frame(maxWidth: .infinity)
+            }
             L05Text(copy: ask.title, style: .title3, weight: .bold, align: .center)
                 .frame(maxWidth: .infinity)
             if let message = ask.message {
-                L05Text(copy: message, style: .body, color: CheinColor.textSecondary, align: .center)
+                L05Text(copy: message, style: .subhead, color: CheinColor.textSecondary, align: .center)
                     .frame(maxWidth: .infinity)
             }
             if ask.destructive {
@@ -534,7 +547,7 @@ struct L05AskCard: View {
             }
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
         .padding(CheinSpace.side)
     }
 }
@@ -558,15 +571,17 @@ enum L05Share {
 
 struct L05ShareSheet: View {
     var onOutcome: (CheinCopy) -> Void
+    @Environment(\.l05DismissSheet) private var dismissSheet
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L05Text(copy: CheinCopy(zh: "分享", en: "Share"), style: .title3, weight: .bold, align: .center)
-                .frame(maxWidth: .infinity)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                     ForEach(L05Share.actions) { item in
-                        L05HitButton { onOutcome(item.outcome) } label: {
+                        L05HitButton {
+                            dismissSheet()
+                            onOutcome(item.outcome)
+                        } label: {
                             VStack(spacing: CheinRadius.xs) {
                                 Image(systemName: item.symbol)
                                     .font(.chein(.title3, weight: .semibold))
@@ -585,8 +600,166 @@ struct L05ShareSheet: View {
         }
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinSpace.sectionTop)
-        .frame(maxWidth: .infinity)
-        .background(CheinColor.ground)
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+}
+
+struct L05Cover: Identifiable, Equatable {
+    let token = UUID()
+    var kind: String
+    var full: Bool
+    var title: CheinCopy?
+    var id: UUID { token }
+}
+
+private struct L05DismissSheetKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
+extension EnvironmentValues {
+    var l05DismissSheet: () -> Void {
+        get { self[L05DismissSheetKey.self] }
+        set { self[L05DismissSheetKey.self] = newValue }
+    }
+}
+
+struct L05SheetStack<Content: View>: View {
+    @Binding var covers: [L05Cover]
+    @ViewBuilder var content: (L05Cover) -> Content
+
+    var body: some View {
+        ZStack {
+            ForEach(covers) { cover in
+                L05DragSheet(
+                    full: cover.full,
+                    title: cover.title,
+                    behind: cover.id != covers.last?.id,
+                    onDismiss: { covers.removeAll { $0.id == cover.id } }
+                ) {
+                    content(cover)
+                }
+            }
+        }
+    }
+}
+
+struct L05DragSheet<Content: View>: View {
+    var full: Bool
+    var title: CheinCopy?
+    var behind: Bool
+    var onDismiss: () -> Void
+    @ViewBuilder var content: () -> Content
+    @State private var shown = false
+    @State private var material = false
+    @State private var drag: CGFloat = 0
+    @State private var armed = false
+    @State private var closing = false
+    @State private var dismisses = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let travel = max(geo.size.height, 1)
+            let limit = full ? travel - CheinSpace.sectionTop - CheinSpace.titleToContent : travel * 0.62
+            ZStack(alignment: .bottom) {
+                if !behind {
+                    CheinColor.settingsGround
+                        .opacity(shown ? 0.5 * max(0, 1 - max(0, drag) / travel) : 0)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(shown)
+                        .onTapGesture { dismiss() }
+                }
+                VStack(spacing: 0) {
+                    VStack(spacing: CheinRadius.xs) {
+                        Capsule()
+                            .fill(CheinColor.textTertiary)
+                            .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 2)
+                            .padding(.top, CheinRadius.s)
+                        if let title {
+                            L05Text(copy: title, style: .body, weight: .semibold, align: .center)
+                                .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+                    .contentShape(Rectangle())
+                    .gesture(dragGesture(travel: travel))
+                    content()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
+                .frame(maxWidth: .infinity, maxHeight: limit, alignment: .top)
+                .background {
+                    ZStack {
+                        CheinRadius.continuous(CheinRadius.sheet)
+                            .fill(CheinColor.surface.opacity(material ? 0.72 : 0))
+                        CheinRadius.continuous(CheinRadius.sheet)
+                            .fill(.ultraThinMaterial)
+                            .opacity(material ? 1 : 0)
+                    }
+                }
+                .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+                .padding(.horizontal, full ? 0 : CheinRadius.xs)
+                .padding(.bottom, full ? 0 : CheinRadius.xs)
+                .offset(y: (shown ? drag : travel) + (behind ? -CheinRadius.xs : 0))
+                .scaleEffect(behind ? 0.92 : 1, anchor: .bottom)
+                .brightness(behind ? -0.2 : 0)
+                .animation(CheinMotion.sheet, value: behind)
+                .allowsHitTesting(!behind)
+            }
+            .onAppear {
+                withAnimation(CheinMotion.sheet) { shown = true }
+                withAnimation(CheinMotion.glass) { material = true }
+            }
+        }
+        .ignoresSafeArea()
+        .environment(\.l05DismissSheet, { dismiss() })
+        .cheinHaptic(.light, trigger: dismisses)
+    }
+
+    private func dragGesture(travel: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: .local)
+            .onChanged { value in
+                if !armed {
+                    guard value.startLocation.y < CheinSpace.rowHeight * 2 else { return }
+                    armed = true
+                }
+                let raw = value.translation.height
+                drag = raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
+            }
+            .onEnded { value in
+                let was = armed
+                armed = false
+                guard was else { return }
+                let projected = value.predictedEndTranslation.height
+                if projected > travel * 0.5 {
+                    dismiss()
+                } else {
+                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    private func dismiss() {
+        guard !closing else { return }
+        closing = true
+        dismisses += 1
+        withAnimation(CheinMotion.sheet) {
+            shown = false
+            drag = 0
+        }
+        withAnimation(CheinMotion.glass) { material = false }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 360_000_000)
+            onDismiss()
+        }
+    }
+}
+
+struct L05SheetClose: View {
+    var title: CheinCopy
+    @Environment(\.l05DismissSheet) private var dismissSheet
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        CheinButton(title.text(lang), kind: .secondary) { dismissSheet() }
     }
 }
 
@@ -618,7 +791,7 @@ struct L05ToastOverlay: ViewModifier {
                     .onAppear { tick += 1 }
                 }
             }
-            .animation(CheinMotion.sheet, value: message?.zh)
+            .animation(CheinMotion.glass, value: message?.zh)
     }
 }
 
@@ -641,10 +814,10 @@ extension View {
         overlay {
             if let item = ask.wrappedValue {
                 ZStack {
-                    Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                    CheinColor.settingsGround.opacity(0.72).ignoresSafeArea()
                     L05AskCard(ask: item) { ask.wrappedValue = nil }
                 }
-                .transition(.opacity)
+                .transition(.scale(scale: 0.92).combined(with: .opacity))
             }
         }
         .animation(CheinMotion.pop, value: ask.wrappedValue?.id)

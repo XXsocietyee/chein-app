@@ -6,25 +6,19 @@ struct JourneySeatsPage: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @State private var mode = 0
-    @State private var sheet: SeatSheet?
+    @State private var covers: [L05Cover] = []
     @State private var ask: L05Ask?
     @State private var toast: CheinCopy?
 
-    private enum SeatSheet: String, Identifiable {
-        case invite, transfer, edit
-        var id: String { rawValue }
+    private func present(_ kind: String, full: Bool, title: CheinCopy) {
+        covers.append(L05Cover(kind: kind, full: full, title: title))
     }
 
-    private var blocked: Bool {
-        ["loading", "missing-param", "no-permission", "error"].contains(state)
-    }
     private var solo: Bool { state == "solo" }
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "开局大厅", en: "Round lobby")) {
-            if blocked {
-                blockedBody
-            } else {
+            if state == "normal" || state == "solo" {
                 ScrollView { live }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         L05CTA {
@@ -33,10 +27,24 @@ struct JourneySeatsPage: View {
                             }
                         }
                     }
+            } else {
+                blockedBody
             }
         }
-        .sheet(item: $sheet) { item in
-            sheetBody(item).l05Detent(full: item != .invite)
+        .overlay {
+            L05SheetStack(covers: $covers) { cover in
+                switch cover.kind {
+                case "invite":
+                    InviteSheet(
+                        sent: { toast = $0 },
+                        saved: { toast = $0 }
+                    )
+                case "transfer":
+                    TransferSheet(notice: { toast = $0 }) { toast = $0 }
+                default:
+                    EditNameSheet { toast = $0 }
+                }
+            }
         }
         .l05AskOverlay($ask)
         .l05Toast($toast)
@@ -51,8 +59,10 @@ struct JourneySeatsPage: View {
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case "no-permission":
             L05Status(symbol: "lock", title: CheinCopy(zh: "席位管理仅购票人可看", en: "Seat management is visible only to the ticket buyer"), boxed: true)
-        default:
+        case "error":
             L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "席位暂未加载", en: "Seats haven't loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) { state = "normal" }
+        default:
+            EmptyView()
         }
     }
 
@@ -63,15 +73,15 @@ struct JourneySeatsPage: View {
                     .fill(L05Tone.color(0))
                     .frame(minHeight: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.sectionTop)
                     .overlay(alignment: .bottom) {
-                        LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                        LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .bottom)
                     }
                 L05Text(copy: L05ReportData.theme, style: .title3, weight: .bold)
                     .padding(CheinSpace.side)
             }
             .padding(.horizontal, CheinSpace.side)
-            L05Group {
-                L05Cell(title: CheinCopy(zh: "以 探索者 身份游玩", en: "Play as Explorer"), value: CheinCopy(zh: "编辑", en: "Edit"), strong: true, chevron: true) {
-                    sheet = .edit
+            L05HitButton { present("editme", full: true, title: CheinCopy(zh: "以谁的身份游玩", en: "Play as whom")) } label: {
+                L05Group {
+                    L05Cell(title: CheinCopy(zh: "以 探索者 身份游玩", en: "Play as Explorer"), value: CheinCopy(zh: "编辑", en: "Edit"))
                 }
             }
             .padding(.top, CheinSpace.cardGap)
@@ -88,7 +98,7 @@ struct JourneySeatsPage: View {
                 L05Text(copy: CheinCopy(zh: "一起玩的人", en: "Who you play with"), style: .body, weight: .bold)
                 L05Text(copy: CheinCopy(zh: "2/4", en: "2/4"), style: .body, weight: .medium, color: CheinColor.textSecondary)
                 Spacer(minLength: CheinRadius.xs)
-                L05LinkButton(title: CheinCopy(zh: "邀请", en: "Invite")) { sheet = .invite }
+                L05LinkButton(title: CheinCopy(zh: "邀请", en: "Invite")) { present("invite", full: false, title: CheinCopy(zh: "邀请同行", en: "Invite a companion")) }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.titleToContent)
@@ -99,8 +109,8 @@ struct JourneySeatsPage: View {
                 seat(name: CheinCopy(zh: "阿柚 · 第 2 席", en: "A-You · Seat 2"), mark: "柚", tag: nil, open: false) {
                     l05.open(CheinLink.to("friend-profile"))
                 }
-                seat(name: CheinCopy(zh: "空位", en: "Open spot"), mark: "+", tag: nil, open: true) { sheet = .invite }
-                seat(name: CheinCopy(zh: "空位", en: "Open spot"), mark: "+", tag: nil, open: true) { sheet = .invite }
+                seat(name: CheinCopy(zh: "空位", en: "Open spot"), mark: "+", tag: nil, open: true) { present("invite", full: false, title: CheinCopy(zh: "邀请同行", en: "Invite a companion")) }
+                seat(name: CheinCopy(zh: "空位", en: "Open spot"), mark: "+", tag: nil, open: true) { present("invite", full: false, title: CheinCopy(zh: "邀请同行", en: "Invite a companion")) }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.cardGap)
@@ -135,7 +145,7 @@ struct JourneySeatsPage: View {
                         .font(.chein(.body, weight: .bold))
                     L05Text(copy: CheinCopy(zh: "可转赠", en: "Can be gifted"), style: .body, weight: .semibold)
                     Spacer(minLength: CheinRadius.xs)
-                    L05LinkButton(title: CheinCopy(zh: "转赠给同伴", en: "Give to a companion")) { sheet = .transfer }
+                    L05LinkButton(title: CheinCopy(zh: "转赠给同伴", en: "Give to a companion")) { present("transfer", full: true, title: CheinCopy(zh: "转赠第 4 席", en: "Transfer seat 4")) }
                 }
                 .padding(.leading, CheinSpace.side)
                 .frame(minHeight: CheinSpace.rowHeight)
@@ -168,7 +178,7 @@ struct JourneySeatsPage: View {
                             .offset(y: CheinSpace.side)
                     }
                 }
-                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
                 L05Text(copy: name, style: .caption, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity)
             }
@@ -176,78 +186,65 @@ struct JourneySeatsPage: View {
         }
     }
 
-    @ViewBuilder
-    private func sheetBody(_ item: SeatSheet) -> some View {
-        switch item {
-        case .invite:
-            inviteSheet
-        case .transfer:
-            TransferSheet { outcome in
-                sheet = nil
-                toast = outcome
-            }
-        case .edit:
-            EditNameSheet { outcome in
-                sheet = nil
-                toast = outcome
-            }
-        }
-    }
+}
 
-    private var inviteSheet: some View {
+private struct InviteSheet: View {
+    var sent: (CheinCopy) -> Void
+    var saved: (CheinCopy) -> Void
+    @Environment(\.l05DismissSheet) private var dismissSheet
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L05Text(copy: CheinCopy(zh: "邀请同行", en: "Invite a companion"), style: .title3, weight: .bold, align: .center)
-                .frame(maxWidth: .infinity)
             ZStack(alignment: .bottomLeading) {
                 RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
                     .fill(L05Tone.color(0))
                     .frame(height: CheinSpace.rowHeight * 3)
-                HStack {
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        L05Text(copy: L05ReportData.theme, style: .title3, weight: .bold)
-                        L05Text(copy: CheinCopy(zh: "探索者 邀请你 · 剩 2 席", en: "Explorer invites you · 2 spots left"), style: .subhead, color: CheinColor.textSecondary)
-                    }
-                    Spacer(minLength: CheinRadius.xs)
-                    Image(systemName: "qrcode")
-                        .font(.chein(.title2, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                Image(systemName: "qrcode")
+                    .font(.chein(.title2, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(CheinSpace.side)
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    L05Text(copy: L05ReportData.theme, style: .title3, weight: .bold)
+                    L05Text(copy: CheinCopy(zh: "探索者 邀请你 · 剩 2 席", en: "Explorer invites you · 2 spots left"), style: .subhead, color: CheinColor.textSecondary)
                 }
                 .padding(CheinSpace.side)
+                .padding(.trailing, CheinSpace.rowHeight)
             }
             CheinButton(CheinCopy(zh: "发给微信好友", en: "Send to WeChat friends").text(lang)) {
-                sheet = nil
-                toast = CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend")
+                dismissSheet()
+                sent(CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"))
             }
             L05BusyButton(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary) {
-                sheet = nil
-                toast = CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
+                saved(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
             }
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.ground)
     }
 }
 
 struct TransferSheet: View {
+    var notice: (CheinCopy) -> Void
     var onDone: (CheinCopy) -> Void
+    @Environment(\.l05DismissSheet) private var dismissSheet
     @Environment(\.cheinLang) private var lang
     @State private var name = ""
     @State private var phone = ""
     @State private var phoneError = false
-    @State private var banner: CheinCopy?
     @State private var spinning = false
     @State private var taps = 0
     @State private var warned = 0
 
     private var phoneDigits: String { phone.filter(\.isNumber) }
     private var phoneOK: Bool { phoneDigits.count == 11 && phoneDigits.hasPrefix("1") }
+    private var nameOK: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var ready: Bool { nameOK && phoneOK }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L05Text(copy: CheinCopy(zh: "转赠第 4 席", en: "Transfer seat 4"), style: .title3, weight: .bold, align: .center)
-                .frame(maxWidth: .infinity)
             L05InsetField(
                 title: CheinCopy(zh: "称呼", en: "Name to address you"),
                 prompt: CheinCopy(zh: "对方怎么称呼", en: "What should you call them"),
@@ -273,9 +270,9 @@ struct TransferSheet: View {
                         ProgressView().controlSize(.small).tint(CheinColor.primaryText)
                     }
                 }
-                .foregroundStyle(CheinColor.primaryText)
+                .foregroundStyle(ready ? CheinColor.primaryText : CheinColor.textSecondary)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.primaryFill, in: Capsule())
+                .background(ready ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
             }
             .buttonStyle(L05PressStyle())
             .disabled(spinning)
@@ -284,21 +281,6 @@ struct TransferSheet: View {
             Spacer(minLength: 0)
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.ground)
-        .overlay(alignment: .bottom) {
-            if let banner {
-                Text(banner.text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.sectionTop)
-            }
-        }
         .onChange(of: phone) { _ in phoneError = false }
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
@@ -311,20 +293,19 @@ struct TransferSheet: View {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else {
             warned += 1
-            banner = CheinCopy(zh: "请填写称呼", en: "Enter a form of address")
+            notice(CheinCopy(zh: "请填写称呼", en: "Enter a form of address"))
             return
         }
         guard phoneOK else {
             warned += 1
             phoneError = true
-            banner = nil
             return
         }
         phoneError = false
-        banner = nil
         spinning = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
+            dismissSheet()
             onDone(CheinCopy(zh: "已转赠，对方会收到短信", en: "Gifted; they'll get a text message"))
         }
     }
@@ -336,8 +317,6 @@ struct EditNameSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L05Text(copy: CheinCopy(zh: "以谁的身份游玩", en: "Play as whom"), style: .title3, weight: .bold, align: .center)
-                .frame(maxWidth: .infinity)
             L05InsetField(
                 title: CheinCopy(zh: "游戏内称呼", en: "In-game name"),
                 prompt: CheinCopy(zh: "探索者", en: "Explorer"),
@@ -350,7 +329,6 @@ struct EditNameSheet: View {
             Spacer(minLength: 0)
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.ground)
     }
 }
 
@@ -382,7 +360,7 @@ struct L05InsetField: View {
                     .allowsHitTesting(false)
             }
             .background(
-                error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface,
+                error ? CheinColor.sealInk.opacity(0.2) : CheinColor.surface,
                 in: CheinRadius.continuous(CheinRadius.card)
             )
             .onChange(of: text) { value in
