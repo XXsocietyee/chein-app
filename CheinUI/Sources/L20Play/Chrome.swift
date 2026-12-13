@@ -159,8 +159,10 @@ final class L20Session: ObservableObject {
     @Published var roundStarted = true
     @Published var posterStyle = 0
     @Published var seal: L20Seal?
+    /// Params for a page owned by another lane (`CheinRoutedPage`), e.g. channel-chat `id`.
+    @Published var params: [String: String] = [:]
 
-    private var stack: [(String, String)] = []
+    private var stack: [(String, String, [String: String])] = []
 
     var canGoBack: Bool { !stack.isEmpty }
 
@@ -181,11 +183,12 @@ final class L20Session: ObservableObject {
         apply(next)
     }
 
-    func open(_ id: String, state next: String? = nil, outcome zh: String? = nil) {
+    func open(_ id: String, state next: String? = nil, params query: [String: String] = [:], outcome zh: String? = nil) {
         link = CheinLink.to(id)
         if L20Play.pages.contains(where: { $0.id == id }) || CheinRoute.canOpen(id) {
-            stack.append((pageID, state))
+            stack.append((pageID, state, params))
             pageID = id
+            params = query
             let resolved = next ?? L20Play.pages.first { $0.id == id }?.states.first ?? "normal"
             state = resolved
             sheet = nil
@@ -206,6 +209,7 @@ final class L20Session: ObservableObject {
         if let prev = stack.popLast() {
             pageID = prev.0
             state = prev.1
+            params = prev.2
             link = CheinLink.to(pageID)
         } else {
             report("已返回")
@@ -687,7 +691,7 @@ struct PlayNav: View {
         case .scan:
             icon("qrcode.viewfinder", "扫码到达") { session.open("play-scan") }
         case .chat:
-            icon("bubble.left", "队伍频道") { session.open("channel-chat") }
+            icon("bubble.left", "队伍频道") { session.open("channel-chat", params: ["id": "c1"]) }
         case .rank:
             icon("medal", "排行榜") { session.open("leaderboard") }
         case .tools:
@@ -1302,7 +1306,7 @@ struct L20Router: View {
         case "fe-play": FEPlayPage()
         case "free-explore": FreeExplorePage()
         case "poi-challenge": PoiChallengePage()
-        default: CheinRoutedPage(id: session.pageID, state: session.state) { PlayHubPage() }
+        default: CheinRoutedPage(id: session.pageID, state: session.state, params: session.params) { PlayHubPage() }
         }
     }
 }

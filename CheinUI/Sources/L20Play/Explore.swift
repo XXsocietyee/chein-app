@@ -871,7 +871,7 @@ struct FEHero: View {
 
     private var codeRow: some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            PButton("出示核销码") { session.open(CheinLink.to("citynode-code")) }
+            PButton("出示核销码") { session.open(CheinLink.to("citynode-code"), params: ["poiId": node.id]) }
             Button {
                 session.sheet = .poster
             } label: {
@@ -1498,7 +1498,7 @@ struct FreeExplorePage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
-            PButton("购买权益包") { session.open(CheinLink.to("topic-pricing")) }
+            PButton("购买权益包") { session.open(CheinLink.to("topic-pricing"), params: ["id": "t1"]) }
                 .padding(.horizontal, CheinSpace.side)
         }
     }
