@@ -97,7 +97,7 @@ struct L13OrderListView: View {
                 }
             } else {
                 VStack(spacing: CheinSpace.cardGap) {
-                    ForEach(visible) { order in
+                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, order in
                         L13SwipeRow(
                             onRead: { session.toast(L13Copy.markedRead, haptic: .selection) },
                             onPin: { session.pinOrder(order.id) },
@@ -108,8 +108,14 @@ struct L13OrderListView: View {
                                 handle(action, order)
                             }
                         }
+                        .l13Rise(index)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.98)),
+                            removal: .opacity.combined(with: .move(edge: .leading))
+                        ))
                     }
                 }
+                .animation(CheinMotion.push, value: visible.map(\.id))
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
                 L13Text(copy: L13Copy.noMoreOrders, style: .caption, color: CheinColor.textTertiary, alignment: .center)
@@ -212,6 +218,7 @@ struct L13OrderCard: View {
     var paying: Bool
     var onAction: (L13OrderAction) -> Void
     @Environment(\.cheinLang) private var lang
+    @State private var pressed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -236,6 +243,7 @@ struct L13OrderCard: View {
                         Text(order.title.text(lang))
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
                         Label(order.when.text(lang), systemImage: "clock")
                             .font(.chein(.caption))
@@ -244,7 +252,7 @@ struct L13OrderCard: View {
                     }
                 }
             }
-            .buttonStyle(L13PressButtonStyle())
+            .buttonStyle(L13CardPressStyle(pressed: $pressed))
             if let address = order.address {
                 Button { onAction(.map) } label: {
                     Label(address.text(lang), systemImage: "mappin")
@@ -266,7 +274,7 @@ struct L13OrderCard: View {
                     amount
                         .frame(minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .buttonStyle(L13PressButtonStyle())
+                .buttonStyle(L13CardPressStyle(pressed: $pressed))
                 Spacer(minLength: CheinSpace.side)
                 actions
             }
@@ -278,6 +286,9 @@ struct L13OrderCard: View {
             CheinRadius.continuous(CheinRadius.card)
                 .stroke(CheinColor.textTertiary.opacity(0.25), lineWidth: 0.5)
         }
+        .scaleEffect(pressed ? 0.985 : 1)
+        .animation(CheinMotion.pop, value: pressed)
+        .accessibilityElement(children: .contain)
     }
 
     private var cover: some View {
@@ -356,5 +367,16 @@ struct L13OrderCard: View {
         .disabled(disabled)
         .opacity(disabled ? 0.6 : 1)
         .accessibilityLabel(Text(access.text(lang)))
+    }
+}
+
+/// `.ticketing-b-ob:active { transform: scale(.985) }`: pressing the card body or its amount presses the whole card.
+struct L13CardPressStyle: ButtonStyle {
+    @Binding var pressed: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .onChange(of: configuration.isPressed) { _, new in pressed = new }
     }
 }

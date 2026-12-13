@@ -80,6 +80,7 @@ struct L13CouponWalletView: View {
                     RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
                         .fill(CheinColor.surface)
                         .frame(height: CheinSpace.rowHeight * 3)
+                        .l13Shimmer(radius: CheinRadius.card)
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -103,13 +104,14 @@ struct L13CouponWalletView: View {
                 }
             } else {
                 VStack(spacing: CheinSpace.cardGap) {
-                    ForEach(visible) { coupon in
+                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, coupon in
                         L13CouponCard(coupon: coupon) {
                             session.couponID = coupon.id
                             session.go(CheinLink.to("coupon-detail"), state: coupon.screenState)
                         } map: {
                             if let shop = coupon.shop { covers.append(L13Cover(body: .map(shop))) }
                         }
+                        .l13Rise(index, key: tab)
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -174,6 +176,7 @@ struct L13CouponCard: View {
     var open: () -> Void
     var map: () -> Void
     @Environment(\.cheinLang) private var lang
+    @State private var pressed = false
 
     private var usable: Bool { coupon.status == .ready }
 
@@ -262,7 +265,7 @@ struct L13CouponCard: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(L13PressStyle())
+            .buttonStyle(L13CardPressStyle(pressed: $pressed))
             .accessibilityLabel(Text(coupon.name.text(lang)))
         }
         .overlay {
@@ -272,25 +275,22 @@ struct L13CouponCard: View {
                     .allowsHitTesting(false)
             }
         }
+        .scaleEffect(pressed ? 0.98 : 1)
+        .animation(CheinMotion.pop, value: pressed)
     }
 
-    private var pillFill: Color {
-        if coupon.notStarted { return Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255).opacity(0.2) }
+    private var pillTone: Color {
+        if coupon.notStarted { return CheinColor.accent }
         switch coupon.status {
-        case .ready: return Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255).opacity(0.2)
-        case .used: return CheinColor.textPrimary.opacity(0.14)
-        case .expired, .voided: return Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255).opacity(0.2)
-        }
-    }
-
-    private var pillInk: Color {
-        if coupon.notStarted { return Color(red: 100 / 255, green: 168 / 255, blue: 255 / 255) }
-        switch coupon.status {
-        case .ready: return Color(red: 91 / 255, green: 229 / 255, blue: 132 / 255)
+        case .ready: return CheinColor.success
         case .used: return CheinColor.textPrimary
-        case .expired, .voided: return Color(red: 255 / 255, green: 105 / 255, blue: 97 / 255)
+        case .expired, .voided: return CheinColor.destructive
         }
     }
+
+    private var pillFill: Color { pillTone.opacity(coupon.status == .used && !coupon.notStarted ? 0.14 : 0.2) }
+
+    private var pillInk: Color { pillTone }
 
     private var foot: CheinCopy {
         if coupon.notStarted { return L13Copy.seeTimes }
@@ -340,6 +340,7 @@ struct L13CouponDetailView: View {
                 RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
                     .fill(CheinColor.surface)
                     .frame(width: L13PresentMetrics.cardWidth, height: L13PresentMetrics.couponLoadHeight)
+                    .l13Shimmer(radius: CheinRadius.l)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.top, CheinSpace.side)
             case "used":
