@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct TopicStoryView: View {
     @Environment(\.cheinLang) private var lang
@@ -379,21 +380,10 @@ struct TopicStoryView: View {
         L10Layout.playArt + CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs
     }
 
+    /// Prototype `.pcard` art: the play's own fixture picture (`img`), aspect-fill.
     private func playArt(_ play: Play) -> some View {
-        ZStack {
-            LinearGradient(
-                colors: play.answered
-                    ? [CheinColor.warning.opacity(0.28), CheinColor.surface, CheinColor.ground]
-                    : [CheinColor.accent.opacity(0.24), CheinColor.surface, CheinColor.ground],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            Image(systemName: play.answered ? "ticket" : "camera")
-                .font(.chein(.largeTitle))
-                .foregroundStyle(CheinColor.textTertiary)
-                .offset(y: -CheinSpace.titleToContent)
-        }
-        .accessibilityHidden(true)
+        CheinPicture(play.img)
+            .accessibilityHidden(true)
     }
 
     private func playCard(_ play: Play, index: Int, lifted: Bool) -> some View {
@@ -906,13 +896,15 @@ private struct Play: Identifiable {
     let badge: CheinCopy
     let meta: CheinCopy
     let answered: Bool
+    let img: String
 
     static let faded = Play(
         id: "ticket",
         title: CheinCopy(zh: "褪色的船票", en: "Faded boat ticket"),
         badge: CheinCopy(zh: "文字答案", en: "Text answer"),
         meta: CheinCopy(zh: "第 1 站 和平饭店门廊 · 10 分钟 · 难度2", en: "Stop 1 Peace Hotel portico · 10 min · difficulty 2"),
-        answered: true
+        answered: true,
+        img: "fe-night.jpg"
     )
 
     static func sample(_ id: String) -> Play {
@@ -943,7 +935,7 @@ private struct Chapter: Identifiable {
             ],
             plays: [
                 .faded,
-                Play(id: "camera", title: CheinCopy(zh: "栏杆上的相机", en: "A camera on the railing"), badge: CheinCopy(zh: "拍照打卡 · 无答案", en: "Photo check-in · No answer"), meta: CheinCopy(zh: "第 2 站 外滩观景平台 · 8 分钟", en: "Stop 2 Bund Observation Deck · 8 min"), answered: false)
+                Play(id: "camera", title: CheinCopy(zh: "栏杆上的相机", en: "A camera on the railing"), badge: CheinCopy(zh: "拍照打卡 · 无答案", en: "Photo check-in · No answer"), meta: CheinCopy(zh: "第 2 站 外滩观景平台 · 8 分钟", en: "Stop 2 Bund Observation Deck · 8 min"), answered: false, img: "city-camera.jpg")
             ]
         ),
         Chapter(

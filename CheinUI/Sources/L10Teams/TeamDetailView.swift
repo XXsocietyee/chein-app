@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct TeamDetailView: View {
     @Environment(\.cheinLang) private var lang
@@ -189,7 +190,7 @@ struct TeamDetailView: View {
                 L10Wrap(spacing: CheinRadius.s) {
                     ForEach(Array(team.members.enumerated()), id: \.element.id) { index, member in
                         VStack(spacing: CheinRadius.xs) {
-                            L10Avatar(name: member.name.text(lang))
+                            L10Avatar(name: member.name.text(lang), picture: member.avatar)
                                 .overlay(alignment: .bottom) {
                                     if member.leader {
                                         L10Badge(text: CheinCopy(zh: "队长", en: "Captain").text(lang), tone: .lead)
@@ -365,7 +366,7 @@ struct TeamDetailView: View {
 
     private func applicantRow(_ person: Applicant) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
-            L10Avatar(name: person.name.text(lang), diameter: CheinHit.minimum)
+            L10Avatar(name: person.name.text(lang), diameter: CheinHit.minimum, picture: person.avatar)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L10Text(copy: person.name, style: .body, weight: .semibold)
                 L10Text(copy: person.subtitle, style: .footnote, color: CheinColor.textSecondary)
@@ -401,7 +402,7 @@ struct TeamDetailView: View {
                 VStack(spacing: 0) {
                     ForEach(team.members) { member in
                         HStack(spacing: CheinRadius.s) {
-                            L10Avatar(name: member.name.text(lang), diameter: CheinHit.minimum)
+                            L10Avatar(name: member.name.text(lang), diameter: CheinHit.minimum, picture: member.avatar)
                             Button {
                                 router.to(CheinLink.to("friend-profile"))
                             } label: {
@@ -877,7 +878,7 @@ struct TeamDetailView: View {
             try? await Task.sleep(nanoseconds: 600_000_000)
             withAnimation(CheinMotion.pop) {
                 team.applicants.removeAll { $0.id == person.id }
-                team.members.append(Member(id: person.id, name: person.name, leader: false))
+                team.members.append(Member(id: person.id, name: person.name, leader: false, avatar: person.avatar))
             }
             busyID = nil
             session.feel(.success)
@@ -910,6 +911,8 @@ private struct Member: Identifiable, Equatable {
     let id: Int
     let name: CheinCopy
     let leader: Bool
+    /// Prototype `TM.members[].avatar` (path under `assets/`).
+    let avatar: String
 }
 
 private struct Applicant: Identifiable, Equatable {
@@ -917,6 +920,7 @@ private struct Applicant: Identifiable, Equatable {
     let name: CheinCopy
     let subtitle: CheinCopy
     let message: CheinCopy?
+    let avatar: String
 }
 
 private struct TeamBoard {
@@ -927,12 +931,12 @@ private struct TeamBoard {
 
     static func make(full: Bool) -> TeamBoard {
         let base = [
-            Member(id: 1, name: CheinCopy(zh: "探索者", en: "Explorer"), leader: true),
-            Member(id: 2, name: CheinCopy(zh: "林夏", en: "Lin Xia"), leader: false)
+            Member(id: 1, name: CheinCopy(zh: "探索者", en: "Explorer"), leader: true, avatar: L10Faces.me),
+            Member(id: 2, name: CheinCopy(zh: "林夏", en: "Lin Xia"), leader: false, avatar: L10Faces.all[0])
         ]
         let extra = [
-            Member(id: 3, name: CheinCopy(zh: "阿柚", en: "A-You"), leader: false),
-            Member(id: 4, name: CheinCopy(zh: "周一一", en: "Mon Mon"), leader: false)
+            Member(id: 3, name: CheinCopy(zh: "阿柚", en: "A-You"), leader: false, avatar: L10Faces.all[1]),
+            Member(id: 4, name: CheinCopy(zh: "周一一", en: "Mon Mon"), leader: false, avatar: L10Faces.all[2])
         ]
         return TeamBoard(
             members: full ? base + extra : base,
@@ -941,13 +945,15 @@ private struct TeamBoard {
                     id: 7,
                     name: CheinCopy(zh: "阿柚", en: "A-You"),
                     subtitle: CheinCopy(zh: "持本场票 · 12 分钟前申请 · 48 分钟后失效", en: "Holding this session's ticket · Applied 12 min ago · Expires in 48 min"),
-                    message: CheinCopy(zh: "“我一个人，想找队伍一起走”", en: "“I'm alone and looking for a team to walk with”")
+                    message: CheinCopy(zh: "“我一个人，想找队伍一起走”", en: "“I'm alone and looking for a team to walk with”"),
+                    avatar: L10Faces.all[1]
                 ),
                 Applicant(
                     id: 8,
                     name: CheinCopy(zh: "周一一", en: "Mon Mon"),
                     subtitle: CheinCopy(zh: "持本场票 · 2 小时前申请 · 22 小时后失效", en: "Holding this session's ticket · Applied 2 hours ago · Expires in 22 hours"),
-                    message: nil
+                    message: nil,
+                    avatar: L10Faces.all[2]
                 )
             ]
         )

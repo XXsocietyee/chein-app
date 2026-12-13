@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct TopicDetailView: View {
     @Environment(\.cheinLang) private var lang
@@ -179,11 +180,31 @@ struct TopicDetailView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
-            LinearGradient(colors: [CheinColor.secondaryFill, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            // Prototype: `T.cover` (assets/fe-night.jpg) center/cover under a 0.25 → 0.1 (40 %) → black scrim.
+            CheinPicture("fe-night.jpg")
+                .frame(maxWidth: .infinity)
                 .frame(height: L10Layout.hero)
+                .overlay {
+                    LinearGradient(
+                        stops: [
+                            .init(color: CheinColor.ground.opacity(0.25), location: 0),
+                            .init(color: CheinColor.ground.opacity(0.1), location: 0.4),
+                            .init(color: CheinColor.ground, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .allowsHitTesting(false)
+                }
+                .clipped()
                 .overlay(alignment: .bottomLeading) {
-                    L10Avatar(name: CheinCopy(zh: "巷", en: "X").text(lang), diameter: CheinSpace.rowHeight)
-                        .overlay(Circle().strokeBorder(CheinColor.ground))
+                    // Prototype: 承接商家 photo `clubs-b/mer1.jpg`, round, 3 pt black ring + 1 pt hairline.
+                    CheinPicture("clubs-b/mer1.jpg")
+                        .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                        .clipShape(Circle())
+                        .padding(CheinRadius.xs / 2)
+                        .background(CheinColor.ground, in: Circle())
+                        .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.3)))
                         .padding(.leading, CheinSpace.side)
                         .offset(y: CheinRadius.l)
                         .accessibilityLabel(Text(CheinCopy(zh: "承接商家", en: "Taking merchant").text(lang)))
@@ -304,13 +325,9 @@ struct TopicDetailView: View {
             L10SectionTitle(title: CheinCopy(zh: "主题", en: "Themes"))
             Button { router.to(CheinLink.to("club-topic-story")) } label: {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    LinearGradient(colors: [CheinColor.secondaryFill, CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    CheinPicture("fe-night.jpg")
+                        .frame(maxWidth: .infinity)
                         .frame(height: L10Layout.poster)
-                        .overlay {
-                            Image(systemName: "moon.stars")
-                                .font(.chein(.title1))
-                                .foregroundStyle(CheinColor.textSecondary)
-                        }
                     VStack(alignment: .leading, spacing: CheinRadius.s) {
                         L10Text(copy: L10Word.topicName, style: .body, weight: .semibold)
                         L10Text(
@@ -333,6 +350,7 @@ struct TopicDetailView: View {
                     .padding(CheinSpace.side)
                 }
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
             }
             .buttonStyle(L10Press())

@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct MyTeamsView: View {
     @Environment(\.cheinLang) private var lang
@@ -371,20 +372,26 @@ struct MyTeamsView: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    /// Prototype `faces(n)`: the first min(3, n) `B.AV` avatars in a 46 pt box — one 46 pt face, or 30 pt faces
+    /// at (0,0) (16,8) (6,16) with a 2 pt card-coloured ring.
     private func faceStack(count: Int) -> some View {
-        let names = lang == .en ? ["L", "A", "M"] : ["林", "柚", "周"]
-        return ZStack {
-            ForEach(0..<min(3, max(count, 1)), id: \.self) { index in
-                Text(String(names[index].prefix(1)))
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.fieldHeight / 2 + CheinRadius.m, height: CheinSpace.fieldHeight / 2 + CheinRadius.m)
-                    .background(CheinColor.secondaryFill, in: Circle())
-                    .overlay(Circle().strokeBorder(CheinColor.surface))
-                    .offset(x: index == 0 ? 0 : CheinRadius.m, y: index == 2 ? CheinRadius.s : 0)
+        let shown: Int = min(3, max(count, 1))
+        let box: CGFloat = CheinSpace.hit + CheinRadius.xs / 4
+        let small: CGFloat = CheinSpace.titleToContent + CheinRadius.xs * 0.75
+        let size: CGFloat = shown > 1 ? small : box
+        let xs: [CGFloat] = [0, CheinRadius.m, CheinRadius.xs * 0.75]
+        let ys: [CGFloat] = [0, CheinRadius.xs, CheinRadius.m]
+        return ZStack(alignment: .topLeading) {
+            ForEach(0..<shown, id: \.self) { index in
+                CheinPicture(L10Faces.all[index])
+                    .frame(width: size, height: size)
+                    .background(CheinColor.secondaryFill)
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(CheinColor.surface, lineWidth: CheinRadius.xs / 4))
+                    .offset(x: xs[index], y: ys[index])
             }
         }
-        .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+        .frame(width: box, height: box, alignment: .topLeading)
         .accessibilityHidden(true)
     }
 
@@ -543,7 +550,7 @@ private struct TeamGroup: Identifiable {
                 members: CheinCopy(zh: "已组 4/4", en: "Teamed 4/4"),
                 action: CheinCopy(zh: "看附近队伍", en: "See nearby teams"),
                 kind: .nearby,
-                faceCount: 2
+                faceCount: 4
             )
         ])
     ]
