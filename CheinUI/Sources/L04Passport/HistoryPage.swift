@@ -89,8 +89,10 @@ struct HistoryPage: View {
     private var totals: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                // `.§big`: 900 italic 64px — the largest Dynamic Type large title (60pt).
                 Text("13.6")
                     .font(L04Font(.largeTitle, weight: .black, italic: true))
+                    .dynamicTypeSize(.accessibility5)
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(L04Copy.kmUnit.text(lang))

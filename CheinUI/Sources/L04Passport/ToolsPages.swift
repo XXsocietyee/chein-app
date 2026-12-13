@@ -104,11 +104,15 @@ struct MonthlyPage: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // `.§hero`: 900 italic 88px. The largest Dynamic Type large title (60pt) grown to the prototype's size.
             Text("\(counts[0])")
                 .font(L04Font(.largeTitle, weight: .black, italic: true))
+                .dynamicTypeSize(.accessibility5)
                 .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Counter(counts[0])
+                .scaleEffect(1.45, anchor: .topLeading)
+                .padding(.bottom, CheinSpace.sectionTop)
                 .padding(.top, CheinRadius.xs)
             Text(L04Copy.routesDone.text(lang))
                 .font(.chein(.footnote))
@@ -116,6 +120,7 @@ struct MonthlyPage: View {
                 .l04Wrap()
                 .padding(.top, CheinRadius.xs / 2)
                 .padding(.bottom, CheinSpace.side)
+            // `.§stats`: 26pt 800 italic readings, 60pt apart, 18pt above the chips.
             HStack(alignment: .top, spacing: CheinSpace.side + CheinSpace.side + CheinSpace.titleToContent + CheinRadius.xs / 2) {
                 sideStat(counts[1], L04Copy.firstPlace)
                 sideStat(counts[2], L04Copy.fortune)
@@ -139,7 +144,7 @@ struct MonthlyPage: View {
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinRadius.xs) {
+            HStack(spacing: CheinRadius.xs + CheinRadius.xs / 4) {
                 ForEach(kinds.indices, id: \.self) { index in
                     L04Chip(title: kinds[index].text(lang), isOn: kind == index) {
                         kind = index

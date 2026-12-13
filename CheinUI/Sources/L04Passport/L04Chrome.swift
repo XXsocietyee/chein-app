@@ -146,11 +146,29 @@ struct L04Chip: View {
     let action: () -> Void
     @State private var taps = 0
 
+    /// `.chips button`: a 36pt pill, 16pt in, 15pt medium on 8% white with a 14% hairline;
+    /// selected is the white pill with near-black semibold text. The 44pt hit area wraps it.
     var body: some View {
-        CheinChip(title, isOn: isOn) {
+        Button {
             taps += 1
             action()
+        } label: {
+            Text(title)
+                .font(.chein(.subhead, weight: isOn ? .semibold : .medium))
+                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
+                .background(isOn ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(isOn ? Color.clear : CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
+                }
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Capsule())
+                .animation(CheinMotion.glass, value: isOn)
         }
+        .buttonStyle(L04Press())
+        .accessibilityAddTraits(isOn ? .isSelected : [])
         .cheinHaptic(.selection, trigger: taps)
     }
 }
