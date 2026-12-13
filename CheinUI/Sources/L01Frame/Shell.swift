@@ -100,9 +100,13 @@ struct L01ShellBody: View {
                     page(underID)
                         .scaleEffect(session.cardOrigin ? 0.94 + 0.06 * travel : 1)
                         .offset(x: session.cardOrigin ? 0 : -geo.size.width * 0.3 * (1 - travel))
+                        .overlay { CheinColor.settingsGround.opacity(0.2 * (1 - travel)).ignoresSafeArea() }
                         .allowsHitTesting(false)
                 }
+                // A pushed page is opaque (prototype `.page` has its own ground); without it the page
+                // underneath, parked 30 % to the left, showed through the pushed page.
                 page(session.currentID)
+                    .background { if !session.stack.isEmpty { ground } }
                     .offset(x: backX)
                     .transition(session.cardOrigin ? .scale : .move(edge: .trailing))
             }
