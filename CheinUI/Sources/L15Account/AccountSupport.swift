@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinRoute
 import CheinDesign
 import Combine
@@ -19,6 +20,10 @@ enum AccountMetrics {
     static let profilePhoto = CheinSpace.rowHeight + CheinSpace.fieldHeight
     static let personPhoto = CheinSpace.rowHeight + CheinRadius.l
     static let listPhoto = CheinSpace.cta
+    /// proto .member-urow img: 46 pt.
+    static let rowPhoto: CGFloat = 46
+    /// proto .member-about img: 80 pt tile.
+    static let aboutLogo: CGFloat = 80
     static let dim = 0.35
     static let scrim = 0.72
     static let cropMin: CGFloat = 1
@@ -26,6 +31,8 @@ enum AccountMetrics {
     static let cropStep: CGFloat = 0.25
     static let cropSide = CheinSpace.sectionTop * 10
     static let cropPan: CGFloat = 110
+    /// proto .member-crop .stage img width.
+    static let cropImage: CGFloat = 520
     static let cropScrim = 0.6
     static let cropEdge = 0.8
     static let cropGrid = 0.3
@@ -43,6 +50,17 @@ enum AccountMetrics {
     static let ruleAlpha = 0.08
     /// M.busy default wait.
     static let busy: TimeInterval = 0.9
+    /// proto .member-hero img.bg filter: blur(2px) brightness(.62) saturate(1.1).
+    static let heroBlur: CGFloat = 2
+    /// brightness(.62) as a 38 % black wash (multiplicative, like the CSS filter).
+    static let heroShade: Double = 0.38
+    static let heroSaturation: Double = 1.1
+    /// proto .member-thumbs img: 30 pt, 4 pt gap.
+    static let thumbSide: CGFloat = 30
+    static let thumbGap: CGFloat = 4
+    /// proto .member-ptop ring (2 pt) and .pcard::after bottom scrim (.78).
+    static let ring: CGFloat = 2
+    static let cardScrim: Double = 0.78
 }
 
 /// Scroll position of one account screen, read by the nav bar (scroll edge, inline title) and the large title.
@@ -160,6 +178,9 @@ struct AccountProfile {
     var prefs: [String]
     var avatarReview: Bool
     var uploading: Bool = false
+    /// proto 00-base store.profile: avatar 'assets/avatar.jpg', hero img('profile-hero.jpg').
+    var avatar: String = "avatar.jpg"
+    var hero: String = "member/profile-hero.jpg"
 
     static let sample = AccountProfile(
         name: "城瘾玩家",
@@ -178,7 +199,8 @@ struct AccountProfile {
         pics: [],
         wechat: false,
         prefs: [],
-        avatarReview: false
+        avatarReview: false,
+        avatar: "member/avatar-default.webp"
     )
 
     var maskedPhone: String {
@@ -199,6 +221,8 @@ struct AccountPerson: Identifiable {
     var name: CheinCopy
     var sub: CheinCopy
     var mutual: Bool
+    /// proto M.people[].a
+    var avatar: String = "member/avatar-default.webp"
 }
 
 enum AccountSample {
@@ -209,16 +233,20 @@ enum AccountSample {
         AccountAddress(id: "a2", name: "周小满", phone: "13912345678")
     ]
     static let people = [
-        AccountPerson(id: "u2", name: C("阿柚", "A-You"), sub: C("Lv.4 · 苏州河摄影社", "Lv.4 · Suzhou Creek Photo Society"), mutual: true),
-        AccountPerson(id: "u3", name: C("老周", "Lao Zhou"), sub: C("Lv.3 · 外滩夜行俱乐部", "Lv.3 · Bund Night Walk Club"), mutual: false),
-        AccountPerson(id: "u4", name: C("一颗橙", "An orange"), sub: C("Lv.2 · 上海", "Lv.2 · Shanghai"), mutual: true),
-        AccountPerson(id: "u5", name: C("河岸记录者", "Riverbank recorder"), sub: C("Lv.6 · 本周 +320 EXP", "Lv.6 · +320 XP this week"), mutual: false),
-        AccountPerson(id: "u6", name: C("夜行地图册", "Night Walk atlas"), sub: C("Lv.5 · 上海", "Lv.5 · Shanghai"), mutual: false)
+        AccountPerson(id: "u2", name: C("阿柚", "A-You"), sub: C("Lv.4 · 苏州河摄影社", "Lv.4 · Suzhou Creek Photo Society"), mutual: true, avatar: "member/memoji-1.webp"),
+        AccountPerson(id: "u3", name: C("老周", "Lao Zhou"), sub: C("Lv.3 · 外滩夜行俱乐部", "Lv.3 · Bund Night Walk Club"), mutual: false, avatar: "member/memoji-2.webp"),
+        AccountPerson(id: "u4", name: C("一颗橙", "An orange"), sub: C("Lv.2 · 上海", "Lv.2 · Shanghai"), mutual: true, avatar: "member/memoji-3.webp"),
+        AccountPerson(id: "u5", name: C("河岸记录者", "Riverbank recorder"), sub: C("Lv.6 · 本周 +320 EXP", "Lv.6 · +320 XP this week"), mutual: false, avatar: "avatar.jpg"),
+        AccountPerson(id: "u6", name: C("夜行地图册", "Night Walk atlas"), sub: C("Lv.5 · 上海", "Lv.5 · Shanghai"), mutual: false, avatar: "member/avatar-default.webp")
     ]
-    static let posts: [(id: String, whereWhen: CheinCopy, text: CheinCopy)] = [
-        ("p1", C("外滩夜行俱乐部 · 2 小时前", "Bund Night Walk Club · 2h ago"), C("昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", "Last night's Bund Night Walk route was so much fun. The third clue was at Old Dock.")),
-        ("p2", C("苏州河摄影社 · 昨天", "Suzhou Creek Photo Club · Yesterday"), C("胶片计划第二站，光线刚刚好。", "Film plan stop 2, the light is just right."))
+    static let posts: [(id: String, whereWhen: CheinCopy, text: CheinCopy, picture: String)] = [
+        ("p1", C("外滩夜行俱乐部 · 2 小时前", "Bund Night Walk Club · 2h ago"), C("昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", "Last night's Bund Night Walk route was so much fun. The third clue was at Old Dock."), "fe-night.jpg"),
+        ("p2", C("苏州河摄影社 · 昨天", "Suzhou Creek Photo Club · Yesterday"), C("胶片计划第二站，光线刚刚好。", "Film plan stop 2, the light is just right."), "shanghai-slice.jpg")
     ]
+    /// proto account.js picPool — each 上传 adds the next picture in this order.
+    static let picPool = ["fe-night.jpg", "shanghai-slice.jpg", "city-camera.jpg", "flavor-tour.jpg", "treasure-hunter.jpg", "midlife-day.jpg", "heat-escape.jpg", "home-bg.jpg", "club_apply_hero.jpg"]
+    /// proto addWx: the uploaded contact QR stands in as the brand mark.
+    static let wechatPicture = "member/logo.webp"
     static let devicePhone = "13800008001"
     static let cheinID = "CY208816"
 
@@ -1392,5 +1420,20 @@ struct AccountCardZoom: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// A prototype avatar (`<img>` inside a round frame): aspect-fill picture clipped to a circle.
+struct AccountAvatar: View {
+    let path: String
+    let size: CGFloat
+    var gray: Bool = false
+
+    var body: some View {
+        CheinPicture(path)
+            .frame(width: size, height: size)
+            .grayscale(gray ? 1 : 0)
+            .clipShape(Circle())
+            .accessibilityHidden(true)
     }
 }

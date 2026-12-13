@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 #if canImport(UIKit)
@@ -32,7 +33,7 @@ struct AboutScreen: View {
                     Button(action: logoTap) {
                         AboutLogo()
                             .padding(AccountMetrics.tight)
-                            .frame(width: AccountMetrics.personPhoto, height: AccountMetrics.personPhoto)
+                            .frame(width: AccountMetrics.aboutLogo, height: AccountMetrics.aboutLogo)
                             .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
                             .rotationEffect(.degrees(angle))
                             .animation(CheinMotion.pop, value: angle)
@@ -218,44 +219,10 @@ struct AboutScreen: View {
     }
 }
 
+/// proto .member-about img: assets/member/logo.webp, contained inside the white 22 pt tile.
 private struct AboutLogo: View {
     var body: some View {
-        #if canImport(UIKit)
-        if let image = UIImage(data: Data(base64Encoded: AboutLogo.data) ?? Data()) {
-            Image(uiImage: image).resizable().scaledToFit()
-        } else {
-            AboutLogo.mark
-        }
-        #elseif canImport(AppKit)
-        if let image = NSImage(data: Data(base64Encoded: AboutLogo.data) ?? Data()) {
-            Image(nsImage: image).resizable().scaledToFit()
-        } else {
-            AboutLogo.mark
-        }
-        #else
-        AboutLogo.mark
-        #endif
-    }
-
-    private static var mark: some View {
-        CheinMark()
-            .stroke(CheinColor.primaryText, style: StrokeStyle(lineWidth: AccountMetrics.tight, lineCap: .round))
-    }
-
-    static let data = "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"
-}
-
-private struct CheinMark: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.addArc(
-            center: CGPoint(x: rect.midX, y: rect.midY),
-            radius: min(rect.width, rect.height) * 0.34,
-            startAngle: .degrees(40),
-            endAngle: .degrees(320),
-            clockwise: false
-        )
-        return path
+        CheinPicture("member/logo.webp", mode: .fit)
     }
 }
 

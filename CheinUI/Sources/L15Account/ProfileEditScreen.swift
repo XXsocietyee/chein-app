@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -93,6 +94,7 @@ struct ProfileEditScreen: View {
             try? await Task.sleep(for: .seconds(AccountMetrics.settle))
             guard hub.profile.uploading else { return }
             hub.profile.uploading = false
+            hub.profile.avatar = "member/memoji-2.webp"
             hub.profile.avatarReview = true
             hub.say(C("头像已上传，审核中", "Avatar uploaded, under review"))
         }
@@ -110,7 +112,10 @@ struct ProfileEditScreen: View {
 
     /// Empty is a render of blank fields. The stored profile stays so leaving the page does not wipe it.
     private var shown: AccountProfile {
-        phase == "empty" ? .empty : hub.profile
+        guard phase == "empty" else { return hub.profile }
+        var blank = AccountProfile.empty
+        blank.hero = hub.profile.hero
+        return blank
     }
 
     private var showsSave: Bool {
@@ -143,8 +148,8 @@ struct ProfileEditScreen: View {
                 ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, action: phoneSheet)
             }
             AccountGroup(rise: 2) {
-                ProfileLine(title: C("探索作品", "Showcase"), marks: min(shown.pics.count, 3), trailing: shown.pics.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.pics.isEmpty, action: picsSheet)
-                ProfileLine(title: C("联系二维码", "Contact QR code"), marks: shown.wechat ? 1 : 0, trailing: shown.wechat ? nil : C("未填写", "Not set"), trailingEmpty: !shown.wechat, action: wechatSheet)
+                ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), trailing: shown.pics.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.pics.isEmpty, action: picsSheet)
+                ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: shown.wechat ? [AccountSample.wechatPicture] : [], trailing: shown.wechat ? nil : C("未填写", "Not set"), trailingEmpty: !shown.wechat, action: wechatSheet)
                 ProfileLine(title: C("路线偏好", "Route preferences"), chips: prefChips, trailing: shown.prefs.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.prefs.isEmpty, action: prefsSheet)
             }
         }
@@ -155,21 +160,42 @@ struct ProfileEditScreen: View {
 
     private var hero: some View {
         VStack(spacing: AccountMetrics.tight) {
-            LinearGradient(
-                colors: [CheinColor.accent.opacity(AccountMetrics.scrim), CheinColor.surface, CheinColor.ground],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            // proto .member-hero: cover photo blurred 2 px at 62 % brightness, fading out from 45 %,
+            // under a top scrim (rgba(0,0,0,.25) → 0 at 60 %).
+            ZStack {
+                CheinPicture(shown.hero)
+                    .blur(radius: AccountMetrics.heroBlur)
+                    .saturation(AccountMetrics.heroSaturation)
+                    .overlay(CheinColor.primaryText.opacity(AccountMetrics.heroShade))
+                    .padding(-CheinSpace.side)
+                    .mask(
+                        LinearGradient(
+                            stops: [.init(color: CheinColor.ground, location: 0.45), .init(color: CheinColor.ground.opacity(0), location: 1)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                LinearGradient(
+                    stops: [.init(color: CheinColor.primaryText.opacity(0.25), location: 0), .init(color: CheinColor.primaryText.opacity(0.05), location: 0.6), .init(color: CheinColor.primaryText.opacity(0), location: 1)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .frame(maxWidth: .infinity)
             .frame(height: AccountMetrics.hero)
+            .clipped()
+            .id(shown.hero)
+            .transition(.opacity)
+            .animation(CheinMotion.glass, value: shown.hero)
             .overlay(alignment: .bottom) {
                 VStack(spacing: AccountMetrics.tight) {
                     Button(action: avatarSheet) {
                         ZStack(alignment: .bottom) {
-                            Image(systemName: "person.crop.circle.fill")
-                                .font(.chein(.largeTitle))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .frame(width: AccountMetrics.profilePhoto, height: AccountMetrics.profilePhoto)
-                                .background(CheinColor.secondaryFill, in: Circle())
+                            AccountAvatar(path: shown.avatar, size: AccountMetrics.profilePhoto)
+                                .background(CheinColor.surface, in: Circle())
+                                .overlay(Circle().stroke(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha * 1.5), lineWidth: AccountMetrics.thumb))
+                                .id(shown.avatar)
+                                .transition(.opacity)
                                 .overlay {
                                     if hub.profile.uploading {
                                         Circle()
@@ -268,6 +294,7 @@ struct ProfileEditScreen: View {
         hub.choose(C("更换背景", "Change background"), [
             AccountAction(title: C("从相册选择", "Choose from Photos")) { hub.go("crop", params: ["from": "hero"]) },
             AccountAction(title: C("恢复默认背景", "Restore default background")) {
+                hub.profile.hero = AccountProfile.sample.hero
                 hub.say(C("已恢复默认背景", "Background reset"))
             }
         ])
@@ -495,20 +522,21 @@ private struct PicsSheet: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: AccountMetrics.tight), count: 3), spacing: AccountMetrics.tight) {
                 ForEach(pics.indices, id: \.self) { index in
                     ZStack(alignment: .topTrailing) {
-                        RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                            .fill(CheinColor.secondaryFill)
-                            .overlay {
-                                Image(systemName: "photo")
-                                    .font(.chein(.title3))
-                                    .foregroundStyle(CheinColor.textSecondary)
-                            }
+                        // proto .member-tile img: aspect-fill square, 12 pt corners.
+                        Color.clear
+                            .aspectRatio(1, contentMode: .fit)
+                            .overlay { CheinPicture(pics[index]) }
+                            .clipShape(CheinRadius.continuous(CheinRadius.s))
                         Button {
-                            pics.remove(at: index)
+                            withAnimation(CheinMotion.pop) { _ = pics.remove(at: index) }
                         } label: {
                             Image(systemName: "xmark")
                                 .font(.chein(.caption, weight: .bold))
                                 .foregroundStyle(CheinColor.textPrimary)
+                                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                                .background(CheinColor.ground.opacity(AccountMetrics.cropScrim), in: Circle())
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(AccountPressStyle())
                         .accessibilityLabel(Text(hub.text(C("删除这张作品图", "Delete this work image"))))
@@ -517,7 +545,8 @@ private struct PicsSheet: View {
                 }
                 if pics.count < 9 {
                     Button {
-                        pics.append("\(pics.count + 1)")
+                        let next: String = AccountSample.picPool[pics.count % AccountSample.picPool.count]
+                        withAnimation(CheinMotion.pop) { pics.append(next) }
                         hub.say(C("已上传 1 张", "1 uploaded"), haptic: .light)
                     } label: {
                         VStack(spacing: AccountMetrics.hair) {
@@ -567,26 +596,31 @@ private struct WeChatSheet: View {
             }
             if on {
                 ZStack(alignment: .topTrailing) {
-                    Image(systemName: "qrcode")
-                        .font(.chein(.largeTitle))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: AccountMetrics.profilePhoto)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    // proto wxTile: the uploaded QR picture in a square .member-tile.
+                    CheinPicture(AccountSample.wechatPicture)
+                        .frame(width: AccountMetrics.profilePhoto, height: AccountMetrics.profilePhoto)
+                        .background(CheinColor.secondaryFill)
+                        .clipShape(CheinRadius.continuous(CheinRadius.s))
                     Button {
-                        on = false
+                        withAnimation(CheinMotion.pop) { on = false }
                     } label: {
                         Image(systemName: "xmark")
                             .font(.chein(.caption, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                            .background(CheinColor.ground.opacity(AccountMetrics.cropScrim), in: Circle())
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(AccountPressStyle())
                     .accessibilityLabel(Text(hub.text(C("清除联系二维码", "Remove contact QR code"))))
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, CheinSpace.side)
+                .transition(.scale.combined(with: .opacity))
             } else {
                 Button {
-                    on = true
+                    withAnimation(CheinMotion.pop) { on = true }
                     hub.say(C("已上传联系二维码", "Contact QR code uploaded"), haptic: .light)
                 } label: {
                     VStack(spacing: AccountMetrics.tight) {
@@ -693,7 +727,7 @@ private struct ProfileLine: View {
     let title: CheinCopy
     var detail: CheinCopy?
     var chips: [CheinCopy] = []
-    var marks: Int = 0
+    var pictures: [String] = []
     var trailing: CheinCopy?
     var trailingEmpty: Bool = false
     let action: () -> Void
@@ -716,17 +750,13 @@ private struct ProfileLine: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if marks > 0 {
-                    HStack(spacing: AccountMetrics.hair) {
-                        ForEach(0..<marks, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                                .fill(CheinColor.secondaryFill)
-                                .frame(width: CheinRadius.l, height: CheinRadius.l)
-                                .overlay {
-                                    Image(systemName: "photo")
-                                        .font(.chein(.caption))
-                                        .foregroundStyle(CheinColor.textSecondary)
-                                }
+                if !pictures.isEmpty {
+                    // proto .member-thumbs: 30 pt squares, 8 pt corners, 4 pt apart.
+                    HStack(spacing: AccountMetrics.thumbGap) {
+                        ForEach(Array(pictures.enumerated()), id: \.offset) { _, path in
+                            CheinPicture(path)
+                                .frame(width: AccountMetrics.thumbSide, height: AccountMetrics.thumbSide)
+                                .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         }
                     }
                 } else if !chips.isEmpty {
