@@ -365,20 +365,17 @@ extension View {
                             }
                         }
                 }
-            }
-            if showsTitle {
-                ToolbarItem(placement: .principal) {
-                    Text(title)
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                .l11OwnGlass()
             }
             ToolbarItem(placement: .topBarTrailing) {
                 trailing()
             }
+            .l11OwnGlass()
         }
+        // Prototype pushed pages: back chevron, then a 34 pt large title that glides to a centred
+        // 17 pt title on scroll (owner rule) — the system large title does exactly that.
+        .navigationTitle(showsTitle ? title : "")
+        .navigationBarTitleDisplayMode(showsTitle ? .large : .inline)
         .navigationBarBackButtonHidden(true)
         .toolbarBackground(.hidden, for: .navigationBar)
     }
@@ -1192,5 +1189,18 @@ struct L11ShareSheet: View {
 
     private func t(_ zh: String, _ en: String) -> String {
         L11TextPair.text(lang, zh: zh, en: en)
+    }
+}
+
+extension ToolbarContent {
+    /// The trailing icons are separate glass circles in the prototype; iOS 26 would otherwise wrap
+    /// the whole item in one shared glass capsule.
+    @ToolbarContentBuilder
+    func l11OwnGlass() -> some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
     }
 }

@@ -89,7 +89,9 @@ struct L13Chrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .navigationBarBackButtonHidden(true)
-            .navigationBarTitleDisplayMode(.inline)
+            // Prototype pushed pages: large title under the back chevron, gliding to 17 pt on scroll.
+            .navigationTitle(showsHeading ? title.text(lang) : "")
+            .navigationBarTitleDisplayMode(showsHeading ? .large : .inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     CheinBackButton { session.back() }
@@ -100,16 +102,7 @@ struct L13Chrome: ViewModifier {
                                 .animation(CheinMotion.glass, value: glassBack)
                         }
                 }
-                if showsHeading {
-                    ToolbarItem(placement: .principal) {
-                        Text(title.text(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(nil)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+                .l13OwnGlass()
                 if let trailing {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
@@ -889,4 +882,16 @@ struct L13WalletPass: View {
 #Preview("Orders English") {
     L13OrdersRoot(pageID: "order-list", state: "normal")
         .environment(\.cheinLang, .en)
+}
+
+extension ToolbarContent {
+    /// Bare chevron on plain backgrounds (owner rule); iOS 26 would add its own glass behind it.
+    @ToolbarContentBuilder
+    func l13OwnGlass() -> some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
 }
