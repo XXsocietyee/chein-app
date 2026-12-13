@@ -210,6 +210,7 @@ struct CharacterPage: View {
                 Text("\(shown)")
                     .font(.chein(.title3, weight: .heavy))
                     .monospacedDigit()
+                    .fontWidth(.condensed)
                     .foregroundStyle(CheinColor.textPrimary)
                     .contentTransition(.numericText(value: Double(shown)))
             }
