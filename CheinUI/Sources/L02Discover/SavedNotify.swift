@@ -846,6 +846,7 @@ struct L02NotifySettings: View {
     @State private var quietSheet = false
     @State private var askSystem = false
     @State private var scrolled = false
+    @State private var offset: CGFloat = 0
     @State private var warnTaps = 0
     @State private var successTaps = 0
 
@@ -859,6 +860,10 @@ struct L02NotifySettings: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L02SNScrollProbe(space: space, scrolled: $scrolled)
+                    L02SNOffsetProbe(space: space, offset: $offset)
+                    L02SNLargeTitle(title: L02SNCopy.settings.text(lang), space: space, offset: offset)
+                        .padding(.top, CheinRadius.xs)
+                        .padding(.bottom, CheinSpace.titleToContent)
                     if denied {
                         deniedBanner
                             .padding(.bottom, CheinRadius.s)
@@ -866,7 +871,7 @@ struct L02NotifySettings: View {
                     }
                     topGroup
                     ForEach(Array(L02NotifyGroups.rows.enumerated()), id: \.offset) { _, group in
-                        groupTitle(group.0)
+                        L02SNGroupTitle(title: group.0.text(lang))
                         groupCard(group.1)
                     }
                     Text(CheinCopy(zh: "提醒和小程序的订阅消息一致；在 App 里通过推送送达，进行中的漫游会显示在灵动岛。", en: "Reminders match the mini program's subscription messages. In the app they arrive as push, and an ongoing roam shows in the Dynamic Island.").text(lang))
@@ -874,14 +879,13 @@ struct L02NotifySettings: View {
                         .foregroundStyle(CheinColor.textTertiary)
                         .l02Wrap()
                         .padding(.horizontal, CheinSpace.side * 2)
-                        .padding(.top, CheinRadius.xs)
                 }
                 .padding(.top, CheinHit.minimum + CheinSpace.cardGap)
                 .padding(.bottom, CheinSpace.sectionTop * 2)
                 .animation(CheinMotion.push, value: denied)
             }
             .coordinateSpace(.named(space))
-            L02SNNav(title: L02SNCopy.settings.text(lang), scrolled: scrolled, onBack: { session.pop() }) {
+            L02SNNav(title: L02SNCopy.settings.text(lang), titleShown: L02SNLargeTitle.navShown(offset), scrolled: scrolled, onBack: { session.pop() }) {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
             overlays
@@ -903,7 +907,7 @@ struct L02NotifySettings: View {
     }
 
     private var topGroup: some View {
-        VStack(spacing: 0) {
+        L02SNGroup {
             L02SNToggleCell(
                 title: CheinCopy(zh: "允许推送通知", en: "Allow push notifications").text(lang),
                 sub: (denied ? CheinCopy(zh: "已在系统设置中关闭", en: "Turned off in system Settings") : CheinCopy(zh: "锁屏、横幅和灵动岛", en: "Lock Screen, banners, and Dynamic Island")).text(lang),
@@ -912,7 +916,6 @@ struct L02NotifySettings: View {
                 locked: denied,
                 onLocked: lockedReason
             )
-            L02SNSeparator(inset: CheinSpace.side + CheinSpace.sectionTop + CheinRadius.s)
             L02SNValueCell(
                 title: CheinCopy(zh: "勿扰时段", en: "Do Not Disturb hours").text(lang),
                 symbol: "clock",
@@ -920,25 +923,11 @@ struct L02NotifySettings: View {
                 action: { quietSheet = true }
             )
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private func groupTitle(_ title: CheinCopy) -> some View {
-        Text(title.text(lang))
-            .font(.chein(.footnote))
-            .foregroundStyle(CheinColor.textTertiary)
-            .l02Wrap()
-            .padding(.horizontal, CheinSpace.side * 2)
-            .padding(.top, CheinSpace.titleToContent - 2)
-            .padding(.bottom, CheinRadius.xs - 1)
-            .accessibilityAddTraits(.isHeader)
     }
 
     private func groupCard(_ rows: [(CheinCopy, CheinCopy, Bool)]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                if index > 0 { L02SNSeparator() }
+        L02SNGroup {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 L02SNToggleCell(
                     title: row.0.text(lang),
                     sub: row.1.zh.isEmpty ? nil : row.1.text(lang),
@@ -948,8 +937,6 @@ struct L02NotifySettings: View {
                 )
             }
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
     }
 
     @ViewBuilder

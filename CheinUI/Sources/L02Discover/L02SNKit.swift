@@ -874,17 +874,47 @@ struct L02SNSwipe<Content: View>: View {
     }
 }
 
-// MARK: - Settings cells (.group / .cell)
+// MARK: - Settings cells (.group / .cell, Revolut rhythm from the proto.css token block: 62 pt rows, 12 × 18 padding,
+// 16 pt gap, 40 pt round icon wells, no separators; groups are 22 pt cards with 6 pt inner padding)
+
+/// `.group{margin:0 16px 16px;border-radius:22px;padding:6px 0}`
+struct L02SNGroup<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0, content: content)
+            .padding(.vertical, CheinRadius.xs - 2)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.cardGap)
+    }
+}
+
+/// `.group-title{margin:30px 20px 12px;font:600 15px;color:var(--ink2)}`
+struct L02SNGroupTitle: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(CheinColor.textSecondary)
+            .l02Wrap()
+            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+            .padding(.top, CheinSpace.sectionTop - CheinSpace.cardGap)
+            .padding(.bottom, CheinRadius.s)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
 
 struct L02SNCellIcon: View {
     let system: String
 
     var body: some View {
         Image(systemName: system)
-            .font(.chein(.subhead, weight: .semibold))
+            .font(.chein(.body, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
-            .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+            .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
+            .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
             .accessibilityHidden(true)
     }
 }
@@ -894,14 +924,14 @@ struct L02SNCellText: View {
     var sub: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 2 - 1) {
             Text(title)
                 .font(.chein(.body, weight: .medium))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l02Wrap()
             if let sub, !sub.isEmpty {
                 Text(sub)
-                    .font(.chein(.footnote))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textTertiary)
                     .l02Wrap()
             }
@@ -919,7 +949,7 @@ struct L02SNToggleCell: View {
     var onLocked: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: CheinRadius.s) {
+        HStack(spacing: CheinSpace.side) {
             if let symbol { L02SNCellIcon(system: symbol) }
             L02SNCellText(title: title, sub: sub)
             Toggle(title, isOn: $isOn)
@@ -928,9 +958,9 @@ struct L02SNToggleCell: View {
                 .allowsHitTesting(!locked)
                 .opacity(locked ? 0.45 : 1)
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side + 2)
         .padding(.vertical, CheinRadius.s)
-        .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)
+        .frame(minHeight: CheinSpace.rowHeight)
         .contentShape(Rectangle())
         .onTapGesture {
             if locked { onLocked() }
@@ -952,7 +982,7 @@ struct L02SNValueCell: View {
             taps += 1
             action()
         } label: {
-            HStack(spacing: CheinRadius.s) {
+            HStack(spacing: CheinSpace.side) {
                 if let symbol { L02SNCellIcon(system: symbol) }
                 L02SNCellText(title: title)
                 Text(value)
@@ -965,9 +995,9 @@ struct L02SNValueCell: View {
                     .foregroundStyle(CheinColor.textTertiary)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side + 2)
             .padding(.vertical, CheinRadius.s)
-            .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)
+            .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(L02SNCellPress())
