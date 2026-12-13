@@ -288,8 +288,9 @@ struct JourneyXmasCityPage: View {
         .background {
             ZStack {
                 shape.fill(.ultraThinMaterial)
-                shape.fill(CheinColor.ground.opacity(0.78))
-                shape.fill(CheinColor.accent.opacity(0.06))
+                // rgba(20,26,44,.86): ground at .86 with a 14 % accent wash reads as the prototype's navy glass.
+                shape.fill(CheinColor.ground.opacity(0.86))
+                shape.fill(CheinColor.accent.opacity(0.14))
             }
         }
         .clipShape(shape)
