@@ -897,8 +897,8 @@ struct OnbLocationPage: View {
 
     private var why: some View {
         VStack(alignment: .leading, spacing: 10) {
-            whyRow("location.fill", CheinCopy(zh: "使用 App 期间", en: "While Using the App"), CheinCopy(zh: "推荐", en: "Recommended"), CheinCopy(zh: "打开城瘾时点亮街道、到站盖印。关掉 App，定位就停。", en: "Lights up streets and stamps stops while Chein is open. Close the app and location stops."), tint: true)
-            whyRow("point.topleft.down.curvedto.point.bottomright.up", CheinCopy(zh: "始终", en: "Always"), CheinCopy(zh: "可选", en: "Optional"), CheinCopy(zh: "只有你打开「后台漫游记录」时才会再问。不开，一样能玩。", en: "We only ask if you turn on Background Roam Log. Without it, everything still works."), tint: false)
+            whyRow("mappin", CheinCopy(zh: "使用 App 期间", en: "While Using the App"), CheinCopy(zh: "推荐", en: "Recommended"), CheinCopy(zh: "打开城瘾时点亮街道、到站盖印。关掉 App，定位就停。", en: "Lights up streets and stamps stops while Chein is open. Close the app and location stops."), tint: true)
+            whyRow("point.bottomleft.forward.to.point.topright.scurvepath", CheinCopy(zh: "始终", en: "Always"), CheinCopy(zh: "可选", en: "Optional"), CheinCopy(zh: "只有你打开「后台漫游记录」时才会再问。不开，一样能玩。", en: "We only ask if you turn on Background Roam Log. Without it, everything still works."), tint: false)
             whyRow("lock.fill", CheinCopy(zh: "只用来玩", en: "Only for play"), nil, CheinCopy(zh: "位置不出售、不做广告。你的足迹默认只有你自己看得到。", en: "Your location is never sold or used for ads. By default, only you can see your trail."), tint: false)
         }
         .padding(.top, 14)
@@ -916,7 +916,7 @@ struct OnbLocationPage: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: CheinRadius.xs) {
                     L01Text(title)
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.subhead, weight: .semibold)) // `.onb-why b`: 600 15px
                         .foregroundStyle(CheinColor.textPrimary)
                     if let badge {
                         L01Text(badge)
@@ -929,6 +929,7 @@ struct OnbLocationPage: View {
                 }
                 L01Text(detail)
                     .font(.chein(.footnote))
+                    .lineSpacing(3) // `.onb-why span`: 13px / 1.45
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
             }
         }
