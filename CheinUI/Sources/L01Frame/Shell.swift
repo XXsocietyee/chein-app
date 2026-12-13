@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -242,30 +243,41 @@ struct L01ShellBody: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .background {
-                    LinearGradient(
-                        colors: [CheinColor.ground.opacity(0.1), CheinColor.accent.opacity(0.72)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
+                    // Prototype: the game's cover photo, darkened from the leading edge for the text.
+                    ZStack {
+                        CheinPicture("fe-night.jpg")
+                        LinearGradient(
+                            colors: [CheinColor.ground.opacity(0.85), CheinColor.ground.opacity(0.2)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    }
                 }
                 .background(.ultraThinMaterial)
                 .clipShape(Capsule())
             }
             .buttonStyle(L01PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "继续上次的游戏：外滩夜行计划 第 3 章", en: "Continue your last game: Bund Night Walk Plan, Chapter 3").text(lang)))
-            L01IconButton(
-                system: session.playing ? "pause.fill" : "play.fill",
-                label: session.playing ? CheinCopy(zh: "暂停", en: "Pause") : CheinCopy(zh: "继续", en: "Continue"),
-                haptic: .medium
-            ) {
+            // Prototype: a white disc with a black glyph; ▶ sits ~8 % toward its light side (capsule rule).
+            Button {
                 session.playing.toggle()
                 if session.playing {
                     session.open("play-hub")
                 } else {
                     session.toast(CheinCopy(zh: "已暂停计时", en: "Timer paused"))
                 }
+            } label: {
+                Image(systemName: session.playing ? "pause.fill" : "play.fill")
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .offset(x: session.playing ? 0 : CheinRadius.xs / 4)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(CheinColor.primaryFill, in: Circle())
             }
-            .padding(.trailing, CheinSpace.cardGap)
+            .buttonStyle(L01PressStyle(scale: 0.9))
+            .accessibilityLabel(Text((session.playing ? CheinCopy(zh: "暂停", en: "Pause") : CheinCopy(zh: "继续", en: "Continue")).text(lang)))
+            .cheinHaptic(.medium, trigger: session.playing)
+            .padding(.trailing, CheinSpace.cardGap / 2)
         }
     }
 
@@ -317,11 +329,10 @@ struct L01ShellBody: View {
                 session.consumeTap { session.tapAvatar() }
             } label: {
                 ZStack(alignment: .bottomTrailing) {
-                    Image(systemName: "person.fill")
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                    CheinPicture("member/memoji-1.webp")
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.surface, in: Circle())
+                        .background(CheinColor.surface)
+                        .clipShape(Circle())
                     Circle()
                         .fill(presenceColor)
                         .frame(width: CheinRadius.xs, height: CheinRadius.xs)

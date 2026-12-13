@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import Combine
 import SwiftUI
@@ -507,7 +508,14 @@ struct L01HomeShimmer: View {
 struct L01HomePhoto: View {
     let seed: Int
 
+    /// The prototype's photo set (`proto/assets`), picked by seed like the prototype's fixtures.
+    static let photos = ["fe-night.jpg", "shanghai-slice.jpg", "city-camera.jpg", "flavor-tour.jpg", "treasure-hunter.jpg", "heat-escape.jpg", "midlife-day.jpg", "club_apply_hero.jpg"]
+
     var body: some View {
+        CheinPicture(Self.photos[abs(seed) % Self.photos.count])
+    }
+
+    private var gradientFallback: some View {
         let tones = [CheinColor.accent, CheinColor.sealInk, CheinColor.warning, CheinColor.success]
         let a = tones[abs(seed) % tones.count]
         let b = tones[(abs(seed) + 1 + abs(seed) / 4) % tones.count]
@@ -540,7 +548,7 @@ struct L01HomePhoto: View {
 private struct L01HomeHeroArt: View {
     var body: some View {
         ZStack {
-            L01HomePhoto(seed: 4)
+            CheinPicture("home-bg.jpg")
             LinearGradient(
                 stops: [
                     .init(color: CheinColor.settingsGround.opacity(0.55), location: 0),

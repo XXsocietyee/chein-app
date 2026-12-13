@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import Combine
 import SwiftUI
@@ -742,6 +743,11 @@ private struct L01RoamStateBox: View {
 /// The dark city map behind 漫游 (`map-9914601-dark.jpg`, brightened), with the side and top/bottom vignettes.
 private struct L01RoamMap: View {
     var body: some View {
+        // The prototype's dark city map tile (`bg: 'map:assets/gameplay/map-9914601-dark.jpg'`).
+        CheinPicture("gameplay/map-9914601-dark.jpg")
+    }
+
+    private var drawnFallback: some View {
         ZStack {
             CheinColor.surface
             Canvas { ctx, size in
