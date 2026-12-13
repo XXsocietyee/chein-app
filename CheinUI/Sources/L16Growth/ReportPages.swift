@@ -793,6 +793,24 @@ fileprivate struct L16RepRowPress: ButtonStyle {
     }
 }
 
+/// `.member-opt:active`: a slightly stronger highlight for radio rows.
+fileprivate struct L16RepOptPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(CheinColor.textPrimary.opacity(configuration.isPressed ? 0.08 : 0))
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// Round header buttons (`.ios-ok:active{transform:scale(.88)}`).
+fileprivate struct L16RepCirclePress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.88 : 1)
+            .animation(CheinMotion.pop, value: configuration.isPressed)
+    }
+}
+
 fileprivate struct L16RepHairline: View {
     var body: some View {
         Rectangle()
@@ -1069,6 +1087,74 @@ fileprivate struct L16RepTimeline: View {
     }
 }
 
+/// Sheet with the prototype `ios-sh` header (clubs-a/00-shared.js upgrades every sheet `h4`):
+/// a glass ✕ top-left that closes the top layer, the centred title, and a blue ✓ that runs the sheet's primary
+/// action (hidden when the sheet has none). The whole header row drags the sheet like the grabber.
+fileprivate struct L16RepSheet<Content: View>: View {
+    @Environment(\.cheinLang) private var lang
+    let title: CheinCopy
+    let close: () -> Void
+    let ok: (() -> Void)?
+    let okHaptic: CheinHaptic
+    let content: () -> Content
+    @State private var okTaps = 0
+
+    init(title: CheinCopy, close: @escaping () -> Void, ok: (() -> Void)? = nil, okHaptic: CheinHaptic = .medium, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.close = close
+        self.ok = ok
+        self.okHaptic = okHaptic
+        self.content = content
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            HStack(alignment: .center, spacing: CheinRadius.xs) {
+                CheinGlassClose(action: close)
+                Text(title.text(lang))
+                    .font(.chein(.title3, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .accessibilityAddTraits(.isHeader)
+                if let ok {
+                    Button {
+                        okTaps += 1
+                        ok()
+                    } label: {
+                        Image(systemName: "checkmark")
+                            .font(.chein(.subhead, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .background(CheinColor.accent, in: Circle())
+                            .shadow(color: CheinColor.accent.opacity(0.35), radius: CheinRadius.xs - 1, x: 0, y: CheinRadius.xs / 2)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(L16RepCirclePress())
+                    .cheinHaptic(okHaptic, trigger: okTaps)
+                    .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
+                } else {
+                    Color.clear
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+            .l16HeaderDrag()
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    content()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, CheinSpace.sectionTop)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
 fileprivate struct L16RepShotUndo: Equatable {
     let shot: Int
     let index: Int
@@ -1094,6 +1180,7 @@ struct ReportPage: View {
     @State private var undoNonce = 0
     @State private var removed = 0
     @State private var restored = 0
+    @State private var picks = 0
 
     init(state: String, target: String?) {
         self.state = state
@@ -1154,6 +1241,7 @@ struct ReportPage: View {
         .cheinHaptic(.warning, trigger: warn)
         .cheinHaptic(.medium, trigger: removed)
         .cheinHaptic(.light, trigger: restored)
+        .cheinHaptic(.selection, trigger: picks)
         .task(id: phase) {
             if phase == "loading" {
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
@@ -1237,13 +1325,14 @@ struct ReportPage: View {
 
     private func reasonRow(_ item: (CheinCopy, CheinCopy, CheinCopy?)) -> some View {
         let on = reason == item.0.zh
-        return L16HitButton {
+        return Button {
+            picks += 1
             withAnimation(CheinMotion.glass) { reason = item.0.zh }
         } label: {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     Text(item.0.text(lang))
-                        .font(.chein(.body))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     if !item.1.zh.isEmpty {
@@ -1258,15 +1347,16 @@ struct ReportPage: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.accent)
                     .opacity(on ? 1 : 0)
-                    .scaleEffect(on ? 1 : 0.6)
                     .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.s)
+            .padding(.vertical, CheinRadius.s + CheinRadius.xs / 4)
             .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
+        // `.member-opt:active` is a background highlight, not a scale; every radio tap speaks `selection`.
+        .buttonStyle(L16RepOptPress())
         .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
     }
 
@@ -1335,7 +1425,8 @@ struct ReportPage: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinRadius.xs) {
                     ForEach(Array(shots.enumerated()), id: \.element) { pos, shot in
                         L16RepShotTile(number: pos + 1) { removeShot(shot) }
-                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                            // `member-in`: rise 8 pt from 0.98 while fading in.
+                            .transition(.opacity.combined(with: .offset(y: CheinRadius.xs)).combined(with: .scale(scale: 0.98)))
                     }
                     addTile
                 }
@@ -1560,7 +1651,7 @@ struct ReportListPage: View {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                         Text("\(report.target.text(lang)) · \(report.reason.text(lang))")
-                            .font(.chein(.body, weight: .medium))
+                            .font(.chein(.subhead, weight: .medium))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1648,6 +1739,8 @@ struct ReportDetailPage: View {
     @State private var phase: String
     @State private var covers: [AppealSheet] = []
     @State private var dismissSignal = 0
+    /// The one layer a `dismissSignal` bump is meant for, so the layer uncovered next never inherits it.
+    @State private var closeTarget: AppealSheet?
     @State private var clearAll = false
     @State private var afterClose: AppealSheet?
     @State private var finishAppeal = false
@@ -1701,7 +1794,7 @@ struct ReportDetailPage: View {
                     L16MotionSheet(
                         full: item == .form,
                         recessed: index < covers.count - 1,
-                        dismissSignal: index == covers.count - 1 ? dismissSignal : 0,
+                        dismissSignal: item == closeTarget ? dismissSignal : 0,
                         onDismiss: { closedCover() }
                     ) {
                         appealCover(item)
@@ -1715,7 +1808,7 @@ struct ReportDetailPage: View {
     private func appealCover(_ item: AppealSheet) -> some View {
         switch item {
         case .form:
-            L16HeadedSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
+            L16RepSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal"), close: closeTop, ok: nextAppeal) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L16RepTextArea(
                         placeholder: CheinCopy(zh: "说明你对处理结论的异议和相关事实", en: "Explain your objection to the decision and the relevant facts").text(lang),
@@ -1746,7 +1839,7 @@ struct ReportDetailPage: View {
                     .padding(.top, CheinRadius.xs / 2)
             }
         case .confirm:
-            L16HeadedSheet(title: CheinCopy(zh: "确认提交申诉", en: "Confirm appeal submission")) {
+            L16RepSheet(title: CheinCopy(zh: "确认提交申诉", en: "Confirm appeal submission"), close: closeTop, ok: submitAppeal) {
                 Text(CheinCopy(zh: "提交后举报会进入「申诉中」，申诉说明提交后不能修改。", en: "After submitting, the report moves to \"Appeal in progress.\" Appeal notes can't be edited once submitted.").text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -1770,36 +1863,31 @@ struct ReportDetailPage: View {
                     L16RepPill(CheinCopy(zh: "返回修改", en: "Back to edit").text(lang), kind: .secondary, haptic: .selection) {
                         if covers.last != .form { covers.append(.form) }
                     }
-                    L16RepPill(CheinCopy(zh: "确认提交", en: "Confirm submission").text(lang)) {
-                        covers.append(.busy)
-                        Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: 1_100_000_000)
-                            if covers.last == .busy { covers.append(.ok) }
-                        }
-                    }
+                    L16RepPill(CheinCopy(zh: "确认提交", en: "Confirm submission").text(lang), action: submitAppeal)
                 }
             }
         case .busy:
-            L16HeadedSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal")) {
+            L16RepSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal"), close: closeTop) {
                 L16RepResult(kind: .wait, title: CheinCopy(zh: "正在提交申诉…", en: "Submitting appeal…"))
                     .padding(.bottom, CheinSpace.side + CheinRadius.xs / 2)
             }
         case .ok:
-            L16HeadedSheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted")) {
+            L16RepSheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), close: closeTop, ok: acknowledgeAppeal, okHaptic: .light) {
                 L16RepResult(kind: .ok, title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), detail: CheinCopy(zh: "受理编号 AP-0931。平台会重新调查，结果会更新在举报进度里。", en: "Case no. AP-0931. The platform will investigate again, and results will be updated in report progress.")) {
-                    L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) {
-                        finishAppeal = true
-                        clearAll = true
-                        dismissSignal += 1
-                    }
+                    L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light, action: acknowledgeAppeal)
                 }
             }
         }
     }
 
     private func closedCover() {
-        if finishAppeal {
+        // Once the appeal has been sent (busy / accepted layer), any way out of the stack lands on 申诉中:
+        // the prototype would otherwise uncover a spinner that never resolves.
+        let sent = covers.contains(.busy) || covers.contains(.ok)
+        if finishAppeal || (sent && !clearAll) {
             finishAppeal = false
+            clearAll = true
+            afterClose = nil
             withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "appealing" }
         }
         if clearAll {
@@ -1810,6 +1898,27 @@ struct ReportDetailPage: View {
         } else if !covers.isEmpty {
             covers.removeLast()
         }
+    }
+
+    /// ✕ / scrim / drag close only the top layer (proto `data-close`), with the sheet's own dismiss motion.
+    private func closeTop() {
+        closeTarget = covers.last
+        dismissSignal += 1
+    }
+
+    private func submitAppeal() {
+        guard covers.last == .confirm else { return }
+        covers.append(.busy)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            if covers.last == .busy { covers.append(.ok) }
+        }
+    }
+
+    private func acknowledgeAppeal() {
+        finishAppeal = true
+        clearAll = true
+        closeTop()
     }
 
     private func groupTitle(_ copy: CheinCopy) -> some View {
@@ -1936,13 +2045,13 @@ struct ReportDetailPage: View {
     private var nodes: [(String, String)] {
         var list: [(CheinCopy, String)] = [(CheinCopy(zh: "举报已提交", en: "Report submitted"), report.created)]
         if report.stage.zh == "已受理" || report.stage.zh == "调查中" || report.decided {
-            list.append((CheinCopy(zh: "进入「已受理」", en: "Moved to “Accepted”"), acceptedStamp(report.created)))
+            list.append((CheinCopy(zh: "进入「已受理」", en: "Enter “Accepted”"), acceptedStamp(report.created)))
         }
         if report.stage.zh == "调查中" || report.decided {
-            list.append((CheinCopy(zh: "进入「调查中」", en: "Moved to “Under investigation”"), "2026-12-09 10:00"))
+            list.append((CheinCopy(zh: "进入「调查中」", en: "Enter “Under investigation”"), "2026-12-09 10:00"))
         }
         if report.decided {
-            list.append((CheinCopy(zh: "进入「\(report.stage.zh)」", en: "Moved to “\(report.stage.en)”"), "2026-12-05 18:20"))
+            list.append((CheinCopy(zh: "进入「\(report.stage.zh)」", en: "Enter “\(report.stage.en)”"), "2026-12-05 18:20"))
         }
         if appealing {
             list.append((CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), CheinCopy(zh: "刚刚", en: "Just now").text(lang)))
@@ -1966,6 +2075,6 @@ struct ReportDetailPage: View {
         draft = text
         afterClose = .confirm
         clearAll = true
-        dismissSignal += 1
+        closeTop()
     }
 }
