@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinAssets
 import CheinDesign
 
 // Prototype: proto/pages/topic-template/topic.js · topic-merchant-apply (maErrors, maCal, maPics, sheets poi/cal/time,
@@ -11,7 +12,8 @@ fileprivate enum L18TpmApplySheet: String, Identifiable {
 
 fileprivate struct L18TpmPhoto: Identifiable, Equatable {
     var id: Int
-    var tint: Int
+    /// Picked from the prototype's `PHOTO_POOL` by how many photos were already there.
+    var path: String
 }
 
 struct TopicMerchantApplyScreen: View {
@@ -40,6 +42,16 @@ struct TopicMerchantApplyScreen: View {
     @State private var pickTick = 0
     @State private var doneTick = 0
     @State private var checkShown = false
+    @State private var pushed: L18Route?
+
+    /// `PHOTO_POOL` in topic.js.
+    private static let photoPool: [String] = [
+        "topic-template/covers/topic-fe-tea.jpg",
+        "topic-template/covers/topic-fe-craft.jpg",
+        "topic-template/covers/topic-fe-coffee.jpg",
+        "topic-template/covers/topic-fe-style.jpg",
+        "topic-template/covers/topic-old-movie.jpg"
+    ]
 
     private static let places: [(CheinCopy, CheinCopy)] = [
         (CheinCopy(zh: "上海音乐厅", en: "Shanghai Concert Hall"), CheinCopy(zh: "延安东路 523 号", en: "523 Yan'an East Road")),
@@ -112,7 +124,7 @@ struct TopicMerchantApplyScreen: View {
         }
         .l18Stage(item: $sheet) { sheetBody($0) }
         .l18TpmToast($toast, bottom: isForm ? CheinSpace.cta + CheinSpace.sectionTop : CheinSpace.sectionTop, onUndo: undoDelete)
-        .l18SwipeBack(enabled: sheet == nil) { goBack() }
+        .l18SwipeBack(enabled: sheet == nil && pushed == nil) { goBack() }
         .onChange(of: state) { _, next in
             withAnimation(CheinMotion.pop) { live = next }
             if L18TpmApplyEdit.requested {
@@ -137,6 +149,7 @@ struct TopicMerchantApplyScreen: View {
         .cheinHaptic(.medium, trigger: deleteTick)
         .cheinHaptic(.selection, trigger: pickTick)
         .accessibilityIdentifier(opened ?? "topic-merchant-apply")
+        .l18Push($pushed)
     }
 
     // MARK: states
@@ -171,8 +184,7 @@ struct TopicMerchantApplyScreen: View {
                 detail: CheinCopy(zh: "登录商家账号后即可报名承接章节", en: "Log in with a merchant account to sign up to host chapters"),
                 action: L18TpmCopy.login
             ) {
-                opened = CheinLink.to("login")
-                report(CheinCopy(zh: "已打开登录", en: "Opened log in"))
+                open("login")
             }
         case "missing-param":
             L18TpmStateBox(
@@ -189,8 +201,7 @@ struct TopicMerchantApplyScreen: View {
                 action: CheinCopy(zh: "了解成为商家", en: "Learn about becoming a merchant"),
                 secondary: L18TpmCopy.back,
                 onAction: {
-                    opened = CheinLink.to("merchant-intro")
-                    report(CheinCopy(zh: "已打开成为商家的说明", en: "Opened how to become a merchant"))
+                    open("merchant-intro")
                 },
                 onSecondary: { goBack() }
             )
@@ -236,13 +247,11 @@ struct TopicMerchantApplyScreen: View {
             .accessibilityElement(children: .combine)
             VStack(spacing: CheinRadius.s) {
                 CheinButton(CheinCopy(zh: "查看承接进度", en: "View hosting progress").text(lang)) {
-                    opened = CheinLink.to("topic-merchant-info")
-                    report(CheinCopy(zh: "已打开承接进度", en: "Opened hosting progress"))
+                    open("topic-merchant-info")
                 }
                 if edit {
                     CheinButton(CheinCopy(zh: "返回商家首页", en: "Back to merchant home").text(lang), kind: .secondary) {
-                        opened = CheinLink.to("my-projects")
-                        report(CheinCopy(zh: "已回到商家首页", en: "Back to merchant home"))
+                        open("my-projects")
                     }
                 }
             }
@@ -360,29 +369,19 @@ struct TopicMerchantApplyScreen: View {
 
     private var shopCard: some View {
         Button {
-            opened = CheinLink.to("poi-detail")
-            report(CheinCopy(zh: "已打开大世界茶室", en: "Opened Great World tea room"))
+            open("poi-detail", params: ["name": "大世界茶室"])
         } label: {
             HStack(spacing: CheinRadius.s) {
-                CheinRadius.continuous(CheinRadius.s)
-                    .fill(LinearGradient(colors: [CheinColor.success.opacity(0.3), CheinColor.secondaryFill], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay {
-                        Image(systemName: "cup.and.saucer")
-                            .font(.chein(.title3))
-                            .foregroundStyle(CheinColor.textSecondary)
-                    }
+                CheinPicture("topic-template/covers/topic-fe-tea.jpg")
                     .frame(width: CheinSpace.rowHeight + 2, height: CheinSpace.rowHeight + 2)
+                    .clipShape(CheinRadius.continuous(CheinRadius.s))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     L18Label(copy: CheinCopy(zh: "营业时间 10:00–22:00", en: "Business hours 10:00–22:00"), style: .caption, color: CheinColor.textTertiary)
                     L18Label(copy: CheinCopy(zh: "大世界茶室", en: "Great World tea room"), style: .subhead)
-                    L18Label(copy: CheinCopy(zh: "西藏南路 1 号 2 楼", en: "1 Xizang South Road, 2nd floor"), style: .caption, color: CheinColor.textSecondary)
+                    L18Label(copy: CheinCopy(zh: "西藏南路 1 号 2 楼", en: "1 Xizang South Road, 2nd floor"), style: .caption, color: CheinColor.accent)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
             }
             .padding(CheinRadius.s)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -468,16 +467,11 @@ struct TopicMerchantApplyScreen: View {
     }
 
     private func photoTile(_ photo: L18TpmPhoto, index: Int) -> some View {
-        let tints: [Color] = [CheinColor.warning, CheinColor.success, CheinColor.accent, CheinColor.sealInk, CheinColor.destructive]
         return ZStack(alignment: .topTrailing) {
-            CheinRadius.continuous(CheinRadius.xs)
-                .fill(LinearGradient(colors: [tints[photo.tint % tints.count].opacity(0.38), CheinColor.secondaryFill], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Color.clear
                 .aspectRatio(5 / 3, contentMode: .fit)
-                .overlay {
-                    Image(systemName: "photo")
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                }
+                .overlay { CheinPicture(photo.path) }
+                .clipShape(CheinRadius.continuous(CheinRadius.xs))
             Button {
                 deletePhoto(photo)
             } label: {
@@ -759,7 +753,7 @@ struct TopicMerchantApplyScreen: View {
     // MARK: actions
 
     private func addPhoto() {
-        let next = L18TpmPhoto(id: photoSeed, tint: photoSeed)
+        let next = L18TpmPhoto(id: photoSeed, path: Self.photoPool[photos.count % Self.photoPool.count])
         photoSeed += 1
         withAnimation(CheinMotion.pop) { photos.append(next) }
     }
@@ -787,6 +781,12 @@ struct TopicMerchantApplyScreen: View {
     }
 
     private func report(_ copy: CheinCopy) { toast = L18TpmToastItem(copy: copy) }
+
+    /// Pushes the page the prototype wires with `data-push` (this lane's or another lane's).
+    private func open(_ pageID: String, params: [String: String] = [:]) {
+        opened = CheinLink.to(pageID)
+        pushed = L18Route(pageID, params: params)
+    }
 }
 
 #Preview("topic-merchant-info") {

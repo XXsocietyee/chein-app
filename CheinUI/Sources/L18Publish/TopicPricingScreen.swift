@@ -20,6 +20,7 @@ struct TopicPricingScreen: View {
     @State private var partner: PartnerPick?
     @State private var titleY: CGFloat = 0
     @State private var savedTick = 0
+    @State private var pushed: L18Route?
 
     private static let space = "tp-pricing-scroll"
     private static let heading = CheinCopy(zh: "确认终价", en: "Confirm final price")
@@ -55,7 +56,7 @@ struct TopicPricingScreen: View {
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             }
-            .l18SwipeBack(enabled: partner == nil) { goBack() }
+            .l18SwipeBack(enabled: partner == nil && pushed == nil) { goBack() }
 
             if let pick = partner {
                 TopicPricingPartnerScreen(state: "normal", partnerIndex: pick.id, price: price) {
@@ -86,6 +87,7 @@ struct TopicPricingScreen: View {
         }
         .cheinHaptic(.success, trigger: savedTick)
         .accessibilityIdentifier(opened ?? "topic-pricing")
+        .l18Push($pushed)
     }
 
     // MARK: states
@@ -400,7 +402,7 @@ struct TopicPricingScreen: View {
                 .accessibilityHint(Text(CheinCopy(zh: "终价已确认", en: "Final price confirmed").text(lang)))
                 CheinButton(CheinCopy(zh: "查看项目", en: "View project").text(lang), kind: .secondary) {
                     opened = CheinLink.to("project-detail")
-                    report(CheinCopy(zh: "已打开项目", en: "Opened the project"))
+                    pushed = L18Route("project-detail")
                 }
                 CheinButton(CheinCopy(zh: "重新调整终价", en: "Readjust the final price").text(lang), kind: .secondary, haptic: .selection) {
                     withAnimation(CheinMotion.pop) { live = "normal" }
@@ -610,6 +612,7 @@ struct TopicPricingPartnerScreen: View {
     @State private var sheet: L18TpmPartnerSheet?
     @State private var barShown = false
     @State private var scrolled = false
+    @State private var pushed: L18Route?
 
     private static let space = "tp-partner-scroll"
 
@@ -649,11 +652,12 @@ struct TopicPricingPartnerScreen: View {
                 bodyContent
             }
         }
-        .l18SwipeBack(enabled: sheet == nil) { back() }
+        .l18SwipeBack(enabled: sheet == nil && pushed == nil) { back() }
         .l18Stage(item: $sheet) { _ in profileSheet }
         .l18TpmToast($toast)
         .onChange(of: state) { _, next in withAnimation(CheinMotion.glass) { live = next } }
         .accessibilityIdentifier(opened ?? "topic-pricing-partner")
+        .l18Push($pushed)
     }
 
     @ViewBuilder
@@ -746,7 +750,7 @@ struct TopicPricingPartnerScreen: View {
                 Button {
                     if partner.club {
                         opened = CheinLink.to("club-detail")
-                        report(CheinCopy(zh: "已打开\(partner.name.zh)", en: "Opened \(partner.name.en)"))
+                        pushed = L18Route("club-detail", params: ["id": "c1"])
                     } else {
                         sheet = .profile
                     }
@@ -778,7 +782,7 @@ struct TopicPricingPartnerScreen: View {
                 if row.link {
                     Button {
                         opened = CheinLink.to("poi-detail")
-                        report(CheinCopy(zh: "已打开\(row.value.zh)", en: "Opened \(row.value.en)"))
+                        pushed = L18Route("poi-detail", params: ["name": partner.name.zh])
                     } label: {
                         L18TpmKeyValue(key: row.key, value: row.value, link: true)
                     }
