@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct L16HitButton<Label: View>: View {
     private let haptic: CheinHaptic
@@ -896,19 +897,11 @@ fileprivate struct L16RepShotTile: View {
     }
 
     var body: some View {
-        CheinRadius.continuous(CheinRadius.s)
-            .fill(LinearGradient(
-                colors: [CheinColor.accent.opacity(0.42), CheinColor.sealInk.opacity(0.28), CheinColor.surface],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ))
+        // trust.js rpShot: every picked screenshot is `assets/fe-night.jpg`, object-fit: cover, 12 px corners.
+        Color.clear
             .aspectRatio(1, contentMode: .fit)
-            .overlay {
-                Image(systemName: "photo")
-                    .font(.chein(.title3))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .accessibilityHidden(true)
-            }
+            .overlay { CheinPicture("fe-night.jpg") }
+            .clipShape(CheinRadius.continuous(CheinRadius.s))
             .overlay(alignment: .topTrailing) {
                 Button(action: remove) {
                     Image(systemName: "xmark")

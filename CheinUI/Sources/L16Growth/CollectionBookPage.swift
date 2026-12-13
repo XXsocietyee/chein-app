@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 private struct L16CollDeck: Identifiable {
     let id: String
@@ -115,11 +116,6 @@ struct CollectionBookPage: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func wash(_ index: Int) -> Color {
-        let tones = [CheinColor.accent, CheinColor.success, CheinColor.warning, CheinColor.sealInk, CheinColor.textSecondary]
-        return tones[index % tones.count]
-    }
-
     private func card(_ name: CheinCopy, deck: L16CollDeck, index: Int) -> some View {
         L16CollCardButton(haptic: deck.seal ? .heavy : .selection) {
             if deck.seal {
@@ -170,17 +166,17 @@ struct CollectionBookPage: View {
         }
     }
 
-    /// Card art stand-in for the prototype's photo backgrounds: a deck-tinted wash, a faint deck symbol, and a lower
-    /// scrim so the white caption stays readable.
+    /// zz-opt.js `IMG`: photo cards use `background: center/cover` from a fixed list of seven pictures, picked by the
+    /// card's position in its deck (`IMG[i % IMG.length]`), with only a text shadow on the caption.
+    private static let pictures: [String] = [
+        "fe-night.jpg", "shanghai-slice.jpg", "flavor-tour.jpg", "heat-escape.jpg", "midlife-day.jpg", "treasure-hunter.jpg", "city-camera.jpg",
+    ]
+
     private func photoFace(deck: L16CollDeck, index: Int) -> some View {
-        ZStack {
+        let path: String = Self.pictures[index % Self.pictures.count]
+        return ZStack {
             CheinColor.surface
-            LinearGradient(colors: [wash(index + deck.names.count).opacity(0.55), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: deck.symbol)
-                .font(.chein(.title1))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.18))
-                .accessibilityHidden(true)
-            LinearGradient(colors: [Color.clear, CheinColor.ground.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+            CheinPicture(path)
         }
     }
 

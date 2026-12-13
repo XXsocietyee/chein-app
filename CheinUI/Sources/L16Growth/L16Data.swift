@@ -46,6 +46,8 @@ struct L16InvitePerson: Identifiable {
     var id: String { name.zh + when.zh }
     let name: CheinCopy
     let mark: String
+    /// 00-base.js `M.invites[].items[].a`, relative to `assets/`.
+    let avatar: String
     let when: CheinCopy
     let status: CheinCopy
     let reward: CheinCopy
@@ -121,17 +123,17 @@ enum L16Library {
 
     static let invites: [L16InviteMonth] = [
         L16InviteMonth(label: CheinCopy(zh: "2026年12月", en: "December 2026"), reward: CheinCopy(zh: "+240 积分", en: "+240 pts"), people: [
-            L16InvitePerson(name: CheinCopy(zh: "阿柚", en: "Ayou"), mark: "柚", when: CheinCopy(zh: "12月9日 20:14", en: "Dec 9, 20:14"), status: CheinCopy(zh: "首购奖励已到账", en: "First purchase reward received"), reward: CheinCopy(zh: "+120", en: "+120"), muted: false),
-            L16InvitePerson(name: CheinCopy(zh: "老周", en: "Lao Zhou"), mark: "周", when: CheinCopy(zh: "12月3日 11:02", en: "Dec 3, 11:02"), status: CheinCopy(zh: "首购奖励已到账", en: "First purchase reward received"), reward: CheinCopy(zh: "+120", en: "+120"), muted: false),
+            L16InvitePerson(name: CheinCopy(zh: "阿柚", en: "Ayou"), mark: "柚", avatar: "member/memoji-1.webp", when: CheinCopy(zh: "12月9日 20:14", en: "Dec 9, 20:14"), status: CheinCopy(zh: "首购奖励已到账", en: "First purchase reward received"), reward: CheinCopy(zh: "+120", en: "+120"), muted: false),
+            L16InvitePerson(name: CheinCopy(zh: "老周", en: "Lao Zhou"), mark: "周", avatar: "member/memoji-2.webp", when: CheinCopy(zh: "12月3日 11:02", en: "Dec 3, 11:02"), status: CheinCopy(zh: "首购奖励已到账", en: "First purchase reward received"), reward: CheinCopy(zh: "+120", en: "+120"), muted: false),
         ]),
         L16InviteMonth(label: CheinCopy(zh: "2026年11月", en: "November 2026"), reward: CheinCopy(zh: "+120 积分", en: "+120 pts"), people: [
-            L16InvitePerson(name: CheinCopy(zh: "一颗橙", en: "An orange"), mark: "橙", when: CheinCopy(zh: "11月27日 09:40", en: "Nov 27, 09:40"), status: CheinCopy(zh: "首购奖励已到账", en: "First purchase reward received"), reward: CheinCopy(zh: "+120", en: "+120"), muted: false),
-            L16InvitePerson(name: CheinCopy(zh: "城瘾玩家5823", en: "Chein player 5823"), mark: "城", when: CheinCopy(zh: "11月20日 18:31", en: "Nov 20, 18:31"), status: CheinCopy(zh: "已注册，待首次购买", en: "Registered, awaiting first purchase"), reward: CheinCopy(zh: "待首购", en: "Awaiting first purchase"), muted: true),
+            L16InvitePerson(name: CheinCopy(zh: "一颗橙", en: "An orange"), mark: "橙", avatar: "member/memoji-3.webp", when: CheinCopy(zh: "11月27日 09:40", en: "Nov 27, 09:40"), status: CheinCopy(zh: "首购奖励已到账", en: "First purchase reward received"), reward: CheinCopy(zh: "+120", en: "+120"), muted: false),
+            L16InvitePerson(name: CheinCopy(zh: "城瘾玩家5823", en: "Chein player 5823"), mark: "城", avatar: "member/avatar-default.webp", when: CheinCopy(zh: "11月20日 18:31", en: "Nov 20, 18:31"), status: CheinCopy(zh: "已注册，待首次购买", en: "Registered, awaiting first purchase"), reward: CheinCopy(zh: "待首购", en: "Awaiting first purchase"), muted: true),
         ]),
     ]
 
     static let moreInvites = L16InviteMonth(label: CheinCopy(zh: "2026年10月", en: "October 2026"), reward: CheinCopy(zh: "+0 积分", en: "+0 pts"), people: [
-        L16InvitePerson(name: CheinCopy(zh: "小林", en: "Xiao Lin"), mark: "林", when: CheinCopy(zh: "时间待同步", en: "Time not synced"), status: CheinCopy(zh: "已注册，待首次购买", en: "Registered, awaiting first purchase"), reward: CheinCopy(zh: "待首购", en: "Awaiting first purchase"), muted: true),
+        L16InvitePerson(name: CheinCopy(zh: "小林", en: "Xiao Lin"), mark: "林", avatar: "member/avatar-default.webp", when: CheinCopy(zh: "时间待同步", en: "Time not synced"), status: CheinCopy(zh: "已注册，待首次购买", en: "Registered, awaiting first purchase"), reward: CheinCopy(zh: "待首购", en: "Awaiting first purchase"), muted: true),
     ])
 
     static let weekBoard: [L16BoardRow] = [
