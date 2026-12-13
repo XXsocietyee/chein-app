@@ -142,7 +142,7 @@ enum L01Fixtures {
     static let channels: [Channel] = [
         Channel(id: "night", mark: "夜", name: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), time: CheinCopy(zh: "21:04", en: "21:04"), preview: CheinCopy(zh: "群主：今晚 19:30 老码头集合", en: "Group owner: meet at the Old Dock at 19:30 tonight"), unread: 3),
         Channel(id: "photo", mark: "摄", name: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), time: CheinCopy(zh: "昨天", en: "Yesterday"), preview: CheinCopy(zh: "阿柚：第二站的照片已上传", en: "A-You: photos for stop 2 are uploaded"), unread: 0),
-        Channel(id: "carol", mark: "圣", name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City night walk"), time: CheinCopy(zh: "周一", en: "Monday"), preview: CheinCopy(zh: "活动通知：线索更新", en: "Event notice: clue updated"), unread: 1),
+        Channel(id: "carol", mark: "圣", name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City night walk"), time: CheinCopy(zh: "周一", en: "Monday"), preview: CheinCopy(zh: "活动通知：线索更新", en: "Event notification: clue update"), unread: 1),
         Channel(id: "official", mark: "印", name: CheinCopy(zh: "城瘾官方", en: "Chein Official"), time: CheinCopy(zh: "12月8日", en: "Dec 8"), preview: CheinCopy(zh: "新的城市主题上线了", en: "A new city theme is live"), unread: 0)
     ]
 
@@ -159,9 +159,9 @@ enum L01Fixtures {
         Building(id: "m2", name: CheinCopy(zh: "东方汇理银行大楼", en: "Banque de l'Indochine Building"), year: 1914, x: 0.57, y: 0.41, found: CheinCopy(zh: "12月10日", en: "Dec 10"), confirmed: true),
         Building(id: "m3", name: CheinCopy(zh: "亚细亚大楼", en: "Asia Building"), year: 1916, x: 0.54, y: 0.58, found: CheinCopy(zh: "12月6日", en: "Dec 6"), confirmed: true),
         Building(id: "m4", name: CheinCopy(zh: "汇丰银行大楼", en: "HSBC Building"), year: 1923, x: 0.56, y: 0.50, found: CheinCopy(zh: "12月6日", en: "Dec 6"), confirmed: true),
-        Building(id: "m5", name: CheinCopy(zh: "邮政大楼", en: "Post Office Building"), year: 1924, x: 0.47, y: 0.20, found: CheinCopy(zh: "12月6日", en: "Dec 6"), confirmed: true),
+        Building(id: "m5", name: CheinCopy(zh: "邮政大楼", en: "General Post Office"), year: 1924, x: 0.47, y: 0.20, found: CheinCopy(zh: "12月6日", en: "Dec 6"), confirmed: true),
         Building(id: "m6", name: CheinCopy(zh: "武康大楼", en: "Wukang Mansion"), year: 1924, x: 0.14, y: 0.80, found: CheinCopy(zh: "12月3日", en: "Dec 3"), confirmed: true),
-        Building(id: "m7", name: CheinCopy(zh: "海关大楼", en: "Customs House"), year: 1927, x: 0.58, y: 0.47, found: CheinCopy(zh: "12月6日", en: "Dec 6"), confirmed: true),
+        Building(id: "m7", name: CheinCopy(zh: "海关大楼", en: "Custom House"), year: 1927, x: 0.58, y: 0.47, found: CheinCopy(zh: "12月6日", en: "Dec 6"), confirmed: true),
         Building(id: "m8", name: CheinCopy(zh: "和平饭店", en: "Peace Hotel"), year: 1929, x: 0.58, y: 0.36, found: CheinCopy(zh: "12月10日", en: "Dec 10"), confirmed: true),
         Building(id: "m9", name: CheinCopy(zh: "步高里", en: "Cité Bourgogne"), year: 1930, x: 0.22, y: 0.74, found: CheinCopy(zh: "12月7日", en: "Dec 7"), confirmed: true),
         Building(id: "m10", name: CheinCopy(zh: "百老汇大厦", en: "Broadway Mansions"), year: 1934, x: 0.63, y: 0.17, found: CheinCopy(zh: "12月10日", en: "Dec 10"), confirmed: false),
