@@ -450,7 +450,7 @@ struct ImpactMonthPage: View {
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
+                    .padding(.top, CheinSpace.titleToContent - 6) // prototype: date line sits well under the large title
                 if state == "empty" {
                     emptyBody
                 } else {
@@ -1148,8 +1148,8 @@ struct ImpactMemoryPage: View {
                     .fontDesign(.serif)
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
-                    .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+                    .padding(.top, CheinSpace.titleToContent - 2) // prototype: intro a section gap under the large title
+                    .padding(.bottom, CheinRadius.s + 4)
                 map
                 legend.padding(.top, CheinRadius.s)
                 L01ImpactSegmented(
@@ -1163,7 +1163,7 @@ struct ImpactMemoryPage: View {
                 ) { _ in
                     withAnimation(reduce ? nil : CheinMotion.pop) { session.memoryID = nil }
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side * 2) // prototype shot: era track inset 32 pt
                 .padding(.top, CheinSpace.side)
                 stats.padding(.top, CheinSpace.side + 2)
                 histogram
