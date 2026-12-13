@@ -839,7 +839,7 @@ struct AnniversaryPage: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
                 .padding(.horizontal, CheinSpace.side)
-            L04Hit(haptic: .selection) { session.open(CheinLink.to("official-route")) } label: {
+            L04Hit(haptic: .selection) { session.open(CheinLink.to("official-route"), params: ["id": "r1"]) } label: {
                 Text(L04Copy.viewRoute.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)

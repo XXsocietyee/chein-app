@@ -54,6 +54,8 @@ struct L04Step: Identifiable, Hashable {
     let id: UUID
     var pageID: String
     var state: String
+    /// The prototype's `data-params`, handed to the owning lane when the page lives elsewhere.
+    var params: [String: String] = [:]
 }
 
 @MainActor
@@ -71,8 +73,8 @@ final class L04Session: ObservableObject {
     @Published var runID = "s1"
     @Published var placeID = "p1"
 
-    func open(_ id: String, state: String = "normal") {
-        let step = L04Step(id: UUID(), pageID: CheinLink.to(id), state: state)
+    func open(_ id: String, state: String = "normal", params: [String: String] = [:]) {
+        let step = L04Step(id: UUID(), pageID: CheinLink.to(id), state: state, params: params)
         withAnimation(CheinMotion.push) { path.append(step) }
     }
 
@@ -314,7 +316,7 @@ struct L04Host: View {
                 L04Router(pageID: pageID, state: state)
                     .offset(x: baseX(width))
                 ForEach(Array(session.path.enumerated()), id: \.element.id) { index, step in
-                    L04Router(pageID: step.pageID, state: step.state)
+                    L04Router(pageID: step.pageID, state: step.state, params: step.params)
                         .offset(x: layerX(index, width))
                         .zIndex(Double(index + 1))
                         .transition(.offset(x: width))
@@ -499,6 +501,7 @@ struct L04Hexagon: Shape {
 struct L04Router: View {
     let pageID: String
     let state: String
+    var params: [String: String] = [:]
 
     var body: some View {
         Group {
@@ -512,7 +515,7 @@ struct L04Router: View {
             case "tools-goals": GoalsPage(state: state)
             case "tools-anniversary": AnniversaryPage(state: state)
             case "tools-export": ExportPage(state: state)
-            default: CheinRoutedPage(id: pageID) { PassportPage(state: "error") }
+            default: CheinRoutedPage(id: pageID, params: params) { PassportPage(state: "error") }
             }
         }
         .toolbar(.hidden, for: .navigationBar)
