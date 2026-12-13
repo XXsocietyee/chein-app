@@ -423,13 +423,14 @@ struct L03Root: View {
             }
             .animation(trackingEdge || reduceMotion ? nil : (chrome.popping ? CheinMotion.swipeBackFinish : CheinMotion.push), value: chrome.path.count)
         }
-        .environmentObject(chrome)
         .background(CheinColor.ground.ignoresSafeArea())
         .overlay(alignment: .bottom) { notice }
         .overlay { dialogLayer }
         .overlay { menuLayer }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.dialog?.id)
         .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.menu?.id)
+        // Last, so the notice, dialog and menu layers above are inside it too.
+        .environmentObject(chrome)
     }
 
     private func lane(_ id: String, state: String, params: [String: String] = [:], root: Bool) -> some View {

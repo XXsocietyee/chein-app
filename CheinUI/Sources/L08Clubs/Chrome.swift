@@ -494,7 +494,6 @@ public struct L08Screen: View {
                 .environment(\.l08Root, false)
             }
         }
-        .environmentObject(session)
         .environment(\.l08Root, true)
         .background(CheinColor.ground)
         .overlay {
@@ -520,6 +519,8 @@ public struct L08Screen: View {
                 session.undo = nil
             }
         }
+        // Last, so the dialog card and banners above (which read L08Session) are inside it.
+        .environmentObject(session)
     }
 }
 

@@ -73,7 +73,6 @@ public struct L07DiscordRoot: View {
                     DiscordRouter(pageID: target.id, state: target.state, params: target.params, showsBack: true)
                 }
         }
-        .environmentObject(session)
         .tint(CheinColor.accent)
         .preferredColorScheme(.dark)
         .sheet(item: systemSheet) { kind in
@@ -121,6 +120,8 @@ public struct L07DiscordRoot: View {
                 session.expireUndoIfNeeded()
             }
         }
+        // Last, so the system sheet and finger sheet above can read the session too.
+        .environmentObject(session)
     }
 }
 

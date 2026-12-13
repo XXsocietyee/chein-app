@@ -24,7 +24,6 @@ public struct L13OrdersRoot: View {
                         .id(hop)
                 }
         }
-        .environmentObject(session)
         .tint(CheinColor.textPrimary)
         .cheinGround(.content)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
@@ -32,6 +31,9 @@ public struct L13OrdersRoot: View {
         .overlay { L13Overlay() }
         .onAppear { session.lang = lang }
         .onChange(of: lang) { _, new in session.lang = new }
+        // Last, so the sheet stack and overlay above are inside it too (they read L13Session and
+        // crashed with "No ObservableObject of type L13Session" when it sat before them).
+        .environmentObject(session)
     }
 }
 
