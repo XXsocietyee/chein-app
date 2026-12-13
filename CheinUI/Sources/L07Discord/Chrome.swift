@@ -923,9 +923,10 @@ struct DiscordSegments: View {
                         .contentShape(Rectangle())
                         .overlay(alignment: .bottom) {
                             if on {
+                                // Prototype `cyt-fill`: a short 36 pt bar centred under the label, not the cell width.
                                 Capsule()
                                     .fill(CheinColor.textPrimary)
-                                    .frame(height: 3)
+                                    .frame(width: 36, height: 3)
                                     .matchedGeometryEffect(id: "bar", in: bar)
                             }
                         }
