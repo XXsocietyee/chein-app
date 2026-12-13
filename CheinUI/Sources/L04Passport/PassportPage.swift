@@ -183,8 +183,10 @@ struct PassportPage: View {
             HStack(alignment: .top, spacing: CheinSpace.side) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     HStack(spacing: CheinRadius.xs) {
-                        Image(systemName: "flame")
-                            .foregroundStyle(CheinColor.warning)
+                        // `.ro-exp`: the prototype writes the flame as an emoji in the title.
+                        Text(verbatim: "🔥")
+                            .font(.chein(.title3, weight: .bold))
+                            .accessibilityHidden(true)
                         Text(L04Copy.streakTitle.text(lang))
                             .font(.chein(.title3, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -211,7 +213,7 @@ struct PassportPage: View {
                 ForEach(0..<7, id: \.self) { index in
                     Text(weekday(index))
                         .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(index < 6 ? CheinColor.surface : CheinColor.textSecondary)
+                        .foregroundStyle(index < 6 ? CheinColor.surface : CheinColor.textPrimary.opacity(0.5))
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.titleToContent)
                         .background(index < 6 ? CheinColor.warning : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                 }
@@ -279,9 +281,10 @@ struct PassportPage: View {
     private var letter: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: CheinSpace.side) {
-                Image(systemName: "pawprint")
+                // `.rpp-letter .cat`: the 🐈 emoji on a dark round chip.
+                Text(verbatim: "🐈")
                     .font(.chein(.title3))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityHidden(true)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .background(CheinColor.surface, in: Circle())
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -354,6 +357,7 @@ struct PassportPage: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
+                .l04Shimmer()
             }
         }
     }

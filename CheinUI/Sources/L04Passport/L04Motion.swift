@@ -93,3 +93,53 @@ extension View {
             .animation(CheinMotion.push, value: value)
     }
 }
+
+/// `.sk`: skeleton blocks fade in after 0.3 s (`skIn`) and a soft light band sweeps across them on a loop
+/// (`sk 1.2s ease infinite`). Applied to the container that holds a page's skeleton shapes; the band is
+/// masked to those shapes so the gaps stay dark.
+struct L04Shimmer: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    @State private var phase: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                GeometryReader { geo in
+                    let band: CGFloat = geo.size.width * 0.6
+                    let travel: CGFloat = geo.size.width + band
+                    LinearGradient(
+                        colors: [
+                            CheinColor.textPrimary.opacity(0),
+                            CheinColor.textPrimary.opacity(0.06),
+                            CheinColor.textPrimary.opacity(0)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: band, height: geo.size.height)
+                    .offset(x: -band + phase * travel)
+                }
+                .mask(content)
+                .allowsHitTesting(false)
+                .opacity(reduceMotion ? 0 : 1)
+            }
+            .opacity(shown ? 1 : 0)
+            .onAppear {
+                if reduceMotion {
+                    shown = true
+                    return
+                }
+                withAnimation(CheinMotion.glass.delay(0.3)) { shown = true }
+                // CheinMotion.sheet slowed to the prototype's 1.2 s sweep, restarting from the leading edge.
+                withAnimation(CheinMotion.sheet.speed(0.28).repeatForever(autoreverses: false)) { phase = 1 }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    func l04Shimmer() -> some View {
+        modifier(L04Shimmer())
+    }
+}

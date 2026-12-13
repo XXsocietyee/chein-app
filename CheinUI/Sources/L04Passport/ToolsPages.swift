@@ -653,6 +653,8 @@ struct GoalsPage: View {
                 .foregroundStyle(CheinColor.primaryText)
                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                 .background(CheinColor.primaryFill, in: Circle())
+                // `.§fab`: box-shadow 0 8px 24px rgba(0,0,0,.5) — it floats over the goal cards.
+                .shadow(color: CheinColor.ground.opacity(0.5), radius: CheinRadius.s, y: CheinRadius.xs * 2)
         }
         .padding(CheinSpace.side)
         .accessibilityLabel(Text(L04Copy.newGoal.text(lang)))
@@ -753,10 +755,16 @@ struct AnniversaryPage: View {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
                 }
                 if mode == "loading" {
-                    CheinRadius.continuous(CheinRadius.m)
-                        .fill(CheinColor.surface)
-                        .frame(height: CheinSpace.rowHeight + CheinSpace.cta)
-                        .padding(.horizontal, CheinSpace.side)
+                    // `ui.skeleton('cards')`: three 180pt blocks, 12pt apart, shimmering.
+                    VStack(spacing: CheinSpace.cardGap) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            CheinRadius.continuous(CheinRadius.s)
+                                .fill(CheinColor.surface)
+                                .frame(height: L04Metric.cardMap)
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .l04Shimmer()
                 }
                 if mode == "normal" {
                     memory(1, L04Copy.bundNight, "14:00", "fe-night.jpg")
