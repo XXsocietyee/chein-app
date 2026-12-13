@@ -162,6 +162,9 @@ final class L06Session: ObservableObject {
         }
     }
 
+    /// A page under this one: this lane's own stack, or the lane that pushed this one.
+    var canGoBack: Bool { stack.count > 1 || CheinRoute.hasExit }
+
     func back() {
         guard stack.count > 1 else { CheinRoute.exitRoute(); return }
         draggingEdge = false

@@ -93,7 +93,7 @@ struct L06Page<Content: View>: View {
     }
 
     /// Something to go back to: this lane's own stack, or the page that opened it from another lane.
-    private var pushed: Bool { session.stack.count > 1 || CheinRoute.hasExit }
+    private var pushed: Bool { session.canGoBack }
 }
 
 @MainActor

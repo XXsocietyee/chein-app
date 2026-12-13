@@ -133,7 +133,7 @@ struct FriendProfileView: View {
                 .animation(CheinMotion.glass, value: title)
                 .accessibilityAddTraits(.isHeader)
             HStack {
-                if session.stack.count > 1 {
+                if session.canGoBack {
                     Button { session.back() } label: {
                         Image(systemName: "chevron.left")
                             .font(.chein(.body, weight: .semibold))
@@ -553,7 +553,7 @@ struct FriendProfileView: View {
                 detail: CheinCopy(zh: "没有找到这位玩家", en: "Couldn't find this player"),
                 actionTitle: CheinCopy(zh: "返回", en: "Back")
             ) {
-                if session.stack.count > 1 {
+                if session.canGoBack {
                     session.back()
                 } else {
                     session.toast("已经是第一页", "You're already on the first page", haptic: .selection)
