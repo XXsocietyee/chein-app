@@ -610,7 +610,7 @@ struct L02Square: View {
                         .lineLimit(1)
                 }
                 Text(item.text.text(lang))
-                    .font(item.removed ? .chein(.subhead).italic() : .chein(.subhead))
+                    .font(item.removed ? Font.chein(.subhead).italic() : Font.chein(.subhead))
                     .lineSpacing(CheinRadius.xs / 2)
                     .foregroundStyle(item.removed ? CheinColor.textTertiary : CheinColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1045,7 +1045,7 @@ struct L02Square: View {
                         .accessibilityLabel(Text(CheinCopy(zh: "大图", en: "Large image").text(lang)))
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
+            .l02sqPaged()
             .frame(height: L02SQMetric.viewer)
             .background(CheinColor.settingsGround)
             .clipShape(CheinRadius.continuous(CheinRadius.card))
@@ -1398,6 +1398,19 @@ private struct L02SQSheet<Content: View>: View {
 }
 
 // MARK: - Small parts
+
+private extension View {
+    /// Swipeable photo pager; the page style is iOS-only (the package also builds for macOS).
+    @ViewBuilder
+    func l02sqPaged() -> some View {
+        #if os(iOS)
+        self.tabViewStyle(.page(indexDisplayMode: .never))
+        #else
+        self
+        #endif
+    }
+}
+
 
 /// Prototype `.state-box`: centred, hairline-bordered, icon disc, title, detail, auto-width pill.
 private struct L02SQStateBox: View {
