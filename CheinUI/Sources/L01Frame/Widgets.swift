@@ -2062,10 +2062,12 @@ struct WidgetEditSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: CheinRadius.s) {
-                Image(systemName: "hexagon.fill")
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                // `logo(24)`: the 城瘾 hexagon mark, white on the navy radial tile
+                L01HomeLogo()
+                    .fill(CheinColor.textPrimary, style: FillStyle(eoFill: true))
+                    .frame(width: 24, height: 24)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .accessibilityHidden(true)
                     .background(
                         RadialGradient(colors: [CheinColor.accent.opacity(0.5), CheinColor.ground], center: UnitPoint(x: 0.7, y: 0.2), startRadius: 0, endRadius: CheinHit.minimum),
                         in: CheinRadius.continuous(CheinRadius.s)
@@ -2086,11 +2088,6 @@ struct WidgetEditSheet: View {
                 }
                 .padding(.bottom, CheinRadius.s + 2)
             }
-            L01Text(CheinCopy(zh: "长按主屏幕上的小组件也能打开这里。", en: "You can also open this by long-pressing the widget on your Home Screen."))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-                .padding(.horizontal, CheinRadius.xs / 2)
-                .padding(.bottom, CheinSpace.side)
             L01Button(title: CheinCopy(zh: "完成", en: "Done"), haptic: .light) {
                 l01Dismiss()
                 session.sheet = nil
