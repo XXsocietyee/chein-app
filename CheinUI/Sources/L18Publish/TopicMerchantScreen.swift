@@ -39,6 +39,8 @@ struct TopicMerchantInfoScreen: View {
     @State private var pushed: L18Route?
 
     private static let space = "tp-merchant-info-scroll"
+    /// `.topic-template-mi-hero{height:300px;margin-top:-106px}` — 300 pt from the top of the screen.
+    private static let heroHeight: CGFloat = CheinSpace.sectionTop * 10
     private static let topicTitle = CheinCopy(zh: "老建筑年份线索", en: "Old Building Date Hunt")
     private static let chapterTitle = CheinCopy(zh: "第二章 · 消失的钟楼", en: "Chapter 2 · The vanished clock tower")
 
@@ -165,9 +167,10 @@ struct TopicMerchantInfoScreen: View {
     private var loading: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
+                // `.sk` 300 px, pulled up under the clear nav like the hero.
                 CheinColor.surface
-                    .aspectRatio(4 / 3, contentMode: .fit)
                     .frame(maxWidth: .infinity)
+                    .frame(height: Self.heroHeight)
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     L18TpmSkeletonBlock(height: CheinSpace.titleToContent + 4, ratio: 0.7, radius: CheinRadius.xs)
                     L18TpmSkeletonBlock(height: CheinSpace.side, ratio: 0.5, radius: CheinRadius.xs)
@@ -258,8 +261,8 @@ struct TopicMerchantInfoScreen: View {
             .transition(.l18TpmInsert)
             .accessibilityElement(children: .combine)
         }
-        .aspectRatio(4 / 3, contentMode: .fit)
         .frame(maxWidth: .infinity)
+        .frame(height: Self.heroHeight)
         .clipped()
     }
 
@@ -724,15 +727,17 @@ struct TopicMerchantInfoScreen: View {
             }
         case .qr:
             sheetFrame(CheinCopy(zh: "本站打卡码", en: "This stop's check-in code")) {
+                // `.topic-template-mi-qr`: 200 × 200 white tile, 150 pt code, margin 6 auto 10.
                 Image(systemName: "qrcode")
                     .resizable()
                     .scaledToFit()
                     .foregroundStyle(CheinColor.primaryText)
-                    .padding(CheinSpace.titleToContent)
+                    .frame(width: CheinSpace.sectionTop * 5, height: CheinSpace.sectionTop * 5)
+                    .padding(CheinSpace.titleToContent + 1)
                     .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
-                    .aspectRatio(1, contentMode: .fit)
-                    .padding(.horizontal, CheinSpace.rowHeight + CheinSpace.titleToContent)
                     .frame(maxWidth: .infinity)
+                    .padding(.top, CheinRadius.xs - 2)
+                    .padding(.bottom, CheinRadius.xs / 4)
                     .accessibilityLabel(CheinCopy(zh: "本站打卡码", en: "This stop's check-in code").text(lang))
                 L18Label(copy: CheinCopy(zh: "长期有效，可保存后张贴", en: "Valid long term. Save it to post"), style: .caption, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity)
@@ -749,7 +754,7 @@ struct TopicMerchantInfoScreen: View {
             }
         case .chapter:
             sheetFrame(Self.chapterTitle) {
-                subheading(CheinCopy(zh: "本章剧情", en: "This chapter's story"))
+                subheading(CheinCopy(zh: "本章剧情", en: "This chapter's story"), top: 0)
                 L18Label(copy: CheinCopy(zh: "钟楼在 1937 年停摆。沿着钟声曾经传到的街道，找到它留下的痕迹。", en: "The clock tower stopped in 1937. Follow the streets the bell once reached and find the traces it left."), style: .footnote, color: CheinColor.textSecondary)
                     .lineSpacing(CheinRadius.xs / 2)
                 subheading(CheinCopy(zh: "这一站玩什么", en: "What to play at this stop"))
@@ -783,9 +788,9 @@ struct TopicMerchantInfoScreen: View {
         .l18Sheet(full: false)
     }
 
-    private func subheading(_ copy: CheinCopy) -> some View {
+    private func subheading(_ copy: CheinCopy, top: CGFloat = CheinRadius.s + 2) -> some View {
         L18Label(copy: copy, style: .footnote, color: CheinColor.textTertiary)
-            .padding(.top, CheinRadius.s + 2)
+            .padding(.top, top)
             .padding(.horizontal, CheinRadius.xs / 2)
             .accessibilityAddTraits(.isHeader)
     }
