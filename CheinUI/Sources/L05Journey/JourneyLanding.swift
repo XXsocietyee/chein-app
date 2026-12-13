@@ -134,7 +134,7 @@ struct InviteCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(duoLabel.text(lang)))
             if !gift {
-                L05Text(copy: CheinCopy(zh: "阿柚", en: "A-You"), style: .subhead, weight: .semibold, align: .center)
+                L05Text(copy: CheinCopy(zh: "阿柚", en: "Ayou"), style: .subhead, weight: .semibold, align: .center)
                     .frame(maxWidth: .infinity)
             }
             L05Pill(copy: L05ReportData.theme)
