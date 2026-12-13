@@ -264,19 +264,21 @@ struct DiscordChannelSettingsPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .textFieldStyle(.plain)
                     }
-                    .discordInput()
+                    .discordPrefixInput(error: session.settingsNameError)
                 }
-                DiscordField(label: CheinCopy(zh: "频道主题", en: "Channel theme")) {
+                DiscordField(label: CheinCopy(zh: "频道主题", en: "Channel theme"), insetLabel: true) {
                     TextField(
                         CheinCopy(zh: "让大家知道这个频道聊什么", en: "Let everyone know what this channel is about").text(lang),
                         text: session.binding(\.settingsTopic),
                         axis: .vertical
                     )
-                    .lineLimit(3...6)
-                    .discordInput()
+                    .lineLimit(4...8)
+                    // Prototype `.field textarea`: at least 110 pt tall, label inside the box.
+                    .frame(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side, alignment: .topLeading)
+                    .discordInsetInput()
                 }
                 DiscordGroup {
-                    DiscordRow(title: CheinCopy(zh: "已标记消息", en: "Message marked"), value: "2", symbol: "pin", chevron: true) {
+                    DiscordRow(title: CheinCopy(zh: "已标记消息", en: "Message marked"), value: "2", symbol: "pin.fill", chevron: true) {
                         session.show(CheinCopy(zh: "打开已标记消息", en: "Open marked message"))
                     }
                     DiscordHairline()
@@ -331,7 +333,6 @@ struct DiscordChannelSettingsPage: View {
             .background(CheinColor.settingsGround)
         }
         .discordChrome(title: CheinCopy(zh: "频道设置", en: "Channel settings").text(lang), showsBack: showsBack, settings: true)
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .overlay { DiscordInviteSheet(presented: $showInvite) }
         .overlay {
             DiscordPopConfirm(
