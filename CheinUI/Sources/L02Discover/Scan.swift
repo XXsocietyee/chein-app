@@ -11,8 +11,6 @@ struct L02ScanEntry: View {
     @State private var askCamera = false
 
     private var live: String { mode.isEmpty ? state : mode }
-    private let fixture = "CY-7Q2K"
-
     var body: some View {
         ZStack {
             if live == "link" {
@@ -22,19 +20,28 @@ struct L02ScanEntry: View {
             } else {
                 camera
             }
-            if askCode { codeSheet }
+            if askCode {
+                codeSheet
+                    .l02Sheet(onDismiss: { askCode = false })
+                    .transition(.move(edge: .bottom))
+            }
             if askCamera {
                 L02ConfirmCard(
-                    title: CheinCopy(zh: "在“设置”中允许相机", en: "Allow camera in Settings").text(lang),
-                    message: CheinCopy(zh: "扫门店、活动或主题上的城瘾码", en: "Scan the Chein code on a shop, event, or theme").text(lang),
-                    confirm: L02Copy.settings.text(lang),
-                    cancel: L02Copy.cancel.text(lang),
+                    title: CheinCopy(zh: "在“设置”中允许相机", en: "Allow camera in Settings").l02(lang),
+                    message: CheinCopy(zh: "扫门店、活动或主题上的城瘾码", en: "Scan the Chein code on a shop, event, or theme").l02(lang),
+                    confirm: L02Copy.settings.l02(lang),
+                    cancel: L02Copy.cancel.l02(lang),
                     onConfirm: { askCamera = false; mode = "normal" },
                     onCancel: { askCamera = false }
                 )
+                .l02Pop(onDismiss: { askCamera = false })
+                .transition(.scale.combined(with: .opacity))
             }
         }
+        .animation(CheinMotion.sheet, value: askCode)
+        .animation(CheinMotion.pop, value: askCamera)
         .l02Screen()
+        .l02EdgeBack { session.pop() }
         .onAppear {
             if mode.isEmpty { mode = state }
         }
@@ -59,18 +66,18 @@ struct L02ScanEntry: View {
             if live == "found" {
                 foundCard
                 HStack(spacing: CheinSpace.side) {
-                    CheinButton(CheinCopy(zh: "重新扫描", en: "Rescan").text(lang), kind: .secondary) { mode = "normal" }
-                    CheinButton(CheinCopy(zh: "开始这一站", en: "Start this stop").text(lang)) {
-                        session.open("play-session")
+                    CheinButton(CheinCopy(zh: "重新扫描", en: "Rescan").l02(lang), kind: .secondary) { mode = "normal" }
+                    CheinButton(CheinCopy(zh: "开始这一站", en: "Start this stop").l02(lang)) {
+                        session.open(CheinLink.to("play-session"))
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
             } else {
                 HStack(spacing: CheinSpace.side) {
-                    tool(system: "qrcode", title: CheinCopy(zh: "模拟扫码", en: "Simulate scan")) { mode = "found" }
-                    tool(system: "photo", title: CheinCopy(zh: "相册", en: "Photo library")) {
-                        session.say(CheinCopy(zh: "已打开相册", en: "Open Photos"), lang)
+                    tool(system: "qrcode", title: CheinCopy(zh: "模拟扫码", en: "Simulate scan"), label: CheinCopy(zh: "模拟扫到门店码", en: "Simulate scanning shop code")) { mode = "found" }
+                    tool(system: "photo", title: CheinCopy(zh: "相册", en: "Photo library"), label: CheinCopy(zh: "从相册识别", en: "Scan from Photos")) {
+                        session.say(CheinCopy(zh: "打开相册", en: "Open Photos"), lang)
                     }
                     tool(system: "pencil", title: CheinCopy(zh: "输入编号", en: "Enter number")) { askCode = true }
                 }
@@ -93,7 +100,7 @@ struct L02ScanEntry: View {
                     .padding(.horizontal, CheinSpace.side)
             }
         }
-        .accessibilityLabel(Text(CheinCopy(zh: "相机取景", en: "Camera viewfinder").text(lang)))
+        .accessibilityLabel(Text(CheinCopy(zh: "相机取景", en: "Camera view").l02(lang)))
     }
 
     private var finderCorners: some View {
@@ -116,12 +123,12 @@ struct L02ScanEntry: View {
 
     private var hint: String {
         if live == "invalid" {
-            return CheinCopy(zh: "这个码不是城瘾的，换一个试试", en: "This isn't a Chein code. Try another.").text(lang)
+            return CheinCopy(zh: "这个码不是城瘾的，换一个试试", en: "This isn't a Chein code. Try another.").l02(lang)
         }
         if live == "found" {
-            return CheinCopy(zh: "已识别：门店码", en: "Recognized: shop code").text(lang)
+            return CheinCopy(zh: "已识别：门店码", en: "Recognized: shop code").l02(lang)
         }
-        return CheinCopy(zh: "把门店、活动或主题上的城瘾码放进框里", en: "Fit the Chein code on a shop, event, or theme in the frame").text(lang)
+        return CheinCopy(zh: "把门店、活动或主题上的城瘾码放进框里", en: "Fit the Chein code on a shop, event, or theme in the frame").l02(lang)
     }
 
     private var foundCard: some View {
@@ -135,15 +142,15 @@ struct L02ScanEntry: View {
             .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
             .clipShape(CheinRadius.continuous(CheinRadius.s))
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                Text(CheinCopy(zh: "门店码 · 外滩老码头", en: "Shop code · Old Dock, the Bund").text(lang))
+                Text(CheinCopy(zh: "门店码 · 外滩老码头", en: "Shop code · Old Dock, the Bund").l02(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
                     .l02Wrap()
-                Text(CheinCopy(zh: "外滩夜行 · 第 3 站", en: "Bund Night Walk · Stop 3").text(lang))
+                Text(CheinCopy(zh: "外滩夜行 · 第 3 站", en: "Bund Night Walk · Stop 3").l02(lang))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l02Wrap()
-                Text(CheinCopy(zh: "你在 30 米内，可以直接开始这一站", en: "You're within 30 m. You can start this stop now.").text(lang))
+                Text(CheinCopy(zh: "你在 30 米内，可以直接开始这一站", en: "You're within 30 m. You can start this stop now.").l02(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l02Wrap()
@@ -156,12 +163,12 @@ struct L02ScanEntry: View {
         .padding(.top, CheinSpace.side)
     }
 
-    private func tool(system: String, title: CheinCopy, action: @escaping () -> Void) -> some View {
+    private func tool(system: String, title: CheinCopy, label: CheinCopy? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: CheinSpace.cardGap / 2) {
                 Image(systemName: system)
                     .font(.chein(.title3))
-                Text(title.text(lang))
+                Text(title.l02(lang))
                     .font(.chein(.caption, weight: .semibold))
                     .l02Wrap()
                     .multilineTextAlignment(.center)
@@ -170,8 +177,9 @@ struct L02ScanEntry: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.side)
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(title.text(lang)))
+        .buttonStyle(L02PressStyle())
+        .l02Glass()
+        .accessibilityLabel(Text((label ?? title).l02(lang)))
     }
 
     private var noCamera: some View {
@@ -182,10 +190,10 @@ struct L02ScanEntry: View {
             }
             .padding(.horizontal, CheinSpace.side)
             L02StateBox(
-                title: CheinCopy(zh: "需要相机权限", en: "Camera permission needed").text(lang),
-                detail: CheinCopy(zh: "扫门店、活动或主题上的城瘾码", en: "Scan the Chein code on a shop, event, or theme").text(lang),
+                title: CheinCopy(zh: "需要相机权限", en: "Camera permission needed").l02(lang),
+                detail: CheinCopy(zh: "扫门店、活动或主题上的城瘾码", en: "Scan the Chein code on a shop, event, or theme").l02(lang),
                 action: { askCamera = true },
-                actionTitle: L02Copy.settings.text(lang)
+                actionTitle: L02Copy.settings.l02(lang)
             )
             Spacer(minLength: 0)
         }
@@ -196,7 +204,7 @@ struct L02ScanEntry: View {
             HStack {
                 CheinBackButton { session.pop() }
                 Spacer(minLength: CheinSpace.side)
-                Text(CheinCopy(zh: "打开链接", en: "Open link").text(lang))
+                Text(CheinCopy(zh: "打开链接", en: "Open link").l02(lang))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l02Wrap()
@@ -214,15 +222,15 @@ struct L02ScanEntry: View {
                 .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    Text(CheinCopy(zh: "chein.app/t/\(fixture) · 来自 阿柚 的邀请", en: "chein.app/t/\(fixture) · Invite from A-You").text(lang))
+                    Text(CheinCopy(zh: "chein.app/t/CY-7Q2K · 来自 阿柚 的邀请", en: "chein.app/t/CY-7Q2K · Invite from A-You").l02(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                         .l02Wrap()
-                    Text(CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter").text(lang))
+                    Text(CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter").l02(lang))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l02Wrap()
-                    Text(CheinCopy(zh: "城市定向 · 3 章 · 约 4 小时", en: "City Orienteering · 3 chapters · about 4 hours").text(lang))
+                    Text(CheinCopy(zh: "城市定向 · 3 章 · 约 4 小时", en: "City Orienteering · 3 chapters · about 4 hours").l02(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .l02Wrap()
@@ -231,16 +239,15 @@ struct L02ScanEntry: View {
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .padding(.horizontal, CheinSpace.side)
-            CheinButton(CheinCopy(zh: "查看主题", en: "View theme").text(lang)) {
-                session.open("topic-detail")
+            CheinButton(CheinCopy(zh: "查看主题", en: "View theme").l02(lang)) {
+                session.open(CheinLink.to("topic-detail"))
             }
             .padding(.horizontal, CheinSpace.side)
-            CheinButton(CheinCopy(zh: "稍后", en: "Later").text(lang), kind: .secondary) {
-                session.say(CheinCopy(zh: "已留下，稍后再看", en: "Saved for later"), lang)
+            CheinButton(CheinCopy(zh: "稍后", en: "Later").l02(lang), kind: .secondary) {
                 if session.stack.count > 1 { session.pop() } else { mode = "normal" }
             }
             .padding(.horizontal, CheinSpace.side)
-            Text(CheinCopy(zh: "通过邀请首单立减 10 元，邀请人获得 1 枚纪念印章", en: "¥10 off the first order with your invite, and the inviter gets 1 commemorative stamp").text(lang))
+            Text(CheinCopy(zh: "通过邀请首单立减 10 元，邀请人获得 1 枚纪念印章", en: "¥10 off the first order with your invite, and the inviter gets 1 commemorative stamp").l02(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l02Wrap()
@@ -251,24 +258,35 @@ struct L02ScanEntry: View {
         }
     }
 
+    private var codeReady: Bool {
+        !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func acceptCode() {
+        guard codeReady else {
+            session.say(CheinCopy(zh: "请输入城瘾码", en: "Enter a Chein code"), lang)
+            return
+        }
+        askCode = false
+        mode = "found"
+    }
+
     private var codeSheet: some View {
         L02Cover(
-            title: CheinCopy(zh: "输入城瘾码", en: "Enter Chein code").text(lang),
-            confirm: {
-                askCode = false
-                mode = "found"
-                session.say(CheinCopy(zh: "已识别：门店码", en: "Recognized: shop code"), lang)
-            },
-            confirmReady: !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-            missing: CheinCopy(zh: "请输入城瘾码", en: "Enter a Chein code").text(lang),
+            title: CheinCopy(zh: "输入城瘾码", en: "Enter Chein code").l02(lang),
+            confirm: { acceptCode() },
+            confirmReady: codeReady,
+            missing: CheinCopy(zh: "请输入城瘾码", en: "Enter a Chein code").l02(lang),
             onClose: { askCode = false }
         ) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                CheinField(CheinCopy(zh: "例如：\(fixture)", en: "e.g. \(fixture)").text(lang), text: $code)
-                Text(CheinCopy(zh: "印在门店桌牌、活动海报和主题卡上", en: "Printed on shop table cards, event posters, and theme cards").text(lang))
+                CheinField(CheinCopy(zh: "例如：CY-7Q2K", en: "e.g. CY-7Q2K").l02(lang), text: $code)
+                Text(CheinCopy(zh: "印在门店桌牌、活动海报和主题卡上", en: "Printed on shop table cards, event posters, and theme cards").l02(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l02Wrap()
+                CheinButton(L02Copy.confirm.l02(lang)) { acceptCode() }
+                    .opacity(codeReady ? 1 : 0.45)
             }
             .padding(CheinSpace.side)
         }
