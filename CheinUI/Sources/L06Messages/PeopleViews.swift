@@ -11,8 +11,10 @@ fileprivate enum L06PeopleProfileMetrics {
     static let space = "l06-people-profile"
     /// `.channel-pf-hero` height.
     static let hero: CGFloat = CheinSpace.sectionTop * 14
-    /// Where the fade to the page ground starts (230 pt in the prototype).
-    static let fade: CGFloat = CheinSpace.sectionTop * 6 + CheinRadius.l + CheinRadius.s + 2
+    /// `.channel-pf-fade{top:230px;height:240px}`: the fade to the page ground starts at 230 pt and runs 240 pt,
+    /// past the bottom of the 420 pt picture.
+    static let fade: CGFloat = CheinSpace.sectionTop * 7 + CheinRadius.card - 2
+    static let fadeHeight: CGFloat = CheinSpace.sectionTop * 8
     /// `bindHeroTitle`: the nav title fades in after 200 pt of scroll.
     static let heroPast: CGFloat = CheinSpace.rowHeight * 3 + CheinRadius.s + 2
     /// `.channel-pf .ring` (71 pt).
@@ -174,18 +176,22 @@ struct FriendProfileView: View {
     /// stretching when pulled down.
     private var hero: some View {
         let pull = max(0, -scrollY)
-        return ZStack(alignment: .bottom) {
+        return ZStack(alignment: .top) {
             // friend-profile.js `hero = p.avatar || 'assets/shanghai-slice.jpg'`, blur(10px) brightness(.55) scale(1.1)
             CheinPicture(L06People.picture(person) ?? "shanghai-slice.jpg")
-            .blur(radius: CheinRadius.xs + 2)
-            .brightness(-0.45)
-            .scaleEffect(1.1)
-            .clipped()
-            LinearGradient(colors: [.clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                .frame(height: L06PeopleProfileMetrics.hero - L06PeopleProfileMetrics.fade)
+                .frame(maxWidth: .infinity)
+                .frame(height: L06PeopleProfileMetrics.hero + pull)
+                .blur(radius: CheinRadius.xs + 2)
+                .brightness(-0.45)
+                .scaleEffect(1.1)
+                .clipped()
+            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                .frame(maxWidth: .infinity)
+                .frame(height: L06PeopleProfileMetrics.fadeHeight)
+                .padding(.top, L06PeopleProfileMetrics.fade + pull)
         }
-        .frame(height: L06PeopleProfileMetrics.hero + pull)
         .frame(maxWidth: .infinity)
+        .frame(height: L06PeopleProfileMetrics.fade + L06PeopleProfileMetrics.fadeHeight + pull, alignment: .top)
         .clipped()
         .offset(y: min(0, -scrollY))
         .ignoresSafeArea(edges: .top)
@@ -892,7 +898,7 @@ struct SocialPrivacyView: View {
         CheinCopy(zh: "所有人", en: "Everyone"),
         CheinCopy(zh: "我关注的人", en: "People I follow"),
         CheinCopy(zh: "同俱乐部成员", en: "Same-club members"),
-        CheinCopy(zh: "不允许", en: "No one")
+        CheinCopy(zh: "不允许", en: "Don't Allow")
     ]
 
     private let commentOptions: [CheinCopy] = [
