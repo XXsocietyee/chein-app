@@ -242,7 +242,8 @@ struct L13PresentTools: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        HStack(alignment: .top, spacing: CheinSpace.side) {
+        // `.ticketing-b-tools`: three equal tiles, 10 pt apart, icon over label, never wrapping.
+        HStack(alignment: .top, spacing: CheinRadius.s - 2) {
             tool(L13Copy.brighten, "sun.max", bright, onBright)
             tool(L13Copy.landscape, "rotate.right", land, onLand)
             tool(
@@ -272,7 +273,7 @@ struct L13PresentTools: View {
             .frame(maxWidth: .infinity, minHeight: L13PresentMetrics.toolHeight)
             .padding(.vertical, CheinRadius.xs)
             .padding(.horizontal, CheinRadius.s)
-            .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+            .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L13PressStyle())
         .animation(CheinMotion.glass, value: on)
