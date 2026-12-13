@@ -875,9 +875,12 @@ struct L04FogMap: View {
                 }
                 if showsLabels(scene) {
                     ForEach(Array(L04Copy.mapDistricts.enumerated()), id: \.offset) { index, name in
+                        // The prototype's district names are ~9pt: lit ones near-white, fogged ones faint.
                         Text(name.text(lang))
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(lit.contains(index) ? CheinColor.warning : CheinColor.textTertiary)
+                            .font(.chein(.caption))
+                            .foregroundStyle(lit.contains(index) ? CheinColor.textPrimary.opacity(0.85) : CheinColor.textTertiary)
+                            .fixedSize()
+                            .scaleEffect(0.72)
                             .position(L04City.project(L04City.center(index), box: box, size: size, meet: meet))
                     }
                 }
@@ -898,6 +901,7 @@ struct L04FogMap: View {
             }
         }
         .background(CheinColor.surface)
+        .clipped()
         .accessibilityLabel(Text(L04Copy.cityMap.text(lang)))
     }
 
