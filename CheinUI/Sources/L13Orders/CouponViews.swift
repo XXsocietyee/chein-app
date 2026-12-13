@@ -35,7 +35,6 @@ struct L13CouponWalletView: View {
                         tab = index
                         session.pulse(.selection)
                     }
-                    .padding(.top, CheinSpace.side)
                 }
                 content
             }
@@ -149,10 +148,10 @@ private struct L13CouponTabs: View {
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(selected == index ? CheinColor.primaryText : CheinColor.textSecondary)
                         .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .lineLimit(1)
+                        // `.seg button`: 600 15 px, 36 high, pill thumb inset 3.
+                        .frame(maxWidth: .infinity, minHeight: 36)
                         .padding(.horizontal, CheinRadius.xs)
-                        .padding(.vertical, CheinRadius.xs)
                         .background {
                             if selected == index {
                                 Capsule()
@@ -165,7 +164,7 @@ private struct L13CouponTabs: View {
                 .accessibilityAddTraits(selected == index ? .isSelected : AccessibilityTraits())
             }
         }
-        .padding(CheinRadius.xs)
+        .padding(3)
         .background(CheinColor.surface, in: Capsule())
         .animation(CheinMotion.push, value: selected)
         .padding(.horizontal, CheinSpace.side)
@@ -182,8 +181,9 @@ struct L13CouponCard: View {
     private var usable: Bool { coupon.status == .ready }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+        // `.ticketing-b-cp`: hd · desc +6 · shop +10 · ft +12 (dashed rule, padding-top 10).
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 10) {
                 Text(coupon.name.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -195,9 +195,10 @@ struct L13CouponCard: View {
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(pillInk)
                     .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinRadius.s)
-                    .padding(.vertical, 2)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 24)
                     .background(pillFill, in: Capsule())
             }
             .allowsHitTesting(false)
@@ -207,32 +208,47 @@ struct L13CouponCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .opacity(usable ? 1 : 0.55)
                 .allowsHitTesting(false)
+                .padding(.top, 6)
             if let shop = coupon.shop {
-                HStack(alignment: .center, spacing: CheinSpace.side) {
+                HStack(alignment: .center, spacing: 10) {
                     Button(action: map) {
-                        Label(shop.text(lang), systemImage: "storefront")
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                        HStack(spacing: 4) {
+                            Image(systemName: "storefront")
+                            Text(shop.text(lang))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -12)
                     }
                     .buttonStyle(L13PressStyle())
                     .accessibilityLabel(Text(L13Copy.openMap(shop.text(lang)).text(lang)))
+                    // `.nv`: 12 px, padding 4/10, gap 3, 8 % pill — hit area grown invisibly.
                     Button(action: map) {
-                        Label(L13Copy.directions.text(lang), systemImage: "mappin")
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                        HStack(spacing: 3) {
+                            Image(systemName: "mappin")
+                            Text(L13Copy.directions.text(lang))
+                                .lineLimit(1)
+                        }
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize()
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                        .padding(10)
+                        .contentShape(Rectangle())
+                        .padding(-10)
                     }
                     .buttonStyle(L13PressStyle())
                 }
+                .padding(.top, 10)
             }
-            VStack(spacing: CheinRadius.s) {
+            VStack(spacing: 10) {
                 L13Dash(color: CheinColor.textPrimary.opacity(0.12))
                 HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
                     Text(coupon.date.text(lang))
@@ -249,9 +265,11 @@ struct L13CouponCard: View {
                         Image(systemName: "chevron.right")
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .padding(.leading, -CheinSpace.side + 2)
                     }
                 }
             }
+            .padding(.top, 12)
             .allowsHitTesting(false)
         }
         .padding(.horizontal, CheinSpace.side)
@@ -417,7 +435,9 @@ struct L13CouponDetailView: View {
                         session.pulse(.success)
                     }
                 }
-                VStack(spacing: CheinSpace.side) {
+                // `.ticketing-b-qrcard.plain`: 310 (scaled from the 375 pt design), padding 22/20/18,
+                // h2 · sub +4 · qr +16 · cd +12; no punched holes.
+                VStack(spacing: 0) {
                     Text(coupon.name.text(lang))
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.primaryText)
@@ -431,13 +451,20 @@ struct L13CouponDetailView: View {
                         .foregroundStyle(CheinColor.primaryText.opacity(0.55))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 4)
                     qrBlock
+                        .padding(.top, CheinSpace.side)
                     countdown
+                        .padding(.top, CheinRadius.s)
                 }
-                .padding(CheinSpace.side)
-                .frame(maxWidth: L13PresentMetrics.cardWidth)
-                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 20)
+                .padding(.top, 22)
+                .padding(.bottom, 18)
+                .containerRelativeFrame(.horizontal) { width, _ in
+                    min(width - CheinSpace.side * 2, width * L13PresentMetrics.cardWidth / L13PresentMetrics.designWidth)
+                }
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
+                .shadow(color: CheinColor.primaryText.opacity(0.55), radius: 26, y: 25)
                 .brightness(bright ? 0.08 : 0)
                 .shadow(color: CheinColor.textPrimary.opacity(bright ? 0.25 : 0), radius: bright ? 30 : 0)
                 .rotationEffect(.degrees(land ? 90 : 0))
@@ -537,7 +564,9 @@ struct L13CouponDetailView: View {
                     .foregroundStyle(L13TicketPaint.refreshLink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: CheinHit.minimum)
+                    .padding(.vertical, 14)
+                    .contentShape(Rectangle())
+                    .padding(.vertical, -14)
             }
             .buttonStyle(L13PressStyle())
         }
