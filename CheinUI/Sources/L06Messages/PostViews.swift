@@ -1817,8 +1817,10 @@ struct PostComposeView: View {
         }
     }
 
+    /// post.js gotoFeed: `P.nav.switchTab('posts')` + 已发布到 帖文 — the 帖文 root (post-feed, L01) opens with the new post on top.
     private func goFeed() {
-        open("posts", outcome: CheinCopy(zh: "已发布到 帖文", en: "Published to Posts"))
+        session.go(CheinLink.to("post-feed"))
+        session.toast("已发布到 帖文", "Published to Posts")
     }
 
     private func open(_ id: String, outcome: CheinCopy? = nil) {
