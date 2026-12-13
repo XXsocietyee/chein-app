@@ -867,10 +867,10 @@ struct BlockedUsersView: View {
 
     /// Prototype removes at once and toasts 已移出黑名单; here the same toast carries a 4 s 撤销.
     private func remove(_ person: L06PeopleBlocked, at index: Int) {
-        let book = book
-        withAnimation(CheinMotion.push) { book.unblock(person.id) }
+        let store = book
+        withAnimation(CheinMotion.push) { store.unblock(person.id) }
         session.offerUndo(CheinCopy(zh: "已移出黑名单", en: "Removed from blocked list")) {
-            withAnimation(CheinMotion.push) { book.restore(person, at: index) }
+            withAnimation(CheinMotion.push) { store.restore(person, at: index) }
         }
     }
 }

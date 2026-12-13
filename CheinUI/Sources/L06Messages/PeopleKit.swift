@@ -20,13 +20,15 @@ struct L06PeopleBlocked: Identifiable, Equatable {
 final class L06PeopleBook {
     static let shared = L06PeopleBook()
 
-    static let seed: [L06PeopleBlocked] = [
-        L06PeopleBlocked(id: "spam", name: CheinCopy(zh: "刷屏的小号", en: "Spam accounts"), detail: CheinCopy(zh: "12月3日 · 来自 #闲聊", en: "Dec 3 · from #chat"), letter: "刷", tint: CheinColor.destructive),
-        L06PeopleBlocked(id: "scalper", name: CheinCopy(zh: "路线黄牛", en: "Route scalper"), detail: CheinCopy(zh: "11月20日 · 来自私信", en: "Nov 20 · from a direct message"), letter: "路", tint: CheinColor.accent)
-    ]
-
-    var blocked: [L06PeopleBlocked] = L06PeopleBook.seed
+    var blocked: [L06PeopleBlocked]
     var following: [String: Bool] = [:]
+
+    private init() {
+        blocked = [
+            L06PeopleBlocked(id: "spam", name: CheinCopy(zh: "刷屏的小号", en: "Spam accounts"), detail: CheinCopy(zh: "12月3日 · 来自 #闲聊", en: "Dec 3 · from #chat"), letter: "刷", tint: CheinColor.destructive),
+            L06PeopleBlocked(id: "scalper", name: CheinCopy(zh: "路线黄牛", en: "Route scalper"), detail: CheinCopy(zh: "11月20日 · 来自私信", en: "Nov 20 · from a direct message"), letter: "路", tint: CheinColor.accent)
+        ]
+    }
 
     func isBlocked(_ id: String) -> Bool { blocked.contains { $0.id == id } }
 
@@ -561,6 +563,11 @@ struct L06PeopleReportSheet: View {
         (CheinCopy(zh: "侵犯版权或隐私", en: "Copyright or privacy violation"), CheinCopy(zh: "盗用照片、泄露他人信息", en: "Stolen photos, leaking others' info")),
         (CheinCopy(zh: "其他", en: "Other"), CheinCopy(zh: "写下具体原因", en: "Describe the reason"))
     ]
+
+    init(what: CheinCopy = CheinCopy(zh: "内容", en: "content"), close: @escaping () -> Void) {
+        self.what = what
+        self.close = close
+    }
 
     private var title: CheinCopy { CheinCopy(zh: "举报\(what.zh)", en: "Report \(what.en)") }
 
