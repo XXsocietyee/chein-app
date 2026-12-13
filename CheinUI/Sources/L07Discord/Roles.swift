@@ -220,14 +220,19 @@ struct DiscordRoleEditPage: View {
                                 guard !locked else { return }
                                 session.roleColor = index
                             } label: {
+                                // Prototype `.dre-col button`: 34 pt swatch, 3 pt white ring when chosen, 44 pt hit area.
                                 Circle()
                                     .fill(roleSwatch(index))
-                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                    .frame(width: 34, height: 34)
                                     .overlay {
-                                        if session.roleColor == index {
-                                            Circle().strokeBorder(CheinColor.textPrimary, lineWidth: CheinRadius.xs / 2)
-                                        }
+                                        Circle()
+                                            .strokeBorder(CheinColor.textPrimary, lineWidth: 3)
+                                            .opacity(session.roleColor == index ? 1 : 0)
                                     }
+                                    .scaleEffect(session.roleColor == index ? 1 : 0.94)
+                                    .animation(CheinMotion.pop, value: session.roleColor)
+                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                    .contentShape(Circle())
                             }
                             .buttonStyle(DiscordPress())
                             .disabled(locked)
@@ -253,7 +258,7 @@ struct DiscordRoleEditPage: View {
                         .disabled(locked)
                     }
                 }
-                .opacity(locked ? 0.45 : 1)
+                // Prototype `.toggle[disabled]`: only the switches dim; the rows stay readable.
                 DiscordFoot(copy: locked
                     ? CheinCopy(zh: "群主拥有全部权限，不能修改。", en: "The owner has all permissions, which can't be changed.")
                     : CheinCopy(zh: "改动只影响这个俱乐部服务器。", en: "Changes only affect this club's server."))
@@ -295,7 +300,6 @@ struct DiscordRoleEditPage: View {
             }
         }
         .discordChrome(title: navTitle.text(lang), showsBack: showsBack, settings: true)
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .overlay {
             DiscordPopConfirm(
                 isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
