@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 /// 地图模式 (proto publish-topic.js `publish-map`, styles in dnd.js `tt5-map`).
 /// Full-bleed dark map, numbered pins joined by a dotted orange route, a glass card for the selected
@@ -357,48 +358,16 @@ struct PublishMapScreen: View {
     }()
 }
 
-/// Dark street map drawn in place of `assets/gameplay/map-9914601-dark.jpg`, brightened, with the
-/// prototype's top and bottom scrims so the nav and card stay readable.
+/// `.tt5-map .bg`: `assets/gameplay/map-9914601-dark.jpg`, cover-cropped and brightened
+/// (`filter: brightness(1.5) contrast(1.1)`), with the prototype's top and bottom scrims (`.bg::after`)
+/// so the nav and card stay readable.
 private struct L18MapBackdrop: View {
     var body: some View {
         ZStack {
-            CheinColor.surface
-            Canvas { context, size in
-                let w = size.width
-                let h = size.height
-                var river = Path()
-                river.move(to: CGPoint(x: -20, y: h * 0.62))
-                river.addCurve(to: CGPoint(x: w + 20, y: h * 0.40), control1: CGPoint(x: w * 0.30, y: h * 0.50), control2: CGPoint(x: w * 0.62, y: h * 0.70))
-                context.stroke(river, with: .color(CheinColor.accent.opacity(0.22)), style: StrokeStyle(lineWidth: CheinSpace.sectionTop, lineCap: .round))
-                var minor = Path()
-                var y: CGFloat = 0
-                var row = 0
-                while y < h {
-                    minor.move(to: CGPoint(x: 0, y: y))
-                    minor.addLine(to: CGPoint(x: w, y: y + CGFloat(row % 3) * CheinRadius.s - CheinRadius.s))
-                    y += CheinSpace.rowHeight * 0.9
-                    row += 1
-                }
-                var x: CGFloat = 0
-                var col = 0
-                while x < w {
-                    minor.move(to: CGPoint(x: x, y: 0))
-                    minor.addLine(to: CGPoint(x: x + CGFloat(col % 2) * CheinSpace.side - CheinRadius.xs, y: h))
-                    x += CheinSpace.rowHeight * 1.1
-                    col += 1
-                }
-                context.stroke(minor, with: .color(CheinColor.textPrimary.opacity(0.07)), lineWidth: 1)
-                var major = Path()
-                major.move(to: CGPoint(x: 0, y: h * 0.28))
-                major.addLine(to: CGPoint(x: w, y: h * 0.20))
-                major.move(to: CGPoint(x: w * 0.18, y: 0))
-                major.addLine(to: CGPoint(x: w * 0.42, y: h))
-                major.move(to: CGPoint(x: w * 0.82, y: 0))
-                major.addLine(to: CGPoint(x: w * 0.70, y: h))
-                major.move(to: CGPoint(x: 0, y: h * 0.84))
-                major.addLine(to: CGPoint(x: w, y: h * 0.78))
-                context.stroke(major, with: .color(CheinColor.textPrimary.opacity(0.14)), style: StrokeStyle(lineWidth: CheinRadius.xs / 2, lineCap: .round))
-            }
+            CheinColor.ground
+            CheinPicture("gameplay/map-9914601-dark.jpg")
+                .brightness(0.1)
+                .contrast(1.1)
             LinearGradient(
                 stops: [
                     .init(color: CheinColor.ground.opacity(0.55), location: 0),

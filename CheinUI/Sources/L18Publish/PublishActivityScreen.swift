@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 /// 发布活动 — the three-step wizard (proto publish-template.js §3 `publish-activity`).
 /// State flips cross-fade like `P.nav.setState`; edits inside a step repaint in place.
@@ -15,7 +16,8 @@ struct PublishActivityScreen: View {
     @State private var end: L18PAClock.Stamp?
     @State private var cats: [String]
     @State private var about: String
-    @State private var cover: Int?
+    /// Picture path under `assets/` (`AC.cover`), e.g. `fe-night.jpg`.
+    @State private var cover: String?
     @State private var template: String
     @State private var collabs: [String]
     @State private var tickets: [Ticket]
@@ -30,6 +32,7 @@ struct PublishActivityScreen: View {
     @State private var undo: Undo?
     @State private var undoSeq = 0
     @State private var opened: String?
+    @State private var pushed: L18Route?
     @State private var sheet: Sheet?
     @State private var ask: L18Ask<Ask>?
     @State private var pendingDelete: UUID?
@@ -77,7 +80,7 @@ struct PublishActivityScreen: View {
     }
 
     enum Undo: Equatable {
-        case cover(Int)
+        case cover(String)
         case collab(String, Int)
     }
 
@@ -153,6 +156,14 @@ struct PublishActivityScreen: View {
         .cheinHaptic(.warning, trigger: warnTick)
         .cheinHaptic(.success, trigger: successTick)
         .accessibilityIdentifier(opened ?? "publish-activity")
+        .l18Push($pushed)
+    }
+
+    /// `data-push` — opens the real page over this one.
+    private func pushPage(_ page: String, params: [String: String] = [:]) {
+        focus = nil
+        opened = CheinLink.to(page)
+        pushed = L18Route(page, params: params)
     }
 
     // MARK: chrome
@@ -214,8 +225,7 @@ struct PublishActivityScreen: View {
                         button: L18Copy.login,
                         busy: false
                     ) {
-                        opened = CheinLink.to("login")
-                        report(CheinCopy(zh: "已打开登录", en: "Opened log in"))
+                        pushPage("login")
                     }
                 }
             }
@@ -241,8 +251,7 @@ struct PublishActivityScreen: View {
                     action: leave
                 )
                 L18PASmallButton(title: CheinCopy(zh: "申请成为俱乐部主理人", en: "Apply to be a club manager"), tone: .secondary) {
-                    opened = CheinLink.to("club-apply")
-                    report(CheinCopy(zh: "已打开主理人申请", en: "Opened the host application"))
+                    pushPage("club-apply")
                 }
                 .padding(.top, -CheinSpace.side)
             }
@@ -444,7 +453,7 @@ struct PublishActivityScreen: View {
             choice("tpl", CheinCopy(zh: "选择模板", en: "Choose a template"), required: false, icon: "chevron.right", a11y: CheinCopy(zh: "选择模板", en: "Choose a template")) {
                 if let game = L18PAData.games.first(where: { $0.id == template }) {
                     HStack(spacing: CheinRadius.s - 2) {
-                        L18PACoverArt(seed: game.seed)
+                        CheinPicture(game.cover)
                             .frame(width: CheinSpace.hit - CheinRadius.xs, height: CheinSpace.hit - CheinRadius.xs)
                             .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         value(game.title)
@@ -472,7 +481,8 @@ struct PublishActivityScreen: View {
                 } label: {
                     ZStack {
                         if let cover {
-                            L18PACoverArt(seed: cover)
+                            CheinPicture(cover)
+                                .id(cover)
                                 .transition(.opacity.combined(with: .scale(scale: 0.97)))
                         } else {
                             VStack(spacing: CheinRadius.xs * 0.75) {
@@ -504,7 +514,7 @@ struct PublishActivityScreen: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(L18PressStyle(scale: 0.88))
-                    .offset(x: CheinRadius.xs, y: -CheinRadius.xs)
+                    .offset(x: CheinRadius.xs / 2, y: -CheinRadius.xs / 2)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
                     .accessibilityLabel(Text(CheinCopy(zh: "删除活动封面", en: "Delete event cover").text(lang)))
                 }
@@ -577,11 +587,11 @@ struct PublishActivityScreen: View {
             L18Req(copy: CheinCopy(zh: "合作者", en: "Collaborators"), style: .subhead, color: CheinColor.textPrimary)
                 .padding(.horizontal, CheinRadius.xs / 4)
             VStack(spacing: 0) {
-                collabRow(name: CheinCopy(zh: "探索者", en: "Explorer"), seed: 0, remove: nil)
-                ForEach(Array(collabs.enumerated()), id: \.element) { index, id in
+                collabRow(name: CheinCopy(zh: "探索者", en: "Explorer"), avatar: L18PAData.meAvatar, remove: nil)
+                ForEach(collabs, id: \.self) { id in
                     VStack(spacing: 0) {
                         hairline
-                        collabRow(name: L18PAData.personCopy(id), seed: index + 1) { removeCollab(id) }
+                        collabRow(name: L18PAData.personCopy(id), avatar: nil) { removeCollab(id) }
                     }
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .offset(y: CheinRadius.s - 2)).combined(with: .scale(scale: 0.97)),
@@ -623,14 +633,10 @@ struct PublishActivityScreen: View {
             .padding(.leading, CheinRadius.m - 2)
     }
 
-    private func collabRow(name: CheinCopy, seed: Int, remove: (() -> Void)?) -> some View {
+    /// `avatarEl(p, 'av')`: the person's picture, or a hue disc with their first letter (36 pt, r16).
+    private func collabRow(name: CheinCopy, avatar: String?, remove: (() -> Void)?) -> some View {
         HStack(spacing: CheinRadius.s) {
-            Text(String(name.text(lang).prefix(1)))
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.hit - CheinRadius.xs, height: CheinSpace.hit - CheinRadius.xs)
-                .background(L18PAData.face(seed), in: CheinRadius.continuous(CheinRadius.m))
-                .accessibilityHidden(true)
+            L18PAAvatar(name: name, avatar: avatar, size: CheinSpace.hit - CheinRadius.xs, radius: CheinRadius.m, style: .footnote)
             L18Label(copy: name, style: .subhead, weight: .medium)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let remove {
@@ -871,12 +877,13 @@ struct PublishActivityScreen: View {
                 .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                 .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
                 Button {
-                    opened = CheinLink.to("activity-detail")
-                    report(CheinCopy(zh: "已打开活动", en: "Opened the event"))
+                    lightTick += 1
+                    pushPage("activity-detail", params: ["id": "a1"])
                 } label: {
                     HStack(spacing: CheinRadius.s) {
-                        L18PACoverArt(seed: cover ?? 0)
+                        CheinPicture(cover ?? L18PAData.fallbackCover)
                             .frame(width: CheinSpace.rowHeight + CheinRadius.s - 2, height: CheinSpace.rowHeight + CheinRadius.s - 2)
+                            .background(CheinColor.secondaryFill)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                         VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                             L18Label(copy: CheinCopy(zh: name.isEmpty ? "外滩夜行 · 周五场" : name, en: name.isEmpty ? "Bund Night Walk · Friday session" : L18English.of(name)), style: .subhead, weight: .semibold)
@@ -896,8 +903,7 @@ struct PublishActivityScreen: View {
                 .padding(.top, CheinSpace.side + 2)
                 VStack(spacing: CheinRadius.s - 2) {
                     CheinButton(L18Copy.projects.text(lang)) {
-                        opened = CheinLink.to("my-projects")
-                        report(CheinCopy(zh: "已打开我的项目", en: "Opened my projects"))
+                        pushPage("my-projects", params: ["tab": "activity"])
                     }
                     CheinButton(CheinCopy(zh: "再发一场", en: "Host another").text(lang), kind: .secondary, haptic: .light) {
                         apply("normal")
@@ -1205,9 +1211,8 @@ struct PublishActivityScreen: View {
                         button: CheinCopy(zh: "创建节点玩法", en: "Create node game"),
                         busy: false
                     ) {
-                        opened = CheinLink.to("publish-template")
                         sheet = nil
-                        report(CheinCopy(zh: "已打开创建玩法", en: "Opened create game"))
+                        pushPage("publish-template")
                     }
                     .transition(.opacity)
                 } else {
@@ -1243,14 +1248,14 @@ struct PublishActivityScreen: View {
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .topLeading) {
-                    L18PACoverArt(seed: item.seed)
+                    CheinPicture(item.cover)
                         .aspectRatio(4 / 3, contentMode: .fit)
                         .frame(maxWidth: .infinity)
                     if item.review {
                         L18Label(copy: CheinCopy(zh: "审核中", en: "Under review"), style: .caption, weight: .semibold, color: CheinColor.primaryText)
                             .padding(.horizontal, CheinRadius.xs)
                             .padding(.vertical, CheinRadius.xs / 4)
-                            .background(CheinColor.warning, in: Capsule())
+                            .background(CheinColor.warning.opacity(0.9), in: CheinRadius.continuous(CheinRadius.xs))
                             .padding(CheinRadius.xs)
                     }
                 }
@@ -1327,8 +1332,8 @@ struct PublishActivityScreen: View {
                     .transition(.opacity)
                 } else {
                     VStack(spacing: 0) {
-                        ForEach(Array(list.enumerated()), id: \.element.id) { index, person in
-                            collabPick(person, seed: index + 1)
+                        ForEach(list) { person in
+                            collabPick(person)
                         }
                     }
                 }
@@ -1339,15 +1344,11 @@ struct PublishActivityScreen: View {
         .l18Sheet()
     }
 
-    private func collabPick(_ person: L18PAData.Person, seed: Int) -> some View {
+    /// `topic-template-pt-cpli`: 40 pt round avatar.
+    private func collabPick(_ person: L18PAData.Person) -> some View {
         let on = collabs.contains(person.id)
         return HStack(spacing: CheinRadius.s) {
-            Text(String(person.name.text(lang).prefix(1)))
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.hit - CheinRadius.xs, height: CheinSpace.hit - CheinRadius.xs)
-                .background(L18PAData.face(seed), in: CheinRadius.continuous(CheinRadius.m))
-                .accessibilityHidden(true)
+            L18PAAvatar(name: person.name, avatar: nil, size: CheinSpace.hit - CheinRadius.xs / 2, radius: CheinSpace.hit / 2, style: .subhead)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 L18Label(copy: person.name, style: .subhead, weight: .medium)
                 L18Label(copy: CheinCopy(zh: "关注：\(person.follow.zh)", en: "Following: \(person.follow.en)"), style: .caption, color: CheinColor.textTertiary)
@@ -1382,11 +1383,11 @@ struct PublishActivityScreen: View {
         L18ActionList(
             title: CheinCopy(zh: "活动封面", en: "Event cover"),
             items: [
-                L18MenuItem(id: "camera", title: CheinCopy(zh: "拍照", en: "Take photo")),
-                L18MenuItem(id: "album", title: CheinCopy(zh: "从相册选择", en: "Choose from Photos"))
+                L18MenuItem(id: "fe-night.jpg", title: CheinCopy(zh: "拍照", en: "Take photo")),
+                L18MenuItem(id: "shanghai-slice.jpg", title: CheinCopy(zh: "从相册选择", en: "Choose from Photos"))
             ],
             onPick: { item in
-                withAnimation(CheinMotion.pop) { cover = item.id == "camera" ? 0 : 1 }
+                withAnimation(CheinMotion.pop) { cover = item.id }
                 dirty = true
                 errors["cover"] = nil
                 sheet = nil
@@ -1784,7 +1785,7 @@ struct PublishActivityScreen: View {
         var end: L18PAClock.Stamp?
         var cats: [String] = []
         var about = ""
-        var cover: Int?
+        var cover: String?
         var template = ""
         var tickets = [Ticket(name: "", price: "", stock: "20")]
         var registered = false
@@ -1803,7 +1804,7 @@ struct PublishActivityScreen: View {
         }
         if deep {
             seed.about = "沿着外滩源走一圈老建筑，每到一处解开一条线索，最后在信号塔下集合合影。"
-            seed.cover = 0
+            seed.cover = L18PAData.fallbackCover
             seed.template = "g1"
             seed.tickets = [Ticket(name: "早鸟票", price: "68", stock: "20"), Ticket(name: "双人票", price: "120", stock: "10")]
             seed.registered = true
@@ -2193,26 +2194,30 @@ fileprivate struct L18PASkeletonCard: View {
     }
 }
 
-/// Photo stand-in for covers and template art (the prototype's `fe-night.jpg`, `shanghai-slice.jpg`, game covers).
-fileprivate struct L18PACoverArt: View {
-    var seed: Int
-
-    private var colors: [Color] {
-        switch seed % 4 {
-        case 0: return [CheinColor.accent.opacity(0.55), CheinColor.sealInk.opacity(0.35), CheinColor.ground]
-        case 1: return [CheinColor.warning.opacity(0.5), CheinColor.sealInk.opacity(0.3), CheinColor.ground]
-        case 2: return [CheinColor.success.opacity(0.45), CheinColor.accent.opacity(0.3), CheinColor.ground]
-        default: return [CheinColor.sealInk.opacity(0.45), CheinColor.warning.opacity(0.3), CheinColor.ground]
-        }
-    }
+/// `avatarEl(p, cls)`: a picture when the person has one, else a hue well (seeded by the name, like
+/// `avatarHue`) with the first letter.
+fileprivate struct L18PAAvatar: View {
+    @Environment(\.cheinLang) private var lang
+    var name: CheinCopy
+    var avatar: String?
+    var size: CGFloat
+    var radius: CGFloat
+    var style: CheinTextStyle
 
     var body: some View {
-        ZStack {
-            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: "photo")
-                .font(.chein(.title3))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.35))
+        Group {
+            if let avatar {
+                CheinPicture(avatar)
+            } else {
+                Text(String(name.text(lang).prefix(1)))
+                    .font(.chein(style, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(L18PAData.face(name.zh))
+            }
         }
+        .frame(width: size, height: size)
+        .clipShape(CheinRadius.continuous(radius))
         .accessibilityHidden(true)
     }
 }
@@ -2275,7 +2280,8 @@ fileprivate enum L18PAData {
         var peopleEN: String
         var mins: Int
         var review: Bool
-        var seed: Int
+        /// `tt.cover(...)` path from `D.games`.
+        var cover: String
     }
 
     struct Person: Identifiable {
@@ -2308,14 +2314,14 @@ fileprivate enum L18PAData {
     static func catEN(_ zh: String) -> String { cats.first { $0.zh == zh }?.en ?? zh }
 
     static let games: [Game] = [
-        Game(id: "g1", title: CheinCopy(zh: "细节观察", en: "Detail spotting"), peopleZH: "1-4 人", peopleEN: "1–4 people", mins: 20, review: false, seed: 0),
-        Game(id: "g2", title: CheinCopy(zh: "秘密问答", en: "Secret Q&A"), peopleZH: "1-6 人", peopleEN: "1–6 people", mins: 15, review: false, seed: 2),
-        Game(id: "g3", title: CheinCopy(zh: "暗号接头", en: "Secret code meetup"), peopleZH: "2-6 人", peopleEN: "2–6 people", mins: 10, review: false, seed: 1),
-        Game(id: "g4", title: CheinCopy(zh: "街头拼图", en: "Street puzzle"), peopleZH: "1-4 人", peopleEN: "1–4 people", mins: 30, review: false, seed: 3),
-        Game(id: "g5", title: CheinCopy(zh: "拍照时刻", en: "Photo moment"), peopleZH: "1-8 人", peopleEN: "1–8 people", mins: 15, review: false, seed: 4),
-        Game(id: "g6", title: CheinCopy(zh: "盲品挑战", en: "Blind tasting challenge"), peopleZH: "2-6 人", peopleEN: "2–6 people", mins: 20, review: false, seed: 6),
-        Game(id: "g7", title: CheinCopy(zh: "城市接力", en: "City relay"), peopleZH: "4-12 人", peopleEN: "4–12 people", mins: 40, review: false, seed: 5),
-        Game(id: "g8", title: CheinCopy(zh: "分支剧情", en: "Branching story"), peopleZH: "1-4 人", peopleEN: "1–4 people", mins: 35, review: true, seed: 7)
+        Game(id: "g1", title: CheinCopy(zh: "细节观察", en: "Detail spotting"), peopleZH: "1-4 人", peopleEN: "1–4 people", mins: 20, review: false, cover: "topic-template/covers/game-detail-observation.jpg"),
+        Game(id: "g2", title: CheinCopy(zh: "秘密问答", en: "Secret Q&A"), peopleZH: "1-6 人", peopleEN: "1–6 people", mins: 15, review: false, cover: "topic-template/covers/game-secret-question.jpg"),
+        Game(id: "g3", title: CheinCopy(zh: "暗号接头", en: "Secret code meetup"), peopleZH: "2-6 人", peopleEN: "2–6 people", mins: 10, review: false, cover: "topic-template/covers/game-secret-code.jpg"),
+        Game(id: "g4", title: CheinCopy(zh: "街头拼图", en: "Street puzzle"), peopleZH: "1-4 人", peopleEN: "1–4 people", mins: 30, review: false, cover: "topic-template/covers/game-street-puzzle.jpg"),
+        Game(id: "g5", title: CheinCopy(zh: "拍照时刻", en: "Photo moment"), peopleZH: "1-8 人", peopleEN: "1–8 people", mins: 15, review: false, cover: "topic-template/covers/game-photo-moment.jpg"),
+        Game(id: "g6", title: CheinCopy(zh: "盲品挑战", en: "Blind tasting challenge"), peopleZH: "2-6 人", peopleEN: "2–6 people", mins: 20, review: false, cover: "topic-template/covers/game-blind-taste.jpg"),
+        Game(id: "g7", title: CheinCopy(zh: "城市接力", en: "City relay"), peopleZH: "4-12 人", peopleEN: "4–12 people", mins: 40, review: false, cover: "topic-template/covers/game-relay.jpg"),
+        Game(id: "g8", title: CheinCopy(zh: "分支剧情", en: "Branching story"), peopleZH: "1-4 人", peopleEN: "1–4 people", mins: 35, review: true, cover: "topic-template/covers/game-branch-story.jpg")
     ]
 
     static let people: [Person] = [
@@ -2332,8 +2338,13 @@ fileprivate enum L18PAData {
         people.first { $0.id == id }?.name ?? CheinCopy(zh: id, en: id)
     }
 
-    /// Avatar wells (`avatarEl` faces), cycled.
-    static func face(_ seed: Int) -> Color {
+    /// `P.data.me.avatar`.
+    static let meAvatar = "avatar.jpg"
+    /// `AC.cover || 'assets/fe-night.jpg'`; also the sampled cover (`sampleAC2`).
+    static let fallbackCover = "fe-night.jpg"
+
+    /// Avatar wells for `avatarHue(name)`: the same `h = h * 31 + code` hash picks a well per name.
+    static func face(_ name: String) -> Color {
         let wells: [Color] = [
             CheinColor.warning.opacity(0.55),
             CheinColor.accent.opacity(0.55),
@@ -2341,7 +2352,11 @@ fileprivate enum L18PAData {
             CheinColor.sealInk.opacity(0.5),
             CheinColor.secondaryFill
         ]
-        return wells[abs(seed) % wells.count]
+        var hash = 0
+        for unit in name.utf16 {
+            hash = (hash * 31 + Int(unit)) % 360
+        }
+        return wells[hash % wells.count]
     }
 }
 
