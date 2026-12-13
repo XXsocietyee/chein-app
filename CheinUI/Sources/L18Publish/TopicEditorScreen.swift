@@ -4496,7 +4496,7 @@ extension TopicEditorScreen {
     static func ttCover(_ name: String) -> String { "topic-template/covers/" + name + ".jpg" }
     /// `COVERS` in publish-topic.js: image blocks (`b.img`), chapter covers (`c.cover`), portrait cover choices,
     /// landscape cover adds and node photos all index into this list.
-    static let covers: [String] = ["topic-old-movie", "topic-flavor-tour", "topic-shanghai-slice", "topic-fe-night", "topic-midlife-day", "topic-anomaly-coordinate", "topic-fe-coffee", "topic-treasure-hunter", "topic-time-pollution"].map { ttCover($0) }
+    static let covers: [String] = ["topic-old-movie", "topic-flavor-tour", "topic-shanghai-slice", "topic-fe-night", "topic-midlife-day", "topic-anomaly-coordinate", "topic-fe-coffee", "topic-treasure-hunter", "topic-time-pollution"].map { TopicEditorScreen.ttCover($0) }
     static func coverAt(_ index: Int) -> String { covers[((index % covers.count) + covers.count) % covers.count] }
     /// `pj1.cover` (`D.projects[0]`, the project `project-edit` opens by default).
     static let projectCover = "topic-template/route_city_cover.jpg"

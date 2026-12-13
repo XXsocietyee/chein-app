@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinAssets
 import CheinDesign
 
 struct PublishTemplateScreen: View {
@@ -15,6 +16,7 @@ struct PublishTemplateScreen: View {
     @State private var retried = 0
     @State private var pulse = false
     @State private var toastSeq = 0
+    @State private var pushed: L18Route?
 
     init(state: String) {
         self.state = state
@@ -89,6 +91,7 @@ struct PublishTemplateScreen: View {
         }
         .cheinHaptic(.success, trigger: retried)
         .accessibilityIdentifier(opened ?? "publish-template")
+        .l18Push($pushed)
     }
 
     private var nav: some View {
@@ -296,11 +299,13 @@ struct PublishTemplateScreen: View {
         }
     }
 
+    /// Prototype ACTS.create: blur + scale + violet wash for 0.42 s, then `P.nav.push('template-editor')`;
+    /// the morph clears 0.5 s after the push so the intro is clean when the editor is popped.
     private func startCreating() {
-        guard !morph else { return }
+        guard !morph, pushed == nil else { return }
         let go = {
             opened = CheinLink.to("template-editor")
-            report(CheinCopy(zh: "已进入编辑器", en: "Opened the editor"), route: opened)
+            pushed = L18Route("template-editor")
         }
         if reduceMotion {
             go()
@@ -309,8 +314,9 @@ struct PublishTemplateScreen: View {
         morph = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 420_000_000)
-            morph = false
             go()
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            morph = false
         }
     }
 
@@ -322,7 +328,8 @@ struct PublishTemplateScreen: View {
 }
 
 /// The intro orbit from the prototype: covers sit on a circle whose center is off the right edge,
-/// drift upward, and pulse in size. Photos are not in this package, so each cover is a token disc.
+/// drift upward, and pulse in size. Each bubble is a featured cover (INTRO_COVERS); a bubble that wraps
+/// round to the bottom takes the next cover in the list, like the prototype's `img[i] = next`.
 private struct CoverOrbit: View {
     var reduceMotion: Bool
     var onNudge: () -> Void
@@ -333,14 +340,6 @@ private struct CoverOrbit: View {
     @State private var dragY: CGFloat = 0
     @State private var dragT = Date()
 
-    private let inks: [Color] = [
-        CheinColor.secondaryFill,
-        CheinColor.surface,
-        CheinColor.accent.opacity(0.55),
-        CheinColor.success.opacity(0.5),
-        CheinColor.warning.opacity(0.5),
-        CheinColor.sealInk.opacity(0.45)
-    ]
 
     var body: some View {
         TimelineView(.animation(minimumInterval: reduceMotion ? nil : 1.0 / 30.0, paused: reduceMotion)) { timeline in
@@ -397,9 +396,11 @@ private struct CoverOrbit: View {
         return ZStack {
             ForEach(placed.indices, id: \.self) { index in
                 let spot = placed[index]
-                Circle()
-                    .fill(inks[index % inks.count])
+                let cover = sim.cover(index)
+                CheinPicture(L18TplAIntro.covers[cover])
                     .frame(width: spot.diameter, height: spot.diameter)
+                    .background(CheinColor.surface)
+                    .clipShape(Circle())
                     .shadow(color: CheinColor.ground.opacity(0.35), radius: 9, y: 6)
                     .position(x: spot.x, y: spot.y)
             }
@@ -442,6 +443,10 @@ private struct OrbitSim {
     var to = 1.0
     var pairs: [Int]?
     var last: Date?
+    /// Which INTRO_COVERS entry each bubble shows, the last slot each bubble sat in, and the next cover to hand out.
+    var images: [Int] = []
+    var lastSlot: [Double] = []
+    var nextImage = 0
 
     struct Layout {
         var scale: CGFloat
@@ -464,12 +469,39 @@ private struct OrbitSim {
     }
 
     mutating func adopt(_ layout: Layout) {
-        guard n != layout.n || abs(radius - layout.radius) > 0.5 else { return }
+        guard n != layout.n || abs(radius - layout.radius) > 0.5 || images.count != layout.n else { return }
+        if n != layout.n || images.count != layout.n {
+            let count = L18TplAIntro.covers.count
+            images = (0..<layout.n).map { $0 % count }
+            lastSlot = []
+            nextImage = layout.n % count
+        }
         n = layout.n
         radius = layout.radius
         let span = Double(n) * Self.slot / radius
         a0 = -span / 2
         a1 = span / 2
+    }
+
+    func cover(_ index: Int) -> Int {
+        images.indices.contains(index) ? images[index] : index % L18TplAIntro.covers.count
+    }
+
+    /// Prototype draw(): a bubble whose slot jumped back by more than half the ring wrapped round, so it takes the next cover.
+    mutating func swapWrapped() {
+        guard images.count == n else { return }
+        let count = L18TplAIntro.covers.count
+        var slots: [Double] = []
+        slots.reserveCapacity(n)
+        for index in 0..<n {
+            let u = slotOf(index)
+            if lastSlot.indices.contains(index), u < lastSlot[index] - Double(n) / 2 {
+                images[index] = nextImage
+                nextImage = (nextImage + 1) % count
+            }
+            slots.append(u)
+        }
+        lastSlot = slots
     }
 
     func slotOf(_ index: Int) -> Double {
@@ -506,6 +538,7 @@ private struct OrbitSim {
         last = date
         guard dt > 0 else { return }
         step(dt: dt, drag: drag)
+        swapWrapped()
     }
 
     func places(_ layout: Layout) -> [OrbitSpot] {
@@ -528,6 +561,16 @@ private struct OrbitSim {
             )
         }
     }
+}
+
+/// Prototype INTRO_COVERS: the eight D.games covers, then six more featured game covers.
+private enum L18TplAIntro {
+    static let covers: [String] = [
+        "game-detail-observation", "game-secret-question", "game-secret-code", "game-street-puzzle",
+        "game-photo-moment", "game-blind-taste", "game-relay", "game-branch-story",
+        "game-city-camera", "game-music-corner", "game-midnight-radio", "game-flavor-stamp",
+        "game-table-bingo", "game-coffee-personality"
+    ].map { "topic-template/covers/\($0).jpg" }
 }
 
 #Preview("publish-template") {

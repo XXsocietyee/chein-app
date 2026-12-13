@@ -79,7 +79,8 @@ private struct L18RoutePushModifier: ViewModifier {
 }
 
 /// The pushed page itself: lane pages render directly, other lanes' pages through `CheinRoutedPage`.
-/// A glass back button sits where the navigation bar's back control would be.
+/// An opaque round back button sits where the navigation bar's back control would be, covering the
+/// pushed page's own back control (which cannot pop this lane's push).
 private struct L18RoutePage: View {
     @Environment(\.cheinLang) private var lang
     var route: L18Route
@@ -98,7 +99,7 @@ private struct L18RoutePage: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinSpace.hit, height: CheinSpace.hit)
-                    .background(.ultraThinMaterial, in: Circle())
+                    .background(CheinColor.surface, in: Circle())
                     .contentShape(Circle())
             }
             .buttonStyle(L18PressStyle(scale: 0.88))
