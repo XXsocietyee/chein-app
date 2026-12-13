@@ -237,42 +237,46 @@ struct L02MerchantIntro: View {
     // MARK: intro (normal)
 
     private var intro: some View {
-        ZStack(alignment: .top) {
-            L02MIStreet()
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0.55), location: 0),
-                    .init(color: CheinColor.ground.opacity(0.05), location: 0.3),
-                    .init(color: CheinColor.ground.opacity(0.2), location: 0.55),
-                    .init(color: CheinColor.ground, location: 0.92)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+        // The illustration and its scrim are a background of the content column (never a sizing sibling), so the
+        // column alone decides the page frame — the native review shot of this page came back blank (12-13 wave 6).
+        VStack(alignment: .leading, spacing: 0) {
+            // proto `nav.clear`: the back button is a round glass button over the hero.
+            HStack {
+                L02MIGlassBack(label: L02Copy.back.text(lang)) { leave() }
+                Spacer(minLength: 0)
+            }
+            // `.intro .t`: 800 34/1.25, 150 pt from the top of the screen (under the 106-pt clear nav), 20-pt sides.
+            Text(CheinCopy(zh: "把你的店\n放进玩家的路线里", en: "Put your shop\non players' routes").text(lang))
+                .font(.chein(.largeTitle, weight: .heavy))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineSpacing(CheinRadius.xs)
+                .l02Wrap()
+                .padding(.horizontal, CheinRadius.xs / 2)
+                .padding(.top, CheinSpace.hit)
+                .accessibilityAddTraits(.isHeader)
+                .l02miRise()
+            Spacer(minLength: CheinSpace.side)
+            introFoot
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinRadius.xs * 0.75)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            ZStack {
+                L02MIStreet()
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.ground.opacity(0.55), location: 0),
+                        .init(color: CheinColor.ground.opacity(0.05), location: 0.3),
+                        .init(color: CheinColor.ground.opacity(0.2), location: 0.55),
+                        .init(color: CheinColor.ground, location: 0.92)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
             .ignoresSafeArea()
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                // proto `nav.clear`: the back button is a round glass button over the hero.
-                HStack {
-                    L02MIGlassBack(label: L02Copy.back.text(lang)) { leave() }
-                    Spacer(minLength: 0)
-                }
-                Text(CheinCopy(zh: "把你的店\n放进玩家的路线里", en: "Put your shop\non players' routes").text(lang))
-                    .font(.chein(.largeTitle, weight: .heavy))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .lineSpacing(CheinRadius.xs / 2)
-                    .l02Wrap()
-                    .padding(.horizontal, CheinRadius.xs / 2)
-                    .padding(.top, CheinSpace.hit)
-                    .accessibilityAddTraits(.isHeader)
-                    .l02miRise()
-                Spacer(minLength: CheinSpace.side)
-                introFoot
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinRadius.xs * 0.75)
         }
     }
 
