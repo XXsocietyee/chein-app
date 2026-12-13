@@ -66,6 +66,7 @@ struct TopicStoryView: View {
                         if index == 0 {
                             router.to(CheinLink.to("roam-map"))
                         } else {
+                            L10Pasteboard.copy(item.address.text(lang))
                             session.feel(.success)
                             session.say(CheinCopy(zh: "地址已复制", en: "Address copied"), lang)
                         }
