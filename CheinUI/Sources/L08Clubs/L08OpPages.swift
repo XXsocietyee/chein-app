@@ -1079,27 +1079,30 @@ struct ClubTransferPage: View {
     var body: some View {
         Group {
             if done {
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    CheinBackButton { session.back() }
-                        .padding(.horizontal, CheinSpace.side)
+                // zz-club3 `done`: the large title stays; a state-box with the bare check icon and 完成 (data-back).
+                L08Scaffold(title: CheinCopy(zh: "转让主理人", en: "Transfer club manager"), forceBack: true) {
                     L08OpStateBox(
                         symbol: "checkmark",
                         title: CheinCopy(zh: "已发起转让", en: "Transfer started"),
                         detail: CheinCopy(zh: "\(chosen.zh)确认后生效，48 小时内未确认会自动取消。", en: "Takes effect after \(chosen.en) confirms. Auto-cancels if unconfirmed in 48 hours."),
-                        primary: CheinCopy(zh: "完成", en: "Done")
+                        primary: CheinCopy(zh: "完成", en: "Done"),
+                        bare: true
                     ) { session.back() }
                 }
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
             } else {
                 L08Scaffold(title: CheinCopy(zh: "转让主理人", en: "Transfer club manager"), forceBack: true) {
-                    HStack(alignment: .top, spacing: CheinRadius.s) {
+                    // `.banner` (role=note): amber ink on an amber 14 % wash, 13 pt, warn icon 16.
+                    HStack(alignment: .center, spacing: CheinRadius.xs) {
                         Image(systemName: "exclamationmark.triangle")
-                            .font(.chein(.subhead, weight: .semibold))
+                            .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.warning)
-                        L08Text(copy: CheinCopy(zh: "转让后你会变成管理员，俱乐部收入和结算账户也会交给新主理人。", en: "After the transfer you'll become an admin, and club income and the settlement account go to the new host."), style: .subhead)
+                            .accessibilityHidden(true)
+                        L08Text(copy: CheinCopy(zh: "转让后你会变成管理员，俱乐部收入和结算账户也会交给新主理人。", en: "After the transfer you'll become an admin, and club income and the settlement account go to the new host."), style: .footnote, color: CheinColor.warning)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(CheinRadius.s + 2)
+                    .padding(.horizontal, CheinRadius.s + 2)
+                    .padding(.vertical, CheinRadius.s)
                     .background(CheinColor.warning.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityElement(children: .combine)
@@ -1114,7 +1117,7 @@ struct ClubTransferPage: View {
                                 HStack(alignment: .center, spacing: CheinRadius.s) {
                                     L08OpAvatar(name: person.0, size: CheinSpace.titleToContent + CheinRadius.s, path: faces[index % faces.count])
                                     VStack(alignment: .leading, spacing: 0) {
-                                        L08Text(copy: person.0, style: .body, weight: .semibold)
+                                        L08Text(copy: person.0, style: .body, weight: .medium)
                                         L08Text(copy: person.1, style: .footnote, color: CheinColor.textSecondary)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1135,9 +1138,12 @@ struct ClubTransferPage: View {
                     }
                     .l08OpRise(1)
                     L08Foot(copy: CheinCopy(zh: "只能转让给已加入 30 天以上的成员。对方需要完成实名认证。", en: "Can only be transferred to members who joined 30+ days ago. The recipient must complete identity verification."))
-                    L08DangerButton(title: CheinCopy(zh: "转让", en: "Transfer")) { ask() }
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, CheinRadius.xs)
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    // `.cta` sticky bar with `btn danger` (red ink on a red wash).
+                    L08OpBottomBar {
+                        L08OpDangerPill(title: CheinCopy(zh: "转让", en: "Transfer")) { ask() }
+                    }
                 }
                 .transition(.opacity)
             }
