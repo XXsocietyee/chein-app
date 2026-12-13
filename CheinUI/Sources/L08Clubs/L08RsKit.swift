@@ -966,3 +966,40 @@ struct L08RsField: View {
         }
     }
 }
+
+/// `btn small` (36 pt visual in a 44 pt hit area, 13 pt label, 16 pt side padding): grey bordered, or the white primary pill.
+struct L08RsSmall: View {
+    @Environment(\.cheinLang) private var lang
+    let title: CheinCopy
+    var primary: Bool = false
+    var enabled: Bool = true
+    var haptic: CheinHaptic = .light
+    var label: CheinCopy?
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title.text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.xs / 2)
+                .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
+                .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill.opacity(0.6), in: Capsule())
+                .overlay(Capsule().stroke(primary ? Color.clear : CheinColor.secondaryFill, lineWidth: 0.5))
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L08RsPress(scale: 0.95))
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.5)
+        .accessibilityLabel(Text((label ?? title).text(lang)))
+        .cheinHaptic(haptic, trigger: taps)
+    }
+}

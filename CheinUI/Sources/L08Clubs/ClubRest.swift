@@ -1146,6 +1146,7 @@ struct ClubEnrollPage: View {
     }
 }
 
+/// 入会申请 — the winning registration is `proto/pages/clubs-a/zz-club3.js` (normal / empty / all-done).
 struct ClubJoinRequestsPage: View {
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
@@ -1154,7 +1155,6 @@ struct ClubJoinRequestsPage: View {
     @State private var phase: String
     @State private var leaving: [String: CGFloat] = [:]
     @State private var rejecting: L08JoinRequest?
-    @State private var declines = 0
 
     init(state: String) {
         self.state = state
@@ -1162,31 +1162,22 @@ struct ClubJoinRequestsPage: View {
         _rows = State(initialValue: state == "normal" ? L08JoinRequest.samples : [])
     }
 
+    private var pending: Int { rows.filter { leaving[$0.id] == nil }.count }
+
     var body: some View {
         L08RsPage(title: CheinCopy(zh: "入会申请", en: "Join requests")) {
             if rows.isEmpty {
-                L08StateBox(
-                    symbol: "person.3",
+                L08RsBox(
+                    symbol: "person.2",
                     title: phase == "all-done"
                         ? CheinCopy(zh: "都处理完了", en: "All done")
                         : CheinCopy(zh: "没有待处理的申请", en: "No pending requests"),
                     detail: CheinCopy(zh: "新的入会申请会出现在这里，也会在频道 #公告 提醒管理员", en: "New join requests appear here, and admins are alerted in #announcements")
                 )
-                .l08RsRise()
                 .transition(.opacity)
             } else {
-                HStack(alignment: .center, spacing: CheinSpace.side) {
-                    Text(CheinCopy(zh: "\(rows.count) 条待处理", en: "\(rows.count) pending").text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .contentTransition(.numericText())
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: CheinSpace.side)
-                    L08RsMini(title: CheinCopy(zh: "全部通过", en: "Approve all"), haptic: .success) { approveAll() }
-                        .disabled(!leaving.isEmpty)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                L08Group {
+                head
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         if index > 0 {
                             Divider().overlay(CheinColor.secondaryFill).padding(.leading, CheinSpace.side + CheinHit.minimum + CheinRadius.s)
@@ -1197,18 +1188,42 @@ struct ClubJoinRequestsPage: View {
                             .l08RsRise(index)
                     }
                 }
-                L08Foot(copy: CheinCopy(zh: "通过后对方会收到通知，并自动加入俱乐部频道。拒绝时可以选择理由。", en: "After approval they're notified and join the club channels automatically. When declining, you can choose a reason."))
+                .padding(.vertical, CheinRadius.xs * 0.75)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .padding(.horizontal, CheinSpace.side)
+                L08Text(copy: CheinCopy(zh: "通过后对方会收到通知，并自动加入俱乐部频道。拒绝时可以选择理由。", en: "After approval they're notified and join the club channels automatically. When declining, you can choose a reason."), style: .footnote, color: CheinColor.textTertiary)
+                    .padding(.horizontal, CheinSpace.side * 2)
+                    .padding(.top, -CheinRadius.xs)
             }
         }
         .animation(CheinMotion.push, value: rows.map(\.id))
-        .cheinHaptic(.light, trigger: declines)
         .overlay {
-            L08PopMenu(presented: rejecting != nil, onDismiss: { rejecting = nil }) {
-                rejectMenu
-            }
+            L08RsActionCard(
+                presented: rejecting != nil,
+                title: CheinCopy(zh: "拒绝理由（会告诉对方）", en: "Decline reason (shared with them)"),
+                items: reasons,
+                onPick: { item in decline(item.title) },
+                onCancel: { rejecting = nil }
+            )
         }
     }
 
+    /// `.between`: "N 条待处理" on the left, 全部通过 as a grey pill (no blue text buttons) on the right.
+    private var head: some View {
+        HStack(alignment: .center, spacing: CheinSpace.side) {
+            Text(CheinCopy(zh: "\(pending) 条待处理", en: "\(pending) pending").text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .contentTransition(.numericText())
+                .fixedSize(horizontal: false, vertical: true)
+                .animation(CheinMotion.push, value: pending)
+            Spacer(minLength: CheinSpace.side)
+            L08RsSmall(title: CheinCopy(zh: "全部通过", en: "Approve all"), enabled: pending > 0, haptic: .success) { approveAll() }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    /// `.cell.jr-row`: 44 pt avatar, name + time, quoted note or 没有留言, mutual line, and a column of 拒绝 / 通过.
     private func requestRow(_ row: L08JoinRequest) -> some View {
         let busy = leaving[row.id] != nil
         return HStack(alignment: .top, spacing: CheinRadius.s) {
@@ -1218,79 +1233,59 @@ struct ClubJoinRequestsPage: View {
                     L08Text(copy: row.name, style: .body, weight: .semibold)
                     L08Text(copy: row.when, style: .caption, color: CheinColor.textTertiary)
                 }
-                L08Text(copy: row.note.zh.isEmpty ? CheinCopy(zh: "没有留言", en: "No notes") : CheinCopy(zh: "“\(row.note.zh)”", en: "“\(row.note.en)”"), style: .subhead, color: CheinColor.textSecondary)
+                L08Text(copy: row.note.zh.isEmpty ? CheinCopy(zh: "没有留言", en: "No notes") : CheinCopy(zh: "“\(row.note.zh)”", en: "“\(row.note.en)”"), style: .footnote, color: CheinColor.textSecondary)
                 if !row.mutual.zh.isEmpty {
                     L08Text(copy: row.mutual, style: .caption, color: CheinColor.textSecondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(spacing: 0) {
-                L08RsMini(title: CheinCopy(zh: "拒绝", en: "Decline"), enabled: !busy, haptic: .selection, label: CheinCopy(zh: "拒绝 \(row.name.zh)", en: "Decline \(row.name.en)")) {
+            .padding(.top, CheinRadius.xs / 2)
+            VStack(alignment: .trailing, spacing: 0) {
+                L08RsSmall(title: CheinCopy(zh: "拒绝", en: "Decline"), enabled: !busy, haptic: .selection, label: CheinCopy(zh: "拒绝 \(row.name.zh)", en: "Decline \(row.name.en)")) {
                     rejecting = row
                 }
-                L08RsMini(title: CheinCopy(zh: "通过", en: "Approve"), tone: .primary, enabled: !busy, haptic: .success, label: CheinCopy(zh: "通过 \(row.name.zh)", en: "Approve \(row.name.en)")) {
+                L08RsSmall(title: CheinCopy(zh: "通过", en: "Approve"), primary: true, enabled: !busy, haptic: .success, label: CheinCopy(zh: "通过 \(row.name.zh)", en: "Approve \(row.name.en)")) {
                     approve(row)
                 }
             }
+            .fixedSize()
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.s)
+        .padding(.vertical, CheinRadius.xs)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "\(row.name.zh) 的入会申请", en: "\(row.name.en) join request").text(lang)))
     }
 
-    private var rejectMenu: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            L08Text(copy: CheinCopy(zh: "拒绝理由（会告诉对方）", en: "Decline reason (shared with them)"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
-                .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
-                .padding(.vertical, CheinRadius.xs)
-            ForEach(reasons, id: \.zh) { reason in
-                Button { decline(reason) } label: {
-                    L08Text(copy: reason, style: .body, weight: .semibold)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum + CheinRadius.xs)
-                        .padding(.horizontal, CheinSpace.side)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L08RsPress())
-            }
-            CheinButton(L08Strings.cancel.text(lang), kind: .secondary, haptic: .selection) { rejecting = nil }
-                .padding(.top, CheinRadius.xs / 2)
-        }
-        .padding(CheinSpace.side)
-    }
-
-    private var reasons: [CheinCopy] {
+    private var reasons: [L08RsActionItem] {
         [
-            CheinCopy(zh: "名额已满", en: "Sold out"),
-            CheinCopy(zh: "和俱乐部方向不符", en: "Doesn't match the club's focus"),
-            CheinCopy(zh: "信息不完整", en: "Incomplete information"),
-            CheinCopy(zh: "不说明理由", en: "No reason given")
+            L08RsActionItem(title: CheinCopy(zh: "名额已满", en: "Sold out")),
+            L08RsActionItem(title: CheinCopy(zh: "和俱乐部方向不符", en: "Doesn't match the club's focus")),
+            L08RsActionItem(title: CheinCopy(zh: "信息不完整", en: "Incomplete information")),
+            L08RsActionItem(title: CheinCopy(zh: "不说明理由", en: "No reason given"))
         ]
     }
 
     private func approve(_ row: L08JoinRequest) {
         guard leaving[row.id] == nil else { return }
-        leave([row.id], dx: CheinSpace.titleToContent + CheinSpace.side)
+        leave([row.id], dx: CheinSpace.sectionTop + CheinRadius.s - 2)
         session.say(CheinCopy(zh: "已通过", en: "Approved"))
     }
 
     private func approveAll() {
         let ids = rows.map(\.id).filter { leaving[$0] == nil }
         guard !ids.isEmpty else { return }
-        leave(ids, dx: CheinSpace.titleToContent + CheinSpace.side)
+        leave(ids, dx: CheinSpace.sectionTop + CheinRadius.s - 2)
         session.say(CheinCopy(zh: "已全部通过", en: "All approved"))
     }
 
     private func decline(_ reason: CheinCopy) {
         guard let row = rejecting else { return }
         rejecting = nil
-        declines += 1
-        leave([row.id], dx: -(CheinSpace.titleToContent + CheinSpace.side))
+        leave([row.id], dx: -(CheinSpace.sectionTop + CheinRadius.s - 2))
         session.say(CheinCopy(zh: "已拒绝", en: "Declined"))
     }
 
+    /// `.jr-row.gone.ok / .no`: translateX(±40) and fade over 350 ms, then the row is removed and the count updates.
     private func leave(_ ids: [String], dx: CGFloat) {
         withAnimation(CheinMotion.push) {
             for id in ids { leaving[id] = dx }
