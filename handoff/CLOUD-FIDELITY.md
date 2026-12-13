@@ -47,3 +47,19 @@ Tasks, in order, for every page in your lane's `pages.txt`:
 
 Compile safety rules from the main brief still apply (you cannot compile; keep changes type-checkable: explicit types in long expressions, no new top-level names that collide with other lanes — prefix with your lane id).
 Commit small, push often, write a short PR summary listing pages touched and anything still open.
+
+---
+
+## Wave 3 (2026-12-13) — every page, one by one, to the end
+
+Wave 2 is merged and builds green. Root tabs were verified on the simulator against the references. Wave 2 runs were short (~10 min); wave 3 must cover **every page id in your lane's `pages.txt`, in order, until the list is done** — do not stop after a few pages.
+
+Branch `cloud/fid3-<LANE>` from the current `swift/integrate-1212`, draft PR into it (never merge, never push to `swift/*`).
+
+For each page id, then each of its states and sheets (from `proto/manifest.js` / the page's `Proto.page({ states, sheets })`):
+1. Read the prototype page (render + bind) and the native view side by side.
+2. Fix every difference: layout and spacing tokens, copy (zh + en from `proto/i18n.js` / `zz-en.js`), pictures (`CheinPicture` with the prototype's exact asset path and the item's own fixture), states, sheets/pop-ups (presentation style per the main brief), gestures (swipe-back, drag, long-press), springs and haptics, cross-lane pushes (`CheinRoutedPage` with the prototype's params).
+3. Commit per page: `fid3 <LANE> <page-id>: <what changed>`; push every few pages.
+
+At the end, list in the PR description: pages done, pages with remaining gaps (and why).
+Same compile-safety rules; same frozen modules (CheinDesign, CheinRoute, CheinAssets, CheinApp).
