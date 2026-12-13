@@ -2,6 +2,7 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
+/// 成员 (`proto/pages/clubs-a/detail.js` › club-members): 查看成员 / 成员管理.
 struct ClubMembersPage: View {
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
@@ -11,6 +12,7 @@ struct ClubMembersPage: View {
     @State private var chip = 0
     @State private var people: [L08Person]
     @State private var banned: Set<String> = []
+    @State private var leaving: Set<String> = []
 
     init(state: String) {
         self.state = state
@@ -21,8 +23,9 @@ struct ClubMembersPage: View {
     private var manage: Bool { state == "manage" }
 
     private var visible: [L08Person] {
-        people.filter { person in
-            let matchesQuery = query.isEmpty || person.name.zh.contains(query) || person.name.en.localizedCaseInsensitiveContains(query)
+        let needle = query.trimmingCharacters(in: .whitespaces)
+        return people.filter { person in
+            let matchesQuery = needle.isEmpty || person.name.zh.contains(needle) || person.name.en.localizedCaseInsensitiveContains(needle)
             let matchesChip: Bool
             switch chip {
             case 1: matchesChip = person.role == "admin" || person.role == "owner"
@@ -40,95 +43,98 @@ struct ClubMembersPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             L08RsNavRow(forceBack: false) {
-                if manage && (phase == "normal" || phase == "manage" || phase == "offline") {
+                if manage {
                     L08IconButton(symbol: "plus", label: CheinCopy(zh: "邀请成员", en: "Invite members")) { session.showShare() }
                 }
             }
-            L08RsTitle(title: title)
-                .padding(.bottom, CheinRadius.xs)
-            Group {
-                if phase == "loading" {
-                    ScrollView { L08RsSkeleton().padding(.top, CheinRadius.xs) }
-                } else if phase == "error" {
-                    ScrollView {
-                        L08RsRetryBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "成员列表加载失败", en: "Couldn't load member list")) {
-                            phase = state == "error" ? "normal" : state
-                        }
-                    }
-                } else if phase == "no-permission" {
-                    ScrollView {
-                        L08StateBox(
-                            symbol: "lock",
-                            title: CheinCopy(zh: "加入俱乐部后可查看成员", en: "Join the club to view members"),
-                            detail: L08Data.bund.joinPolicy == 1
-                                ? CheinCopy(zh: "通过审核后可看成员名单", en: "The member list is visible after approval")
-                                : CheinCopy(zh: "加入后可看成员名单", en: "Member list visible after joining"),
-                            primary: CheinCopy(zh: "去加入", en: "Join"),
-                            primaryBack: true
-                        )
-                        .l08RsRise()
-                    }
-                } else if phase == "empty" || people.isEmpty {
-                    ScrollView {
-                        L08StateBox(
-                            symbol: "person.3",
-                            title: CheinCopy(zh: "暂无成员", en: "No members yet"),
-                            detail: CheinCopy(zh: "把俱乐部分享给朋友，邀请他们加入", en: "Share the club with friends and invite them to join"),
-                            primary: CheinCopy(zh: "邀请成员", en: "Invite members"),
-                            onPrimary: { session.showShare() }
-                        )
-                        .l08RsRise()
-                    }
-                } else {
-                    list
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground)
         .toolbar(.hidden, for: .navigationBar)
     }
 
+    @ViewBuilder private var content: some View {
+        if phase == "loading" {
+            boxed { L08RsSkeleton() }
+        } else if phase == "error" {
+            boxed {
+                L08RsRetryBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "成员列表加载失败", en: "Couldn't load member list")) {
+                    phase = "normal"
+                }
+            }
+        } else if phase == "no-permission" {
+            boxed {
+                L08RsBox(
+                    symbol: "lock",
+                    title: CheinCopy(zh: "加入俱乐部后可查看成员", en: "Join the club to view members"),
+                    detail: L08Data.bund.joinPolicy == 1
+                        ? CheinCopy(zh: "通过审核后可看成员名单", en: "The member list is visible after approval")
+                        : CheinCopy(zh: "加入后可看成员名单", en: "Member list visible after joining"),
+                    actions: [L08RsBoxAction(title: CheinCopy(zh: "去加入", en: "Join"), run: { session.back() })]
+                )
+            }
+        } else if phase == "empty" || people.isEmpty {
+            boxed {
+                L08RsBox(
+                    symbol: "person.2",
+                    title: CheinCopy(zh: "暂无成员", en: "No members yet"),
+                    detail: CheinCopy(zh: "把俱乐部分享给朋友，邀请他们加入", en: "Share the club with friends and invite them to join"),
+                    actions: [L08RsBoxAction(title: CheinCopy(zh: "邀请成员", en: "Invite members"), run: { session.showShare() })]
+                )
+            }
+        } else {
+            list
+        }
+    }
+
+    private func boxed<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                L08RsTitle(title: title)
+                    .padding(.bottom, CheinRadius.s)
+                inner()
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+    }
+
+    private var plainRow: EdgeInsets {
+        EdgeInsets(top: 0, leading: 0, bottom: CheinRadius.xs + CheinRadius.xs / 4, trailing: 0)
+    }
+
     private var list: some View {
         List {
             Section {
-                if phase == "offline" {
-                    HStack(spacing: CheinRadius.xs) {
-                        Image(systemName: "wifi.slash")
-                            .font(.chein(.footnote, weight: .semibold))
-                        L08Text(copy: L08Strings.offline, style: .footnote, weight: .semibold, color: CheinColor.destructive)
-                    }
-                    .foregroundStyle(CheinColor.destructive)
-                    .padding(CheinRadius.s)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
-                    .l08RsRise()
+                L08RsTitle(title: title)
+                    .padding(.horizontal, -CheinSpace.side)
                     .listRowBackground(CheinColor.ground)
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: CheinRadius.xs, trailing: 0))
+                    .listRowInsets(plainRow)
+                if phase == "offline" {
+                    L08RsOffline()
+                        .listRowBackground(CheinColor.ground)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(plainRow)
                 }
                 L08RsSearchField(placeholder: CheinCopy(zh: "搜索成员昵称", en: "Search member nicknames"), text: $query, inset: false)
                     .listRowBackground(CheinColor.ground)
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: CheinRadius.xs, trailing: 0))
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: CheinRadius.xs) {
-                        CheinChip(CheinCopy(zh: "全部 \(L08Data.bund.members)", en: "All \(L08Data.bund.members)").text(lang), isOn: chip == 0) { pick(0) }
-                        CheinChip(CheinCopy(zh: "管理员", en: "Admin").text(lang), isOn: chip == 1) { pick(1) }
-                        CheinChip(CheinCopy(zh: "本月新加入", en: "New this month").text(lang), isOn: chip == 2) { pick(2) }
-                    }
-                }
-                .cheinHaptic(.selection, trigger: chip)
-                .listRowBackground(CheinColor.ground)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: CheinRadius.xs, trailing: 0))
+                    .listRowInsets(plainRow)
+                chips
+                    .listRowBackground(CheinColor.ground)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets())
             }
             Section {
                 ForEach(Array(visible.enumerated()), id: \.element.id) { index, person in
                     memberRow(person)
+                        .opacity(leaving.contains(person.id) ? 0 : 1)
+                        .offset(x: leaving.contains(person.id) ? -CheinSpace.sectionTop : 0)
                         .l08RsRise(index, step: 0.04)
                         .listRowBackground(CheinColor.surface)
+                        .listRowSeparatorTint(CheinColor.secondaryFill)
                         .listRowInsets(EdgeInsets(top: 0, leading: CheinSpace.side, bottom: 0, trailing: CheinSpace.side))
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             if manage && person.role != "owner" {
@@ -150,83 +156,115 @@ struct ClubMembersPage: View {
                 }
             } footer: {
                 L08Text(copy: manage
-                    ? CheinCopy(zh: "「权限」分配角色；临时封禁 7 天内不能发帖与报名。", en: "Permissions assigns roles. A 7-day ban blocks posts and sign-ups.")
-                    : CheinCopy(zh: "只展示成员公开资料。", en: "Shows public member profiles only."), style: .footnote, color: CheinColor.textSecondary)
+                    ? CheinCopy(zh: "「权限」分配角色；临时封禁 7 天内不能发帖与报名。", en: "\u{201C}Permissions\u{201D} assigns roles; temporarily banned members can't post or sign up for 7 days.")
+                    : CheinCopy(zh: "只展示成员公开资料。", en: "Shows public member profiles only."), style: .footnote, color: CheinColor.textTertiary)
                     .padding(.top, CheinRadius.xs)
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
+        .listSectionSpacing(CheinRadius.s)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(CheinColor.ground)
         .animation(CheinMotion.push, value: visible.map(\.id))
+        .animation(CheinMotion.push, value: leaving)
+    }
+
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CheinRadius.xs + CheinRadius.xs / 4) {
+                CheinChip(CheinCopy(zh: "全部 \(L08Data.bund.members)", en: "All \(L08Data.bund.members)").text(lang), isOn: chip == 0) { pick(0) }
+                CheinChip(CheinCopy(zh: "管理员", en: "Admin").text(lang), isOn: chip == 1) { pick(1) }
+                CheinChip(CheinCopy(zh: "本月新加入", en: "New this month").text(lang), isOn: chip == 2) { pick(2) }
+            }
+            .padding(.vertical, CheinRadius.xs * 0.75)
+        }
+        .cheinHaptic(.selection, trigger: chip)
     }
 
     private func pick(_ index: Int) {
         withAnimation(CheinMotion.push) { chip = index }
     }
 
-    private func memberRow(_ person: L08Person) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    /// `.clubs-a-member`: 40 pt avatar, name + role tag, meta; actions inline (zh) or wrapped under the name (en, longer labels).
+    @ViewBuilder private func memberRow(_ person: L08Person) -> some View {
+        if manage && lang == .en {
+            VStack(alignment: .leading, spacing: 0) {
+                identity(person)
+                acts(person)
+                    .padding(.leading, CheinHit.minimum - CheinRadius.xs / 2 + CheinRadius.s)
+                    .padding(.bottom, CheinRadius.xs)
+            }
+        } else {
             HStack(spacing: CheinRadius.s) {
-                Button { session.open("friend-profile") } label: {
-                    HStack(spacing: CheinRadius.s) {
-                        L08RsAvatar(name: person.name, size: CheinHit.minimum - CheinRadius.xs / 2, path: person.avatar)
-                        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                            HStack(spacing: CheinRadius.xs * 0.75) {
-                                L08Text(copy: person.name, style: .body, weight: .semibold)
-                                if person.role == "owner" { L08RsTag(copy: L08Strings.host, tint: CheinColor.textPrimary) }
-                                if person.role == "admin" { L08RsTag(copy: L08Strings.admin, tint: CheinColor.accent) }
-                            }
-                            L08Text(copy: meta(person), style: .footnote, color: CheinColor.textTertiary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(minHeight: CheinSpace.rowHeight)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(L08ClubFormsPressStyle())
-                .foregroundStyle(CheinColor.textPrimary)
-                .accessibilityLabel(Text(CheinCopy(zh: "查看 \(person.name.zh) 的主页", en: "View \(person.name.en)'s profile").text(lang)))
-                if !manage {
+                identity(person)
+                if manage {
+                    acts(person)
+                } else {
                     L08RsMini(title: CheinCopy(zh: "举报", en: "Report"), label: CheinCopy(zh: "举报 \(person.name.zh)", en: "Report \(person.name.en)")) {
                         report(person)
                     }
                 }
             }
-            if manage {
-                L08WrapLayout(spacing: CheinRadius.xs) {
-                    L08RsMini(title: CheinCopy(zh: "权限", en: "Permissions"), haptic: .selection) {
-                        session.open("club-roles")
+        }
+    }
+
+    private func identity(_ person: L08Person) -> some View {
+        Button { session.open("friend-profile") } label: {
+            HStack(spacing: CheinRadius.s) {
+                L08RsAvatar(name: person.name, size: CheinHit.minimum - CheinRadius.xs / 2, path: person.avatar)
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                    HStack(spacing: CheinRadius.xs * 0.75) {
+                        L08Text(copy: person.name, style: .body, weight: .semibold)
+                        if person.role == "owner" { L08RsTag(copy: L08Strings.host, tint: CheinColor.textPrimary) }
+                        if person.role == "admin" { L08RsTag(copy: L08Strings.admin, tint: CheinColor.accent) }
                     }
-                    if person.role != "owner" {
-                        L08RsMini(
-                            title: banned.contains(person.id) ? CheinCopy(zh: "已封禁", en: "Banned") : CheinCopy(zh: "临时封禁", en: "Temporary ban"),
-                            tone: .warn,
-                            enabled: !banned.contains(person.id),
-                            haptic: .warning
-                        ) { ban(person) }
-                        L08RsMini(title: CheinCopy(zh: "移除", en: "Remove"), tone: .red, haptic: .warning) {
-                            session.ask(L08Dialog(
-                                title: CheinCopy(zh: "移除 \(person.name.zh)？", en: "Remove \(person.name.en)?"),
-                                message: CheinCopy(zh: "移除后对方需要重新加入，已报名不会自动退款。", en: "They’ll need to rejoin after removal; existing sign-ups are not refunded automatically."),
-                                confirmTitle: CheinCopy(zh: "移除", en: "Remove"),
-                                cancelTitle: L08Strings.cancel,
-                                destructive: true,
-                                onConfirm: { remove(person, undo: false) }
-                            ))
-                        }
-                    }
+                    L08Text(copy: meta(person), style: .caption, color: CheinColor.textTertiary)
                 }
-                .padding(.leading, CheinHit.minimum + CheinRadius.s - CheinRadius.xs / 2)
-                .padding(.bottom, CheinRadius.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.vertical, CheinRadius.xs + CheinRadius.xs / 4)
+            .frame(minHeight: CheinSpace.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L08RsPress(scale: 0.98))
+        .foregroundStyle(CheinColor.textPrimary)
+        .accessibilityLabel(Text(CheinCopy(zh: "查看 \(person.name.zh) 的主页", en: "View \(person.name.en)'s profile").text(lang)))
+    }
+
+    private func acts(_ person: L08Person) -> some View {
+        L08RsWrap(spacing: CheinRadius.xs * 0.75) {
+            L08RsMini(title: CheinCopy(zh: "权限", en: "Permissions"), haptic: .selection, label: CheinCopy(zh: "\(person.name.zh) 的权限", en: "Permissions for \(person.name.en)")) {
+                session.open("club-roles")
+            }
+            if person.role != "owner" {
+                L08RsMini(
+                    title: banned.contains(person.id) ? CheinCopy(zh: "已封禁", en: "Banned") : CheinCopy(zh: "临时封禁", en: "Temporary ban"),
+                    tone: .warn,
+                    enabled: !banned.contains(person.id),
+                    haptic: .selection,
+                    label: CheinCopy(zh: "临时封禁 \(person.name.zh)", en: "Temporarily ban \(person.name.en)")
+                ) { ban(person) }
+                L08RsMini(title: CheinCopy(zh: "移除", en: "Remove"), tone: .red, haptic: .selection, label: CheinCopy(zh: "移除 \(person.name.zh)", en: "Remove \(person.name.en)")) {
+                    session.ask(L08Dialog(
+                        title: CheinCopy(zh: "移除 \(person.name.zh)？", en: "Remove \(person.name.en)?"),
+                        message: CheinCopy(zh: "移除后对方需要重新加入，已报名不会自动退款。", en: "They’ll need to rejoin after removal; existing sign-ups are not refunded automatically."),
+                        confirmTitle: CheinCopy(zh: "移除", en: "Remove"),
+                        cancelTitle: L08Strings.cancel,
+                        destructive: true,
+                        onConfirm: { remove(person, undo: false) }
+                    ))
+                }
             }
         }
+        .fixedSize(horizontal: lang == .zh, vertical: false)
     }
 
     private func meta(_ person: L08Person) -> CheinCopy {
         let level = person.level > 0 ? "Lv.\(person.level) · " : ""
-        return CheinCopy(zh: "\(level)公开资料 · \(person.joined.zh)", en: "\(level)Public profile · \(person.joined.en)")
+        let joinedEn = person.role == "owner" ? "Created the club" : person.joined.en
+        return CheinCopy(zh: "\(level)公开资料 · \(person.joined.zh)", en: "\(level)Public profile · \(joinedEn)")
     }
 
     private func report(_ person: L08Person) {
@@ -255,16 +293,26 @@ struct ClubMembersPage: View {
         ))
     }
 
+    /// Confirmed remove: the row slides out (`clubs-a-leaving`, 400 ms) and then leaves the list.
+    /// Swipe remove: the row goes at once and the undo capsule holds it for 4 s.
     private func remove(_ person: L08Person, undo: Bool) {
         guard let index = people.firstIndex(where: { $0.id == person.id }) else { return }
         let snapshot = people[index]
-        withAnimation(CheinMotion.push) { _ = people.remove(at: index) }
         if undo {
+            withAnimation(CheinMotion.push) { _ = people.remove(at: index) }
             session.offerUndo(L08Strings.removed) {
                 withAnimation(CheinMotion.push) { people.insert(snapshot, at: min(index, people.count)) }
             }
-        } else {
-            session.say(L08Strings.removed)
+            return
+        }
+        withAnimation(CheinMotion.push) { _ = leaving.insert(person.id) }
+        session.say(L08Strings.removed)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            withAnimation(CheinMotion.push) {
+                people.removeAll { $0.id == person.id }
+                leaving.remove(person.id)
+            }
         }
     }
 }
