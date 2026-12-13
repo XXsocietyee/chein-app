@@ -22,23 +22,18 @@ enum L13PresentMetrics {
     static let toolHeight: CGFloat = 60
 }
 
+/// Ticket art tints from CheinDesign: the prototype's per-ticket colours (`t.color`) map to the nearest token.
 enum L13TicketPaint {
     static func badge(_ id: String) -> Color {
         switch id {
-        case "w2":
-            Color(red: 124 / 255, green: 240 / 255, blue: 160 / 255)
-        case "w5":
-            Color(red: 90 / 255, green: 169 / 255, blue: 255 / 255)
-        case "w1", "w7":
-            Color(red: 232 / 255, green: 184 / 255, blue: 107 / 255)
-        default:
-            Color(red: 232 / 255, green: 198 / 255, blue: 106 / 255)
+        case "w2": CheinColor.success
+        case "w5": CheinColor.accent
+        default: CheinColor.warning
         }
     }
 
-    /// Prototype refresh link `#0a64d6`. CheinDesign accent is `#0A84FF`.
-    static let refreshLink = Color(red: 10 / 255, green: 100 / 255, blue: 214 / 255)
-    static let launchFill = Color(red: 232 / 255, green: 232 / 255, blue: 232 / 255)
+    static let refreshLink = CheinColor.accent
+    static let launchFill = CheinColor.primaryFill
 }
 
 struct L13Flow: Layout {
