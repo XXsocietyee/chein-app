@@ -1486,66 +1486,85 @@ struct FreeExplorePage: View {
     }
 
     private var catalog: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: 0) {
             Txt("一猫三主 · 自由探索", style: .title3, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
             ForEach(Array(["红砖街角", "嘉澜庭", "步高里"].enumerated()), id: \.offset) { index, chapter in
-                Txt("\(chapter) · 每人1次", en: "\(L20Copy.s(chapter).en) · 1 per person", style: .footnote, weight: .semibold, role: .secondary)
-                    .padding(.horizontal, CheinSpace.side)
-                PlayCard {
-                    ForEach(Array(BenefitUnits.stores.enumerated()), id: \.offset) { store, name in
-                        HStack(alignment: .firstTextBaseline) {
-                            Txt(name)
-                            Spacer(minLength: CheinSpace.side)
-                            Txt((index + store) % 3 == 0 ? "暂不可用" : "可用", role: .secondary)
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    Txt("\(chapter) · 每人1次", en: "\(L20Copy.s(chapter).en) · 1 per person", style: .footnote, weight: .semibold, role: .secondary)
+                        .padding(.horizontal, CheinSpace.side)
+                    L20PlayGroup {
+                        ForEach(Array(BenefitUnits.stores.enumerated()), id: \.offset) { store, name in
+                            if store > 0 { L20PlayHairline() }
+                            HStack(alignment: .firstTextBaseline) {
+                                Txt(name)
+                                Spacer(minLength: CheinSpace.side)
+                                Txt((index + store) % 3 == 0 ? "暂不可用" : "可用", role: .secondary)
+                            }
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinSpace.rowHeight)
                         }
-                        .frame(minHeight: CheinSpace.rowHeight)
                     }
+                    .padding(.horizontal, -CheinSpace.side)
                 }
                 .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
             }
             PButton("购买权益包") { session.open(CheinLink.to("topic-pricing"), params: ["id": "t1"]) }
                 .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.sectionTop)
         }
     }
 
     private var ledger: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
-            Group {
-                if session.state == "reserve" { reserveCard }
-                if session.state == "pending" { pendingCard }
-                Txt("订单", style: .footnote, weight: .semibold, role: .secondary)
-                    .padding(.horizontal, CheinSpace.side)
-                CheinRow(L20Copy.s("订单号 CY20261211001").text(lang), subtitle: L20Copy.s("支付：已支付 · 报名：报名成功").text(lang)) {
-                    session.open(CheinLink.to("order-detail"))
-                }
-                Txt("权益", style: .footnote, weight: .semibold, role: .secondary)
-                    .padding(.horizontal, CheinSpace.side)
-                ForEach(Array(BenefitUnits.rows.enumerated()), id: \.offset) { _, row in
-                    unit(row.0, row.1, row.2)
+        VStack(alignment: .leading, spacing: 0) {
+            if session.state == "reserve" {
+                reserveCard
+                    .padding(.bottom, 14)
+            }
+            if session.state == "pending" {
+                pendingCard
+                    .padding(.bottom, 14)
+            }
+            L20PlaySection(title: "订单") {
+                L20PlayGroup {
+                    CheinRow(L20Copy.s("订单号 CY20261211001").text(lang), subtitle: L20Copy.s("支付：已支付 · 报名：报名成功").text(lang)) {
+                        session.open(CheinLink.to("order-detail"))
+                    }
                 }
             }
-            Group {
-                Txt("预约记录", style: .footnote, weight: .semibold, role: .secondary)
-                    .padding(.horizontal, CheinSpace.side)
-                CheinRow(L20Copy.s("嘉澜庭花店 · 待使用").text(lang), subtitle: L20Copy.s("12月14日 14:00").text(lang)) {
-                    session.sheet = .reserveActions
-                }
-                CheinRow(L20Copy.s("步高里书店 · 已使用").text(lang), subtitle: L20Copy.s("12月8日 16:00").text(lang)) {
-                    session.sheet = .exploreReview
-                }
-                Txt("售后", style: .footnote, weight: .semibold, role: .secondary)
-                    .padding(.horizontal, CheinSpace.side)
-                CheinRow(L20Copy.s("已使用的商家").text(lang), value: L20Copy.s("1 家").text(lang)) {
-                    session.sheet = .exploreReview
-                }
-                CheinRow(L20Copy.s("查看可退金额").text(lang)) { session.sheet = .exploreRefund }
-                if session.state == "normal" || session.state == "reserve" || session.state == "pending" {
-                    FidEBusyButton("刷新", kind: .secondary) { session.report("已是最新") }
-                        .padding(.horizontal, CheinSpace.side)
+            L20PlaySection(title: "权益") {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    ForEach(Array(BenefitUnits.rows.enumerated()), id: \.offset) { _, row in
+                        unit(row.0, row.1, row.2)
+                    }
                 }
             }
+            L20PlaySection(title: "预约记录") {
+                L20PlayGroup {
+                    CheinRow(L20Copy.s("嘉澜庭花店 · 待使用").text(lang), subtitle: L20Copy.s("12月14日 14:00").text(lang)) {
+                        session.sheet = .reserveActions
+                    }
+                    L20PlayHairline()
+                    CheinRow(L20Copy.s("步高里书店 · 已使用").text(lang), subtitle: L20Copy.s("12月8日 16:00").text(lang)) {
+                        session.sheet = .exploreReview
+                    }
+                }
+            }
+            L20PlaySection(title: "售后") {
+                L20PlayGroup {
+                    CheinRow(L20Copy.s("已使用的商家").text(lang), value: L20Copy.s("1 家").text(lang)) {
+                        session.sheet = .exploreReview
+                    }
+                    L20PlayHairline()
+                    CheinRow(L20Copy.s("查看可退金额").text(lang)) { session.sheet = .exploreRefund }
+                }
+            }
+            FidEBusyButton("刷新", kind: .secondary) { session.report("已是最新") }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
         }
+        .animation(CheinMotion.push, value: session.state)
     }
 
     private var reserveCard: some View {
@@ -1553,17 +1572,21 @@ struct FreeExplorePage: View {
             Txt("预约 第一章 · 红砖街角", style: .title3, weight: .bold)
             Flow {
                 ForEach(Array(BenefitUnits.stores.enumerated()), id: \.offset) { index, name in
-                    CheinChip(L20Copy.s(name).text(lang), isOn: session.reserveStore == index) {
-                        session.reserveStore = index
+                    FidCBusyPill(zh: name, kind: session.reserveStore == index ? .primary : .secondary, compact: true, busy: false, haptic: .selection) {
+                        withAnimation(CheinMotion.pop) { session.reserveStore = index }
                     }
                 }
             }
-            CheinRow(L20Copy.both("日期：\(session.reserveDate)", "Date: \(L20Copy.s(session.reserveDate).en)").text(lang)) {
-                session.sheet = .exploreDate
+            VStack(spacing: 0) {
+                CheinRow(L20Copy.both("日期：\(session.reserveDate)", "Date: \(L20Copy.s(session.reserveDate).en)").text(lang)) {
+                    session.sheet = .exploreDate
+                }
+                L20PlayHairline()
+                CheinRow(L20Copy.both("时间：\(session.reserveTime)", "Time: \(session.reserveTime)").text(lang)) {
+                    session.sheet = .exploreDate
+                }
             }
-            CheinRow(L20Copy.both("时间：\(session.reserveTime)", "Time: \(session.reserveTime)").text(lang)) {
-                session.sheet = .exploreDate
-            }
+            .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.m))
             HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                 PButton("取消", kind: .secondary) { session.setState("normal") }
                 FidEBusyButton("确认预约") {
@@ -1754,6 +1777,45 @@ struct ReserveActionsSheet: View {
             ("商家评价", false, { laneClose(session, laneNav); laneOpen(session, laneNav, .exploreReview) }),
             ("取消", false, { laneClose(session, laneNav) })
         ])
+    }
+}
+
+/// `.group-title` + content: the small grey header sits 8 pt above its group, sections 30 pt apart.
+fileprivate struct L20PlaySection<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: () -> Content
+
+    @ViewBuilder var body: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            Txt(title, style: .footnote, weight: .semibold, role: .secondary)
+                .padding(.horizontal, CheinSpace.side * 2)
+            content()
+        }
+        .padding(.top, CheinSpace.side)
+    }
+}
+
+/// `ui.group`: inset-grouped rows on one rounded surface.
+fileprivate struct L20PlayGroup<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    @ViewBuilder var body: some View {
+        VStack(spacing: 0) {
+            content()
+        }
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+/// Row separator inside a group, inset from the leading edge like the native list.
+fileprivate struct L20PlayHairline: View {
+    @ViewBuilder var body: some View {
+        Rectangle()
+            .fill(CheinColor.textPrimary.opacity(0.08))
+            .frame(height: 0.5)
+            .padding(.leading, CheinSpace.side)
     }
 }
 
