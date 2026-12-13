@@ -204,6 +204,7 @@ struct BadgeSheet: View {
     var close: () -> Void
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
+    @Environment(\.l05DismissSheet) private var dismissSheet
 
     private var badge: L05Badge { L05Badges.all[min(max(index, 0), L05Badges.all.count - 1)] }
 
@@ -213,7 +214,7 @@ struct BadgeSheet: View {
                 L05Text(copy: badge.name, style: .title3, weight: .bold)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: CheinRadius.xs)
-                CheinGlassClose { close() }
+                CheinGlassClose { dismissSheet() }
                     .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
             }
             .padding(.horizontal, CheinSpace.side)
