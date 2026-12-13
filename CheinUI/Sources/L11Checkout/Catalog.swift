@@ -45,7 +45,7 @@ public struct L11CheckoutRoot: View {
         NavigationStack(path: Binding(get: { store.path }, set: { store.path = $0 })) {
             L11Page(store: store, id: store.rootPage)
                 .navigationDestination(for: L11Dest.self) { dest in
-                    L11Page(store: store, id: dest.id)
+                    L11Page(store: store, id: dest.id, state: dest.state, params: dest.params)
                 }
         }
         .animation(CheinMotion.push, value: store.path.count)
@@ -98,6 +98,8 @@ public struct L11CheckoutRoot: View {
 struct L11Page: View {
     var store: L11Store
     var id: String
+    var state: String = "normal"
+    var params: [String: String] = [:]
 
     var body: some View {
         page
@@ -118,7 +120,7 @@ struct L11Page: View {
         case "participant-pick":
             ParticipantPickView(store: store)
         default:
-            L11ExternalPage(store: store, id: id)
+            L11ExternalPage(store: store, id: id, state: state, params: params)
         }
     }
 }
@@ -126,10 +128,12 @@ struct L11Page: View {
 struct L11ExternalPage: View {
     var store: L11Store
     var id: String
+    var state: String = "normal"
+    var params: [String: String] = [:]
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        CheinRoutedPage(id: id) { laneFallback }
+        CheinRoutedPage(id: id, state: state, params: params) { laneFallback }
     }
 
     @ViewBuilder private var laneFallback: some View {

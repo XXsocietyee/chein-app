@@ -5,10 +5,12 @@ import CheinDesign
 struct L11Dest: Hashable {
     var id: String
     var state: String
+    var params: [String: String]
 
-    init(_ id: String, state: String = "normal") {
+    init(_ id: String, state: String = "normal", params: [String: String] = [:]) {
         self.id = CheinLink.to(id)
         self.state = state
+        self.params = params
     }
 }
 
@@ -289,8 +291,8 @@ final class L11Store {
         pulse(kind)
     }
 
-    func go(_ id: String, state: String = "normal") {
-        path.append(L11Dest(id, state: state))
+    func go(_ id: String, state: String = "normal", params: [String: String] = [:]) {
+        path.append(L11Dest(id, state: state, params: params))
         pulse(.medium)
     }
 

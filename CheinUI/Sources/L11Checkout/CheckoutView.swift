@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct CheckoutView: View {
     var store: L11Store
@@ -437,13 +438,9 @@ struct CheckoutView: View {
                 store.pulse(.selection)
             } label: {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
-                    ZStack {
-                        CheinRadius.continuous(CheinRadius.s).fill(CheinColor.secondaryFill)
-                        Image(systemName: "mappin.circle")
-                            .font(.chein(.title3))
-                            .foregroundStyle(CheinColor.textPrimary)
-                    }
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    CheinPicture(activity.img)
+                        .frame(width: 64, height: 64)
+                        .clipShape(CheinRadius.continuous(CheinRadius.s))
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         Text(activity.name.text(lang))
                             .font(.chein(.subhead, weight: .semibold))

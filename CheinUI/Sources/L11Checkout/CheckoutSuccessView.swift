@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct CheckoutSuccessView: View {
     var store: L11Store
@@ -85,17 +86,12 @@ struct CheckoutSuccessView: View {
 
     private var stub: some View {
         Button {
-            store.go(CheinLink.to("ticket-detail"))
+            store.go(CheinLink.to("ticket-detail"), params: ["id": "k1"])
         } label: {
             HStack(spacing: 0) {
-                ZStack {
-                    CheinColor.secondaryFill
-                    Image(systemName: "mappin.circle")
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.primaryText)
-                }
-                .frame(width: CheinSpace.rowHeight + CheinSpace.side + CheinRadius.m)
-                .frame(maxHeight: .infinity)
+                CheinPicture(activity.img)
+                    .frame(width: 96)
+                    .frame(maxHeight: .infinity)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(activity.name.text(lang))
                         .font(.chein(.body, weight: .bold))

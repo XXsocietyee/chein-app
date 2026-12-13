@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 private enum L11SheetLayers {
     static var stack: [L11Sheet] = []
@@ -259,9 +260,8 @@ struct L11SheetHost: View {
                     Button {
                         store.toast(t("查看大图", "View full-size image"))
                     } label: {
-                        CheinColor.secondaryFill
-                            .frame(height: CheinSpace.rowHeight)
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        CheinPicture(L11Fixtures.reviewImage(index))
+                            .frame(width: 64, height: 64)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
                     .buttonStyle(L11SheetsPressStyle())
@@ -273,7 +273,11 @@ struct L11SheetHost: View {
                         Image(systemName: "xmark")
                             .font(.chein(.caption, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .frame(width: 20, height: 20)
+                            .background(CheinColor.primaryText.opacity(0.6), in: Circle())
+                            .padding(3)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topTrailing)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(L11SheetsPressStyle())
                     .accessibilityLabel(t("删除这张评论图", "Delete this comment image"))
