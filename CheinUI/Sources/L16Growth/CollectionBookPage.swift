@@ -77,6 +77,8 @@ struct CollectionBookPage: View {
                     L16Arrive(index: index) {
                         deckView(item)
                     }
+                    // `.lt { margin-bottom: 20px }` above the first deck: 4 pt on top of the page stack gap.
+                    .padding(.top, index == 0 ? CheinRadius.xs / 2 : 0)
                 }
             default:
                 EmptyView()
@@ -113,7 +115,8 @@ struct CollectionBookPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinRadius.xs)
+        // `.cb-deck { margin-bottom: 22px }` = 6 pt + the page stack gap.
+        .padding(.bottom, CheinRadius.xs - 2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(lang == .en
             ? "\(item.title.en), \(item.names.count) collected, \(item.locked) locked"

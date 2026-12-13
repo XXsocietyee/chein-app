@@ -224,16 +224,21 @@ struct ComplaintPage: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            groupTitle(CheinCopy(zh: "投诉活动", en: "Report an event"), required: true)
-            L16Arrive(index: 0) {
-                L16Group {
-                    L16LinkRow(title: topic >= 0 ? topics[topic].text(lang) : CheinCopy(zh: "请选择要投诉的活动", en: "Choose the event to report").text(lang)) { sheet = .topic }
+            // `.group-title { margin: var(--sec-top) 20px 12px }` sits 12 pt above its group.
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                groupTitle(CheinCopy(zh: "投诉活动", en: "Report an event"), required: true)
+                L16Arrive(index: 0) {
+                    L16Group {
+                        L16LinkRow(title: topic >= 0 ? topics[topic].text(lang) : CheinCopy(zh: "请选择要投诉的活动", en: "Choose the event to report").text(lang)) { sheet = .topic }
+                    }
                 }
             }
-            groupTitle(CheinCopy(zh: "投诉类型", en: "Complaint type"), required: false)
-            L16Arrive(index: 1) {
-                L16Group {
-                    L16LinkRow(title: type >= 0 ? types[type].text(lang) : CheinCopy(zh: "请选择投诉类型（可选）", en: "Choose a complaint type (optional)").text(lang)) { sheet = .type }
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                groupTitle(CheinCopy(zh: "投诉类型", en: "Complaint type"), required: false)
+                L16Arrive(index: 1) {
+                    L16Group {
+                        L16LinkRow(title: type >= 0 ? types[type].text(lang) : CheinCopy(zh: "请选择投诉类型（可选）", en: "Choose a complaint type (optional)").text(lang)) { sheet = .type }
+                    }
                 }
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -241,7 +246,7 @@ struct ComplaintPage: View {
                 L16TextArea(placeholder: CheinCopy(zh: "请详细描述遇到的问题…", en: "Describe the problem in detail…").text(lang), text: $reason, limit: 500)
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            .padding(.top, CheinRadius.xs - 2)
             .disabled(phase == "submitting")
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 fieldLabel(CheinCopy(zh: "联系方式", en: "Contact info"), required: false)
@@ -287,11 +292,13 @@ struct ComplaintPage: View {
                     .foregroundStyle(CheinColor.destructive)
             }
         }
+        // `.group-title { margin: var(--sec-top) 20px 12px; font: 600 15px; color: var(--ink2) }`; the 30 pt top
+        // collapses with the large title's margin, so only the page stack gap is added on top of it.
         .font(.chein(.subhead, weight: .semibold))
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+        .padding(.top, CheinSpace.sectionTop - CheinSpace.cardGap)
     }
 
     private func fieldLabel(_ copy: CheinCopy, required: Bool) -> some View {
@@ -303,8 +310,10 @@ struct ComplaintPage: View {
                     .foregroundStyle(CheinColor.destructive)
             }
         }
+        // `.field label { font: 500 13px; color: var(--ink3); margin: 0 4px 8px }`
         .font(.chein(.footnote, weight: .medium))
         .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, CheinRadius.xs / 2)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
