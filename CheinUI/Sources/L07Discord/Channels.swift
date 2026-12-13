@@ -174,12 +174,12 @@ struct DiscordCategoryCreatePage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordSubtitle(copy: CheinCopy(zh: "在 \(DiscordData.server.zh) 中", en: "In \(DiscordData.server.en)"))
-                DiscordField(label: CheinCopy(zh: "分类名称", en: "Category name"), error: session.categoryNameError ? missing : nil) {
+                DiscordField(label: CheinCopy(zh: "分类名称", en: "Category name"), error: session.categoryNameError ? missing : nil, insetLabel: true) {
                     TextField(CheinCopy(zh: "例如：路线讨论", en: "e.g. Route discussion").text(lang), text: session.binding(\.categoryName))
                         .focused($nameFocused)
                         .submitLabel(.done)
                         .onSubmit { submitCategory() }
-                        .discordInput(error: session.categoryNameError)
+                        .discordInsetInput(error: session.categoryNameError)
                         .onChange(of: session.categoryName) { value in
                             if value.count > 20 { session.categoryName = String(value.prefix(20)) }
                             if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -207,7 +207,6 @@ struct DiscordCategoryCreatePage: View {
         }
         .discordChrome(title: CheinCopy(zh: "创建分类", en: "Create category").text(lang), showsBack: showsBack)
         .onChange(of: session.refusal) { _ in nameFocused = true }
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .onAppear {
             switch state {
             case "saving":
