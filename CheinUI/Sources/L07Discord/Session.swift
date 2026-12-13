@@ -62,6 +62,17 @@ struct DiscordEvent: Identifiable, Equatable {
     let tint: Int
 
     var startTime: String { time.split(separator: " ").first.map(String.init) ?? time }
+
+    /// English time ranges drop the spaces the Chinese source keeps around the dash.
+    var timeEnglish: String {
+        switch time {
+        case "19:30 – 22:00": return "19:30–22:00"
+        case "09:00 – 11:30": return "09:00–11:30"
+        case "20:00 – 21:00": return "20:00–21:00"
+        case "18:00 – 23:00": return "18:00–23:00"
+        default: return time.replacingOccurrences(of: " – ", with: "–")
+        }
+    }
 }
 
 struct DiscordTemplate: Identifiable, Equatable {
@@ -173,7 +184,7 @@ enum DiscordData {
             title: CheinCopy(zh: "新人见面会", en: "Newcomer meetup"),
             day: 17,
             time: "20:00 – 21:00",
-            place: CheinCopy(zh: "#夜行语音", en: "#Night Walk voice"),
+            place: CheinCopy(zh: "#夜行语音", en: "# Night Walk voice"),
             about: CheinCopy(
                 zh: "语音频道里的新人见面会，聊聊你想走的路线。",
                 en: "Newcomer meetup in the voice channel. Tell us the routes you want to walk."
@@ -325,6 +336,69 @@ enum DiscordData {
         CheinCopy(zh: "每月", en: "Monthly")
     ]
 
+    static let repeatToasts: [CheinCopy] = [
+        CheinCopy(zh: "重复：不重复", en: "Repeat: Don't repeat"),
+        CheinCopy(zh: "重复：每周", en: "Repeat: Weekly"),
+        CheinCopy(zh: "重复：每两周", en: "Repeat: Every two weeks"),
+        CheinCopy(zh: "重复：每月", en: "Repeat: Monthly")
+    ]
+
+    static let hostedBy = CheinCopy(
+        zh: "外滩夜行俱乐部 · 由 群主·老陈 发起",
+        en: "Bund Night Walk Club · hosted by Lao Chen"
+    )
+
+    static let inServer = CheinCopy(zh: "在 外滩夜行俱乐部 中", en: "In Bund Night Walk Club")
+
+    static func listSubtitle(count: Int) -> CheinCopy {
+        if count == 4 {
+            return CheinCopy(zh: "外滩夜行俱乐部 · 4 个活动", en: "Bund Night Walk Club · 4 events")
+        }
+        let word = count == 1 ? "event" : "events"
+        return CheinCopy(zh: "\(server.zh) · \(count) 个活动", en: "\(server.en) · \(count) \(word)")
+    }
+
+    static func interestLine(count: Int) -> CheinCopy {
+        switch count {
+        case 18: return CheinCopy(zh: "18 人感兴趣", en: "18 interested")
+        case 9: return CheinCopy(zh: "9 人感兴趣", en: "9 interested")
+        case 6: return CheinCopy(zh: "6 人感兴趣", en: "6 interested")
+        case 42: return CheinCopy(zh: "42 人感兴趣", en: "42 interested")
+        case 1: return CheinCopy(zh: "1 人感兴趣", en: "1 interested")
+        default: return CheinCopy(zh: "\(count) 人感兴趣", en: "\(count) interested")
+        }
+    }
+
+    static func inviteLine(title: CheinCopy) -> CheinCopy {
+        switch title.zh {
+        case "外滩夜行 · 老码头集合":
+            return CheinCopy(
+                zh: "群主·老陈 邀请你参加「外滩夜行 · 老码头集合」",
+                en: "Lao Chen invited you to “Bund Night Walk · Meet at Old Dock”"
+            )
+        case "苏州河骑行 · 周日慢骑":
+            return CheinCopy(
+                zh: "群主·老陈 邀请你参加「苏州河骑行 · 周日慢骑」",
+                en: "Lao Chen invited you to “Suzhou Creek ride · Sunday slow ride”"
+            )
+        case "新人见面会":
+            return CheinCopy(
+                zh: "群主·老陈 邀请你参加「新人见面会」",
+                en: "Lao Chen invited you to “Newcomer meetup”"
+            )
+        case "圣诞夜 · 城市寻树":
+            return CheinCopy(
+                zh: "群主·老陈 邀请你参加「圣诞夜 · 城市寻树」",
+                en: "Lao Chen invited you to “Christmas Eve · City Tree Hunt”"
+            )
+        default:
+            return CheinCopy(
+                zh: "\(host.zh) 邀请你参加「\(title.zh)」",
+                en: "\(host.en) invited you to “\(title.en)”"
+            )
+        }
+    }
+
     static let slowOptions: [CheinCopy] = [
         CheinCopy(zh: "关闭", en: "Off"),
         CheinCopy(zh: "5 秒", en: "5 seconds"),
@@ -418,8 +492,10 @@ enum DiscordCalendar {
             trailing += 1
             index += 1
         }
-        let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-        let title = CheinCopy(zh: "\(year)年\(month)月", en: "\(months[month - 1]) \(year)")
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        let title = (year == 2026 && month == 12)
+            ? CheinCopy(zh: "2026年12月", en: "Dec 2026")
+            : CheinCopy(zh: "\(year)年\(month)月", en: "\(months[month - 1]) \(year)")
         return Page(title: title, cells: cells, isDecember: isDecember)
     }
 
@@ -440,22 +516,147 @@ enum DiscordCalendar {
         }
     }
 
+    static let dayLabels: [Int: CheinCopy] = [
+        1: CheinCopy(zh: "12月1日 周二", en: "Tue, Dec 1"),
+        2: CheinCopy(zh: "12月2日 周三", en: "Wed, Dec 2"),
+        3: CheinCopy(zh: "12月3日 周四", en: "Thu, Dec 3"),
+        4: CheinCopy(zh: "12月4日 周五", en: "Fri, Dec 4"),
+        5: CheinCopy(zh: "12月5日 周六", en: "Sat, Dec 5"),
+        6: CheinCopy(zh: "12月6日 周日", en: "Sun, Dec 6"),
+        7: CheinCopy(zh: "12月7日 周一", en: "Mon, Dec 7"),
+        8: CheinCopy(zh: "12月8日 周二", en: "Tue, Dec 8"),
+        9: CheinCopy(zh: "12月9日 周三", en: "Wed, Dec 9"),
+        10: CheinCopy(zh: "12月10日 周四", en: "Thu, Dec 10"),
+        11: CheinCopy(zh: "12月11日 周五", en: "Fri, Dec 11"),
+        12: CheinCopy(zh: "12月12日 周六", en: "Sat, Dec 12"),
+        13: CheinCopy(zh: "12月13日 周日", en: "Sun, Dec 13"),
+        14: CheinCopy(zh: "12月14日 周一", en: "Mon, Dec 14"),
+        15: CheinCopy(zh: "12月15日 周二", en: "Tue, Dec 15"),
+        16: CheinCopy(zh: "12月16日 周三", en: "Wed, Dec 16"),
+        17: CheinCopy(zh: "12月17日 周四", en: "Thu, Dec 17"),
+        18: CheinCopy(zh: "12月18日 周五", en: "Fri, Dec 18"),
+        19: CheinCopy(zh: "12月19日 周六", en: "Sat, Dec 19"),
+        20: CheinCopy(zh: "12月20日 周日", en: "Sun, Dec 20"),
+        21: CheinCopy(zh: "12月21日 周一", en: "Mon, Dec 21"),
+        22: CheinCopy(zh: "12月22日 周二", en: "Tue, Dec 22"),
+        23: CheinCopy(zh: "12月23日 周三", en: "Wed, Dec 23"),
+        24: CheinCopy(zh: "12月24日 周四", en: "Thu, Dec 24"),
+        25: CheinCopy(zh: "12月25日 周五", en: "Fri, Dec 25"),
+        26: CheinCopy(zh: "12月26日 周六", en: "Sat, Dec 26"),
+        27: CheinCopy(zh: "12月27日 周日", en: "Sun, Dec 27"),
+        28: CheinCopy(zh: "12月28日 周一", en: "Mon, Dec 28"),
+        29: CheinCopy(zh: "12月29日 周二", en: "Tue, Dec 29"),
+        30: CheinCopy(zh: "12月30日 周三", en: "Wed, Dec 30"),
+        31: CheinCopy(zh: "12月31日 周四", en: "Thu, Dec 31")
+    ]
+
+    static let dayShort: [Int: CheinCopy] = [
+        1: CheinCopy(zh: "12月1日", en: "Dec 1"),
+        2: CheinCopy(zh: "12月2日", en: "Dec 2"),
+        3: CheinCopy(zh: "12月3日", en: "Dec 3"),
+        4: CheinCopy(zh: "12月4日", en: "Dec 4"),
+        5: CheinCopy(zh: "12月5日", en: "Dec 5"),
+        6: CheinCopy(zh: "12月6日", en: "Dec 6"),
+        7: CheinCopy(zh: "12月7日", en: "Dec 7"),
+        8: CheinCopy(zh: "12月8日", en: "Dec 8"),
+        9: CheinCopy(zh: "12月9日", en: "Dec 9"),
+        10: CheinCopy(zh: "12月10日", en: "Dec 10"),
+        11: CheinCopy(zh: "12月11日", en: "Dec 11"),
+        12: CheinCopy(zh: "12月12日", en: "Dec 12"),
+        13: CheinCopy(zh: "12月13日", en: "Dec 13"),
+        14: CheinCopy(zh: "12月14日", en: "Dec 14"),
+        15: CheinCopy(zh: "12月15日", en: "Dec 15"),
+        16: CheinCopy(zh: "12月16日", en: "Dec 16"),
+        17: CheinCopy(zh: "12月17日", en: "Dec 17"),
+        18: CheinCopy(zh: "12月18日", en: "Dec 18"),
+        19: CheinCopy(zh: "12月19日", en: "Dec 19"),
+        20: CheinCopy(zh: "12月20日", en: "Dec 20"),
+        21: CheinCopy(zh: "12月21日", en: "Dec 21"),
+        22: CheinCopy(zh: "12月22日", en: "Dec 22"),
+        23: CheinCopy(zh: "12月23日", en: "Dec 23"),
+        24: CheinCopy(zh: "12月24日", en: "Dec 24"),
+        25: CheinCopy(zh: "12月25日", en: "Dec 25"),
+        26: CheinCopy(zh: "12月26日", en: "Dec 26"),
+        27: CheinCopy(zh: "12月27日", en: "Dec 27"),
+        28: CheinCopy(zh: "12月28日", en: "Dec 28"),
+        29: CheinCopy(zh: "12月29日", en: "Dec 29"),
+        30: CheinCopy(zh: "12月30日", en: "Dec 30"),
+        31: CheinCopy(zh: "12月31日", en: "Dec 31")
+    ]
+
     static func decemberLabel(day: Int) -> CheinCopy {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
-        let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: day)) ?? Date()
-        let index = max(0, calendar.component(.weekday, from: date) - 1)
-        let zh = ["日", "一", "二", "三", "四", "五", "六"][index]
-        let en = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][index]
-        return CheinCopy(zh: "12月\(day)日 周\(zh)", en: "\(en), Dec \(day)")
+        if let copy = dayLabels[day] { return copy }
+        return CheinCopy(zh: "12月\(day)日", en: "Dec \(day)")
     }
 
-    /// Invite tag: `12/12 周六 19:30` / `Sat 12/12 19:30`.
+    static func shortLabel(day: Int) -> CheinCopy {
+        if let copy = dayShort[day] { return copy }
+        return CheinCopy(zh: "12月\(day)日", en: "Dec \(day)")
+    }
+
+    static func cardWhen(day: Int, start: String) -> CheinCopy {
+        switch (day, start) {
+        case (12, "19:30"): return CheinCopy(zh: "12月12日 周六 · 19:30", en: "Sat, Dec 12 · 19:30")
+        case (14, "09:00"): return CheinCopy(zh: "12月14日 周一 · 09:00", en: "Mon, Dec 14 · 09:00")
+        case (17, "20:00"): return CheinCopy(zh: "12月17日 周四 · 20:00", en: "Thu, Dec 17 · 20:00")
+        case (24, "18:00"): return CheinCopy(zh: "12月24日 周四 · 18:00", en: "Thu, Dec 24 · 18:00")
+        default:
+            let label = decemberLabel(day: day)
+            return CheinCopy(zh: "\(label.zh) · \(start)", en: "\(label.en) · \(start)")
+        }
+    }
+
     static func inviteWhen(day: Int, time: String) -> CheinCopy {
-        let label = decemberLabel(day: day)
-        let weekdayZh = label.zh.split(separator: " ").last.map(String.init) ?? ""
-        let weekdayEn = label.en.split(separator: ",").first.map(String.init) ?? ""
-        return CheinCopy(zh: "12/\(day) \(weekdayZh) \(time)", en: "\(weekdayEn) 12/\(day) \(time)")
+        switch (day, time) {
+        case (12, "19:30"): return CheinCopy(zh: "12/12 周六 19:30", en: "12/12 Sat 19:30")
+        case (14, "09:00"): return CheinCopy(zh: "12/14 周一 09:00", en: "12/14 Mon 09:00")
+        case (17, "20:00"): return CheinCopy(zh: "12/17 周四 20:00", en: "12/17 Thu 20:00")
+        case (24, "18:00"): return CheinCopy(zh: "12/24 周四 18:00", en: "12/24 Thu 18:00")
+        default:
+            let label = decemberLabel(day: day)
+            let weekdayZh = label.zh.split(separator: " ").last.map(String.init) ?? ""
+            let weekdayEn = label.en.split(separator: ",").first.map(String.init) ?? ""
+            return CheinCopy(zh: "12/\(day) \(weekdayZh) \(time)", en: "12/\(day) \(weekdayEn) \(time)")
+        }
+    }
+
+    static func seriesLine(_ days: [Int]) -> CheinCopy {
+        if days == [12, 19, 26] {
+            return CheinCopy(zh: "12日 · 19日 · 26日", en: "Dec 12 · Dec 19 · Dec 26")
+        }
+        if days == [3, 17, 31] {
+            return CheinCopy(zh: "3日 · 17日 · 31日", en: "Dec 3 · Dec 17 · Dec 31")
+        }
+        return CheinCopy(
+            zh: days.map { "\($0)日" }.joined(separator: " · "),
+            en: days.map { "Dec \($0)" }.joined(separator: " · ")
+        )
+    }
+
+    static func seriesChip(_ day: Int) -> CheinCopy {
+        switch day {
+        case 12: return CheinCopy(zh: "12日", en: "12")
+        case 19: return CheinCopy(zh: "19日", en: "19")
+        case 26: return CheinCopy(zh: "26日", en: "26")
+        case 3: return CheinCopy(zh: "3日", en: "3")
+        case 17: return CheinCopy(zh: "17日", en: "17")
+        case 31: return CheinCopy(zh: "31日", en: "31")
+        default: return CheinCopy(zh: "\(day)日", en: "\(day)")
+        }
+    }
+
+    static func dayAria(day: Int, hasEvent: Bool) -> CheinCopy {
+        guard hasEvent else { return shortLabel(day: day) }
+        switch day {
+        case 12: return CheinCopy(zh: "12月12日，有活动", en: "Dec 12, Has events")
+        case 14: return CheinCopy(zh: "12月14日，有活动", en: "Dec 14, Has events")
+        case 17: return CheinCopy(zh: "12月17日，有活动", en: "Dec 17, Has events")
+        case 19: return CheinCopy(zh: "12月19日，有活动", en: "Dec 19, Has events")
+        case 24: return CheinCopy(zh: "12月24日，有活动", en: "Dec 24, Has events")
+        case 26: return CheinCopy(zh: "12月26日，有活动", en: "Dec 26, Has events")
+        case 31: return CheinCopy(zh: "12月31日，有活动", en: "Dec 31, Has events")
+        default: return CheinCopy(zh: "12月\(day)日，有活动", en: "Dec \(day), Has events")
+        }
     }
 }
 
@@ -464,8 +665,14 @@ final class DiscordSession: ObservableObject {
     let rootState: String
 
     @Published var path: [String] = []
-    @Published var sheet: DiscordSheet?
+    /// The data sheet a newly opened sheet covers. It scales back to about 0.92.
+    @Published var sheetBehind: DiscordSheet?
+    @Published var sheet: DiscordSheet? {
+        didSet { rememberCoveredSheet(oldValue) }
+    }
     @Published var dialog: DiscordDialog?
+    /// Shown after the menu that asked for it has finished dismissing.
+    var queuedDialog: DiscordDialog?
     @Published var toast: CheinCopy?
     @Published var toastToken = 0
     @Published var undo: DiscordUndo?
@@ -695,9 +902,22 @@ final class DiscordSession: ObservableObject {
 
     func chooseRepeat(_ index: Int) {
         eventRepeat = index
-        let copy = DiscordData.repeats[index]
-        show(CheinCopy(zh: "重复：\(copy.zh)", en: "Repeat: \(copy.en)"))
-        sheet = nil
+        show(DiscordData.repeatToasts[index])
+    }
+
+    private func rememberCoveredSheet(_ old: DiscordSheet?) {
+        if let old, let sheet, isDataSheet(old), isDataSheet(sheet), old != sheet {
+            sheetBehind = old
+        } else if !isDataSheet(sheet) {
+            sheetBehind = nil
+        }
+    }
+
+    private func isDataSheet(_ kind: DiscordSheet?) -> Bool {
+        switch kind {
+        case .share, .invite, .setup: return true
+        default: return false
+        }
     }
 
     func createChannel() {
@@ -804,7 +1024,6 @@ final class DiscordSession: ObservableObject {
         self.dialog = nil
         switch action {
         case .cancelEvent:
-            show(CheinCopy(zh: "已取消本次活动", en: "This event was canceled"))
             pop()
         case .deleteChannel:
             let name = settingsName.isEmpty ? DiscordData.channelTitle.zh : settingsName
