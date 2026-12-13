@@ -978,6 +978,8 @@ final class DiscordSession: ObservableObject {
         runBusy("category", seconds: 0.6) { [weak self] in
             guard let self else { return }
             self.extraCategories.append(CheinCopy(zh: name, en: name))
+            // Back on 创建频道 the new category is the selected chip.
+            self.channelCategory = DiscordData.categories.count + self.extraCategories.count - 1
             self.categoryName = ""
             self.show(CheinCopy(zh: "已创建分类「\(name)」", en: "Created category “\(name)”"))
             self.pop()

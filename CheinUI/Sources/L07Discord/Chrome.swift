@@ -875,24 +875,83 @@ struct DiscordField<Content: View>: View {
     }
 }
 
+/// Prototype `ui.seg(..., 'fill')`: equal-width underline tabs on a hairline, the 3 pt bar springs to the
+/// selected tab; selected label bold + primary ink, others tertiary.
 struct DiscordSegments: View {
     let titles: [CheinCopy]
     @Binding var selection: Int
 
     @Environment(\.cheinLang) private var lang
+    @Namespace private var bar
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinRadius.s) {
-                ForEach(titles.indices, id: \.self) { index in
-                    CheinChip(titles[index].text(lang), isOn: selection == index) {
-                        selection = index
-                    }
+        HStack(spacing: 0) {
+            ForEach(titles.indices, id: \.self) { index in
+                let on = selection == index
+                Button {
+                    withAnimation(CheinMotion.pop) { selection = index }
+                } label: {
+                    Text(titles[index].text(lang))
+                        .font(.chein(.subhead, weight: on ? .bold : .semibold))
+                        .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                        .overlay(alignment: .bottom) {
+                            if on {
+                                Capsule()
+                                    .fill(CheinColor.textPrimary)
+                                    .frame(height: 3)
+                                    .matchedGeometryEffect(id: "bar", in: bar)
+                            }
+                        }
                 }
+                .buttonStyle(DiscordPress())
+                .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
             }
-            .padding(.horizontal, CheinSpace.side)
         }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(CheinColor.textPrimary.opacity(0.08))
+                .frame(height: 1)
+                .allowsHitTesting(false)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .contain)
         .cheinHaptic(.selection, trigger: selection)
+    }
+}
+
+/// Prototype pane switch: rows of the newly shown pane rise in, 40 ms apart.
+struct DiscordRise: ViewModifier {
+    let index: Int
+    let token: Int
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : CheinRadius.m)
+            .onAppear { rise() }
+            .onChange(of: token) { _ in
+                shown = false
+                rise()
+            }
+    }
+
+    private func rise() {
+        let step = Double(min(index, 9)) * 0.04
+        DispatchQueue.main.async {
+            withAnimation(CheinMotion.push.delay(step)) { shown = true }
+        }
+    }
+}
+
+extension View {
+    func discordRise(_ index: Int, token: Int = 0) -> some View {
+        modifier(DiscordRise(index: index, token: token))
     }
 }
 

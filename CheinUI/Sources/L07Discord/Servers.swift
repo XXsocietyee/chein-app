@@ -332,9 +332,12 @@ struct DiscordSetupSheet: View {
                     if finished {
                         DiscordSheetFinish(title: CheinCopy(zh: "进入服务器", en: "Enter server"), symbol: "chevron.right")
                     } else {
-                        ForEach(pending.indices, id: \.self) { index in
-                            let step = pending[index]
+                        ForEach(Array(pending.enumerated()), id: \.element.id) { index, step in
                             setupRow(step, current: index == 0)
+                                .transition(.asymmetric(
+                                    insertion: .opacity,
+                                    removal: .scale(scale: 0.9).combined(with: .opacity)
+                                ))
                         }
                     }
                     if !completed.isEmpty {
@@ -369,15 +372,12 @@ struct DiscordSetupSheet: View {
                         if !session.setupFold {
                             ForEach(completed, id: \.id) { step in
                                 HStack(spacing: CheinRadius.s) {
-                                    Image(systemName: "checkmark")
-                                        .font(.chein(.caption, weight: .bold))
-                                        .foregroundStyle(CheinColor.primaryText)
-                                        .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                                        .background(CheinColor.success, in: Circle())
+                                    DiscordSetupTick()
                                     DiscordText(copy: stepCopy(step.id).title, style: .body, color: CheinColor.textSecondary)
                                     Spacer(minLength: 0)
                                 }
                                 .frame(minHeight: CheinHit.minimum)
+                                .transition(.move(edge: .top).combined(with: .opacity))
                             }
                         }
                     }
@@ -512,6 +512,22 @@ struct DiscordSetupSheet: View {
             }
             busyID = nil
         }
+    }
+}
+
+/// Prototype `.row1.done .cb`: the green tick pops (0.4 → 1.15 → 1) when a step lands.
+private struct DiscordSetupTick: View {
+    @State private var popped = false
+
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.chein(.caption, weight: .bold))
+            .foregroundStyle(CheinColor.primaryText)
+            .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+            .background(CheinColor.success, in: Circle())
+            .scaleEffect(popped ? 1 : 0.4)
+            .onAppear { withAnimation(CheinMotion.pop) { popped = true } }
+            .cheinHaptic(.success, trigger: popped)
     }
 }
 

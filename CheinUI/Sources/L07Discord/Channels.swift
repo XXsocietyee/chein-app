@@ -359,7 +359,7 @@ struct DiscordChannelSettingsPage: View {
                 }
                 if !session.didAutoDelete {
                     session.didAutoDelete = true
-                    askDelete()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { askDelete() }
                 }
             case "saving":
                 if session.settingsName.isEmpty {
