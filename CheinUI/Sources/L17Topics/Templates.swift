@@ -333,7 +333,8 @@ struct L17TemplateDetail: View {
                                 session.go("template-shelf")
                             }) {
                                 VStack(spacing: L17Metric.tight - 2) {
-                                    L17Icon(name: detail.sceneIcons[index])
+                                    L17PicIcon(symbol: detail.sceneIcons[index], picture: L17Pic.scene(scene.zh))
+                                        .frame(width: CheinSpace.titleToContent + 6, height: CheinSpace.titleToContent + 6)
                                         .frame(width: CheinSpace.fieldHeight - 11, height: CheinSpace.fieldHeight - 11)
                                         .background(CheinColor.surface, in: Circle())
                                     L17Text(scene, style: .caption, alignment: .center)
@@ -538,8 +539,8 @@ struct L17TemplateDetail: View {
 
     private func section(_ symbol: String, _ title: CheinCopy) -> some View {
         HStack(spacing: L17Metric.tight) {
-            L17Icon(name: symbol, style: .body)
-                .frame(width: L17Metric.block - 3)
+            L17PicIcon(symbol: symbol, picture: L17Pic.section(symbol))
+                .frame(width: L17Metric.block - 3, height: L17Metric.block - 3)
             L17Text(title, style: .body, weight: .bold)
         }
         .accessibilityElement(children: .combine)
@@ -1137,7 +1138,7 @@ struct L17TopicTemplateDetail: View {
                 .accessibilityAddTraits(.isHeader)
                 Button(action: { session.go("badges") }) {
                     HStack(alignment: .center, spacing: L17Metric.stack) {
-                        L17Icon(name: "star.fill", style: .title2, color: CheinColor.warning)
+                        L17PicIcon(symbol: "star.fill", picture: L17Pic.icon("3d/star"), style: .title2, color: CheinColor.warning)
                             .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
                             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                         VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
@@ -1251,8 +1252,8 @@ struct L17TopicTemplateDetail: View {
 
     private func section(_ symbol: String, _ title: CheinCopy) -> some View {
         HStack(spacing: L17Metric.tight) {
-            L17Icon(name: symbol, style: .body)
-                .frame(width: L17Metric.block - 3)
+            L17PicIcon(symbol: symbol, picture: L17Pic.section(symbol))
+                .frame(width: L17Metric.block - 3, height: L17Metric.block - 3)
             L17Text(title, style: .body, weight: .bold)
         }
         .accessibilityElement(children: .combine)

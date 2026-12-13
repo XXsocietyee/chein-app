@@ -738,7 +738,8 @@ struct L17TopicDetail: View {
                 Button(action: { session.report(L17Copy("通关得勋章「\(topic.title.zh) · 通关」", "Finish to earn the badge “\(topic.title.en) · clear”")) }) {
                     VStack(spacing: 3) {
                         L17Text(L17Copy("主题徽章", "Theme badge"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                        L17Icon(name: "star.fill", style: .title2, color: CheinColor.warning)
+                        L17PicIcon(symbol: "star.fill", picture: L17Pic.icon("3d/star"), style: .title2, color: CheinColor.warning)
+                            .frame(width: CheinSpace.titleToContent + 10, height: CheinSpace.titleToContent + 10)
                         L17Text(L17Copy("通关可得", "Earn on finish"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
                     }
                     .frame(width: L17Metric.hero / 2)

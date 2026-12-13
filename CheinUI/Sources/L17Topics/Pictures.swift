@@ -1,5 +1,7 @@
 import Foundation
 import CheinAssets
+import SwiftUI
+import CheinDesign
 
 /// Prototype pictures for the topics lane (`proto/pages/topic-template/_common.js`, `projects.js`,
 /// `template.js`, `topic.js`). Paths are relative to `assets/`, exactly as the prototype writes them.
@@ -157,4 +159,78 @@ extension L17Chapter {
 
 extension L17Character {
     var face: String { L17Pic.face(id) }
+}
+
+extension L17Pic {
+    static func icon(_ name: String) -> String { "topic-template/" + name + ".png" }
+
+    /// template.js `sec(A('3d/…' | 'cat/…'))`: section-heading icon for each heading symbol the lane uses.
+    static func section(_ symbol: String) -> String? {
+        switch symbol {
+        case "book.closed": return icon("3d/book")
+        case "list.number": return icon("cat/fun")
+        case "magnifyingglass": return icon("3d/magnifier")
+        case "building.2": return icon("cat/city")
+        case "flashlight.on": return icon("3d/flashlight")
+        case "shippingbox", "mappin.and.ellipse": return icon("cat/travel")
+        case "lightbulb": return icon("3d/bulb")
+        case "star": return icon("3d/star")
+        default: return nil
+        }
+    }
+
+    /// template.js `SCENE_ICON_RULES` → `cat/<key>.png`.
+    private static let sceneRules: [([String], String)] = [
+        (["运动", "健身", "徒步", "户外", "跑"], "sport"), (["科技", "数码", "电子"], "tech"),
+        (["咖啡", "茶饮", "饮品"], "coffee"), (["美食", "烹饪", "餐", "吃"], "food"),
+        (["娱乐", "游戏", "达人", "电竞"], "fun"), (["宠物"], "pet"), (["商务", "职场", "办公"], "biz"),
+        (["世界", "旅行", "旅游"], "world"), (["出行", "交通", "驾"], "travel"),
+        (["戏剧", "演出", "剧场", "表演", "话剧"], "stage"), (["文化", "历史", "人文", "博物", "古迹"], "culture"),
+        (["设计", "美学", "艺术", "文艺", "手作"], "art"), (["衣物", "洗护", "服饰"], "cloth"),
+        (["家政", "维修"], "repair"), (["亲子", "家庭", "儿童"], "family"), (["摄影", "拍照", "影像"], "photo"),
+        (["城市", "街区", "城区", "商圈"], "city")
+    ]
+
+    static func scene(_ name: String) -> String {
+        for (words, key) in sceneRules where words.contains(where: { name.contains($0) }) {
+            return icon("cat/" + key)
+        }
+        return icon("cat/other")
+    }
+}
+
+/// A prototype icon picture drawn `object-fit: contain`, or the SF symbol when it is not bundled.
+struct L17PicIcon: View {
+    let symbol: String
+    let picture: String?
+    var style: CheinTextStyle = .body
+    var color: Color = CheinColor.textPrimary
+
+    var body: some View {
+        if let path = L17Pic.usable(picture) {
+            CheinPicture(path, mode: .fit)
+        } else {
+            L17Icon(name: symbol, style: style, color: color)
+        }
+    }
+}
+
+extension L17Pic {
+    /// template.js `TOPIC_TAG_GROUPS` / `GAME_TAG_GROUPS` icons (`cat/<icon>.png`).
+    private static let topicTagIcons: [String: String] = [
+        "explore": "city", "story": "culture", "survival": "other", "puzzle": "fun", "life": "repair",
+        "scifi": "tech", "nostalgia": "stage", "calm": "coffee", "solo": "travel", "date": "art",
+        "newcomer": "world", "local": "family", "t1h": "sport", "t2h": "photo", "halfday": "culture", "multiday": "world"
+    ]
+    private static let gameTagIcons: [String: String] = [
+        "promo": "biz", "plugin": "city", "icebreak": "fun", "teambuild": "family", "riddle": "tech", "quiz": "culture",
+        "blind": "food", "photo": "photo", "relay": "sport", "roleplay": "stage", "collect": "art", "silent": "other",
+        "sport": "sport", "versus": "fun", "taste": "food", "music": "stage", "fashion": "cloth", "cafe": "coffee",
+        "dining": "food", "bar": "world", "store": "biz", "street": "travel", "shop": "coffee", "team": "family", "city": "city"
+    ]
+
+    static func tag(_ key: String, game: Bool) -> String? {
+        let name = game ? gameTagIcons[key] : topicTagIcons[key]
+        return name.map { icon("cat/" + $0) }
+    }
 }
