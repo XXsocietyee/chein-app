@@ -18,7 +18,6 @@ struct TemplateEditorScreen: View {
     @State private var undoBeats: [EditorBeat]?
     @State private var undoRules: [EditorRule]?
     @State private var undoImages: EditorImageSnap?
-    @State private var trashHot = false
     @State private var ask: L18Ask<EditorAsk>?
     @State private var flow = false
     @State private var saving = false
@@ -29,6 +28,20 @@ struct TemplateEditorScreen: View {
     @State private var catPick: [String] = []
     @State private var scrollTarget: String?
     @State private var preview = PreviewPlay()
+    @State private var toastSeq = 0
+    @State private var lift: L18TplLift?
+    @State private var sizes: [String: CGSize] = [:]
+    @State private var screenBottom: CGFloat = 0
+    @State private var liftTick = 0
+    @State private var picks = 0
+    @State private var warnTick = 0
+    @State private var pulse = false
+    @State private var reloading = false
+    @State private var reloaded = 0
+    @State private var reveal: String?
+    @FocusState private var focus: String?
+    @GestureState private var holding = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(state: String) {
         self.state = state
@@ -46,19 +59,19 @@ struct TemplateEditorScreen: View {
                 nav
                 switch live {
                 case "loading":
-                    L18Skeleton(rows: 4).padding(.top, CheinSpace.sectionTop)
+                    loadingSkeleton
                 case "error":
                     gate(
+                        "exclamationmark.triangle",
                         CheinCopy(zh: "玩法详情加载失败", en: "Couldn’t load gameplay details"),
                         CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
-                        CheinCopy(zh: "重新加载", en: "Reload")
-                    ) {
-                        live = "normal"
-                        draft = EditorDraft()
-                        report(CheinCopy(zh: "正在重新加载玩法", en: "Reloading this game"))
-                    }
+                        CheinCopy(zh: "重新加载", en: "Reload"),
+                        busy: reloading,
+                        go: reload
+                    )
                 case "signed-out":
                     gate(
+                        "person",
                         CheinCopy(zh: "登录后编辑玩法模板", en: "Log in to edit gameplay templates"),
                         CheinCopy(zh: "登录后可以保存草稿、发布到你的模板库", en: "Log in to save drafts and publish to your template library"),
                         L18Copy.login
@@ -76,10 +89,34 @@ struct TemplateEditorScreen: View {
             }
             if let ask { askCard(ask) }
         }
-        .overlay(alignment: .bottom) { undoChrome.animation(CheinMotion.pop, value: undoBeats != nil || undoRules != nil || undoImages != nil).animation(CheinMotion.sheet, value: trashHot) }
+        .overlay(alignment: .bottom) { undoChrome }
+        .overlay(alignment: .bottom) { trash }
+        .background(
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { screenBottom = geo.frame(in: .global).maxY }
+                    .onChange(of: geo.frame(in: .global).maxY) { _, bottom in screenBottom = bottom }
+            }
+        )
+        .onPreferenceChange(L18TplSizeKey.self) { new in sizes.merge(new) { _, latest in latest } }
+        .onChange(of: holding) { _, now in
+            // A drag the system cancelled (scroll, interruption) settles the card back without a drop.
+            if !now, lift != nil { withAnimation(CheinMotion.pop) { lift = nil } }
+        }
         .l18Stage(item: $overlay, kind: { self.sheetKind($0) }) { sheet($0) }
-        .l18SwipeBack(enabled: overlay == nil && ask == nil, perform: back)
+        .l18SwipeBack(enabled: overlay == nil && ask == nil && lift == nil, perform: back)
         .animation(CheinMotion.pop, value: ask)
+        .cheinHaptic(.medium, trigger: liftTick)
+        .cheinHaptic(.selection, trigger: picks)
+        .cheinHaptic(.warning, trigger: warnTick)
+        .cheinHaptic(.success, trigger: reloaded)
+        .task(id: toastSeq) {
+            // Prototype toast stays 1.6 s.
+            guard toast != nil else { return }
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(CheinMotion.glass) { toast = nil }
+        }
         .onChange(of: state) { _, new in reseed(new) }
         .task(id: submitToken) { await finishSubmit() }
         .task(id: saveToken) { await finishSave() }
@@ -88,26 +125,36 @@ struct TemplateEditorScreen: View {
     }
 
     private var nav: some View {
-        HStack(spacing: CheinSpace.cardGap) {
+        HStack(spacing: CheinRadius.xs) {
             CheinBackButton { back() }
-            if live != "review" {
-                L18Label(copy: CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template"), style: .body, weight: .semibold)
-            }
             Spacer(minLength: CheinSpace.side)
             if live == "draft" {
                 HStack(spacing: 4) {
                     Image(systemName: "doc")
+                        .font(.chein(.caption, weight: .semibold))
                     L18Label(copy: CheinCopy(zh: "草稿", en: "Draft"), style: .caption, weight: .semibold, color: CheinColor.warning)
                 }
-                .padding(.horizontal, CheinSpace.cardGap)
-                .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.warning.opacity(0.18), in: Capsule())
+                .foregroundStyle(CheinColor.warning)
+                .padding(.horizontal, CheinRadius.xs + 2)
+                .frame(minHeight: CheinSpace.cardGap + CheinRadius.s)
+                .background(CheinColor.warning.opacity(0.18), in: CheinRadius.continuous(CheinRadius.s))
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
             if ["normal", "draft", "rejected", "failed"].contains(live) {
                 L18IconButton(system: "ellipsis", label: L18Copy.more) { overlay = .more }
             }
         }
+        .frame(minHeight: CheinHit.minimum)
+        .overlay {
+            // Prototype nav: the title is centred between the glass back button and the trailing items.
+            if live != "review" {
+                L18Label(copy: CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template"), style: .body, weight: .semibold, align: .center)
+                    .padding(.horizontal, CheinHit.minimum * 2 + CheinSpace.side)
+                    .allowsHitTesting(false)
+            }
+        }
         .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.pop, value: live)
     }
 
     private var editor: some View {
@@ -123,10 +170,21 @@ struct TemplateEditorScreen: View {
                     }
                     .padding(.bottom, CheinSpace.sectionTop)
                 }
+                .scrollDisabled(lift != nil)
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: scrollTarget) { _, id in
                     guard let id else { return }
                     withAnimation(CheinMotion.sheet) { proxy.scrollTo(id, anchor: .center) }
                     scrollTarget = nil
+                }
+                .onChange(of: reveal) { _, id in
+                    // Prototype paintED: a just-added row scrolls into view only when it landed off screen.
+                    guard let id else { return }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 60_000_000)
+                        withAnimation(CheinMotion.sheet) { proxy.scrollTo(id) }
+                        reveal = nil
+                    }
                 }
             }
             bar
@@ -139,8 +197,8 @@ struct TemplateEditorScreen: View {
                 L18ErrorLine(copy: zh(message)).padding(.horizontal, CheinSpace.side).padding(.top, CheinSpace.cardGap).id("finish")
             }
             ForEach(draft.modules, id: \.self) { key in
-                if key == "finish" { finishSections }
-                if key == "story" { storySection }
+                if key == "finish" { finishSections.transition(.l18TplInsert) }
+                if key == "story" { storySection.transition(.l18TplInsert) }
             }
             rulesSection
             hero
@@ -304,67 +362,23 @@ struct TemplateEditorScreen: View {
     }
 
     private var storySection: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let keys = draft.beats.map { $0.id.uuidString }
+        return VStack(alignment: .leading, spacing: 0) {
             sectionHead(CheinCopy(zh: "剧情故事", en: "Story"), remove: "story").id("story")
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                ForEach(draft.beats) { beat in
-                    if let index = draft.beats.firstIndex(where: { $0.id == beat.id }) {
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                            HStack {
-                                Text("\(index + 1)")
-                                    .font(.chein(.caption, weight: .bold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                    .background(CheinColor.accent.opacity(0.35), in: CheinRadius.continuous(CheinRadius.xs))
-                                    .gesture(hold(move: { moveBeat(index, $0) }, delete: { deleteBeat(index) }))
-                                    .accessibilityLabel(Text(CheinCopy(zh: "长按拖动排序", en: "Hold and drag to reorder").text(lang)))
-                                L18Label(copy: CheinCopy(zh: "时间节点", en: "Timeline node"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
-                            }
-                            EditorBox(text: beatText(index), placeholder: CheinCopy(zh: "这一刻发生了什么？写下玩家此时读到的片段…", en: "What happened at this moment? Write what the player reads here…"), label: CheinCopy(zh: "时间节点内容", en: "Timeline node content"))
-                            EditorLine(text: beatTag(index), placeholder: CheinCopy(zh: "时刻标签，如「此刻」", en: "Moment label, like \"Right now\""), label: CheinCopy(zh: "时刻标签", en: "Moment label"))
-                            HStack {
-                                L18Label(copy: CheinCopy(zh: "配图（最多 6 张）", en: "Images (up to 6)"), style: .footnote, color: CheinColor.textSecondary)
-                                Spacer(minLength: CheinSpace.side)
-                                L18Label(copy: CheinCopy(zh: "\(draft.beats[index].images.count)/6", en: "\(draft.beats[index].images.count)/6"), style: .footnote, color: CheinColor.textTertiary)
-                            }
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 4), spacing: CheinRadius.xs) {
-                                ForEach(Array(draft.beats[index].images.enumerated()), id: \.offset) { imageIndex, tint in
-                                    RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                                        .fill(EditorGames.swatch(tint))
-                                        .aspectRatio(1, contentMode: .fit)
-                                        .gesture(hold(move: { _ in }, delete: {
-                                            let beatID = draft.beats[index].id
-                                            let snap = draft.beats[index].images
-                                            draft.beats[index].images.remove(at: imageIndex)
-                                            touch()
-                                            offerUndo(images: EditorImageSnap(beatID: beatID, images: snap))
-                                        }))
-                                        .accessibilityLabel(Text(CheinCopy(zh: "剧情配图 \(imageIndex + 1)，长按拖到底部删除", en: "Story picture \(imageIndex + 1). Hold and drag to the bottom to delete").text(lang)))
-                                }
-                                if draft.beats[index].images.count < 6 {
-                                    Button { addBeatImage(index) } label: {
-                                        VStack {
-                                            Image(systemName: "plus")
-                                            L18Label(copy: CheinCopy(zh: "加图", en: "Add image"), style: .caption, color: CheinColor.textSecondary, align: .center)
-                                        }
-                                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                                        .aspectRatio(1, contentMode: .fit)
-                                        .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-                                    }
-                                    .buttonStyle(L18PressStyle())
-                                    .foregroundStyle(CheinColor.textSecondary)
-                                    .accessibilityLabel(Text(CheinCopy(zh: "添加图片", en: "Add image").text(lang)))
-                                }
-                            }
-                        }
-                        .padding(CheinSpace.cardGap)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
-                    }
+                ForEach(Array(draft.beats.enumerated()), id: \.element.id) { index, beat in
+                    beatCard(index: index, beat: beat)
+                        .l18TplSlot(
+                            key: beat.id.uuidString,
+                            lifted: lift?.key == beat.id.uuidString,
+                            lift: lift,
+                            shift: shift(group: "beats", index: index, keys: keys)
+                        )
+                        .gesture(liftGesture(group: "beats", key: beat.id.uuidString, index: index, keys: { draft.beats.map { $0.id.uuidString } }))
+                        .transition(.l18TplInsert)
+                        .id(beat.id.uuidString)
                 }
-                Button {
-                    draft.beats.append(EditorBeat())
-                    touch()
-                } label: {
+                Button(action: addBeat) {
                     addLabel(CheinCopy(zh: "添加时间节点 · 延长时间线", en: "Add time stop · extend the timeline"))
                 }
                 .buttonStyle(L18PressStyle())
@@ -377,34 +391,105 @@ struct TemplateEditorScreen: View {
         }
     }
 
+    private func beatCard(index: Int, beat: EditorBeat) -> some View {
+        let group = "img-\(beat.id.uuidString)"
+        let imageKeys = beat.images.indices.map { "\(group)-\($0)" }
+        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            HStack(spacing: 6) {
+                Text("\(index + 1)")
+                    .font(.chein(.caption, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(minWidth: CheinSpace.cardGap + 4, minHeight: CheinSpace.cardGap + 4)
+                    .background(CheinColor.accent.opacity(0.6), in: CheinRadius.continuous(CheinRadius.xs))
+                L18Label(copy: CheinCopy(zh: "时间节点", en: "Timeline node"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+                Spacer(minLength: 0)
+                Image(systemName: "line.3.horizontal")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text(CheinCopy(zh: "长按拖动排序，拖到底部删除", en: "Hold and drag to reorder; drag to the bottom to delete").text(lang)))
+            EditorBox(text: beatText(index), placeholder: CheinCopy(zh: "这一刻发生了什么？写下玩家此时读到的片段…", en: "What happened at this moment? Write what the player reads here…"), label: CheinCopy(zh: "时间节点内容", en: "Timeline node content"))
+            EditorLine(text: beatTag(index), placeholder: CheinCopy(zh: "时刻标签，如「此刻」", en: "Moment label, like \"Right now\""), label: CheinCopy(zh: "时刻标签", en: "Moment label"))
+            HStack {
+                L18Label(copy: CheinCopy(zh: "配图（最多 6 张）", en: "Images (up to 6)"), style: .footnote, color: CheinColor.textSecondary)
+                Spacer(minLength: CheinSpace.side)
+                L18Label(copy: CheinCopy(zh: "\(beat.images.count)/6", en: "\(beat.images.count)/6"), style: .footnote, color: CheinColor.textTertiary)
+                    .contentTransition(.numericText())
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 4), spacing: CheinRadius.xs) {
+                ForEach(Array(beat.images.enumerated()), id: \.offset) { imageIndex, tint in
+                    let key = "\(group)-\(imageIndex)"
+                    RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                        .fill(EditorGames.swatch(tint))
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay {
+                            Image(systemName: "photo")
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                        }
+                        .l18TplSlot(key: key, lifted: lift?.key == key, lift: lift, shift: 0)
+                        .gesture(liftGesture(group: group, key: key, index: imageIndex, keys: { imageKeys }, grid: true))
+                        .transition(.l18TplInsert)
+                        .accessibilityLabel(Text(CheinCopy(zh: "剧情配图 \(imageIndex + 1)，长按拖动", en: "Story picture \(imageIndex + 1). Hold and drag").text(lang)))
+                }
+                if beat.images.count < 6 {
+                    Button { addBeatImage(index) } label: {
+                        VStack(spacing: 2) {
+                            Image(systemName: "plus")
+                            L18Label(copy: CheinCopy(zh: "加图", en: "Add image"), style: .caption, color: CheinColor.textSecondary, align: .center)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L18PressStyle())
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .accessibilityLabel(Text(CheinCopy(zh: "添加图片", en: "Add image").text(lang)))
+                }
+            }
+        }
+        .padding(CheinSpace.cardGap - 4)
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+    }
+
     private var rulesSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let keys = draft.rules.map { $0.id.uuidString }
+        return VStack(alignment: .leading, spacing: 0) {
             sectionHead(CheinCopy(zh: "玩法规则", en: "Gameplay rules"), required: true).id("rules")
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                ForEach(draft.rules) { rule in
-                    if let index = draft.rules.firstIndex(where: { $0.id == rule.id }) {
-                        HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                            Text("\(index + 1)")
-                                .font(.chein(.footnote, weight: .bold))
-                                .foregroundStyle(CheinColor.primaryText)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.s))
-                                .gesture(hold(move: { moveRule(index, $0) }, delete: { deleteRule(index) }))
-                                .accessibilityLabel(Text(CheinCopy(zh: "第 \(index + 1) 步，长按拖动排序", en: "Step \(index + 1). Hold and drag to reorder").text(lang)))
-                            EditorBox(text: ruleText(index), placeholder: CheinCopy(zh: "第 \(index + 1) 步要玩家做什么", en: "What the player does in step \(index + 1)"), label: CheinCopy(zh: "第 \(index + 1) 步", en: "Step \(index + 1)"))
-                        }
+                ForEach(Array(draft.rules.enumerated()), id: \.element.id) { index, rule in
+                    HStack(alignment: .top, spacing: CheinRadius.xs + 2) {
+                        Text("\(index + 1)")
+                            .font(.chein(.footnote, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .frame(minWidth: CheinSpace.titleToContent + 2, minHeight: CheinSpace.titleToContent + 2)
+                            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                            .padding(.top, CheinRadius.xs + 2)
+                            .contentTransition(.numericText())
+                            .accessibilityLabel(Text(CheinCopy(zh: "第 \(index + 1) 步，长按拖动排序", en: "Step \(index + 1). Hold and drag to reorder").text(lang)))
+                        EditorBox(text: ruleText(index), placeholder: CheinCopy(zh: "第 \(index + 1) 步要玩家做什么", en: "What the player does in step \(index + 1)"), label: CheinCopy(zh: "第 \(index + 1) 步", en: "Step \(index + 1)"), minLines: 1)
+                            .focused($focus, equals: rule.id.uuidString)
                     }
+                    .contentShape(Rectangle())
+                    .l18TplSlot(
+                        key: rule.id.uuidString,
+                        lifted: lift?.key == rule.id.uuidString,
+                        lift: lift,
+                        shift: shift(group: "rules", index: index, keys: keys)
+                    )
+                    .gesture(liftGesture(group: "rules", key: rule.id.uuidString, index: index, keys: { draft.rules.map { $0.id.uuidString } }))
+                    .transition(.l18TplInsert)
+                    .id(rule.id.uuidString)
                 }
                 if draft.rules.count < 10 {
-                    Button {
-                        guard draft.rules.count < 10 else {
-                            report(CheinCopy(zh: "最多 10 步", en: "Up to 10 steps"))
-                            return
-                        }
-                        draft.rules.append(EditorRule())
-                        touch()
-                    } label: { addLabel(CheinCopy(zh: "添加一步", en: "Add a step")) }
-                    .buttonStyle(L18PressStyle())
+                    Button(action: addRule) { addLabel(CheinCopy(zh: "添加一步", en: "Add a step")) }
+                        .buttonStyle(L18PressStyle())
+                        .transition(.opacity)
                 }
                 if let message = errors["rules"] { L18ErrorLine(copy: zh(message)) }
             }
@@ -413,6 +498,7 @@ struct TemplateEditorScreen: View {
                 L18Label(copy: CheinCopy(zh: "长按步骤可拖动排序，拖到底部删除", en: "Long-press a step to reorder · drag to the bottom to delete"), style: .footnote, color: CheinColor.textTertiary)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.xs)
+                    .transition(.opacity)
             }
         }
     }
@@ -427,7 +513,11 @@ struct TemplateEditorScreen: View {
                         VStack {
                             Spacer(minLength: 0)
                             HStack {
-                                L18Label(copy: CheinCopy(zh: "更换封面", en: "Change cover"), style: .footnote, weight: .semibold)
+                                HStack(spacing: 4) {
+                                    Image(systemName: "camera")
+                                        .font(.chein(.caption, weight: .semibold))
+                                    L18Label(copy: CheinCopy(zh: "更换封面", en: "Change cover"), style: .footnote, weight: .semibold)
+                                }
                                     .padding(.horizontal, CheinSpace.cardGap)
                                     .frame(minHeight: CheinHit.minimum)
                                     .background(CheinColor.ground.opacity(0.72), in: Capsule())
@@ -455,6 +545,8 @@ struct TemplateEditorScreen: View {
                 TextField(CheinCopy(zh: "给这个玩法起个名字", en: "Name this gameplay").text(lang), text: text(\.title, limit: 20, newlines: false, clear: "title"), axis: .vertical)
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .focused($focus, equals: "title")
+                    .submitLabel(.done)
                     .accessibilityLabel(Text(CheinCopy(zh: "玩法标题", en: "Gameplay title").text(lang)))
             }
             .padding(.horizontal, CheinSpace.side)
@@ -464,9 +556,16 @@ struct TemplateEditorScreen: View {
             }
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .overlay {
+            if errors["title"] != nil {
+                CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.destructive.opacity(0.8), lineWidth: 1.5)
+            }
+        }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+        .padding(.top, CheinSpace.sectionTop - 8)
         .id("title")
+        .animation(CheinMotion.glass, value: errors["title"] != nil)
     }
 
     private var infoSection: some View {
@@ -528,7 +627,9 @@ struct TemplateEditorScreen: View {
 
     private var advanced: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { adv.toggle() } label: {
+            Button {
+                withAnimation(reduceMotion ? nil : CheinMotion.pop) { adv.toggle() }
+            } label: {
                 HStack {
                     L18Label(copy: CheinCopy(zh: "高级设置", en: "Advanced settings"), style: .body, weight: .bold)
                     Spacer(minLength: CheinSpace.side)
@@ -542,70 +643,74 @@ struct TemplateEditorScreen: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
             .accessibilityAddTraits(.isButton)
-            .accessibilityValue(Text(adv ? "Expanded" : "Collapsed"))
+            .accessibilityValue(Text(adv ? CheinCopy(zh: "已展开", en: "Expanded").text(lang) : CheinCopy(zh: "已收起", en: "Collapsed").text(lang)))
             if adv {
-                if EditorGames.isQA(draft.game) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        L18Label(copy: CheinCopy(zh: "作答规则", en: "Answer rules"), style: .footnote, weight: .semibold, color: CheinColor.textTertiary)
-                            .padding(.bottom, CheinSpace.cardGap)
-                        choiceRow(CheinCopy(zh: "次数上限", en: "Usage limit"), value: triesCopy) { overlay = .choice("tries") }
-                        choiceRow(CheinCopy(zh: "次数用完后", en: "After uses run out"), value: revealCopy) { overlay = .choice("reveal") }
-                    }
-                    .l18Card()
-                }
-                if draft.modules.contains("finish"), !draft.game.isEmpty {
-                    sectionHead(CheinCopy(zh: "提示", en: "Hint"))
-                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                        L18ToggleRow(title: CheinCopy(zh: "提示", en: "Hint"), subtitle: CheinCopy(zh: "玩家卡住时可以看", en: "Players can look here when stuck"), isOn: flag(\.hint))
-                        if draft.hint {
-                            EditorLine(text: text(\.hint1), placeholder: CheinCopy(zh: "一级提示，如：留意脚下的石板", en: "A first-level hint, e.g. watch the stone slabs underfoot"), label: CheinCopy(zh: "一级提示", en: "First hint"))
-                            EditorLine(text: text(\.hint2), placeholder: CheinCopy(zh: "二级提示（可选）", en: "Second-level hint (optional)"), label: CheinCopy(zh: "二级提示", en: "Second hint"))
-                            EditorLine(text: text(\.hint3), placeholder: CheinCopy(zh: "备用答案，卡住时直接给出", en: "Backup answer, shown directly when stuck"), label: CheinCopy(zh: "备用答案", en: "Backup answer"))
-                        }
-                    }
-                    .l18Card()
-                }
-                if draft.modules.contains("reward") { rewardSection }
-                sectionHead(CheinCopy(zh: "互动工具", en: "Interactive tools")).id("voice")
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(draft.tools, id: \.self) { key in
-                        if let tool = EditorGames.tool(key) {
-                            Button { configureTool(tool) } label: {
-                                HStack(spacing: CheinSpace.cardGap) {
-                                    Image(systemName: tool.symbol)
-                                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        L18Label(copy: tool.title, style: .body, weight: .semibold)
-                                        L18Label(copy: key == "voice" ? (draft.voice.isEmpty ? CheinCopy(zh: "未上传", en: "Not uploaded") : CheinCopy(zh: draft.voice, en: L18English.of(draft.voice))) : tool.sub, style: .footnote, color: CheinColor.textTertiary)
-                                    }
-                                    Spacer(minLength: CheinSpace.side)
-                                    HStack(spacing: 2) {
-                                        L18Label(copy: CheinCopy(zh: "配置", en: "Configuration"), style: .footnote, weight: .semibold)
-                                        Image(systemName: "chevron.right")
-                                            .font(.chein(.caption, weight: .semibold))
-                                            .foregroundStyle(CheinColor.textTertiary)
-                                    }
-                                    .padding(.horizontal, CheinSpace.cardGap)
-                                    .frame(minHeight: CheinHit.minimum)
-                                    .background(CheinColor.secondaryFill, in: Capsule())
-                                }
-                                .frame(minHeight: CheinSpace.rowHeight)
-                            }
-                            .buttonStyle(L18PressStyle())
-                            .foregroundStyle(CheinColor.textSecondary)
+                    if EditorGames.isQA(draft.game) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            L18Label(copy: CheinCopy(zh: "作答规则", en: "Answer rules"), style: .footnote, weight: .semibold, color: CheinColor.textTertiary)
+                                .padding(.bottom, CheinSpace.cardGap)
+                            choiceRow(CheinCopy(zh: "次数上限", en: "Usage limit"), value: triesCopy) { overlay = .choice("tries") }
+                            choiceRow(CheinCopy(zh: "次数用完后", en: "After uses run out"), value: revealCopy) { overlay = .choice("reveal") }
                         }
+                        .l18Card()
                     }
-                    Button { overlay = .tools } label: { addLabel(CheinCopy(zh: "添加互动工具", en: "Add interactive tool")) }
-                        .buttonStyle(L18PressStyle())
-                    if let message = errors["voice"] { L18ErrorLine(copy: zh(message)) }
+                    if draft.modules.contains("finish"), !draft.game.isEmpty {
+                        sectionHead(CheinCopy(zh: "提示", en: "Hint"))
+                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                            L18ToggleRow(title: CheinCopy(zh: "提示", en: "Hint"), subtitle: CheinCopy(zh: "玩家卡住时可以看", en: "Players can look here when stuck"), isOn: flag(\.hint))
+                            if draft.hint {
+                                EditorLine(text: text(\.hint1), placeholder: CheinCopy(zh: "一级提示，如：留意脚下的石板", en: "A first-level hint, e.g. watch the stone slabs underfoot"), label: CheinCopy(zh: "一级提示", en: "First hint"))
+                                EditorLine(text: text(\.hint2), placeholder: CheinCopy(zh: "二级提示（可选）", en: "Second-level hint (optional)"), label: CheinCopy(zh: "二级提示", en: "Second hint"))
+                                EditorLine(text: text(\.hint3), placeholder: CheinCopy(zh: "备用答案，卡住时直接给出", en: "Backup answer, shown directly when stuck"), label: CheinCopy(zh: "备用答案", en: "Backup answer"))
+                            }
+                        }
+                        .l18Card()
+                    }
+                    if draft.modules.contains("reward") { rewardSection.transition(.l18TplInsert) }
+                    sectionHead(CheinCopy(zh: "互动工具", en: "Interactive tools")).id("voice")
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(draft.tools, id: \.self) { key in
+                            if let tool = EditorGames.tool(key) {
+                                Button { configureTool(tool) } label: {
+                                    HStack(spacing: CheinSpace.cardGap) {
+                                        Image(systemName: tool.symbol)
+                                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            L18Label(copy: tool.title, style: .body, weight: .semibold)
+                                            L18Label(copy: key == "voice" ? (draft.voice.isEmpty ? CheinCopy(zh: "未上传", en: "Not uploaded") : CheinCopy(zh: draft.voice, en: L18English.of(draft.voice))) : tool.sub, style: .footnote, color: CheinColor.textTertiary)
+                                        }
+                                        Spacer(minLength: CheinSpace.side)
+                                        HStack(spacing: 2) {
+                                            L18Label(copy: CheinCopy(zh: "配置", en: "Configuration"), style: .footnote, weight: .semibold)
+                                            Image(systemName: "chevron.right")
+                                                .font(.chein(.caption, weight: .semibold))
+                                                .foregroundStyle(CheinColor.textTertiary)
+                                        }
+                                        .padding(.horizontal, CheinSpace.cardGap)
+                                        .frame(minHeight: CheinHit.minimum)
+                                        .background(CheinColor.secondaryFill, in: Capsule())
+                                    }
+                                    .frame(minHeight: CheinSpace.rowHeight)
+                                }
+                                .buttonStyle(L18PressStyle())
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .transition(.l18TplInsert)
+                            }
+                        }
+                        Button { overlay = .tools } label: { addLabel(CheinCopy(zh: "添加互动工具", en: "Add interactive tool")) }
+                            .buttonStyle(L18PressStyle())
+                        if let message = errors["voice"] { L18ErrorLine(copy: zh(message)) }
+                    }
+                    .l18Card(bad: errors["voice"] != nil)
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        L18Label(copy: CheinCopy(zh: "所需材料", en: "Materials needed"), style: .footnote, color: CheinColor.textSecondary)
+                        EditorLine(text: text(\.materials), placeholder: CheinCopy(zh: "如：手机、笔", en: "e.g. Phone, pen"), label: CheinCopy(zh: "所需材料", en: "Materials needed"))
+                    }
+                    .l18Card()
                 }
-                .l18Card(bad: errors["voice"] != nil)
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    L18Label(copy: CheinCopy(zh: "所需材料", en: "Materials needed"), style: .footnote, color: CheinColor.textSecondary)
-                    EditorLine(text: text(\.materials), placeholder: CheinCopy(zh: "如：手机、笔", en: "e.g. Phone, pen"), label: CheinCopy(zh: "所需材料", en: "Materials needed"))
-                }
-                .l18Card()
+                .transition(.l18TplInsert)
             }
         }
     }
@@ -685,15 +790,31 @@ struct TemplateEditorScreen: View {
         }
     }
 
+    /// Prototype bar: 保存草稿 and 查看预览 hug their labels, 发布玩法 takes the rest. Busy buttons keep their label and add a spinner.
     private var bar: some View {
-        HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-            CheinButton(CheinCopy(zh: "保存草稿", en: "Save draft").text(lang), kind: .secondary, enabled: !busy, disabledReason: busy ? CheinCopy(zh: "正在提交审核", en: "Submitting for review").text(lang) : nil, action: saveDraft)
-            CheinButton(CheinCopy(zh: "查看预览", en: "View preview").text(lang), kind: .secondary, enabled: !busy, disabledReason: busy ? CheinCopy(zh: "正在提交审核", en: "Submitting for review").text(lang) : nil) {
-                openPreview(game: draft.game, start: "arrival")
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: CheinRadius.xs + 2) {
+                L18TplBarButton(title: CheinCopy(zh: "保存草稿", en: "Save draft"), primary: false, busy: saving, enabled: !busy, action: saveDraft)
+                    .fixedSize(horizontal: true, vertical: false)
+                L18TplBarButton(title: CheinCopy(zh: "查看预览", en: "View preview"), primary: false, busy: false, enabled: !busy) {
+                    openPreview(game: draft.game, start: "arrival")
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                L18TplBarButton(title: live == "rejected" ? CheinCopy(zh: "重新提交", en: "Resubmit") : CheinCopy(zh: "发布玩法", en: "Publish game"), primary: true, busy: busy, enabled: true, action: publish)
             }
-            CheinButton((live == "rejected" ? CheinCopy(zh: "重新提交", en: "Resubmit") : CheinCopy(zh: "发布玩法", en: "Publish game")).text(lang), action: publish)
+            if busy {
+                L18Label(copy: CheinCopy(zh: "正在提交审核，草稿和预览稍后可用", en: "Submitting for review. Draft and preview will be back shortly"), style: .footnote, color: CheinColor.textSecondary)
+                    .transition(.opacity)
+            }
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
+        .padding(.bottom, CheinSpace.side)
+        .background(
+            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .center)
+                .ignoresSafeArea()
+        )
+        .animation(CheinMotion.glass, value: busy)
     }
 
     private var review: some View {
@@ -703,8 +824,10 @@ struct TemplateEditorScreen: View {
                     Image(systemName: "clock")
                         .font(.chein(.largeTitle, weight: .bold))
                         .foregroundStyle(CheinColor.warning)
-                        .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
+                        .frame(width: CheinSpace.rowHeight + CheinSpace.side + 6, height: CheinSpace.rowHeight + CheinSpace.side + 6)
                         .background(CheinColor.warning.opacity(0.16), in: Circle())
+                        .padding(.top, CheinSpace.side + 2)
+                        .modifier(L18TplRise())
                     L18Label(copy: CheinCopy(zh: "已提交审核", en: "Submitted for review"), style: .title2, weight: .bold, align: .center)
                     L18Label(copy: CheinCopy(zh: "审核通过后进入你的模板库，可以用于新的城市路线。", en: "Once approved, it joins your template library and can be used for new city routes."), style: .body, color: CheinColor.textSecondary, align: .center)
                 }
@@ -717,7 +840,15 @@ struct TemplateEditorScreen: View {
                         VStack(alignment: .leading, spacing: 2) {
                             L18Label(copy: CheinCopy(zh: draft.title.isEmpty ? "未命名玩法" : draft.title, en: draft.title.isEmpty ? "Untitled game" : L18English.of(draft.title)), style: .body, weight: .semibold)
                             L18Label(copy: reviewMeta, style: .footnote, color: CheinColor.textTertiary)
-                            L18Label(copy: CheinCopy(zh: "审核中", en: "Under review"), style: .caption, weight: .semibold, color: CheinColor.warning)
+                            HStack(spacing: 4) {
+                                Image(systemName: "clock").font(.chein(.caption))
+                                L18Label(copy: CheinCopy(zh: "审核中", en: "Under review"), style: .caption, weight: .semibold, color: CheinColor.warning)
+                            }
+                            .foregroundStyle(CheinColor.warning)
+                            .padding(.horizontal, CheinRadius.xs)
+                            .padding(.vertical, 3)
+                            .background(CheinColor.warning.opacity(0.16), in: Capsule())
+                            .padding(.top, 4)
                         }
                         Spacer(minLength: CheinSpace.side)
                         Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
@@ -751,6 +882,7 @@ struct TemplateEditorScreen: View {
     private var draftBanner: some View {
         let stamp = savedHour.map { hour in String(format: "%02d:%02d", hour, savedMinute ?? 0) }
         return banner(
+            "doc.text",
             CheinCopy(
                 zh: stamp.map { "草稿已保存 · 今天 \($0)" } ?? "草稿已保存",
                 en: stamp.map { "Draft saved · Today \($0)" } ?? "Draft saved"
@@ -761,69 +893,139 @@ struct TemplateEditorScreen: View {
     }
 
     private var submittingBanner: some View {
-        banner(CheinCopy(zh: "正在提交审核…", en: "Submitting for review…"), CheinCopy(zh: "请稍候，内容已保留。", en: "Please wait. Your content is saved."), CheinColor.accent)
+        banner("clock", CheinCopy(zh: "正在提交审核…", en: "Submitting for review…"), CheinCopy(zh: "请稍候，内容已保留。", en: "Please wait. Your content is saved."), CheinColor.accent)
+            .accessibilityAddTraits(.updatesFrequently)
     }
 
     private var rejectedBanner: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L18Label(copy: CheinCopy(zh: "未通过审核", en: "Didn't pass review"), style: .body, weight: .semibold)
-            L18Label(copy: CheinCopy(zh: "封面图包含第三方商标，请替换后重新提交", en: "The cover image contains a third-party trademark. Please replace it and resubmit"), style: .footnote, color: CheinColor.textSecondary)
-            Button(action: publish) {
-                Text(CheinCopy(zh: "修改后重新提交", en: "Resubmit after editing").text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .background(CheinColor.destructive, in: Capsule())
-            }
-            .buttonStyle(L18PressStyle())
-        }
-        .padding(CheinSpace.side)
-        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
+        banner(
+            "exclamationmark.triangle",
+            CheinCopy(zh: "未通过审核", en: "Didn't pass review"),
+            CheinCopy(zh: "封面图包含第三方商标，请替换后重新提交", en: "The cover image contains a third-party trademark. Please replace it and resubmit"),
+            CheinColor.destructive,
+            action: (CheinCopy(zh: "修改后重新提交", en: "Resubmit after editing"), publish)
+        )
     }
 
     private var failedBanner: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L18Label(copy: CheinCopy(zh: "玩法没有发布成功", en: "Gameplay wasn’t published"), style: .body, weight: .semibold)
-            L18Label(copy: CheinCopy(zh: "网络暂时不可用，内容已保留，请重试", en: "Network is temporarily unavailable; your content is saved. Please retry"), style: .footnote, color: CheinColor.textSecondary)
-            Button(action: publish) {
-                Text(L18Copy.retry.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .background(CheinColor.destructive, in: Capsule())
-            }
-            .buttonStyle(L18PressStyle())
-        }
-        .padding(CheinSpace.side)
-        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.cardGap)
+        banner(
+            "wifi.slash",
+            CheinCopy(zh: "玩法没有发布成功", en: "Gameplay wasn’t published"),
+            CheinCopy(zh: "网络暂时不可用，内容已保留，请重试", en: "Network is temporarily unavailable; your content is saved. Please retry"),
+            CheinColor.destructive,
+            action: (L18Copy.retry, publish)
+        )
+        .padding(.top, CheinSpace.side + 2)
     }
 
-    private func banner(_ title: CheinCopy, _ message: CheinCopy, _ ink: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            L18Label(copy: title, style: .body, weight: .semibold)
-            L18Label(copy: message, style: .footnote, color: CheinColor.textSecondary)
+    /// Prototype `.topic-template-pt-banner`: tinted strip, glyph, white title, tinted message, optional small danger button.
+    private func banner(_ symbol: String, _ title: CheinCopy, _ message: CheinCopy, _ ink: Color, action: (CheinCopy, () -> Void)? = nil) -> some View {
+        HStack(alignment: .top, spacing: CheinRadius.xs + 2) {
+            Image(systemName: symbol)
+                .font(.chein(.body))
+                .foregroundStyle(ink)
+                .padding(.top, 1)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                L18Label(copy: title, style: .body, weight: .semibold)
+                L18Label(copy: message, style: .footnote, color: ink)
+                if let action {
+                    Button {
+                        warnTick += 1
+                        action.1()
+                    } label: {
+                        Text(action.0.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.destructive)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.destructive.opacity(0.16), in: Capsule())
+                    }
+                    .buttonStyle(L18PressStyle())
+                    .padding(.top, CheinRadius.xs + 2)
+                    .disabled(busy)
+                }
+            }
+            Spacer(minLength: 0)
         }
+        .padding(.vertical, CheinRadius.s)
+        .padding(.horizontal, CheinRadius.s + 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(CheinSpace.side)
         .background(ink.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 4)
+        .padding(.bottom, CheinRadius.xs + 2)
+        .accessibilityElement(children: .contain)
     }
 
-    private func gate(_ title: CheinCopy, _ detail: CheinCopy, _ button: CheinCopy, go: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Image(systemName: "person")
+    /// Prototype `.state-box`: bordered, centred, round glyph tile, 20 pt title, reason, one white button.
+    private func gate(_ symbol: String, _ title: CheinCopy, _ detail: CheinCopy, _ button: CheinCopy, busy: Bool = false, go: @escaping () -> Void) -> some View {
+        VStack(spacing: CheinRadius.xs + 2) {
+            Image(systemName: symbol)
                 .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            L18Label(copy: title, style: .title3, weight: .semibold)
-            L18Label(copy: detail, style: .body, color: CheinColor.textSecondary)
-            CheinButton(button.text(lang), action: go)
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .accessibilityHidden(true)
+            L18Label(copy: title, style: .title3, weight: .bold, align: .center)
+            L18Label(copy: detail, style: .body, color: CheinColor.textSecondary, align: .center)
+            L18TplBarButton(title: button, primary: true, busy: busy, enabled: true, action: go)
+                .padding(.top, 4)
         }
-        .padding(CheinSpace.side)
+        .padding(.vertical, CheinSpace.sectionTop + 6)
+        .padding(.horizontal, CheinSpace.side + 4)
+        .frame(maxWidth: .infinity)
+        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
+        .padding(.horizontal, CheinSpace.titleToContent)
+        .padding(.top, CheinSpace.sectionTop + 10)
         .frame(maxHeight: .infinity, alignment: .top)
+        .modifier(L18TplRise())
+    }
+
+    /// Prototype `ui.skeleton('detail')`: a 260 pt hero, a title bar, a meta bar, two 120 pt blocks.
+    private var loadingSkeleton: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            CheinColor.surface
+                .frame(maxWidth: .infinity)
+                .frame(height: CheinSpace.rowHeight * 4 + CheinRadius.s)
+                .padding(.bottom, CheinRadius.xs / 2)
+            Group {
+                CheinRadius.continuous(CheinRadius.s).fill(CheinColor.surface)
+                    .frame(height: CheinSpace.titleToContent + 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.trailing, CheinSpace.rowHeight * 2)
+                CheinRadius.continuous(CheinRadius.s).fill(CheinColor.surface)
+                    .frame(height: CheinSpace.side)
+                    .padding(.trailing, CheinSpace.rowHeight * 3)
+                CheinRadius.continuous(CheinRadius.s).fill(CheinColor.surface)
+                    .frame(height: CheinSpace.rowHeight * 2 - 4)
+                CheinRadius.continuous(CheinRadius.s).fill(CheinColor.surface)
+                    .frame(height: CheinSpace.rowHeight * 2 - 4)
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .opacity(pulse ? 0.55 : 1)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(CheinMotion.push.repeatForever(autoreverses: true)) { pulse = true }
+        }
+    }
+
+    /// Prototype `ui.error` retry: spinner 0.9 s, then the editor with a success tap.
+    private func reload() {
+        guard !reloading else { return }
+        reloading = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard reloading, live == "error" else { return }
+            reloading = false
+            reloaded += 1
+            draft = EditorDraft()
+            live = "normal"
+        }
     }
 
     @ViewBuilder
@@ -841,10 +1043,18 @@ struct TemplateEditorScreen: View {
                 L18MenuItem(id: "discard", title: CheinCopy(zh: "放弃编辑", en: "Discard edits"), destructive: true)
             ]) { item in
                 overlay = nil
-                if item.id == "preview" { openPreview(game: draft.game, start: "arrival") }
-                else if item.id == "draft" { saveDraft() }
-                else if item.id == "share" { overlay = .share }
-                else { confirmDiscard() }
+                // Prototype preview2 / share: the action sheet closes first, the next sheet rises 0.32 s later.
+                if item.id == "preview" || item.id == "share" {
+                    let id = item.id
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 320_000_000)
+                        if id == "preview" { openPreview(game: draft.game, start: "arrival") } else { overlay = .share }
+                    }
+                } else if item.id == "draft" {
+                    saveDraft()
+                } else {
+                    confirmDiscard()
+                }
             }
         case .share:
             L18ShareSheet(message: CheinCopy(zh: draft.title.isEmpty ? "未命名玩法" : draft.title, en: draft.title.isEmpty ? "Untitled game" : L18English.of(draft.title)))
@@ -870,7 +1080,11 @@ struct TemplateEditorScreen: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: CheinRadius.xs) {
                         ForEach(tabs.indices, id: \.self) { index in
-                            CheinChip(tabs[index].title.text(lang), isOn: gameTab == index) { gameTab = index }
+                            CheinChip(tabs[index].title.text(lang), isOn: gameTab == index) {
+                                guard gameTab != index else { return }
+                                picks += 1
+                                withAnimation(CheinMotion.glass) { gameTab = index }
+                            }
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -881,7 +1095,8 @@ struct TemplateEditorScreen: View {
                             report(reason)
                             return
                         }
-                        gamePick = game.key
+                        picks += 1
+                        withAnimation(CheinMotion.glass) { gamePick = game.key }
                     } label: {
                         HStack(spacing: CheinSpace.cardGap) {
                             Image(systemName: game.symbol)
@@ -902,6 +1117,11 @@ struct TemplateEditorScreen: View {
                     }
                     .buttonStyle(L18PressStyle())
                     .accessibilityAddTraits(gamePick == game.key ? .isSelected : [])
+                    Rectangle()
+                        .fill(CheinColor.textTertiary.opacity(0.4))
+                        .frame(height: 0.5)
+                        .padding(.leading, CheinSpace.side + CheinHit.minimum + CheinSpace.cardGap)
+                        .accessibilityHidden(true)
                 }
                 HStack(spacing: CheinSpace.cardGap) {
                     if let game = EditorGames.find(gamePick) {
@@ -911,8 +1131,13 @@ struct TemplateEditorScreen: View {
                         }
                         Spacer(minLength: CheinSpace.side)
                         Button {
+                            // Prototype gprev: close the picker, then the preview rises at 点位任务 0.32 s later.
                             overlay = nil
-                            openPreview(game: game.key, start: "challenge")
+                            let key = game.key
+                            Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 320_000_000)
+                                openPreview(game: key, start: "challenge")
+                            }
                         } label: {
                             L18Label(copy: CheinCopy(zh: "预览", en: "Preview"), style: .footnote, weight: .semibold)
                                 .padding(.horizontal, CheinSpace.cardGap)
@@ -986,7 +1211,9 @@ struct TemplateEditorScreen: View {
                     ForEach(EditorGames.cats, id: \.key) { cat in
                         let on = catPick.contains(cat.key)
                         Button {
-                            if on { catPick.removeAll { $0 == cat.key } } else { catPick.append(cat.key) }
+                            withAnimation(CheinMotion.glass) {
+                                if on { catPick.removeAll { $0 == cat.key } } else { catPick.append(cat.key) }
+                            }
                         } label: {
                             VStack(spacing: 6) {
                                 Circle().fill(cat.ink.opacity(0.85)).frame(width: 38, height: 38)
@@ -1009,7 +1236,7 @@ struct TemplateEditorScreen: View {
                                 }
                             }
                         }
-                        .buttonStyle(L18PressStyle())
+                        .buttonStyle(L18PressStyle(scale: 0.95))
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
@@ -1080,6 +1307,7 @@ struct TemplateEditorScreen: View {
                 L18SheetHeader(title: spec.title, onClose: { overlay = nil })
                 ForEach(spec.options) { option in
                     Button {
+                        picks += 1
                         applyChoice(kind, option.key)
                     } label: {
                         HStack {
@@ -1088,9 +1316,9 @@ struct TemplateEditorScreen: View {
                                 if let sub = option.sub { L18Label(copy: sub, style: .footnote, color: CheinColor.textTertiary) }
                             }
                             Spacer(minLength: CheinSpace.side)
-                            if spec.value == option.key {
-                                Image(systemName: "checkmark").font(.chein(.body, weight: .bold))
-                            }
+                            Image(systemName: "checkmark")
+                                .font(.chein(.body, weight: .bold))
+                                .opacity(spec.value == option.key ? 1 : 0)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
@@ -1114,7 +1342,7 @@ struct TemplateEditorScreen: View {
             onPick: { item in
                 overlay = nil
                 if item.id == "remove" {
-                    draft.tools.removeAll { $0 == key }
+                    withAnimation(reduceMotion ? nil : CheinMotion.pop) { draft.tools.removeAll { $0 == key } }
                     touch()
                     report(CheinCopy(zh: "已移除", en: "Removed"))
                 } else {
@@ -1230,52 +1458,213 @@ struct TemplateEditorScreen: View {
         .overlay(CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
     }
 
-    private func hold(move: @escaping (Int) -> Void, delete: @escaping () -> Void) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.35).sequenced(before: DragGesture(minimumDistance: CheinRadius.xs))
+    // MARK: long-press drag (prototype dnd.js): hold 0.35 s to lift (medium tap), drag to reorder, drop on the bin to delete
+
+    /// Where siblings slide while a card is lifted: every card the lifted one passed moves by its height plus the gap.
+    private func shift(group: String, index: Int, keys: [String]) -> CGFloat {
+        guard let lift, lift.group == group, keys.indices.contains(index), lift.key != keys[index], !lift.hot else { return 0 }
+        let step = (sizes[lift.key]?.height ?? CheinSpace.rowHeight) + CheinSpace.cardGap
+        if lift.from < lift.to, index > lift.from, index <= lift.to { return -step }
+        if lift.from > lift.to, index < lift.from, index >= lift.to { return step }
+        return 0
+    }
+
+    /// Prototype landing rule: count the slot midpoints the lifted card's midpoint has passed.
+    private func target(keys: [String], from: Int, dy: CGFloat) -> Int {
+        guard keys.indices.contains(from) else { return from }
+        var tops: [CGFloat] = []
+        var y: CGFloat = 0
+        for key in keys {
+            tops.append(y)
+            y += (sizes[key]?.height ?? CheinSpace.rowHeight) + CheinSpace.cardGap
+        }
+        let mid = tops[from] + (sizes[keys[from]]?.height ?? CheinSpace.rowHeight) / 2 + dy
+        var to = from
+        for index in keys.indices {
+            let center = tops[index] + (sizes[keys[index]]?.height ?? CheinSpace.rowHeight) / 2
+            if index < from, mid < center { to = min(to, index) }
+            if index > from, mid > center { to = max(to, index) }
+        }
+        return to
+    }
+
+    /// Story pictures sit in a four-column grid, so they land by column and row.
+    private func gridTarget(key: String, from: Int, count: Int, dx: CGFloat, dy: CGFloat) -> Int {
+        let cell = sizes[key] ?? CGSize(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+        let col = Int((dx / max(cell.width + CheinRadius.xs, 1)).rounded())
+        let row = Int((dy / max(cell.height + CheinRadius.xs, 1)).rounded())
+        return min(max(from + row * 4 + col, 0), max(count - 1, 0))
+    }
+
+    private func liftState(group: String, key: String, index: Int, keys: [String], grid: Bool, drag: DragGesture.Value?) -> L18TplLift {
+        var next = L18TplLift(group: group, key: key, from: index, to: index)
+        if let current = lift, current.key == key { next = current }
+        guard let drag else { return next }
+        next.dx = grid ? drag.translation.width : drag.translation.width * 0.15
+        next.dy = drag.translation.height
+        next.hot = screenBottom > 0 && drag.location.y > screenBottom - L18TplLift.band
+        if next.hot {
+            next.to = next.from
+        } else if grid {
+            next.to = gridTarget(key: key, from: next.from, count: keys.count, dx: drag.translation.width, dy: drag.translation.height)
+        } else {
+            next.to = target(keys: keys, from: next.from, dy: next.dy)
+        }
+        return next
+    }
+
+    private func liftGesture(group: String, key: String, index: Int, keys: @escaping () -> [String], grid: Bool = false) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.35)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .updating($holding) { value, state, _ in
+                if case .second(true, _) = value { state = true }
+            }
             .onChanged { value in
-                if case .second(true, let drag?) = value {
-                    trashHot = drag.translation.height > CheinSpace.rowHeight
+                guard !busy, case .second(true, let drag) = value else { return }
+                if lift?.key != key {
+                    focus = nil
+                    liftTick += 1
                 }
+                lift = liftState(group: group, key: key, index: index, keys: keys(), grid: grid, drag: drag)
             }
             .onEnded { value in
-                trashHot = false
-                guard case .second(true, let drag?) = value else { return }
-                if drag.translation.height > CheinSpace.rowHeight * 2 {
-                    delete()
-                } else {
-                    let steps = Int((drag.translation.height / CheinSpace.rowHeight).rounded())
-                    if steps != 0 { move(steps) }
+                guard !busy, case .second(true, let drag) = value else { return }
+                let done = liftState(group: group, key: key, index: index, keys: keys(), grid: grid, drag: drag)
+                withAnimation(reduceMotion ? nil : CheinMotion.pop) {
+                    lift = nil
+                    drop(done)
                 }
             }
     }
 
+    private func drop(_ done: L18TplLift) {
+        if done.hot {
+            deleteSlot(done)
+            return
+        }
+        guard done.to != done.from else { return }
+        switch done.group {
+        case "rules":
+            guard draft.rules.indices.contains(done.from), draft.rules.indices.contains(done.to) else { return }
+            let item = draft.rules.remove(at: done.from)
+            draft.rules.insert(item, at: done.to)
+        case "beats":
+            guard draft.beats.indices.contains(done.from), draft.beats.indices.contains(done.to) else { return }
+            let item = draft.beats.remove(at: done.from)
+            draft.beats.insert(item, at: done.to)
+        default:
+            guard let beat = beatIndex(forImageGroup: done.group) else { return }
+            var images = draft.beats[beat].images
+            guard images.indices.contains(done.from), images.indices.contains(done.to) else { return }
+            let item = images.remove(at: done.from)
+            images.insert(item, at: done.to)
+            draft.beats[beat].images = images
+        }
+        dirty = true
+        picks += 1
+    }
+
+    /// Dropping on the bin deletes at once and offers the 4 s undo pill; lists keep at least one row.
+    private func deleteSlot(_ done: L18TplLift) {
+        switch done.group {
+        case "rules":
+            guard draft.rules.count > 1 else {
+                report(CheinCopy(zh: "至少保留一项", en: "Keep at least one"))
+                return
+            }
+            guard draft.rules.indices.contains(done.from) else { return }
+            let snap = draft.rules
+            draft.rules.remove(at: done.from)
+            errors["rules"] = nil
+            offerUndo(rules: snap)
+        case "beats":
+            guard draft.beats.count > 1 else {
+                report(CheinCopy(zh: "至少保留一项", en: "Keep at least one"))
+                return
+            }
+            guard draft.beats.indices.contains(done.from) else { return }
+            let snap = draft.beats
+            draft.beats.remove(at: done.from)
+            offerUndo(beats: snap)
+        default:
+            guard let beat = beatIndex(forImageGroup: done.group), draft.beats[beat].images.indices.contains(done.from) else { return }
+            let snap = EditorImageSnap(beatID: draft.beats[beat].id, images: draft.beats[beat].images)
+            draft.beats[beat].images.remove(at: done.from)
+            offerUndo(images: snap)
+        }
+        dirty = true
+    }
+
+    private func beatIndex(forImageGroup group: String) -> Int? {
+        guard group.hasPrefix("img-") else { return nil }
+        let id = String(group.dropFirst(4))
+        return draft.beats.firstIndex { $0.id.uuidString == id }
+    }
+
+    /// Prototype bin: a frosted 86 pt slab that springs up from the bottom on lift and turns red under the finger.
+    private var trash: some View {
+        let hot = lift?.hot == true
+        return VStack(spacing: 4) {
+            Image(systemName: "trash")
+                .font(.chein(.title2))
+                .scaleEffect(hot ? 1.25 : 1)
+                .rotationEffect(.degrees(hot ? -8 : 0))
+            L18Label(copy: CheinCopy(zh: "拖到这里删除", en: "Drag here to delete"), style: .footnote, weight: .semibold, color: hot ? CheinColor.textPrimary : CheinColor.textSecondary, align: .center)
+        }
+        .foregroundStyle(hot ? CheinColor.textPrimary : CheinColor.textSecondary)
+        .frame(maxWidth: .infinity, minHeight: L18TplLift.binHeight)
+        .background {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                (hot ? CheinColor.destructive.opacity(0.85) : CheinColor.surface.opacity(0.62))
+            }
+        }
+        .clipShape(CheinRadius.continuous(CheinRadius.l))
+        .overlay(CheinRadius.continuous(CheinRadius.l).strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
+        .padding(.horizontal, CheinRadius.s)
+        .padding(.bottom, CheinRadius.s + 2)
+        .offset(y: lift == nil ? L18TplLift.binHeight * 1.3 + CheinSpace.side : 0)
+        .opacity(lift == nil ? 0 : 1)
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: lift == nil)
+        .animation(reduceMotion ? nil : CheinMotion.glass, value: hot)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var hasUndo: Bool { undoBeats != nil || undoRules != nil || undoImages != nil }
+
     private var undoChrome: some View {
         VStack(spacing: CheinSpace.cardGap) {
-            if trashHot {
-                L18Label(copy: CheinCopy(zh: "拖到这里删除", en: "Drag here to delete"), style: .footnote, weight: .semibold, color: CheinColor.destructive, align: .center)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-                    .background(CheinColor.destructive.opacity(0.18), in: Capsule())
-                    .padding(.horizontal, CheinSpace.side)
-            }
-            if undoBeats != nil || undoRules != nil || undoImages != nil {
-                HStack(spacing: CheinSpace.cardGap) {
-                    L18Label(copy: CheinCopy(zh: "已删除", en: "Deleted"), style: .footnote)
+            if hasUndo {
+                HStack(spacing: CheinSpace.cardGap - 2) {
+                    L18Label(copy: CheinCopy(zh: "已删除", en: "Deleted"), style: .footnote, weight: .medium)
                     Button(action: undoDelete) {
                         L18Label(copy: CheinCopy(zh: "撤销", en: "Undo"), style: .footnote, weight: .semibold)
-                            .padding(.horizontal, CheinSpace.cardGap)
+                            .padding(.horizontal, CheinSpace.cardGap - 2)
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Capsule())
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(L18PressStyle())
+                    .accessibilityLabel(Text(CheinCopy(zh: "撤销删除", en: "Undo delete").text(lang)))
                 }
-                .padding(.leading, CheinSpace.side)
+                .padding(.leading, CheinSpace.side + 2)
                 .padding(.trailing, CheinRadius.xs)
-                .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.surface, in: Capsule())
+                .padding(.vertical, 2)
+                .background(.ultraThinMaterial, in: Capsule())
+                .background(CheinColor.surface.opacity(0.9), in: Capsule())
+                .overlay(Capsule().strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .accessibilityElement(children: .contain)
             }
-            if let toast { L18Toast(copy: toast) }
+            if let toast {
+                L18Toast(copy: toast)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
         }
-        .padding(.bottom, CheinSpace.sectionTop)
+        .padding(.bottom, CheinSpace.sectionTop - 2)
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: hasUndo)
+        .animation(CheinMotion.glass, value: toast)
     }
 
     private func text(_ keyPath: WritableKeyPath<EditorDraft, String>, limit: Int = 0, digits: Bool = false, newlines: Bool = true, clear: String? = nil) -> Binding<String> {
@@ -1322,79 +1711,16 @@ struct TemplateEditorScreen: View {
 
     private func touch() { dirty = true }
 
-    private func moveRule(_ index: Int, _ delta: Int) {
-        let dest = index + delta
-        guard draft.rules.indices.contains(dest) else { return }
-        let item = draft.rules.remove(at: index)
-        draft.rules.insert(item, at: dest)
-        dirty = true
-    }
-
-    private func deleteRule(_ index: Int) {
-        guard draft.rules.indices.contains(index) else { return }
-        guard draft.rules.count > 1 else {
-            report(CheinCopy(zh: "至少保留一项", en: "Keep at least one"))
-            return
-        }
-        let rule = draft.rules[index]
-        let blank = rule.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if blank {
-            performRuleDelete(rule.id)
-        } else {
-            let snippet = String(rule.text.prefix(40))
-            ask = L18Ask(
-                title: CheinCopy(zh: "删除第 \(index + 1) 步？", en: "Delete step \(index + 1)?"),
-                message: CheinCopy(zh: snippet, en: L18English.of(snippet)),
-                confirm: L18Copy.delete,
-                cancel: L18Copy.cancel,
-                danger: true,
-                action: .deleteRule(rule.id)
-            )
-        }
-    }
-
     private func performRuleDelete(_ id: UUID) {
         guard let index = draft.rules.firstIndex(where: { $0.id == id }) else { return }
         guard draft.rules.count > 1 else {
             report(CheinCopy(zh: "至少保留一项", en: "Keep at least one"))
             return
         }
-        let step = index + 1
         let snap = draft.rules
-        draft.rules.remove(at: index)
+        withAnimation(CheinMotion.pop) { _ = draft.rules.remove(at: index) }
         dirty = true
         offerUndo(rules: snap)
-        report(CheinCopy(zh: "已删除第 \(step) 步", en: "Deleted No. \(step)"))
-    }
-
-    private func moveBeat(_ index: Int, _ delta: Int) {
-        let dest = index + delta
-        guard draft.beats.indices.contains(dest) else { return }
-        let item = draft.beats.remove(at: index)
-        draft.beats.insert(item, at: dest)
-        dirty = true
-    }
-
-    private func deleteBeat(_ index: Int) {
-        guard draft.beats.indices.contains(index) else { return }
-        guard draft.beats.count > 1 else {
-            report(CheinCopy(zh: "至少保留一项", en: "Keep at least one"))
-            return
-        }
-        let beat = draft.beats[index]
-        let blank = beat.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && beat.images.isEmpty
-        if blank {
-            performBeatDelete(beat.id)
-        } else {
-            ask = L18Ask(
-                title: CheinCopy(zh: "删除这个时间节点？", en: "Delete this milestone?"),
-                message: CheinCopy(zh: "这一段的文字和配图会一起删除。", en: "The text and images in this section will be deleted together."),
-                confirm: L18Copy.delete,
-                cancel: L18Copy.cancel,
-                danger: true,
-                action: .deleteBeat(beat.id)
-            )
-        }
     }
 
     private func performBeatDelete(_ id: UUID) {
@@ -1404,7 +1730,7 @@ struct TemplateEditorScreen: View {
             return
         }
         let snap = draft.beats
-        draft.beats.remove(at: index)
+        withAnimation(CheinMotion.pop) { _ = draft.beats.remove(at: index) }
         dirty = true
         offerUndo(beats: snap)
     }
@@ -1417,10 +1743,12 @@ struct TemplateEditorScreen: View {
     }
 
     private func undoDelete() {
-        if let beats = undoBeats { draft.beats = beats }
-        if let rules = undoRules { draft.rules = rules }
-        if let snap = undoImages, let index = draft.beats.firstIndex(where: { $0.id == snap.beatID }) {
-            draft.beats[index].images = snap.images
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) {
+            if let beats = undoBeats { draft.beats = beats }
+            if let rules = undoRules { draft.rules = rules }
+            if let snap = undoImages, let index = draft.beats.firstIndex(where: { $0.id == snap.beatID }) {
+                draft.beats[index].images = snap.images
+            }
         }
         undoBeats = nil
         undoRules = nil
@@ -1433,8 +1761,8 @@ struct TemplateEditorScreen: View {
     private func expireUndo() async {
         let token = undoToken
         guard token > 0 else { return }
-        // Prototype drag-delete keeps the undo pill for 5s. CheinMotion has no 5s duration.
-        try? await Task.sleep(nanoseconds: 5_000_000_000)
+        // Undo window is 4 s everywhere (OPEN.md; CheinUndo.window).
+        try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
         guard !Task.isCancelled, token == undoToken else { return }
         undoBeats = nil
         undoRules = nil
@@ -1446,9 +1774,34 @@ struct TemplateEditorScreen: View {
             report(CheinCopy(zh: "每个节点最多6张", en: "Up to 6 per node"))
             return
         }
-        draft.beats[index].images.append(draft.beats[index].images.count)
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) {
+            draft.beats[index].images.append(draft.beats[index].images.count)
+        }
         dirty = true
         report(CheinCopy(zh: "已添加图片", en: "Image added"))
+    }
+
+    /// Prototype ruleadd: the new step springs in, scrolls into view if needed, and takes focus.
+    private func addRule() {
+        guard draft.rules.count < 10 else {
+            report(CheinCopy(zh: "最多 10 步", en: "Up to 10 steps"))
+            return
+        }
+        let rule = EditorRule()
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) { draft.rules.append(rule) }
+        dirty = true
+        reveal = rule.id.uuidString
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 60_000_000)
+            focus = rule.id.uuidString
+        }
+    }
+
+    private func addBeat() {
+        let beat = EditorBeat()
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) { draft.beats.append(beat) }
+        dirty = true
+        reveal = beat.id.uuidString
     }
 
     private func commitGame() {
@@ -1459,7 +1812,9 @@ struct TemplateEditorScreen: View {
             errors["finish"] = nil
             report(CheinCopy(zh: "已选择「\(name?.zh ?? "")」", en: "Selected “\(name?.en ?? "")”"))
         }
-        if !draft.modules.contains("finish") { draft.modules.insert("finish", at: 0) }
+        if !draft.modules.contains("finish") {
+            withAnimation(reduceMotion ? nil : CheinMotion.pop) { draft.modules.insert("finish", at: 0) }
+        }
         dirty = true
         overlay = nil
     }
@@ -1469,15 +1824,17 @@ struct TemplateEditorScreen: View {
             report(CheinCopy(zh: "请先选择主玩法", en: "Choose a main game mode first"))
             return
         }
-        if let index = draft.tools.firstIndex(of: tool.key) {
-            draft.tools.remove(at: index)
-            if tool.key == "voice" {
-                draft.modules.removeAll { $0 == "voice" }
-                draft.voice = ""
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) {
+            if let index = draft.tools.firstIndex(of: tool.key) {
+                draft.tools.remove(at: index)
+                if tool.key == "voice" {
+                    draft.modules.removeAll { $0 == "voice" }
+                    draft.voice = ""
+                }
+            } else {
+                draft.tools.append(tool.key)
+                if tool.key == "voice", !draft.modules.contains("voice") { draft.modules.append("voice") }
             }
-        } else {
-            draft.tools.append(tool.key)
-            if tool.key == "voice", !draft.modules.contains("voice") { draft.modules.append("voice") }
         }
         dirty = true
     }
@@ -1492,11 +1849,14 @@ struct TemplateEditorScreen: View {
 
     private func addModule(_ key: String) {
         guard !draft.modules.contains(key) else { return }
-        draft.modules.append(key)
-        if key == "reward" || key == "voice" { adv = true }
-        if key == "voice", !draft.tools.contains("voice") { draft.tools.append("voice") }
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) {
+            draft.modules.append(key)
+            if key == "reward" || key == "voice" { adv = true }
+            if key == "voice", !draft.tools.contains("voice") { draft.tools.append("voice") }
+        }
         dirty = true
         overlay = nil
+        reveal = key == "voice" ? "voice" : key
         let name = EditorGames.module(key)?.title
         report(CheinCopy(zh: "已添加「\(name?.zh ?? "")」", en: "Added “\(name?.en ?? "")”"))
     }
@@ -1609,7 +1969,13 @@ struct TemplateEditorScreen: View {
     private func goError() {
         let first = EditorDraft.errorOrder.first { errors[$0] != nil }
         if first == "reward" || first == "voice" { adv = true }
-        scrollTarget = first
+        scrollTarget = first ?? "finish"
+        if first == "title" {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                focus = "title"
+            }
+        }
     }
 
     private func validate(draft isDraft: Bool) -> [String: String] {
@@ -1672,12 +2038,14 @@ struct TemplateEditorScreen: View {
     }
 
     private func removeModule(_ key: String) {
-        draft.modules.removeAll { $0 == key }
-        errors[key] = nil
-        if key == "finish" { draft.game = "" }
-        if key == "reward" { draft.rwCoupon = false; draft.rwMedal = false; draft.coupon = "" }
-        if key == "voice" { draft.voice = ""; draft.tools.removeAll { $0 == "voice" } }
-        if key == "story" { draft.beats = [EditorBeat()] }
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) {
+            draft.modules.removeAll { $0 == key }
+            errors[key] = nil
+            if key == "finish" { draft.game = "" }
+            if key == "reward" { draft.rwCoupon = false; draft.rwMedal = false; draft.coupon = "" }
+            if key == "voice" { draft.voice = ""; draft.tools.removeAll { $0 == "voice" } }
+            if key == "story" { draft.beats = [EditorBeat()] }
+        }
         dirty = true
         report(CheinCopy(zh: "移除成功", en: "Removed"))
     }
@@ -1692,9 +2060,17 @@ struct TemplateEditorScreen: View {
         saving = false
         savedHour = nil
         savedMinute = nil
+        reloading = false
+        lift = nil
+        undoBeats = nil
+        undoRules = nil
+        undoImages = nil
     }
 
-    private func report(_ copy: CheinCopy) { toast = copy }
+    private func report(_ copy: CheinCopy) {
+        toast = copy
+        toastSeq += 1
+    }
     private func zh(_ message: String) -> CheinCopy { CheinCopy(zh: message, en: EditorDraft.errorEnglish(message)) }
 
     private var presentCopy: CheinCopy {
@@ -1724,18 +2100,20 @@ struct TemplateEditorScreen: View {
     private var couponCopy: (title: CheinCopy, sub: CheinCopy)? { EditorGames.coupon(draft.coupon) }
 }
 
+/// Prototype `.tt5-auto` textarea: grows with the text and never clips it.
 private struct EditorBox: View {
     @Binding var text: String
     var placeholder: CheinCopy
     var label: CheinCopy
+    var minLines: Int = 2
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         TextField(placeholder.text(lang), text: $text, axis: .vertical)
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
-            .lineLimit(2...6)
-            .frame(minHeight: CheinSpace.fieldHeight, alignment: .topLeading)
+            .lineLimit(minLines...)
+            .frame(minHeight: minLines > 1 ? CheinSpace.fieldHeight : CheinHit.minimum, alignment: .topLeading)
             .padding(CheinSpace.cardGap)
             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
             .accessibilityLabel(Text(label.text(lang)))
@@ -1781,8 +2159,16 @@ private struct EditorGameSettings: View {
     var dirty: () -> Void
     var note: (CheinCopy) -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var picks = 0
 
     var body: some View {
+        Group { settings }
+            .cheinHaptic(.selection, trigger: picks)
+    }
+
+    @ViewBuilder
+    private var settings: some View {
         switch draft.game {
         case "qaText":
             labeled(CheinCopy(zh: "问题", en: "Question"), required: true) { EditorBox(text: text(\.q, 0, "finish"), placeholder: CheinCopy(zh: "例如：这座桥建于哪一年？", en: "e.g. In what year was this bridge built?"), label: CheinCopy(zh: "问题", en: "Question")) }
@@ -1796,7 +2182,8 @@ private struct EditorGameSettings: View {
                         Button {
                             var opts = draft.opts
                             for cursor in opts.indices { opts[cursor].ok = cursor == index }
-                            draft.opts = opts
+                            picks += 1
+                            withAnimation(CheinMotion.glass) { draft.opts = opts }
                             dirty()
                         } label: {
                             ZStack {
@@ -1819,10 +2206,13 @@ private struct EditorGameSettings: View {
                         EditorLine(text: optionText(index), placeholder: CheinCopy(zh: "选项 \(["A", "B", "C", "D"][min(index, 3)])", en: "Option \(["A", "B", "C", "D"][min(index, 3)])"), label: CheinCopy(zh: "选项", en: "Options"))
                         if draft.opts.count > 2 {
                             Button {
-                                guard draft.opts.count > 2 else { return }
+                                guard draft.opts.count > 2 else {
+                                    note(CheinCopy(zh: "至少需要 2 个选项", en: "At least 2 options required"))
+                                    return
+                                }
                                 var opts = draft.opts
                                 opts.remove(at: index)
-                                draft.opts = opts
+                                withAnimation(reduceMotion ? nil : CheinMotion.pop) { draft.opts = opts }
                                 dirty()
                             } label: {
                                 Image(systemName: "xmark")
@@ -1833,6 +2223,7 @@ private struct EditorGameSettings: View {
                             .accessibilityLabel(Text(CheinCopy(zh: "删除选项 \(["A", "B", "C", "D"][min(index, 3)])", en: "Delete option \(["A", "B", "C", "D"][min(index, 3)])").text(lang)))
                         }
                     }
+                    .transition(.l18TplInsert)
                 }
             }
             if draft.opts.count < 4 {
@@ -1843,7 +2234,7 @@ private struct EditorGameSettings: View {
                     }
                     var opts = draft.opts
                     opts.append(EditorOption())
-                    draft.opts = opts
+                    withAnimation(reduceMotion ? nil : CheinMotion.pop) { draft.opts = opts }
                     dirty()
                 } label: {
                     HStack(spacing: 6) {
@@ -1892,7 +2283,8 @@ private struct EditorGameSettings: View {
                     Button {
                         var next = draft
                         next.tier = item.0
-                        draft = next
+                        if draft.tier != item.0 { picks += 1 }
+                        withAnimation(CheinMotion.glass) { draft = next }
                         dirty()
                     } label: {
                         Text(CheinCopy(zh: item.1, en: item.2).text(lang))
@@ -1937,7 +2329,7 @@ private struct EditorGameSettings: View {
                         Button {
                             var cards = draft.cards
                             cards.remove(at: index)
-                            draft.cards = cards
+                            withAnimation(reduceMotion ? nil : CheinMotion.pop) { draft.cards = cards }
                             dirty()
                         } label: {
                             Image(systemName: "xmark").foregroundStyle(CheinColor.destructive).frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -1951,7 +2343,7 @@ private struct EditorGameSettings: View {
                 Button {
                     var cards = draft.cards
                     cards.append("")
-                    draft.cards = cards
+                    withAnimation(reduceMotion ? nil : CheinMotion.pop) { draft.cards = cards }
                     dirty()
                 } label: {
                     HStack(spacing: 6) {
@@ -2038,6 +2430,8 @@ private struct EditorPreview: View {
     var close: () -> Void
     var report: (CheinCopy) -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pickTick = 0
 
     var body: some View {
         let step = play.steps.isEmpty ? "arrival" : play.steps[min(play.index, play.steps.count - 1)]
@@ -2055,8 +2449,13 @@ private struct EditorPreview: View {
                         Capsule().fill(index <= play.index ? CheinColor.textPrimary : CheinColor.textTertiary).frame(height: 3)
                     }
                 }
+                .animation(CheinMotion.glass, value: play.index)
                 L18Label(copy: CheinCopy(zh: "\(PreviewPlay.label(step).zh) \(play.index + 1) / \(play.steps.count)", en: "\(PreviewPlay.label(step).en) \(play.index + 1) / \(play.steps.count)"), style: .footnote, color: CheinColor.textTertiary)
-                panel(step)
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    panel(step)
+                }
+                .id(step)
+                .transition(.opacity)
                 HStack {
                     Button { shift(-1) } label: {
                         Image(systemName: "chevron.left").frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -2079,6 +2478,7 @@ private struct EditorPreview: View {
             }
             .padding(CheinSpace.side)
         }
+        .cheinHaptic(.selection, trigger: pickTick)
         .l18Sheet()
     }
 
@@ -2105,8 +2505,10 @@ private struct EditorPreview: View {
                 Image(systemName: "checkmark")
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinColor.success)
-                    .frame(width: CheinSpace.rowHeight + CheinSpace.sectionTop, height: CheinSpace.rowHeight + CheinSpace.sectionTop)
+                    .frame(width: CheinSpace.rowHeight + CheinSpace.sectionTop + 4, height: CheinSpace.rowHeight + CheinSpace.sectionTop + 4)
                     .background(CheinColor.success.opacity(0.16), in: Circle())
+                    .padding(.top, CheinSpace.sectionTop)
+                    .modifier(L18TplRise())
                 L18Label(copy: CheinCopy(zh: "任务完成！", en: "Task complete!"), style: .title2, weight: .bold, align: .center)
                 L18Label(copy: CheinCopy(zh: "你解开了这个节点的秘密", en: "You've solved this node's secret"), style: .body, color: CheinColor.textSecondary, align: .center)
                 CheinButton((draft.modules.contains("reward") && (draft.rwCoupon || draft.rwMedal) ? CheinCopy(zh: "领取奖励", en: "Claim reward") : CheinCopy(zh: "完成", en: "Done")).text(lang)) { shift(1) }
@@ -2158,8 +2560,9 @@ private struct EditorPreview: View {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L18Label(copy: doneTitle, style: .footnote, weight: .semibold, color: CheinColor.success)
                 if !play.rollBig.isEmpty {
-                    L18Label(copy: CheinCopy(zh: play.rollBig, en: L18English.of(play.rollBig)), style: .largeTitle, weight: .bold, align: .center)
+                    L18Label(copy: CheinCopy(zh: play.rollBig, en: L18English.of(play.rollBig)), style: .largeTitle, weight: .heavy, align: .center)
                         .frame(maxWidth: .infinity)
+                        .modifier(L18TplRise())
                 }
                 L18Label(copy: doneNote, style: .body)
                 CheinButton(CheinCopy(zh: "继续故事", en: "Continue story").text(lang)) { shift(1) }
@@ -2167,6 +2570,7 @@ private struct EditorPreview: View {
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .transition(.l18TplInsert)
         } else if EditorGames.find(play.game) == nil {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L18Label(copy: CheinCopy(zh: "本节点无需验证，点击下方按钮即可完成", en: "This node needs no verification. Tap the button below to complete it"), style: .title3, weight: .bold)
@@ -2255,7 +2659,13 @@ private struct EditorPreview: View {
                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
         case "qaPick", "blindTaste", "predict":
             ForEach(Array(draft.opts.enumerated()), id: \.offset) { index, option in
-                Button { play.pick = index; play.wrong = false } label: {
+                Button {
+                    if play.pick != index { pickTick += 1 }
+                    withAnimation(CheinMotion.glass) {
+                        play.pick = index
+                        play.wrong = false
+                    }
+                } label: {
                     HStack {
                         Text(["A", "B", "C", "D"][min(index, 3)])
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -2396,8 +2806,10 @@ private struct EditorPreview: View {
             play.rollBig = play.answer
             play.rollText = target == 0 ? "作者还没设正确数值" : "正确答案 \(target)，差 \(abs(target - guess))"
         }
-        play.done = true
-        play.wrong = false
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) {
+            play.done = true
+            play.wrong = false
+        }
     }
 }
 
@@ -2835,6 +3247,136 @@ private enum EditorGames {
             game("typeIn", "输入挑战", "Enter a challenge", "照着一行字打，超时或打错不算", "Type exactly what’s shown; timing out or typos don’t count", "挑战", "Challenge", "keyboard")
         ]
     }()
+}
+
+/// One lifted card in a long-press drag (prototype dnd.js `drag`).
+private struct L18TplLift: Equatable {
+    /// The bin is 86 pt tall, 14 pt off the bottom; the finger counts as over it 10 pt early.
+    static let binHeight: CGFloat = CheinSpace.rowHeight + CheinSpace.titleToContent
+    static let band: CGFloat = binHeight + CheinRadius.s + 2 + CheinRadius.xs + 2
+
+    var group: String
+    var key: String
+    var from: Int
+    var to: Int
+    var dx: CGFloat = 0
+    var dy: CGFloat = 0
+    var hot = false
+}
+
+private struct L18TplSizeKey: PreferenceKey {
+    static let defaultValue: [String: CGSize] = [:]
+    static func reduce(value: inout [String: CGSize], nextValue: () -> [String: CGSize]) {
+        value.merge(nextValue()) { _, latest in latest }
+    }
+}
+
+/// A draggable slot: reports its size, follows the finger when lifted (scale 1.03, deep shadow, no animation),
+/// and springs aside (prototype `.tt5-shift`, 0.32 s overshoot) when the lifted card passes it.
+private struct L18TplSlotModifier: ViewModifier {
+    var key: String
+    var lifted: Bool
+    var lift: L18TplLift?
+    var shift: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                GeometryReader { geo in
+                    Color.clear.preference(key: L18TplSizeKey.self, value: [key: geo.size])
+                }
+            )
+            .overlay {
+                if lifted {
+                    CheinRadius.continuous(CheinRadius.m)
+                        .strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+            }
+            .scaleEffect(lifted ? 1.03 : 1)
+            .shadow(color: CheinColor.ground.opacity(lifted ? 0.55 : 0), radius: lifted ? 22 : 0, y: lifted ? 18 : 0)
+            .offset(x: lifted ? (lift?.dx ?? 0) : 0, y: lifted ? (lift?.dy ?? 0) : shift)
+            .transaction { transaction in
+                if lifted { transaction.animation = nil }
+            }
+            .animation(lifted ? nil : CheinMotion.pop, value: shift)
+            .zIndex(lifted ? 1 : 0)
+    }
+}
+
+private extension View {
+    func l18TplSlot(key: String, lifted: Bool, lift: L18TplLift?, shift: CGFloat) -> some View {
+        modifier(L18TplSlotModifier(key: key, lifted: lifted, lift: lift, shift: shift))
+    }
+}
+
+/// Prototype `topic-template-in`: rise 10 pt from 0.97 scale and fade in on a spring.
+private struct L18TplRise: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown || reduceMotion ? 1 : 0)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.97)
+            .offset(y: shown || reduceMotion ? 0 : CheinRadius.xs + 2)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(CheinMotion.pop) { shown = true }
+            }
+    }
+}
+
+private extension AnyTransition {
+    /// Insert: `topic-template-insert` (rise + 0.97 → 1). Remove: `topic-template-out` (slide 24 pt left and fade).
+    static var l18TplInsert: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.combined(with: .scale(scale: 0.97)).combined(with: .offset(y: CheinRadius.xs + 2)),
+            removal: .opacity.combined(with: .offset(x: -CheinSpace.titleToContent))
+        )
+    }
+}
+
+/// Bottom-bar button: white pill for the primary, grey for the rest; busy keeps the label and adds the spinner.
+private struct L18TplBarButton: View {
+    @Environment(\.cheinLang) private var lang
+    var title: CheinCopy
+    var primary: Bool
+    var busy: Bool
+    var enabled: Bool
+    var action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            guard !busy, enabled else { return }
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: 6) {
+                Text(title.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                if busy {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                }
+            }
+            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: primary ? .infinity : nil, minHeight: CheinSpace.cta)
+            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(L18PressStyle())
+        .opacity(enabled ? 1 : 0.4)
+        .disabled(!enabled)
+        .cheinHaptic(.medium, trigger: taps)
+        .accessibilityLabel(Text(title.text(lang)))
+        .accessibilityValue(Text(busy ? CheinCopy(zh: "处理中", en: "In progress").text(lang) : ""))
+    }
 }
 
 #Preview("template-editor") {
