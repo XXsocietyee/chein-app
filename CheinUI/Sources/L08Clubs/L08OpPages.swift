@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // club-roles, club-group-code, club-notify, club-transfer (proto ops.js + zz-club3.js) and club-ai-plan (zz-fix.js).
 // Moved out of ClubRest.swift so the owner-tool pages live in one file.

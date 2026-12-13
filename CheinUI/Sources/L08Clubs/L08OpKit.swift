@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // Helpers for the club owner tools (角色与权限 / 团核销码 / 群发通知 / 转让主理人 / AI 策划).
 // Prototype: proto/pages/clubs-a/ops.js, zz-club3.js, zz-fix.js and the .clubs-a-* lane CSS in 00-shared.js.

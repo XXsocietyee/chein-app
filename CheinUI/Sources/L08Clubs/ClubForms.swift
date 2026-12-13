@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 extension L08Session {
     func leaveForm(to page: String? = nil, state: String = "normal") {

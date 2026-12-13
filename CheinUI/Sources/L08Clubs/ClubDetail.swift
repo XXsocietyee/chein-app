@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 enum L08DetailSheet: Identifiable {
     case settings
@@ -88,6 +89,7 @@ struct ClubDetailPage: View {
     @State private var welcomeOverride: String?
     @State private var welcomeDraft = ""
     @State private var sheetPile: [L08DetailSheet] = []
+    @State private var viewerPath = ""
     @State private var sheetClose = 0
     @State private var sheetPop = 0
     @State private var holdLock = false
@@ -257,20 +259,13 @@ struct ClubDetailPage: View {
     private var dissolved: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
-                LinearGradient(
-                    colors: [CheinColor.surface, CheinColor.secondaryFill, CheinColor.ground],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .overlay {
-                    Image(systemName: "photo")
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.textTertiary)
-                }
+                L08Photo(path: "club_apply_hero.jpg")
                 .grayscale(1)
-                .brightness(-0.2)
+                .brightness(-0.4)
+                .overlay { L08Pic.coverScrim }
                 .frame(maxWidth: .infinity)
-                .frame(height: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.sectionTop)
+                .frame(height: L08Pic.coverHeight)
+                .clipped()
                 .accessibilityElement()
                 .accessibilityLabel(Text(CheinCopy(zh: "俱乐部封面（已解散）", en: "Club cover (disbanded)").text(lang)))
                 if !isRoot { CheinBackButton { session.back() } }
@@ -381,17 +376,14 @@ struct ClubDetailPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             ZStack(alignment: .topLeading) {
                 Button {
+                    viewerPath = club.cover
                     sheet = .photo(save: false)
                 } label: {
-                    RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                        .fill(CheinColor.surface)
-                        .frame(height: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.sectionTop)
-                        .overlay {
-                            Image(systemName: "photo")
-                                .font(.chein(.title2))
-                                .foregroundStyle(CheinColor.textTertiary)
-                        }
+                    L08Photo(path: club.cover)
+                        .overlay { L08Pic.coverScrim }
                         .frame(maxWidth: .infinity)
+                        .frame(height: L08Pic.coverHeight)
+                        .clipped()
                 }
                 .buttonStyle(L08PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "\(club.name.zh) 封面", en: "\(club.name.en) cover").text(lang)))
@@ -405,17 +397,20 @@ struct ClubDetailPage: View {
                 )
                 if !isRoot {
                     CheinBackButton { session.back() }
+                        .padding(.leading, CheinSpace.side)
                 }
             }
-            HStack(alignment: .center, spacing: CheinSpace.side) {
+            .padding(.horizontal, -CheinSpace.side)
+            HStack(alignment: .center, spacing: CheinRadius.s) {
                 Button {
+                    viewerPath = club.logo
                     sheet = .photo(save: false)
                 } label: {
-                    Image(systemName: "person.3.fill")
-                        .font(.chein(.title3))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                    L08Thumb(path: club.logo, width: L08Pic.logoSide, height: L08Pic.logoSide, radius: CheinRadius.m)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                                .stroke(CheinColor.primaryText, lineWidth: 2)
+                        }
                 }
                 .buttonStyle(L08PressStyle())
                 .accessibilityLabel(Text(club.name.text(lang)))
@@ -434,6 +429,7 @@ struct ClubDetailPage: View {
                     .background(.ultraThinMaterial, in: Circle())
                 }
             }
+            .padding(.top, -(CheinSpace.side + 38))
             HStack(spacing: CheinRadius.s) {
                 Image(systemName: "person.2")
                     .font(.chein(.subhead))
@@ -636,9 +632,7 @@ struct ClubDetailPage: View {
             session.open(CheinLink.to("post-compose"))
         } label: {
             HStack(alignment: .center, spacing: CheinSpace.side) {
-                Image(systemName: "person.crop.circle.fill")
-                    .font(.chein(.title2))
-                    .foregroundStyle(CheinColor.textSecondary)
+                L08Face(path: "avatar.jpg", side: 40)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     L08Text(copy: CheinCopy(zh: "探索者", en: "Explorer"), style: .subhead, weight: .semibold)
@@ -691,9 +685,7 @@ struct ClubDetailPage: View {
                     guard !holdLock else { return }
                     session.open(CheinLink.to("friend-profile"))
                 } label: {
-                    Image(systemName: "person.crop.circle.fill")
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.textSecondary)
+                    L08Face(path: post.avatar, side: 40)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
                 .buttonStyle(L08PressStyle())
@@ -771,15 +763,11 @@ struct ClubDetailPage: View {
                     }
                     .buttonStyle(L08PressStyle())
                     .accessibilityHint(Text((expanded.contains(post.id) ? CheinCopy(zh: "收起", en: "Collapse") : CheinCopy(zh: "展开全文", en: "Show full text")).text(lang)))
-                    if post.showsImage {
-                        RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
-                            .fill(CheinColor.secondaryFill)
-                            .frame(height: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.sectionTop)
-                            .overlay {
-                                Image(systemName: post.symbol)
-                                    .font(.chein(.title2))
-                                    .foregroundStyle(CheinColor.textSecondary)
-                            }
+                    if post.showsImage && !post.picture.isEmpty {
+                        L08Photo(path: post.picture)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: L08Pic.postImageHeight)
+                            .clipShape(RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))
                             .overlay {
                                 if burst == post.id {
                                     Image(systemName: "heart.fill")
@@ -794,6 +782,7 @@ struct ClubDetailPage: View {
                             .onTapGesture(count: 2) { burstLike(post) }
                             .onTapGesture(count: 1) {
                                 guard !holdLock else { return }
+                                viewerPath = post.picture
                                 sheet = .photo(save: true)
                             }
                             .accessibilityAddTraits(.isButton)
@@ -1019,13 +1008,7 @@ struct ClubDetailPage: View {
     private func eventCard(_ event: L08Event) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
-                Rectangle()
-                    .fill(CheinColor.secondaryFill)
-                    .overlay {
-                        Image(systemName: "photo")
-                            .font(.chein(.title2))
-                            .foregroundStyle(CheinColor.textTertiary)
-                    }
+                L08Photo(path: event.picture)
                 LinearGradient(
                     stops: [
                         .init(color: CheinColor.ground.opacity(0), location: 0.45),
@@ -1196,9 +1179,7 @@ struct ClubDetailPage: View {
                         ForEach(L08Data.people.prefix(4)) { person in
                             Button { session.open(CheinLink.to("friend-profile")) } label: {
                                 VStack {
-                                    Image(systemName: person.symbol)
-                                        .font(.chein(.title2))
-                                        .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                                    L08Face(path: person.avatar, side: CheinSpace.cta)
                                     L08Text(copy: person.name, style: .caption)
                                     if person.role == "owner" {
                                         L08Text(copy: L08Strings.host, style: .caption, color: CheinColor.textSecondary)
@@ -1269,6 +1250,8 @@ struct ClubDetailPage: View {
                             Button { session.open(CheinLink.to("friend-profile")) } label: {
                                 HStack {
                                     L08Text(copy: CheinCopy(zh: "\(row.rank)", en: "\(row.rank)"), style: .body, weight: .bold, color: row.rank <= 3 ? CheinColor.warning : CheinColor.textTertiary)
+                                        .frame(minWidth: CheinSpace.titleToContent)
+                                    L08Face(path: row.avatar, side: 34)
                                     VStack(alignment: .leading) {
                                         HStack {
                                             L08Text(copy: row.name, style: .body, weight: .semibold)
@@ -1371,8 +1354,7 @@ struct ClubDetailPage: View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
             Button { session.open(CheinLink.to("friend-profile")) } label: {
                 HStack(spacing: CheinSpace.side) {
-                    Image(systemName: person.symbol)
-                        .font(.chein(.title3))
+                    L08Face(path: person.avatar, side: 40)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                         HStack {
@@ -1515,13 +1497,7 @@ struct ClubDetailPage: View {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         Button { session.open(CheinLink.to("club-topic-detail")) } label: {
                             HStack(alignment: .center, spacing: CheinSpace.side) {
-                                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                                    .fill(CheinColor.secondaryFill)
-                                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                                    .overlay {
-                                        Image(systemName: "photo")
-                                            .foregroundStyle(CheinColor.textSecondary)
-                                    }
+                                L08Thumb(path: event.picture, width: 56, height: 56, radius: CheinRadius.s)
                                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                                     L08Text(copy: event.name, style: .body, weight: .semibold)
                                     L08Text(
@@ -2298,14 +2274,11 @@ struct ClubDetailPage: View {
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "分享海报", en: "Share poster"), style: .title3, weight: .bold)
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .fill(posterStyle == 1 ? CheinColor.ground : CheinColor.secondaryFill)
+                L08Photo(path: club.cover)
+                    .frame(maxWidth: .infinity)
                     .frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop)
-                    .overlay {
-                        Image(systemName: "photo")
-                            .font(.chein(.title2))
-                            .foregroundStyle(CheinColor.textTertiary)
-                    }
+                    .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
+                    .opacity(posterStyle == 1 ? 0.8 : 1)
                 HStack {
                     Text(CheinCopy(zh: "俱乐部", en: "Club").text(lang))
                         .font(.chein(.caption, weight: .semibold))
@@ -2484,14 +2457,12 @@ struct ClubDetailPage: View {
                     }
                 }
             }
-            RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.rowHeight + CheinSpace.rowHeight)
-                .overlay {
-                    Image(systemName: "photo")
-                        .font(.chein(.largeTitle))
-                        .foregroundStyle(CheinColor.textTertiary)
-                }
+            L08Photo(path: viewerPath, mode: .fit)
+                .frame(maxWidth: .infinity)
+                .frame(height: L08Pic.coverHeight + L08Pic.postImageHeight)
+                .background(CheinColor.primaryText, in: CheinRadius.continuous(CheinRadius.card))
+                .clipShape(RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
+                .accessibilityElement()
                 .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
             if save {
                 CheinButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang), kind: .secondary) {

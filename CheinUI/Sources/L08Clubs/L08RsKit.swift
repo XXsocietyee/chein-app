@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // Shared pieces for the club list / ops pages in ClubRest.swift (成员, 我的俱乐部, 勋章, 报名名册, 入会申请).
 // They mirror the prototype's `clubs-a-*` fragments: nav row + large title, `clubs-a-mini` pills,

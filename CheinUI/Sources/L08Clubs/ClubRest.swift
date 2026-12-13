@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct ClubMembersPage: View {
     @EnvironmentObject private var session: L08Session
