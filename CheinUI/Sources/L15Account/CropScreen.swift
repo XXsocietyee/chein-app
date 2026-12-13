@@ -79,12 +79,6 @@ struct CropScreen: View {
     private var cropper: some View {
         GeometryReader { geo in
             let side = min(AccountMetrics.cropSide, min(geo.size.width, geo.size.height) - CheinSpace.side * 2)
-            let frame = CGRect(
-                x: (geo.size.width - side) / 2,
-                y: (geo.size.height - side) / 2,
-                width: side,
-                height: side
-            )
             ZStack {
                 // proto crop src: 背景 home-bg.jpg, 头像 avatar.jpg, drawn 520 pt wide under the frame.
                 CheinPicture(source)
@@ -95,7 +89,9 @@ struct CropScreen: View {
                     .allowsHitTesting(false)
                     .scaleEffect(scale)
                     .offset(offset)
-                scrim(in: geo.size, hole: frame)
+                    // Keep the 520 pt picture from widening the stage, so scrim and frame stay centred on it.
+                    .frame(width: geo.size.width, height: geo.size.height)
+                scrim(side: side)
                 cropWindow(side: side)
                 if phase == "failed" {
                     AccountBanner(
@@ -117,17 +113,26 @@ struct CropScreen: View {
         }
     }
 
-    private func scrim(in size: CGSize, hole: CGRect) -> some View {
-        Path { path in
-            path.addRect(CGRect(origin: .zero, size: size))
-            if round {
-                path.addEllipse(in: hole)
-            } else {
-                path.addRect(hole)
+    /// proto .frame box-shadow 0 0 0 2000px rgba(0,0,0,.6): everything outside the centred window is dimmed.
+    private func scrim(side: CGFloat) -> some View {
+        Rectangle()
+            .fill(CheinColor.settingsGround.opacity(AccountMetrics.cropScrim))
+            .mask {
+                ZStack {
+                    Rectangle()
+                    Group {
+                        if round {
+                            Circle()
+                        } else {
+                            Rectangle()
+                        }
+                    }
+                    .frame(width: side, height: side)
+                    .blendMode(.destinationOut)
+                }
+                .compositingGroup()
             }
-        }
-        .fill(CheinColor.settingsGround.opacity(AccountMetrics.cropScrim), style: FillStyle(eoFill: true))
-        .allowsHitTesting(false)
+            .allowsHitTesting(false)
     }
 
     private func cropWindow(side: CGFloat) -> some View {
@@ -246,6 +251,8 @@ struct CropScreen: View {
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(AccountPressStyle())
+                // proto .bar justify-content:space-between: 还原 sits centred between 取消 and 选取.
+                Spacer(minLength: 0)
             }
             if phase == "error" {
                 confirm(C("使用原图", "Use original")) { finish() }
