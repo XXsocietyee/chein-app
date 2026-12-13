@@ -40,7 +40,6 @@ struct PlayMerchantPage: View {
             if next == "done" { arrivedTick += 1 }
         }
         .cheinHaptic(.success, trigger: arrivedTick)
-        .modifier(LaneSwipeBack())
         .overlay {
             LaneLayer(owned: [.merchantGame, .merchantTask, .merchantMore, .merchantCode, .merchantRate])
         }
@@ -528,7 +527,6 @@ struct PlayCirclePage: View {
             guard session.pageID == "play-circle", session.state == "normal" else { return }
             session.open(CheinLink.to("play-session"), state: "free")
         }
-        .modifier(LaneSwipeBack())
     }
 }
 

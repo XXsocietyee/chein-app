@@ -33,7 +33,6 @@ struct PlayLeadPage: View {
             if next == "settled" { arrivedTick += 1 }
         }
         .cheinHaptic(.success, trigger: arrivedTick)
-        .modifier(LaneSwipeBack())
         .overlay {
             LaneLayer(owned: [.broadcast, .releaseStops])
         }
@@ -483,7 +482,6 @@ struct PlaySensorPage: View {
             withAnimation(CheinMotion.glass) { sealTitle = title }
         }
         .cheinHaptic(.success, trigger: kitWin)
-        .modifier(LaneSwipeBack())
     }
 
     private var sensor: some View {

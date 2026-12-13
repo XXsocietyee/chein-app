@@ -7,7 +7,7 @@ struct PlayArrivePage: View {
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
-        PlayScreen(navTitle: "到达核验", trailing: .scan) {
+        PlayScreen(navTitle: "到达核验", trailing: .scan, clear: true) {
             if session.state == "offline" {
                 offline
             } else if let fix = Arrivals.all[session.state] {
@@ -115,6 +115,7 @@ struct PlayArrivePage: View {
 
     private var offline: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            Color.clear.frame(height: CheinSpace.rowHeight * 2)
             Banner(zh: "网络未连接，显示的是上次缓存的内容", role: .destructive, system: "wifi.slash")
             PlayCard {
                 Txt("网络没连上", style: .title3, weight: .bold)
@@ -221,6 +222,11 @@ struct AppealSheet: View {
             }
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .accessibilityLabel(Text(L20Copy.s("已附现场照片").text(lang)))
+            PButton("提交申诉", enabled: !session.appealText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, reason: "先写清当时发生了什么", haptic: .success) {
+                session.sheet = nil
+                session.setState("appeal-sent")
+                session.report("申诉已提交")
+            }
         }
     }
 }

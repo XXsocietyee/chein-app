@@ -47,7 +47,6 @@ struct FEPlayPage: View {
             }
         }
         .background(CheinColor.ground.ignoresSafeArea())
-        .modifier(LaneSwipeBack())
         .overlay {
             LaneLayer(owned: [.feTools, .feRules, .feCode, .poster, .share], active: session.heroID == nil)
         }
@@ -1324,6 +1323,7 @@ private struct LaneShareChoice: View {
     }
 }
 
+/// Kept for previews only; `L20Router` owns the single edge swipe-back (one swipe = one pop).
 struct LaneSwipeBack: ViewModifier {
     @EnvironmentObject private var session: L20Session
     @ObservedObject private var board = LaneBoard.shared
@@ -1473,7 +1473,6 @@ struct FreeExplorePage: View {
                 ledger
             }
         }
-        .modifier(LaneSwipeBack())
         .overlay {
             LaneLayer(owned: [.exploreDate, .exploreSwap, .exploreReview, .exploreRefund, .reserveActions])
         }
