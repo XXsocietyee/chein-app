@@ -1333,3 +1333,39 @@ struct OfficeStateGallery<Screen: View>: View {
         .background(CheinColor.ground)
     }
 }
+
+/// The prototype's `.chips button` (proto.css): 36 pt capsule, 16 pt side padding, 15 pt medium text,
+/// a 0.5 pt hairline and an 8 % fill; the selected chip is the white pill with semibold text.
+/// `CheinChip` is smaller (13 pt, 14 pt padding), which the screenshots show as too tight.
+struct OfficeFilterChip: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    init(_ title: String, isOn: Bool, action: @escaping () -> Void) {
+        self.title = title
+        self.isOn = isOn
+        self.action = action
+    }
+
+    static var spacing: CGFloat { CheinRadius.xs + CheinRadius.xs / 4 }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.subhead, weight: isOn ? .semibold : .medium))
+                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinSpace.hit - CheinRadius.xs)
+                .background(isOn ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                .overlay(
+                    Capsule().strokeBorder(isOn ? Color.clear : CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
+                )
+                .padding(.vertical, CheinRadius.xs / 2)
+                .contentShape(Capsule())
+                .animation(CheinMotion.glass, value: isOn)
+        }
+        .buttonStyle(OfficePressStyle())
+    }
+}
