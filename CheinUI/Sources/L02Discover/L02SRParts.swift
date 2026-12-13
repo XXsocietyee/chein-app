@@ -162,7 +162,7 @@ struct L02SRBanner: View {
             }
         }
         .foregroundStyle(tone.ink)
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side - 2)
         .padding(.vertical, actionTitle == nil ? CheinRadius.s : 0)
         .background(tone.ink.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
@@ -180,7 +180,7 @@ struct L02SRStateBox: View {
     let action: () -> Void
 
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
+        VStack(spacing: CheinRadius.s + 2) {
             Image(systemName: symbol)
                 .font(.chein(.title2))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -198,10 +198,10 @@ struct L02SRStateBox: View {
                 .multilineTextAlignment(.center)
                 .l02Wrap()
             L02SRPill(title: actionTitle, primary: primary, busy: busy, action: action)
-                .padding(.top, CheinRadius.xs)
+                .padding(.top, CheinRadius.s - 2)
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinSpace.titleToContent)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs - 2)
         .padding(.vertical, CheinSpace.sectionTop + CheinSpace.cardGap / 8)
         .overlay {
             CheinRadius.continuous(CheinRadius.card)
@@ -209,7 +209,6 @@ struct L02SRStateBox: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinSpace.sectionTop - CheinRadius.xs / 4)
-        .l02SRFly(0)
     }
 }
 
@@ -403,5 +402,299 @@ struct L02SRArt: View {
                 .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
         }
         .accessibilityHidden(true)
+    }
+}
+
+// MARK: - wave 3 pieces
+
+/// `nav: { title: '' }`: the fixed bar over the page — one glass back button (`.glass-btn`, 44 pt,
+/// `:active` scale .9) on a scroll-edge fade, so the content scrolls underneath it.
+struct L02SRNavBar: View {
+    let back: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button {
+                taps += 1
+                back()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay { Circle().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5) }
+                    .contentShape(Circle())
+            }
+            .buttonStyle(L02PressStyle(scale: 0.9))
+            .accessibilityLabel(Text(L02Copy.back.text(lang)))
+            .cheinHaptic(.selection, trigger: taps)
+            Spacer(minLength: CheinSpace.side)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinRadius.xs)
+        .background {
+            LinearGradient(colors: [CheinColor.ground, CheinColor.ground.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+/// `.chips button` in `.home-search-rtabs`: 36 pt pill, 15 pt medium, hairline edge;
+/// `.sel` turns #F8F8F8 with black 600 text. The 44 pt hit area wraps the visible pill.
+struct L02SRTabChip: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.subhead, weight: isOn ? .semibold : .medium))
+                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.xs)
+                .background(isOn ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(CheinColor.textPrimary.opacity(isOn ? 0 : 0.14), lineWidth: 0.5)
+                }
+                .padding(.vertical, CheinRadius.xs / 2)
+                .contentShape(Rectangle())
+                .animation(CheinMotion.press, value: isOn)
+        }
+        .buttonStyle(L02PressStyle(scale: 0.96))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// `.pcard` overlay: the 45 % → .42 scrim (`.pcard::after`) and the four-layer progressive blur
+/// (`.pb`, bottom 58 %) that proto.js adds to every photo card.
+struct L02SRCardFade: View {
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .mask(
+                        LinearGradient(
+                            stops: [
+                                Gradient.Stop(color: CheinColor.ground.opacity(0), location: 0),
+                                Gradient.Stop(color: CheinColor.ground.opacity(0.6), location: 0.45),
+                                Gradient.Stop(color: CheinColor.ground, location: 0.95)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(height: geo.size.height * 0.58)
+                LinearGradient(
+                    stops: [
+                        Gradient.Stop(color: CheinColor.ground.opacity(0), location: 0.45),
+                        Gradient.Stop(color: CheinColor.ground.opacity(0.42), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Small 查看 pills on photo cards: `.home-search-big .ft span.btn` is black with white text (28 pt),
+/// the club `.pcard` one is #F8F8F8 with black text (30 pt).
+struct L02SRViewPill: View {
+    let title: String
+    var dark = false
+
+    var body: some View {
+        Text(title)
+            .font(.chein(.footnote, weight: .semibold))
+            .foregroundStyle(dark ? CheinColor.textPrimary : CheinColor.primaryText)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, dark ? CheinSpace.side - 2 : CheinSpace.side)
+            .padding(.vertical, CheinRadius.xs - 2)
+            .background(dark ? CheinColor.primaryText : CheinColor.primaryFill, in: Capsule())
+    }
+}
+
+/// A plain (non-cover) bottom sheet for `hs-date` and `hs-mcat`: scrim, grabber, a header
+/// (`<h4>` title, or 取消 · title · 确定), content sized to fit. Dragging the top down past 45 %
+/// (or a flick) closes it with a light tap, as does a scrim tap; `closeToken` closes it from outside.
+struct L02SRSheet<Content: View>: View {
+    let title: String
+    let cancel: String?
+    let confirm: String?
+    let closeToken: Int
+    let onCancel: () -> Void
+    let onConfirm: () -> Void
+    let content: () -> Content
+    @State private var shown = false
+    @State private var drag: CGFloat = 0
+    @State private var measured: CGFloat = 0
+    @State private var closing = false
+    @State private var closeTaps = 0
+    @State private var taps = 0
+
+    init(
+        title: String,
+        cancel: String? = nil,
+        confirm: String? = nil,
+        closeToken: Int = 0,
+        onCancel: @escaping () -> Void,
+        onConfirm: @escaping () -> Void = {},
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.title = title
+        self.cancel = cancel
+        self.confirm = confirm
+        self.closeToken = closeToken
+        self.onCancel = onCancel
+        self.onConfirm = onConfirm
+        self.content = content
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            CheinColor.ground
+                .opacity(shown ? 0.5 * fade : 0)
+                .ignoresSafeArea()
+                .onTapGesture { close(confirming: false) }
+            panel
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .cheinHaptic(.light, trigger: closeTaps)
+        .cheinHaptic(.selection, trigger: taps)
+        .onAppear { withAnimation(CheinMotion.sheet) { shown = true } }
+        .onChange(of: closeToken) { close(confirming: false) }
+    }
+
+    private var fade: Double {
+        let height = max(measured, 1)
+        return Double(max(0, 1 - max(drag, 0) / height))
+    }
+
+    private var hidden: CGFloat {
+        max(measured, CheinSpace.rowHeight * 6) + CheinSpace.sectionTop
+    }
+
+    private var panel: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: CheinSpace.sectionTop + CheinSpace.cardGap / 2, height: CheinRadius.xs / 2)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.titleToContent)
+                    .accessibilityHidden(true)
+                header
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.xs)
+            }
+            .contentShape(Rectangle())
+            .gesture(pull)
+            content()
+        }
+        .frame(maxWidth: .infinity)
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: CheinRadius.sheet, topTrailingRadius: CheinRadius.sheet, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .background(
+            GeometryReader { box in
+                Color.clear
+                    .onAppear { measured = box.size.height }
+                    .onChange(of: box.size.height) { measured = box.size.height }
+            }
+        )
+        .offset(y: shown ? drag : hidden)
+        .allowsHitTesting(!closing)
+    }
+
+    @ViewBuilder
+    private var header: some View {
+        if cancel != nil || confirm != nil {
+            ZStack {
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(1)
+                    .padding(.horizontal, CheinHit.minimum + CheinSpace.side)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: CheinSpace.side) {
+                    if let cancel {
+                        textAction(cancel, strong: false, alignment: .leading) { close(confirming: false) }
+                    }
+                    Spacer(minLength: CheinSpace.side)
+                    if let confirm {
+                        textAction(confirm, strong: true, alignment: .trailing) { close(confirming: true) }
+                    }
+                }
+            }
+        } else {
+            Text(title)
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l02Wrap()
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private func textAction(_ title: String, strong: Bool, alignment: Alignment, action: @escaping () -> Void) -> some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.body, weight: strong ? .semibold : .regular))
+                .foregroundStyle(strong ? CheinColor.textPrimary : CheinColor.textSecondary)
+                .lineLimit(1)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: alignment)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L02PressStyle())
+    }
+
+    private var pull: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs * 0.75)
+            .onChanged { value in
+                var tx = Transaction()
+                tx.disablesAnimations = true
+                withTransaction(tx) {
+                    let raw = value.translation.height
+                    drag = raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
+                }
+            }
+            .onEnded { value in
+                let height = max(measured, 1)
+                if value.predictedEndTranslation.height > height * 0.45 {
+                    closeTaps += 1
+                    close(confirming: false)
+                } else {
+                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                }
+            }
+    }
+
+    private func close(confirming: Bool) {
+        guard !closing else { return }
+        closing = true
+        withAnimation(CheinMotion.sheet) {
+            shown = false
+            drag = 0
+        }
+        Task {
+            try? await Task.sleep(nanoseconds: L02Timing.beat / 2)
+            if confirming { onConfirm() } else { onCancel() }
+        }
     }
 }

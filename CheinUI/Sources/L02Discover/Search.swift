@@ -25,11 +25,6 @@ struct L02Search: View {
         ZStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        CheinBackButton { session.pop() }
-                        Spacer(minLength: CheinSpace.side)
-                    }
-                    .padding(.horizontal, CheinSpace.side)
                     L02LargeTitle(title: L02Copy.search.l02(lang))
                     searchBar
                         .padding(.top, CheinSpace.cardGap / 2)
@@ -44,6 +39,9 @@ struct L02Search: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                L02SRNavBar { session.pop() }
+            }
             if confirmClear { clearDialog }
             if showFilter { filterSheet }
         }
@@ -77,7 +75,7 @@ struct L02Search: View {
                 }
             }
             .padding(.leading, CheinRadius.s)
-            .frame(minHeight: CheinHit.minimum)
+            .frame(minHeight: CheinHit.minimum + 4)
             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
             .animation(CheinMotion.pop, value: query.isEmpty)
             filterButton
@@ -100,7 +98,7 @@ struct L02Search: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(L02PressStyle(scale: 0.9))
-        .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Clear").l02(lang)))
+        .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Remove").l02(lang)))
     }
 
     private var filterButton: some View {
@@ -190,9 +188,8 @@ struct L02Search: View {
             ) { retryCategories() }
         } else {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: CheinRadius.s - 2), GridItem(.flexible())], spacing: CheinRadius.s - 2) {
-                ForEach(Array(L02SearchData.categories.enumerated()), id: \.offset) { index, cat in
+                ForEach(Array(L02SearchData.categories.enumerated()), id: \.offset) { _, cat in
                     categoryTile(cat.0, symbol: cat.1)
-                        .l02SRFly(index)
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -209,7 +206,7 @@ struct L02Search: View {
                     .background(on ? CheinColor.textSecondary.opacity(0.25) : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                     .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                 Text(name.zh == "城市探索" && lang == .en ? "Explore" : name.l02(lang))
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                     .l02Wrap()
                 Spacer(minLength: 0)
@@ -279,7 +276,7 @@ struct L02Search: View {
     private func section<Trail: View>(_ title: String, @ViewBuilder trailing: () -> Trail) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
             Text(title)
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l02Wrap()
             Spacer(minLength: CheinSpace.side)
@@ -368,10 +365,10 @@ struct L02SearchResults: View {
     @State private var started = false
     @State private var draw = 0
     @State private var done = 0
-    @State private var tabTaps = 0
     @State private var flashed = ""
     @State private var shareOpen = false
     @State private var searchToken = 0
+    @State private var menuTaps = 0
 
     private var live: String { phase.isEmpty ? state : phase }
     private var listing: Bool { live == "normal" || live == "load-more-error" || live == "club-denied" }
@@ -427,6 +424,9 @@ struct L02SearchResults: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                L02SRNavBar { session.pop() }
+            }
             if shareOpen {
                 L02SharePanel(onClose: { shareOpen = false }) { outcome in
                     shareOpen = false
@@ -437,7 +437,7 @@ struct L02SearchResults: View {
         }
         .l02Screen()
         .cheinHaptic(.success, trigger: done)
-        .cheinHaptic(.selection, trigger: tabTaps)
+        .cheinHaptic(.selection, trigger: menuTaps)
         .onAppear(perform: start)
         .onChange(of: state) { reset(to: state) }
     }
@@ -446,11 +446,6 @@ struct L02SearchResults: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            HStack {
-                CheinBackButton { session.pop() }
-                Spacer(minLength: CheinSpace.side)
-            }
-            .padding(.horizontal, CheinSpace.side)
             searchBar
             if showFilterChip {
                 L02SRFilterChip(text: L02SRMemo.label(session.filter, lang))
@@ -487,10 +482,10 @@ struct L02SearchResults: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(L02PressStyle(scale: 0.9))
-            .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Clear").l02(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Remove").l02(lang)))
         }
         .padding(.leading, CheinRadius.s)
-        .frame(minHeight: CheinHit.minimum)
+        .frame(minHeight: CheinHit.minimum + 4)
         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
     }
@@ -498,11 +493,10 @@ struct L02SearchResults: View {
     /// `.home-search-rtabs`: sticky, blurred chip strip. Loading / error / empty show only 全部.
     private var tabBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinSpace.cardGap / 2) {
+            HStack(spacing: CheinRadius.s - 2) {
                 ForEach(tabs, id: \.0) { item in
-                    CheinChip(item.1, isOn: activeTab == item.0) {
+                    L02SRTabChip(title: item.1, isOn: activeTab == item.0) {
                         guard tab != item.0 else { return }
-                        tabTaps += 1
                         tab = item.0
                         draw += 1
                     }
@@ -510,8 +504,8 @@ struct L02SearchResults: View {
             }
             .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.top, CheinSpace.cardGap / 2)
-        .padding(.bottom, CheinRadius.xs + 2)
+        .padding(.top, CheinRadius.s - 2)
+        .padding(.bottom, CheinRadius.s)
         .background(.ultraThinMaterial)
         .accessibilityElement(children: .contain)
     }
@@ -637,7 +631,8 @@ struct L02SearchResults: View {
                 .brightness(flashed == item.id ? 0.12 : 0)
                 .contentShape(CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(L02PressStyle(scale: 0.97))
+        // `.pcard:active` scales to .98; the result cards (`rcard` / `tcard` / `big`) to .97.
+        .buttonStyle(L02PressStyle(scale: item.type == "club" ? 0.98 : 0.97))
         .accessibilityLabel(Text(label.l02(lang)))
     }
 
@@ -654,13 +649,19 @@ struct L02SearchResults: View {
                 } label: {
                     Label(CheinCopy(zh: "收藏", en: "Save").l02(lang), systemImage: "star")
                 }
-                Button { session.say(L02Copy.linkCopied, lang) } label: {
+                Button {
+                    menuTaps += 1
+                    session.say(L02Copy.linkCopied, lang)
+                } label: {
                     Label(L02Copy.copyLink.l02(lang), systemImage: "doc.on.doc")
                 }
                 Button { open(item) } label: {
                     Label(CheinCopy(zh: "预览", en: "Preview").l02(lang), systemImage: "eye")
                 }
-                Button { session.say(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this"), lang) } label: {
+                Button {
+                    menuTaps += 1
+                    session.say(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this"), lang)
+                } label: {
                     Label(CheinCopy(zh: "不感兴趣", en: "Not interested").l02(lang), systemImage: "xmark")
                 }
             } preview: {
@@ -705,7 +706,14 @@ struct L02SearchResults: View {
     private func templateCard(_ item: L02Result) -> some View {
         ZStack(alignment: .topLeading) {
             CheinPicture(L02Pic.result(type: item.type, id: item.id))
-            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.8)], startPoint: .center, endPoint: .bottom)
+            LinearGradient(
+                stops: [
+                    Gradient.Stop(color: CheinColor.ground.opacity(0), location: 0.3),
+                    Gradient.Stop(color: CheinColor.ground.opacity(0.8), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
             badge(item.label.l02(lang))
                 .padding(CheinRadius.s)
             VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
@@ -720,21 +728,22 @@ struct L02SearchResults: View {
                         .foregroundStyle(CheinColor.textSecondary)
                         .l02Wrap()
                     Spacer(minLength: CheinSpace.side)
-                    smallView
+                    L02SRViewPill(title: L02Copy.view.l02(lang), dark: true)
                 }
             }
             .padding(.horizontal, CheinSpace.side - 2)
             .padding(.bottom, CheinRadius.s)
         }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3.05)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3.05, maxHeight: CheinSpace.rowHeight * 3.05)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
     }
 
-    /// `.pcard` 170 pt: 👥 俱乐部 chip top-left; caption with name, detail, 免费加入 chip and a white 查看.
+    /// `.pcard` 170 pt: the cover with the shared scrim + progressive blur, the 👥 俱乐部 chip top-right
+    /// (`.pcard .tl`), and a caption — name (17 bold), detail (13), then 免费加入 chip · white 查看.
     private func clubCard(_ item: L02Result) -> some View {
-        ZStack(alignment: .topLeading) {
+        ZStack(alignment: .bottomLeading) {
             CheinPicture(L02Pic.result(type: item.type, id: item.id))
-            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+            L02SRCardFade()
             HStack(spacing: CheinSpace.cardGap / 4) {
                 Image(systemName: "person.2.fill")
                     .font(.chein(.caption))
@@ -742,12 +751,12 @@ struct L02SearchResults: View {
                     .font(.chein(.caption, weight: .medium))
             }
             .foregroundStyle(CheinColor.textPrimary)
-            .padding(.horizontal, CheinRadius.s - 2)
-            .padding(.vertical, CheinRadius.xs / 2)
+            .padding(.horizontal, CheinRadius.s - 3)
+            .padding(.vertical, CheinRadius.xs / 2 - 1)
             .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
             .padding(CheinRadius.s)
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 8) {
-                Spacer(minLength: CheinSpace.sectionTop * 1.5)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Text(item.title.l02(lang))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -762,17 +771,18 @@ struct L02SearchResults: View {
                             .font(.chein(.caption, weight: .medium))
                             .foregroundStyle(CheinColor.textPrimary)
                             .padding(.horizontal, CheinRadius.s - 3)
-                            .padding(.vertical, CheinRadius.xs / 2)
+                            .padding(.vertical, CheinRadius.xs / 2 - 1)
                             .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
                     }
                     Spacer(minLength: CheinSpace.side)
-                    smallView
+                    L02SRViewPill(title: L02Copy.view.l02(lang))
                 }
-                .padding(.top, CheinRadius.xs)
+                .padding(.top, CheinRadius.xs - 2)
             }
-            .padding(CheinSpace.side - 2)
+            .padding(.horizontal, CheinSpace.side - 2)
+            .padding(.bottom, CheinRadius.s)
         }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2.75)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2.75, maxHeight: CheinSpace.rowHeight * 2.75)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
     }
 
@@ -826,14 +836,6 @@ struct L02SearchResults: View {
         }
     }
 
-    private func symbol(for item: L02Result) -> String {
-        switch item.type {
-        case "merchant": return "storefront"
-        case "activity": return "flag"
-        default: return "text.bubble"
-        }
-    }
-
     private func badge(_ text: String) -> some View {
         Text(text)
             .font(.chein(.caption, weight: .semibold))
@@ -841,15 +843,6 @@ struct L02SearchResults: View {
             .padding(.horizontal, CheinRadius.xs + 1)
             .padding(.vertical, CheinRadius.xs / 2 - 1)
             .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
-    }
-
-    private var smallView: some View {
-        Text(L02Copy.view.l02(lang))
-            .font(.chein(.footnote, weight: .semibold))
-            .foregroundStyle(CheinColor.primaryText)
-            .padding(.horizontal, CheinSpace.side - 2)
-            .padding(.vertical, CheinRadius.xs - 2)
-            .background(CheinColor.primaryFill, in: Capsule())
     }
 
     @ViewBuilder
@@ -1012,6 +1005,7 @@ struct L02FilterSheet: View {
     @State private var month = 12
     @State private var day = 12
     @State private var showCategories = false
+    @State private var categoryClose = 0
     @State private var minText = "0"
     @State private var maxText = "500"
     @State private var picks = 0
@@ -1138,19 +1132,16 @@ struct L02FilterSheet: View {
 
     // MARK: layered sheets
 
-    /// `hs-date`: 取消 · 开始日期 / 结束日期 · 确定 over three wheels (年 2026–2027, 月, 日).
+    /// `hs-date` (a plain sheet, not a cover): 取消 · 开始日期 / 结束日期 · 确定 over three wheels
+    /// (年 2026–2027 · 月 · 日); 确定 writes the field, both return to the filter underneath.
     private var datePicker: some View {
-        L02Cover(
+        L02SRSheet(
             title: picking == "start" ? CheinCopy(zh: "开始日期", en: "Start date").l02(lang) : CheinCopy(zh: "结束日期", en: "End date").l02(lang),
-            onClose: { picking = nil }
-        ) {
-            VStack(spacing: CheinSpace.cardGap / 2) {
-                HStack(spacing: CheinSpace.side) {
-                    L02TextButton(title: L02Copy.cancel.l02(lang), role: .regular) { picking = nil }
-                    Spacer(minLength: CheinSpace.side)
-                    L02TextButton(title: L02Copy.confirm.l02(lang)) { commitDate() }
-                }
-                .padding(.horizontal, CheinSpace.side)
+            cancel: L02Copy.cancel.l02(lang),
+            confirm: L02Copy.confirm.l02(lang),
+            onCancel: { picking = nil },
+            onConfirm: { commitDate() },
+            content: {
                 HStack(spacing: 0) {
                     wheel(CheinCopy(zh: "年", en: "Year"), unit: CheinCopy(zh: "年", en: ""), value: $year, range: 2026...2027)
                     wheel(CheinCopy(zh: "月", en: "Month"), unit: CheinCopy(zh: "月", en: ""), value: $month, range: 1...12)
@@ -1159,30 +1150,63 @@ struct L02FilterSheet: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.titleToContent)
             }
-        }
+        )
     }
 
-    /// `hs-mcat`: 全部品类 + six categories, the current one ticked.
+    /// `hs-mcat` (plain sheet, `<h4>选择品类</h4>`): 全部品类 + six categories, the current one ticked;
+    /// a pick closes it and returns to the map filter.
     private var categoryPicker: some View {
-        L02Cover(title: CheinCopy(zh: "选择品类", en: "Choose a category").l02(lang), onClose: { showCategories = false }) {
-            group {
-                ForEach(Array(([""] + categories).enumerated()), id: \.offset) { index, name in
-                    option(name.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : categoryName(name), on: draft.category == name, last: index == categories.count) {
-                        draft.category = name
-                        showCategories = false
+        L02SRSheet(
+            title: CheinCopy(zh: "选择品类", en: "Choose a category").l02(lang),
+            closeToken: categoryClose,
+            onCancel: { showCategories = false },
+            content: {
+                group {
+                    ForEach(Array(([""] + categories).enumerated()), id: \.offset) { index, name in
+                        cell(name.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : categoryName(name), on: draft.category == name, last: index == categories.count) {
+                            draft.category = name
+                            categoryClose += 1
+                        }
                     }
                 }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
+        )
+    }
+
+    /// `.cell` in a `.group`: 17 pt medium title, blue ✓ on the current row.
+    private func cell(_ title: String, on: Bool, last: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            picks += 1
+            action()
+        } label: {
+            HStack(spacing: CheinSpace.side) {
+                Text(title)
+                    .font(.chein(.body, weight: .medium))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l02Wrap()
+                Spacer(minLength: CheinSpace.side)
+                if on {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.accent)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side + 2)
+            .frame(minHeight: CheinSpace.rowHeight - 2)
+            .contentShape(Rectangle())
+            .overlay(alignment: .bottom) { divider(last) }
         }
+        .buttonStyle(L02PressStyle(scale: 0.98))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     // MARK: rows
 
     private func heading(_ copy: CheinCopy) -> some View {
         Text(copy.l02(lang))
-            .font(.chein(.body, weight: .semibold))
+            .font(.chein(.subhead, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
             .l02Wrap()
             .padding(.horizontal, CheinSpace.cardGap / 4)
@@ -1210,7 +1234,7 @@ struct L02FilterSheet: View {
         } label: {
             HStack(spacing: CheinSpace.side) {
                 Text(title)
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l02Wrap()
                 Spacer(minLength: CheinSpace.side)
@@ -1238,7 +1262,7 @@ struct L02FilterSheet: View {
 
     private func inputRow(_ placeholder: CheinCopy, text: Binding<String>, last: Bool) -> some View {
         TextField(placeholder.l02(lang), text: text)
-            .font(.chein(.body))
+            .font(.chein(.subhead))
             .foregroundStyle(CheinColor.textPrimary)
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinHit.minimum + 4)
@@ -1263,7 +1287,7 @@ struct L02FilterSheet: View {
             picking = key
         } label: {
             Text(value.isEmpty ? placeholder.l02(lang) : value)
-                .font(.chein(.body, weight: .medium))
+                .font(.chein(.subhead, weight: .medium))
                 .foregroundStyle(value.isEmpty ? CheinColor.textTertiary : CheinColor.textPrimary)
                 .l02Wrap()
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
@@ -1280,7 +1304,7 @@ struct L02FilterSheet: View {
                 .l02Wrap()
             TextField(title.l02(lang), text: text)
                 .accessibilityLabel(Text(access.l02(lang)))
-                .font(.chein(.body, weight: .medium))
+                .font(.chein(.subhead, weight: .medium))
                 .foregroundStyle(CheinColor.textPrimary)
             #if os(iOS)
                 .keyboardType(.numberPad)
@@ -1319,7 +1343,6 @@ struct L02FilterSheet: View {
     private func commitDate() {
         let value = String(format: "%04d-%02d-%02d", year, month, day)
         if picking == "start" { draft.start = value } else { draft.end = value }
-        picks += 1
         picking = nil
     }
 
@@ -1443,7 +1466,7 @@ enum L02ProtoEnglish {
         "摄影": "Photography",
         "苏州河": "Suzhou Creek",
         "美食": "Food",
-        "夜行": "Night walk",
+        "夜行": "Night Walk",
         "咖啡": "Coffee",
         "亲子": "Family",
         "城市定向": "City Orienteering",
