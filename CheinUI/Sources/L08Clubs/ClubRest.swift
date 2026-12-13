@@ -317,6 +317,7 @@ struct ClubMembersPage: View {
     }
 }
 
+/// 我的 / 附近俱乐部 (`proto/pages/clubs-a/ops.js` › club-mine).
 struct ClubMinePage: View {
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
@@ -330,43 +331,53 @@ struct ClubMinePage: View {
 
     var body: some View {
         L08RsPage(title: CheinCopy(zh: "俱乐部", en: "Clubs"), forceBack: false) {
-            if phase != "loading" && phase != "signed-out" && phase != "no-permission" {
-                L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
-                L08IconButton(symbol: "plus", label: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
-            }
+            L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
+            L08IconButton(symbol: "plus", label: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
         } content: {
-            if phase == "loading" {
-                L08RsSkeleton()
-            } else if phase == "signed-out" {
-                L08StateBox(symbol: "person", title: CheinCopy(zh: "登录后查看我的俱乐部", en: "Log in to view my clubs"), detail: L08Strings.signInDetail, primary: L08ClubCopy.logIn, primaryPage: "login")
-                    .l08RsRise()
-            } else if phase == "no-permission" {
-                L08StateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能查看俱乐部", en: "Your current role can't view the club"), detail: CheinCopy(zh: "商家账号请在商家端查看合作俱乐部", en: "Merchant accounts should view partner clubs on the merchant side"), primary: L08Strings.back, primaryBack: true)
-                    .l08RsRise()
-            } else if phase == "error" {
-                L08RsRetryBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "俱乐部列表加载失败", en: "Club list failed to load")) {
-                    phase = "normal"
-                }
-            } else {
-                list
+            content
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if phase == "loading" {
+            L08RsSkeleton()
+        } else if phase == "signed-out" {
+            L08RsBox(
+                symbol: "person",
+                title: CheinCopy(zh: "登录后查看我的俱乐部", en: "Log in to view my clubs"),
+                detail: L08Strings.signInDetail,
+                actions: [L08RsBoxAction(title: L08RsCopy.logIn, run: { session.open("login") })]
+            )
+        } else if phase == "no-permission" {
+            L08RsBox(
+                symbol: "lock",
+                title: CheinCopy(zh: "当前身份不能查看俱乐部", en: "Your current role can't view the club"),
+                detail: CheinCopy(zh: "商家账号请在商家端查看合作俱乐部", en: "Merchant accounts should view partner clubs on the merchant side"),
+                actions: [L08RsBoxAction(title: L08Strings.back, run: { session.back() })]
+            )
+        } else if phase == "error" {
+            L08RsRetryBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "俱乐部列表加载失败", en: "Club list failed to load")) {
+                phase = "normal"
             }
+        } else {
+            list
         }
     }
 
     @ViewBuilder private var list: some View {
-        HStack(spacing: CheinRadius.s) {
-            pill(CheinCopy(zh: "创建俱乐部", en: "Create club"), "club-create")
-            pill(CheinCopy(zh: "成为主理人", en: "Become a club host"), "club-apply")
-            pill(CheinCopy(zh: "获取通票", en: "Get a combo pass"), "market")
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .l08RsRise()
+        shortcuts
+            .padding(.horizontal, CheinSpace.side)
+            .l08RsRise()
         header(CheinCopy(zh: "我的", en: "Mine"), city: nil)
         if phase == "mine-empty" {
-            L08StateBox(symbol: "person.3", title: CheinCopy(zh: "还没有俱乐部", en: "No clubs yet"), detail: CheinCopy(zh: "加入一个附近的俱乐部，或者自己建一个", en: "Join a nearby club, or start your own"), primary: CheinCopy(zh: "创建俱乐部", en: "Create club"), primaryPage: "club-create")
-                .l08RsRise(1)
+            L08RsBox(
+                symbol: "person.2",
+                title: CheinCopy(zh: "还没有俱乐部", en: "No clubs yet"),
+                detail: CheinCopy(zh: "加入一个附近的俱乐部，或者自己建一个", en: "Join a nearby club, or start your own"),
+                actions: [L08RsBoxAction(title: CheinCopy(zh: "创建俱乐部", en: "Create club"), run: { session.open("club-create") })]
+            )
         } else {
-            L08Group {
+            group {
                 clubRow(L08Data.bund, state: "owner", index: 0)
                 divider
                 clubRow(L08Data.creek, state: "normal", index: 1)
@@ -374,72 +385,110 @@ struct ClubMinePage: View {
         }
         header(CheinCopy(zh: "附近", en: "Nearby"), city: CheinCopy(zh: "上海", en: "Shanghai"))
         if phase == "nearby-empty" {
-            L08StateBox(symbol: "mappin.and.ellipse", title: CheinCopy(zh: "本城还没有俱乐部", en: "No clubs in this city yet"), detail: CheinCopy(zh: "换个城市看看，或者成为本城第一个主理人", en: "Try another city, or be this city's first host"), primary: CheinCopy(zh: "成为主理人", en: "Become a club host"), primaryPage: "club-apply")
-                .l08RsRise(2)
+            L08RsBox(
+                symbol: "mappin.and.ellipse",
+                title: CheinCopy(zh: "本城还没有俱乐部", en: "No clubs in this city yet"),
+                detail: CheinCopy(zh: "换个城市看看，或者成为本城第一个主理人", en: "Try another city, or be this city's first host"),
+                actions: [L08RsBoxAction(title: CheinCopy(zh: "成为主理人", en: "Become a club host"), run: { session.open("club-apply") })]
+            )
         } else {
-            L08Group {
+            group {
                 clubRow(L08Data.taste, state: "guest-review", index: 2)
                 divider
                 clubRow(L08Data.wukang, state: "guest", index: 3)
             }
         }
+        Color.clear.frame(height: CheinSpace.titleToContent)
+    }
+
+    /// `.row` of three `btn secondary small` pills: auto width when they fit (zh), equal wrapping columns otherwise (en).
+    private var shortcuts: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: CheinRadius.s - CheinRadius.xs / 4) {
+                shortcutPills(fill: false)
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: CheinRadius.xs) {
+                shortcutPills(fill: true)
+            }
+        }
+    }
+
+    @ViewBuilder private func shortcutPills(fill: Bool) -> some View {
+        pill(CheinCopy(zh: "创建俱乐部", en: "Create club"), "club-create", fill: fill)
+        pill(CheinCopy(zh: "成为主理人", en: "Become a club host"), "club-apply", fill: fill)
+        pill(CheinCopy(zh: "获取通票", en: "Get a combo pass"), "market", fill: fill)
+    }
+
+    private func group<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            inner()
+        }
+        .padding(.vertical, CheinRadius.xs * 0.75)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
     }
 
     private var divider: some View {
-        Divider().overlay(CheinColor.secondaryFill).padding(.leading, CheinSpace.side + CheinSpace.rowHeight + CheinRadius.s)
+        Divider().overlay(CheinColor.secondaryFill).padding(.leading, CheinSpace.side + 64 + CheinRadius.s)
     }
 
+    /// `.sec`: 20 pt title, the city in grey (hidden in English like `html[lang=en] .sec h3 span`), and a grey 切换城市 link.
     private func header(_ title: CheinCopy, city: CheinCopy?) -> some View {
-        HStack(alignment: .center, spacing: CheinRadius.xs) {
-            L08Text(copy: title, style: .title3, weight: .bold)
-            if let city {
-                L08Text(copy: city, style: .subhead, color: CheinColor.textSecondary)
-                Spacer(minLength: CheinSpace.side)
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+                L08Text(copy: title, style: .title3, weight: .semibold)
+                if let city, lang == .zh {
+                    L08Text(copy: city, style: .subhead, weight: .semibold, color: CheinColor.textTertiary)
+                }
+            }
+            Spacer(minLength: CheinSpace.side)
+            if city != nil {
                 Button { session.open("city-picker") } label: {
-                    HStack(spacing: CheinRadius.xs / 2) {
+                    HStack(spacing: CheinRadius.xs / 4) {
                         Image(systemName: "mappin")
                             .font(.chein(.footnote, weight: .semibold))
                         Text(CheinCopy(zh: "切换城市", en: "Switch city").text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
+                            .font(.chein(.subhead))
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinRadius.s)
-                    .frame(minHeight: CheinHit.minimum - CheinRadius.s)
-                    .background(CheinColor.secondaryFill, in: Capsule())
-                    .frame(minHeight: CheinHit.minimum)
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(L08ClubFormsPressStyle())
-            } else {
-                Spacer(minLength: CheinSpace.side)
+                .buttonStyle(L08RsPress(scale: 0.96))
             }
         }
         .frame(minHeight: CheinHit.minimum)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
+        .padding(.top, CheinSpace.sectionTop - CheinSpace.side - CheinRadius.xs / 2)
     }
 
-    private func pill(_ title: CheinCopy, _ page: String) -> some View {
+    private func pill(_ title: CheinCopy, _ page: String, fill: Bool) -> some View {
         Button { session.open(page) } label: {
             Text(title.text(lang))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinRadius.xs)
+                .lineLimit(fill ? nil : 1)
+                .fixedSize(horizontal: !fill, vertical: true)
+                .padding(.horizontal, fill ? CheinRadius.xs : CheinSpace.side)
                 .padding(.vertical, CheinRadius.xs / 2)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Capsule())
+                .frame(maxWidth: fill ? .infinity : nil, minHeight: CheinHit.minimum - CheinRadius.xs)
+                .background(CheinColor.secondaryFill.opacity(0.6), in: Capsule())
+                .overlay(Capsule().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(L08ClubFormsPressStyle())
+        .buttonStyle(L08RsPress(scale: 0.96))
     }
 
+    /// `.clubs-a-clubrow`: 64 pt logo (radius 16), name, type · members · policy, blue 主理人 chip, chevron.
     private func clubRow(_ club: L08Club, state: String, index: Int) -> some View {
         Button { session.open("club-detail", state: state) } label: {
             HStack(spacing: CheinRadius.s) {
                 L08Thumb(path: club.logo.isEmpty ? "clubs-a/d_logo.png" : club.logo, width: 64, height: 64, radius: CheinRadius.m)
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2 - 1) {
                     L08Text(copy: club.name, style: .body, weight: .semibold)
                     L08Text(copy: CheinCopy(zh: "\(club.type.zh) · \(club.members) 名成员 · \(club.policy.zh)", en: "\(club.type.en) · \(club.members) members · \(club.policy.en)"), style: .footnote, color: CheinColor.textTertiary)
                 }
@@ -456,6 +505,7 @@ struct ClubMinePage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L08PressStyle())
+        .accessibilityLabel(Text(club.name.text(lang)))
         .l08RsRise(index)
     }
 }
