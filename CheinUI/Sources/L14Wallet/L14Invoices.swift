@@ -71,10 +71,13 @@ struct L14InvoiceList: View {
             L14StateBox(system: "tray", title: session.t(L14Copy.filterEmpty), detail: nil, secondaryTitle: session.t(L14Copy.viewAll), secondaryAction: { session.invoiceTab = 0 }, framed: true)
         } else {
             VStack(spacing: CheinRadius.s) {
-                ForEach(rows) { invoice in
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, invoice in
                     card(invoice)
+                        .l14Arrive(index)
+                        .transition(.l14Rise)
                 }
             }
+            .animation(CheinMotion.glass, value: session.invoiceTab)
         }
     }
 
@@ -283,9 +286,10 @@ struct L14InvoiceApply: View {
                 }
                 L14SectionTitle(text: session.t(L14Copy.invoiceAmount))
                 L14Group {
-                    L14KV(key: session.t(L14Copy.selectedOrders), value: session.ordersPhrase(session.applyCount))
-                    L14KV(key: session.t(L14Copy.total), value: L14Money.full(session.applyTotal), strong: true)
+                    L14KV(key: session.t(L14Copy.selectedOrders), value: session.ordersPhrase(session.applyCount), rolls: true)
+                    L14KV(key: session.t(L14Copy.total), value: L14Money.full(session.applyTotal), strong: true, rolls: true)
                 }
+                .animation(CheinMotion.pop, value: session.applyCount)
             }
 
             if state == "max" || state == "failed" || state == "unknown" {
@@ -322,6 +326,7 @@ struct L14InvoiceApply: View {
                             Image(systemName: on ? "checkmark.circle.fill" : "circle")
                                 .font(.chein(.title3))
                                 .symbolRenderingMode(.monochrome)
+                                .contentTransition(.symbolEffect(.replace))
                                 .foregroundStyle(on ? CheinColor.success : CheinColor.textTertiary)
                             Text(session.t(row.name))
                                 .font(.chein(.body))
@@ -578,7 +583,7 @@ struct L14InvoiceTitles: View {
                 L14Group {
                     ForEach(session.titles) { title in
                         row(title)
-                            .transition(.move(edge: .leading).combined(with: .opacity))
+                            .transition(.l14Row)
                     }
                 }
                 .animation(CheinMotion.push, value: session.titles.map(\.id))
@@ -696,7 +701,7 @@ struct L14InvoiceTitleEdit: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinRadius.xs)
                 L14Choice(titles: [session.t(L14Copy.company), session.t(L14Copy.personal)], selected: company ? 0 : 1, locked: session.route.state == "submitting") { index in
-                    company = index == 0
+                    withAnimation(CheinMotion.pop) { company = index == 0 }
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -723,6 +728,7 @@ struct L14InvoiceTitleEdit: View {
                     locked: locked,
                     capital: true
                 )
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             L14Group {
@@ -734,6 +740,7 @@ struct L14InvoiceTitleEdit: View {
                 }
                 .tint(CheinColor.success)
                 .disabled(locked)
+                .cheinHaptic(.selection, trigger: isDefault)
                 .frame(minHeight: CheinSpace.rowHeight)
                 .padding(.horizontal, CheinSpace.side)
             }

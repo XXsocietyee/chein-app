@@ -14,6 +14,7 @@ enum L14Copy {
     static let addTitle = CheinCopy(zh: "新增发票抬头", en: "Add invoice title")
 
     static let more = CheinCopy(zh: "更多", en: "More")
+    static let adjustHeight = CheinCopy(zh: "调整高度", en: "Adjust height")
     static let back = CheinCopy(zh: "返回", en: "Back")
     static let cancel = CheinCopy(zh: "取消", en: "Cancel")
     static let retry = CheinCopy(zh: "重试", en: "Retry")
