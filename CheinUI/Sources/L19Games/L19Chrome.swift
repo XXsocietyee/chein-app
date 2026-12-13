@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinRoute
 import CheinDesign
 import SwiftUI
@@ -415,8 +416,10 @@ enum L19Media {
         stills[abs(index) % stills.count]
     }
 
-    static func file(_ name: String) -> URL? {
-        locate("proto/assets/gameplay/\(name).jpg")
+    /// The prototype's path relative to `assets/` for a gameplay picture stem.
+    static func path(_ name: String) -> String {
+        if name.contains("/") || name.contains(".") { return name }
+        return "gameplay/\(name).jpg"
     }
 
     static func locate(_ relative: String) -> URL? {
@@ -436,29 +439,19 @@ enum L19Media {
     }
 }
 
+/// A prototype picture from `proto/assets/gameplay/<name>.jpg`, bundled by CheinAssets.
+/// `name` is the prototype's file stem (`cover-9913601`); a path with `/` or an extension is used as-is.
 struct L19Photo: View {
     let name: String
+    var mode: ContentMode = .fill
 
     var body: some View {
         ZStack {
             CheinColor.surface
-            shot
+            CheinPicture(L19Media.path(name), mode: mode)
         }
         .clipped()
         .contentShape(Rectangle())
-    }
-
-    @ViewBuilder
-    private var shot: some View {
-        #if canImport(UIKit)
-        if let url = L19Media.file(name), let image = UIImage(contentsOfFile: url.path) {
-            Image(uiImage: image).resizable().scaledToFill()
-        }
-        #elseif canImport(AppKit)
-        if let url = L19Media.file(name), let image = NSImage(contentsOf: url) {
-            Image(nsImage: image).resizable().scaledToFill()
-        }
-        #endif
     }
 }
 
