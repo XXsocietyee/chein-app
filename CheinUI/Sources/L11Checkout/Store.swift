@@ -183,8 +183,8 @@ final class L11Store {
             applySuccess(state)
             if let a = params["aid"] { successAid = a; aid = a }
             if let t = params["tid"] { successTid = t; tid = t }
-            if let q = params["qty"].flatMap(Int.init) { successQty = max(1, q) }
-            if let total = params["total"].flatMap(Double.init) { successTotal = total }
+            if let q = params["qty"].flatMap({ Int($0) }) { successQty = max(1, q) }
+            if let total = params["total"].flatMap({ Double($0) }) { successTotal = total }
         case "participant-pick":
             applyParticipants(state)
             openFormOnAppear = params["add"] != nil
