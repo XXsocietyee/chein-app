@@ -75,11 +75,12 @@ struct L08RsTitle: View {
             L08Text(copy: title, style: .largeTitle, weight: .bold)
             if let subtitle {
                 L08Text(copy: subtitle, style: .footnote, color: CheinColor.textTertiary)
-                    .padding(.bottom, CheinRadius.xs)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
+        // `.screen:not(.is-root)>.lt{margin-bottom:24px}`: the page stack's 16 pt + 8 pt = 24 pt to content.
+        .padding(.bottom, CheinRadius.xs)
     }
 }
 
