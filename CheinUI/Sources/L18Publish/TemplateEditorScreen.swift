@@ -853,10 +853,12 @@ struct TemplateEditorScreen: View {
                 }
                 .frame(maxWidth: .infinity)
                 Button { openPreview(game: draft.game, start: "arrival") } label: {
-                    HStack(spacing: CheinSpace.cardGap) {
-                        RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
-                            .fill(draft.cover ? CheinColor.accent.opacity(0.35) : CheinColor.secondaryFill)
-                            .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    HStack(spacing: CheinRadius.s) {
+                        // Prototype `.topic-template-pt-sum img`: 72 × 72, radius 12, the cover or game-detail-observation.
+                        CheinPicture(draft.cover.isEmpty ? EditorPictures.fallbackCover : draft.cover)
+                            .frame(width: CheinSpace.rowHeight + 10, height: CheinSpace.rowHeight + 10)
+                            .background(CheinColor.secondaryFill)
+                            .clipShape(CheinRadius.continuous(CheinRadius.s))
                         VStack(alignment: .leading, spacing: 2) {
                             L18Label(copy: CheinCopy(zh: draft.title.isEmpty ? "未命名玩法" : draft.title, en: draft.title.isEmpty ? "Untitled game" : L18English.of(draft.title)), style: .body, weight: .semibold)
                             L18Label(copy: reviewMeta, style: .footnote, color: CheinColor.textTertiary)
@@ -873,18 +875,20 @@ struct TemplateEditorScreen: View {
                         Spacer(minLength: CheinSpace.side)
                         Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
                     }
-                    .padding(CheinSpace.side)
+                    .padding(CheinRadius.s)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 }
                 .buttonStyle(L18PressStyle())
                 CheinButton(L18Copy.projects.text(lang)) {
+                    // Prototype: data-push="my-projects" data-params='{"tab":"template"}'.
                     opened = CheinLink.to("my-projects")
-                    report(CheinCopy(zh: "已打开我的项目", en: "Opened my projects"))
+                    pushed = L18Route("my-projects", params: ["tab": "template"])
                 }
                 CheinButton(CheinCopy(zh: "继续编辑", en: "Continue editing").text(lang), kind: .secondary) { live = "normal" }
                 CheinButton(CheinCopy(zh: "返回模板库", en: "Back to template library").text(lang), kind: .secondary) {
-                    opened = CheinLink.to("publish")
-                    report(CheinCopy(zh: "已返回模板库", en: "Back at the template library"))
+                    // Prototype: data-tab="publish" — the 发布 tab's root page is the template library (`template`).
+                    opened = CheinLink.to("template")
+                    pushed = L18Route("template")
                 }
             }
             .padding(CheinSpace.side)
@@ -1309,8 +1313,15 @@ struct TemplateEditorScreen: View {
                 L18MenuItem(id: "album", title: CheinCopy(zh: "从相册选择", en: "Choose from Photos")),
                 L18MenuItem(id: "sample", title: CheinCopy(zh: "使用示例封面", en: "Use sample cover"))
             ],
-            onPick: { _ in
-                draft.cover = true
+            onPick: { item in
+                // Prototype coverset: 拍照 → game-photo-moment, 从相册选择 → game-detail-observation, 示例 → game-street-puzzle.
+                let name: String
+                switch item.id {
+                case "camera": name = "game-photo-moment"
+                case "album": name = "game-detail-observation"
+                default: name = "game-street-puzzle"
+                }
+                draft.cover = EditorPictures.cover(name)
                 touch()
                 overlay = nil
                 report(CheinCopy(zh: "封面已上传", en: "Cover uploaded"))
@@ -1795,7 +1806,7 @@ struct TemplateEditorScreen: View {
             return
         }
         withAnimation(reduceMotion ? nil : CheinMotion.pop) {
-            draft.beats[index].images.append(draft.beats[index].images.count)
+            draft.beats[index].images.append(EditorPictures.beat(draft.beats[index].images.count))
         }
         dirty = true
         report(CheinCopy(zh: "已添加图片", en: "Image added"))
@@ -2017,7 +2028,7 @@ struct TemplateEditorScreen: View {
             if draft.modules.contains("reward") {
                 if !draft.rwCoupon && !draft.rwMedal { found["reward"] = "请至少配置一种奖励" }
                 else if draft.rwCoupon && draft.coupon.isEmpty { found["reward"] = "请选择优惠券" }
-                else if draft.rwMedal && (!draft.medalImg || draft.medalName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) { found["reward"] = "勋章需同时上传图片和名称" }
+                else if draft.rwMedal && (draft.medalImg.isEmpty || draft.medalName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) { found["reward"] = "勋章需同时上传图片和名称" }
             }
             if draft.modules.contains("voice"), draft.voice.isEmpty { found["voice"] = "请上传音频文件" }
             if draft.modules.contains("story"), !draft.beats.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { found["story"] = "请至少写一个时间节点" }
@@ -2506,16 +2517,22 @@ private struct EditorPreview: View {
     private func panel(_ step: String) -> some View {
         switch step {
         case "story":
-            ForEach(draft.beats) { beat in
+            ForEach(Array(draft.beats.enumerated()), id: \.element.id) { index, beat in
+                // Prototype `.topic-template-pt-pvbeat`: purple dash + tag, every picture full width 16:10 r12, then the text.
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    L18Label(copy: CheinCopy(zh: beat.tag.isEmpty ? "时间节点" : beat.tag, en: beat.tag.isEmpty ? "Timeline node" : L18English.of(beat.tag)), style: .footnote, weight: .semibold, color: CheinColor.textTertiary)
-                    if !beat.images.isEmpty {
-                        RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
-                            .fill(CheinColor.accent.opacity(0.3))
-                            .frame(height: CheinSpace.rowHeight * 2)
+                    HStack(spacing: CheinRadius.xs) {
+                        Capsule().fill(CheinColor.accent).frame(width: CheinSpace.side + 2, height: 2)
+                        L18Label(copy: CheinCopy(zh: beat.tag.isEmpty ? "时间节点 \(index + 1)" : beat.tag, en: beat.tag.isEmpty ? "Timeline node \(index + 1)" : L18English.of(beat.tag)), style: .caption, weight: .semibold, color: CheinColor.textTertiary)
+                    }
+                    ForEach(Array(beat.images.enumerated()), id: \.offset) { _, path in
+                        Color.clear
+                            .aspectRatio(16 / 10, contentMode: .fit)
+                            .overlay { CheinPicture(path) }
+                            .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
                     L18Label(copy: CheinCopy(zh: beat.text, en: L18English.of(beat.text)), style: .body)
                 }
+                .padding(.bottom, CheinSpace.side + 6 - CheinSpace.cardGap)
             }
             CheinButton(CheinCopy(zh: "继续", en: "Continue").text(lang)) { shift(1) }
         case "challenge":
@@ -2540,16 +2557,30 @@ private struct EditorPreview: View {
                 rewardRow(coupon.title, coupon.sub, "券")
             }
             if draft.rwMedal, !draft.medalName.isEmpty {
-                rewardRow(CheinCopy(zh: draft.medalName, en: L18English.of(draft.medalName)), CheinCopy(zh: draft.medalStyle == "enamel" ? "3D 珐琅勋章" : "二维发光勋章", en: draft.medalStyle == "enamel" ? "3D enamel medal" : "Flat glow medal"), "章")
+                rewardRow(CheinCopy(zh: draft.medalName, en: L18English.of(draft.medalName)), CheinCopy(zh: draft.medalStyle == "enamel" ? "3D 珐琅勋章" : "二维发光勋章", en: draft.medalStyle == "enamel" ? "3D enamel medal" : "Flat glow medal"), "章", picture: draft.medalImg, ink: CheinColor.accent)
             }
-            if !draft.rwCoupon && !draft.rwMedal {
-                L18Label(copy: CheinCopy(zh: "未配置奖励模块", en: "Reward module not configured"), style: .body, color: CheinColor.textSecondary)
+            if !(draft.rwCoupon && EditorGames.coupon(draft.coupon) != nil) && !(draft.rwMedal && !draft.medalName.isEmpty) {
+                // Prototype fallback row: gift tile + 未配置奖励模块.
+                HStack(spacing: CheinSpace.cardGap) {
+                    Image(systemName: "gift")
+                        .font(.chein(.title3))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                    L18Label(copy: CheinCopy(zh: "未配置奖励模块", en: "Reward module not configured"), style: .body)
+                }
+                .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             }
             CheinButton(CheinCopy(zh: "完成预览", en: "Finish preview").text(lang)) { close() }
         default:
-            RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                .fill(draft.cover ? CheinColor.accent.opacity(0.35) : CheinColor.secondaryFill)
+            // Prototype `.topic-template-pt-pvcover`: 16:10, radius 22, the cover or game-detail-observation.
+            Color.clear
                 .aspectRatio(16 / 10, contentMode: .fit)
+                .overlay { CheinPicture(draft.cover.isEmpty ? EditorPictures.fallbackCover : draft.cover) }
+                .background(CheinColor.secondaryFill)
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
             L18Label(copy: CheinCopy(zh: "你已抵达", en: "You've arrived"), style: .caption, weight: .semibold, color: CheinColor.success)
             L18Label(copy: CheinCopy(zh: draft.title.isEmpty ? "未命名玩法" : draft.title, en: draft.title.isEmpty ? "Untitled game" : L18English.of(draft.title)), style: .title2, weight: .bold)
             L18Label(copy: CheinCopy(zh: arrivalMeta.zh, en: arrivalMeta.en), style: .footnote, color: CheinColor.textSecondary)
@@ -2744,9 +2775,19 @@ private struct EditorPreview: View {
     private var tierZH: String { draft.tier == "easy" ? "简单" : draft.tier == "hard" ? "困难" : "中等" }
     private var tierEN: String { draft.tier == "easy" ? "Easy" : draft.tier == "hard" ? "Hard" : "Medium" }
 
-    private func rewardRow(_ title: CheinCopy, _ sub: CheinCopy, _ mark: String) -> some View {
+    /// Prototype `.topic-template-pt-pvrw`: a 52 pt tinted tile (券 amber, 章 violet with the medal picture contained at 40 pt).
+    private func rewardRow(_ title: CheinCopy, _ sub: CheinCopy, _ mark: String, picture: String = "", ink: Color = CheinColor.warning) -> some View {
         HStack(spacing: CheinSpace.cardGap) {
-            Text(mark).font(.chein(.body, weight: .bold)).frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight).background(CheinColor.warning.opacity(0.18), in: CheinRadius.continuous(CheinRadius.s))
+            ZStack {
+                if picture.isEmpty {
+                    Text(mark).font(.chein(.body, weight: .bold)).foregroundStyle(ink)
+                } else {
+                    CheinPicture(picture, mode: .fit)
+                        .frame(width: CheinSpace.hit - 4, height: CheinSpace.hit - 4)
+                }
+            }
+            .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+            .background(ink.opacity(0.2), in: CheinRadius.continuous(CheinRadius.s))
             VStack(alignment: .leading, spacing: 2) {
                 L18Label(copy: title, style: .body, weight: .semibold)
                 L18Label(copy: sub, style: .footnote, color: CheinColor.textTertiary)
@@ -2881,7 +2922,22 @@ private enum EditorAsk: Equatable {
 
 private struct EditorImageSnap: Equatable {
     var beatID: UUID
-    var images: [Int]
+    var images: [String]
+}
+
+/// The editor's prototype pictures, as paths relative to `assets/` (`tt.cover(x)` / `tt.img(x)`).
+private enum EditorPictures {
+    static func cover(_ name: String) -> String { "topic-template/covers/\(name).jpg" }
+    static func cat(_ key: String) -> String { "topic-template/cat/\(key).png" }
+    /// `ED.cover || tt.cover('game-detail-observation')` on the review card and the preview's arrival.
+    static let fallbackCover = cover("game-detail-observation")
+    /// ACTS.qimg sample picture.
+    static let question = cover("game-detail-observation")
+    /// ACTS.medal sample picture.
+    static let medal = "topic-template/3d/star.png"
+    /// ACTS.beatimg pool, cycled by how many pictures the beat already has.
+    static let beatPool = ["topic-old-movie", "topic-shanghai-slice", "topic-fe-night", "topic-midlife-day", "topic-fe-coffee", "topic-fe-tea"]
+    static func beat(_ count: Int) -> String { cover(beatPool[count % beatPool.count]) }
 }
 
 private enum EditorOverlay: Identifiable, Equatable {
@@ -2921,12 +2977,12 @@ private struct EditorBeat: Identifiable, Equatable {
     var id = UUID()
     var text = ""
     var tag = ""
-    var images: [Int] = []
+    var images: [String] = []
 }
 
 private struct EditorDraft: Equatable {
     var title = ""
-    var cover = false
+    var cover = ""
     var desc = ""
     var cats: [String] = []
     var modules = ["finish", "reward"]
@@ -2938,7 +2994,7 @@ private struct EditorDraft: Equatable {
     var q = ""
     var a = ""
     var opts = [EditorOption(), EditorOption()]
-    var qImg = false
+    var qImg = ""
     var qAudio = false
     var shot = ""
     var dc = 12
@@ -2961,7 +3017,7 @@ private struct EditorDraft: Equatable {
     var rwCoupon = false
     var coupon = ""
     var rwMedal = false
-    var medalImg = false
+    var medalImg = ""
     var medalName = ""
     var medalStyle = "glow"
     var voice = ""
@@ -3013,7 +3069,8 @@ private struct EditorDraft: Equatable {
         guard ["draft", "rejected", "failed", "submitting", "review"].contains(state) else { return EditorDraft() }
         var draft = EditorDraft()
         draft.title = "门牌年份观察"
-        draft.cover = true
+        // Prototype ensureSample → fromGame(g1): the game's own cover.
+        draft.cover = EditorPictures.cover("game-detail-observation")
         draft.desc = "在建筑上找到指定细节并拍照"
         draft.cats = ["city"]
         draft.game = "qaShot"
@@ -3035,7 +3092,7 @@ private struct EditorDraft: Equatable {
         draft.fbPassText = "答对了！门牌上的年份就是第一条线索。"
         draft.rwMedal = true
         draft.medalName = "老城探秘者"
-        draft.medalImg = true
+        draft.medalImg = EditorPictures.medal
         draft.join = "gps"
         draft.present = "inline"
         draft.modules = ["finish", "reward"]
@@ -3174,11 +3231,6 @@ private enum EditorGames {
         case "c3": return (CheinCopy(zh: "全场 9 折券", en: "10% off coupon for the whole session"), CheinCopy(zh: "城瘾小铺 · 节点完成奖励", en: "Chein Shop · Node completion rewards"))
         default: return nil
         }
-    }
-
-    static func swatch(_ index: Int) -> Color {
-        let inks = [CheinColor.accent, CheinColor.success, CheinColor.warning, CheinColor.sealInk, CheinColor.secondaryFill, CheinColor.textSecondary]
-        return inks[index % inks.count].opacity(0.55)
     }
 
     static func choice(_ kind: String, draft: EditorDraft) -> EditorChoice {

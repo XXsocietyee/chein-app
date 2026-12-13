@@ -698,11 +698,11 @@ struct TopicEditorScreen: View {
                 guard !holdAte else { return }
                 beginNodeEdit(chapterIndex, nodeIndex)
             } label: {
-                Image(systemName: "photo")
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textTertiary)
+                CheinPicture(Self.gameCover(node.game))
                     .frame(width: 48, height: 48)
-                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                    .background(CheinColor.secondaryFill)
+                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                    .contentShape(Rectangle())
             }
             .buttonStyle(L18TopicEdPress())
             .accessibilityLabel(c("更换节点照片", "Change the stop photo").text(lang))
@@ -1239,12 +1239,14 @@ struct TopicEditorScreen: View {
                 ZStack(alignment: .topLeading) {
                     Group {
                         if let cover = chapter.cover {
-                            LinearGradient(colors: [Self.face[cover % Self.face.count].opacity(0.55), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            CheinPicture(Self.coverAt(cover))
+                                .id(cover)
+                                .transition(.opacity)
                         } else {
                             CheinColor.secondaryFill
                         }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 180)
+                    .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 180)
                     if chapter.cover == nil {
                         HStack(spacing: CheinRadius.xs) {
                             Image(systemName: "photo")
@@ -1380,13 +1382,11 @@ struct TopicEditorScreen: View {
     private func blockBody(_ ci: Int, _ bi: Int, _ block: Block) -> some View {
         switch block.type {
         case "image":
-            ZStack {
-                LinearGradient(colors: [Self.face[block.img % Self.face.count].opacity(0.45), CheinColor.secondaryFill], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Image(systemName: "photo").font(.chein(.title2)).foregroundStyle(CheinColor.textTertiary)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 190)
-            .clipShape(CheinRadius.continuous(CheinRadius.s))
+            CheinPicture(Self.coverAt(block.img))
+                .frame(maxWidth: .infinity)
+                .frame(height: 190)
+                .background(CheinColor.secondaryFill)
+                .clipShape(CheinRadius.continuous(CheinRadius.s))
             .accessibilityLabel(c("图片", "Image").text(lang))
             TextField(c("图片说明（选填）", "Caption (optional)").text(lang), text: blockTextBinding(ci, bi), axis: .vertical)
                 .font(.chein(.footnote))
@@ -1439,11 +1439,10 @@ struct TopicEditorScreen: View {
                 }
             } label: {
                 HStack(spacing: CheinRadius.s) {
-                    Image(systemName: "sparkles")
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textSecondary)
+                    CheinPicture(Self.gameCover(node?.game ?? ""))
                         .frame(width: 52, height: 52)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                        .background(CheinColor.secondaryFill)
+                        .clipShape(CheinRadius.continuous(CheinRadius.s))
                     VStack(alignment: .leading, spacing: 2) {
                         L18Label(copy: show(node?.name ?? "未命名"), style: .subhead, weight: .semibold)
                         let game = show(node?.game ?? "细节观察")
@@ -1669,12 +1668,11 @@ struct TopicEditorScreen: View {
             }
             sheetScroll {
                 ZStack(alignment: .topLeading) {
-                    Group {
-                        if form.coverV {
-                            LinearGradient(colors: [CheinColor.accent.opacity(0.45), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        } else {
-                            CheinColor.secondaryFill
-                        }
+                    CheinColor.secondaryFill
+                    if !form.coverV.isEmpty {
+                        CheinPicture(form.coverV)
+                            .id(form.coverV)
+                            .transition(.opacity)
                     }
                     LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: CheinColor.ground.opacity(0.85), location: 1)], startPoint: .top, endPoint: .bottom)
                     L18Label(copy: c("实时预览", "Live preview"), style: .caption, color: CheinColor.textSecondary)
@@ -1696,7 +1694,7 @@ struct TopicEditorScreen: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 }
                 .frame(height: 180)
-                .clipShape(CheinRadius.continuous(CheinRadius.m))
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinRadius.m - 2)
                 .animation(CheinMotion.glass, value: form.coverV)
@@ -1712,11 +1710,11 @@ struct TopicEditorScreen: View {
                         }
                     }
                 }
-                labeled(c("竖版封面", "Vertical cover"), trailing: form.coverV ? c("已上传", "Uploaded") : c("上传 3:4", "Upload 3:4")) {
+                labeled(c("竖版封面", "Vertical cover"), trailing: !form.coverV.isEmpty ? c("已上传", "Uploaded") : c("上传 3:4", "Upload 3:4")) {
                     HStack(spacing: CheinRadius.xs + 2) {
-                        if form.coverV {
-                            coverThumb(wide: false, on: true) {
-                                form.coverV = false
+                        if !form.coverV.isEmpty {
+                            coverThumb(form.coverV, wide: false, on: true) {
+                                form.coverV = ""
                                 buzz.play(.light)
                                 report(c("已删除竖版封面", "Vertical cover removed"))
                             }
@@ -1724,27 +1722,27 @@ struct TopicEditorScreen: View {
                             .transition(.scale(scale: 0.8).combined(with: .opacity))
                         }
                         addTile(width: 90, height: 120) { openSheet(.covers) }
-                            .accessibilityLabel(c(form.coverV ? "更换竖版封面" : "上传竖版封面", form.coverV ? "Replace vertical cover" : "Upload vertical cover").text(lang))
+                            .accessibilityLabel(c(!form.coverV.isEmpty ? "更换竖版封面" : "上传竖版封面", !form.coverV.isEmpty ? "Replace vertical cover" : "Upload vertical cover").text(lang))
                     }
                     .animation(CheinMotion.pop, value: form.coverV)
                 }
                 labeled(c("横版封面", "Landscape cover"), trailing: c("上传 16:9", "Upload 16:9")) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: CheinRadius.xs + 2) {
-                            ForEach(0..<form.coversH, id: \.self) { index in
-                                coverThumb(wide: true, on: false) {
-                                    form.coversH = max(0, form.coversH - 1)
+                            ForEach(Array(form.coversH.enumerated()), id: \.offset) { index, path in
+                                coverThumb(path, wide: true, on: false) {
+                                    if form.coversH.indices.contains(index) { form.coversH.remove(at: index) }
                                     buzz.play(.light)
                                 }
                                 .accessibilityLabel(c("删除横版封面 \(index + 1)", "Delete landscape cover \(index + 1)").text(lang))
                                 .transition(.scale(scale: 0.8).combined(with: .opacity))
                             }
                             addTile(width: 160, height: 90) {
-                                form.coversH += 1
+                                form.coversH.append(Self.coverAt(form.coversH.count + 3))
                                 markDirty()
                                 report(c("已上传横版封面", "Landscape cover uploaded"))
                             }
-                            .accessibilityLabel(c(form.coversH == 0 ? "上传横版封面" : "继续上传横版封面", form.coversH == 0 ? "Upload landscape cover" : "Upload another landscape cover").text(lang))
+                            .accessibilityLabel(c(form.coversH.isEmpty ? "上传横版封面" : "继续上传横版封面", form.coversH.isEmpty ? "Upload landscape cover" : "Upload another landscape cover").text(lang))
                         }
                         .animation(CheinMotion.pop, value: form.coversH)
                     }
@@ -1793,8 +1791,7 @@ struct TopicEditorScreen: View {
         let on = form.cats.contains(key)
         return Button { toggleCat(key) } label: {
             HStack(spacing: 6) {
-                Image(systemName: Self.catIcon[key] ?? "circle")
-                    .font(.chein(.footnote))
+                CheinPicture("topic-template/cat/" + key + ".png", mode: .fit)
                     .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
                 L18Label(copy: c(Self.catName[key] ?? key, Self.catEn[key] ?? key), style: .footnote, weight: on ? .semibold : .medium, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
             }
@@ -1828,19 +1825,28 @@ struct TopicEditorScreen: View {
             }
             sheetScroll {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinRadius.xs) {
-                    ForEach(0..<9, id: \.self) { index in
-                        Button { pickCover() } label: {
-                            LinearGradient(colors: [Self.face[index % Self.face.count].opacity(0.5), CheinColor.secondaryFill], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    ForEach(Array(Self.covers.enumerated()), id: \.offset) { index, path in
+                        let on = form.coverV == path
+                        Button { pickCover(path) } label: {
+                            CheinPicture(path)
+                                .frame(maxWidth: .infinity)
                                 .frame(height: 150)
+                                .background(CheinColor.secondaryFill)
                                 .clipShape(CheinRadius.continuous(CheinRadius.s))
+                                .overlay(CheinRadius.continuous(CheinRadius.s).strokeBorder(on ? CheinColor.textPrimary : Color.clear, lineWidth: 3))
+                                .contentShape(CheinRadius.continuous(CheinRadius.s))
                         }
                         .buttonStyle(L18TopicEdPress(scale: 0.95))
                         .accessibilityLabel(c("选用这张封面", "Use this cover").text(lang))
+                        .accessibilityAddTraits(on ? .isSelected : [])
                         .l18TopicRise(index)
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                L18TopicEdPill(title: c("从相册选择", "Choose from Photos"), icon: "camera", kind: .secondary, grow: true) { pickCover() }
+                L18TopicEdPill(title: c("从相册选择", "Choose from Photos"), icon: "camera", kind: .secondary, grow: true) {
+                    let current = Self.covers.firstIndex(of: form.coverV) ?? -1
+                    pickCover(Self.coverAt(current + 4))
+                }
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.m - 2)
             }
@@ -2279,8 +2285,9 @@ struct TopicEditorScreen: View {
                         HStack(spacing: CheinRadius.xs + 2) {
                             ForEach(0..<node.photos, id: \.self) { index in
                                 ZStack(alignment: .topTrailing) {
-                                    LinearGradient(colors: [Self.face[(index + 2) % Self.face.count].opacity(0.5), CheinColor.secondaryFill], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                    CheinPicture(Self.coverAt(index + 2))
                                         .frame(width: 72, height: 72)
+                                        .background(CheinColor.secondaryFill)
                                         .clipShape(CheinRadius.continuous(CheinRadius.s))
                                     Button {
                                         withAnimation(CheinMotion.pop) { nodeEdit?.photos = max(0, (nodeEdit?.photos ?? 1) - 1) }
@@ -2349,11 +2356,10 @@ struct TopicEditorScreen: View {
 
     private func gameLine(_ game: GameItem, on: Bool, mark: CheinCopy?) -> some View {
         HStack(spacing: CheinRadius.s) {
-            Image(systemName: Self.gameIcon[game.cat] ?? "sparkles")
-                .font(.chein(.title3))
-                .foregroundStyle(CheinColor.textSecondary)
+            CheinPicture(game.cover)
                 .frame(width: 64, height: 64)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                .background(CheinColor.secondaryFill)
+                .clipShape(CheinRadius.continuous(CheinRadius.s))
             VStack(alignment: .leading, spacing: 2) {
                 L18Label(copy: show(game.title), style: .body, weight: .medium)
                 L18Label(copy: show(game.sub), style: .caption, color: CheinColor.textTertiary)
@@ -2690,8 +2696,8 @@ struct TopicEditorScreen: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ZStack(alignment: .bottom) {
                         Group {
-                            if form.coverV {
-                                LinearGradient(colors: [CheinColor.accent.opacity(0.5), CheinColor.surface], startPoint: .top, endPoint: .bottom)
+                            if !form.coverV.isEmpty {
+                                CheinPicture(form.coverV)
                             } else {
                                 CheinColor.secondaryFill
                                     .overlay(Image(systemName: "photo").font(.chein(.largeTitle)).foregroundStyle(CheinColor.textTertiary))
@@ -2892,7 +2898,8 @@ struct TopicEditorScreen: View {
             sheetScroll {
                 if let selected = pickSel {
                     ZStack(alignment: .bottomLeading) {
-                        LinearGradient(colors: [Self.face[selected % Self.face.count].opacity(0.55), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        CheinPicture(Self.coverAt(selected))
+                            .background(CheinColor.secondaryFill)
                         L18Label(copy: c("已选 1 张 · 点 ✓ 插入", "1 selected · tap ✓ to insert"), style: .caption, weight: .semibold)
                             .padding(.horizontal, CheinRadius.xs + 2)
                             .padding(.vertical, 5)
@@ -2917,20 +2924,21 @@ struct TopicEditorScreen: View {
                             withAnimation(CheinMotion.pop) { pickSel = on ? nil : index }
                             buzz.play(.selection)
                         } label: {
-                            LinearGradient(colors: [Self.face[index % Self.face.count].opacity(0.5), CheinColor.secondaryFill], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                .aspectRatio(1, contentMode: .fill)
+                            CheinPicture(Self.coverAt(index))
+                                .aspectRatio(1, contentMode: .fit)
+                                .background(CheinColor.secondaryFill)
                                 .overlay(alignment: .topTrailing) {
                                     ZStack {
-                                        Circle().fill(on ? CheinColor.primaryFill : CheinColor.ground.opacity(0.25))
-                                        Circle().strokeBorder(CheinColor.textPrimary, lineWidth: 1.5)
+                                        Circle().fill(on ? CheinColor.accent : CheinColor.ground.opacity(0.25))
+                                        Circle().strokeBorder(on ? CheinColor.accent : CheinColor.textPrimary, lineWidth: 1.5)
                                         if on {
-                                            Image(systemName: "checkmark").font(.chein(.caption, weight: .bold)).foregroundStyle(CheinColor.primaryText)
+                                            Image(systemName: "checkmark").font(.chein(.caption, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
                                         }
                                     }
                                     .frame(width: 22, height: 22)
                                     .padding(6)
                                 }
-                                .overlay(Rectangle().strokeBorder(on ? CheinColor.primaryFill : Color.clear, lineWidth: 3))
+                                .overlay(Rectangle().strokeBorder(on ? CheinColor.accent : Color.clear, lineWidth: 3))
                                 .clipShape(CheinRadius.continuous(4))
                         }
                         .buttonStyle(L18TopicEdPress(scale: 0.95))
@@ -3149,7 +3157,7 @@ struct TopicEditorScreen: View {
     private var detailGaps: [String] {
         var gaps: [String] = []
         if form.desc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { gaps.append("主题描述") }
-        if !form.coverV { gaps.append("竖版封面") }
+        if form.coverV.isEmpty { gaps.append("竖版封面") }
         if form.cats.isEmpty { gaps.append("主题类别") }
         return gaps
     }
@@ -3843,8 +3851,8 @@ struct TopicEditorScreen: View {
         }
     }
 
-    private func pickCover() {
-        form.coverV = true
+    private func pickCover(_ path: String) {
+        form.coverV = path
         markDirty()
         buzz.play(.selection)
         openSheet(.detail)
@@ -4258,10 +4266,11 @@ struct TopicEditorScreen: View {
         .accessibilityLabel(c("添加\(title.zh)", "Add \(title.en.lowercased())").text(lang))
     }
 
-    private func coverThumb(wide: Bool, on: Bool, delete: @escaping () -> Void) -> some View {
+    private func coverThumb(_ path: String, wide: Bool, on: Bool, delete: @escaping () -> Void) -> some View {
         Button(action: delete) {
-            LinearGradient(colors: [CheinColor.accent.opacity(0.45), CheinColor.secondaryFill], startPoint: .topLeading, endPoint: .bottomTrailing)
+            CheinPicture(path)
                 .frame(width: wide ? 160 : 90, height: wide ? 90 : 120)
+                .background(CheinColor.secondaryFill)
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
                 .overlay(CheinRadius.continuous(CheinRadius.s).strokeBorder(on ? CheinColor.textPrimary : Color.clear, lineWidth: 3))
                 .overlay(alignment: .topTrailing) {
