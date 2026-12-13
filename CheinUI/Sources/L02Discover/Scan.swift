@@ -38,7 +38,6 @@ struct L02ScanEntry: View {
         .animation(CheinMotion.push, value: mode == "no-camera")
         .animation(CheinMotion.pop, value: askCamera)
         .l02Screen()
-        .l02EdgeBack { session.pop() }
         .onChange(of: mode) { _, next in
             if next == "found" { okTick += 1 }
             if next == "invalid" { badTick += 1 }
