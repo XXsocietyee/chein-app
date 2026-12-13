@@ -78,7 +78,6 @@ struct DiscordSearchPage: View {
         .cheinHaptic(.light, trigger: viewing != nil)
         .cheinHaptic(.selection, trigger: viewerTaps)
         .discordChrome(title: CheinCopy(zh: "搜索", en: "Search").text(lang), showsBack: showsBack)
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .animation(CheinMotion.push, value: session.searchTab)
         .onAppear {
             switch state {
@@ -131,7 +130,7 @@ struct DiscordSearchPage: View {
                 VStack(spacing: 0) {
                     ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
                         Button {
-                            session.open(CheinLink.to("channel-chat"))
+                            session.open("channel-chat", params: ["id": chatID(hit)])
                         } label: {
                             HStack(alignment: .top, spacing: CheinRadius.s) {
                                 DiscordAvatar(letter: hit.letter, tint: hit.tint, size: DiscordMeasure.avatar)
@@ -161,6 +160,16 @@ struct DiscordSearchPage: View {
         }
     }
 
+    /// Prototype `data-push="channel-chat" data-params='{"id": s.id}'`: the sub-channel the message lives in.
+    private func chatID(_ hit: DiscordSearchHit) -> String {
+        switch hit.id {
+        case "m1", "m2": return "c1~notice"
+        case "m6": return "c1~meet"
+        case "m7": return "c1~photo"
+        default: return "c1"
+        }
+    }
+
     private func channelLine(_ hit: DiscordSearchHit) -> CheinCopy {
         if let time = hit.time {
             return CheinCopy(zh: "#\(hit.channel.zh) · \(time.zh)", en: "#\(hit.channel.en) · \(time.en)")
@@ -172,7 +181,8 @@ struct DiscordSearchPage: View {
         VStack(spacing: 0) {
             ForEach(Array(DiscordData.people.enumerated()), id: \.element.id) { index, person in
                 Button {
-                    if !person.isMe { session.open(CheinLink.to("friend-profile")) }
+                    // Prototype `CH.acts.profile(k)`: push friend-profile with the member's id.
+                    if !person.isMe { session.open("friend-profile", params: ["id": person.id]) }
                 } label: {
                     HStack(spacing: CheinRadius.s) {
                         DiscordAvatar(letter: person.letter, tint: person.tint, size: DiscordMeasure.avatar, picture: person.picture)
