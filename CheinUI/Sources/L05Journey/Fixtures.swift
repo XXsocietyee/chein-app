@@ -8,7 +8,7 @@ struct L05Person {
 
 enum L05Roster {
     static let people: [L05Person] = [
-        L05Person(name: CheinCopy(zh: "阿柚", en: "A-You"), score: 980, isMe: false),
+        L05Person(name: CheinCopy(zh: "阿柚", en: "Ayou"), score: 980, isMe: false),
         L05Person(name: CheinCopy(zh: "小北", en: "Xiao Bei"), score: 940, isMe: false),
         L05Person(name: CheinCopy(zh: "探索者", en: "Explorer"), score: 905, isMe: true),
         L05Person(name: CheinCopy(zh: "Momo", en: "Momo"), score: 870, isMe: false),
