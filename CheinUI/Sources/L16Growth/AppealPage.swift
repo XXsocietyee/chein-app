@@ -71,13 +71,15 @@ struct AppealPage: View {
                 showRep = true
             } label: {
                 HStack(spacing: CheinRadius.s) {
-                    Image(systemName: "checkmark.shield")
-                        .font(.chein(.body, weight: .semibold))
+                    // `.cell .ic`: 40 pt circle on a faint fill, `m-shield` (shield with an exclamation mark).
+                    Image(systemName: "exclamationmark.shield")
+                        .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinHit.minimum - CheinRadius.s, height: CheinHit.minimum - CheinRadius.s)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                        .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
+                        .background(CheinColor.secondaryFill, in: Circle())
+                    // `.cell .tx b { font: 500 17px }`
                     Text(CheinCopy(zh: "账号信誉", en: "Account reputation").text(lang))
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: CheinSpace.side)
