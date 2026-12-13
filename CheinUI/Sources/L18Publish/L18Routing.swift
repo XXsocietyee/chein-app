@@ -1,0 +1,140 @@
+import CheinDesign
+import CheinRoute
+import SwiftUI
+
+/// A page pushed from an L18 screen: either one of this lane's pages or another lane's page
+/// (rendered through `CheinRoutedPage`). Replaces the wave-1 "已打开…/Opened…" toasts.
+struct L18Route: Identifiable, Equatable {
+    var pageID: String
+    var state: String = "normal"
+    var params: [String: String] = [:]
+    var token = UUID()
+
+    var id: UUID { token }
+
+    init(_ pageID: String, state: String = "normal", params: [String: String] = [:]) {
+        self.pageID = pageID
+        self.state = state
+        self.params = params
+    }
+}
+
+extension View {
+    /// Pushes `route` over this screen the prototype way: slides in from the trailing edge with
+    /// `CheinMotion.push`, the screen behind shifts left and dims, edge swipe (velocity-aware) or the
+    /// back button pops it.
+    func l18Push(_ route: Binding<L18Route?>) -> some View {
+        modifier(L18RoutePushModifier(route: route))
+    }
+}
+
+private struct L18RoutePushModifier: ViewModifier {
+    @Binding var route: L18Route?
+    @State private var shown: L18Route?
+    @State private var onScreen = false
+
+    func body(content: Content) -> some View {
+        GeometryReader { geo in
+            let width = max(geo.size.width, 1)
+            ZStack {
+                content
+                    .offset(x: onScreen ? -width * 0.3 : 0)
+                    .overlay {
+                        CheinColor.primaryText.opacity(onScreen ? 0.35 : 0)
+                            .ignoresSafeArea()
+                            .allowsHitTesting(false)
+                    }
+                    .allowsHitTesting(shown == nil)
+                if let page = shown {
+                    L18RoutePage(route: page) { pop() }
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .background(CheinColor.ground.ignoresSafeArea())
+                        .offset(x: onScreen ? 0 : width)
+                        .shadow(color: CheinColor.primaryText.opacity(0.35), radius: CheinRadius.m, x: -CheinRadius.xs, y: 0)
+                        .l18SwipeBack { pop() }
+                        .id(page.token)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .onChange(of: route) { _, next in
+            if let next {
+                shown = next
+                Task { @MainActor in
+                    withAnimation(CheinMotion.push) { onScreen = true }
+                }
+            } else if shown != nil {
+                withAnimation(CheinMotion.swipeBackFinish) { onScreen = false }
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 340_000_000)
+                    if route == nil { shown = nil }
+                }
+            }
+        }
+    }
+
+    private func pop() {
+        route = nil
+    }
+}
+
+/// The pushed page itself: lane pages render directly, other lanes' pages through `CheinRoutedPage`.
+/// A glass back button sits where the navigation bar's back control would be.
+private struct L18RoutePage: View {
+    @Environment(\.cheinLang) private var lang
+    var route: L18Route
+    var back: () -> Void
+    @State private var backs = 0
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            page
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Button {
+                backs += 1
+                back()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(L18PressStyle(scale: 0.88))
+            .padding(.leading, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
+            .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
+            .cheinHaptic(.light, trigger: backs)
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+        if L18Publish.pages.contains(where: { $0.id == route.pageID }) {
+            L18PublishScreen(pageID: route.pageID, state: route.state)
+        } else {
+            CheinRoutedPage(id: route.pageID, state: route.state, params: route.params) {
+                L18RouteFallback(pageID: route.pageID)
+            }
+        }
+    }
+}
+
+/// Shown only in previews/tests, where no app resolver is installed.
+private struct L18RouteFallback: View {
+    @Environment(\.cheinLang) private var lang
+    var pageID: String
+
+    var body: some View {
+        VStack(spacing: CheinRadius.s) {
+            Image(systemName: "arrow.right.circle")
+                .font(.chein(.largeTitle))
+                .foregroundStyle(CheinColor.textSecondary)
+            Text(pageID)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CheinColor.ground.ignoresSafeArea())
+    }
+}
