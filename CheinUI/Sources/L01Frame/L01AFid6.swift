@@ -79,3 +79,45 @@ struct L01APictureBlur: View {
         .accessibilityHidden(true)
     }
 }
+
+/// The prototype's 帖文 mark (`sv('mark')` in threads.js, also the dock's 帖文 icon): a Threads-style "@"
+/// stroked at 2/24 with round caps. Transcribed from the SVG path (24 × 24 view box).
+struct L01AThreadsMarkShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let s: CGFloat = min(rect.width, rect.height) / 24
+        let ox: CGFloat = rect.midX - 12 * s
+        let oy: CGFloat = rect.midY - 12 * s
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: ox + x * s, y: oy + y * s) }
+        var path = Path()
+        // inner "a"
+        path.move(to: p(16.6, 11.4))
+        path.addCurve(to: p(11.7, 6.4), control1: p(16.3, 8.1), control2: p(14.4, 6.4))
+        path.addCurve(to: p(6.8, 12.0), control1: p(8.7, 6.4), control2: p(6.8, 8.6))
+        path.addCurve(to: p(11.8, 17.6), control1: p(6.8, 15.4), control2: p(8.7, 17.6))
+        path.addCurve(to: p(16.0, 15.0), control1: p(14.0, 17.6), control2: p(15.4, 16.6))
+        path.addCurve(to: p(13.2, 11.4), control1: p(16.6, 13.3), control2: p(15.7, 11.4))
+        path.addCurve(to: p(10.2, 13.6), control1: p(11.2, 11.4), control2: p(10.2, 12.4))
+        path.addCurve(to: p(12.2, 15.4), control1: p(10.2, 14.7), control2: p(11.1, 15.4))
+        path.addCurve(to: p(14.8, 12.0), control1: p(13.8, 15.4), control2: p(14.8, 14.1))
+        path.addLine(to: p(14.8, 9.0))
+        // outer ring, open at the upper right
+        path.move(to: p(19.5, 12))
+        path.addCurve(to: p(12, 19.8), control1: p(19.5, 16.4), control2: p(16.5, 19.8))
+        path.addCurve(to: p(4.5, 12), control1: p(7.5, 19.8), control2: p(4.5, 16.4))
+        path.addCurve(to: p(12, 4.2), control1: p(4.5, 7.6), control2: p(7.5, 4.2))
+        path.addCurve(to: p(18.6, 8.2), control1: p(15.1, 4.2), control2: p(17.4, 5.7))
+        return path
+    }
+}
+
+/// The mark at a given point size, stroked like the prototype (2 / 24 of the box).
+struct L01AThreadsMark: View {
+    var size: CGFloat = 17
+
+    var body: some View {
+        L01AThreadsMarkShape()
+            .stroke(style: StrokeStyle(lineWidth: size / 12, lineCap: .round, lineJoin: .round))
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}

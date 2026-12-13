@@ -30,16 +30,23 @@ struct L01Dock: View {
                     withAnimation(CheinMotion.glass) { select(tab) }
                 } label: {
                     VStack(spacing: CheinRadius.xs / 4) {
-                        Image(systemName: symbol(tab))
-                            .font(.chein(.title3, weight: .semibold))
-                            .frame(height: CheinRadius.card + CheinRadius.xs / 4)
+                        // `.ti svg` 25 × 25; 帖文 is the prototype's own "@" mark, not SF `at`.
+                        Group {
+                            if tab == .posts {
+                                L01AThreadsMark(size: CheinRadius.card)
+                            } else {
+                                Image(systemName: symbol(tab))
+                                    .font(.chein(.title3))
+                            }
+                        }
+                        .frame(height: CheinRadius.card + CheinRadius.xs / 4)
                         Text(tab.title.text(lang))
-                            .font(.chein(.caption, weight: .bold))
+                            .font(.chein(.caption, weight: .semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
                     .foregroundStyle(on ? CheinColor.accent : CheinColor.textPrimary)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + CheinRadius.xs)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + 2)
                     .background {
                         if on {
                             Capsule()

@@ -337,7 +337,7 @@ struct L01ShellBody: View {
                     L01Avatar(path: L01Pictures.meAvatar, size: 40)
                         .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.22), lineWidth: 2))
                         // The dock's right capsule matches the left (owner 12-12): same glass, same height.
-                        .frame(width: CheinSpace.cta + CheinRadius.xs * 2, height: CheinSpace.cta + CheinRadius.xs * 2)
+                        .frame(width: CheinSpace.cta + 10, height: CheinSpace.cta + 10)  // `.capsule` height 62
                         .background(.ultraThinMaterial, in: Circle())
                         .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
                     Circle()
