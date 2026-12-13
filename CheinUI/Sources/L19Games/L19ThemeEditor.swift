@@ -111,12 +111,12 @@ struct L19ThemeEditor: View {
         .background(paper, in: CheinRadius.continuous(CheinRadius.l))
     }
 
-    /// `第一章 ·` chapter name. English drops the space before the middot, the way the prototype rewrite does.
+    /// `第一章 ·` chapter name.
     private var chapterKicker: String {
         let name = theme.chapters.first?.name
         return CheinCopy(
             zh: "第一章 · \(name?.zh ?? "")",
-            en: "Chapter 1· \(name?.en ?? "")"
+            en: "Chapter 1 · \(name?.en ?? "")"
         ).text(lang)
     }
 

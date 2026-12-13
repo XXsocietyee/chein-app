@@ -578,7 +578,7 @@ struct L19XmasHunt: View {
             L19Text(
                 text: CheinCopy(
                     zh: "从 \(route.start.zh) 出发 · \(route.how.zh)",
-                    en: "从 \(route.start.en) Start· \(route.how.en)"
+                    en: "Start at \(route.start.en) · \(route.how.en)"
                 ).text(lang),
                 style: .footnote
             )
