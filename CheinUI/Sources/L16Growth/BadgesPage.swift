@@ -198,22 +198,25 @@ struct BadgesPage: View {
             ) { bus.push(CheinLink.to("roam"), lang: lang) }
         case "normal":
             L16BadgeWallRing(lit: lit, total: all.count)
+            // `.member-gtitle { margin: 22px 16px 12px }` and `.member-bgrid { gap: 16px 10px }`.
             ForEach(Array(L16Library.badges.enumerated()), id: \.element.id) { groupIndex, group in
-                Text(group.title.text(lang))
-                    .font(.chein(.subhead, weight: .bold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
-                    .accessibilityAddTraits(.isHeader)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.s), count: 3), spacing: CheinSpace.cardGap) {
-                    ForEach(Array(group.items.enumerated()), id: \.element.id) { index, badge in
-                        L16Arrive(index: start(of: groupIndex) + index) {
-                            medalButton(badge)
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    Text(group.title.text(lang))
+                        .font(.chein(.subhead, weight: .bold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CheinSpace.side)
+                        .accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs + 2), count: 3), spacing: CheinSpace.cardGap) {
+                        ForEach(Array(group.items.enumerated()), id: \.element.id) { index, badge in
+                            L16Arrive(index: start(of: groupIndex) + index) {
+                                medalButton(badge)
+                            }
                         }
                     }
+                    .padding(.horizontal, CheinSpace.side)
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.xs - 2)
             }
             Color.clear.frame(height: CheinSpace.titleToContent)
         default:
