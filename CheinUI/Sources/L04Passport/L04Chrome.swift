@@ -180,6 +180,7 @@ struct L04Panel<Content: View>: View {
     @State private var glass = false
     @State private var height: CGFloat = 1
     @State private var dragging = false
+    @State private var flickTick = 0
 
     private var motion: Animation { pop ? CheinMotion.pop : CheinMotion.sheet }
 
@@ -221,6 +222,7 @@ struct L04Panel<Content: View>: View {
                 .onChange(of: reportsScrim) { _, _ in publish() }
             }
         }
+        .cheinHaptic(.light, trigger: flickTick)
         .onAppear { if isPresented { present() } }
         .onChange(of: isPresented) { _, show in
             if show { present() } else { dismiss() }
@@ -248,8 +250,10 @@ struct L04Panel<Content: View>: View {
             .onEnded { value in
                 guard dragging else { return }
                 dragging = false
+                // proto.js sheet drag: a throw projected past 45 % of the sheet closes it with a light tap.
                 let projected = value.predictedEndTranslation.height
-                if projected > height * 0.5 {
+                if projected > height * 0.45 {
+                    flickTick += 1
                     isPresented = false
                 } else {
                     withAnimation(motion) { offset = 0 }

@@ -66,13 +66,23 @@ struct MonthlyPage: View {
 
     private var monthBar: some View {
         HStack {
-            arrow("chevron.left", L04Copy.lastMonth, enabled: month > 10) { month = max(10, month - 1) }
+            arrow("chevron.left", L04Copy.lastMonth, enabled: month > 10) {
+                month = max(10, month - 1)
+                selectedWeek = nil
+                extra = false
+            }
             Text(monthLabel(month).text(lang))
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Wrap(.center)
                 .frame(maxWidth: .infinity)
-            arrow("chevron.right", L04Copy.nextMonth, enabled: month < 12) { month = min(12, month + 1) }
+                .contentTransition(.numericText(value: Double(month)))
+                .animation(CheinMotion.push, value: month)
+            arrow("chevron.right", L04Copy.nextMonth, enabled: month < 12) {
+                month = min(12, month + 1)
+                selectedWeek = nil
+                extra = false
+            }
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -95,6 +105,7 @@ struct MonthlyPage: View {
             Text("\(counts[0])")
                 .font(L04Font(.largeTitle, weight: .heavy, italic: true))
                 .foregroundStyle(CheinColor.textPrimary)
+                .l04Counter(counts[0])
             Text(L04Copy.routesDone.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -167,6 +178,8 @@ struct MonthlyPage: View {
             }
             .frame(height: L04Metric.chart)
             .animation(CheinMotion.push, value: kind)
+            .animation(CheinMotion.push, value: month)
+            .animation(CheinMotion.push, value: selectedWeek)
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -332,6 +345,7 @@ struct GoalsPage: View {
     @State private var dateField: L04DateField?
     @State private var askCancel = false
     @State private var creating = false
+    @Namespace private var metricThumb
 
     init(state: String) {
         self.state = state
@@ -468,8 +482,8 @@ struct GoalsPage: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(spacing: 0) {
-                metricTab(L04Copy.distinctRoutes, on: routesMetric) { routesMetric = true }
-                metricTab(L04Copy.daysExplored, on: routesMetric == false) { routesMetric = false }
+                metricTab(L04Copy.distinctRoutes, on: routesMetric) { withAnimation(CheinMotion.glass) { routesMetric = true } }
+                metricTab(L04Copy.daysExplored, on: routesMetric == false) { withAnimation(CheinMotion.glass) { routesMetric = false } }
             }
             .padding(CheinRadius.xs / 2)
             .background(CheinColor.surface, in: Capsule())
@@ -478,6 +492,7 @@ struct GoalsPage: View {
                 Text("\(target)")
                     .font(L04Font(.largeTitle, weight: .heavy, italic: true))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .l04Counter(target)
                     .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side)
                 step(L04Copy.increase, 1)
             }
@@ -520,7 +535,14 @@ struct GoalsPage: View {
                 .l04Wrap(.center)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .padding(.horizontal, CheinRadius.xs)
-                .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                .background {
+                    // .seg .thumb: one white capsule slides between the two halves.
+                    if on {
+                        Capsule()
+                            .fill(CheinColor.primaryFill)
+                            .matchedGeometryEffect(id: "thumb", in: metricThumb)
+                    }
+                }
         }
     }
 
@@ -647,7 +669,8 @@ struct GoalsPage: View {
                 .l04Wrap()
             L04Hit(haptic: .warning) {
                 askCancel = false
-                mode = "normal"
+                withAnimation(CheinMotion.push) { mode = "normal" }
+                session.say(L04Copy.goalCancelled)
             } label: {
                 Text(L04Copy.cancelGoal.text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -821,7 +844,7 @@ struct AnniversaryPage: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
-        .modifier(L04Rise(index: years))
+        .l04Rise(years - 1)
     }
 
     private func yearsLabel(_ years: Int) -> CheinCopy {
@@ -963,6 +986,7 @@ struct ExportPage: View {
                 Text("\(percent)%")
                     .font(L04Font(.largeTitle, weight: .heavy, italic: true))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .l04Counter(percent)
                 Spacer()
                 Text(readLabel(read, total).text(lang))
                     .font(.chein(.subhead))
@@ -1476,7 +1500,7 @@ struct L04MotionSheet<Content: View>: View {
                 },
                 end: { value, predicted in
                     dragging = false
-                    if predicted > travel * 0.5 || value > travel * 0.5 {
+                    if predicted > travel * 0.45 || value > travel * 0.45 {
                         close(travel)
                     } else {
                         drag = 0
@@ -1557,21 +1581,6 @@ struct L04ShareSurface: View {
             }
             .frame(minHeight: CheinHit.minimum)
         }
-    }
-}
-
-private struct L04Rise: ViewModifier {
-    var index: Int = 0
-    @State private var on = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(on ? 1 : 0)
-            .offset(y: on ? 0 : CheinSpace.side)
-            .scaleEffect(on ? 1 : 0.985)
-            .onAppear {
-                withAnimation(CheinMotion.push.delay(Double(index) * 0.08)) { on = true }
-            }
     }
 }
 
