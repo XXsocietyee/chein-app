@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -22,6 +23,9 @@ struct MeRoot: View {
     /// How far the page has scrolled up, clamped to the avatar's 140 pt sink.
     @State private var sink: CGFloat = 0
     @State private var ticketTaps = 0
+    @State private var backdropSheet = false
+    /// zz-bg.js `P.data.userBg`: empty = the default profile-hero.jpg.
+    @AppStorage(L01Pictures.bUserBgKey) private var ownBackdrop: String = ""
 
     private var empty: Bool { state == "empty" }
 
@@ -78,7 +82,12 @@ struct MeRoot: View {
                 }
             }
         }
-        .background { L01TplAmbient(tint: CheinColor.accent) }
+        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(ownBackdrop)) }
+        .sheet(isPresented: $backdropSheet) {
+            L01BUserBgSheet(shown: $backdropSheet)
+                .environmentObject(session)
+                .environment(\.cheinLang, lang)
+        }
     }
 
     // MARK: header
@@ -121,15 +130,13 @@ struct MeRoot: View {
                 title: CheinCopy(zh: "主页", en: "Profile"),
                 items: [
                     L01MenuItem(title: CheinCopy(zh: "编辑资料", en: "Edit profile")) { session.open("profile-edit") },
-                    L01MenuItem(title: CheinCopy(zh: "更换主页背景", en: "Change profile background")) { session.presentSheet(.userBg) }
+                    L01MenuItem(title: CheinCopy(zh: "更换主页背景", en: "Change profile background")) { backdropSheet = true }
                 ]
             )
         } label: {
-            Image(systemName: "person.fill")
-                .font(.chein(.title1))
-                .foregroundStyle(CheinColor.textPrimary)
+            CheinPicture(L01Pictures.meAvatar)
                 .frame(width: L01MeSize.avatar, height: L01MeSize.avatar)
-                .background { L01TplCover(tint: CheinColor.accent).clipShape(Circle()) }
+                .clipShape(Circle())
                 .overlay(Circle().stroke(CheinColor.accent, lineWidth: 2))
                 .overlay(alignment: .topTrailing) {
                     Image(systemName: "pencil")
@@ -150,7 +157,7 @@ struct MeRoot: View {
     private var stats: some View {
         HStack(spacing: 0) {
             stat(empty ? 0 : L01Fixtures.following, CheinCopy(zh: "关注", en: "Following")) { session.open("follow-list") }
-            stat(empty ? 0 : L01Fixtures.fans, CheinCopy(zh: "粉丝", en: "Followers")) { session.open("follow-list") }
+            stat(empty ? 0 : L01Fixtures.fans, CheinCopy(zh: "粉丝", en: "Followers")) { session.open("follow-list", params: ["tab": "1"]) }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.m)
@@ -241,8 +248,16 @@ struct MeRoot: View {
         L01TplLift(make: { session.cardHoldMenu(page: "order-detail") }) {
             Button { session.consumeTap { session.open("order-detail", fromCard: true) } } label: {
                 ZStack(alignment: .bottomLeading) {
-                    L01TplCover(tint: CheinColor.warning)
-                    L01TplProgressiveBlur()
+                    CheinPicture(L01Pictures.bOrderCover)
+                    LinearGradient(
+                        stops: [
+                            .init(color: Color.clear, location: 0.45),
+                            .init(color: CheinColor.settingsGround.opacity(0.42), location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .accessibilityHidden(true)
                     L01Text(CheinCopy(zh: "外滩夜行路线", en: "Bund Night Walk route"))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -724,7 +739,7 @@ private struct L01MeDeckCards: View {
         let wide = spread && !reduce
         ZStack {
             ForEach(0..<3, id: \.self) { k in
-                L01TplCover(tint: L01TplTint.of(seed + k))
+                CheinPicture(L01Pictures.bDeck(seed)[k])
                     .clipShape(CheinRadius.continuous(CheinRadius.s))
                     .overlay(CheinRadius.continuous(CheinRadius.s).stroke(CheinColor.textPrimary.opacity(0.85), lineWidth: 2))
                     .shadow(color: CheinColor.ground.opacity(0.35), radius: CheinRadius.xs, y: CheinRadius.xs)

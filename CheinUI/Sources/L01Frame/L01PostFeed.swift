@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import Combine
 import SwiftUI
@@ -29,12 +30,6 @@ enum L01FeedTime {
     static let burstIn: TimeInterval = 0.19
     static let burstHold: TimeInterval = 0.22
     static let burstOut: TimeInterval = 0.34
-}
-
-private let l01FeedTints: [Color] = [CheinColor.accent, CheinColor.warning, CheinColor.sealInk, CheinColor.success]
-
-private func l01FeedSeed(_ id: String) -> Int {
-    id.unicodeScalars.reduce(0) { $0 + Int($1.value) }
 }
 
 /// threads.js `fmt`: 1,234 · 1.2万 (English: 12.3K).
@@ -95,6 +90,8 @@ struct PostFeedPage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    /// zz-bg.js: 帖文 shares the player's 主页 background (`own() || profile-hero.jpg`).
+    @AppStorage(L01Pictures.bUserBgKey) private var ownBackdrop: String = ""
 
     var body: some View {
         L01ClubsPullScroll {
@@ -123,6 +120,7 @@ struct PostFeedPage: View {
                 }
             }
         }
+        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(ownBackdrop)) }
         .task(id: state) {
             guard state == "refreshing" else { return }
             try? await Task.sleep(nanoseconds: UInt64(L01ClubsTime.refreshSettle * 1_000_000_000))
@@ -164,7 +162,7 @@ private struct L01FeedComposeRow: View {
     var body: some View {
         Button { session.open("post-compose") } label: {
             HStack(alignment: .center, spacing: CheinRadius.s - 2) {
-                L01FeedAvatar(name: L01Fixtures.meName, tint: CheinColor.accent)
+                L01FeedAvatar(picture: L01Pictures.meAvatar)
                 VStack(alignment: .leading, spacing: 0) {
                     L01Text(L01Fixtures.meName)
                         .font(.chein(.subhead, weight: .semibold))
@@ -209,22 +207,16 @@ private struct L01FeedActPress: ButtonStyle {
     }
 }
 
-/// Lettered avatar circle (the prototype's memoji photos).
+/// `.th2-av img` / `.th2-card img`: the account's own round photo (memoji, logo or your avatar).
 private struct L01FeedAvatar: View {
-    let name: CheinCopy
-    let tint: Color
+    let picture: String
     var size: CGFloat = L01FeedSize.avatar
-    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        Text(String(name.text(lang).prefix(1)).uppercased())
-            .font(.chein(size > L01FeedSize.avatar ? .title2 : .footnote, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
+        CheinPicture(picture)
             .frame(width: size, height: size)
-            .background(
-                LinearGradient(colors: [tint.opacity(0.85), tint.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: Circle()
-            )
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
             .accessibilityHidden(true)
     }
 }
@@ -257,7 +249,7 @@ struct L01ThreadCard: View {
 
     private var liked: Bool { session.liked.contains(card.id) }
     private var reposted: Bool { session.reposted.contains(card.id) }
-    private var seed: Int { l01FeedSeed(card.id) }
+    private var pictures: [String] { card.bPictures }
 
     var body: some View {
         L01Hold(make: { session.postHoldMenu() }) {
@@ -283,24 +275,33 @@ struct L01ThreadCard: View {
             .padding(.top, CheinRadius.s)
             .padding(.bottom, CheinRadius.xs / 2)
             .contentShape(Rectangle())
-            .onTapGesture { session.consumeTap { session.open("post-detail", fromCard: true) } }
+            .onTapGesture { session.consumeTap { session.open("post-detail", params: ["id": card.bBaseID], fromCard: true) } }
         }
         .accessibilityElement(children: .contain)
         .cheinHaptic(.light, trigger: lightTicks)
         .modifier(L01FeedViewerCover(shown: $viewerShown) {
-            L01FeedViewer(count: max(card.photos, 1), seed: seed, start: viewerStart) { viewerShown = false }
+            L01FeedViewer(pictures: pictures, start: viewerStart) { viewerShown = false }
         })
     }
 
     // MARK: avatar + follow badge
 
+    /// threads.js `prof`: push friend-profile with the author's name (your own posts go to 主页).
+    private func openProfile() {
+        if card.mine {
+            session.open("me")
+        } else {
+            session.open("friend-profile", params: ["name": card.name.zh])
+        }
+    }
+
     private var avatarColumn: some View {
         let on = session.followed.contains(card.id)
         return ZStack(alignment: .topLeading) {
             Button {
-                session.consumeTap { session.open(card.mine ? "me" : "friend-profile") }
+                session.consumeTap { openProfile() }
             } label: {
-                L01FeedAvatar(name: card.name, tint: l01FeedTints[seed % l01FeedTints.count])
+                L01FeedAvatar(picture: card.bFace)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topLeading)
                     .contentShape(Rectangle())
             }
@@ -339,7 +340,7 @@ struct L01ThreadCard: View {
     private var header: some View {
         HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
             Button {
-                session.consumeTap { session.open(card.mine ? "me" : "friend-profile") }
+                session.consumeTap { openProfile() }
             } label: {
                 L01Text(card.name)
                     .font(.chein(.subhead, weight: .semibold))
@@ -380,17 +381,17 @@ struct L01ThreadCard: View {
 
     @ViewBuilder
     private var media: some View {
-        if card.photos == 1 {
+        if pictures.count == 1 {
             Color.clear
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .overlay { tile(0) }
                 .frame(maxWidth: .infinity, maxHeight: L01FeedSize.singleMax)
                 .padding(.trailing, CheinSpace.side)
                 .padding(.top, CheinRadius.xs + 1)
-        } else if card.photos > 1 {
+        } else if pictures.count > 1 {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: L01FeedSize.tileGap) {
-                    ForEach(0..<card.photos, id: \.self) { i in
+                    ForEach(pictures.indices, id: \.self) { i in
                         tile(i)
                             .frame(width: L01FeedSize.tileWidth, height: L01FeedSize.tileHeight)
                     }
@@ -406,10 +407,9 @@ struct L01ThreadCard: View {
 
     /// One photo: tap opens the viewer, double-tap bursts a heart where you tapped and likes the post.
     private func tile(_ i: Int) -> some View {
-        let tint = l01FeedTints[(seed + i) % l01FeedTints.count]
         return ZStack(alignment: .topLeading) {
-            CheinRadius.continuous(CheinRadius.xs)
-                .fill(LinearGradient(colors: [tint.opacity(0.55), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing))
+            CheinPicture(pictures[i])
+                .clipShape(CheinRadius.continuous(CheinRadius.xs))
             CheinRadius.continuous(CheinRadius.xs)
                 .strokeBorder(CheinColor.secondaryFill.opacity(0.5), lineWidth: 1)
             L01FeedBurst(trigger: tileBursts[i] ?? 0)
@@ -454,12 +454,13 @@ struct L01ThreadCard: View {
 
     /// `.th2-link`: big cover and a small footer; tapping reports what opened.
     private func linkCard(host: CheinCopy, title: CheinCopy) -> some View {
-        let tint = l01FeedTints[(seed + 1) % l01FeedTints.count]
+        let cover = card.bPlayPicture ?? L01Pictures.cover("topic-treasure-hunter")
         return Button {
             session.consumeTap { session.toast(CheinCopy(zh: "打开应用：城瘾通行证", en: "Open app: Chein Pass")) }
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                LinearGradient(colors: [tint.opacity(0.6), CheinColor.surface], startPoint: .top, endPoint: .bottom)
+                CheinPicture(cover)
+                    .frame(maxWidth: .infinity)
                     .frame(height: L01FeedSize.linkCover)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     L01Text(host)
@@ -490,7 +491,7 @@ struct L01ThreadCard: View {
     private func playCard(_ play: L01Fixtures.FeedPlay) -> some View {
         let isTopic = play.kind.zh == "主题"
         let detail = isTopic ? "topic-detail" : "template-detail"
-        let tint = l01FeedTints[(seed + 2) % l01FeedTints.count]
+        let thumb = card.bPlayPicture ?? L01Pictures.cover("topic-anomaly-coordinate")
         let acts: [(CheinCopy, String, Bool)] = [
             (CheinCopy(zh: "试玩", en: "Try it"), detail, false),
             (CheinCopy(zh: "看看模板", en: "Browse templates"), "template-detail", false),
@@ -501,9 +502,9 @@ struct L01ThreadCard: View {
                 session.consumeTap { session.open(detail, fromCard: true) }
             } label: {
                 HStack(alignment: .top, spacing: CheinRadius.s - 2) {
-                    CheinRadius.continuous(CheinRadius.xs)
-                        .fill(LinearGradient(colors: [tint.opacity(0.7), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    CheinPicture(thumb)
                         .frame(width: L01FeedSize.playThumb, height: L01FeedSize.playThumb)
+                        .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 8) {
                         L01Text(isTopic ? CheinCopy(zh: "主题", en: "Theme") : CheinCopy(zh: "玩法模板", en: "Gameplay template"))
@@ -586,7 +587,7 @@ struct L01ThreadCard: View {
                 pop: 0,
                 spin: false
             ) {
-                session.open("post-detail", fromCard: true)
+                session.open("post-detail", params: ["id": card.bBaseID], fromCard: true)
             }
             actButton(
                 symbol: "arrow.2.squarepath",
@@ -775,9 +776,8 @@ private struct L01FeedRecs: View {
     private func card(_ rec: L01Fixtures.FeedRec) -> some View {
         let key = "rec-" + rec.id
         let on = session.followed.contains(key)
-        let tint = l01FeedTints[l01FeedSeed(rec.id) % l01FeedTints.count]
         return VStack(spacing: 0) {
-            L01FeedAvatar(name: rec.name, tint: tint, size: L01FeedSize.recAvatar)
+            L01FeedAvatar(picture: rec.picture, size: L01FeedSize.recAvatar)
                 .padding(.bottom, CheinRadius.xs)
             L01Text(rec.name)
                 .font(.chein(.footnote, weight: .semibold))
@@ -817,7 +817,7 @@ private struct L01FeedRecs: View {
             CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.secondaryFill.opacity(0.6), lineWidth: 1)
         }
         .contentShape(CheinRadius.continuous(CheinRadius.s))
-        .onTapGesture { session.open("friend-profile") }
+        .onTapGesture { session.open("friend-profile", params: ["name": rec.name.zh]) }
         .overlay(alignment: .topTrailing) {
             Button {
                 gone.insert(rec.id)
@@ -857,24 +857,21 @@ private struct L01FeedViewerCover<Viewer: View>: ViewModifier {
 
 /// Media viewer (channel `CH.viewer`): paged photos, 1 / n counter, glass ✕, drag down to dismiss.
 private struct L01FeedViewer: View {
-    let count: Int
-    let seed: Int
+    let pictures: [String]
     let start: Int
     let close: () -> Void
     @State private var page: Int?
     @State private var drag: CGFloat = 0
 
     var body: some View {
+        let count = max(pictures.count, 1)
         let fade = 1 - min(0.7, Double(drag) / 400)
         ZStack(alignment: .top) {
             CheinColor.ground.opacity(fade).ignoresSafeArea()
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
-                    ForEach(0..<count, id: \.self) { i in
-                        let tint = l01FeedTints[(seed + i) % l01FeedTints.count]
-                        CheinRadius.continuous(CheinRadius.xs)
-                            .fill(LinearGradient(colors: [tint.opacity(0.6), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .aspectRatio(3 / 4, contentMode: .fit)
+                    ForEach(pictures.indices, id: \.self) { i in
+                        CheinPicture(pictures[i], mode: .fit)
                             .padding(.horizontal, CheinSpace.side)
                             .containerRelativeFrame(.horizontal)
                             .frame(maxHeight: .infinity)

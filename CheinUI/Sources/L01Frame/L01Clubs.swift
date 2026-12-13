@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import Combine
 import SwiftUI
@@ -8,16 +9,6 @@ private func clubLine(_ club: L01Fixtures.Club) -> CheinCopy {
         zh: "\(club.members) 位成员 · \(club.groups) 个近期团",
         en: "\(club.members) members · \(club.groups) \(groups)"
     )
-}
-
-/// Stand-in for each club's cover photo; the blurred page background follows it.
-private func clubTint(_ club: L01Fixtures.Club) -> Color {
-    switch club.id {
-    case "c1": CheinColor.accent
-    case "c2": CheinColor.warning
-    case "c3": CheinColor.success
-    default: CheinColor.accent
-    }
 }
 
 /// 俱乐部 root (`proto/pages/core/roots.js` id 'clubs', backgrounds from zz-bg.js, long-press from zz-ix.js,
@@ -37,10 +28,11 @@ struct ClubsPage: View {
         }
     }
 
-    /// zz-bg.js: the background is the visible tab's top club; loading/empty/signed-out keep the page default (first club).
-    private var ambientTint: Color {
-        if state == "normal", let top = clubs(for: tab).first { return clubTint(top) }
-        return clubTint(L01Fixtures.clubs[0])
+    /// zz-bg.js: the background is the visible tab's top club picture; loading/empty/signed-out keep the page
+    /// default (`bg: data.clubs[0].img`).
+    private var ambientPicture: String {
+        if state == "normal", let top = clubs(for: tab).first { return top.picture }
+        return L01Fixtures.clubs[0].picture
     }
 
     var body: some View {
@@ -75,20 +67,7 @@ struct ClubsPage: View {
     // MARK: sections
 
     private var ambient: some View {
-        GeometryReader { geo in
-            RadialGradient(
-                colors: [ambientTint.opacity(0.42), ambientTint.opacity(0.12), Color.clear],
-                center: .top,
-                startRadius: 0,
-                endRadius: max(geo.size.width, 1) * 1.1
-            )
-            .blur(radius: CheinSpace.sectionTop)
-            .frame(height: geo.size.height * 0.7)
-            .animation(CheinMotion.sheet, value: tab)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        L01BAmbient(picture: ambientPicture)
     }
 
     private var createRow: some View {
@@ -262,18 +241,14 @@ private struct L01ClubsCard: View {
         .accessibilityHint(Text(CheinCopy(zh: "长按查看更多操作", en: "Touch and hold for more actions").text(lang)))
     }
 
+    /// `.pcard` background-image (the club's own cover, aspect-fill) under `::after` 0 → 45% clear → 42% black.
     private var cover: some View {
-        let tint = clubTint(club)
-        return ZStack {
-            LinearGradient(
-                colors: [tint.opacity(0.75), tint.opacity(0.28), CheinColor.surface],
-                startPoint: .topTrailing,
-                endPoint: .bottomLeading
-            )
+        ZStack {
+            CheinPicture(club.picture)
             LinearGradient(
                 stops: [
                     .init(color: Color.clear, location: 0.45),
-                    .init(color: CheinColor.ground.opacity(0.42), location: 1)
+                    .init(color: CheinColor.settingsGround.opacity(0.42), location: 1)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
