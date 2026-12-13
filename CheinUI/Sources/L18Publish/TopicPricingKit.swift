@@ -212,7 +212,7 @@ struct L18TpmSegment: View {
                 .fill(CheinColor.secondaryFill)
                 .padding(.vertical, CheinRadius.xs / 4)
         }
-        .opacity(enabled ? 1 : 0.5)
+        // Prototype: the saved state locks the control but does not dim it.
         .allowsHitTesting(enabled)
         .cheinHaptic(.selection, trigger: taps)
     }

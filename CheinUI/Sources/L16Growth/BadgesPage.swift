@@ -578,13 +578,18 @@ private struct L16Badge3DCoin: View, Animatable {
         }
         .frame(width: side, height: side)
         .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.25)
-        .shadow(color: CheinColor.warning.opacity(0.22), radius: CheinSpace.titleToContent, y: CheinRadius.s)
+        .shadow(color: Color(red: 232 / 255, green: 162 / 255, blue: 58 / 255).opacity(0.22), radius: CheinSpace.titleToContent, y: CheinRadius.s)
     }
 
     /// `.face`: radial gold from a top-left highlight, a translucent inner rim and a darker lower edge.
     private func face<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         ZStack {
-            Circle().fill(CheinColor.warning)
+            // Prototype coin gold (growth.js `#E8C55A` → `#E8A23A`); not in CheinDesign (frozen), so lane-local.
+            Circle().fill(LinearGradient(
+                colors: [Color(red: 232 / 255, green: 197 / 255, blue: 90 / 255), Color(red: 232 / 255, green: 162 / 255, blue: 58 / 255)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ))
             Circle().fill(RadialGradient(
                 colors: [CheinColor.primaryFill.opacity(0.8), Color.clear],
                 center: UnitPoint(x: 0.35, y: 0.3),

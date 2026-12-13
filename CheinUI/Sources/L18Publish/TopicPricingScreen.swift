@@ -442,7 +442,8 @@ struct TopicPricingScreen: View {
                 .foregroundStyle(CheinColor.success)
                 .frame(maxWidth: .infinity)
                 .transition(.l18TpmInsert)
-                CheinButton(Self.confirmTitle.text(lang), haptic: .warning) {
+                // Already confirmed: a quiet tick, not a warning (prototype gives no warning buzz here).
+                CheinButton(Self.confirmTitle.text(lang), haptic: .selection) {
                     report(CheinCopy(zh: "终价已确认", en: "Final price confirmed"))
                 }
                 .opacity(0.4)
