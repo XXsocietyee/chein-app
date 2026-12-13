@@ -908,8 +908,9 @@ struct DiscordCalendarPage: View {
                     if cell.hasEvent {
                         Circle()
                             .fill(selected ? CheinColor.textPrimary : CheinColor.accent)
-                            .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                            .padding(.bottom, CheinRadius.xs)
+                            // Prototype `.dcal .gd button i`: a 5 pt dot, 5 pt above the cell's bottom edge.
+                            .frame(width: 5, height: 5)
+                            .padding(.bottom, 5)
                     }
                 }
             .background(selected ? CheinColor.accent : Color.clear, in: CheinRadius.continuous(CheinRadius.s))
