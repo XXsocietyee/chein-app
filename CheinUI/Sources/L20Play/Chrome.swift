@@ -157,8 +157,11 @@ final class L20Session: ObservableObject {
     @Published var chapterUnlocked = false
     @Published var roundStarted = true
     @Published var posterStyle = 0
+    @Published var seal: L20Seal?
 
     private var stack: [(String, String)] = []
+
+    var canGoBack: Bool { !stack.isEmpty }
 
     init(pageID: String, state: String) {
         self.pageID = pageID
@@ -399,56 +402,93 @@ struct Tap<Label: View>: View {
         } label: {
             label()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PlayPressStyle())
         .cheinHaptic(haptic, trigger: taps)
     }
+}
+
+private struct PlayPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L20Seal {
+    let glyph: String
+    let title: String
+    let detail: String
+    let go: () -> Void
 }
 
 struct SealHold: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     let title: String
-    let done: String
+    let glyph: String
+    let seal: String
+    let detail: String
     let action: () -> Void
     @State private var holding = false
-    @State private var taps = 0
-    @State private var armed = false
+    @State private var progress: CGFloat = 0
+    @State private var began: Date?
+    @State private var fired = false
 
     @ViewBuilder var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Text(L20Copy.s(title).text(lang))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryText)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.primaryFill, in: Capsule())
-                .opacity(holding ? 1 : 1)
-                .animation(CheinMotion.press, value: holding)
-                .contentShape(Capsule())
-                .gesture(
-                    LongPressGesture(minimumDuration: 0.6)
-                        .onEnded { _ in
-                            taps += 1
-                            armed = true
-                            session.report(done)
-                            action()
+        Text(L20Copy.s(title).text(lang))
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinColor.primaryText)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(CheinColor.primaryFill, in: Capsule())
+            .overlay {
+                Capsule()
+                    .trim(from: 0, to: progress)
+                    .stroke(CheinColor.sealInk, lineWidth: CheinRadius.xs)
+            }
+            .scaleEffect(holding ? 0.97 : 1)
+            .animation(CheinMotion.press, value: holding)
+            .contentShape(Capsule())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        guard began == nil else { return }
+                        began = Date()
+                        fired = false
+                        holding = true
+                    }
+                    .onEnded { _ in
+                        holding = false
+                        if !fired {
+                            progress = 0
+                            began = nil
+                            session.report("按住按钮盖印")
                         }
-                )
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { _ in holding = true }
-                        .onEnded { _ in
-                            let was = holding
-                            holding = false
-                            if was && !armed {
-                                session.report("按住盖印才会落下")
+                    }
+            )
+            .background {
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !holding)) { timeline in
+                    Color.clear
+                        .onChange(of: timeline.date) { _, date in
+                            guard holding, let began, !fired else { return }
+                            let amount = min(1, date.timeIntervalSince(began) / 0.6)
+                            progress = amount
+                            if amount >= 1 {
+                                fired = true
+                                holding = false
+                                progress = 0
+                                self.began = nil
+                                session.seal = L20Seal(glyph: glyph, title: seal, detail: detail, go: action)
                             }
-                            armed = false
                         }
-                )
-                .accessibilityLabel(Text(L20Copy.s(title).text(lang)))
-                .accessibilityHint(Text(L20Copy.s("按住盖印才会落下").text(lang)))
-            .cheinHaptic(.heavy, trigger: taps)
-        }
+                }
+            }
+            .accessibilityLabel(Text(L20Copy.s(title).text(lang)))
+            .accessibilityHint(Text(L20Copy.s("按住按钮盖印").text(lang)))
+            .accessibilityAction {
+                session.seal = L20Seal(glyph: glyph, title: seal, detail: detail, go: action)
+            }
     }
 }
 
@@ -750,19 +790,39 @@ struct OutcomeToast: View {
     }
 }
 
+private struct PlaySheetDrag {
+    var changed: (CGFloat) -> Void
+    var ended: (CGFloat) -> Void
+    static let idle = PlaySheetDrag(changed: { _ in }, ended: { _ in })
+}
+
+private struct PlaySheetDragKey: EnvironmentKey {
+    static let defaultValue = PlaySheetDrag.idle
+}
+
+private extension EnvironmentValues {
+    var playSheetDrag: PlaySheetDrag {
+        get { self[PlaySheetDragKey.self] }
+        set { self[PlaySheetDragKey.self] = newValue }
+    }
+}
+
 struct SheetScaffold<Content: View>: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.playSheetDrag) private var drag
     @EnvironmentObject private var session: L20Session
     let title: String
     var complete: Bool?
     var missing: String = ""
     var onConfirm: (() -> Void)?
     @ViewBuilder var content: () -> Content
+    @State private var glassIn = false
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             HStack(spacing: 0) {
                 CheinGlassClose { session.sheet = nil }
+                    .opacity(glassIn ? 1 : 0.6)
                 Spacer(minLength: 0)
                 Text(L20Copy.s(title).text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -776,6 +836,10 @@ struct SheetScaffold<Content: View>: View {
                     Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
             }
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+            .gesture(headerDrag)
+            .onAppear { withAnimation(CheinMotion.glass) { glassIn = true } }
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     content()
@@ -786,6 +850,192 @@ struct SheetScaffold<Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground.ignoresSafeArea())
         .overlay(alignment: .bottom) { OutcomeToast() }
+    }
+
+    private var headerDrag: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs)
+            .onChanged { drag.changed($0.translation.height) }
+            .onEnded { drag.ended($0.predictedEndTranslation.height) }
+    }
+}
+
+struct PlaySheets: View {
+    @EnvironmentObject private var session: L20Session
+    @State private var visible: L20Sheet?
+    @State private var buried: [L20Sheet] = []
+    @State private var shown = false
+    @State private var drag: CGFloat = 0
+    @State private var scrim: Double = 0
+    @State private var height: CGFloat = 1
+    @State private var closing = false
+    @State private var dismissTicks = 0
+
+    @ViewBuilder var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                if visible != nil || shown {
+                    Color.black.opacity(0.5 * scrim)
+                        .ignoresSafeArea()
+                        .onTapGesture { session.sheet = nil }
+                    if let under = buried.last {
+                        sheetCard(under)
+                            .scaleEffect(0.92)
+                            .offset(y: -CheinRadius.xs)
+                            .allowsHitTesting(false)
+                    }
+                    if let top = visible {
+                        sheetCard(top)
+                            .offset(y: shown ? drag : height)
+                    }
+                }
+            }
+            .onAppear {
+                height = geo.size.height
+                if visible == nil, session.sheet != nil { sync(session.sheet) }
+            }
+            .onChange(of: geo.size.height) { _, next in height = next }
+        }
+        .environment(\.playSheetDrag, PlaySheetDrag(changed: follow, ended: release))
+        .onChange(of: session.sheet) { _, next in sync(next) }
+        .animation(CheinMotion.sheet, value: buried.count)
+        .cheinHaptic(.light, trigger: dismissTicks)
+    }
+
+    private func sheetCard(_ item: L20Sheet) -> some View {
+        VStack(spacing: 0) {
+            Capsule()
+                .fill(CheinColor.textTertiary)
+                .frame(width: CheinSpace.sectionTop, height: CheinRadius.xs)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+                .gesture(grabber)
+                .opacity(shown ? 1 : 0.6)
+                .animation(CheinMotion.glass, value: shown)
+            L20SheetHost(sheet: item)
+        }
+        .background(CheinColor.ground)
+        .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+        .padding(.top, CheinSpace.rowHeight)
+    }
+
+    private var grabber: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs)
+            .onChanged { follow($0.translation.height) }
+            .onEnded { release($0.predictedEndTranslation.height) }
+    }
+
+    private func follow(_ y: CGFloat) {
+        guard visible != nil else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            drag = y
+            scrim = max(0, 1 - max(0, y) / max(height, 1))
+        }
+    }
+
+    private func release(_ projected: CGFloat) {
+        guard visible != nil else { return }
+        if projected > height * 0.5 {
+            dismissTicks += 1
+            session.sheet = nil
+        } else {
+            withAnimation(CheinMotion.sheet) {
+                drag = 0
+                scrim = 1
+            }
+        }
+    }
+
+    private func sync(_ next: L20Sheet?) {
+        if closing {
+            closing = false
+            return
+        }
+        if let next {
+            if let visible, visible != next {
+                buried.append(visible)
+            }
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                visible = next
+                drag = height
+                shown = false
+            }
+            withAnimation(CheinMotion.sheet) {
+                shown = true
+                drag = 0
+                scrim = 1
+            }
+        } else if visible != nil {
+            closing = true
+            let dropping = buried.isEmpty
+            withAnimation(CheinMotion.sheet, completionCriteria: .logicallyComplete) {
+                drag = height
+                shown = !dropping
+                if dropping { scrim = 0 }
+            } completion: {
+                if let prev = buried.popLast() {
+                    visible = prev
+                    drag = 0
+                    scrim = 1
+                    session.sheet = prev
+                } else {
+                    visible = nil
+                    drag = 0
+                    shown = false
+                }
+                closing = false
+            }
+        }
+    }
+}
+
+struct SealCeremony: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @EnvironmentObject private var session: L20Session
+    let seal: L20Seal
+    @State private var landed = false
+    @State private var washed = false
+    @State private var heavy = 0
+
+    @ViewBuilder var body: some View {
+        ZStack {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .ignoresSafeArea()
+                .opacity(washed ? 1 : 0)
+                .animation(CheinMotion.glass, value: washed)
+            VStack(spacing: CheinSpace.cardGap) {
+                Text(seal.glyph)
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryFill)
+                    .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
+                    .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.l))
+                    .scaleEffect(landed || reduce ? 1 : 1.4)
+                    .rotationEffect(.degrees(landed || reduce ? -2 : -8))
+                    .animation(CheinMotion.pop, value: landed)
+                Txt(seal.title, style: .title3, weight: .bold, align: .center)
+                if !seal.detail.isEmpty {
+                    Txt(seal.detail, style: .footnote, role: .secondary, align: .center)
+                }
+            }
+            .padding(CheinSpace.side)
+        }
+        .onAppear {
+            heavy += 1
+            withAnimation(CheinMotion.glass) { washed = true }
+            withAnimation(CheinMotion.pop, completionCriteria: .logicallyComplete) {
+                landed = true
+            } completion: {
+                let go = seal.go
+                session.seal = nil
+                go()
+            }
+        }
+        .cheinHaptic(.heavy, trigger: heavy)
+        .accessibilityAddTraits(.isModal)
     }
 }
 
@@ -829,10 +1079,13 @@ struct DialogCard: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     let dialog: L20Dialog
+    @State private var shown = false
 
     @ViewBuilder var body: some View {
         ZStack {
             Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                .opacity(shown ? 1 : 0)
+                .onTapGesture { session.dialog = nil }
             VStack(spacing: CheinSpace.cardGap) {
                 Txt(title, style: .title3, weight: .bold, align: .center)
                     .frame(maxWidth: .infinity)
@@ -850,7 +1103,10 @@ struct DialogCard: View {
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(CheinSpace.side)
+            .scaleEffect(shown ? 1 : 1.08)
+            .opacity(shown ? 1 : 0)
         }
+        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
         .accessibilityAddTraits(.isModal)
     }
 
@@ -902,6 +1158,29 @@ struct DialogCard: View {
     }
 }
 
+struct LeadBroadcastSheet: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L20Session
+    private let presets = ["集合了，快到老码头", "下一章开了", "注意安全，靠右走", "十分钟后结束"]
+
+    @ViewBuilder var body: some View {
+        SheetScaffold(title: "广播给全队", complete: !session.broadcastText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, missing: "先写下要广播的内容", onConfirm: {
+            session.sheet = nil
+            session.report("已广播 · 4 人收到")
+        }) {
+            Flow {
+                ForEach(presets, id: \.self) { line in
+                    CheinChip(L20Copy.s(line).text(lang), isOn: session.broadcastText == line) {
+                        session.broadcastText = line
+                    }
+                }
+            }
+            Txt("内容", style: .footnote, weight: .semibold, role: .secondary)
+            NoteField(prompt: "例如：19:50 在老码头 3 号门集合", text: $session.broadcastText, minHeight: CheinSpace.fieldHeight * 2)
+        }
+    }
+}
+
 struct L20SheetHost: View {
     @EnvironmentObject private var session: L20Session
     let sheet: L20Sheet
@@ -913,7 +1192,7 @@ struct L20SheetHost: View {
             case .appeal: AppealSheet()
             case .whyArrive: WhyArriveSheet()
             case .appealPhoto: AppealPhotoSheet()
-            case .broadcast: BroadcastSheet()
+            case .broadcast: LeadBroadcastSheet()
             case .releaseStops: ReleaseSheet()
             case .kitIndex: KitIndexSheet()
             case .merchantGame: MerchantGameSheet()
@@ -943,22 +1222,67 @@ struct L20SheetHost: View {
 
 struct L20Router: View {
     @EnvironmentObject private var session: L20Session
+    @State private var swipe: CGFloat = 0
+    @State private var swiping = false
 
     @ViewBuilder var body: some View {
-        ZStack(alignment: .bottom) {
-            page.frame(maxWidth: .infinity, maxHeight: .infinity)
-            if session.heroID != nil, session.pageID == "fe-play" {
-                FEHero()
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                page
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .offset(x: swipe)
+                if session.heroID != nil, session.pageID == "fe-play" {
+                    FEHero()
+                }
+                PlaySheets()
+                if let seal = session.seal {
+                    SealCeremony(seal: seal)
+                }
+                if let dialog = session.dialog {
+                    DialogCard(dialog: dialog)
+                        .transition(.opacity)
+                }
+                OutcomeToast()
             }
-            if let dialog = session.dialog {
-                DialogCard(dialog: dialog)
-            }
-            OutcomeToast()
-        }
-        .sheet(item: $session.sheet) { item in
-            L20SheetHost(sheet: item)
+            .simultaneousGesture(edgeSwipe(width: geo.size.width))
+            .animation(CheinMotion.pop, value: session.dialog?.id)
+            .animation(CheinMotion.push, value: session.pageID)
         }
         .background(CheinColor.ground.ignoresSafeArea())
+    }
+
+    private func edgeSwipe(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: CheinRadius.s)
+            .onChanged { value in
+                guard session.canGoBack, session.sheet == nil, session.dialog == nil, session.seal == nil else { return }
+                guard value.startLocation.x < CheinSpace.side + CheinRadius.s else { return }
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    swiping = true
+                    swipe = max(0, value.translation.width)
+                }
+            }
+            .onEnded { value in
+                guard swiping else { return }
+                swiping = false
+                let projected = value.predictedEndTranslation.width
+                if projected > width * 0.5 {
+                    withAnimation(CheinMotion.swipeBackFinish, completionCriteria: .logicallyComplete) {
+                        swipe = width
+                    } completion: {
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
+                            swipe = 0
+                            session.back()
+                        }
+                    }
+                } else {
+                    withAnimation(CheinMotion.swipeBackCancel) { swipe = 0 }
+                }
+            }
     }
 
     @ViewBuilder private var page: some View {
@@ -991,7 +1315,6 @@ struct NoteField: View {
         TextField(L20Copy.s(prompt).text(lang), text: $text, axis: .vertical)
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
-            .lineLimit(3...6)
             .padding(CheinSpace.side)
             .frame(minHeight: minHeight, alignment: .topLeading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))

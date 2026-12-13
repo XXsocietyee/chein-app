@@ -69,10 +69,12 @@ struct PlayArrivePage: View {
         VStack(spacing: CheinSpace.cardGap) {
             switch session.state {
             case "approaching":
-                PButton("我已到达 · 走近后点亮", enabled: false, reason: "走到站点 50 米内才会点亮") {}
+                PButton("我已到达 · 走近后点亮", enabled: false) {}
                 PButton("为什么还不能到达", kind: .secondary) { session.sheet = .whyArrive }
             case "in-range":
-                SealHold(title: "按住盖印 · 我已到达", done: "已到达老码头") { session.setState("passed") }
+                SealHold(title: "按住盖印 · 我已到达", glyph: "码", seal: "老码头", detail: "第 3 站 · 已到达") {
+                    session.setState(Double.random(in: 0...1) < 0.35 ? "pending" : "passed")
+                }
                 PButton("扫现场的码", kind: .secondary) { session.open("play-scan") }
             case "too-far":
                 PButton("换一条近的路线") { session.open("play-hub") }
@@ -80,7 +82,6 @@ struct PlayArrivePage: View {
             case "weak-gps":
                 PButton("扫码到达") { session.open("play-scan") }
                 PButton("重新定位", kind: .secondary, haptic: .success) {
-                    session.report("已重新定位")
                     session.setState("in-range")
                 }
             case "guard":
@@ -219,6 +220,7 @@ struct PlayScanPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     @State private var code = "380512"
+    @State private var shuttering = false
 
     @ViewBuilder var body: some View {
         ZStack(alignment: .top) {
@@ -258,9 +260,7 @@ struct PlayScanPage: View {
             CheinField("例如：380512", text: $code)
                 .padding(.horizontal, CheinSpace.side)
             Spacer()
-            GateButton(title: "确认到达", ready: code.filter(\.isNumber).count >= 6, missing: "先输入 6 位现场编号", haptic: .success) {
-                session.setState("success")
-            }
+            PButton("确认到达", haptic: .success) { session.setState("success") }
             .padding(.horizontal, CheinSpace.side)
             PButton("改用扫码", kind: .secondary) { session.setState("normal") }
                 .padding(.horizontal, CheinSpace.side)
@@ -277,17 +277,21 @@ struct PlayScanPage: View {
             Txt(ok ? "老码头 · 第 3 站" : bad ? "这是「外白渡桥」的码。走到老码头再扫一次。" : "码牌一般贴在门口或柜台上", role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
             ZStack {
-                FixtureCode()
+                CheinColor.surface
+                if !ok && !bad { ScanSweep() }
+                CornerFrame()
             }
             .frame(width: PlayMeasure.code, height: PlayMeasure.code)
             .overlay {
-                CheinRadius.continuous(CheinRadius.l)
-                    .stroke(ok ? CheinColor.success : CheinColor.textPrimary, lineWidth: CheinRadius.xs)
+                if ok {
+                    CheinRadius.continuous(CheinRadius.l)
+                        .stroke(CheinColor.success, lineWidth: CheinRadius.xs)
+                }
             }
             .accessibilityLabel(Text(L20Copy.s("扫码框").text(lang)))
             if ok {
-                SealHold(title: "按住盖印", done: "已扫到这一站的二维码") {
-                    session.open("play-arrive", state: "passed", outcome: "已到达老码头")
+                SealHold(title: "按住盖印", glyph: "码", seal: "老码头", detail: "扫码到达") {
+                    session.open("play-arrive", state: "passed")
                 }
                 .padding(.horizontal, CheinSpace.side)
             } else if bad {
@@ -295,10 +299,10 @@ struct PlayScanPage: View {
                     .padding(.horizontal, CheinSpace.side)
             }
             HStack(spacing: CheinSpace.sectionTop) {
-                round("flashlight.on.fill", session.state == "torch" ? "关掉手电筒" : "手电筒", on: session.state == "torch") {
+                round("flashlight.on.fill", "手电筒", on: session.state == "torch") {
                     session.setState(session.state == "torch" ? "normal" : "torch")
                 }
-                Tap(action: { session.setState("success") }, haptic: .rigid) {
+                Tap(action: { recognize() }, haptic: .rigid) {
                     Circle()
                         .fill(CheinColor.primaryFill)
                         .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
@@ -321,6 +325,18 @@ struct PlayScanPage: View {
                 .background(on ? CheinColor.warning : CheinColor.secondaryFill, in: Circle())
         }
         .accessibilityLabel(Text(L20Copy.s(label).text(lang)))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func recognize() {
+        guard !shuttering, session.state != "success", session.state != "invalid" else { return }
+        shuttering = true
+        Task {
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            shuttering = false
+            guard session.pageID == "play-scan" else { return }
+            session.setState("success")
+        }
     }
 }
 
@@ -334,7 +350,7 @@ struct SpinMark: View {
             .stroke(CheinColor.warning, style: StrokeStyle(lineWidth: CheinRadius.xs, lineCap: .round))
             .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
             .rotationEffect(.degrees(spinning && !reduce ? 360 : 0))
-            .animation(reduce ? nil : .linear(duration: 1).repeatForever(autoreverses: false), value: spinning)
+            .animation(reduce ? nil : CheinMotion.push.repeatForever(autoreverses: false), value: spinning)
             .onAppear { spinning = true }
             .accessibilityHidden(true)
     }
@@ -356,7 +372,7 @@ struct PlayProofPage: View {
     }
 
     private var proved: some View {
-        PlayScreen(navTitle: "拍照证明", largeTitle: "拍照证明") {
+        PlayScreen(navTitle: "拍照证明") {
             switch session.state {
             case "consent":
                 consent
@@ -500,8 +516,8 @@ struct PlayProofPage: View {
                 PButton("改用扫码", kind: .secondary) { session.open("play-scan") }
             }
         case "pass":
-            SealHold(title: "按住盖印", done: "照片证明已盖印") {
-                session.open("play-session", state: "story", outcome: "已打开故事")
+            SealHold(title: "按住盖印", glyph: "证", seal: "门牌上的年份", detail: "照片证明 · 参考分 86") {
+                session.open("play-session", state: "story")
             }
         case "fail":
             VStack(spacing: CheinSpace.cardGap) {
@@ -528,6 +544,25 @@ struct PlayProofPage: View {
         try? await Task.sleep(nanoseconds: 2_200_000_000)
         guard session.pageID == "play-proof", session.state == "scoring" else { return }
         session.setState(Double.random(in: 0...1) < 0.7 ? "pass" : "fail")
+    }
+}
+
+struct ScanSweep: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var low = true
+
+    @ViewBuilder var body: some View {
+        GeometryReader { geo in
+            Capsule()
+                .fill(CheinColor.success)
+                .frame(height: CheinRadius.xs / 4)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, CheinSpace.side)
+                .offset(y: low ? geo.size.height * 0.2 : geo.size.height * 0.8)
+                .animation(reduce ? nil : CheinMotion.push.repeatForever(autoreverses: true), value: low)
+                .onAppear { low = false }
+        }
+        .accessibilityHidden(true)
     }
 }
 

@@ -49,6 +49,7 @@ enum L20EN {
         "体验说明至少 2 个字": "The note needs at least 2 characters",
         "先选一个评分": "Pick a rating first",
         "按住盖印才会落下": "Hold to stamp — a tap is not enough",
+        "按住按钮盖印": "Hold the button to stamp",
         "已重新定位": "Location updated",
         "已确认到店": "Arrival at the shop is confirmed",
         "已核销 林野": "Lin Ye is redeemed",
@@ -230,7 +231,17 @@ enum L20EN {
         "上次 · 徐汇梧桐区": "Last played · Xuhui plane-tree quarter",
         "外滩夜行计划": "Bund Night Walk",
         "已暂停 · 城市定向": "Paused · City orienteering",
-        "刚刚": "Just now"
+        "刚刚": "Just now",
+        "‹ 上一种": "‹ Previous",
+        "下一种 ›": "Next ›",
+        "第 3 站 · 已到达": "Stop 3 · Arrived",
+        "照片证明 · 参考分 86": "Photo proof · Reference score 86",
+        "重新回放": "Replay again",
+        "估计数量": "Estimated count",
+        "发送广播": "Send broadcast",
+        " · 刚刚": " · Just now",
+        "上移": "Move up",
+        "下移": "Move down"
     ]
 }
 
