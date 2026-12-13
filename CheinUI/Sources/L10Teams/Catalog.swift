@@ -41,6 +41,10 @@ public struct L10TeamsRoot: View {
     private let state: String
     @State private var path: [String] = []
     @State private var landing: [String: String] = [:]
+    @State private var drag: CGFloat = 0
+    @State private var pageWidth: CGFloat = 1
+    @State private var edgeArmed = false
+    @State private var popping = false
     @StateObject private var session = L10Session()
 
     public init(pageID: String, state: String = "normal") {
@@ -49,20 +53,26 @@ public struct L10TeamsRoot: View {
     }
 
     public var body: some View {
-        NavigationStack(path: $path) {
-            page(pageID, state: state)
-                .navigationDestination(for: String.self) { id in
-                    page(id, state: landing[id] ?? "normal")
+        GeometryReader { geo in
+            let width = max(geo.size.width, 1)
+            ZStack {
+                if path.isEmpty == false {
+                    page(underID, state: underState)
+                        .offset(x: -width * 0.3 * (1 - min(max(drag, 0), width) / width))
+                        .allowsHitTesting(false)
                 }
+                page(topID, state: topState)
+                    .offset(x: drag)
+                    .simultaneousGesture(edgeSwipe(width: width))
+            }
+            .onAppear { pageWidth = width }
+            .onChange(of: width) { _, next in pageWidth = next }
         }
         .environment(\.l10Router, L10Router(
             openPage: { id, next in
-                landing[id] = next
-                path.append(id)
+                push(id, state: next)
             },
-            back: {
-                if path.isEmpty == false { path.removeLast() }
-            }
+            back: { pop() }
         ))
         .environmentObject(session)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
@@ -75,6 +85,74 @@ public struct L10TeamsRoot: View {
                 .padding(.bottom, CheinSpace.side)
             }
         }
+    }
+
+    private var topID: String { path.last ?? pageID }
+
+    private var topState: String {
+        path.isEmpty ? state : (landing[topID] ?? "normal")
+    }
+
+    private var underID: String {
+        let ids = [pageID] + path
+        return ids.count > 1 ? ids[ids.count - 2] : pageID
+    }
+
+    private var underState: String {
+        underID == pageID ? state : (landing[underID] ?? "normal")
+    }
+
+    private func push(_ id: String, state next: String) {
+        landing[id] = next
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            path.append(id)
+            drag = pageWidth
+        }
+        Task { @MainActor in
+            withAnimation(CheinMotion.push) { drag = 0 }
+        }
+    }
+
+    private func pop() {
+        guard path.isEmpty == false, popping == false else { return }
+        popping = true
+        withAnimation(CheinMotion.swipeBackFinish) { drag = pageWidth }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 360_000_000)
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                if path.isEmpty == false { path.removeLast() }
+                drag = 0
+                popping = false
+            }
+        }
+    }
+
+    private func edgeSwipe(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .local)
+            .onChanged { value in
+                guard path.isEmpty == false, popping == false else { return }
+                let edge = CheinSpace.side + CheinRadius.xs
+                if edgeArmed == false {
+                    guard value.startLocation.x < edge else { return }
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    edgeArmed = true
+                }
+                drag = max(0, value.translation.width)
+            }
+            .onEnded { value in
+                let wasArmed = edgeArmed
+                edgeArmed = false
+                guard wasArmed else { return }
+                if value.translation.width > width * 0.5 {
+                    pop()
+                } else {
+                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                }
+            }
     }
 
     @ViewBuilder
