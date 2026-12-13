@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // Building blocks for `merchant-intro` (proto: home-search/merchant.js + zz-fix.js).
 
@@ -263,22 +264,21 @@ struct L02MIPillLabel: View {
     }
 }
 
-/// Photo stand-in: the prototype shows sample photos; the package has no image assets, so a tinted tile.
+/// merchant.js upload samples: brand tile `index` shows `src[index % 6]`; the license is `fe-night.jpg`.
 struct L02MIPhoto: View {
     let index: Int
     var license = false
 
-    private var tint: Color {
-        let tints = [CheinColor.accent, CheinColor.warning, CheinColor.success, CheinColor.sealInk, CheinColor.destructive, CheinColor.textSecondary]
-        return tints[abs(index) % tints.count]
+    private var path: String {
+        if license { return L02Pic.license }
+        let pool = L02Pic.uploadSamples
+        return pool[abs(index) % pool.count]
     }
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [tint.opacity(0.45), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: license ? "doc.text.image" : "photo")
-                .font(.chein(license ? .title2 : .title3))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
+            CheinColor.surface
+            CheinPicture(path)
         }
         .accessibilityHidden(true)
     }

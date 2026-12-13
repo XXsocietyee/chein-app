@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // MARK: - 我的收藏 (my-likes) — proto/pages/home-search/social.js
 
@@ -211,7 +212,7 @@ struct L02MyLikes: View {
         let on = liked.contains(post.id)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: CheinRadius.s - CheinRadius.xs / 4) {
-                L02SNArt(seed: post.likes, symbol: "person.fill")
+                CheinPicture(L02Pic.avatar)
                     .frame(width: CheinSpace.sectionTop + CheinRadius.xs / 2, height: CheinSpace.sectionTop + CheinRadius.xs / 2)
                     .clipShape(Circle())
                 Text(post.who.text(lang))
@@ -227,7 +228,7 @@ struct L02MyLikes: View {
                 .lineSpacing(CheinRadius.xs / 2)
                 .l02Wrap()
                 .padding(.vertical, CheinRadius.xs + CheinRadius.xs / 4)
-            L02SNArt(seed: post.comments)
+            CheinPicture(L02Pic.post(post.id))
                 .frame(maxWidth: .infinity, minHeight: picHeight, maxHeight: picHeight)
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
             HStack(spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
@@ -243,7 +244,7 @@ struct L02MyLikes: View {
                 .buttonStyle(L02PressStyle(scale: 0.9))
                 .accessibilityLabel(Text(CheinCopy(zh: "点赞", en: "Like").text(lang)))
                 .accessibilityAddTraits(on ? .isSelected : [])
-                Button { session.open(CheinLink.to("square")) } label: {
+                Button { session.open(CheinLink.to("square"), item: post.id) } label: {
                     lineLabel("bubble.right", "\(post.comments)", CheinColor.textSecondary)
                 }
                 .buttonStyle(L02PressStyle(scale: 0.9))
@@ -260,7 +261,7 @@ struct L02MyLikes: View {
         .padding(CheinSpace.side - CheinRadius.xs / 4)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .contentShape(CheinRadius.continuous(CheinRadius.m))
-        .onTapGesture { session.open(CheinLink.to("square")) }
+        .onTapGesture { session.open(CheinLink.to("square"), item: post.id) }
         .contextMenu {
             Button { share = true } label: { Label(L02Copy.share.text(lang), systemImage: "square.and.arrow.up") }
             Button(role: .destructive) { unsave(post.id) } label: { Label(L02SNCopy.unsave.text(lang), systemImage: "heart.slash") }
@@ -288,7 +289,7 @@ struct L02MyLikes: View {
     private func favCard(_ item: L02Fav) -> some View {
         let noun = item.kind == "node" ? CheinCopy(zh: "据点", en: "stronghold") : CheinCopy(zh: "主题", en: "theme")
         return ZStack(alignment: .bottomLeading) {
-            L02SNArt(seed: item.name.zh.count, symbol: item.kind == "node" ? "mappin.and.ellipse" : "map")
+            CheinPicture(item.kind == "node" ? L02Pic.node(item.id) : L02Pic.topic(item.id))
                 .onTapGesture { openFav(item) }
                 .accessibilityLabel(Text(CheinCopy(zh: "打开\(item.name.zh)", en: "Open \(item.name.en)").text(lang)))
                 .accessibilityAddTraits(.isButton)
@@ -363,7 +364,7 @@ struct L02MyLikes: View {
     // MARK: actions
 
     private func openFav(_ item: L02Fav) {
-        session.open(CheinLink.to(item.kind == "node" ? "poi-detail" : "topic-detail"))
+        session.open(CheinLink.to(item.kind == "node" ? "poi-detail" : "topic-detail"), item: item.id)
     }
 
     private func unsave(_ id: String) {
@@ -624,7 +625,11 @@ struct L02Notifications: View {
         markRead(item.id, toast: false)
         Task {
             try? await Task.sleep(nanoseconds: L02Timing.beat / 4)
-            session.open(CheinLink.to(item.page), state: item.page == "merchant-intro" ? "applied" : "normal")
+            if item.page == "friend-profile" {
+                session.open(CheinLink.to(item.page), params: ["name": item.param])
+            } else {
+                session.open(CheinLink.to(item.page), state: item.page == "merchant-intro" ? "applied" : "normal", params: item.param.isEmpty || item.page == "merchant-intro" ? [:] : ["id": item.param])
+            }
         }
     }
 
@@ -697,7 +702,7 @@ private struct L02SNNoticeRow: View {
                 L02SNSeparator(inset: 0)
             }
             if thumb {
-                L02SNArt(seed: item.title.zh.count, symbol: "photo")
+                CheinPicture(item.id == "n6" ? "home-search/fog.jpg" : "fe-night.jpg")
                     .frame(width: CheinSpace.fieldHeight - CheinRadius.xs / 2, height: CheinSpace.fieldHeight - CheinRadius.xs / 2)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
             }

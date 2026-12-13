@@ -493,10 +493,10 @@ struct L02Square: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 L02SQBusyPill(title: CheinCopy(zh: "用这个模板", en: "Use this template").text(lang), primary: false, small: true) {
-                    session.open(CheinLink.to("template-detail"))
+                    session.open(CheinLink.to("template-detail"), item: "t2")
                 }
                 L02SQBusyPill(title: CheinCopy(zh: "去玩", en: "Play").text(lang), small: true) {
-                    session.open(CheinLink.to("roam-start"))
+                    session.open(CheinLink.to("roam-start"), item: "t2")
                 }
             }
             .padding(.horizontal, CheinSpace.side * 7 / 8)
@@ -641,7 +641,7 @@ struct L02Square: View {
 
     private func commentAvatar(_ item: L02Comment) -> some View {
         Button {
-            session.open(CheinLink.to("friend-profile"))
+            session.open(CheinLink.to("friend-profile"), params: ["name": item.who.zh])
         } label: {
             L02SQAvatar(name: item.who.text(lang), size: L02SQMetric.small, mine: item.mine)
         }
@@ -1208,11 +1208,11 @@ struct L02Square: View {
         [
             (CheinCopy(zh: "查看主页", en: "View profile").text(lang), false, {
                 closePop()
-                session.open(CheinLink.to("friend-profile"))
+                session.open(CheinLink.to("friend-profile"), params: ["name": author.zh])
             }),
             (CheinCopy(zh: "发私信", en: "Send direct message").text(lang), false, {
                 closePop()
-                session.open(CheinLink.to("im-chat"))
+                session.open(CheinLink.to("im-chat"), params: ["name": author.zh])
             }),
             (L02Copy.follow.text(lang), false, {
                 closePop()
