@@ -30,6 +30,61 @@ struct L13Text: View {
     }
 }
 
+struct L13PressButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L13Hold<Content: View>: View {
+    var onTap: () -> Void
+    var onHold: () -> Void
+    @ViewBuilder var content: () -> Content
+    @State private var down = false
+    @State private var fired = false
+    @State private var moved = false
+    @State private var wait: Task<Void, Never>?
+
+    var body: some View {
+        content()
+            .scaleEffect(down && !fired ? 0.98 : 1)
+            .animation(CheinMotion.press, value: down)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let travel = max(abs(value.translation.width), abs(value.translation.height))
+                        if travel > CheinSpace.side {
+                            moved = true
+                            wait?.cancel()
+                            wait = nil
+                            down = false
+                            return
+                        }
+                        guard wait == nil, !moved, !fired else { return }
+                        down = true
+                        wait = Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 450_000_000)
+                            guard !Task.isCancelled else { return }
+                            fired = true
+                            onHold()
+                        }
+                    }
+                    .onEnded { _ in
+                        let tap = !fired && !moved
+                        wait?.cancel()
+                        wait = nil
+                        down = false
+                        moved = false
+                        fired = false
+                        if tap { onTap() }
+                    }
+            )
+    }
+}
+
 struct L13PillStyle: ButtonStyle {
     var role: L13Pill.Role
     var dimmed: Bool
@@ -47,7 +102,7 @@ struct L13PillStyle: ButtonStyle {
         switch role {
         case .primary: CheinColor.primaryFill
         case .secondary: CheinColor.secondaryFill
-        case .destructive: CheinColor.destructive
+        case .destructive: CheinColor.destructive.opacity(0.16)
         case .inverse: CheinColor.primaryText
         }
     }
@@ -56,7 +111,7 @@ struct L13PillStyle: ButtonStyle {
         switch role {
         case .primary: CheinColor.primaryText
         case .secondary: CheinColor.textPrimary
-        case .destructive: CheinColor.textPrimary
+        case .destructive: CheinColor.destructive
         case .inverse: CheinColor.primaryFill
         }
     }
@@ -70,16 +125,23 @@ struct L13Pill: View {
     var dimmed = false
     var fills = true
     var tall = true
+    var symbol: String? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(maxWidth: fills ? .infinity : nil, minHeight: tall ? CheinSpace.cta : CheinHit.minimum)
+            HStack(spacing: CheinRadius.s) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.chein(.body, weight: .semibold))
+                }
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: fills ? .infinity : nil, minHeight: tall ? CheinSpace.cta : CheinHit.minimum)
         }
         .buttonStyle(L13PillStyle(role: role, dimmed: dimmed))
         .accessibilityAddTraits(.isButton)
@@ -114,6 +176,10 @@ struct L13KVRow: View {
     let value: String
     var emphasize = false
     var valueColor: Color = CheinColor.textPrimary
+    var labelColor: Color? = nil
+    var symbol: String? = nil
+    var tail: String?
+    var showsChevron = false
     var action: (() -> Void)?
 
     var body: some View {
@@ -127,17 +193,21 @@ struct L13KVRow: View {
 
     private var row: some View {
         HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(labelColor ?? CheinColor.textSecondary)
+                    .frame(width: CheinRadius.m, height: CheinRadius.m)
+            }
             Text(label)
                 .font(.chein(emphasize ? .body : .subhead, weight: emphasize ? .bold : .regular))
-                .foregroundStyle(emphasize ? CheinColor.textPrimary : CheinColor.textSecondary)
+                .foregroundStyle(labelColor ?? (emphasize ? CheinColor.textPrimary : CheinColor.textSecondary))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: CheinSpace.side)
-            Text(value)
-                .font(.chein(emphasize ? .body : .subhead, weight: emphasize ? .bold : .regular))
-                .foregroundStyle(valueColor)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
-            if action != nil {
+            if value.isEmpty == false || tail != nil {
+                trailing
+            }
+            if showsChevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -146,6 +216,19 @@ struct L13KVRow: View {
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
         .contentShape(Rectangle())
+    }
+
+    private var trailing: some View {
+        let styled = Text(value)
+            .foregroundStyle(valueColor)
+        let combined: Text = {
+            guard let tail, tail.isEmpty == false else { return styled }
+            return styled + Text(" " + tail).foregroundStyle(CheinColor.accent)
+        }()
+        return combined
+            .font(.chein(emphasize ? .body : .subhead, weight: emphasize ? .bold : .regular))
+            .multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -169,7 +252,7 @@ struct L13StatusBlock: View {
                 L13Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             }
             if let actionTitle, let action {
-                L13Pill(title: actionTitle.text(lang), role: primary ? .primary : .secondary, action: action)
+                CheinButton(actionTitle.text(lang), kind: primary ? .primary : .secondary, action: action)
                     .padding(.top, CheinSpace.side)
             }
         }
@@ -182,16 +265,19 @@ struct L13StatusBlock: View {
 struct L13Banner: View {
     let copy: CheinCopy
     var symbol: String = "exclamationmark.triangle"
+    var tone: L13Tone = .warn
     var actionTitle: CheinCopy?
     var action: (() -> Void)?
     @Environment(\.cheinLang) private var lang
+
+    private var ink: Color { L13ToneColor.ink(tone) }
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.warning)
-            L13Text(copy: copy, style: .subhead, color: CheinColor.textPrimary)
+                .foregroundStyle(ink)
+            L13Text(copy: copy, style: .subhead, color: ink)
             Spacer(minLength: CheinSpace.side)
             if let actionTitle, let action {
                 Button(action: action) {
@@ -206,23 +292,78 @@ struct L13Banner: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(ink.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
     }
 }
 
 struct L13Skeleton: View {
     var rows: Int = 4
+    var thumbs = false
+    var detail = false
 
     var body: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            ForEach(0..<rows, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                    .fill(CheinColor.surface)
-                    .frame(height: CheinSpace.rowHeight)
+        if detail {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                block(height: 260, radius: 0)
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    block(height: 28).padding(.trailing, 80)
+                    block(height: 16).padding(.trailing, 140)
+                    block(height: 120)
+                    block(height: 120)
+                }
+                .padding(.horizontal, CheinSpace.side)
             }
+            .padding(.top, CheinSpace.side)
+        } else if thumbs {
+            VStack(spacing: CheinSpace.cardGap) {
+                ForEach(0..<rows, id: \.self) { _ in
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        block(height: 70).frame(width: 112)
+                        VStack(alignment: .leading, spacing: CheinRadius.s) {
+                            block(height: 16)
+                            block(height: 12).padding(.trailing, 48)
+                        }
+                    }
+                    .padding(CheinSpace.side)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                }
+            }
+            .padding(CheinSpace.side)
+        } else {
+            VStack(spacing: CheinSpace.cardGap) {
+                ForEach(0..<rows, id: \.self) { _ in
+                    block(height: CheinSpace.rowHeight, radius: CheinRadius.card)
+                }
+            }
+            .padding(CheinSpace.side)
         }
-        .padding(CheinSpace.side)
+    }
+
+    private func block(height: CGFloat, radius: CGFloat = CheinRadius.s) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(CheinColor.surface)
+            .frame(height: height)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+struct L13ScrollMinY: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+struct L13ScrollProbe: View {
+    var body: some View {
+        GeometryReader { geo in
+            Color.clear.preference(
+                key: L13ScrollMinY.self,
+                value: geo.frame(in: .named("l13scroll")).minY
+            )
+        }
+        .frame(height: 0)
     }
 }
 
@@ -292,6 +433,7 @@ struct L13SwipeRow<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     @State private var offset: CGFloat = 0
     @State private var horizontal: Bool?
+    @State private var motion: Animation = CheinMotion.swipeBackCancel
 
     var body: some View {
         ZStack {
@@ -307,7 +449,7 @@ struct L13SwipeRow<Content: View>: View {
         }
         .clipped()
         .simultaneousGesture(drag)
-        .animation(horizontal == nil ? CheinMotion.swipeBackFinish : nil, value: offset)
+        .animation(horizontal == nil ? motion : nil, value: offset)
     }
 
     private var drag: some Gesture {
@@ -326,15 +468,19 @@ struct L13SwipeRow<Content: View>: View {
                 guard horizontal == true else { return }
                 let travel = value.translation.width
                 if travel < -(CheinSpace.rowHeight * 4) {
+                    motion = CheinMotion.swipeBackFinish
                     offset = 0
                     onDelete()
                     return
                 }
                 if travel < -CheinSpace.rowHeight {
+                    motion = CheinMotion.swipeBackFinish
                     offset = -(CheinSpace.rowHeight * 3)
                 } else if travel > CheinSpace.rowHeight {
+                    motion = CheinMotion.swipeBackFinish
                     offset = CheinSpace.rowHeight
                 } else {
+                    motion = CheinMotion.swipeBackCancel
                     offset = 0
                 }
             }

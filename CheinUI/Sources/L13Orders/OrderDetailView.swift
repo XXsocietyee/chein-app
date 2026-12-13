@@ -13,21 +13,31 @@ struct L13OrderDetailView: View {
     let state: String
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
+    @State private var live: String
     @State private var paying = false
+    @State private var showTitle = false
+    @State private var retrying = false
+
+    init(state: String) {
+        self.state = state
+        _live = State(initialValue: state)
+    }
 
     private var order: L13Order { session.order() }
-    private var status: L13OrderStatus { L13Fixtures.status(for: state, order: order) }
+    private var status: L13OrderStatus { L13Fixtures.status(for: live, order: order) }
     private var paid: Bool { status != .pendingPayment && status != .cancelled }
+    private var showsOrder: Bool { live != "loading" && live != "error" && live != "signed-out" }
 
     var body: some View {
         Group {
-            if state == "loading" {
-                L13Skeleton(rows: 6)
-            } else if state == "error" {
+            if live == "loading" {
+                L13Skeleton(detail: true)
+                    .ignoresSafeArea(edges: .top)
+            } else if live == "error" {
                 L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.unavailableDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
-                    session.pulse(.success)
+                    recover()
                 }
-            } else if state == "signed-out" {
+            } else if live == "signed-out" {
                 L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.signInOrder, symbol: "person", actionTitle: L13Copy.logIn) {
                     session.go("login")
                 }
@@ -35,12 +45,34 @@ struct L13OrderDetailView: View {
                 detail
             }
         }
-        .modifier(L13Chrome(title: L13Copy.orderDetail, showsHeading: false, clear: state != "loading" && state != "error" && state != "signed-out", trailing: .orderDetailMenu))
+        .modifier(L13Chrome(
+            title: order.title,
+            showsHeading: showTitle && showsOrder,
+            clear: true,
+            glassBack: showsOrder,
+            trailing: .orderDetailMenu
+        ))
+        .onPreferenceChange(L13ScrollMinY.self) { y in
+            let next = y < -120
+            if next != showTitle { showTitle = next }
+        }
+    }
+
+    private func recover() {
+        guard retrying == false else { return }
+        retrying = true
+        Task {
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            retrying = false
+            live = "normal"
+            session.pulse(.success)
+        }
     }
 
     private var detail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                L13ScrollProbe()
                 hero
                 notice
                 section(L13Copy.breakdown) {
@@ -50,7 +82,7 @@ struct L13OrderDetailView: View {
                     kv(L13Copy.ticketType, L13Copy.times(order.qty, order.ticket.text(lang)).text(lang))
                     kv(L13Copy.when, order.when.text(lang))
                     if let address = order.address {
-                        kv(L13Copy.meeting, L13Copy.viewMeeting(address.text(lang)).text(lang)) {
+                        kv(L13Copy.meeting, address.text(lang), tail: "· \(L13Copy.view.text(lang))") {
                             session.openMap(address)
                         }
                     }
@@ -88,7 +120,7 @@ struct L13OrderDetailView: View {
                 }
                 if paid && order.qty > 1 && (status == .notStarted || status == .inProgress) {
                     section(L13Copy.seats) {
-                        kv(L13Copy.manageSeats, L13Copy.peopleTicket(order.qty).text(lang)) {
+                        kv(L13Copy.manageSeats, L13Copy.peopleTicket(order.qty).text(lang), valueColor: CheinColor.accent) {
                             session.sheet = .seats
                         }
                     }
@@ -106,15 +138,23 @@ struct L13OrderDetailView: View {
                 nextBlock
                 policy
                 danger
-                Color.clear.frame(height: CheinSpace.rowHeight)
+                if hasFooter == false {
+                    Color.clear.frame(height: CheinSpace.sectionTop)
+                }
             }
         }
+        .coordinateSpace(name: "l13scroll")
+        .ignoresSafeArea(edges: .top)
         .safeAreaInset(edge: .bottom) { footer }
     }
 
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
-            L13ToneColor.ink(order.modeTone).opacity(0.28)
+            LinearGradient(
+                colors: [L13ToneColor.ink(order.modeTone).opacity(0.45), CheinColor.ground],
+                startPoint: .top,
+                endPoint: .bottom
+            )
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 Text(L13Money.exact(order.wechat))
                     .font(.chein(.largeTitle, weight: .bold))
@@ -130,14 +170,13 @@ struct L13OrderDetailView: View {
                 Text(status.text.text(lang))
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(L13ToneColor.ink(status.tone))
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.secondaryFill, in: Capsule())
+                    .padding(.horizontal, CheinRadius.s)
+                    .padding(.vertical, CheinRadius.xs)
+                    .background(L13ToneColor.ink(status.tone).opacity(0.2), in: Capsule())
             }
             .padding(CheinSpace.side)
-            .padding(.top, CheinSpace.rowHeight)
         }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 4, alignment: .bottomLeading)
+        .frame(maxWidth: .infinity, minHeight: 300, alignment: .bottomLeading)
     }
 
     private var notice: some View {
@@ -176,13 +215,11 @@ struct L13OrderDetailView: View {
     private var teamBlock: some View {
         if paid && order.team && (status == .notStarted || status == .inProgress) {
             section(L13Copy.withTeam) {
-                VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    L13Text(copy: L13Copy.teamNote, style: .subhead, color: CheinColor.textSecondary)
-                    if status == .inProgress {
-                        L13Text(copy: L13Copy.teamStarted, style: .subhead, color: CheinColor.textSecondary)
-                    }
-                }
-                .padding(CheinSpace.side)
+                Text(L13Copy.teamNote.text(lang) + (status == .inProgress ? "\n" + L13Copy.teamStarted.text(lang) : ""))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(CheinSpace.side)
                 if status != .inProgress {
                     HStack {
                         L13Text(copy: L13Copy.inviteOnly)
@@ -198,7 +235,7 @@ struct L13OrderDetailView: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                kv(L13Copy.inviteTeammates, "") { session.sheet = .team }
+                kv(L13Copy.inviteTeammates, "", labelColor: CheinColor.textPrimary, chevron: true) { session.sheet = .team }
             }
         }
     }
@@ -257,12 +294,12 @@ struct L13OrderDetailView: View {
                     }
                 }
                 if mode == "can" {
-                    kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang)) {
+                    kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent) {
                         session.orderID = order.id
                         session.go("invoice-apply")
                     }
                 } else {
-                    kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang)) {
+                    kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
                         session.go("invoice-detail")
                     }
                 }
@@ -312,21 +349,34 @@ struct L13OrderDetailView: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: CheinSpace.side) {
                 ForEach(L13Fixtures.stamps, id: \.0.zh) { stamp in
                     Button { session.sheet = .stamp } label: {
-                        VStack(spacing: CheinRadius.s) {
+                        VStack(spacing: CheinRadius.xs) {
                             Image(systemName: stamp.1 ? "star" : "lock")
                                 .font(.chein(.body))
+                                .foregroundStyle(stamp.1 ? CheinColor.warning : CheinColor.textTertiary)
                             Text(stamp.0.text(lang))
                                 .font(.chein(.caption, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                             Text((stamp.1 ? L13Copy.collected : L13Copy.notCollected).text(lang))
                                 .font(.chein(.caption))
+                                .foregroundStyle(stamp.1 ? CheinColor.warning : CheinColor.textTertiary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .foregroundStyle(stamp.1 ? CheinColor.warning : CheinColor.textTertiary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .aspectRatio(1, contentMode: .fit)
                         .padding(CheinRadius.s)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+                        .background(
+                            stamp.1 ? CheinColor.warning.opacity(0.08) : CheinColor.surface,
+                            in: CheinRadius.continuous(CheinRadius.s)
+                        )
+                        .overlay {
+                            RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                                .stroke(
+                                    stamp.1 ? CheinColor.warning.opacity(0.5) : CheinColor.textTertiary.opacity(0.35),
+                                    style: StrokeStyle(lineWidth: 0.5, dash: stamp.1 ? [] : [4, 3])
+                                )
+                        }
                     }
                     .buttonStyle(.plain)
                 }
@@ -343,9 +393,9 @@ struct L13OrderDetailView: View {
     private var rewardBlock: some View {
         if status == .completed {
             section(L13Copy.rewards) {
-                kv(L13Copy.pointsReward, L13Copy.pointsPlus.text(lang), valueColor: CheinColor.success) { session.go("points-history") }
-                kv(L13Copy.nightBadge, L13Copy.issuedWord.text(lang)) { session.go("badges") }
-                kv(L13Copy.coffeeReward, L13Copy.inCoupons.text(lang)) { session.go("coupon-wallet") }
+                kv(L13Copy.pointsReward, L13Copy.pointsPlus.text(lang), valueColor: CheinColor.success, symbol: "circle.circle") { session.go("points-history") }
+                kv(L13Copy.nightBadge, L13Copy.issuedWord.text(lang), symbol: "medal") { session.go("badges") }
+                kv(L13Copy.coffeeReward, L13Copy.inCoupons.text(lang), symbol: "gift") { session.go("coupon-wallet") }
             }
         }
     }
@@ -356,20 +406,16 @@ struct L13OrderDetailView: View {
             section(L13Copy.nextTime) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     L13Text(copy: order.org, style: .body, weight: .semibold)
-                    HStack(spacing: CheinSpace.side) {
-                        L13Pill(
-                            title: (session.following ? L13Copy.following : L13Copy.follow).text(lang),
-                            role: session.following ? .secondary : .primary,
-                            fills: false,
-                            tall: false
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        CheinButton(
+                            (session.following ? L13Copy.following : L13Copy.follow).text(lang),
+                            kind: session.following ? .secondary : .primary
                         ) { session.toggleFollow() }
-                        L13Pill(title: L13Copy.joinClub.text(lang), role: .secondary, fills: false, tall: false) {
-                            session.go("club-apply")
-                        }
+                        CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-apply") }
                     }
                 }
                 .padding(CheinSpace.side)
-                kv(L13Copy.nextSession, L13Copy.takeALook.text(lang)) { session.go("activity-detail") }
+                kv(L13Copy.nextSession, L13Copy.takeALook.text(lang), valueColor: CheinColor.accent) { session.go("activity-detail") }
             }
         }
     }
@@ -411,8 +457,8 @@ struct L13OrderDetailView: View {
                 }
             }
             HStack(spacing: CheinSpace.side) {
-                L13Pill(title: L13Copy.contact.text(lang), role: .secondary) { session.sheet = .customerService }
-                L13Pill(title: L13Copy.copyOrder.text(lang), role: .secondary) {
+                CheinButton(L13Copy.contact.text(lang), kind: .secondary) { session.sheet = .customerService }
+                CheinButton(L13Copy.copyOrder.text(lang), kind: .secondary) {
                     session.copyOutcome(order.number, L13Copy.orderCopied)
                 }
             }
@@ -425,15 +471,28 @@ struct L13OrderDetailView: View {
     private var footer: some View {
         if status == .pendingPayment {
             bar {
-                L13Pill(title: L13Copy.payAmount(L13Money.exact(order.wechat)).text(lang)) { pay() }
-                    .disabled(paying)
+                CheinButton(
+                    (paying ? L13Copy.paying : L13Copy.payAmount(L13Money.exact(order.wechat))).text(lang),
+                    enabled: !paying
+                ) { pay() }
             }
         } else if status == .completed {
-            bar { L13Pill(title: L13Copy.viewRecord.text(lang)) { session.go("roam-history") } }
+            bar { CheinButton(L13Copy.viewRecord.text(lang)) { session.go("roam-history") } }
         } else if status == .notStarted || status == .inProgress {
-            bar { L13Pill(title: L13Copy.viewTickets.text(lang)) { session.go("ticket-wallet") } }
+            bar {
+                L13Pill(title: L13Copy.viewTickets.text(lang), symbol: "ticket") { session.go("ticket-wallet") }
+            }
         } else if status == .refunding || status == .refunded || status == .cancelled {
-            bar { L13Pill(title: L13Copy.signUpAgain.text(lang), role: .secondary) { session.go("activity-detail") } }
+            bar { CheinButton(L13Copy.signUpAgain.text(lang), kind: .secondary) { session.go("activity-detail") } }
+        }
+    }
+
+    private var hasFooter: Bool {
+        switch status {
+        case .pendingPayment, .completed, .notStarted, .inProgress, .refunding, .refunded, .cancelled:
+            true
+        default:
+            false
         }
     }
 
@@ -496,8 +555,28 @@ struct L13OrderDetailView: View {
         }
     }
 
-    private func kv(_ label: CheinCopy, _ value: String, emphasize: Bool = false, valueColor: Color = CheinColor.textPrimary, action: (() -> Void)? = nil) -> some View {
-        L13KVRow(label: label.text(lang), value: value, emphasize: emphasize, valueColor: valueColor, action: action)
+    private func kv(
+        _ label: CheinCopy,
+        _ value: String,
+        emphasize: Bool = false,
+        valueColor: Color = CheinColor.textPrimary,
+        labelColor: Color? = nil,
+        symbol: String? = nil,
+        tail: String? = nil,
+        chevron: Bool = false,
+        action: (() -> Void)? = nil
+    ) -> some View {
+        L13KVRow(
+            label: label.text(lang),
+            value: value,
+            emphasize: emphasize,
+            valueColor: valueColor,
+            labelColor: labelColor,
+            symbol: symbol,
+            tail: tail,
+            showsChevron: chevron,
+            action: action
+        )
     }
 
     private func cancelUnpaid() {
@@ -555,12 +634,9 @@ struct L13Timeline: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(steps) { step in
+            ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
                 HStack(alignment: .top, spacing: CheinSpace.side) {
-                    Circle()
-                        .fill(color(step.phase))
-                        .frame(width: CheinRadius.s, height: CheinRadius.s)
-                        .padding(.top, CheinRadius.s)
+                    L13TimelineDot(phase: step.phase)
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         Text(step.title.text(lang))
                             .font(.chein(.body, weight: step.phase == .todo ? .regular : .semibold))
@@ -573,16 +649,45 @@ struct L13Timeline: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .padding(.vertical, CheinSpace.side)
+                    .padding(.bottom, index == steps.count - 1 ? 0 : CheinSpace.side)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, CheinSpace.side)
+                .background(alignment: .topLeading) {
+                    if index < steps.count - 1 {
+                        Rectangle()
+                            .fill(CheinColor.textTertiary.opacity(0.45))
+                            .frame(width: 1.5)
+                            .padding(.leading, CheinSpace.side + (CheinRadius.s - 1.5) / 2)
+                            .padding(.top, CheinSpace.side)
+                    }
+                }
             }
         }
         .padding(.vertical, CheinSpace.side)
     }
 
-    private func color(_ phase: L13TimelineStep.Phase) -> Color {
+}
+
+private struct L13TimelineDot: View {
+    let phase: L13TimelineStep.Phase
+    @State private var dim = false
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: CheinRadius.s, height: CheinRadius.s)
+            .opacity(phase == .current && dim ? 0.45 : 1)
+            .padding(.top, CheinRadius.xs)
+            .onAppear {
+                guard phase == .current else { return }
+                withAnimation(CheinMotion.pop.repeatForever(autoreverses: true)) {
+                    dim = true
+                }
+            }
+    }
+
+    private var color: Color {
         switch phase {
         case .done: CheinColor.success
         case .current: CheinColor.warning

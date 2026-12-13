@@ -50,23 +50,23 @@ enum L13OrderStatus: String {
     var detail: CheinCopy {
         switch self {
         case .pendingPayment:
-            CheinCopy(zh: "请在 15 分钟内完成支付，超时订单将自动关闭", en: "Pay within 15 minutes or the order closes automatically")
+            CheinCopy(zh: "请在 15 分钟内完成支付，超时订单将自动关闭", en: "Please pay within 15 minutes. Unpaid orders close automatically")
         case .notStarted:
-            CheinCopy(zh: "开场前在票夹出示入场码即可入场", en: "Show the entry code from Tickets before it starts")
+            CheinCopy(zh: "开场前在票夹出示入场码即可入场", en: "Show your entry code in Tickets before start to enter")
         case .inProgress:
-            CheinCopy(zh: "已首次扫码，祝你玩得开心", en: "First scan is done. Have fun")
+            CheinCopy(zh: "已首次扫码，祝你玩得开心", en: "First scan done; have fun")
         case .completed:
-            CheinCopy(zh: "感谢参与，图鉴与通关奖励已发放", en: "Thanks for coming. The collection and clear rewards are in")
+            CheinCopy(zh: "感谢参与，图鉴与通关奖励已发放", en: "Thanks for taking part; your collection and clear rewards have been issued")
         case .refunding:
-            CheinCopy(zh: "平台审核通过后原路退回，预计 1–3 个工作日到账", en: "After review it returns to the original payment method, usually in 1–3 business days")
+            CheinCopy(zh: "平台审核通过后原路退回，预计 1–3 个工作日到账", en: "Refunded to the original payment method after approval, expected within 1–3 business days")
         case .refunded:
-            CheinCopy(zh: "现金已原路退回微信，积分已返还到账户", en: "Cash is back in WeChat and points are back in your account")
+            CheinCopy(zh: "现金已原路退回微信，积分已返还到账户", en: "Cash was refunded to WeChat, and points were returned to your account")
         case .cancelled:
-            CheinCopy(zh: "名额已释放，需要时请重新报名", en: "The spot is released. Sign up again if you need to")
+            CheinCopy(zh: "名额已释放，需要时请重新报名", en: "Spot released. Sign up again if needed.")
         case .nonRefundable:
-            CheinCopy(zh: "已过退款截止时间（开场前 24 小时），如有问题请联系客服", en: "Past the refund deadline (24 hours before start). Contact support if you need help")
+            CheinCopy(zh: "已过退款截止时间（开场前 24 小时），如有问题请联系客服", en: "Past the refund deadline (24 hours before start); contact Support if you have questions")
         case .manualRefund:
-            CheinCopy(zh: "客服正在核对，处理结果会通过站内消息通知你", en: "Support is checking. You'll get the result in an in-app message")
+            CheinCopy(zh: "客服正在核对，处理结果会通过站内消息通知你", en: "Support is checking; you'll be notified of the outcome via in-app message")
         }
     }
 
@@ -101,8 +101,8 @@ struct L13Order: Identifiable {
 
     var gross: Double { price * Double(qty) }
     var wechat: Double { gross - pointYuan }
-    var family: Bool { ticket.en.hasPrefix("Family") }
-    var explore: Bool { mode.en == "Free Explore" }
+    var family: Bool { ticket.zh.contains("亲子") }
+    var explore: Bool { mode.zh == "自由探索" }
 }
 
 struct L13TeamRef {

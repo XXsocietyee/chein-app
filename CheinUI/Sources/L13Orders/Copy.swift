@@ -9,6 +9,7 @@ enum L13Copy {
     static let coupons = CheinCopy(zh: "优惠券", en: "Coupon")
     static let showCoupon = CheinCopy(zh: "出示核销码", en: "Show redemption code")
     static let more = CheinCopy(zh: "更多", en: "More")
+    static let adjustHeight = CheinCopy(zh: "调整高度", en: "Adjust height")
     static let instructions = CheinCopy(zh: "使用说明", en: "Instructions")
     static let back = CheinCopy(zh: "返回", en: "Back")
     static let cancel = CheinCopy(zh: "取消", en: "Cancel")
@@ -61,7 +62,9 @@ enum L13Copy {
     static let paying = CheinCopy(zh: "支付中...", en: "Paying...")
     static let details = CheinCopy(zh: "详情", en: "Details")
     static let progress = CheinCopy(zh: "进度", en: "Progress")
+    static let viewProgress = CheinCopy(zh: "查看处理进度", en: "View progress")
     static let refundDetails = CheinCopy(zh: "退款详情", en: "Refund details")
+    static let viewRefundDetails = CheinCopy(zh: "查看退款详情", en: "View refund details")
     static let refund = CheinCopy(zh: "退款", en: "Refund")
     static let due = CheinCopy(zh: "待付款", en: "Awaiting payment")
     static let paidLabel = CheinCopy(zh: "实付款", en: "Paid")
@@ -130,7 +133,7 @@ enum L13Copy {
     static let inviteOnly = CheinCopy(zh: "仅邀请可加入", en: "Join by invite only")
     static let inviteTeammates = CheinCopy(zh: "叫上队友", en: "Invite teammates")
     static let teamSize = CheinCopy(zh: "队伍人数", en: "Team size")
-    static let teamInviteNote = CheinCopy(zh: "选好人数后会立即建队，仅邀请的人可加入", en: "The team is created as soon as you pick a size, and only invited people can join.")
+    static let teamInviteNote = CheinCopy(zh: "选好人数后会立即建队，仅邀请的人可加入", en: "The team is created as soon as you pick a size. Only invited people can join.")
     static let teamOpenNote = CheinCopy(zh: "选好人数后会立即建队，同场次玩家都能申请加入", en: "The team is created as soon as you pick a size. Players in the same session can request to join.")
     static let duoFit = CheinCopy(zh: "适合约会、双人搭档", en: "Great for dates and duo partners")
     static let sixFit = CheinCopy(zh: "最多 6 人，适合团建", en: "Up to 6 people, great for team building")
@@ -198,7 +201,7 @@ enum L13Copy {
     static let familyShare = CheinCopy(zh: "1 大 1 小同享", en: "1 adult and 1 child share it")
     static let redeemedAt = CheinCopy(zh: "核销时间", en: "Redemption time")
     static let dec12Evening = CheinCopy(zh: "12月12日 19:31", en: "Dec 12, 19:31")
-    static let playUntil = CheinCopy(zh: "可玩至", en: "Playable until")
+    static let playUntil = CheinCopy(zh: "可玩至", en: "Playable until ")
     static let benefitUntil = CheinCopy(zh: "权益到期", en: "Benefit expired")
     static let untilDec26 = CheinCopy(zh: "12月26日 23:59", en: "Dec 26, 23:59")
     static let untilDec12 = CheinCopy(zh: "12月12日 23:59", en: "Dec 12, 23:59")
@@ -222,7 +225,7 @@ enum L13Copy {
     static let following = CheinCopy(zh: "已关注", en: "Following")
     static let follow = CheinCopy(zh: "关注主办俱乐部", en: "Follow the host club")
     static let joinClub = CheinCopy(zh: "加入俱乐部", en: "Join club")
-    static let followed = CheinCopy(zh: "已关注主办俱乐部", en: "You're following the host club")
+    static let followed = CheinCopy(zh: "已关注主办俱乐部", en: "Following the host club")
     static let unfollowed = CheinCopy(zh: "已取消关注", en: "Unfollowed")
     static let takeALook = CheinCopy(zh: "去看看", en: "Take a look")
     static let nextSession = CheinCopy(zh: "下一期 · 12月26日 外滩夜行（跨年场）", en: "Next session · Dec 26 Bund Night Walk (New Year's Eve edition)")
@@ -234,7 +237,7 @@ enum L13Copy {
     static let viewRecord = CheinCopy(zh: "查看记录", en: "View record")
     static let signUpAgain = CheinCopy(zh: "再次报名", en: "Sign up again")
     static let chapter1 = CheinCopy(zh: "第一章 · 老码头", en: "Chapter 1 · Old Dock")
-    static let chapter2 = CheinCopy(zh: "第二章 · 外白渡桥", en: "Chapter 2 · Garden Bridge")
+    static let chapter2 = CheinCopy(zh: "第二章 · 外白渡桥", en: "Chapter 2 · Waibaidu Bridge")
     static let chapter3 = CheinCopy(zh: "第三章 · 和平饭店", en: "Chapter 3 · Peace Hotel")
 
     static let refundRules = CheinCopy(zh: "退款规则", en: "Refund rules")
@@ -258,7 +261,7 @@ enum L13Copy {
     static let pointsUnit = CheinCopy(zh: "积分", en: "pts")
     static let cashBack = CheinCopy(zh: "预计退回微信", en: "Estimated refund to WeChat")
     static let cashNote = CheinCopy(zh: "现金原路退回，审核通过后 1–3 个工作日到账。", en: "Cash is refunded to the original payment method within 1–3 business days after approval.")
-    static let afterCancel = CheinCopy(zh: "取消后", en: "After canceling")
+    static let afterCancel = CheinCopy(zh: "取消后", en: "After canceling,")
     static let spotReleased = CheinCopy(zh: "名额释放，错过后需要重新报名", en: "Spot released. If you miss it, you'll need to sign up again")
     static let companionLoses = CheinCopy(zh: "已领取同行席位的同伴会同时失去游玩资格", en: "A companion who claimed a seat will also lose play eligibility")
     static let cannotUndo = CheinCopy(zh: "此操作不可撤销", en: "This can't be undone")
@@ -305,7 +308,7 @@ enum L13Copy {
     static let dec11_1502 = CheinCopy(zh: "12月11日 15:02", en: "Dec 11, 15:02")
     static let nov29 = CheinCopy(zh: "11月29日 10:02", en: "Nov 29, 10:02")
     static let dec12_1930 = CheinCopy(zh: "12月12日 19:30", en: "Dec 12, 19:30")
-    static let sessionCancel = CheinCopy(zh: "场次临时取消", en: "The session was canceled")
+    static let sessionCancel = CheinCopy(zh: "场次临时取消", en: "Session canceled at short notice")
 
     static let walletLogin = CheinCopy(zh: "登录后查看票夹", en: "Log in to view your Tickets wallet")
     static let walletLoginDetail = CheinCopy(zh: "登录城瘾，票会自动放进票夹", en: "Log in to Chein and tickets go into your wallet automatically")
@@ -543,12 +546,12 @@ enum L13Copy {
         if points > 0 {
             return CheinCopy(
                 zh: "取消后报名资格失效，现金退款 \(cash)、返还 \(points) 积分，按本单实际支付记录处理。开场前 24 小时内不可退款。",
-                en: "Canceling ends your sign-up. Cash refund \(cash), and \(points) points return, following this order's payment record. Refunds aren't available within 24 hours of the start."
+                en: "Canceling voids the sign-up spot, and cash is refunded \(cash), with \(points) points returned. Handled per the actual payment record on this order. Non-refundable within 24 hours of the start."
             )
         }
         return CheinCopy(
             zh: "取消后报名资格失效，现金退款 \(cash)，按本单实际支付记录处理。开场前 24 小时内不可退款。",
-            en: "Canceling ends your sign-up. Cash refund \(cash), following this order's payment record. Refunds aren't available within 24 hours of the start."
+            en: "Canceling voids the sign-up spot, and cash is refunded \(cash). Handled per the actual payment record on this order. Non-refundable within 24 hours of the start."
         )
     }
 
@@ -576,6 +579,9 @@ enum L13Copy {
 
     static let usedOnDec11 = CheinCopy(zh: "12月11日 15:02 已核销", en: "Redeemed Dec 11, 15:02")
     static let favorite = CheinCopy(zh: "收藏", en: "Save")
+    static let preview = CheinCopy(zh: "预览", en: "Preview")
+    static let notInterested = CheinCopy(zh: "不感兴趣", en: "Not interested")
+    static let savedLong = CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it under Me, Saved.")
 
     static func sentTo(_ name: String) -> CheinCopy {
         CheinCopy(zh: "已发送给 \(name)", en: "Sent to \(name)")
