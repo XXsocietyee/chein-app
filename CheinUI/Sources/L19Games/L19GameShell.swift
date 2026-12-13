@@ -16,6 +16,14 @@ enum L19GameFile {
         }
         return L19Media.locate(relative)
     }
+
+    static func cover(for pageID: String) -> String {
+        switch pageID {
+        case "monopoly": return "cover-9914601"
+        case "city-fog": return "map-9914601-light"
+        default: return "cover-9913601"
+        }
+    }
 }
 
 struct L19GameShell: View {
@@ -55,13 +63,30 @@ struct L19GameShell: View {
             .accessibilityLabel(Text(L19Copy.back.text(lang)))
     }
 
+    /// Without the bundled game file, show the play platform's card art for that mode
+    /// (zz-platform.js: monopoly cover-9914601, orient cover-9913601, mist map-9914601-light).
     private var missing: some View {
-        L19Empty(
-            title: L19Games.title(for: model.pageID),
-            detail: L19Copy.gameMissing.text(lang),
-            actionTitle: L19Copy.back.text(lang),
-            action: { model.leaveGame() }
-        )
+        ZStack(alignment: .bottom) {
+            L19Photo(name: L19GameFile.cover(for: model.pageID))
+                .ignoresSafeArea()
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.35),
+                    .init(color: CheinColor.settingsGround.opacity(0.92), location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+            L19Empty(
+                title: L19Games.title(for: model.pageID),
+                detail: L19Copy.gameMissing.text(lang),
+                actionTitle: L19Copy.back.text(lang),
+                action: { model.leaveGame() }
+            )
+            .frame(maxHeight: CheinSpace.rowHeight * 5)
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
     }
 }
 
