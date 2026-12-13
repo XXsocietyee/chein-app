@@ -864,6 +864,7 @@ struct ServerInfoSheet: View {
     var body: some View {
         if let server {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
+                hero(server)
                 L01Text(server.name).font(.chein(.title2, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
                 L01Text(server.blurb).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary)
                 HStack(spacing: CheinSpace.side) {
@@ -876,11 +877,11 @@ struct ServerInfoSheet: View {
                 HStack(spacing: CheinSpace.cardGap) {
                     quick(CheinCopy(zh: "邀请", en: "Invite")) { session.presentSheet(.invite) }
                     quick(CheinCopy(zh: "通知", en: "Notifications")) { notifyMenu() }
-                    quick(CheinCopy(zh: "设置", en: "Settings")) { session.open("channel-info") }
+                    quick(CheinCopy(zh: "设置", en: "Settings")) { session.open("channel-info", params: ["id": server.id]) }
                 }
                 group([
                     row(CheinCopy(zh: "标记为已读", en: "Mark as read")) { session.markServerRead(server.id) },
-                    row(CheinCopy(zh: "活动与日历", en: "Events and calendar"), value: server.id == "c1" ? CheinCopy(zh: "4 个", en: "4") : CheinCopy(zh: "\(server.events) 个", en: "\(server.events)")) { session.open("dc-events") },
+                    row(CheinCopy(zh: "活动与日历", en: "Events and calendar"), value: server.id == "c1" ? CheinCopy(zh: "4 个", en: "4") : CheinCopy(zh: "\(server.events) 个", en: "\(server.events)")) { session.open("dc-events", params: ["id": server.id]) },
                     row(CheinCopy(zh: "频道和身份组", en: "Channels and roles")) { session.open("dc-roles") },
                     row(CheinCopy(zh: "编辑服务器个人资料", en: "Edit server profile")) { session.open("dc-server-profile") },
                     channelToggle()
@@ -909,6 +910,38 @@ struct ServerInfoSheet: View {
                 .buttonStyle(L01PressStyle())
             }
         }
+    }
+
+    /// `.dcx-sh .hero` (120 pt banner, 22 pt radius, 45 % bottom wash) with the 64 pt `.logo` tile overlapping it by 28 pt
+    /// (4 pt sheet-coloured border); a server without an icon photo keeps its letter.
+    private func hero(_ server: L01Fixtures.Server) -> some View {
+        let radius: CGFloat = 22
+        return VStack(alignment: .leading, spacing: 0) {
+            ZStack {
+                CheinPicture(L01Pictures.cServerBanner(server.id))
+                LinearGradient(colors: [Color.clear, CheinColor.settingsGround.opacity(0.45)], startPoint: .top, endPoint: .bottom)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 120)
+            .background(CheinColor.surface)
+            .clipShape(CheinRadius.continuous(radius))
+            ZStack {
+                if let icon = L01Pictures.cServerIcon(server.id) {
+                    CheinPicture(icon)
+                } else {
+                    CheinColor.accent
+                    Text(verbatim: server.mark)
+                        .font(.chein(.title2, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                }
+            }
+            .frame(width: 64, height: 64)
+            .clipShape(CheinRadius.continuous(radius))
+            .overlay(CheinRadius.continuous(radius).stroke(CheinColor.surface, lineWidth: 4))
+            .padding(.leading, 14)
+            .padding(.top, -28)
+        }
+        .accessibilityHidden(true)
     }
 
     private func notifyMenu() {
