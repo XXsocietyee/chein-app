@@ -242,7 +242,8 @@ struct L13PresentTools: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        HStack(alignment: .top, spacing: CheinSpace.side) {
+        // `.ticketing-b-tools`: three equal tiles, 10 pt apart, icon over label, never wrapping.
+        HStack(alignment: .top, spacing: CheinRadius.s - 2) {
             tool(L13Copy.brighten, "sun.max", bright, onBright)
             tool(L13Copy.landscape, "rotate.right", land, onLand)
             tool(
@@ -272,7 +273,7 @@ struct L13PresentTools: View {
             .frame(maxWidth: .infinity, minHeight: L13PresentMetrics.toolHeight)
             .padding(.vertical, CheinRadius.xs)
             .padding(.horizontal, CheinRadius.s)
-            .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+            .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L13PressStyle())
         .animation(CheinMotion.glass, value: on)
@@ -423,7 +424,8 @@ struct L13TicketWalletView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .padding(.bottom, CheinSpace.rowHeight)
             .allowsHitTesting(false)
-            .animation(CheinMotion.push, value: launching)
+            // `.ticketing-b-burst`: grows only after the white fill has swept the button (.45 s delay).
+            .animation(launching ? CheinMotion.push.speed(0.65).delay(0.45) : CheinMotion.push, value: launching)
     }
 
     @ViewBuilder
@@ -527,7 +529,8 @@ struct L13TicketWalletView: View {
                 .scaleEffect(launching ? 1.18 : 1)
                 .offset(y: launching ? -20 : 0)
                 .opacity(launching ? 0 : 1)
-                .animation(CheinMotion.push, value: launching)
+                // `.ticketing-b-wl.go .ticketing-b-deck`: lifts away .3 s into the launch.
+                .animation(launching ? CheinMotion.push.delay(0.3) : CheinMotion.push, value: launching)
                 .simultaneousGesture(swipe)
                 .focusable()
                 .onKeyPress(.rightArrow) {
@@ -790,7 +793,8 @@ struct L13TicketWalletView: View {
         ).text(lang)))
         .frame(maxWidth: .infinity)
         .onAppear {
-            withAnimation(CheinMotion.push) { lit = true }
+            // `.ticketing-b-start.lit .shine`: one slow 1.1 s sweep, 120 ms after the page lands.
+            withAnimation(CheinMotion.push.speed(0.33).delay(0.12)) { lit = true }
         }
         .animation(CheinMotion.push, value: launching)
         .cheinHaptic(.medium, trigger: launchHaptic)
@@ -1156,13 +1160,17 @@ struct L13TicketDetailView: View {
     @State private var brightTold: Date?
     @State private var covers: [L13Cover] = []
 
-    init(state: String) {
+    /// The pushed item (`ctx.params.id`); nil falls back to the session's current one.
+    let ref: String?
+
+    init(state: String, ref: String? = nil) {
         self.state = state
+        self.ref = ref
         _live = State(initialValue: state)
         _land = State(initialValue: state == "landscape")
     }
 
-    private var ticket: L13Ticket { L13Fixtures.ticket(session.ticketID) }
+    private var ticket: L13Ticket { L13Fixtures.ticket(ref ?? session.ticketID) }
     private var order: L13Order { session.order(id: ticket.orderID) }
     var body: some View {
         Group {
@@ -1821,7 +1829,7 @@ struct L13CoverHost: View {
         VStack(spacing: 0) {
             serviceRow(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
                 closeTop(panel)
-                session.go(CheinLink.to("channel-chat"))
+                session.go(CheinLink.to("channel-chat"), params: ["name": L13Copy.cheinSupport.zh])
             }
             serviceRow(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
                 stack.append(L13Cover(body: .call))

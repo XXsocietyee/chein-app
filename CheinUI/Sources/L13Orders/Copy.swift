@@ -29,6 +29,7 @@ enum L13Copy {
     static let muted = CheinCopy(zh: "已静音，@提及仍会提醒", en: "Muted. @mentions still notify you.")
     static let share = CheinCopy(zh: "分享", en: "Share")
     static let close = CheinCopy(zh: "关闭", en: "Close")
+    static let cheinSupport = CheinCopy(zh: "城瘾客服", en: "Chein Support")
 
     static let awaitingPayment = CheinCopy(zh: "待支付", en: "Awaiting payment")
     static let notStarted = CheinCopy(zh: "未开始", en: "Not started")

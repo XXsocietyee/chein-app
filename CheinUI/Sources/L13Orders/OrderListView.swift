@@ -97,7 +97,7 @@ struct L13OrderListView: View {
                     session.pulse(.selection)
                 }
             } else {
-                VStack(spacing: CheinSpace.cardGap) {
+                VStack(spacing: CheinRadius.s) {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, order in
                         L13SwipeRow(
                             onRead: { session.toast(L13Copy.markedRead, haptic: .selection) },
@@ -224,7 +224,7 @@ struct L13OrderCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button { onAction(.open) } label: {
-                HStack(alignment: .top, spacing: CheinSpace.side) {
+                HStack(alignment: .top, spacing: CheinSpace.side - 2) {
                     cover
                     VStack(alignment: .leading, spacing: CheinRadius.s) {
                         HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
@@ -281,11 +281,14 @@ struct L13OrderCard: View {
             }
             .padding(.top, CheinRadius.s)
         }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        // `.ticketing-b-ob`: 16 pt radius, 14/14/12 padding, near-black fill with an 8 % hairline.
+        .padding(.horizontal, CheinSpace.side - 2)
+        .padding(.top, CheinSpace.side - 2)
+        .padding(.bottom, CheinRadius.s)
+        .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.m))
         .overlay {
-            CheinRadius.continuous(CheinRadius.card)
-                .stroke(CheinColor.textTertiary.opacity(0.25), lineWidth: 0.5)
+            CheinRadius.continuous(CheinRadius.m)
+                .stroke(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5)
         }
         .scaleEffect(pressed ? 0.985 : 1)
         .animation(CheinMotion.pop, value: pressed)

@@ -75,12 +75,12 @@ struct L13CouponWalletView: View {
                 session.pulse(.success)
             }
         case "loading":
-            VStack(spacing: CheinSpace.cardGap) {
+            VStack(spacing: CheinRadius.s) {
                 ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
+                    RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
                         .fill(CheinColor.surface)
                         .frame(height: CheinSpace.rowHeight * 3)
-                        .l13Shimmer(radius: CheinRadius.card)
+                        .l13Shimmer(radius: CheinRadius.m)
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -103,7 +103,8 @@ struct L13CouponWalletView: View {
                     session.pulse(.selection)
                 }
             } else {
-                VStack(spacing: CheinSpace.cardGap) {
+                // `.ticketing-b-cp`: 16 pt cards, 12 pt apart.
+                VStack(spacing: CheinRadius.s) {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, coupon in
                         L13CouponCard(coupon: coupon) {
                             session.couponID = coupon.id
@@ -253,7 +254,8 @@ struct L13CouponCard: View {
             }
             .allowsHitTesting(false)
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.side - 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             Button(action: open) {
@@ -263,14 +265,14 @@ struct L13CouponCard: View {
                     endPoint: .bottomTrailing
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipShape(CheinRadius.continuous(CheinRadius.card))
+                .clipShape(CheinRadius.continuous(CheinRadius.m))
             }
             .buttonStyle(L13CardPressStyle(pressed: $pressed))
             .accessibilityLabel(Text(coupon.name.text(lang)))
         }
         .overlay {
             if usable {
-                RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
+                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
                     .stroke(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5)
                     .allowsHitTesting(false)
             }
@@ -312,13 +314,17 @@ struct L13CouponDetailView: View {
     @State private var live: String
     @State private var covers: [L13Cover] = []
 
-    init(state: String) {
+    /// The pushed item (`ctx.params.id`); nil falls back to the session's current one.
+    let ref: String?
+
+    init(state: String, ref: String? = nil) {
         self.state = state
+        self.ref = ref
         _live = State(initialValue: state)
         _land = State(initialValue: state == "landscape")
     }
 
-    private var coupon: L13Coupon { L13Fixtures.coupon(session.couponID) }
+    private var coupon: L13Coupon { L13Fixtures.coupon(ref ?? session.couponID) }
     private var counting: Bool { live == "normal" || live == "landscape" || live == "poll-error" }
 
     var body: some View {
@@ -334,7 +340,7 @@ struct L13CouponDetailView: View {
                 }
             case "not-started":
                 L13BusyStatus(title: L13Copy.notYet, detail: L13Copy.notYetDetail, symbol: "clock", actionTitle: L13Copy.fetchAgain) {
-                    session.toast(L13Copy.notYet, haptic: .success)
+                    session.toast(L13Copy.notYet, haptic: .warning)
                 }
             case "loading":
                 RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
