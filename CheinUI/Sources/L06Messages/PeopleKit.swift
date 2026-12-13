@@ -1,6 +1,7 @@
 import SwiftUI
 import Observation
 import CheinDesign
+import CheinAssets
 
 // Shared state and building blocks for im-new, friend-profile, blocked-users and social-privacy
 // (proto/pages/channel/zz-social.js + friend-profile.js). Everything here is lane-local to L06People*.
@@ -71,13 +72,19 @@ struct L06PeopleAvatar: View {
     var letter: String?
     var tint: Color?
     var style: CheinTextStyle = .subhead
+    /// Explicit picture (im-new rows use memoji); otherwise the person's own `CH.people[k].avatar`.
+    var picture: String?
 
     var body: some View {
         ZStack {
             Circle().fill(tint ?? L06People.color(id))
-            Text(letter ?? L06People.letter(id))
-                .font(.chein(style, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+            if let path = picture ?? L06People.picture(id) {
+                CheinPicture(path).clipShape(Circle())
+            } else {
+                Text(letter ?? L06People.letter(id))
+                    .font(.chein(style, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

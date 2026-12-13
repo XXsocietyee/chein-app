@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // channel-create (新建群聊) and channel-info (频道信息) — proto/pages/channel/channel-admin.js.
 // Sheets follow the prototype's iOS sheet header (glass ✕ · title · ✓ mirroring the sheet's primary button);
@@ -402,12 +403,21 @@ fileprivate struct L06ChannelFace: View {
     let size: CGFloat
 
     var body: some View {
-        Text(L06People.letter(id))
-            .font(.chein(size > CheinHit.minimum ? .title3 : .subhead, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(width: size, height: size)
-            .background(L06People.color(id), in: Circle())
-            .accessibilityHidden(true)
+        if let path = L06People.picture(id) {
+            // channel-admin.js `mav`/`mbg`: a person with an avatar shows the photo on the raised fill.
+            CheinPicture(path)
+                .frame(width: size, height: size)
+                .background(CheinColor.secondaryFill)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+        } else {
+            Text(L06People.letter(id))
+                .font(.chein(size > CheinHit.minimum ? .title3 : .subhead, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: size, height: size)
+                .background(L06People.color(id), in: Circle())
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -1132,6 +1142,7 @@ fileprivate struct L06ChannelHistoryRow: Identifiable {
     let title: CheinCopy
     let detail: CheinCopy
     let image: Bool
+    var picture: String? = nil
 }
 
 @MainActor
@@ -1650,11 +1661,9 @@ struct ChannelInfoView: View {
         Button { jump(row.id) } label: {
             HStack(spacing: CheinRadius.s) {
                 if row.image {
-                    Image(systemName: "photo")
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textSecondary)
+                    CheinPicture(row.picture ?? L06ChatPhoto.picks[0])
                         .frame(width: L06ChannelMetric.thumb, height: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                        .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -1687,7 +1696,7 @@ struct ChannelInfoView: View {
             let who = bubble.author == "me" ? CheinCopy(zh: "我", en: "Me") : L06People.name(bubble.author)
             let blob = who.text(lang) + detail.text(lang)
             guard q.isEmpty || blob.localizedCaseInsensitiveContains(q) else { return nil }
-            return L06ChannelHistoryRow(id: bubble.id, title: who, detail: detail, image: bubble.kind == .image)
+            return L06ChannelHistoryRow(id: bubble.id, title: who, detail: detail, image: bubble.kind == .image, picture: bubble.kind == .image ? L06ChatPhoto.path(for: bubble) : nil)
         }
     }
 

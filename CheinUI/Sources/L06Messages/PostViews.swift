@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 @MainActor
 struct PostDetailView: View {
@@ -74,7 +75,7 @@ struct PostDetailView: View {
             L06DragSheet(isPresented: replyPresented, recessed: motionMenu != nil || motionDialog != nil) { replySheet }
             L06DragSheet(isPresented: $showShare, recessed: motionMenu != nil || motionDialog != nil) { L06ShareSurface { showShare = false } }
             if showViewer {
-                L06PostViewer(count: viewerCount, index: $viewerIndex, close: { showViewer = false }, forward: { stageShare() }, more: { viewerMore() })
+                L06PostViewer(count: viewerCount, index: $viewerIndex, close: { showViewer = false }, forward: { stageShare() }, more: { viewerMore() }, paths: viewerPaths)
                     .transition(.opacity)
             }
             L06MotionChrome(menu: $motionMenu, dialog: $motionDialog)
@@ -162,7 +163,7 @@ struct PostDetailView: View {
         return VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 ZStack(alignment: .bottomTrailing) {
-                    Button { openProfile(item) } label: { L06Avatar(id: item.authorID) }
+                    Button { openProfile(item) } label: { L06PostFace(id: item.authorID, path: L06PostPhoto.face(post: item.id)) }
                         .buttonStyle(L06ChannelViewsPressStyle())
                     if !item.mine {
                         Button { toggleFollow() } label: {
@@ -205,7 +206,7 @@ struct PostDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             if item.images > 0 {
-                mediaRow(count: item.images, likes: true)
+                mediaRow(paths: pictures(item), likes: true)
                     .padding(.top, CheinRadius.xs)
                 L06Label(item.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : item.topic, style: .caption, color: CheinColor.textTertiary)
                     .padding(.top, CheinRadius.xs / 2)
@@ -304,7 +305,7 @@ struct PostDetailView: View {
 
     private func replyRow(_ reply: ThreadReply) -> some View {
         HStack(alignment: .top, spacing: CheinRadius.s) {
-            Button { openProfileID(reply.authorID) } label: { L06Avatar(id: reply.authorID) }
+            Button { openProfileID(reply.authorID) } label: { L06PostFace(id: reply.authorID, path: reply.face ?? L06People.picture(reply.authorID)) }
                 .buttonStyle(L06ChannelViewsPressStyle())
                 .accessibilityLabel(Text(reply.who.text(lang)))
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -456,16 +457,17 @@ struct PostDetailView: View {
     // MARK: - Media (threads.js .th2-media: single photo 4:3 full width, several photos 202×270 strip; double tap = heart burst)
 
     @ViewBuilder
-    private func mediaRow(count: Int, likes: Bool) -> some View {
+    private func mediaRow(paths: [String], likes: Bool) -> some View {
+        let count = paths.count
         if count == 1 {
-            tile(0, likes: likes)
+            tile(0, path: paths[0], likes: likes)
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .frame(maxWidth: .infinity)
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: CheinRadius.xs - 2) {
                     ForEach(0..<count, id: \.self) { index in
-                        tile(index, likes: likes)
+                        tile(index, path: paths[index], likes: likes)
                             .frame(width: CheinSpace.rowHeight * 3 + CheinSpace.side, height: CheinSpace.rowHeight * 4 + CheinRadius.card)
                     }
                 }
@@ -477,8 +479,8 @@ struct PostDetailView: View {
         }
     }
 
-    private func tile(_ index: Int, likes: Bool) -> some View {
-        L06PostPhoto(index: index)
+    private func tile(_ index: Int, path: String, likes: Bool) -> some View {
+        L06PostPhoto(path: path)
             .clipShape(CheinRadius.continuous(CheinRadius.xs))
             .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
             .overlay { L06PostHeartBurst(trigger: burstTicks[index, default: 0]) }
@@ -552,7 +554,7 @@ struct PostDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     HStack(spacing: CheinRadius.s) {
-                        Button { legacyAvatar() } label: { L06Avatar(id: item.authorID) }
+                        Button { legacyAvatar() } label: { L06PostFace(id: item.authorID, path: L06People.picture(item.authorID) ?? "avatar.jpg") }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(item.name.text(lang)))
                         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -578,7 +580,7 @@ struct PostDetailView: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     if item.images > 0 {
-                        mediaRow(count: item.images, likes: false)
+                        mediaRow(paths: pictures(item), likes: false)
                     }
                     HStack(spacing: CheinSpace.side) {
                         Button { open("login") } label: { actionLabel(Image(systemName: "heart"), "", tint: CheinColor.textPrimary) }
@@ -798,6 +800,12 @@ struct PostDetailView: View {
     private var legacyPost: DetailPost { makePost(defaultID: "hub1") }
 
     private var viewerCount: Int { phase == "signed-out" ? legacyPost.images : post.images }
+    private var viewerPaths: [String] { pictures(phase == "signed-out" ? legacyPost : post) }
+
+    private func pictures(_ item: DetailPost) -> [String] {
+        let all = L06PostPhoto.pictures(post: item.id, phase: phase)
+        return Array(all.prefix(item.images))
+    }
 
     private func makePost(defaultID: String) -> DetailPost {
         let id = postID.isEmpty ? defaultID : postID
@@ -1050,7 +1058,7 @@ struct PostDetailView: View {
         case "p1":
             return DetailPost(id: "p1", authorID: "me", name: L06People.name("me"), verified: false, topic: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), when: CheinCopy(zh: "2小时", en: "2 h"), text: CheinCopy(zh: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", en: "Last night's Bund Night Walk was great. The third clue is at the Old Dock."), images: 1, likes: 23, comments: 5, reposts: 4, shares: 3, mine: true)
         case "p2":
-            return DetailPost(id: "p2", authorID: "you", name: L06People.name("you"), verified: false, topic: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), when: CheinCopy(zh: "昨天", en: "Yesterday"), text: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Second stop of the film project. The light was just right."), images: 1, likes: 41, comments: 9, reposts: 7, shares: 5, mine: false)
+            return DetailPost(id: "p2", authorID: "you", name: L06People.name("you"), verified: false, topic: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), when: CheinCopy(zh: "昨天", en: "Yesterday"), text: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Second stop of the film project. The light was just right."), images: 3, likes: 41, comments: 9, reposts: 7, shares: 5, mine: false)
         case "hub1":
             return DetailPost(id: "hub1", authorID: "hub", name: L06People.name("hub"), verified: false, topic: CheinCopy(zh: "城市漫游", en: "City Roam"), when: CheinCopy(zh: "405天前", en: "405 days ago"), text: CheinCopy(zh: "发现小程序的“路线智能规划”太懂上海了！输入外滩、豫园两个目的地，自动生成“老城厢逛吃 + 外滩夜景”一日游路线，还标了豫园里必吃的南翔小笼窗口，懒人直接抄作业～", en: "The route planner really gets Shanghai. Bund and Yu Garden become a day of old-town snacks and a night view, with the must-try Xiaolongbao window marked."), images: 1, likes: 0, comments: 2, reposts: 0, shares: 0, mine: false)
         default:
@@ -1066,13 +1074,13 @@ struct PostDetailView: View {
                 }.reduce(CheinCopy(zh: "", en: "")) { partial, next in
                     CheinCopy(zh: partial.zh + next.zh, en: partial.en + next.en)
                 }
-                return ThreadReply(id: comment.id, who: comment.who == "me" ? L06People.name("me") : L06People.name(comment.who), when: CheinCopy(zh: comment.time.zh.split(separator: " ").last.map(String.init) ?? comment.time.zh, en: comment.time.en.split(separator: " ").last.map(String.init) ?? comment.time.en), text: CheinCopy(zh: comment.text.zh + extra.zh, en: comment.text.en + extra.en), likes: comment.likes, liked: comment.liked, authorID: comment.who, replies: comment.subs.count, age: (offset + 1) * 600)
+                return ThreadReply(id: comment.id, who: comment.who == "me" ? L06People.name("me") : L06People.name(comment.who), when: CheinCopy(zh: comment.time.zh.split(separator: " ").last.map(String.init) ?? comment.time.zh, en: comment.time.en.split(separator: " ").last.map(String.init) ?? comment.time.en), text: CheinCopy(zh: comment.text.zh + extra.zh, en: comment.text.en + extra.en), likes: comment.likes, liked: comment.liked, authorID: comment.who, replies: comment.subs.count, age: (offset + 1) * 600, face: L06PostPhoto.replyFace(comment.who, index: offset))
             }
         }
         return [
-            ThreadReply(id: "r1", who: CheinCopy(zh: "lemira_88", en: "lemira_88"), when: CheinCopy(zh: "2小时", en: "2 h"), text: CheinCopy(zh: "每年都想来一次，这条线越走越喜欢 ❤️", en: "Want to come every year. I love this route more the further I go ❤️"), likes: 12, liked: false, authorID: "lin", age: 120),
-            ThreadReply(id: "r2", who: CheinCopy(zh: "parkera16", en: "parkera16"), when: CheinCopy(zh: "3小时", en: "3 h"), text: CheinCopy(zh: "Wow these are amazing", en: "Wow these are amazing"), likes: 4, liked: false, authorID: "you", age: 180),
-            ThreadReply(id: "r3", who: CheinCopy(zh: "matt.ong", en: "matt.ong"), when: CheinCopy(zh: "5小时", en: "5 h"), text: CheinCopy(zh: "第三张是哪里拍的？", en: "Where was the third photo taken?"), likes: 1, liked: false, authorID: "bei", age: 300)
+            ThreadReply(id: "r1", who: CheinCopy(zh: "lemira_88", en: "lemira_88"), when: CheinCopy(zh: "2小时", en: "2 h"), text: CheinCopy(zh: "每年都想来一次，这条线越走越喜欢 ❤️", en: "Want to come every year. I love this route more the further I go ❤️"), likes: 12, liked: false, authorID: "lin", age: 120, face: "member/memoji-1.webp"),
+            ThreadReply(id: "r2", who: CheinCopy(zh: "parkera16", en: "parkera16"), when: CheinCopy(zh: "3小时", en: "3 h"), text: CheinCopy(zh: "Wow these are amazing", en: "Wow these are amazing"), likes: 4, liked: false, authorID: "you", age: 180, face: "member/memoji-3.webp"),
+            ThreadReply(id: "r3", who: CheinCopy(zh: "matt.ong", en: "matt.ong"), when: CheinCopy(zh: "5小时", en: "5 h"), text: CheinCopy(zh: "第三张是哪里拍的？", en: "Where was the third photo taken?"), likes: 1, liked: false, authorID: "bei", age: 300, face: "member/memoji-2.webp")
         ]
     }
 
@@ -1118,6 +1126,8 @@ struct ThreadReply: Identifiable {
     var replies: Int = 0
     var age: Int = 0
     var tick: Int = 0
+    /// threads.js `face`: the reply's avatar picture.
+    var face: String? = nil
 }
 
 struct L06Reply: Identifiable, Equatable {
@@ -1216,7 +1226,7 @@ struct PostComposeView: View {
                 L06PostViewer(count: pics.count, index: $viewerIndex, close: { showViewer = false }, forward: {
                     showShare = true
                     session.bump(.light)
-                }, more: { viewerMore() })
+                }, more: { viewerMore() }, paths: pics.map { L06PostPhoto.picks[abs($0.tone) % L06PostPhoto.picks.count] })
                 .transition(.opacity)
             }
             L06MotionChrome(menu: $motionMenu, dialog: $motionDialog)

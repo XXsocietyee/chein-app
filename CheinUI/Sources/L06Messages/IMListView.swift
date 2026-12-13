@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 /// 消息 — ONE continuous list (owner decision 12-12, proto/pages/channel/zz-messages.js):
 /// DMs (incl. 城瘾小助手 / 城瘾官方), system notices, interactions, invitations received and everything you sent
@@ -527,6 +528,12 @@ struct IMListView: View {
     }
 
     /// The invite sheet from im-list.js, reused by the consolidated list.
+    /// im-list.js invite sheet: the topic whose title starts like the invite's topic, else `P.data.activities[0].img`.
+    static func inviteCover(_ topic: String) -> String {
+        let covers: [(String, String)] = [("街头", "flavor-tour.jpg"), ("苏州", "shanghai-slice.jpg"), ("高温", "heat-escape.jpg"), ("反预", "treasure-hunter.jpg"), ("中年", "midlife-day.jpg"), ("城市", "city-camera.jpg")]
+        return covers.first { topic.contains($0.0) }?.1 ?? "fe-night.jpg"
+    }
+
     private func inviteSheet(_ item: L06IMListItem, invite: L06IMListInvite) -> some View {
         let key = item.id
         let incoming = item.kind == .invite
@@ -552,14 +559,21 @@ struct IMListView: View {
                     L06Label(CheinCopy(zh: "\(invite.date.zh) 起", en: "From \(invite.date.en)"), style: .footnote, color: CheinColor.textSecondary)
                     L06Label(invite.topic, style: .title3, weight: .bold)
                 }
-                .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2.4, alignment: .bottomLeading)
-                .background(item.faceTint, in: CheinRadius.continuous(CheinRadius.card))
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: "arrow.up.right")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .padding(CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side - 2)
+                .padding(.bottom, CheinRadius.s)
+                .frame(maxWidth: .infinity, alignment: .bottomLeading)
+                .frame(height: 150)
+                .background {
+                    // `.pcard` 150 pt: the matched topic's cover (else 外滩夜行's), 35% → 78% black scrim.
+                    ZStack {
+                        item.faceTint
+                        CheinPicture(Self.inviteCover(invite.topic.zh))
+                        LinearGradient(stops: [
+                            .init(color: CheinColor.ground.opacity(0), location: 0.35),
+                            .init(color: CheinColor.ground.opacity(0.78), location: 1)
+                        ], startPoint: .top, endPoint: .bottom)
+                    }
+                    .clipShape(CheinRadius.continuous(CheinRadius.card))
                 }
             }
             .buttonStyle(L06PressStyle())

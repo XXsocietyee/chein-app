@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // friend-profile (proto/pages/channel/friend-profile.js), blocked-users and social-privacy (zz-social.js).
 // im-new lives in People.swift (L06NewMessages), which is what Catalog routes.
@@ -174,13 +175,8 @@ struct FriendProfileView: View {
     private var hero: some View {
         let pull = max(0, -scrollY)
         return ZStack(alignment: .bottom) {
-            ZStack {
-                LinearGradient(colors: [L06People.color(person), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Text(L06People.letter(person))
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.5))
-                    .scaleEffect(6)
-            }
+            // friend-profile.js `hero = p.avatar || 'assets/shanghai-slice.jpg'`, blur(10px) brightness(.55) scale(1.1)
+            CheinPicture(L06People.picture(person) ?? "shanghai-slice.jpg")
             .blur(radius: CheinRadius.xs + 2)
             .brightness(-0.45)
             .scaleEffect(1.1)
@@ -454,12 +450,7 @@ struct FriendProfileView: View {
                     .padding(.bottom, CheinRadius.xs - 2)
                 L06Label(post.text)
                     .padding(.bottom, CheinRadius.xs + 2)
-                ZStack {
-                    LinearGradient(colors: [L06People.color(person).opacity(0.7), CheinColor.secondaryFill], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Image(systemName: post.symbol)
-                        .font(.chein(.title1, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
-                }
+                CheinPicture(L06PostPhoto.pictures(post: post.id, phase: "normal").first ?? "fe-night.jpg")
                 .frame(maxWidth: .infinity)
                 .frame(height: CheinSpace.sectionTop * 5)
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
@@ -642,10 +633,14 @@ struct FriendProfileView: View {
             sheetHeader(name)
             ZStack {
                 Circle().fill(L06People.color(person))
-                Text(L06People.letter(person))
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .scaleEffect(2.6)
+                if let path = L06People.picture(person) {
+                    CheinPicture(path).clipShape(Circle())
+                } else {
+                    Text(L06People.letter(person))
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .scaleEffect(2.6)
+                }
             }
             .frame(width: size, height: size)
             .accessibilityLabel(Text(name.text(lang)))
