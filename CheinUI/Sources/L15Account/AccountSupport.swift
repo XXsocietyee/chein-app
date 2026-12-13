@@ -1059,6 +1059,31 @@ struct AccountBanner: View {
     }
 }
 
+/// proto .member-cbox i: 22 pt ring at 35 % white; when on, a link-blue disc pops in with a white tick.
+struct AccountCheckRing: View {
+    let on: Bool
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(CheinColor.textPrimary.opacity(on ? 0 : 0.35), lineWidth: 1.5)
+            Circle()
+                .fill(CheinColor.accent)
+                .scaleEffect(on ? 1 : 0.4)
+                .opacity(on ? 1 : 0)
+            Image(systemName: "checkmark")
+                .font(.chein(.caption, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .scaleEffect(on ? 1 : 0.4)
+                .opacity(on ? 1 : 0)
+        }
+        .frame(width: CheinRadius.card, height: CheinRadius.card)
+        .animation(CheinMotion.pop, value: on)
+        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        .accessibilityHidden(true)
+    }
+}
+
 /// proto .member-spin: a ring with one transparent quarter, turning once a second (linear).
 struct AccountSpinner: View {
     var color: Color = CheinColor.textSecondary

@@ -64,8 +64,7 @@ struct CropScreen: View {
                 }
             case "loading":
                 VStack(spacing: AccountMetrics.tight) {
-                    ProgressView()
-                        .tint(CheinColor.textPrimary)
+                    AccountSpinner(color: CheinColor.textSecondary, size: CheinSpace.titleToContent + 4, line: AccountMetrics.thumb)
                     Text(hub.text(C("正在准备图片", "Preparing image")))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textSecondary)

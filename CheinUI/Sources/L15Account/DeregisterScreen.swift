@@ -42,10 +42,9 @@ struct DeregisterScreen: View {
             }
             if showsConfirm {
                 if phase == "submitting" {
-                    ProgressView()
-                        .tint(CheinColor.destructive)
+                    AccountSpinner(color: CheinColor.destructive, size: CheinRadius.m + 2)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
+                        .background(CheinColor.sealInk.opacity(0.16), in: Capsule())
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.vertical, AccountMetrics.tight)
                 } else {
@@ -73,7 +72,8 @@ struct DeregisterScreen: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                                 .padding(.horizontal, CheinSpace.side)
-                                .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
+                                // proto .btn.danger: rgba(255,69,58,.16) fill, #FF6961 label, 52 pt.
+                                .background(CheinColor.sealInk.opacity(0.16), in: Capsule())
                                 .opacity(complete ? 1 : AccountMetrics.dim)
                         }
                         .buttonStyle(LanePressStyle())
@@ -141,9 +141,7 @@ struct DeregisterScreen: View {
         switch phase {
         case "loading":
             VStack(spacing: CheinSpace.side) {
-                ProgressView()
-                    .controlSize(.large)
-                    .tint(CheinColor.textSecondary)
+                AccountSpinner(color: CheinColor.textSecondary, size: CheinSpace.titleToContent + 4, line: AccountMetrics.thumb)
                 Text(hub.text(C("正在核验注销条件", "Checking deletion conditions")))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -164,8 +162,7 @@ struct DeregisterScreen: View {
                     if !retrying { retrying = true }
                 }
                 if retrying {
-                    ProgressView()
-                        .tint(CheinColor.textSecondary)
+                    AccountSpinner()
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -186,8 +183,7 @@ struct DeregisterScreen: View {
                     if !refreshing { refreshing = true }
                 }
                 if refreshing {
-                    ProgressView()
-                        .tint(CheinColor.textSecondary)
+                    AccountSpinner()
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -204,27 +200,38 @@ struct DeregisterScreen: View {
 
     private var cooling: some View {
         let ended = phase == "cooling-ended"
-        return VStack(alignment: .leading, spacing: CheinSpace.side) {
+        // proto .member-card: 18/16 padding, 17 pt bold h4 6 pt over 15 pt --ink2 copy at 1.6.
+        return VStack(alignment: .leading, spacing: AccountMetrics.stackGap) {
             Text(hub.text(C("注销申请已提交", "Account deletion request submitted")))
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(hub.text(ended
                 ? C("冷静期已结束，账号将在随后的凌晨批次中完成注销；完成前仍可撤销。", "The cooling-off period has ended. Your account will be deleted in an upcoming early-morning batch. You can still cancel before then.")
                 : C("账号功能已暂停，冷静期结束前可撤销申请", "Account features paused. You can withdraw the request before the cooling-off period ends")))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
+                .lineSpacing(AccountMetrics.stackGap + 3)
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+            // proto .member-kv: 9 pt rows under a .5 pt --line, tabular semibold value.
             HStack {
                 Text(hub.text(ended ? C("冷静期结束时间", "Cooling-off period ends") : C("预计执行时间", "Estimated run time")))
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: AccountMetrics.tight)
                 Text(ended ? "2026-12-11 00:00" : "2026-12-18 03:00")
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
             }
+            .padding(.vertical, AccountMetrics.hair + 1)
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha * 1.5))
+                    .frame(height: AccountMetrics.rule / 2)
+            }
+            .padding(.top, AccountMetrics.hair)
             if !ended {
                 Capsule()
                     .fill(CheinColor.secondaryFill)
@@ -242,6 +249,7 @@ struct DeregisterScreen: View {
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
             }
+            Color.clear.frame(height: CheinSpace.side - AccountMetrics.stackGap)
             Button {
                 deck.dialog(
                     C("撤销注销申请？", "Cancel account deletion request?"),
@@ -264,7 +272,7 @@ struct DeregisterScreen: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     if cancelling {
-                        ProgressView().tint(CheinColor.textPrimary)
+                        AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.m + 2)
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
@@ -273,19 +281,20 @@ struct DeregisterScreen: View {
             .buttonStyle(LanePressStyle())
             .disabled(cancelling)
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.side + 2)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .accountRise(0)
     }
 
     private var blocked: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: AccountMetrics.stackGap) {
             Text(hub.text(C("暂时无法注销", "Can't delete account right now")))
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.destructive)
             Text(hub.text(C("请先处理以下事项：", "Fix these first:")))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
@@ -294,6 +303,7 @@ struct DeregisterScreen: View {
                 AccountRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
             }
             .padding(.horizontal, -CheinSpace.side)
+            .padding(.bottom, CheinRadius.s + 2)
             Button {
                 guard !rechecking else { return }
                 rechecking = true
@@ -304,7 +314,7 @@ struct DeregisterScreen: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     if rechecking {
-                        ProgressView().tint(CheinColor.textPrimary)
+                        AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.m + 2)
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
@@ -313,7 +323,8 @@ struct DeregisterScreen: View {
             .buttonStyle(LanePressStyle())
             .disabled(rechecking)
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.side + 2)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .accountRise(0)
@@ -351,10 +362,7 @@ struct DeregisterScreen: View {
                 hub.pulse(.selection)
             } label: {
                 HStack(alignment: .center, spacing: AccountMetrics.tight) {
-                    Image(systemName: agreed ? "checkmark.circle.fill" : "circle")
-                        .font(.chein(.title3))
-                        .foregroundStyle(agreed ? CheinColor.textPrimary : CheinColor.textSecondary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    AccountCheckRing(on: agreed)
                     Text(hub.text(C("我已阅读并理解注销后果", "I have read and understand the consequences of deleting my account")))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
@@ -363,6 +371,7 @@ struct DeregisterScreen: View {
                 }
             }
             .buttonStyle(LanePressStyle())
+            .accessibilityAddTraits(agreed ? .isSelected : [])
             .padding(.horizontal, CheinSpace.side)
             if wechat {
                 Text(hub.text(C("此账号未绑定手机号，提交时将通过微信重新确认本人。", "This account has no linked phone number. We'll reconfirm your identity through WeChat on submit.")))
@@ -376,9 +385,14 @@ struct DeregisterScreen: View {
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityLabel(Text(hub.text(C("短信验证码", "SMS verification code"))))
-                        .frame(minHeight: CheinSpace.fieldHeight)
-                        .padding(.horizontal, CheinSpace.side)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                        // proto .member-in: 50 pt, 12 pt corners, 7 % white fill, 14 pt inset.
+                        .frame(minHeight: CheinSpace.cta - 2)
+                        .padding(.horizontal, CheinRadius.s + 2)
+                        .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.s))
+                        #if os(iOS)
+                        .keyboardType(.numberPad)
+                        .textContentType(.oneTimeCode)
+                        #endif
                         .onChange(of: code) { _, newValue in
                             let digits = newValue.filter(\.isNumber)
                             if digits != newValue || digits.count > 6 {
@@ -390,9 +404,7 @@ struct DeregisterScreen: View {
                     Button(action: sendCode) {
                         HStack(spacing: AccountMetrics.hair) {
                             if sending {
-                                ProgressView()
-                                    .controlSize(.small)
-                                    .tint(CheinColor.textPrimary)
+                                AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.s + 2)
                             }
                             Text(codeButton)
                                 .font(.chein(.footnote, weight: .semibold))
@@ -400,8 +412,8 @@ struct DeregisterScreen: View {
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinSpace.fieldHeight)
-                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinSpace.cta - 2)
+                        .padding(.horizontal, CheinRadius.s + 2)
                         .background(CheinColor.secondaryFill, in: Capsule())
                         .opacity(cooldown > 0 ? AccountMetrics.dim : 1)
                     }
@@ -411,7 +423,7 @@ struct DeregisterScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 if let smsHint {
                     Text(hub.text(smsHint))
-                        .font(.chein(.footnote))
+                        .font(.chein(.caption))
                         .foregroundStyle(CheinColor.success)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)

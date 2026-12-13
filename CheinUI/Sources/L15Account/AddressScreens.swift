@@ -63,8 +63,7 @@ struct AddressListScreen: View {
                 title: C("参与人信息加载失败", "Couldn't load attendee info"),
                 detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment.")
             )
-            ProgressView()
-                .tint(CheinColor.textSecondary)
+            AccountSpinner()
                 .frame(maxWidth: .infinity)
         } else if phase == "error" {
             AccountStatus(
@@ -208,8 +207,7 @@ struct AddressEditScreen: View {
                     title: C("参与人信息读取失败", "Couldn't read attendee info"),
                     detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment.")
                 )
-                ProgressView()
-                    .tint(CheinColor.textSecondary)
+                AccountSpinner()
                     .frame(maxWidth: .infinity)
             } else if phase == "error" {
                 AccountLargeTitle(title: heading)

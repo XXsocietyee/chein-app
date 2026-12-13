@@ -63,8 +63,7 @@ struct ProfileEditScreen: View {
                 }
                 .overlay(alignment: .trailing) {
                     if phase == "submitting" {
-                        ProgressView()
-                            .tint(CheinColor.primaryText)
+                        AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m + 2)
                             .padding(.trailing, CheinSpace.titleToContent)
                             .allowsHitTesting(false)
                     }
@@ -449,8 +448,7 @@ private struct NameSheet: View {
             }
             .overlay(alignment: .trailing) {
                 if saving {
-                    ProgressView()
-                        .tint(CheinColor.textPrimary)
+                    AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.m + 2)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .background(.ultraThinMaterial, in: Circle())
                         .padding(.trailing, CheinSpace.side)
