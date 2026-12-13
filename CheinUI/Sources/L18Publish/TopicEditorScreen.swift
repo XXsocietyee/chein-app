@@ -61,6 +61,13 @@ struct TopicEditorScreen: View {
     @State private var pickSel: Int?
     @State private var pickChapter = 0
     @State private var readIndex = 0
+    /// zz-opt.js `PICK` (tto-cover): source tab, picked photo, crop zoom, grid ↔ crop step. Kept across opens like the module-level object.
+    @State private var coverSrc = 0
+    @State private var coverSel: String?
+    @State private var coverZoom: Double = 1
+    @State private var coverCrop = false
+    /// zz-opt.js `DT` (tto-date): picked day/time and the visible month.
+    @State private var wheel = WheelDate()
 
     init(mode: TopicEditorMode, state: String) {
         self.mode = mode
@@ -92,9 +99,9 @@ struct TopicEditorScreen: View {
                                     .padding(.horizontal, CheinSpace.side)
                                 L18TopicEdStateBox(
                                     icon: "person",
-                                    title: c("登录后创建主题", "Sign in to create a theme"),
-                                    detail: c("登录城瘾，创建你的城市路线主题", "Sign in to Chein to create your city route theme"),
-                                    button: c("去登录", "Sign in")
+                                    title: c("登录后创建主题", "Log in to create a theme"),
+                                    detail: c("登录城瘾，创建你的城市路线主题", "Log in to Chein to create your city route theme"),
+                                    button: c("去登录", "Log in")
                                 ) {
                                     openPage("login")
                                 }
@@ -105,7 +112,7 @@ struct TopicEditorScreen: View {
                             L18TopicEdStateBox(
                                 icon: "lock",
                                 title: c("当前请求无法读取主题", "This request can't read the theme"),
-                                detail: c("这份主题不属于当前账号，或已被转交给其他主理人", "This theme doesn't belong to the current account, or was handed to another club host"),
+                                detail: c("这份主题不属于当前账号，或已被转交给其他主理人", "This theme doesn't belong to the current account, or was handed to another club manager"),
                                 button: c("返回我的项目", "Back to My projects")
                             ) {
                                 openPage("my-projects")
@@ -293,7 +300,7 @@ struct TopicEditorScreen: View {
     private var projectID: String { "pj1" }
 
     private var pageTitle: CheinCopy {
-        mode == .edit ? c("编辑主题", "Edit theme") : c("发布主题", "Publish a theme")
+        mode == .edit ? c("编辑主题", "Edit theme") : c("发布主题", "Publish theme")
     }
 
     private var showsBar: Bool {
@@ -504,9 +511,9 @@ struct TopicEditorScreen: View {
         HStack(alignment: .center, spacing: CheinRadius.xs + 2) {
             Button { openSheet(.cast) } label: {
                 VStack(alignment: .leading, spacing: 0) {
-                    L18Label(copy: c("角色", "Characters"), style: .body, weight: .bold)
+                    L18Label(copy: c("角色", "Role"), style: .body, weight: .bold)
                     if form.cast.isEmpty {
-                        L18Label(copy: c("还没有角色", "No characters yet"), style: .footnote, color: CheinColor.textTertiary)
+                        L18Label(copy: c("还没有角色", "No roles yet"), style: .footnote, color: CheinColor.textTertiary)
                             .padding(.top, 4)
                     } else {
                         HStack(spacing: 0) {
@@ -534,12 +541,12 @@ struct TopicEditorScreen: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(L18TopicEdPress())
-            .accessibilityLabel(c("打开角色", "Open characters").text(lang))
+            .accessibilityLabel(c("打开角色", "Open character").text(lang))
             Toggle("", isOn: castOnBinding)
                 .labelsHidden()
                 .tint(CheinColor.success)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                .accessibilityLabel(c("角色", "Characters").text(lang))
+                .accessibilityLabel(c("角色", "Role").text(lang))
         }
         .padding(.vertical, CheinSpace.side)
         .padding(.horizontal, CheinSpace.side + 2)
@@ -587,7 +594,7 @@ struct TopicEditorScreen: View {
                 .background(CheinColor.secondaryFill, in: Circle())
                 .accessibilityHidden(true)
             L18Label(copy: c("还没有章节", "No chapters yet"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
-            L18TopicEdPill(title: c("创建章节", "Create a chapter"), icon: "plus", kind: .primary, small: true) {
+            L18TopicEdPill(title: c("创建章节", "Create chapter"), icon: "plus", kind: .primary, small: true) {
                 beginChapter(opening: false)
             }
         }
@@ -710,7 +717,7 @@ struct TopicEditorScreen: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(L18TopicEdPress())
-            .accessibilityLabel(c("更换节点照片", "Change the stop photo").text(lang))
+            .accessibilityLabel(c("更换节点照片", "Change node photo").text(lang))
             Button {
                 guard !holdAte else { return }
                 beginPlaceDirect(chapterIndex, nodeIndex)
@@ -795,7 +802,7 @@ struct TopicEditorScreen: View {
                     group {
                         toggleRow("storefront", c("开放给商家承接", "Open to merchants"), isOn: merchantBinding)
                         L18TopicEdSeparator()
-                        navRow(icon: "info.circle", title: c("开放招商需要俱乐部主理人身份，发布时会再核一次", "Opening to merchants requires club host status, which is checked again when you publish"), small: true) {
+                        navRow(icon: "info.circle", title: c("开放招商需要俱乐部主理人身份，发布时会再核一次", "Opening to merchants requires club manager status, which is checked again when you publish"), small: true) {
                             openPage("topic-merchant-info")
                         }
                     }
@@ -962,7 +969,7 @@ struct TopicEditorScreen: View {
             L18TopicEdResult(
                 tone: .wait,
                 title: c("已提交审核", "Submitted for review"),
-                message: c("主题与引用的玩法将一起审核。审核通过后会出现在你的项目里，可以去招商家承接节点、找俱乐部带团。", "The theme and its referenced games are reviewed together. Once approved, it appears in your projects, and you can recruit merchants to take on stops or find clubs to lead groups.")
+                message: c("主题与引用的玩法将一起审核。审核通过后会出现在你的项目里，可以去招商家承接节点、找俱乐部带团。", "The theme and its referenced games are reviewed together. Once approved, it appears in your projects, and you can recruit merchants to take on nodes or find clubs to lead groups.")
             ) {
                 L18TopicEdPill(title: L18Copy.projects, kind: .primary, small: true) {
                     openPage("my-projects")
@@ -975,7 +982,7 @@ struct TopicEditorScreen: View {
             L18TopicEdResult(
                 tone: .bad,
                 title: c("已下架", "Unlisted"),
-                message: c("玩家已无法购买；已售出的票需要先处理退款。修改后可重新提交上架。", "Players can no longer buy it; tickets already sold must be refunded first. After editing, you can resubmit to list it again.")
+                message: c("玩家已无法购买；已售出的票需要先处理退款。修改后可重新提交上架。", "Players can no longer buy; tickets already sold must be refunded first. After editing, you can resubmit to list it again.")
             ) {
                 L18TopicEdPill(title: c("重新上架", "Relist"), kind: .primary, small: true, busy: busy == "relist") {
                     runBusy("relist", nanos: 900_000_000) {
@@ -993,7 +1000,7 @@ struct TopicEditorScreen: View {
             L18TopicEdResult(
                 tone: .ok,
                 title: c("已上架 · 正在售票", "Listed · Tickets on sale"),
-                message: c("主题已过审开卖，开始/结束日期、章节节点结构、票种与价格都不能再改了。其余文案与图片的修改可以正常保存。", "This theme is approved and on sale. Start/end dates, chapter and stop structure, ticket types and prices can no longer be changed. Other text and image edits can still be saved.")
+                message: c("主题已过审开卖，开始/结束日期、章节节点结构、票种与价格都不能再改了。其余文案与图片的修改可以正常保存。", "This theme is approved and on sale. Start/end dates, chapter and node structure, ticket types and prices can no longer be changed. Other text and image edits can still be saved.")
             ) {
                 L18TopicEdPill(title: c("查看项目", "View project"), kind: .secondary, small: true) {
                     openPage("project-detail", params: ["id": projectID])
@@ -1013,7 +1020,7 @@ struct TopicEditorScreen: View {
             .padding(.top, 4)
             .l18TopicRise(0)
         } else if isLocked && (live == "normal" || live == "step3") {
-            L18TopicEdBanner(icon: "lock.fill", copy: c("已过审开卖：日期、章节节点结构、票种与价格已锁定", "Approved and on sale: dates, chapter and stop structure, ticket types and prices are locked"), tint: CheinColor.warning) {
+            L18TopicEdBanner(icon: "lock.fill", copy: c("已过审开卖：日期、章节节点结构、票种与价格已锁定", "Approved and on sale: dates, chapter and node structure, ticket types and prices are locked"), tint: CheinColor.warning) {
                 L18TopicEdPill(title: c("为什么", "Why"), kind: .secondary, small: true) { askLock() }
             }
             .padding(.top, 4)
@@ -1056,7 +1063,7 @@ struct TopicEditorScreen: View {
                 barTab("chevron.left", label: c("回到创作", "Back to creating"), on: false) { go("normal") }
                 Spacer(minLength: CheinRadius.xs)
                 L18TopicEdPill(title: c("预览", "Preview"), trailingIcon: "chevron.right", kind: .primary) { openSheet(.preview) }
-                    .accessibilityLabel(c("预览主题，填完后可发布", "Preview the theme. You can publish once it's filled in.").text(lang))
+                    .accessibilityLabel(c("预览主题，填完后可发布", "Preview theme. You can publish once it's filled in").text(lang))
             } else {
                 HStack(spacing: 2) {
                     barTab("list.bullet", label: c("内容", "Content"), on: true) {
@@ -1075,7 +1082,7 @@ struct TopicEditorScreen: View {
                         .accessibilityLabel(c("保存草稿到云端，不发布", "Save the draft to the cloud without publishing").text(lang))
                 }
                 L18TopicEdPill(title: c("下一步", "Next"), trailingIcon: "chevron.right", kind: .primary) { go("step3") }
-                    .accessibilityLabel(c("下一步：票务设置", "Next: ticketing settings").text(lang))
+                    .accessibilityLabel(c("下一步：票务设置", "Next: Ticket settings").text(lang))
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -1178,7 +1185,7 @@ struct TopicEditorScreen: View {
                     if inline { go("normal") } else { closeSheet() }
                 }
                 Spacer(minLength: CheinSpace.side)
-                L18Label(copy: form.chapters.indices.contains(index) ? chTitle(form.chapters[index], index) : c("章节", "Chapter"), style: .body, weight: .semibold, align: .center)
+                L18Label(copy: form.chapters.indices.contains(index) ? chTitle(form.chapters[index], index) : c("章节", "Chapters"), style: .body, weight: .semibold, align: .center)
                     .lineLimit(1)
                 Spacer(minLength: CheinSpace.side)
                 L18TopicEdGlass(confirm: true, label: L18Copy.done) {
@@ -1281,7 +1288,7 @@ struct TopicEditorScreen: View {
                 .padding(.horizontal, CheinSpace.side + 4)
                 .padding(.bottom, CheinRadius.xs + 2)
                 .accessibilityLabel(c("章节名称", "Chapter name").text(lang))
-            TextField(c("开场白：玩家进入本章先看到的话", "Opening line: the first words players see in this chapter").text(lang), text: chapterStoryBinding(index), axis: .vertical)
+            TextField(c("开场白：玩家进入本章先看到的话", "Opening line: what players see first when entering this chapter").text(lang), text: chapterStoryBinding(index), axis: .vertical)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .lineLimit(1...)
@@ -1315,11 +1322,11 @@ struct TopicEditorScreen: View {
             .padding(.top, CheinSpace.titleToContent - 2)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L18Label(copy: c("章节结束", "Chapter end"), style: .caption, weight: .semibold, color: CheinColor.textTertiary)
-                TextField(c("结语：本章完成时弹窗里的话", "Closing line: the words in the pop-up when the chapter is done").text(lang), text: chapterOutroBinding(index), axis: .vertical)
+                TextField(c("结语：本章完成时弹窗里的话", "Epilogue: the words in the popup when the chapter completes").text(lang), text: chapterOutroBinding(index), axis: .vertical)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     .lineLimit(1...)
-                    .accessibilityLabel(c("结语", "Closing line").text(lang))
+                    .accessibilityLabel(c("结语", "Epilogue").text(lang))
             }
             .padding(.top, CheinSpace.side + 4)
             .overlay(alignment: .top) {
@@ -1398,7 +1405,7 @@ struct TopicEditorScreen: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .lineLimit(1...)
-                .accessibilityLabel(c("图片说明", "Caption").text(lang))
+                .accessibilityLabel(c("图片说明", "Image caption").text(lang))
         case "audio":
             HStack(spacing: CheinRadius.xs + 2) {
                 Button {
@@ -1483,6 +1490,8 @@ struct TopicEditorScreen: View {
         case .story: storyBody(inline: false)
         case .image: imageSheet
         case .read: readSheet
+        case .coverPick: coverPickSheet
+        case .wheelDate: wheelDateSheet
         }
     }
 
@@ -1724,7 +1733,7 @@ struct TopicEditorScreen: View {
                                 buzz.play(.light)
                                 report(c("已删除竖版封面", "Vertical cover removed"))
                             }
-                            .accessibilityLabel(c("删除竖版封面", "Delete vertical cover").text(lang))
+                            .accessibilityLabel(c("删除竖版封面", "Delete portrait cover").text(lang))
                             .transition(.scale(scale: 0.8).combined(with: .opacity))
                         }
                         addTile(width: 90, height: 120) { openSheet(.covers) }
@@ -1850,8 +1859,12 @@ struct TopicEditorScreen: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 L18TopicEdPill(title: c("从相册选择", "Choose from Photos"), icon: "camera", kind: .secondary, grow: true) {
-                    let current = Self.covers.firstIndex(of: form.coverV) ?? -1
-                    pickCover(Self.coverAt(current + 4))
+                    if mode == .publish {
+                        openCoverPick()
+                    } else {
+                        let current = Self.covers.firstIndex(of: form.coverV) ?? -1
+                        pickCover(Self.coverAt(current + 4))
+                    }
                 }
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.m - 2)
@@ -1871,7 +1884,7 @@ struct TopicEditorScreen: View {
             modeOption(1, icon: "flag", c("城市定向", "City Orienteering"), c("按章节剧情一站站推进，适合重剧本路线", "Advances chapter by chapter, story stop by stop. Great for story-heavy routes"))
             modeOption(2, icon: "safari", c("自由探索", "Free Explore"), c("先摆点，玩家自由决定顺序，商家可承接", "Place the spots first; players choose the order and merchants can take them on"))
             if !form.chapters.isEmpty && modePick != form.playMode {
-                L18Label(copy: c("切换模式会保留章节与节点，剧情与玩法设置按新模式重新检查。", "Switching modes keeps chapters and stops. Story and gameplay settings are rechecked for the new mode."), style: .footnote, color: CheinColor.textSecondary)
+                L18Label(copy: c("切换模式会保留章节与节点，剧情与玩法设置按新模式重新检查。", "Switching modes keeps chapters and nodes. Story and gameplay settings are rechecked for the new mode."), style: .footnote, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.titleToContent)
                     .padding(.bottom, CheinRadius.xs + 2)
                     .transition(.l18TopicInsert)
@@ -1933,7 +1946,7 @@ struct TopicEditorScreen: View {
 
     private var castSheet: some View {
         VStack(spacing: 0) {
-            sheetHead(c("角色", "Characters"), onLeading: { closeSheet() }) {
+            sheetHead(c("角色", "Role"), onLeading: { closeSheet() }) {
                 confirmGlass { closeSheet() }
             }
             sheetScroll {
@@ -1958,7 +1971,7 @@ struct TopicEditorScreen: View {
                     }
                     .padding(.top, 4)
                 }
-                labeled(c("角色", "Characters"), trailing: c("\(form.cast.count) 位 · 长按拖动排序", "\(form.cast.count) \(form.cast.count == 1 ? "person" : "people") · Long-press to reorder")) {
+                labeled(c("角色", "Role"), trailing: c("\(form.cast.count) 位 · 长按拖动排序", "\(form.cast.count) \(form.cast.count == 1 ? "person" : "people") · Long-press to reorder")) {
                     VStack(spacing: 0) {
                         ForEach(Array(form.cast.enumerated()), id: \.element.id) { index, role in
                             VStack(spacing: 0) {
@@ -1990,7 +2003,7 @@ struct TopicEditorScreen: View {
             VStack(spacing: CheinRadius.xs) {
                 formField(c("身份，如：记者", "Identity, e.g. Reporter"), text: identNameBinding(index))
                     .accessibilityLabel(c("第 \(index + 1) 个身份", "Identity \(index + 1)").text(lang))
-                areaField(c("一句话：来做什么", "In one line: what they come to do"), text: identNoteBinding(index), lines: 1)
+                areaField(c("一句话：来做什么", "One line: what to come for"), text: identNoteBinding(index), lines: 1)
                     .accessibilityLabel(c("第 \(index + 1) 个身份的说明", "What identity \(index + 1) comes to do").text(lang))
             }
         }
@@ -2041,15 +2054,15 @@ struct TopicEditorScreen: View {
                 .buttonStyle(L18TopicEdPress(scale: 0.92))
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, CheinRadius.s)
-                .accessibilityLabel(c("上传头像", "Upload a profile photo").text(lang))
-                labeled(c("名字", "Name")) { formField(c("苏禾", "Suhe"), text: roleNameBinding) }
+                .accessibilityLabel(c("上传头像", "Upload avatar").text(lang))
+                labeled(c("名字", "Name")) { formField(c("苏禾", "Su He"), text: roleNameBinding) }
                 labeled(c("一句话身份", "One-line identity")) {
-                    areaField(c("主唱，三年前先走的人", "Lead singer, who left three years ago"), text: roleIdentityBinding, lines: 1)
+                    areaField(c("主唱，三年前先走的人", "Lead singer, the one who left three years ago"), text: roleIdentityBinding, lines: 1)
                 }
                 labeled(c("声音", "Sound")) {
                     HStack(spacing: CheinRadius.xs) {
-                        L18TopicEdPill(title: c("试听", "Preview audio"), kind: .secondary, small: true) { report(c("正在试听：温柔女声", "Previewing: soft female voice")) }
-                        L18TopicEdPill(title: c("用自己的声音录", "Record in your own voice"), kind: .secondary, small: true) { report(c("录音中，点一下停止", "Recording. Tap to stop.")) }
+                        L18TopicEdPill(title: c("试听", "Preview audio"), kind: .secondary, small: true) { report(c("正在试听：温柔女声", "Previewing: Gentle female voice")) }
+                        L18TopicEdPill(title: c("用自己的声音录", "Record in your own voice"), kind: .secondary, small: true) { report(c("录音中，点一下停止", "Recording, tap to stop")) }
                     }
                 }
                 labeled(c("颜色", "Color")) {
@@ -2073,12 +2086,12 @@ struct TopicEditorScreen: View {
                 }
                 labeled(c("结局台词", "Ending lines")) {
                     VStack(spacing: CheinRadius.xs) {
-                        areaField(c("你走吧，别回头。", "Go. Don't look back."), text: roleLine(\.low), lines: 1)
-                            .accessibilityLabel(c("信任低时的结局台词", "Ending line at low trust").text(lang))
-                        areaField(c("下次再一起唱吧。", "Let's sing together again."), text: roleLine(\.mid), lines: 1)
-                            .accessibilityLabel(c("信任中等时的结局台词", "Ending line at medium trust").text(lang))
-                        areaField(c("谢谢你今晚来了。", "Thank you for coming tonight."), text: roleLine(\.high), lines: 1)
-                            .accessibilityLabel(c("信任高时的结局台词", "Ending line at high trust").text(lang))
+                        areaField(c("你走吧，别回头。", "Go on, don't look back."), text: roleLine(\.low), lines: 1)
+                            .accessibilityLabel(c("信任低时的结局台词", "Ending lines for low trust").text(lang))
+                        areaField(c("下次再一起唱吧。", "Let's sing together next time."), text: roleLine(\.mid), lines: 1)
+                            .accessibilityLabel(c("信任中等时的结局台词", "Ending lines for medium trust").text(lang))
+                        areaField(c("谢谢你今晚来了。", "Thanks for coming tonight."), text: roleLine(\.high), lines: 1)
+                            .accessibilityLabel(c("信任高时的结局台词", "Ending lines for high trust").text(lang))
                     }
                     L18Label(copy: c("依次为 信任低 / 信任中 / 信任高", "In order: low trust / medium trust / high trust"), style: .caption, color: CheinColor.textTertiary)
                         .padding(.top, 6)
@@ -2254,8 +2267,8 @@ struct TopicEditorScreen: View {
         let node = nodeEdit ?? Stop(id: "n-new", name: "", addr: "", game: "", desc: "", visit: 0, radius: 300, photos: 0)
         let named = !node.name.trimmingCharacters(in: .whitespaces).isEmpty
         return VStack(spacing: 0) {
-            sheetHead(nodeIndex < 0 ? c("新建节点", "New stop") : c("编辑节点", "Edit stop"), onLeading: { closeSheet() }) {
-                confirmGlass(ready: named, missing: c("请填写节点名称", "Enter a stop name")) { saveNode() }
+            sheetHead(nodeIndex < 0 ? c("新建节点", "New node") : c("编辑节点", "Edit stop"), onLeading: { closeSheet() }) {
+                confirmGlass(ready: named, missing: c("请填写节点名称", "Enter a node name")) { saveNode() }
             }
             sheetScroll {
                 labeled(c("名称", "Name")) {
@@ -2316,13 +2329,13 @@ struct TopicEditorScreen: View {
                                 guard var edit = nodeEdit else { return }
                                 if edit.photos >= 9 {
                                     buzz.play(.warning)
-                                    report(c("每个节点最多9张", "Up to 9 per stop"))
+                                    report(c("每个节点最多9张", "Up to 9 per node"))
                                     return
                                 }
                                 edit.photos += 1
                                 withAnimation(CheinMotion.pop) { nodeEdit = edit }
                             }
-                            .accessibilityLabel(c("添加节点照片", "Add a stop photo").text(lang))
+                            .accessibilityLabel(c("添加节点照片", "Add stop photo").text(lang))
                         }
                     }
                 }
@@ -2331,7 +2344,7 @@ struct TopicEditorScreen: View {
                 }
                 if form.playMode == 2 {
                     labeled(c("到访方式", "Visit method")) {
-                        segment([c("GPS（默认）", "GPS (default)"), c("扫码", "Scan code"), c("仅线上", "Online only")], selected: node.visit, label: { c("到访方式选\($0.zh)", "Visit method: \($0.en)") }) { pick in
+                        segment([c("GPS（默认）", "GPS (default)"), c("扫码", "Scan"), c("仅线上", "Online only")], selected: node.visit, label: { c("到访方式选\($0.zh)", "Visit method: \($0.en)") }) { pick in
                             withAnimation(CheinMotion.pop) { nodeEdit?.visit = pick }
                         }
                         if node.visit == 0 {
@@ -2354,7 +2367,7 @@ struct TopicEditorScreen: View {
                 }
                 .padding(.bottom, CheinRadius.s)
                 if nodeIndex >= 0 {
-                    dangerButton(c("删除节点", "Delete stop")) { askDeleteNode() }
+                    dangerButton(c("删除节点", "Delete node")) { askDeleteNode() }
                 }
             }
         }
@@ -2513,11 +2526,11 @@ struct TopicEditorScreen: View {
                 }
                 group {
                     navRow(icon: "calendar", title: c("售票开始", "Sales start"), value: fmtDate(ticket.saleStart), valueSet: !ticket.saleStart.isEmpty) {
-                        openDate("saleStart", current: ticket.saleStart, backTicket: true)
+                        if mode == .publish { openWheelDate("saleStart") } else { openDate("saleStart", current: ticket.saleStart, backTicket: true) }
                     }
                     L18TopicEdSeparator()
                     navRow(icon: "calendar", title: c("售票结束", "Sales end"), value: fmtDate(ticket.saleEnd), valueSet: !ticket.saleEnd.isEmpty) {
-                        openDate("saleEnd", current: ticket.saleEnd, backTicket: true)
+                        if mode == .publish { openWheelDate("saleEnd") } else { openDate("saleEnd", current: ticket.saleEnd, backTicket: true) }
                     }
                     L18TopicEdSeparator()
                     navRow(icon: "clock", title: form.playMode == 1 ? c("集合时间", "Meetup time") : c("探索有效期", "Exploration validity"), value: form.startDate.isEmpty ? c("与主题日期保持一致", "Matches the theme dates") : fmtDate(form.startDate), valueSet: !form.startDate.isEmpty) {
@@ -2536,8 +2549,8 @@ struct TopicEditorScreen: View {
                 }
                 labeled(c("退款规则", "Refund rules")) {
                     L18Label(copy: form.playMode == 2
-                        ? c("有效期开始前可全额退款；开始后或已核销不退", "Full refund before the validity period starts; no refund after it starts or once redeemed")
-                        : c("集合时间前可全额退款；错过集合或已核销不退", "Full refund before the meetup time; no refund if you miss the meetup or once redeemed"), style: .footnote, color: CheinColor.textSecondary)
+                        ? c("有效期开始前可全额退款；开始后或已核销不退", "Full refund before the validity period starts. No refund after it starts or once redeemed")
+                        : c("集合时间前可全额退款；错过集合或已核销不退", "Full refund before meetup time; no refund for no-shows or redeemed tickets"), style: .footnote, color: CheinColor.textSecondary)
                 }
                 labeled(c("特别提示", "Important notice")) {
                     areaField(c("例如：建议穿着运动鞋，自备饮用水…", "e.g. Wear sneakers and bring your own water…"), text: ticketNoteBinding)
@@ -2575,7 +2588,7 @@ struct TopicEditorScreen: View {
             sheetScroll {
                 VStack(spacing: CheinRadius.xs) {
                     HStack {
-                        L18TopicEdIcon(system: "chevron.left", label: c("上个月", "Previous month")) { shiftMonth(-1) }
+                        L18TopicEdIcon(system: "chevron.left", label: c("上个月", "Last month")) { shiftMonth(-1) }
                         Spacer(minLength: CheinSpace.side)
                         L18Label(copy: c("\(dateEdit.year)年\(dateEdit.month)月", "\(Self.monthEn[dateEdit.month] ?? "") \(dateEdit.year)"), style: .body, weight: .bold)
                             .contentTransition(.numericText())
@@ -2787,7 +2800,7 @@ struct TopicEditorScreen: View {
                         }
                         if form.playMode == 1 {
                             L18TopicEdSeparator()
-                            navRow(icon: "person", title: c("角色", "Characters"), value: form.castOn ? c("\(form.cast.count) 位", "\(form.cast.count) \(form.cast.count == 1 ? "person" : "people")") : c("已隐藏", "Hidden")) { openSheet(.cast) }
+                            navRow(icon: "person", title: c("角色", "Role"), value: form.castOn ? c("\(form.cast.count) 位", "\(form.cast.count) \(form.cast.count == 1 ? "person" : "people")") : c("已隐藏", "Hidden")) { openSheet(.cast) }
                         }
                     }
                     .l18TopicRise(3)
@@ -2797,7 +2810,7 @@ struct TopicEditorScreen: View {
                         L18TopicEdSeparator()
                         toggleRow("person.2", c("邀请俱乐部带队", "Invite a club to lead"), isOn: clubInviteBinding)
                         L18TopicEdSeparator()
-                        staticRow(icon: "lock", title: c("内容安全检查", "Content safety check"), sub: c("发布时自动进行", "Runs automatically when you publish")) {
+                        staticRow(icon: "lock", title: c("内容安全检查", "Content safety check"), sub: c("发布时自动进行", "Done automatically on publish")) {
                             L18Label(copy: c("必须", "Required"), style: .footnote, color: CheinColor.textTertiary)
                         }
                     }
@@ -2846,7 +2859,7 @@ struct TopicEditorScreen: View {
                         navRow(
                             icon: "medal",
                             title: c("\(form.name.isEmpty ? "未命名主题" : form.name) · 通关", "\(Self.english[form.name] ?? (form.name.isEmpty ? "Untitled theme" : form.name)) · Cleared"),
-                            sub: form.passRule == "all" ? c("完成全部节点即通关", "Clear it by completing all stops") : c("完成大部分节点即通关", "Clear it by completing most stops")
+                            sub: form.passRule == "all" ? c("完成全部节点即通关", "Complete all nodes to clear") : c("完成大部分节点即通关", "Complete most nodes to clear")
                         ) { openSheet(.detail) }
                     }
                     .l18TopicRise(7)
@@ -3188,28 +3201,28 @@ struct TopicEditorScreen: View {
     private var issues: [Issue] {
         var list: [Issue] = []
         if form.name.trimmingCharacters(in: .whitespaces).isEmpty {
-            list.append(Issue(key: "name", label: c("主题名称", "Theme name"), whereText: c("创作 · 顶部标题", "Draft · title at the top")))
+            list.append(Issue(key: "name", label: c("主题名称", "Theme name"), whereText: c("创作 · 顶部标题", "Create · Top title")))
         }
         for gap in detailGaps {
             list.append(Issue(key: "detail", label: show(gap), whereText: c("主题详情", "Theme details")))
         }
         if form.chapters.isEmpty {
-            list.append(Issue(key: "chapters", label: c("至少创建一个章节", "Create at least one chapter"), whereText: c("创作 · 章节", "Draft · chapters")))
+            list.append(Issue(key: "chapters", label: c("至少创建一个章节", "Create at least one chapter"), whereText: c("创作 · 章节", "Create · Chapter")))
         }
         for (index, chapter) in form.chapters.enumerated() where chapter.nodes.isEmpty {
             let title = chTitle(chapter, index)
-            list.append(Issue(key: "chapters", label: c("\(title.zh) 还没有节点", "\(title.en) has no stops yet"), whereText: c("创作 · 章节", "Draft · chapters")))
+            list.append(Issue(key: "chapters", label: c("\(title.zh) 还没有节点", "\(title.en) has no stops yet"), whereText: c("创作 · 章节", "Create · Chapter")))
         }
-        if form.startDate.isEmpty { list.append(Issue(key: "dates", label: c("开始日期", "Start date"), whereText: c("票务设置 · 档期", "Ticketing · schedule"))) }
-        if form.endDate.isEmpty { list.append(Issue(key: "dates", label: c("结束日期", "End date"), whereText: c("票务设置 · 档期", "Ticketing · schedule"))) }
+        if form.startDate.isEmpty { list.append(Issue(key: "dates", label: c("开始日期", "Start date"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule"))) }
+        if form.endDate.isEmpty { list.append(Issue(key: "dates", label: c("结束日期", "End date"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule"))) }
         if form.merchantOpen && form.recruitDate.isEmpty {
-            list.append(Issue(key: "dates", label: c("招商截止日期", "Recruiting deadline"), whereText: c("票务设置 · 档期", "Ticketing · schedule")))
+            list.append(Issue(key: "dates", label: c("招商截止日期", "Recruitment deadline"), whereText: c("票务设置 · 档期", "Ticketing settings · Schedule")))
         }
         if form.tickets.isEmpty {
-            list.append(Issue(key: "tickets", label: c("至少添加一个票种", "Add at least one ticket"), whereText: c("票务设置 · 票务", "Ticketing · tickets")))
+            list.append(Issue(key: "tickets", label: c("至少添加一个票种", "Add at least one ticket type"), whereText: c("票务设置 · 票务", "Ticketing settings · Tickets")))
         }
         if form.realName.isEmpty || form.idNo.isEmpty {
-            list.append(Issue(key: "identity", label: c("发布者实名", "Publisher identity"), whereText: c("票务设置 · 发布者实名", "Ticketing · publisher identity")))
+            list.append(Issue(key: "identity", label: c("发布者实名", "Publisher's real name"), whereText: c("票务设置 · 发布者实名", "Ticketing settings · Publisher real name")))
         }
         return list
     }
@@ -3235,7 +3248,7 @@ struct TopicEditorScreen: View {
         Binding(get: { form.castOn }, set: { new in
             form.castOn = new
             markDirty()
-            report(new ? c("角色已露面", "Characters revealed") : c("角色已隐藏，角色都留着", "Characters hidden, all of them kept"))
+            report(new ? c("角色已露面", "Role revealed") : c("角色已隐藏，角色都留着", "Role hidden, all roles kept"))
         })
     }
 
@@ -3375,7 +3388,7 @@ struct TopicEditorScreen: View {
     private func askLock() {
         ask = L18Ask(
             title: c("这些改动存不下来", "These changes can't be saved"),
-            message: c("主题已过审开卖，开始/结束日期、章节节点结构、票种与价格都不能再改了。要改这些只能先下架 → 退款 → 重发。其余文案与图片的修改可以正常保存。", "This theme is approved and on sale, so start/end dates, chapter and stop structure, ticket types and prices can no longer be changed. To change them, unlist → refund → republish. Other text and image edits can still be saved."),
+            message: c("主题已过审开卖，开始/结束日期、章节节点结构、票种与价格都不能再改了。要改这些只能先下架 → 退款 → 重发。其余文案与图片的修改可以正常保存。", "This theme is approved and on sale. Start/end dates, chapter and node structure, ticket types and prices can no longer be changed. To change them, unpublish → refund → republish. Other text and image edits can still be saved."),
             confirm: L18Copy.gotIt,
             cancel: nil,
             danger: false,
@@ -3642,7 +3655,7 @@ struct TopicEditorScreen: View {
     private func saveNode() {
         guard var node = nodeEdit else { return }
         if node.name.trimmingCharacters(in: .whitespaces).isEmpty {
-            report(c("请填写节点名称", "Enter a stop name"))
+            report(c("请填写节点名称", "Enter a node name"))
             return
         }
         if node.game.isEmpty { node.game = Self.games[0].title }
@@ -3936,10 +3949,7 @@ struct TopicEditorScreen: View {
             if dateEdit.target == "saleEnd" { ticketEdit?.saleEnd = value }
             openSheet(.ticket)
         } else if dateEdit.target == "start" && dateEdit.backTicket {
-            if !form.endDate.isEmpty && value >= form.endDate {
-                report(c("结束时间必须晚于开始时间", "End time must be after the start time"))
-                return
-            }
+            // `date-ok` with `e.back`: only the sale window is checked; the meetup time is written as is
             form.startDate = value
             openSheet(.ticket)
         } else {
@@ -4480,6 +4490,8 @@ extension TopicEditorScreen {
 
     enum Sheet: String, Identifiable {
         case detail, covers, mode, cast, role, look, chapter, node, games, loc, ticket, date, preview, story, image, read
+        /// zz-opt.js registers `tto-cover` and `tto-date` on publish-topic only.
+        case coverPick, wheelDate
         var id: String { rawValue }
     }
 
@@ -4581,54 +4593,495 @@ extension TopicEditorScreen {
     }
 
     static let english: [String: String] = [
-        "未命名主题": "Untitled theme", "主题描述会显示在这里": "The description shows up here",
-        "城市线索路线": "City clue route",
+        "未命名主题": "Untitled theme", "主题描述会显示在这里": "The theme description will show here",
+        "城市线索路线": "City clue routes",
         "沿着城市年轮，找到建筑细节与街区故事。4 小时 · 6 个节点，跟着线索走完整条路线。": "Follow the city's rings and find the details and the street stories. 4 hours · 6 stops, following the clues the whole way.",
-        "钟楼在 1937 年停摆，年份藏在老城厢的门牌里。": "The bell tower stopped in 1937. The year is hidden in the old town's doorplates.",
-        "第一章 · 门牌上的年份": "Chapter 1 · The year on the doorplate",
-        "第二章 · 消失的钟楼": "Chapter 2 · The vanished bell tower",
-        "第三章 · 年轮的终点": "Chapter 3 · End of the rings",
+        "钟楼在 1937 年停摆，年份藏在老城厢的门牌里。": "The clock tower stopped in 1937, and the year is hidden in the old town's door plates.",
+        "第一章 · 门牌上的年份": "Chapter 1 · The year on the house number",
+        "第二章 · 消失的钟楼": "Chapter 2 · The vanished clock tower",
+        "第三章 · 年轮的终点": "Chapter 3 · End of the growth rings",
         "序章": "Prologue", "第一章": "Chapter 1",
-        "老城厢的门牌藏着建筑落成的年份。找到它们，拼出第一条线索。": "The doorplates of the old town hide the year each building went up. Find them and piece together the first clue.",
-        "钟楼在 1937 年停摆。沿着钟声曾经传到的街道，找到它留下的痕迹。": "The bell tower stopped in 1937. Follow the streets the bells once reached and find what they left.",
-        "最后一组数字指向外滩。把所有年份相加，就是答案。": "The last numbers point to the Bund. Add every year together. That sum is the answer.",
-        "（这一章还没有开场白）": "(This chapter has no opening line yet)",
-        "思南公馆": "Sinan Mansions", "复兴中路 505 号": "505 Fuxing Middle Road",
+        "老城厢的门牌藏着建筑落成的年份。找到它们，拼出第一条线索。": "House numbers in the old city quarter hide the year each building was completed. Find them and piece together the first clue.",
+        "钟楼在 1937 年停摆。沿着钟声曾经传到的街道，找到它留下的痕迹。": "The clock tower stopped in 1937. Follow the streets the bell once reached and find the traces it left.",
+        "最后一组数字指向外滩。把所有年份相加，就是答案。": "The last set of digits points to the Bund. Add up all the years to get the answer.",
+        "（这一章还没有开场白）": "(This chapter has no opening yet)",
+        "思南公馆": "Sinan Mansions", "复兴中路 505 号": "505 Middle Fuxing Road",
         "周公馆": "Zhou Residence", "思南路 73 号": "73 Sinan Road",
         "上海音乐厅": "Shanghai Concert Hall", "延安东路 523 号": "523 Yan'an East Road",
-        "大世界": "Great World", "西藏南路 1 号": "1 Xizang South Road",
+        "大世界": "The Great World", "西藏南路 1 号": "1 Xizang South Road",
         "和平饭店": "Peace Hotel", "南京东路 20 号": "20 East Nanjing Road",
-        "外滩信号塔": "The Bund Signal Tower", "中山东二路 1 号": "1 Zhongshan East 2nd Road",
-        "武康大楼": "Wukang Building", "淮海中路 1842 号": "1842 Huaihai Middle Road",
+        "外滩信号塔": "Bund Signal Tower", "中山东二路 1 号": "1 Zhongshan East 2nd Road",
+        "武康大楼": "Wukang Mansion", "淮海中路 1842 号": "1842 Huaihai Middle Road",
         "永康路": "Yongkang Road", "永康路 1 号": "1 Yongkang Road",
         "新天地": "Xintiandi", "太仓路 181 号": "181 Taicang Road",
         "豫园": "Yu Garden", "安仁街 218 号": "218 Anren Street",
         "田子坊": "Tianzifang", "泰康路 210 弄": "Lane 210, Taikang Road",
-        "苏州河步道": "Suzhou Creek promenade", "光复路 1 号": "1 Guangfu Road",
-        "选择地点": "Choose a place", "添加地点": "Add a place", "选择玩法模板": "Choose a game",
-        "细节观察": "Detail Watch", "在建筑上找到指定细节并拍照": "Find a detail on the building and photograph it",
-        "秘密问答": "Secret Question", "回答与地点有关的问题解锁下一站": "Answer a question about the place to unlock the next stop",
-        "暗号接头": "Code Drop", "向店员说出暗号，换取线索卡": "Tell the staff the code and get a clue card",
-        "街头拼图": "Street Puzzle", "收集碎片，拼出完整的街区地图": "Collect pieces and assemble the block map",
-        "拍照时刻": "Photo Moment", "在指定机位复刻一张老照片": "Recreate an old photo from a marked spot",
-        "盲品挑战": "Blind Taste", "蒙眼品尝，猜出三种味道": "Taste blindfolded and name three flavors",
-        "城市接力": "City Relay", "小队分段接力完成路线": "A team relays the route in legs",
-        "分支剧情": "Branching Story", "每个选择通往不同的结局": "Each choice leads to a different ending",
-        "城市探索": "City exploring", "解谜": "Puzzle", "互动": "Interactive", "拍照": "Photo", "美食": "Food", "团队": "Team", "剧情": "Story",
+        "苏州河步道": "Suzhou Creek walkway", "光复路 1 号": "1 Guangfu Road",
+        "选择地点": "Choose a location", "添加地点": "Add place", "选择玩法模板": "Choose a game mode template",
+        "细节观察": "Detail spotting", "在建筑上找到指定细节并拍照": "Find the specified detail on the building and photograph it",
+        "秘密问答": "Secret Q&A", "回答与地点有关的问题解锁下一站": "Answer a question about the place to unlock the next stop",
+        "暗号接头": "Secret code meetup", "向店员说出暗号，换取线索卡": "Say the password to staff to get a clue card",
+        "街头拼图": "Street puzzle", "收集碎片，拼出完整的街区地图": "Collect fragments to piece together the full neighborhood map",
+        "拍照时刻": "Photo moment", "在指定机位复刻一张老照片": "Recreate an old photo from the marked spot",
+        "盲品挑战": "Blind tasting challenge", "蒙眼品尝，猜出三种味道": "Blindfolded tasting; guess three flavors",
+        "城市接力": "City relay", "小队分段接力完成路线": "Squad completes the route in relay segments",
+        "分支剧情": "Branching story", "每个选择通往不同的结局": "Each choice leads to a different ending",
+        "城市探索": "City exploration", "解谜": "Puzzle", "互动": "Social", "拍照": "Take photo", "美食": "Food", "团队": "Team", "剧情": "Story",
         "简单": "Easy", "中等": "Medium", "困难": "Hard",
         "1-4 人": "1–4 people", "1-6 人": "1–6 people", "2-6 人": "2–6 people", "1-8 人": "1–8 people", "4-12 人": "4–12 people",
-        "记者": "Reporter", "来调查钟楼停摆的真相": "Here to find out why the bell tower stopped",
-        "苏禾": "Suhe", "老周": "Lao Zhou", "未命名角色": "Untitled role", "还没有身份": "No identities yet",
-        "主唱，三年前先走的人": "Lead singer, who left three years ago", "钟表铺老板": "Owner of the clock shop",
-        "你走吧，别回头。": "Go. Don't look back.", "下次再一起唱吧。": "Let's sing together again.", "谢谢你今晚来了。": "Thank you for coming tonight.",
-        "早鸟票": "Early bird", "标准票": "Standard", "亲子票": "Family ticket", "未命名票种": "Untitled ticket type",
-        "建议穿着运动鞋，自备饮用水": "Wear walking shoes and bring water",
-        "未上传": "Not uploaded", "老城厢钟声.mp3": "Old town bells.mp3", "钟楼的第十三声": "The bell tower's thirteenth chime",
-        "添加": "Add", "未选择": "Not chosen", "往哪边走？": "Which way?", "钟声采样.m4a": "Bell sample.m4a",
+        "记者": "Reporter", "来调查钟楼停摆的真相": "Come investigate what really stopped the clock tower",
+        "苏禾": "Su He", "老周": "Lao Zhou", "未命名角色": "Untitled role", "还没有身份": "No identities yet",
+        "主唱，三年前先走的人": "Lead singer, the one who left three years ago", "钟表铺老板": "Clock shop owner",
+        "你走吧，别回头。": "Go on, don't look back.", "下次再一起唱吧。": "Let's sing together next time.", "谢谢你今晚来了。": "Thanks for coming tonight.",
+        "早鸟票": "Early bird ticket", "标准票": "Standard ticket", "亲子票": "Family ticket", "未命名票种": "Untitled ticket type",
+        "建议穿着运动鞋，自备饮用水": "We recommend wearing sneakers and bringing your own water",
+        "未上传": "Not uploaded", "老城厢钟声.mp3": "Old Town Bells.mp3", "钟楼的第十三声": "The clock tower's thirteenth chime",
+        "添加": "Add", "未选择": "Not selected", "往哪边走？": "Which way?", "钟声采样.m4a": "Bell sample.m4a",
         "音频片段": "Audio clip", "写一个问题": "Write a question", "未命名": "Untitled",
-        "主题描述": "Theme description", "竖版封面": "Portrait cover", "主题类别": "Theme category",
-        "外滩夜行俱乐部": "Bund Night Walk Club", "苏州河摄影社": "Suzhou Creek Photo Club", "寻味城市小队": "Flavor City Crew"
+        "主题描述": "Theme description", "竖版封面": "Vertical cover", "主题类别": "Theme category",
+        "外滩夜行俱乐部": "Bund Night Walk Club", "苏州河摄影社": "Suzhou Creek Photo Club", "寻味城市小队": "Taste the City squad"
     ]
+}
+
+// MARK: - zz-opt.js sheets on publish-topic: tto-cover (相册 / 拍照 / 图库 → grid → 3:4 crop) and tto-date (calendar + wheels)
+
+extension TopicEditorScreen {
+    struct WheelDate: Equatable {
+        var key = "saleStart"
+        var y = 2026
+        var m = 12
+        var d = 20
+        var h = 9
+        var mi = 0
+        var vy = 2026
+        var vm = 12
+    }
+
+    /// zz-opt.js `PHOTOS`: 相册 shows the first nine, 图库 everything from the fourth on.
+    static let pickPhotos: [String] = ["topic-old-movie", "topic-flavor-tour", "topic-shanghai-slice", "topic-fe-night", "topic-fe-coffee", "topic-anomaly-coordinate", "topic-time-pollution", "topic-life-backup", "topic-heat-escape", "topic-fe-tea", "topic-fe-craft", "topic-treasure-hunter"].map { TopicEditorScreen.ttCover($0) }
+
+    static func wheelFirstWeekday(_ year: Int, _ month: Int) -> Int {
+        let cal = Calendar(identifier: .gregorian)
+        let date = cal.date(from: DateComponents(year: year, month: month, day: 1)) ?? Date()
+        return cal.component(.weekday, from: date) - 1
+    }
+
+    static func wheelMonthDays(_ year: Int, _ month: Int) -> Int {
+        let cal = Calendar(identifier: .gregorian)
+        let date = cal.date(from: DateComponents(year: year, month: month)) ?? Date()
+        return cal.range(of: .day, in: .month, for: date)?.count ?? 30
+    }
+
+    // MARK: tto-cover
+
+    private func openCoverPick() {
+        buzz.play(.selection)
+        openSheet(.coverPick)
+    }
+
+    @ViewBuilder
+    private var coverPickSheet: some View {
+        if coverCrop, let path = coverSel {
+            coverCropStep(path)
+                .transition(.opacity)
+        } else {
+            coverGridStep
+                .transition(.opacity)
+        }
+    }
+
+    private var coverGridStep: some View {
+        let photos: [String] = coverSrc == 0 ? Array(Self.pickPhotos.prefix(9)) : Array(Self.pickPhotos.dropFirst(3))
+        let note: CheinCopy
+        if coverSrc == 2 {
+            note = c("城瘾图库里的图片可以免费用于你的主题", "Images in the Chein Gallery are free to use in your themes")
+        } else if coverSrc == 1 {
+            note = c("横着拿手机拍，之后可以裁成竖图", "Hold your phone sideways to shoot. You can crop to portrait later.")
+        } else {
+            note = c("选一张，下一步可以调整裁切", "Pick one. You can adjust the crop next.")
+        }
+        return VStack(spacing: 0) {
+            sheetHead(c("选择封面", "Choose a cover"), onLeading: { dismissCover() }) {
+                confirmGlass(ready: coverSel != nil, missing: c("先选一张图片", "Pick a photo first")) {
+                    withAnimation(CheinMotion.push) { coverCrop = true }
+                }
+            }
+            coverSourceTabs
+            sheetScroll {
+                Group {
+                    if coverSrc == 1 {
+                        coverCamera
+                    } else {
+                        coverGrid(photos)
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .id(coverSrc)
+                .transition(.opacity)
+                L18Label(copy: note, style: .footnote, color: CheinColor.textTertiary, align: .center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.xs + 2)
+                    .contentTransition(.opacity)
+            }
+            .animation(CheinMotion.glass, value: coverSrc)
+        }
+    }
+
+    private var coverSourceTabs: some View {
+        let tabs: [(icon: String, title: CheinCopy)] = [
+            ("photo", c("相册", "Photo library")),
+            ("camera", c("拍照", "Take photo")),
+            ("sparkles", c("图库", "Library"))
+        ]
+        return HStack(spacing: CheinRadius.xs) {
+            ForEach(tabs.indices, id: \.self) { index in
+                let on = coverSrc == index
+                Button {
+                    guard !on else { return }
+                    withAnimation(CheinMotion.pop) { coverSrc = index }
+                    buzz.play(.selection)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: tabs[index].icon)
+                            .font(.chein(.footnote, weight: .semibold))
+                        L18Label(copy: tabs[index].title, style: .subhead, weight: .semibold, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
+                    }
+                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum - 4)
+                    .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(L18TopicEdPress(scale: 0.95))
+                .accessibilityLabel(tabs[index].title.text(lang))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinRadius.s)
+    }
+
+    private func coverGrid(_ photos: [String]) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
+            ForEach(Array(photos.enumerated()), id: \.offset) { index, path in
+                let on = coverSel == path
+                Button {
+                    withAnimation(CheinMotion.pop) { coverSel = path }
+                    buzz.play(.selection)
+                } label: {
+                    Color.clear
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay(CheinPicture(path))
+                        .background(CheinColor.secondaryFill)
+                        .clipped()
+                        .overlay(Rectangle().strokeBorder(on ? CheinColor.accent : Color.clear, lineWidth: 3))
+                        .overlay(alignment: .topTrailing) {
+                            if on {
+                                Text("1")
+                                    .font(.chein(.caption, weight: .bold))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .frame(width: 22, height: 22)
+                                    .background(CheinColor.accent, in: Circle())
+                                    .padding(6)
+                                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L18TopicEdPress(scale: 0.95))
+                .accessibilityLabel(c((coverSrc == 0 ? "照片 " : "图库图片 ") + "\(index + 1)", (coverSrc == 0 ? "Photo " : "Gallery image ") + "\(index + 1)").text(lang))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
+    }
+
+    private var coverCamera: some View {
+        ZStack(alignment: .bottom) {
+            CheinColor.ground
+            Image(systemName: "camera")
+                .font(.chein(.title1))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityHidden(true)
+            Button {
+                buzz.play(.medium)
+                coverSel = Self.pickPhotos[1]
+                withAnimation(CheinMotion.push) { coverCrop = true }
+            } label: {
+                Circle()
+                    .fill(CheinColor.textPrimary.opacity(0.25))
+                    .overlay(Circle().strokeBorder(CheinColor.textPrimary, lineWidth: 4))
+                    .frame(width: 66, height: 66)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(L18TopicEdPress(scale: 0.9))
+            .padding(.bottom, 18)
+            .accessibilityLabel(c("拍照", "Take photo").text(lang))
+        }
+        .frame(height: 300)
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(c("相机取景框", "Camera frame").text(lang))
+    }
+
+    private func coverCropStep(_ path: String) -> some View {
+        VStack(spacing: 0) {
+            sheetHead(c("调整封面", "Adjust cover"), onLeading: { dismissCover() }) {
+                confirmGlass { confirmCoverPick(path) }
+            }
+            sheetScroll {
+                ZStack {
+                    CheinColor.surface
+                    CheinPicture(path)
+                        .scaleEffect(coverZoom)
+                        .animation(CheinMotion.glass, value: coverZoom)
+                }
+                .frame(width: 220, height: CGFloat(220) * 4 / 3)
+                .clipShape(CheinRadius.continuous(CheinRadius.m))
+                .overlay {
+                    GeometryReader { geo in
+                        Path { line in
+                            for part in [CGFloat(1) / 3, CGFloat(2) / 3] {
+                                line.move(to: CGPoint(x: geo.size.width * part, y: 0))
+                                line.addLine(to: CGPoint(x: geo.size.width * part, y: geo.size.height))
+                                line.move(to: CGPoint(x: 0, y: geo.size.height * part))
+                                line.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height * part))
+                            }
+                        }
+                        .stroke(CheinColor.textPrimary.opacity(0.25), lineWidth: 1)
+                    }
+                    .allowsHitTesting(false)
+                }
+                .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.textPrimary.opacity(0.6), lineWidth: 1))
+                .frame(maxWidth: .infinity)
+                .accessibilityElement()
+                .accessibilityLabel(c("封面预览", "Cover preview").text(lang))
+                HStack(spacing: CheinRadius.xs + 2) {
+                    Image(systemName: "photo")
+                        .font(.chein(.footnote))
+                    Slider(value: $coverZoom, in: 1...2, step: 0.05)
+                        .tint(CheinColor.accent)
+                        .accessibilityLabel(c("缩放", "Zoom").text(lang))
+                    Image(systemName: "photo")
+                        .font(.chein(.title3))
+                }
+                .foregroundStyle(CheinColor.textTertiary)
+                .padding(.horizontal, CheinSpace.side + 4)
+                .padding(.top, CheinSpace.side)
+                .cheinHaptic(.selection, trigger: coverZoom)
+                L18Label(
+                    copy: c("3:4 竖图会用在主题卡和详情页顶部。拖动滑块放大，主体放在中间偏下更好看。", "The 3:4 portrait picture is used on the theme card and at the top of the details page. Drag the slider to zoom in; the subject looks best just below the centre."),
+                    style: .footnote,
+                    color: CheinColor.textTertiary,
+                    align: .center
+                )
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.xs + 2)
+                L18TopicEdPill(title: c("重新选择", "Choose again"), kind: .secondary, grow: true) {
+                    withAnimation(CheinMotion.push) { coverCrop = false }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.titleToContent)
+            }
+        }
+    }
+
+    /// `cover-ok`: writes the portrait cover, closes every layer, then toasts.
+    private func confirmCoverPick(_ path: String) {
+        form.coverV = path
+        markDirty()
+        closeSheet()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 280_000_000)
+            report(c("封面已更新", "Cover updated"))
+        }
+    }
+
+    // MARK: tto-date
+
+    private func wheelRead(_ key: String) -> String {
+        switch key {
+        case "saleStart": return ticketEdit?.saleStart ?? ""
+        case "saleEnd": return ticketEdit?.saleEnd ?? ""
+        case "end": return form.endDate
+        default: return form.startDate
+        }
+    }
+
+    /// zz-opt.js `openDate(key)`: the field's own value, else (for an end) the start, else 12月20日; an empty end lands a week later at 21:00.
+    private func openWheelDate(_ key: String) {
+        let isEnd = key.hasSuffix("End") || key.hasSuffix("end")
+        let own = wheelRead(key)
+        let partner = key == "saleEnd" ? "saleStart" : (key == "end" ? "start" : key)
+        var next = WheelDate()
+        next.key = key
+        next.h = isEnd ? 21 : 9
+        if let parsed = Self.parseDate(own) {
+            next.y = parsed.y; next.m = parsed.m; next.d = parsed.d; next.h = parsed.hh; next.mi = parsed.mm
+        } else if isEnd, let parsed = Self.parseDate(wheelRead(partner)) {
+            next.y = parsed.y; next.m = parsed.m; next.d = parsed.d; next.h = parsed.hh; next.mi = parsed.mm
+        }
+        if isEnd && own.isEmpty {
+            next.d = min(28, next.d + 7)
+            next.h = 21
+        }
+        next.mi -= next.mi % 5
+        next.vy = next.y
+        next.vm = next.m
+        wheel = next
+        buzz.play(.selection)
+        openSheet(.wheelDate)
+    }
+
+    private var wheelValue: String {
+        String(format: "%04d-%02d-%02d %02d:%02d", wheel.y, wheel.m, wheel.d, wheel.h, wheel.mi)
+    }
+
+    private var wheelDateSheet: some View {
+        let isEnd = wheel.key.hasSuffix("End") || wheel.key.hasSuffix("end")
+        let minutes: [Int] = Array(stride(from: 0, to: 60, by: 5))
+        return VStack(spacing: 0) {
+            sheetHead(isEnd ? c("结束时间", "End time") : c("开始时间", "Start time"), onLeading: { dismissCover() }) {
+                confirmGlass { confirmWheelDate() }
+            }
+            sheetScroll {
+                wheelCalendar
+                    .padding(.horizontal, CheinSpace.side)
+                HStack(spacing: 4) {
+                    Picker(c("小时", "Hour").text(lang), selection: $wheel.h) {
+                        ForEach(0..<24, id: \.self) { hour in
+                            Text(String(format: "%02d", hour))
+                                .font(.chein(.title2, weight: .medium).monospacedDigit())
+                                .tag(hour)
+                        }
+                    }
+                    .pickerStyle(.wheel)
+                    .frame(width: 84, height: 150)
+                    .clipped()
+                    Text(":")
+                        .font(.chein(.title2, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .accessibilityHidden(true)
+                    Picker(c("分钟", "Minute").text(lang), selection: $wheel.mi) {
+                        ForEach(minutes, id: \.self) { minute in
+                            Text(String(format: "%02d", minute))
+                                .font(.chein(.title2, weight: .medium).monospacedDigit())
+                                .tag(minute)
+                        }
+                    }
+                    .pickerStyle(.wheel)
+                    .frame(width: 84, height: 150)
+                    .clipped()
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, CheinRadius.m - 2)
+                .cheinHaptic(.selection, trigger: wheel.h * 100 + wheel.mi)
+                Text(wheelValue)
+                    .font(.chein(.body, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(CheinColor.accent)
+                    .contentTransition(.numericText())
+                    .animation(CheinMotion.pop, value: wheelValue)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
+            }
+        }
+    }
+
+    private var wheelCalendar: some View {
+        let weeks: [String] = lang == .en ? ["S", "M", "T", "W", "T", "F", "S"] : ["日", "一", "二", "三", "四", "五", "六"]
+        let blanks = Self.wheelFirstWeekday(wheel.vy, wheel.vm)
+        let days = Self.wheelMonthDays(wheel.vy, wheel.vm)
+        return VStack(spacing: 0) {
+            HStack {
+                L18Label(copy: c("\(wheel.vy) 年 \(wheel.vm) 月", "\(Self.monthEn[wheel.vm] ?? "") \(wheel.vy)"), style: .body, weight: .semibold)
+                    .contentTransition(.numericText())
+                Spacer(minLength: CheinSpace.side)
+                HStack(spacing: 6) {
+                    L18TopicEdIcon(system: "chevron.left", label: c("上个月", "Last month"), tint: CheinColor.accent) { shiftWheelMonth(-1) }
+                    L18TopicEdIcon(system: "chevron.right", label: c("下个月", "Next month"), tint: CheinColor.accent) { shiftWheelMonth(1) }
+                }
+            }
+            .padding(.horizontal, 4)
+            .padding(.bottom, CheinRadius.xs)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 2) {
+                ForEach(weeks.indices, id: \.self) { index in
+                    Text(weeks[index])
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .padding(.vertical, 6)
+                }
+                ForEach(0..<blanks, id: \.self) { _ in
+                    Color.clear.frame(height: 42)
+                }
+                ForEach(1...days, id: \.self) { day in
+                    wheelDay(day)
+                }
+            }
+            .id("w\(wheel.vy)-\(wheel.vm)")
+            .transition(.opacity)
+        }
+        .animation(CheinMotion.push, value: wheel.vm)
+    }
+
+    private func wheelDay(_ day: Int) -> some View {
+        let on = wheel.y == wheel.vy && wheel.m == wheel.vm && wheel.d == day
+        let today = wheel.vy == 2026 && wheel.vm == 12 && day == 12
+        let past = wheel.vy < 2026 || (wheel.vy == 2026 && (wheel.vm < 12 || day < 12))
+        let ink: Color = on ? CheinColor.textPrimary : (today ? CheinColor.accent : CheinColor.textPrimary)
+        return Button {
+            withAnimation(CheinMotion.pop) {
+                wheel.y = wheel.vy
+                wheel.m = wheel.vm
+                wheel.d = day
+            }
+            buzz.play(.selection)
+        } label: {
+            Text("\(day)")
+                .font(.chein(.title3, weight: on || today ? .bold : .medium).monospacedDigit())
+                .foregroundStyle(ink)
+                .opacity(past && !on ? 0.45 : 1)
+                .frame(maxWidth: .infinity, minHeight: 42)
+                .background {
+                    if on {
+                        Circle().fill(CheinColor.accent).frame(width: 42, height: 42)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L18TopicEdPress(scale: 0.9))
+        .accessibilityLabel(c("\(wheel.vm)月\(day)日\(today ? "，今天" : "")\(past ? "，已过去" : "")", "\(Self.monthEn[wheel.vm] ?? "") \(day)\(today ? ", today" : "")\(past ? ", past" : "")").text(lang))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func shiftWheelMonth(_ delta: Int) {
+        var month = wheel.vm + delta
+        var year = wheel.vy
+        if month < 1 { month = 12; year -= 1 }
+        if month > 12 { month = 1; year += 1 }
+        withAnimation(CheinMotion.push) {
+            wheel.vy = year
+            wheel.vm = month
+        }
+    }
+
+    /// `date-ok` in zz-opt.js: writes the picked value as is (no range check). A sale-window edit returns to the open ticket sheet.
+    private func confirmWheelDate() {
+        let value = wheelValue
+        switch wheel.key {
+        case "saleStart": ticketEdit?.saleStart = value
+        case "saleEnd": ticketEdit?.saleEnd = value
+        case "end": form.endDate = value
+        default: form.startDate = value
+        }
+        markDirty()
+        if wheel.key == "saleStart" || wheel.key == "saleEnd" {
+            openSheet(.ticket)
+        } else {
+            closeSheet()
+        }
+    }
 }
 
 struct L18TopicEditorPressStyle: ButtonStyle {
