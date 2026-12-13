@@ -158,12 +158,13 @@ struct CheckinScreen: View {
                             style: .footnote,
                             color: masked ? CheinColor.textTertiary : CheinColor.textSecondary
                         )
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        // `.row{gap:8px}`: the call button sits right after the number, not pinned to the edge.
                         if !masked {
                             OfficeCallButton(label: CheinCopy(zh: "拨打 林夏 的电话", en: "Call Lin Xia")) {
                                 sheet = .phone
                             }
                         }
+                        Spacer(minLength: 0)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

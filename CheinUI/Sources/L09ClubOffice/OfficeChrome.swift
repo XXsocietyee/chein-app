@@ -313,15 +313,18 @@ struct OfficePage<Content: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if showsLargeTitle {
                         HStack(alignment: .center, spacing: CheinSpace.side) {
-                            OfficeText(copy: title, style: .largeTitle, weight: .bold)
+                            // `.clubs-b-pt`: 700 28px, margin 4px 16px 14px — the club host tools use a
+                            // 28 pt page title, not the 34 pt `.lt` large title.
+                            OfficeText(copy: title, style: .title1, weight: .bold)
+                                .accessibilityAddTraits(.isHeader)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if let titleAccessory {
                                 titleAccessory
                             }
                         }
                         .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, CheinSpace.side)
-                        .padding(.bottom, CheinSpace.titleToContent)
+                        .padding(.top, CheinRadius.xs / 2)
+                        .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
                     }
                     content()
                     Color.clear.frame(height: CheinSpace.sectionTop)
@@ -1331,5 +1334,41 @@ struct OfficeStateGallery<Screen: View>: View {
             .environment(\.cheinLang, lang)
         }
         .background(CheinColor.ground)
+    }
+}
+
+/// The prototype's `.chips button` (proto.css): 36 pt capsule, 16 pt side padding, 15 pt medium text,
+/// a 0.5 pt hairline and an 8 % fill; the selected chip is the white pill with semibold text.
+/// `CheinChip` is smaller (13 pt, 14 pt padding), which the screenshots show as too tight.
+struct OfficeFilterChip: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    init(_ title: String, isOn: Bool, action: @escaping () -> Void) {
+        self.title = title
+        self.isOn = isOn
+        self.action = action
+    }
+
+    static var spacing: CGFloat { CheinRadius.xs + CheinRadius.xs / 4 }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.subhead, weight: isOn ? .semibold : .medium))
+                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinSpace.hit - CheinRadius.xs)
+                .background(isOn ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                .overlay(
+                    Capsule().strokeBorder(isOn ? Color.clear : CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
+                )
+                .padding(.vertical, CheinRadius.xs / 2)
+                .contentShape(Capsule())
+                .animation(CheinMotion.glass, value: isOn)
+        }
+        .buttonStyle(OfficePressStyle())
     }
 }

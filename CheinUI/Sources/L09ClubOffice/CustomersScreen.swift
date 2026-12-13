@@ -197,7 +197,7 @@ struct CustomersScreen: View {
                 color: CheinColor.textTertiary
             )
             .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.xsSpace)
+            .padding(.bottom, OfficeFilterChip.spacing)
 
             chips
 
@@ -249,9 +249,9 @@ struct CustomersScreen: View {
 
     private var chips: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: CheinSpace.xsSpace) {
+            HStack(spacing: OfficeFilterChip.spacing) {
                 ForEach(Array(filters.enumerated()), id: \.offset) { index, item in
-                    CheinChip(item.text(lang), isOn: shownFilter == index) {
+                    OfficeFilterChip(item.text(lang), isOn: shownFilter == index) {
                         chooseFilter(index)
                     }
                     .accessibilityLabel(Text(CheinCopy(zh: "按 \(item.zh) 筛选客户", en: "Filter customers by \(item.en)").text(lang)))
