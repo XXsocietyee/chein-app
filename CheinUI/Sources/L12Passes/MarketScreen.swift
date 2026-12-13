@@ -11,7 +11,8 @@ struct MarketScreen: View {
     @State private var sheet: L12Sheet?
     @State private var dialog: MarketDialog?
     @State private var retrying = false
-    @State private var codeTaps = 0
+    @State private var settled = 0
+    @State private var cardsIn = false
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -23,10 +24,9 @@ struct MarketScreen: View {
         L12Nav(
             title: "",
             showsBack: showsBack,
-            hidesBar: !showsBack,
-            trailingSymbol: showsBack ? "qrcode" : nil,
+            trailingSymbol: "qrcode",
             trailingLabel: L12Copy.redeemCode.text(lang),
-            trailingAction: codeAction
+            trailingAction: { openCode() }
         ) {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -37,7 +37,7 @@ struct MarketScreen: View {
                             title: L12Copy.signInTitle.text(lang),
                             detail: L12Copy.marketSigned.text(lang),
                             actionTitle: L12Copy.login.text(lang)
-                        ) { session.open("login") }
+                        ) { session.open(CheinLink.to("login")) }
                     } else {
                         if live != "loading" && live != "error" {
                             balance
@@ -52,16 +52,23 @@ struct MarketScreen: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
-        .sheet(item: $sheet) { item in
-            switch item {
-            case .giftMenu:
-                giftMenu
-            case .share:
-                L12ShareSheet { sheet = nil }
-            default:
-                EmptyView()
+        .overlay {
+            if sheet == .giftMenu || sheet == .share {
+                L12MenuLayer(recessed: sheet == .share, showsScrim: sheet != .share, onDismiss: { sheet = nil }) {
+                    giftMenu
+                }
+                .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+            }
+            if sheet == .share {
+                L12DragSheet(onDismiss: { sheet = .giftMenu }) { dismiss in
+                    L12ShareSheet(dismiss: dismiss)
+                }
+                .transition(.move(edge: .bottom))
             }
         }
+        .animation(CheinMotion.pop, value: sheet == .giftMenu)
+        .animation(CheinMotion.sheet, value: sheet == .share)
+        .cheinHaptic(.success, trigger: settled)
         .overlay {
             if dialog != nil {
                 L12DialogCover(
@@ -81,45 +88,23 @@ struct MarketScreen: View {
     }
 
     private var titleRow: some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
-            L12LargeTitle(text: L12Copy.pass.text(lang))
-            if !showsBack {
-                Button {
-                    openCode()
-                } label: {
-                    Image(systemName: "qrcode")
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(.ultraThinMaterial, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L12Copy.redeemCode.text(lang))
-                .cheinHaptic(.selection, trigger: codeTaps)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private var codeAction: (() -> Void)? {
-        guard showsBack else { return nil }
-        return { openCode() }
+        L12LargeTitle(text: L12Copy.pass.text(lang))
+            .padding(.horizontal, CheinSpace.side)
     }
 
     private func openCode() {
-        codeTaps += 1
-        session.open("market-gift", state: "code", params: ["mode": "code"])
+        session.open(CheinLink.to("market-gift"), state: "code", params: ["mode": "code"])
     }
 
     private var balance: some View {
         Button {
-            session.open("points-history")
+            session.open(CheinLink.to("points-history"))
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: L12Metric.hair) {
                     Text(L12Copy.points.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
                     Text("\(session.points)")
                         .font(.chein(.title1, weight: .bold))
                         .monospacedDigit()
@@ -139,38 +124,42 @@ struct MarketScreen: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .background {
                 LinearGradient(
-                    colors: [CheinColor.warning.opacity(0.28), CheinColor.surface],
+                    colors: [CheinColor.warning.opacity(0.16), CheinColor.surface],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
             }
-            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L12PressStyle())
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel("\(L12Copy.points.text(lang)) \(session.points), \(L12Copy.pointsLog.text(lang))")
+        .accessibilityLabel(session.points == 320 ? L12Copy.pointsAria.text(lang) : L12Copy.pointsAccess(session.points).text(lang))
     }
 
     @ViewBuilder
     private var pane: some View {
         if live == "loading" {
-            L12Skeleton()
+            L12Skeleton(list: true)
         } else if live == "error" {
-            VStack(spacing: CheinSpace.side) {
-                L12Status(
-                    symbol: "exclamationmark.triangle",
-                    title: L12Copy.loadFailed.text(lang),
-                    detail: L12Copy.networkBlip.text(lang),
-                    actionTitle: retrying ? nil : L12Copy.retry.text(lang)
-                ) { retry() }
-                if retrying {
-                    L12BusyButton()
-                        .padding(.horizontal, CheinSpace.side)
-                }
-            }
+            L12Status(
+                symbol: "exclamationmark.triangle",
+                title: L12Copy.loadFailed.text(lang),
+                detail: L12Copy.networkBlip.text(lang),
+                actionTitle: L12Copy.retry.text(lang),
+                busy: retrying
+            ) { retry() }
         } else if live == "empty" {
             L12Status(symbol: emptySymbol, title: emptyTitle)
-        } else if tab == 0 {
+        } else if live == "normal" {
+            listed
+        } else {
+            listed
+        }
+    }
+
+    @ViewBuilder
+    private var listed: some View {
+        if tab == 0 {
             buyList
         } else if tab == 1 {
             orderList
@@ -192,7 +181,7 @@ struct MarketScreen: View {
     private var buyList: some View {
         VStack(spacing: CheinSpace.cardGap) {
             Button {
-                session.open("market-membership")
+                session.open(CheinLink.to("market-membership"))
             } label: {
                 HStack(alignment: .center, spacing: L12Metric.tight) {
                     Text(L12Copy.pass.text(lang))
@@ -214,34 +203,38 @@ struct MarketScreen: View {
                 .frame(minHeight: CheinSpace.rowHeight)
                 .background {
                     LinearGradient(
-                        colors: [CheinColor.warning.opacity(0.55), CheinColor.surface],
+                        colors: [CheinColor.warning.opacity(0.32), CheinColor.surface],
                         startPoint: .leading,
                         endPoint: .trailing
                     )
                 }
-                .clipShape(CheinRadius.continuous(CheinRadius.card))
+                .clipShape(CheinRadius.continuous(CheinRadius.m))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L12PressStyle())
             .padding(.horizontal, CheinSpace.side)
             ForEach(L12Data.products) { product in
                 Button {
-                    session.open("market-pass", params: ["id": product.id])
+                    session.open(CheinLink.to("market-pass"), params: ["id": product.id])
                 } label: {
                     productCard(product)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L12PressStyle())
                 .padding(.horizontal, CheinSpace.side)
+                .opacity(cardsIn ? 1 : 0)
+                .offset(y: cardsIn ? 0 : L12Metric.tight)
             }
             L12Group {
                 L12Cell(title: L12Copy.themeLibrary.text(lang), chevron: true) {
-                    session.open("market-library")
+                    session.open(CheinLink.to("market-library"))
                 }
                 Divider().padding(.leading, CheinSpace.side)
                 L12Cell(title: L12Copy.redeemCode.text(lang), chevron: true) {
-                    session.open("market-gift", state: "code", params: ["mode": "code"])
+                    session.open(CheinLink.to("market-gift"), state: "code", params: ["mode": "code"])
                 }
             }
         }
+        .onAppear { withAnimation(CheinMotion.push) { cardsIn = true } }
+        .animation(CheinMotion.push, value: cardsIn)
     }
 
     private func productCard(_ product: L12Product) -> some View {
@@ -254,28 +247,28 @@ struct MarketScreen: View {
             .font(.chein(.caption))
             .foregroundStyle(CheinColor.textTertiary)
             Text(product.name.text(lang))
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(product.validity.text(lang))
-                .font(.chein(.footnote))
+                .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
-                Text(product.included.text(lang))
-                    .font(.chein(.footnote))
+                Text(product.footer.text(lang))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CheinSpace.side)
                 Text(product.price)
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.subhead, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
             }
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .accessibilityLabel(product.name.text(lang))
     }
 
@@ -286,23 +279,23 @@ struct MarketScreen: View {
                     Divider().padding(.leading, CheinSpace.side)
                 }
                 Button {
-                    session.open("market-pass-order", state: order.pageState)
+                    session.open(CheinLink.to("market-pass-order"), state: order.pageState)
                 } label: {
                     HStack(alignment: .center, spacing: CheinSpace.side) {
                         VStack(alignment: .leading, spacing: L12Metric.hair) {
                             Text(order.name.text(lang))
-                                .font(.chein(.body, weight: .semibold))
+                                .font(.chein(.body, weight: .medium))
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                             Text(order.status.text(lang))
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinColor.textSecondary)
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textTertiary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: CheinSpace.side)
                         VStack(alignment: .trailing, spacing: L12Metric.hair) {
                             Text(order.amount)
-                                .font(.chein(.body, weight: .semibold))
+                                .font(.chein(.body))
                                 .monospacedDigit()
                                 .foregroundStyle(CheinColor.textPrimary)
                             Text(order.date.text(lang))
@@ -314,7 +307,7 @@ struct MarketScreen: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L12PressStyle())
             }
         }
     }
@@ -337,7 +330,7 @@ struct MarketScreen: View {
             }
             L12Group(title: L12Copy.receivedTitle.text(lang)) {
                 L12Cell(title: L12Copy.cameraPass.text(lang), subtitle: L12Copy.claimed.text(lang), value: L12Copy.nov11.text(lang), chevron: true) {
-                    session.open("market-library")
+                    session.open(CheinLink.to("market-library"))
                 }
             }
         }
@@ -366,7 +359,7 @@ struct MarketScreen: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L12PressStyle())
             Button {
                 sheet = nil
             } label: {
@@ -376,7 +369,7 @@ struct MarketScreen: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.secondaryFill.opacity(0.35), in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L12PressStyle())
         }
         .padding(CheinSpace.side)
         .l12Sheet(false)
@@ -389,6 +382,7 @@ struct MarketScreen: View {
             try? await Task.sleep(nanoseconds: 900_000_000)
             retrying = false
             live = "normal"
+            settled += 1
         }
     }
 }

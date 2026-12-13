@@ -38,6 +38,7 @@ public struct L12PassesRoot: View {
         }
         .environmentObject(session)
         .environment(\.cheinLang, lang)
+        .animation(CheinMotion.push, value: session.path.count)
         .preferredColorScheme(.dark)
         .tint(CheinColor.textPrimary)
         .cheinHaptic(session.toastHaptic, trigger: session.toastTick)

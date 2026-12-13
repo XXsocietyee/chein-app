@@ -19,8 +19,13 @@ struct L12Product: Identifiable {
     let points: Int?
     let topics: [CheinCopy]
     let canGift: Bool
-
-    var included: CheinCopy { L12Copy.included(cover, extra: seats) }
+    let footer: CheinCopy
+    let place: CheinCopy
+    let pointsCopy: CheinCopy?
+    let payCopy: CheinCopy
+    let shortPoints: CheinCopy?
+    let needCopy: CheinCopy?
+    let readyCopy: CheinCopy
 }
 
 struct L12OrderRow: Identifiable {
@@ -94,7 +99,14 @@ enum L12Data {
             price: "¥69.00",
             points: 690,
             topics: [L12Copy.bundArchive, L12Copy.creekFilm, L12Copy.streetFood],
-            canGift: false
+            canGift: false,
+            footer: L12Copy.worksThree,
+            place: L12Copy.placeExplore,
+            pointsCopy: L12Copy.points690,
+            payCopy: L12Copy.pay69,
+            shortPoints: L12Copy.redeem690Short,
+            needCopy: L12Copy.need690,
+            readyCopy: L12Copy.readyThree
         ),
         L12Product(
             id: "m2",
@@ -108,7 +120,14 @@ enum L12Data {
             price: "¥99.00",
             points: 990,
             topics: [L12Copy.bundArchive, L12Copy.cityCamera, L12Copy.heat, L12Copy.midlife, L12Copy.prefab],
-            canGift: true
+            canGift: true,
+            footer: L12Copy.worksFive,
+            place: L12Copy.placeWeek,
+            pointsCopy: L12Copy.points990,
+            payCopy: L12Copy.pay99,
+            shortPoints: L12Copy.redeem990Short,
+            needCopy: L12Copy.need990,
+            readyCopy: L12Copy.readyFive
         ),
         L12Product(
             id: "m3",
@@ -122,7 +141,14 @@ enum L12Data {
             price: "¥268.00",
             points: nil,
             topics: [L12Copy.prefab],
-            canGift: false
+            canGift: false,
+            footer: L12Copy.worksOne,
+            place: L12Copy.placeMonth,
+            pointsCopy: nil,
+            payCopy: L12Copy.pay268,
+            shortPoints: nil,
+            needCopy: nil,
+            readyCopy: L12Copy.readyOne
         )
     ]
 
@@ -158,9 +184,9 @@ enum L12Data {
     static let shareActions: [L12ShareAction] = [
         L12ShareAction(id: "wechat", title: L12Copy.wechat, outcome: L12Copy.sentWechat, symbol: "bubble.left", copiesLink: false),
         L12ShareAction(id: "moments", title: L12Copy.moments, outcome: L12Copy.sharedMoments, symbol: "sparkles", copiesLink: false),
-        L12ShareAction(id: "link", title: L12Copy.copyLink, outcome: L12Copy.linkCopied, symbol: "link", copiesLink: true),
-        L12ShareAction(id: "poster", title: L12Copy.poster, outcome: L12Copy.posterReady, symbol: "photo", copiesLink: false),
-        L12ShareAction(id: "save", title: L12Copy.saveImage, outcome: L12Copy.savedPhotos, symbol: "square.and.arrow.down", copiesLink: false)
+        L12ShareAction(id: "link", title: L12Copy.copyLink, outcome: L12Copy.linkCopied, symbol: "square.and.arrow.up", copiesLink: true),
+        L12ShareAction(id: "poster", title: L12Copy.poster, outcome: L12Copy.posterReady, symbol: "camera", copiesLink: false),
+        L12ShareAction(id: "save", title: L12Copy.saveImage, outcome: L12Copy.savedPhotos, symbol: "arrow.down", copiesLink: false)
     ]
 }
 
@@ -169,7 +195,7 @@ enum L12Metric {
     static let hair = CheinSpace.side / 4
     static let none = CheinSpace.side - CheinSpace.side
     static let passWidth = CheinSpace.rowHeight * 4
-    static let passHeight = CheinSpace.rowHeight * 2 + CheinSpace.side
+    static let passHeight = CheinSpace.cta * 3
     static let wash = CheinSpace.rowHeight * 8
     static let washFar = CheinSpace.rowHeight * 6
     static let thumb = CheinSpace.rowHeight * 2
