@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 enum L06People {
     static let me = "me"
@@ -15,6 +16,15 @@ enum L06People {
         case "hub": CheinCopy(zh: "城瘾Hub", en: "Chein Hub")
         case "sys": CheinCopy(zh: "城瘾小助手", en: "Chein Assistant")
         default: CheinCopy(zh: id, en: id)
+        }
+    }
+
+    /// `CH.people[k].avatar`: only the player (`P.data.me.avatar`) and 城瘾Hub carry a picture; everyone else is a letter disc.
+    static func picture(_ id: String) -> String? {
+        switch id {
+        case "me": "avatar.jpg"
+        case "hub": "channel/d_profile.jpg"
+        default: nil
         }
     }
 
@@ -164,6 +174,7 @@ fileprivate struct L06PeopleContact: Identifiable {
     let name: CheinCopy
     let detail: CheinCopy
     let letter: String
+    let picture: String
 }
 
 @MainActor
@@ -177,10 +188,10 @@ struct L06NewMessages: View {
     private var people: [L06PeopleContact] {
         if state == "empty" { return [] }
         return [
-            L06PeopleContact(id: "you", name: CheinCopy(zh: "阿柚", en: "Ayou"), detail: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), letter: "柚"),
-            L06PeopleContact(id: "lin", name: CheinCopy(zh: "林野", en: "Lin Ye"), detail: CheinCopy(zh: "常一起走", en: "Walks with you often"), letter: "野"),
-            L06PeopleContact(id: "host", name: CheinCopy(zh: "老周", en: "Lao Zhou"), detail: CheinCopy(zh: "外滩夜行俱乐部 · 群主", en: "Bund Night Walk Club · Owner"), letter: "周"),
-            L06PeopleContact(id: "bei", name: CheinCopy(zh: "小北", en: "Xiao Bei"), detail: CheinCopy(zh: "杭州", en: "Hangzhou"), letter: "北")
+            L06PeopleContact(id: "you", name: CheinCopy(zh: "阿柚", en: "Ayou"), detail: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), letter: "柚", picture: "member/memoji-2.webp"),
+            L06PeopleContact(id: "lin", name: CheinCopy(zh: "林野", en: "Lin Ye"), detail: CheinCopy(zh: "常一起走", en: "Walks with you often"), letter: "野", picture: "member/memoji-1.webp"),
+            L06PeopleContact(id: "host", name: CheinCopy(zh: "老周", en: "Lao Zhou"), detail: CheinCopy(zh: "外滩夜行俱乐部 · 群主", en: "Bund Night Walk Club · Owner"), letter: "周", picture: "member/memoji-3.webp"),
+            L06PeopleContact(id: "bei", name: CheinCopy(zh: "小北", en: "Xiao Bei"), detail: CheinCopy(zh: "杭州", en: "Hangzhou"), letter: "北", picture: "avatar.jpg")
         ]
     }
 
@@ -277,7 +288,7 @@ struct L06NewMessages: View {
                 session.go(CheinLink.to("im-chat"), context: ["peer": person.id])
             } label: {
                 HStack(spacing: CheinRadius.s) {
-                    L06PeopleAvatar(id: person.id, letter: person.letter)
+                    L06PeopleAvatar(id: person.id, letter: person.letter, picture: person.picture)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                         L06Label(person.name, weight: .medium)
                         L06Label(person.detail, style: .footnote, color: CheinColor.textSecondary)

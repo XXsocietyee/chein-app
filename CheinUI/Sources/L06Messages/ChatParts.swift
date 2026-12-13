@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 /// Shared pieces of the chat engine (proto/pages/channel/_shared.js from l.501 + discord.js chat CSS):
 /// typing dots, voice bars, the hold-to-talk recorder card, skeletons, centred state boxes, photo tiles,
@@ -208,26 +209,44 @@ struct L06ChatStateBox: View {
     }
 }
 
-/// Stand-in for a chat photo (the prototype shows real photos; the package ships no image assets).
+/// A chat photo — the prototype's own picture for each bubble (`m.src`), route card (`topic.img`) or picker slot.
 struct L06ChatPhoto: View {
-    let seed: Int
+    /// `CH.acts.sendPhoto` / `chanPhotos` picker order.
+    static let picks: [String] = ["fe-night.jpg", "shanghai-slice.jpg", "city-camera.jpg", "flavor-tour.jpg", "treasure-hunter.jpg", "heat-escape.jpg"]
+    /// `P.data.topics[].img`
+    static let topicCovers: [String: String] = [
+        "t1": "flavor-tour.jpg", "t2": "shanghai-slice.jpg", "t3": "heat-escape.jpg",
+        "t4": "treasure-hunter.jpg", "t5": "midlife-day.jpg", "t6": "city-camera.jpg"
+    ]
+
+    let path: String
+    var mode: ContentMode = .fill
+
+    init(path: String, mode: ContentMode = .fill) {
+        self.path = path
+        self.mode = mode
+    }
+
+    init(seed: Int) {
+        self.path = Self.picks[abs(seed) % Self.picks.count]
+    }
+
+    init(bubble: L06Bubble) {
+        self.path = Self.path(for: bubble)
+    }
 
     var body: some View {
-        let palettes: [[Color]] = [
-            [CheinColor.accent.opacity(0.8), CheinColor.ground],
-            [CheinColor.warning.opacity(0.8), CheinColor.sealInk.opacity(0.6)],
-            [CheinColor.success.opacity(0.7), CheinColor.ground],
-            [CheinColor.sealInk.opacity(0.7), CheinColor.surface],
-            [CheinColor.accent.opacity(0.6), CheinColor.success.opacity(0.5)],
-            [CheinColor.warning.opacity(0.6), CheinColor.surface]
-        ]
-        let colors = palettes[abs(seed) % palettes.count]
-        return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-            .overlay {
-                Image(systemName: "photo")
-                    .font(.chein(.title2))
-                    .foregroundStyle(CheinColor.textSecondary)
-            }
+        CheinPicture(path, mode: mode)
+    }
+
+    static func path(for bubble: L06Bubble) -> String {
+        if let src = bubble.src { return src }
+        if bubble.kind == .route, let topic = bubble.topicID, let cover = topicCovers[topic] { return cover }
+        return picks[abs(seed(bubble.id)) % picks.count]
+    }
+
+    static func cover(topic id: String) -> String {
+        topicCovers[id] ?? picks[abs(seed(id)) % picks.count]
     }
 
     static func seed(_ id: String) -> Int {
@@ -243,9 +262,13 @@ struct L06ChatFace: View {
     var body: some View {
         ZStack {
             Circle().fill(L06People.color(id))
-            Text(L06People.letter(id))
-                .font(.chein(size >= 30 ? .body : .caption, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+            if let path = L06People.picture(id) {
+                CheinPicture(path).clipShape(Circle())
+            } else {
+                Text(L06People.letter(id))
+                    .font(.chein(size >= 30 ? .body : .caption, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -255,7 +278,7 @@ struct L06ChatFace: View {
 /// Full-screen black image viewer (prototype `CH.viewer`): swipe between the chat's photos, counter, more menu,
 /// 保存图片 / 转发 at the foot, tap the photo or ✕ to close. Fades in, photos settle from 0.9×.
 struct L06ChatViewer: View {
-    let seeds: [Int]
+    let paths: [String]
     let onClose: () -> Void
     let onSave: () -> Void
     let onForward: () -> Void
@@ -265,8 +288,8 @@ struct L06ChatViewer: View {
     @State private var closing = false
     @Environment(\.cheinLang) private var lang
 
-    init(seeds: [Int], start: Int, onClose: @escaping () -> Void, onSave: @escaping () -> Void, onForward: @escaping () -> Void, onMore: @escaping () -> Void) {
-        self.seeds = seeds
+    init(paths: [String], start: Int, onClose: @escaping () -> Void, onSave: @escaping () -> Void, onForward: @escaping () -> Void, onMore: @escaping () -> Void) {
+        self.paths = paths
         self.onClose = onClose
         self.onSave = onSave
         self.onForward = onForward
@@ -281,7 +304,7 @@ struct L06ChatViewer: View {
                 HStack {
                     CheinGlassClose { close(then: nil) }
                     Spacer()
-                    Text("\((index ?? 0) + 1) / \(seeds.count)")
+                    Text("\((index ?? 0) + 1) / \(paths.count)")
                         .font(.chein(.footnote))
                         .monospacedDigit()
                         .foregroundStyle(CheinColor.textSecondary)
@@ -299,10 +322,9 @@ struct L06ChatViewer: View {
                 .padding(.horizontal, CheinSpace.side)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 0) {
-                        ForEach(Array(seeds.enumerated()), id: \.offset) { offset, seed in
-                            L06ChatPhoto(seed: seed)
-                                .aspectRatio(0.75, contentMode: .fit)
-                                .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                        ForEach(Array(paths.enumerated()), id: \.offset) { offset, path in
+                            L06ChatPhoto(path: path, mode: .fit)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .padding(.horizontal, CheinSpace.side)
                                 .scaleEffect(shown ? 1 : 0.9)
                                 .containerRelativeFrame(.horizontal)

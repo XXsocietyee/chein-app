@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct L06Bubble: Identifiable, Equatable {
     enum Kind: Equatable { case text, image, voice, location, route, card, notice, system, recalled }
@@ -19,6 +20,8 @@ struct L06Bubble: Identifiable, Equatable {
     var sending = false
     var progress: Int?
     var expanded = false
+    /// Prototype `m.src` (path under `assets/`) for image bubbles.
+    var src: String? = nil
 }
 
 /// im-chat (`kind: .direct`) and channel-chat (`kind: .room`) — proto/pages/channel/chat.js on the chat engine in
@@ -682,7 +685,7 @@ struct L06ChatView: View {
                 .padding(.vertical, CheinRadius.xs + 2)
                 .background(fill, in: bubbleShape(mine: mine))
         case .image:
-            L06ChatPhoto(seed: L06ChatPhoto.seed(bubble.id))
+            L06ChatPhoto(bubble: bubble)
                 .frame(width: 180, height: 220)
                 .overlay {
                     if let progress = bubble.progress, progress < 100 {
@@ -749,7 +752,7 @@ struct L06ChatView: View {
 
     func routeCard(_ bubble: L06Bubble) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            L06ChatPhoto(seed: L06ChatPhoto.seed(bubble.topicID ?? bubble.id))
+            L06ChatPhoto(bubble: bubble)
                 .frame(height: 120)
             VStack(alignment: .leading, spacing: 2) {
                 L06Label(bubble.text, style: .subhead, weight: .semibold)
@@ -1226,7 +1229,7 @@ struct L06ChatView: View {
         if let start = viewerStart {
             let images = model.messages.filter { $0.kind == .image }
             L06ChatViewer(
-                seeds: images.map { L06ChatPhoto.seed($0.id) },
+                paths: images.map { L06ChatPhoto.path(for: $0) },
                 start: min(start, max(0, images.count - 1)),
                 onClose: { viewerStart = nil },
                 onSave: { session.toast("已保存到相册", "Saved to Photos") },
@@ -1833,9 +1836,9 @@ struct L06ChatView: View {
                 ForEach(0..<6, id: \.self) { index in
                     Button {
                         sheet = nil
-                        model.append(kind: .image, text: CheinCopy(zh: "图片", en: "Image"), session: session)
+                        model.append(kind: .image, text: CheinCopy(zh: "图片", en: "Image"), session: session, src: L06ChatPhoto.picks[index])
                     } label: {
-                        L06ChatPhoto(seed: index * 7 + 3)
+                        L06ChatPhoto(path: L06ChatPhoto.picks[index])
                             .aspectRatio(1, contentMode: .fit)
                             .clipShape(CheinRadius.continuous(CheinRadius.xs))
                     }
@@ -1846,7 +1849,7 @@ struct L06ChatView: View {
             Button {
                 sheet = nil
                 session.toast("拍摄完成", "Shooting complete")
-                later(400) { model.append(kind: .image, text: CheinCopy(zh: "图片", en: "Image"), session: session) }
+                later(400) { model.append(kind: .image, text: CheinCopy(zh: "图片", en: "Image"), session: session, src: L06ChatPhoto.picks[2]) }
             } label: {
                 HStack(spacing: CheinRadius.xs) {
                     Image(systemName: "camera")
@@ -1872,7 +1875,7 @@ struct L06ChatView: View {
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                 .background(CheinColor.accent.opacity(0.18), in: CheinRadius.continuous(CheinRadius.s))
                         } else {
-                            L06ChatPhoto(seed: L06ChatPhoto.seed(item.id))
+                            L06ChatPhoto(path: L06ChatPhoto.cover(topic: item.id))
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         }
@@ -2184,12 +2187,12 @@ final class L06ChatBox: ObservableObject {
         }
     }
 
-    func append(kind: L06Bubble.Kind, text: CheinCopy, detail: CheinCopy? = nil, topicID: String? = nil, session: L06Session, duration: Int = 0) {
+    func append(kind: L06Bubble.Kind, text: CheinCopy, detail: CheinCopy? = nil, topicID: String? = nil, session: L06Session, duration: Int = 0, src: String? = nil) {
         serial += 1
         let fail = phase == "failed" || phase == "offline"
         let reply = replyID
         let stamp = !messages.contains { $0.time?.zh == "刚刚" }
-        let bubble = L06Bubble(id: "local-\(serial)", author: "me", kind: kind, text: text, detail: detail, time: stamp ? CheinCopy(zh: "刚刚", en: "Just now") : nil, topicID: topicID, read: false, failed: false, duration: duration, replyTo: reply, sending: true, progress: nil)
+        let bubble = L06Bubble(id: "local-\(serial)", author: "me", kind: kind, text: text, detail: detail, time: stamp ? CheinCopy(zh: "刚刚", en: "Just now") : nil, topicID: topicID, read: false, failed: false, duration: duration, replyTo: reply, sending: true, progress: nil, src: src)
         withAnimation(CheinMotion.pop) {
             replyID = nil
             messages.append(bubble)
@@ -2268,7 +2271,7 @@ final class L06ChatBox: ObservableObject {
         case "lin":
             return [
                 L06Bubble(id: "lin-1", author: "lin", kind: .text, text: CheinCopy(zh: "今天沿着街区找到了一处新的城市细节。", en: "Found a new city detail along the neighborhood today."), time: CheinCopy(zh: "昨天 18:30", en: "Yesterday 18:30")),
-                L06Bubble(id: "lin-2", author: "me", kind: .image, text: CheinCopy(zh: "图片", en: "Image"), read: true),
+                L06Bubble(id: "lin-2", author: "me", kind: .image, text: CheinCopy(zh: "图片", en: "Image"), read: true, src: "shanghai-slice.jpg"),
                 L06Bubble(id: "lin-3", author: "lin", kind: .text, text: CheinCopy(zh: "这个角度绝了", en: "This angle is perfect"))
             ]
         case "hub":
@@ -2314,8 +2317,8 @@ final class L06ChatBox: ObservableObject {
             ]
         case "c1~photo":
             return [
-                L06Bubble(id: "c1p-1", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image"), time: CheinCopy(zh: "昨天 22:10", en: "Yesterday 22:10")),
-                L06Bubble(id: "c1p-2", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image")),
+                L06Bubble(id: "c1p-1", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image"), time: CheinCopy(zh: "昨天 22:10", en: "Yesterday 22:10"), src: "shanghai-slice.jpg"),
+                L06Bubble(id: "c1p-2", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image"), src: "fe-night.jpg"),
                 L06Bubble(id: "c1p-3", author: "mo", kind: .text, text: CheinCopy(zh: "这组好出片！", en: "This set looks great!"), reacts: ["🔥": ["host", "lin"]])
             ]
         case "c2~notice":
@@ -2340,7 +2343,7 @@ final class L06ChatBox: ObservableObject {
         case "c2":
             return [
                 L06Bubble(id: "c2-1", author: "you", kind: .text, text: CheinCopy(zh: "第二站的照片已上传", en: "Stop 2 photo uploaded"), time: CheinCopy(zh: "昨天 16:40", en: "Yesterday 16:40")),
-                L06Bubble(id: "c2-2", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image"))
+                L06Bubble(id: "c2-2", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image"), src: "shanghai-slice.jpg")
             ]
         case "c3":
             return [
@@ -2356,7 +2359,7 @@ final class L06ChatBox: ObservableObject {
                 L06Bubble(id: "c1-1", author: "host", kind: .text, text: CheinCopy(zh: "各位今晚的外滩夜行照常，天气不错 🌙", en: "Tonight's Bund Night Walk is on as usual. Nice weather 🌙"), time: CheinCopy(zh: "今天 18:02", en: "Today 18:02")),
                 L06Bubble(id: "c1-2", author: "lin", kind: .text, text: CheinCopy(zh: "收到，我带两位朋友", en: "Got it, I'm bringing two friends"), reacts: ["👍": ["host", "you"]]),
                 L06Bubble(id: "c1-3", author: "host", kind: .location, text: CheinCopy(zh: "老码头", en: "Old Dock"), detail: CheinCopy(zh: "上海市黄浦区中山南路 505 号", en: "505 Zhongshan South Road, Huangpu District, Shanghai")),
-                L06Bubble(id: "c1-4", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image")),
+                L06Bubble(id: "c1-4", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image"), src: "fe-night.jpg"),
                 L06Bubble(id: "c1-5", author: "host", kind: .text, text: CheinCopy(zh: "群主：今晚 19:30 老码头集合 @探索者 记得带上次的通关卡", en: "Group owner: meet at the Old Dock at 19:30 tonight @Explorer remember to bring last time’s clear card"), time: CheinCopy(zh: "21:04", en: "21:04"))
             ]
         }

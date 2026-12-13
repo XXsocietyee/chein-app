@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 @MainActor
 struct L06Label: View {
@@ -261,7 +262,9 @@ struct L06Avatar: View {
     var body: some View {
         ZStack {
             Circle().fill(L06People.color(id))
-            if let systemImage {
+            if systemImage == nil, let path = L06People.picture(id) {
+                CheinPicture(path).clipShape(Circle())
+            } else if let systemImage {
                 Image(systemName: systemImage)
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)

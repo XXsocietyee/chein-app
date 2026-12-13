@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 /// channel-chat in the Discord style — proto/pages/channel/discord.js l.337–434 (nav title block, welcome header,
 /// 5-minute author bursts, day dividers, role tags, embeds with an accent bar, reply hook, send status, typing line,
@@ -380,7 +381,7 @@ extension L06ChatView {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .image:
-            L06ChatPhoto(seed: L06ChatPhoto.seed(bubble.id))
+            L06ChatPhoto(bubble: bubble)
                 .frame(width: 220, height: 165)
                 .overlay {
                     if let progress = bubble.progress, progress < 100 {
@@ -465,7 +466,7 @@ extension L06ChatView {
                 }
             }
             if bubble.kind == .route {
-                L06ChatPhoto(seed: L06ChatPhoto.seed(bubble.topicID ?? bubble.id))
+                L06ChatPhoto(bubble: bubble)
                     .frame(height: 112)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
                     .padding(.top, CheinRadius.xs / 2)
