@@ -9,6 +9,7 @@ struct L02TopicList: View {
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
     @State private var chip = 0
+    @State private var citySheet = false
 
     private let chips: [CheinCopy] = [
         .init(zh: "全部", en: "All"),
@@ -38,6 +39,11 @@ struct L02TopicList: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .scrollDismissesKeyboard(.interactively)
+        .overlay {
+            if citySheet {
+                L02MCCitySheet(onClose: { citySheet = false })
+            }
+        }
         .l02Screen()
     }
 
@@ -101,7 +107,7 @@ struct L02TopicList: View {
                 title: CheinCopy(zh: "暂时没有主题", en: "No themes right now").text(lang),
                 detail: CheinCopy(zh: "这个城市还没有推荐主题，换个城市看看", en: "No recommended themes in this city yet. Try another city").text(lang),
                 symbol: "point.topleft.down.curvedto.point.bottomright.up",
-                action: { session.open(CheinLink.to("city-picker")) },
+                action: { citySheet = true },
                 actionTitle: L02Copy.switchCity.text(lang)
             )
         } else if showsList {

@@ -15,6 +15,7 @@ struct L02HomeFeed: View {
     @State private var retryingMore: Set<Int> = []
     @State private var loadingMore = false
     @State private var address: (String, String)?
+    @State private var citySheet = false
     @State private var splashStart = Date()
     @State private var recoID: String?
     @State private var xmasID: String?
@@ -49,6 +50,10 @@ struct L02HomeFeed: View {
                     self.address = nil
                     session.say(outcome, lang)
                 }
+            }
+            if citySheet {
+                L02MCCitySheet(onClose: { citySheet = false })
+                    .zIndex(1)
             }
         }
         .l02Screen()
@@ -512,7 +517,7 @@ struct L02HomeFeed: View {
                         title: CheinCopy(zh: "这个城市还没有推荐主题", en: "No recommended themes in this city yet").text(lang),
                         detail: CheinCopy(zh: "换个城市看看，或者去搜索", en: "Try another city, or search").text(lang),
                         actionTitle: L02Copy.switchCity.text(lang)
-                    ) { session.open(CheinLink.to("city-picker")) }
+                    ) { citySheet = true }
                     .padding(.horizontal, L02HFMetric.gutter)
                 }
             } else {
@@ -693,7 +698,7 @@ struct L02HomeFeed: View {
                 title: CheinCopy(zh: "附近暂时没有主题", en: "No themes nearby right now").text(lang),
                 detail: CheinCopy(zh: "换个城市看看，或者去搜索", en: "Try another city, or search").text(lang),
                 actionTitle: L02Copy.switchCity.text(lang)
-            ) { session.open(CheinLink.to("city-picker")) }
+            ) { citySheet = true }
             .padding(.horizontal, L02HFMetric.gutter)
             .frame(maxHeight: .infinity)
         } else {
