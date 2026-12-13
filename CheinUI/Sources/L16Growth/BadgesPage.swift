@@ -578,34 +578,31 @@ private struct L16Badge3DCoin: View, Animatable {
         }
         .frame(width: side, height: side)
         .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.25)
-        .shadow(color: Color(red: 232 / 255, green: 162 / 255, blue: 58 / 255).opacity(0.22), radius: CheinSpace.titleToContent, y: CheinRadius.s)
     }
 
-    /// `.face`: radial gold from a top-left highlight, a translucent inner rim and a darker lower edge.
+    /// `.face`: `radial-gradient(circle at 35% 30%, #fff3b0, #e6b84a 45%, #a77a1c)`, inset 10px white .25 rim,
+    /// inset bottom shade, `#3a2a00` ink. Prototype coin gold is not in CheinDesign (frozen), so lane-local.
     private func face<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        ZStack {
-            // Prototype coin gold (growth.js `#E8C55A` → `#E8A23A`); not in CheinDesign (frozen), so lane-local.
-            Circle().fill(LinearGradient(
-                colors: [Color(red: 232 / 255, green: 197 / 255, blue: 90 / 255), Color(red: 232 / 255, green: 162 / 255, blue: 58 / 255)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ))
+        let gold = Gradient(stops: [
+            .init(color: Color(red: 255 / 255, green: 243 / 255, blue: 176 / 255), location: 0),
+            .init(color: Color(red: 230 / 255, green: 184 / 255, blue: 74 / 255), location: 0.45),
+            .init(color: Color(red: 167 / 255, green: 122 / 255, blue: 28 / 255), location: 1),
+        ])
+        return ZStack {
             Circle().fill(RadialGradient(
-                colors: [CheinColor.primaryFill.opacity(0.8), Color.clear],
+                gradient: gold,
                 center: UnitPoint(x: 0.35, y: 0.3),
                 startRadius: 0,
-                endRadius: side * 0.45
+                endRadius: side * 0.81
             ))
-            Circle().fill(RadialGradient(
-                colors: [Color.clear, CheinColor.ground.opacity(0.35)],
-                center: UnitPoint(x: 0.35, y: 0.3),
-                startRadius: side * 0.3,
-                endRadius: side * 0.8
+            Circle().fill(LinearGradient(
+                colors: [Color.clear, Color.clear, Color.black.opacity(0.25)],
+                startPoint: .top,
+                endPoint: .bottom
             ))
-            Circle().fill(LinearGradient(colors: [Color.clear, CheinColor.ground.opacity(0.2)], startPoint: .center, endPoint: .bottom))
-            Circle().strokeBorder(CheinColor.textPrimary.opacity(0.25), lineWidth: CheinRadius.xs + CheinRadius.xs / 4)
+            Circle().strokeBorder(Color.white.opacity(0.25), lineWidth: CheinRadius.s - CheinRadius.xs / 4)
             content()
-                .foregroundStyle(CheinColor.primaryText.opacity(0.78))
+                .foregroundStyle(Color(red: 58 / 255, green: 42 / 255, blue: 0))
         }
         .frame(width: side, height: side)
     }
