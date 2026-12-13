@@ -99,6 +99,8 @@ struct CityStampPage: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
+            // .live: the viewfinder drifts like a hand-held camera while it waits for the shutter.
+            .modifier(L04Sway(active: mode == "cam"))
             if mode == "cam" {
                 VStack {
                     Text(L04Copy.aim.text(lang))
@@ -372,7 +374,8 @@ struct CityStampPage: View {
         .frame(height: L04Metric.tile)
         .scaleEffect(armed ? 1.04 : 1)
         .offset(y: armed ? -CheinRadius.xs : 0)
-        .animation(CheinMotion.glass, value: armed)
+        .animation(CheinMotion.pop, value: armed)
+        .cheinHaptic(.selection, trigger: armed)
         .accessibilityLabel(Text(L04Copy.c("信箱", "Mailbox").text(lang)))
     }
 
@@ -429,7 +432,8 @@ struct CityStampPage: View {
             guard paperOut == false else { return }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(150))
-                withAnimation(CheinMotion.sheet) { paperOut = true }
+                // The slip feeds out of the printer over ~1.6 s, as in the prototype.
+                withAnimation(CheinMotion.sheet.speed(0.22)) { paperOut = true }
                 try? await Task.sleep(for: .milliseconds(1550))
                 scratchReady = true
             }
@@ -680,8 +684,10 @@ private struct ScratchCard: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
             if revealed == false {
                 cover
+                    .transition(.opacity)
             }
         }
+        .animation(CheinMotion.glass, value: revealed)
         .background(ink.opacity(0.06), in: CheinRadius.continuous(CheinRadius.xs))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(revealed ? poem : label))

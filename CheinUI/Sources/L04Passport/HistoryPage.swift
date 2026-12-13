@@ -160,14 +160,18 @@ struct HistoryPage: View {
 
     private var cards: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            ForEach(runs) { run in
-                if let month = run.month {
-                    Text(month.text(lang))
-                        .font(.chein(.footnote, weight: .bold))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .padding(.horizontal, CheinSpace.side)
+            ForEach(Array(runs.enumerated()), id: \.element.id) { index, run in
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    if let month = run.month {
+                        Text(month.text(lang))
+                            .font(.chein(.footnote, weight: .bold))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .padding(.horizontal, CheinSpace.side)
+                    }
+                    runCard(run)
                 }
-                runCard(run)
+                // rjin: each card rises 0.06 s after the one above; a card read in by 加载更多 rises on its own.
+                .l04Rise(run.id == L04Data.extraRun.id ? 0 : index, step: 0.06)
             }
         }
     }
