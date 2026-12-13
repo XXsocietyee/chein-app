@@ -90,8 +90,8 @@ private enum L02SQData {
 
     static var seed: [L02Comment] {
         [
-            L02Comment(id: "c1", who: .init(zh: "林野", en: "Lin Ye"), when: .init(zh: "08-05 10:00", en: "Aug 5 10:00"), text: .init(zh: "今天沿着街区找到了一处新的城市细节。", en: "Found a new city detail along the neighborhood today."), likes: 3, liked: false, followed: false, mine: false, removed: false),
-            L02Comment(id: "c2", who: .init(zh: "阿柚", en: "Ayou"), when: .init(zh: "08-06 21:13", en: "Aug 6 21:13"), text: .init(zh: "南翔小笼那个窗口真的要排很久，建议工作日去。", en: "The Nanxiang soup dumpling window really has a long line. Go on a weekday."), likes: 1, liked: false, followed: true, mine: false, removed: false)
+            L02Comment(id: "c1", who: .init(zh: "林野", en: "Lin Ye"), when: .init(zh: "08-05 10:00", en: "08-05 10:00"), text: .init(zh: "今天沿着街区找到了一处新的城市细节。", en: "Found a new city detail along the neighborhood today."), likes: 3, liked: false, followed: false, mine: false, removed: false),
+            L02Comment(id: "c2", who: .init(zh: "阿柚", en: "Ayou"), when: .init(zh: "08-06 21:13", en: "08-06 21:13"), text: .init(zh: "南翔小笼那个窗口真的要排很久，建议工作日去。", en: "The Nanxiang soup dumpling window really has a long line. Go on a weekday."), likes: 1, liked: false, followed: true, mine: false, removed: false)
         ]
     }
 }
@@ -241,8 +241,14 @@ struct L02Square: View {
     private var author: CheinCopy { own ? L02SQData.me : (basePost?.who ?? L02SQData.hubName) }
 
     private var when: CheinCopy {
-        if own { return CheinCopy(zh: "2 小时前", en: "2 hours ago") }
-        return basePost?.when ?? CheinCopy(zh: "405天前", en: "405d ago")
+        // proto.js enDates: "N 小时前" → "Nh ago", "N天前" → "Nd ago".
+        if own { return CheinCopy(zh: "2 小时前", en: "2h ago") }
+        guard let post = basePost else { return CheinCopy(zh: "405天前", en: "405d ago") }
+        if post.when.zh.hasSuffix(" 小时前") {
+            let hours = post.when.zh.replacingOccurrences(of: " 小时前", with: "")
+            return CheinCopy(zh: post.when.zh, en: "\(hours)h ago")
+        }
+        return post.when
     }
 
     private var pics: [L02SQPic] {
@@ -495,7 +501,7 @@ struct L02Square: View {
             HStack(spacing: L02SQMetric.gap) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     Text(CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project").text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
+                        .font(.chein(.subhead, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l02Wrap()
                     Text(CheinCopy(zh: "已完成 · 4 个节点 · 9.4 km", en: "Completed · 4 nodes · 9.4 km").text(lang))
@@ -1052,7 +1058,7 @@ struct L02Square: View {
 
     private var viewerBody: some View {
         let list = pics
-        return VStack(spacing: CheinSpace.cardGap * 7 / 8) {
+        return VStack(spacing: 0) {
             HStack {
                 Text("\(min(viewerIndex, max(list.count - 1, 0)) + 1) / \(list.count)")
                     .font(.chein(.footnote))
@@ -1063,6 +1069,7 @@ struct L02Square: View {
                     .accessibilityLabel(Text(L02Copy.close.text(lang)))
             }
             .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, L02SQMetric.gap)
             TabView(selection: $viewerIndex) {
                 ForEach(Array(list.enumerated()), id: \.element.id) { index, pic in
                     L02SQPicView(pic: pic, large: true)
@@ -1086,6 +1093,7 @@ struct L02Square: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.cardGap * 7 / 8)
         }
         .padding(.bottom, CheinSpace.sectionTop)
     }
