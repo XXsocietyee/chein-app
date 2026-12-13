@@ -1938,7 +1938,8 @@ struct OnbAccountPage: View {
                         .padding(.top, 12)
                         .padding(.bottom, 10)
                     L01Text(CheinCopy(zh: "印章先存在这台手机上。登录后会存进账号，换手机也不会丢。", en: "Your stamps are on this phone for now. Sign in to save them to your account so a new phone won't lose them."))
-                        .font(.chein(.body))
+                        .font(.chein(.subhead))
+                        .lineSpacing(4) // `.onb-sub`: 15 px / 1.5
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     VStack(spacing: 10) {
                         L01OnbPill(title: CheinCopy(zh: "登录并保存", en: "Sign in and save")) { open("save") }
