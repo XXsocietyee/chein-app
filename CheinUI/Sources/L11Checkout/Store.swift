@@ -469,10 +469,10 @@ final class L11Store {
             payPhase = .loading
             sheet = .result
             Task {
-                try? await Task.sleep(for: .seconds(1))
+                try? await Task.sleep(for: .milliseconds(1000))
                 payPhase = .ok
                 pulse(.success)
-                try? await Task.sleep(for: .seconds(1))
+                try? await Task.sleep(for: .milliseconds(1100))
                 payBusy = false
                 goSuccess()
             }
@@ -493,10 +493,10 @@ final class L11Store {
         payPhase = .loading
         sheet = .result
         Task {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .milliseconds(1400))
             payPhase = .ok
             pulse(.success)
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .milliseconds(1200))
             goSuccess()
         }
     }
@@ -505,10 +505,11 @@ final class L11Store {
         payPhase = .loading
         sheet = .result
         Task {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .milliseconds(1100))
             payPhase = .fail
             pulse(.error)
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .milliseconds(1600))
+            guard sheet == .result else { return }
             sheet = nil
             checkoutState = "submit-failed"
         }
@@ -518,8 +519,9 @@ final class L11Store {
         payPhase = .loading
         sheet = .result
         Task {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .milliseconds(1300))
             sheet = nil
+            try? await Task.sleep(for: .milliseconds(320))
             dialog = .pendingPay
             pulse(.warning)
         }
@@ -540,7 +542,15 @@ final class L11Store {
         successState = total > 0 ? "normal" : "free"
         sheet = nil
         dialog = nil
-        path.append(L11Dest("checkout-success", state: successState))
+        let next = L11Dest("checkout-success", state: successState, params: [
+            "aid": aid, "tid": tid, "qty": "\(qty)", "total": "\(total)"
+        ])
+        Task {
+            // The prototype closes the result sheet first, then pushes 260 ms later.
+            try? await Task.sleep(for: .milliseconds(260))
+            path.append(next)
+            pulse(.success)
+        }
     }
 
     func joinWaitlist(lang: CheinLang) {

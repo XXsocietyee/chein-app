@@ -13,10 +13,6 @@ struct CheckoutView: View {
     @State private var consentShake = 0
     @State private var notice: CheckoutNotice?
     @State private var childAges = [8, 5]
-    @State private var openAge: Int?
-    @State private var swipeX: CGFloat = 0
-    @State private var swiping = false
-    @State private var pageWidth: CGFloat = 1
 
     private var state: String { store.checkoutState }
     private var activity: L11Activity { store.activity }
@@ -85,13 +81,6 @@ struct CheckoutView: View {
             }
         }
         .animation(CheinMotion.pop, value: notice)
-        .offset(x: swipeX)
-        .simultaneousGesture(swipeBack)
-        .background(
-            GeometryReader { geo in
-                Color.clear.onAppear { pageWidth = geo.size.width }
-            }
-        )
         .l11Nav(title: t("结算", "Checkout"), back: { store.pop() }, trailing: { EmptyView() })
         .task(id: state) { await follow(state) }
         .onChange(of: store.promo) { _, next in
@@ -146,7 +135,7 @@ struct CheckoutView: View {
             title: t("外滩夜行俱乐部成员价 · 已减 ¥10", "Bund Night Walk Club member price · ¥10 off"),
             detail: t("。俱乐部活动按成员身份自动计价，无需优惠券。", ". Club event prices are based on your membership automatically. No coupon needed."),
             detailColor: CheinColor.success,
-            fill: CheinColor.secondaryFill
+            fill: CheinColor.success.opacity(0.13)
         )
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
@@ -159,7 +148,7 @@ struct CheckoutView: View {
             title: t("支付通道维护中", "Payment channel under maintenance"),
             detail: t("，预计 10 分钟恢复。你的报名信息已保存，恢复后会发通知提醒你回来付款。", " About 10 minutes to recover. Your sign-up info is saved, and we'll notify you to come back and pay once it's restored."),
             detailColor: CheinColor.warning,
-            fill: CheinColor.secondaryFill
+            fill: CheinColor.warning.opacity(0.14)
         )
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
@@ -197,44 +186,34 @@ struct CheckoutView: View {
             Text(t("年龄", "Age"))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
-            VStack(alignment: .trailing, spacing: CheinRadius.xs) {
-                Button {
-                    withAnimation(CheinMotion.pop) {
-                        openAge = openAge == index ? nil : index
+            Menu {
+                Picker(t("\(title)的年龄", "Age for \(title)"), selection: Binding(
+                    get: { childAges[index] },
+                    set: { next in
+                        childAges[index] = next
+                        store.pulse(.selection)
                     }
-                    store.pulse(.selection)
-                } label: {
+                )) {
+                    ForEach(1...15, id: \.self) { age in
+                        Text(ageLabel(age)).tag(age)
+                    }
+                }
+            } label: {
+                HStack(spacing: CheinRadius.xs) {
                     Text(ageLabel(childAges[index]))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: Capsule())
+                        .contentTransition(.numericText())
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
                 }
-                .buttonStyle(L11SheetsPressStyle())
-                .accessibilityLabel(t("\(title)的年龄", "Age for \(title)"))
-                if openAge == index {
-                    VStack(spacing: 0) {
-                        ForEach(1...15, id: \.self) { age in
-                            Button {
-                                childAges[index] = age
-                                withAnimation(CheinMotion.pop) { openAge = nil }
-                                store.pulse(.selection)
-                            } label: {
-                                Text(ageLabel(age))
-                                    .font(.chein(.body))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            }
-                            .buttonStyle(L11SheetsPressStyle())
-                        }
-                    }
-                    .frame(width: CheinSpace.rowHeight + CheinSpace.side)
-                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                    .transition(.scale(scale: 0.92).combined(with: .opacity))
-                }
+                .padding(.horizontal, CheinRadius.s)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
             }
+            .accessibilityLabel(t("\(title)的年龄", "Age for \(title)"))
+            .animation(CheinMotion.pop, value: childAges[index])
         }
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
@@ -319,7 +298,7 @@ struct CheckoutView: View {
             }
             .padding(CheinSpace.side)
             .frame(minHeight: CheinHit.minimum)
-            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+            .background(CheinColor.accent.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
         }
         .buttonStyle(L11SheetsPressStyle())
         .padding(.horizontal, CheinSpace.side)
@@ -1178,8 +1157,12 @@ struct CheckoutView: View {
     private func noticeCard(_ notice: CheckoutNotice) -> some View {
         ZStack {
             CheinColor.ground
+                .opacity(0.72)
                 .ignoresSafeArea()
-                .onTapGesture { self.notice = nil }
+                .onTapGesture {
+                    self.notice = nil
+                    store.pulse(.selection)
+                }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 Text(notice == .price
                      ? t("价格已更新", "Price updated")
@@ -1205,7 +1188,7 @@ struct CheckoutView: View {
                 } else {
                     CheinButton(t("去支付", "Pay")) {
                         self.notice = nil
-                        store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
+                        store.go(CheinLink.to("order-detail"), params: ["id": "o2"])
                     }
                     CheinButton(t("取消旧订单", "Cancel old order"), kind: .secondary) {
                         self.notice = nil
@@ -1312,30 +1295,12 @@ struct CheckoutView: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
-    }
-
-    private var swipeBack: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.s)
-            .onChanged { value in
-                if swiping == false {
-                    swiping = value.startLocation.x < CheinSpace.side + CheinRadius.s
-                }
-                if swiping {
-                    swipeX = max(0, value.translation.width)
-                }
-            }
-            .onEnded { value in
-                let armed = swiping || value.startLocation.x < CheinSpace.side + CheinRadius.s
-                swiping = false
-                guard armed else { return }
-                if value.translation.width > pageWidth * 0.5 {
-                    withAnimation(CheinMotion.swipeBackFinish) { swipeX = pageWidth }
-                    store.pop()
-                } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { swipeX = 0 }
-                }
-            }
+        .background(tint.opacity(0.1), in: CheinRadius.continuous(CheinRadius.s))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.s)
+                .strokeBorder(tint.opacity(0.32), lineWidth: 0.5)
+        }
+        .transition(.opacity.combined(with: .offset(y: 14)))
     }
 
     private func t(_ zh: String, _ en: String) -> String {
