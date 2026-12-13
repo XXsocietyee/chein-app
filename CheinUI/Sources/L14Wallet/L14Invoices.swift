@@ -121,6 +121,10 @@ struct L14InvoiceList: View {
             }
             .buttonStyle(L14Press())
 
+            // `.bt`: the amount row sits under a hairline.
+            L14Rule(inset: 0)
+                .padding(.top, CheinRadius.xs / 2)
+
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: CheinRadius.xs) {
                     amountButton(invoice, open: open)

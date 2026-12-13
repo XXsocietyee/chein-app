@@ -248,17 +248,27 @@ final class L14Session: ObservableObject {
     private var routeSeq: Int
     private var titleSeq = 10
 
-    init(pageID: String, state: String, lang: CheinLang) {
+    init(pageID: String, state: String, lang: CheinLang, params: [String: String] = [:]) {
         self.lang = lang
-        var titleID: String?
-        if pageID == "invoice-title-edit", state == "edit" {
+        var titleID: String? = pageID == "invoice-title-edit" ? params["id"] : nil
+        if pageID == "invoice-title-edit", state == "edit", titleID == nil {
             titleID = "h1"
         }
+        let invoiceID = pageID == "invoice-detail" ? (params["id"] ?? "i1") : "i1"
         routeSeq = 1
-        routes = [L14Route(token: 1, pageID: pageID, state: state, invoiceID: "i1", titleID: titleID)]
+        routes = [L14Route(token: 1, pageID: pageID, state: state, invoiceID: invoiceID, titleID: titleID, params: params)]
         titles = L14Fixture.titles
         invoices = L14Fixture.invoices
-        selectedTitleID = "h1"
+        selectedTitleID = L14Fixture.titles.first(where: \.isDefault)?.id ?? "h1"
+        seedApply(pageID: pageID, params: params)
+    }
+
+    /// invoice-apply opened from an order (`params.order`) starts with that order ticked, like the prototype's
+    /// `AP.sel.o1 = true; AP.issuer = 'g1'` — only when nothing is selected yet.
+    func seedApply(pageID: String, params: [String: String]) {
+        guard pageID == "invoice-apply", params["order"] != nil, selectedOrders.isEmpty else { return }
+        selectedOrders = ["o1"]
+        issuerID = "g1"
     }
 
     var route: L14Route { routes[routes.count - 1] }
@@ -310,7 +320,8 @@ final class L14Session: ObservableObject {
             dialog = nil
             guard known else { return }
             routeSeq += 1
-            routes.append(L14Route(token: routeSeq, pageID: pageID, state: state, invoiceID: invoiceID ?? "i1", titleID: titleID, params: params))
+            routes.append(L14Route(token: routeSeq, pageID: pageID, state: state, invoiceID: invoiceID ?? params["id"] ?? "i1", titleID: titleID, params: params))
+            seedApply(pageID: pageID, params: params)
         }
     }
 

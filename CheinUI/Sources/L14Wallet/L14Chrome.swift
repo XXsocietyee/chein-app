@@ -46,17 +46,18 @@ struct L14Page<Content: View, Footer: View>: View {
     @ViewBuilder var footer: () -> Footer
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if showsLargeTitle {
-                        L14LargeTitle(text: session.largeTitle())
-                    }
-                    content()
+        // The footer is a bottom inset, so rows scroll on under its fade like the sticky `.ticketing-b-foot`.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if showsLargeTitle {
+                    L14LargeTitle(text: session.largeTitle())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, CheinSpace.sectionTop)
+                content()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             footer()
         }
     }
@@ -71,7 +72,31 @@ struct L14Footer<Content: View>: View {
             .padding(.top, CheinRadius.s)
             .padding(.bottom, CheinSpace.sectionTop)
             .frame(maxWidth: .infinity)
-            .background(CheinColor.ground)
+            .background {
+                // `.ticketing-b-foot`: content fades out under the bar (clear → page ground by 35%).
+                LinearGradient(
+                    stops: [
+                        Gradient.Stop(color: CheinColor.ground.opacity(0), location: 0),
+                        Gradient.Stop(color: CheinColor.ground, location: 0.35)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .padding(.top, -CheinSpace.side)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+            }
+    }
+}
+
+/// Row hairline (`.ticketing-b-row + .ticketing-b-row::before`): 0.5pt line, inset from the leading edge.
+struct L14Rule: View {
+    var inset: CGFloat = CheinSpace.side
+
+    var body: some View {
+        Divider()
+            .padding(.leading, inset)
+            .accessibilityHidden(true)
     }
 }
 
@@ -611,14 +636,19 @@ struct L14KV: View {
     var showsCopy = false
     /// Counts and totals roll to the new number (`.numericText`).
     var rolls = false
+    /// Draws the hairline above this row (every row after the first in a group).
+    var rule = false
     var action: (() -> Void)?
 
     var body: some View {
-        if let action {
-            Button(action: action) { label }
-                .buttonStyle(L14Press())
-        } else {
-            label
+        VStack(spacing: 0) {
+            if rule { L14Rule() }
+            if let action {
+                Button(action: action) { label }
+                    .buttonStyle(L14Press())
+            } else {
+                label
+            }
         }
     }
 

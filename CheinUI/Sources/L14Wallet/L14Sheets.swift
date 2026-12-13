@@ -400,7 +400,7 @@ struct L14SheetScrollKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
-/// `.ticketing-b-stage`: dots joined by a line; reached stages are lit.
+/// `.ticketing-b-stage`: dots joined by a grey line; only reached dots turn green (the line never lights).
 struct L14StageTrack: View {
     let stages: [(String, Bool)]
 
@@ -408,13 +408,11 @@ struct L14StageTrack: View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(stages.indices, id: \.self) { index in
                 let on = stages[index].1
-                let prevOn = index > 0 && stages[index - 1].1
-                let nextOn = index + 1 < stages.count && stages[index + 1].1
                 VStack(spacing: CheinRadius.xs) {
                     ZStack {
                         HStack(spacing: 0) {
-                            segment(visible: index > 0, lit: on && prevOn)
-                            segment(visible: index + 1 < stages.count, lit: on && nextOn)
+                            segment(visible: index > 0)
+                            segment(visible: index + 1 < stages.count)
                         }
                         Circle()
                             .fill(on ? CheinColor.success : CheinColor.secondaryFill)
@@ -436,9 +434,9 @@ struct L14StageTrack: View {
         .padding(.vertical, CheinRadius.xs)
     }
 
-    private func segment(visible: Bool, lit: Bool) -> some View {
+    private func segment(visible: Bool) -> some View {
         Rectangle()
-            .fill(lit ? CheinColor.success : CheinColor.secondaryFill)
+            .fill(CheinColor.secondaryFill)
             .frame(maxWidth: .infinity)
             .frame(height: 2)
             .opacity(visible ? 1 : 0)
