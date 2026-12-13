@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct CityStampPage: View {
     let state: String
@@ -95,11 +96,8 @@ struct CityStampPage: View {
 
     private var finder: some View {
         ZStack {
-            LinearGradient(
-                colors: [CheinColor.warning.opacity(0.85), CheinColor.surface, CheinColor.ground],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            // `.§cam` paints RJ.covers[2] (flavor-tour.jpg) centre/cover behind the viewfinder.
+            CheinPicture("flavor-tour.jpg")
             // .live: the viewfinder drifts like a hand-held camera while it waits for the shutter.
             .modifier(L04Sway(active: mode == "cam"))
             if mode == "cam" {
@@ -297,7 +295,7 @@ struct CityStampPage: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 L04Hit(haptic: .light) { session.open(CheinLink.to("city-stamp"), state: "cam") } label: {
-                    placePhoto
+                    shotPhoto
                         .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinSpace.titleToContent + CheinRadius.s)
                         .clipShape(CheinRadius.continuous(CheinRadius.xs / 2))
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -354,30 +352,19 @@ struct CityStampPage: View {
             }
     }
 
+    /// `.§box`: the prototype's mailbox picture (roam-journey/mailbox.png), 150pt wide, deep drop shadow,
+    /// lifting 8pt and growing 4% while the note is held over it.
     private var mailbox: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: CheinRadius.xs / 2, style: .continuous)
-                .fill(CheinColor.surface)
-                .frame(width: CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
-                .offset(y: CheinSpace.sectionTop)
-            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                .fill(paper)
-                .frame(width: L04Metric.seal - CheinSpace.side, height: CheinSpace.rowHeight + CheinRadius.s)
-            Capsule()
-                .fill(ink)
-                .frame(width: CheinSpace.rowHeight, height: CheinRadius.xs)
-                .offset(y: -CheinRadius.xs)
-            RoundedRectangle(cornerRadius: CheinRadius.xs / 4, style: .continuous)
-                .fill(armed ? CheinColor.destructive : CheinColor.warning)
-                .frame(width: CheinRadius.xs, height: CheinSpace.sectionTop)
-                .offset(x: CheinSpace.rowHeight - CheinSpace.side, y: -CheinSpace.sectionTop)
-        }
-        .frame(height: L04Metric.tile)
-        .scaleEffect(armed ? 1.04 : 1)
-        .offset(y: armed ? -CheinRadius.xs : 0)
-        .animation(CheinMotion.pop, value: armed)
-        .cheinHaptic(.selection, trigger: armed)
-        .accessibilityLabel(Text(L04Copy.c("信箱", "Mailbox").text(lang)))
+        CheinPicture("roam-journey/mailbox.png", mode: .fit)
+            .frame(width: L04Metric.mailbox, height: L04Metric.mailbox)
+            .shadow(color: CheinColor.ground.opacity(0.6), radius: CheinSpace.side, y: CheinSpace.titleToContent - CheinRadius.xs / 2)
+            .frame(height: L04Metric.tile)
+            .scaleEffect(armed ? 1.04 : 1)
+            .offset(y: armed ? -CheinRadius.xs : 0)
+            .animation(CheinMotion.pop, value: armed)
+            .cheinHaptic(.selection, trigger: armed)
+            .accessibilityElement()
+            .accessibilityLabel(Text(L04Copy.c("信箱", "Mailbox").text(lang)))
     }
 
     private var emptyPrint: some View {
@@ -530,13 +517,14 @@ struct CityStampPage: View {
         }
     }
 
+    /// The print slip's photo is RJ.covers[5] (midlife-day.jpg), object-fit cover.
     private var placePhoto: some View {
-        LinearGradient(
-            colors: [CheinColor.warning.opacity(0.9), CheinColor.surface, CheinColor.ground],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-        .accessibilityHidden(true)
+        CheinPicture("midlife-day.jpg")
+    }
+
+    /// `.§shot.has`: the shot just taken, RJ.covers[2] (flavor-tour.jpg), cover-cropped.
+    private var shotPhoto: some View {
+        CheinPicture("flavor-tour.jpg")
     }
 
     private var barcode: some View {

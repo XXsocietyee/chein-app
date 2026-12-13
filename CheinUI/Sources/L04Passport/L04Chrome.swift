@@ -27,6 +27,8 @@ enum L04Metric {
     static var drop: CGFloat { CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.side }
     /// Shutter. One row height plus a side inset = 78.
     static var shutter: CGFloat { CheinSpace.rowHeight + CheinSpace.side }
+    /// City-stamp mailbox picture, 150pt wide in the prototype. Two row heights plus the title gap = 148.
+    static var mailbox: CGFloat { CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.titleToContent }
     /// Replay map ~240pt. Same stack as the fog map.
     static var replay: CGFloat { map }
 }
