@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // 扫一扫 (scan-entry) — proto/pages/home-search/zz-discover.js. Reached from the home feed's qr button and from
 // channel/zz-social.js "扫码添加好友". States: normal · found · invalid · no-camera · link (the universal-link
@@ -204,6 +205,7 @@ struct L02ScanEntry: View {
     private var foundCard: some View {
         L02SCCodeCard(
             symbol: "moon.stars",
+            photo: "fe-night.jpg",
             tint: CheinColor.accent,
             kicker: CheinCopy(zh: "门店码 · 外滩老码头", en: "Shop code · Old Dock, the Bund").l02(lang),
             title: CheinCopy(zh: "外滩夜行 · 第 3 站", en: "Bund Night Walk · Stop 3").l02(lang),
@@ -309,6 +311,7 @@ struct L02ScanEntry: View {
             L02SCSheetTitle(text: CheinCopy(zh: "打开链接", en: "Open link").l02(lang))
             L02SCCodeCard(
                 symbol: "fork.knife",
+                photo: "flavor-tour.jpg",
                 tint: CheinColor.warning,
                 kicker: CheinCopy(zh: "chein.app/t/CY-7Q2K · 来自 阿柚 的邀请", en: "chein.app/t/CY-7Q2K · Invite from A-You").l02(lang),
                 title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter").l02(lang),
@@ -317,7 +320,7 @@ struct L02ScanEntry: View {
             .padding(.horizontal, CheinSpace.side)
             VStack(spacing: CheinRadius.xs) {
                 CheinButton(CheinCopy(zh: "查看主题", en: "View theme").l02(lang)) {
-                    close { session.open(CheinLink.to("topic-detail")) }
+                    close { session.open(CheinLink.to("topic-detail"), item: "t1") }
                 }
                 CheinButton(CheinCopy(zh: "稍后", en: "Later").l02(lang), kind: .secondary, haptic: .light) {
                     close {}
@@ -477,6 +480,8 @@ fileprivate struct L02SCGlassPress: ButtonStyle {
 /// `.se-card`: 64 pt artwork + kicker / bold title / detail.
 fileprivate struct L02SCCodeCard: View {
     let symbol: String
+    /// zz-discover.js `.se-card img` (found = fe-night, link-open = flavor-tour).
+    let photo: String
     let tint: Color
     let kicker: String
     let title: String
@@ -508,10 +513,8 @@ fileprivate struct L02SCCodeCard: View {
 
     private var art: some View {
         ZStack {
-            LinearGradient(colors: [tint.opacity(0.55), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: symbol)
-                .font(.chein(.title3))
-                .foregroundStyle(CheinColor.textPrimary)
+            tint.opacity(0.3)
+            CheinPicture(photo)
         }
         .frame(width: L02SCMetric.thumb, height: L02SCMetric.thumb)
         .clipShape(CheinRadius.continuous(CheinRadius.s))
