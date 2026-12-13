@@ -75,6 +75,8 @@ struct L01BAmbient: View {
 /// then 恢复默认. Picking applies to 主页 and 帖文 at once and toasts the outcome.
 struct L01BUserBgSheet: View {
     @Binding var shown: Bool
+    /// False when hosted inside the shell's sheet, which already draws the glass ✕.
+    var showsClose: Bool = true
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @AppStorage(L01Pictures.bUserBgKey) private var own: String = ""
@@ -90,7 +92,9 @@ struct L01BUserBgSheet: View {
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     Spacer(minLength: CheinSpace.side)
-                    CheinGlassClose { shown = false }
+                    if showsClose {
+                        CheinGlassClose { shown = false }
+                    }
                 }
                 L01Text(CheinCopy(zh: "我的主页和帖文都会用这张图，保持模糊效果", en: "Your profile and posts both use this picture, softly blurred"))
                     .font(.chein(.footnote))

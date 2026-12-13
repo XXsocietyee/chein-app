@@ -770,46 +770,10 @@ struct L01ShellBody: View {
         }
     }
 
+    /// zz-bg.js 主页背景 — the same sheet 主页 opens (presets, upload, reset; applies to 主页 + 帖文).
     private var userBgSheet: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L01Text(CheinCopy(zh: "主页背景", en: "Profile background"))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-            L01Text(CheinCopy(zh: "我的主页和帖文都会用这张图，保持模糊效果", en: "Used behind your profile and posts, softly blurred"))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-            Button {
-                session.toast(CheinCopy(zh: "已从相册选择 · 背景已更新", en: "Picked from Photos · Background updated"))
-                session.dismissSheet()
-            } label: {
-                VStack(spacing: CheinSpace.cardGap) {
-                    Image(systemName: "camera")
-                    L01Text(CheinCopy(zh: "上传图片", en: "Upload photo"))
-                }
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-            }
-            .buttonStyle(L01PressStyle())
-            HStack(spacing: CheinSpace.cardGap) {
-                ForEach(0..<6, id: \.self) { _ in
-                    Button {
-                        session.toast(CheinCopy(zh: "背景已更新", en: "Background updated"))
-                        session.dismissSheet()
-                    } label: {
-                        RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                            .fill(CheinColor.surface)
-                            .frame(minHeight: CheinSpace.rowHeight * 2)
-                    }
-                    .buttonStyle(L01PressStyle())
-                    .accessibilityLabel(Text(CheinCopy(zh: "选这张背景", en: "Use this background").text(lang)))
-                }
-            }
-            L01Button(title: CheinCopy(zh: "恢复默认", en: "Reset to default"), kind: .secondary) {
-                session.toast(CheinCopy(zh: "已恢复默认背景", en: "Default background restored"))
-                session.dismissSheet()
-            }
-        }
+        let shown = Binding<Bool>(get: { true }, set: { isShown in if !isShown { session.dismissSheet() } })
+        return L01BUserBgSheet(shown: shown, showsClose: false)
     }
 
     private var collabSheet: some View {
