@@ -26,6 +26,11 @@ struct TeamJoinView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if phase == "code-entry" || phase == "code-error" {
+                TeamJoinCTABar { nextButton }
+            }
+        }
         .task(id: phase) { await advanceIfNeeded() }
     }
 
@@ -107,16 +112,19 @@ struct TeamJoinView: View {
             }
             .padding(.horizontal, CheinSpace.side)
 
-            L10FormButton(
-                title: CheinCopy(zh: "下一步", en: "Next"),
-                isComplete: !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                missing: CheinCopy(zh: "还差加入码", en: "Need Join code")
-            ) {
-                lookup()
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .accessibilityLabel(Text(CheinCopy(zh: "用加入码查找队伍", en: "Find a team with a join code").text(lang)))
         }
+    }
+
+    /// Prototype code-entry: 下一步 sits in the sticky `.clubs-b-cta` bar, disabled until a code is typed.
+    private var nextButton: some View {
+        L10FormButton(
+            title: CheinCopy(zh: "下一步", en: "Next"),
+            isComplete: !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            missing: CheinCopy(zh: "还差加入码", en: "Need Join code")
+        ) {
+            lookup()
+        }
+        .accessibilityLabel(Text(CheinCopy(zh: "用加入码查找队伍", en: "Find a team with a join code").text(lang)))
     }
 
     private var seats: Int {
@@ -305,5 +313,29 @@ struct TeamJoinView: View {
         withAnimation(CheinMotion.pop) { phase = "joined" }
         session.feel(.success)
         session.say(CheinCopy(zh: "已加入队伍", en: "Joined the team"), lang)
+    }
+}
+
+/// Prototype `.clubs-b-cta`: sticky bottom action bar over a fade to the page ground.
+fileprivate struct TeamJoinCTABar<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content()
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+            .padding(.bottom, CheinRadius.xs)
+            .frame(maxWidth: .infinity)
+            .background {
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.ground.opacity(0), location: 0),
+                        .init(color: CheinColor.ground, location: 0.4)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea(edges: .bottom)
+            }
     }
 }
