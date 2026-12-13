@@ -161,6 +161,10 @@ final class L20Session: ObservableObject {
     @Published var seal: L20Seal?
     /// Params for a page owned by another lane (`CheinRoutedPage`), e.g. channel-chat `id`.
     @Published var params: [String: String] = [:]
+    /// `P.play`: the active run, the finished runs (newest first) and the one just finished.
+    @Published var playRun: L20PlayRun? = L20PlayRun.seed
+    @Published var playHistory: [RecapFix] = HubGames.history
+    @Published var playLast: RecapFix?
 
     private var stack: [(String, String, [String: String])] = []
 
@@ -257,6 +261,10 @@ final class L20Session: ObservableObject {
         case ("fe-play", "pack"), ("fe-play", "dealt"), ("fe-play", "offline"), ("fe-play", "loading"), ("fe-play", "empty"), ("fe-play", "signed-out"):
             if next != "expired" { doneNodes = ["n4"] }
             heroID = nil
+        case ("play-hub", "no-active"):
+            playRun = nil
+        case ("play-hub", "active"):
+            if playRun == nil { playRun = L20PlayRun.seed }
         case ("play-lead", "broadcast"):
             sheet = .broadcast
         case ("play-lead", "not-started"):

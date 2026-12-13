@@ -147,6 +147,8 @@ struct RecapFix {
     let glyph: String
     let stats: [(String, String)]
     let stamps: [String]?
+    /// Seals collected on this run (`rec.stamps`); the recap lights that many discs (default 4) and the replay counts them (default 5).
+    var seals: Int? = nil
 }
 
 enum Recaps {
