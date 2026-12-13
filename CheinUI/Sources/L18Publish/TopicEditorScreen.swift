@@ -1184,11 +1184,12 @@ struct TopicEditorScreen: View {
                 L18TopicEdGlass(confirm: true, label: L18Copy.done) {
                     focusBlock = nil
                     if inline {
+                        // step2's ✓ is `data-state="normal"`: back to the editor, no toast
                         go("normal")
                     } else {
                         closeSheet()
+                        report(c("故事流已保存", "Story flow saved"))
                     }
-                    report(c("故事流已保存", "Story flow saved"))
                 }
             }
             .padding(.horizontal, CheinRadius.m - 2)
@@ -3527,7 +3528,8 @@ struct TopicEditorScreen: View {
             }
         default:
             let target = key == "dates" ? "fabu-dates" : key == "tickets" ? "fabu-tickets" : "fabu-identity"
-            if live != "step3" && live != "failed" { go("step3") }
+            // `P.nav.setState('step3')`: from `failed` too, so the banner gives way to the section
+            go("step3")
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 380_000_000)
                 scrollTarget = target
