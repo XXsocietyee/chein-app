@@ -1,3 +1,5 @@
+import CheinApp
+import CheinDesign
 import SwiftUI
 
 @main
@@ -22,6 +24,9 @@ struct QuestifyApp: App {
     }
     var body: some Scene {
         WindowGroup {
+            if CheinNativeUI.enabled {
+                CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage))
+            } else {
             Group {
                 #if DEBUG
                 if let designFixture = AppStoreScreenshotHarness.mountedFixtureID(arguments: ProcessInfo.processInfo.arguments) ?? fixtureArgument("--design-fixture") {
@@ -172,6 +177,7 @@ struct QuestifyApp: App {
             #if DEBUG
             .modifier(FixtureThemeDomainModifier(isFixture: sessionContainer.session == nil && !sessionContainer.isDesignFixture))
             #endif
+            }
         }
     }
 }
@@ -1275,3 +1281,17 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
     return lightPrefixes.contains(where: { id.hasPrefix($0) || id.contains("-" + $0) }) ? nil : .dark
 }
 #endif
+
+/// The native player UI built from the approved prototype (`CheinUI`). Off by default until the owner
+/// signs off; turn on with the `--chein-ui` launch argument or the `chein.nativeUI` default.
+enum CheinNativeUI {
+    static var enabled: Bool {
+        ProcessInfo.processInfo.arguments.contains("--chein-ui") || UserDefaults.standard.bool(forKey: "chein.nativeUI")
+    }
+
+    static func lang(_ stored: String) -> CheinLang {
+        if stored == AppLanguage.english.rawValue { return .en }
+        if stored == AppLanguage.simplifiedChinese.rawValue { return .zh }
+        return Locale.preferredLanguages.first?.hasPrefix("zh") == false ? .en : .zh
+    }
+}

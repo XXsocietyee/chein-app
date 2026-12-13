@@ -167,7 +167,12 @@ la_proxy=obj('la-proxy',isa='PBXContainerItemProxy',containerPortal=ident('proje
 la_dependency=obj('la-dependency',isa='PBXTargetDependency',target=la_target,targetProxy=la_proxy)
 la_embed=obj('la-embed',isa='PBXBuildFile',fileRef=la_product,settings={'ATTRIBUTES':['RemoveHeadersOnCopy']})
 la_embed_phase=obj('embed-extensions',isa='PBXCopyFilesBuildPhase',buildActionMask=2147483647,dstPath='',dstSubfolderSpec=13,files=[la_embed],name='Embed Foundation Extensions',runOnlyForDeploymentPostprocessing=0)
-target=obj('target',isa='PBXNativeTarget',buildConfigurationList=configurations('target'),buildPhases=[release_gate,src_phase,framework_phase,res_phase,embed_phase,la_embed_phase],buildRules=[],dependencies=[gltf_dependency,la_dependency],name='Questify',productName='Questify',productReference=product,productType='com.apple.product-type.application')
+# CheinUI: the native player UI (local Swift package, no remote dependencies, nothing to resolve online).
+# The app links one product, CheinApp, which pulls in every lane module.
+cheinui_ref=obj('cheinui-package',isa='XCLocalSwiftPackageReference',relativePath='CheinUI')
+cheinui_product=obj('cheinui-product',isa='XCSwiftPackageProductDependency',package=cheinui_ref,productName='CheinApp')
+objects[framework_phase]['files'].append(obj('cheinui-link',isa='PBXBuildFile',productRef=cheinui_product))
+target=obj('target',isa='PBXNativeTarget',buildConfigurationList=configurations('target'),buildPhases=[release_gate,src_phase,framework_phase,res_phase,embed_phase,la_embed_phase],buildRules=[],dependencies=[gltf_dependency,la_dependency],name='Questify',packageProductDependencies=[cheinui_product],productName='Questify',productReference=product,productType='com.apple.product-type.application')
 ui_files=[]
 for path in ui_source_paths:
     relative=str(path.relative_to(ROOT))
@@ -209,7 +214,7 @@ unit_frameworks=obj('unit-frameworks',isa='PBXFrameworksBuildPhase',buildActionM
 unit_proxy=obj('unit-proxy',isa='PBXContainerItemProxy',containerPortal=ident('project'),proxyType=1,remoteGlobalIDString=target,remoteInfo='Questify')
 unit_dependency=obj('unit-dependency',isa='PBXTargetDependency',target=target,targetProxy=unit_proxy)
 unit_target=obj('unit-target',isa='PBXNativeTarget',buildConfigurationList=unit_config_list,buildPhases=[unit_sources,unit_frameworks],buildRules=[],dependencies=[unit_dependency],name='QuestifyAppUnitTests',productName='QuestifyAppUnitTests',productReference=unit_product,productType='com.apple.product-type.bundle.unit-test')
-project=obj('project',isa='PBXProject',attributes={'LastUpgradeCheck':'1500','TargetAttributes':{ui_target:{'TestTargetID':target},unit_target:{'TestTargetID':target}}},buildConfigurationList=configurations('project'),compatibilityVersion='Xcode 14.0',developmentRegion='en',hasScannedForEncodings=0,knownRegions=['en','zh-Hans','Base'],mainGroup=group,productRefGroup=products,projectDirPath='',projectRoot='',projectReferences=[{'ProductGroup':gltf_products,'ProjectRef':gltf_project}],targets=[target,ui_target,unit_target,la_target])
+project=obj('project',isa='PBXProject',packageReferences=[cheinui_ref],attributes={'LastUpgradeCheck':'1500','TargetAttributes':{ui_target:{'TestTargetID':target},unit_target:{'TestTargetID':target}}},buildConfigurationList=configurations('project'),compatibilityVersion='Xcode 14.0',developmentRegion='en',hasScannedForEncodings=0,knownRegions=['en','zh-Hans','Base'],mainGroup=group,productRefGroup=products,projectDirPath='',projectRoot='',projectReferences=[{'ProductGroup':gltf_products,'ProjectRef':gltf_project}],targets=[target,ui_target,unit_target,la_target])
 # OpenStep property list, all strings quoted for deterministic escaping.
 def serialize(value, level=0):
     if isinstance(value,dict): return '{\n'+''.join('\t'*(level+1)+json.dumps(k)+' = '+serialize(v,level+1)+';\n' for k,v in value.items())+'\t'*level+'}'
