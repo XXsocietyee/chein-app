@@ -585,7 +585,6 @@ struct FEHero: View {
             }
         }
         .cheinHaptic(.light, trigger: opened)
-        .background(CheinColor.ground.ignoresSafeArea())
         .accessibilityAddTraits(.isModal)
         .overlay {
             LaneLayer(owned: [.feTools, .feRules, .feCode, .poster, .share])
