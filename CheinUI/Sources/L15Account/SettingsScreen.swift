@@ -3,8 +3,10 @@ import SwiftUI
 
 struct SettingsScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @StateObject private var deck = LaneDeck()
     let state: String
     @State private var phase: String
+    @State private var refreshingPermission = false
 
     init(state: String) {
         self.state = state
@@ -17,22 +19,28 @@ struct SettingsScreen: View {
             ScrollView {
                 AccountLargeTitle(title: C("设置", "Settings"))
                 if phase == "offline" {
-                    AccountBanner(tone: .failure, text: C("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"))
+                    LaneBanner(tone: .failure, text: C("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"))
                 }
                 AccountGroup {
                     firstRow
                     identity
                     AccountRow(title: C("城瘾玩法", "How to play"), systemImage: "location.north", action: howto)
-                    AccountRow(title: C("我的收藏", "Saved"), systemImage: "heart", action: { hub.go("my-likes") })
-                    AccountRow(title: C("邀请与收益", "Invites & rewards"), systemImage: "gift", action: { hub.go("invite") })
-                    AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2", action: { hub.go("address-list") })
+                    AccountRow(title: C("我的收藏", "Saved"), systemImage: "heart", action: { hub.go(CheinLink.to("my-likes")) })
+                    AccountRow(title: C("邀请与收益", "Invites & rewards"), systemImage: "gift", action: { hub.go(CheinLink.to("invite")) })
+                    AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2", action: { hub.go(CheinLink.to("address-list")) })
                 }
                 AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"))
                 AccountGroup {
-                    AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock", action: { hub.go("privacy") })
-                    AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", action: { hub.present(AIHistorySheet()) })
-                    AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket", action: { hub.go("marketing") })
-                    AccountRow(title: C("帖文处置与申诉", "Post moderation"), systemImage: "shield", action: { hub.present(GovernanceSheet()) })
+                    AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock", action: { hub.go(CheinLink.to("privacy")) })
+                    AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", action: {
+                        hub.pulse(.light)
+                        deck.sheet { AIHistorySheet() }
+                    })
+                    AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket", action: { hub.go(CheinLink.to("marketing")) })
+                    AccountRow(title: C("帖文处置与申诉", "Post moderation"), systemImage: "shield", action: {
+                        hub.pulse(.light)
+                        deck.sheet { GovernanceSheet() }
+                    })
                 }
                 AccountSectionTitle(title: C("通知", "Notifications"))
                 AccountGroup {
@@ -52,30 +60,30 @@ struct SettingsScreen: View {
                     AccountRow(title: C("清除缓存", "Clear cache"), value: hub.cacheCleared ? C("0 KB", "0 KB") : C("23.4 MB", "23.4 MB"), systemImage: "trash", action: clearCache)
                 }
                 AccountGroup {
-                    AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", action: { hub.go("widgets-gallery") })
-                    AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north", action: { hub.go("onb-hero") })
+                    AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", action: { hub.go(CheinLink.to("widgets-gallery")) })
+                    AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north", action: { hub.go(CheinLink.to("onb-hero")) })
                 }
                 .padding(.top, CheinSpace.cardGap)
                 AccountSectionTitle(title: C("帮助与反馈", "Help & feedback"))
                 AccountGroup {
-                    AccountRow(title: C("投诉建议", "Feedback"), systemImage: "megaphone", action: { hub.go("complaint") })
-                    AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield", action: { hub.go("appeal") })
-                    AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle", action: { hub.go("report-list") })
-                    AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text", action: { hub.go("invoice-list") })
+                    AccountRow(title: C("投诉建议", "Feedback"), systemImage: "megaphone", action: { hub.go(CheinLink.to("complaint")) })
+                    AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield", action: { hub.go(CheinLink.to("appeal")) })
+                    AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle", action: { hub.go(CheinLink.to("report-list")) })
+                    AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text", action: { hub.go(CheinLink.to("invoice-list")) })
                 }
                 AccountGroup {
-                    AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text", action: { hub.go("legal", params: ["type": "service"]) })
-                    AccountRow(title: C("账号注销", "Delete account"), systemImage: "person.crop.circle.badge.xmark", action: { hub.go("deregister") })
-                    AccountRow(title: C("关于", "About"), systemImage: "info.circle", action: { hub.go("about") })
+                    AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text", action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
+                    AccountRow(title: C("账号注销", "Delete account"), systemImage: "person.crop.circle.badge.xmark", action: { hub.go(CheinLink.to("deregister")) })
+                    AccountRow(title: C("关于", "About"), systemImage: "info.circle", action: { hub.go(CheinLink.to("about")) })
                 }
                 .padding(.top, CheinSpace.sectionTop)
                 if phase != "signed-out" {
                     Button {
-                        hub.ask(
+                        deck.dialog(
                             C("退出账号？", "Sign out?"),
                             message: C("退出后可以随时重新登录，票夹和记录都会保留", "You can sign back in any time"),
                             confirm: C("退出", "Sign out")
-                        ) { hub.go("me", state: "signed-out") }
+                        ) { hub.go(CheinLink.to("me"), state: "signed-out") }
                     } label: {
                         HStack(spacing: AccountMetrics.tight) {
                             Image(systemName: "rectangle.portrait.and.arrow.right")
@@ -88,48 +96,69 @@ struct SettingsScreen: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LanePressStyle())
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.sectionTop)
                     .padding(.bottom, CheinSpace.sectionTop)
                 }
             }
         }
+        .task(id: refreshingPermission) {
+            guard refreshingPermission else { return }
+            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            guard refreshingPermission else { return }
+            phase = "normal"
+            refreshingPermission = false
+            hub.say(C("已刷新", "Refreshed"))
+        }
+        .modifier(LaneChrome())
+        .environmentObject(deck)
+        .animation(CheinMotion.push, value: phase)
     }
 
     @ViewBuilder private var firstRow: some View {
         if phase == "signed-out" {
-            AccountRow(title: C("登录后查看账号信息", "Sign in to see your account"), systemImage: "person", action: { hub.go("login") })
+            AccountRow(title: C("登录后查看账号信息", "Sign in to see your account"), systemImage: "person", action: { hub.go(CheinLink.to("login")) })
         } else if phase == "no-permission" {
-            AccountRow(title: C("当前身份不能查看账号信息", "This role cannot view account info"), subtitle: C("点击刷新并确认当前账号权限", "Tap to refresh permissions"), systemImage: "person", action: {
-                phase = "normal"
-                hub.say(C("已刷新", "Refreshed"))
-            })
-        } else {
-            AccountRow(title: C("个人资料", "Profile"), systemImage: "person", action: { hub.go("profile-edit") })
+            ZStack(alignment: .trailing) {
+                AccountRow(title: C("当前身份不能查看账号信息", "This role cannot view account info"), subtitle: C("点击刷新并确认当前账号权限", "Tap to refresh permissions"), systemImage: "person", action: {
+                    guard !refreshingPermission else { return }
+                    refreshingPermission = true
+                })
+                if refreshingPermission {
+                    ProgressView()
+                        .tint(CheinColor.textSecondary)
+                        .padding(.trailing, CheinSpace.side + CheinHit.minimum)
+                        .allowsHitTesting(false)
+                }
+            }
+        } else if phase == "normal" || phase == "offline" || phase == "club" {
+            AccountRow(title: C("个人资料", "Profile"), systemImage: "person", action: { hub.go(CheinLink.to("profile-edit")) })
         }
     }
 
     @ViewBuilder private var identity: some View {
         if phase == "club" {
-            AccountRow(title: C("俱乐部工作台", "Club workspace"), systemImage: "flag", action: { hub.go("club-detail", params: ["id": "c1"]) })
+            AccountRow(title: C("俱乐部工作台", "Club workspace"), systemImage: "flag", action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
         } else {
-            AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag", action: { hub.go("club-apply") })
-            AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront", action: { hub.go("merchant-intro") })
+            AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag", action: { hub.go(CheinLink.to("club-apply")) })
+            AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront", action: { hub.go(CheinLink.to("merchant-intro")) })
         }
     }
 
     private func howto() {
-        hub.present(HowToSheet())
+        hub.pulse(.light)
+        deck.sheet { HowToSheet() }
     }
 
     private func language() {
-        hub.choose(C("选择语言", "Choose language"), [
-            AccountAction(title: C("简体中文", "Simplified Chinese")) {
+        hub.pulse(.light)
+        deck.menu(C("选择语言", "Choose language"), [
+            LaneItem(title: C("简体中文", "Simplified Chinese")) {
                 hub.lang = .zh
                 hub.say(C("已切换为简体中文", "Switched to Simplified Chinese"))
             },
-            AccountAction(title: C("English", "English")) {
+            LaneItem(title: C("English", "English")) {
                 hub.lang = .en
                 hub.say(C("Language set to English", "Language set to English"))
             }
@@ -137,7 +166,7 @@ struct SettingsScreen: View {
     }
 
     private func clearCache() {
-        hub.ask(
+        deck.dialog(
             C("清除缓存？", "Clear cache?"),
             message: C("会清除已下载的图片和地图，不影响账号数据", "Downloaded images and maps will be removed"),
             confirm: C("清除", "Clear")
@@ -150,6 +179,16 @@ struct SettingsScreen: View {
 
 private struct HowToSheet: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.laneDismiss) private var dismiss
+
+    private var stepToasts: [CheinCopy] {
+        [
+            C("第 1 步：选一条主题路线", "Step 1: Pick a themed route"),
+            C("第 2 步：报名并拿到票", "Step 2: Sign up and get your ticket"),
+            C("第 3 步：到点打卡、解谜", "Step 3: Check in and solve puzzles on time"),
+            C("第 4 步：点亮城市", "Step 4: Light up the city")
+        ]
+    }
 
     private var steps: [(String, CheinCopy, CheinCopy)] {
         [
@@ -163,12 +202,12 @@ private struct HowToSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                AccountSheetHeader(title: C("城瘾玩法", "How CHEIN works"), onConfirm: nil)
+                LaneSheetTitle(title: C("城瘾玩法", "How CHEIN works"))
                 ForEach(steps.indices, id: \.self) { index in
                     let step = steps[index]
                     Button {
-                        hub.sheet = nil
-                        hub.say(C("第 \(index + 1) 步：\(hub.text(step.1))", "Step \(index + 1): \(hub.text(step.1))"))
+                        dismiss()
+                        hub.say(stepToasts[index])
                     } label: {
                         HStack(alignment: .top, spacing: AccountMetrics.tight) {
                             Image(systemName: step.0)
@@ -190,11 +229,11 @@ private struct HowToSheet: View {
                         }
                         .frame(minHeight: CheinSpace.rowHeight)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LanePressStyle())
                 }
                 CheinButton(hub.text(C("开始探索", "Start exploring"))) {
-                    hub.sheet = nil
-                    hub.go("roam")
+                    dismiss()
+                    hub.go(CheinLink.to("roam"))
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
@@ -205,32 +244,33 @@ private struct HowToSheet: View {
 
 private struct AIHistorySheet: View {
     @EnvironmentObject private var hub: AccountHub
+    @EnvironmentObject private var deck: LaneDeck
 
-    private var rows: [(CheinCopy, CheinCopy)] {
+    private var rows: [(CheinCopy, CheinCopy, CheinCopy)] {
         [
-            (C("外滩夜行 · 线索助手", "Bund Night Walk · Clue helper"), C("12月10日 21:40 · 6 条对话", "Dec 10, 21:40 · 6 messages")),
-            (C("寻味城市 · 店铺推荐", "Taste the City · Shop picks"), C("12月6日 13:12 · 3 条对话", "Dec 6, 13:12 · 3 messages")),
-            (C("发布主题 · 文案润色", "Publish theme · Copy polish"), C("11月29日 18:03 · 9 条对话", "Nov 29, 18:03 · 9 messages"))
+            (C("外滩夜行 · 线索助手", "Bund Night Walk · Clue helper"), C("12月10日 21:40 · 6 条对话", "Dec 10 21:40 · 6 messages"), C("打开：外滩夜行 · 线索助手", "Open: Bund Night Walk · Clue helper")),
+            (C("寻味城市 · 店铺推荐", "Taste the City · Shop picks"), C("12月6日 13:12 · 3 条对话", "Dec 6 13:12 · 3 messages"), C("打开：寻味城市 · 店铺推荐", "Open: Taste the City · Shop picks")),
+            (C("发布主题 · 文案润色", "Publish theme · Copy polish"), C("11月29日 18:03 · 9 条对话", "Nov 29 18:03 · 9 messages"), C("打开：发布主题 · 文案润色", "Open: Publish theme · Copy polish"))
         ]
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                AccountSheetHeader(title: C("AI 对话记录", "AI chat history"), onConfirm: nil)
+                LaneSheetTitle(title: C("AI 对话记录", "AI chat history"))
                 if hub.aiCleared {
                     AccountStatus(systemImage: "sparkles", title: C("还没有 AI 对话记录", "No AI chats yet"))
                 } else {
                     AccountGroup {
                         ForEach(rows.indices, id: \.self) { index in
                             AccountRow(title: rows[index].0, subtitle: rows[index].1, systemImage: "sparkles", action: {
-                                hub.say(C("打开：\(hub.text(rows[index].0))", "Open: \(hub.text(rows[index].0))"), haptic: .light)
+                                hub.say(rows[index].2, haptic: .light)
                             })
                         }
                     }
                     AccountFoot(text: C("AI 生成内容仅供参考，记录保留 90 天", "AI-generated content is for reference only; records kept for 90 days"))
                     Button {
-                        hub.ask(
+                        deck.dialog(
                             C("清空全部 AI 对话记录？", "Clear all AI chats?"),
                             message: C("清空后无法恢复", "This can’t be undone once cleared"),
                             confirm: C("清空", "Clear"),
@@ -238,16 +278,15 @@ private struct AIHistorySheet: View {
                         ) {
                             hub.aiCleared = true
                             hub.say(C("已清空", "Cleared"))
-                            hub.present(AIHistorySheet())
                         }
                     } label: {
-                        Text(hub.text(C("清空全部记录", "Clear all records")))
+                            Text(hub.text(C("清空全部记录", "Clear all records")))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.destructive)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                            .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LanePressStyle())
                     .padding(.horizontal, CheinSpace.side)
                 }
             }
@@ -258,31 +297,76 @@ private struct AIHistorySheet: View {
 
 private struct GovernanceSheet: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.laneDismiss) private var dismiss
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                AccountSheetHeader(title: C("帖文处置与申诉", "Post actions & appeals"), onConfirm: nil)
+                LaneSheetTitle(title: C("帖文处置与申诉", "Post actions & appeals"))
                 AccountGroup {
                     AccountRow(
-                        title: C("「昨晚的外滩夜行…」", "\"Last night's Bund Night Walk…\""),
-                        subtitle: C("12月3日 · 限制展示 · 可申诉至 12月10日", "Dec 3 · Visibility limited · Appeal by Dec 10"),
-                        action: { hub.go("appeal") }
+                        title: C("「昨晚的外滩夜行…」", "“Last night's Bund Night Walk…”"),
+                        subtitle: C("12月3日 · 限制展示 · 可申诉至 12月10日", "Dec 3 · limited visibility · appeal by Dec 10"),
+                        action: {
+                            dismiss()
+                            hub.go(CheinLink.to("appeal"))
+                        }
                     )
                     AccountRow(
-                        title: C("「胶片第二站…」", "\"Film, stop two…\""),
-                        subtitle: C("11月20日 · 申诉已通过，已恢复展示", "Nov 20 · Appeal accepted, visible again"),
-                        action: { hub.go("post-detail", params: ["id": "p2"]) }
+                        title: C("「胶片第二站…」", "“Film, stop two…”"),
+                        subtitle: C("11月20日 · 申诉已通过，已恢复展示", "Nov 20 · appeal approved, listing restored"),
+                        action: {
+                            dismiss()
+                            hub.go(CheinLink.to("post-detail"), params: ["id": "p2"])
+                        }
                     )
                 }
                 AccountFoot(text: C("帖文被限制展示或删除后，7 天内可以申诉", "If a post is restricted or removed, you can appeal within 7 days"))
                 CheinButton(hub.text(C("查看我的申诉", "View my appeals"))) {
-                    hub.sheet = nil
-                    hub.go("appeal")
+                    dismiss()
+                    hub.go(CheinLink.to("appeal"))
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
             .padding(.top, CheinSpace.side)
         }
+    }
+}
+
+private struct LaneBanner: View {
+    @EnvironmentObject private var hub: AccountHub
+    enum Tone { case info, success, failure }
+    var tone: Tone = .info
+    let text: CheinCopy
+    var actionTitle: CheinCopy?
+    var action: (() -> Void)?
+
+    var body: some View {
+        let ink = tone == .failure ? CheinColor.destructive : (tone == .success ? CheinColor.success : CheinColor.accent)
+        let wash = (tone == .failure ? CheinColor.sealInk : ink).opacity(0.14)
+        HStack(alignment: .center, spacing: AccountMetrics.tight) {
+            Image(systemName: tone == .failure ? "exclamationmark.triangle" : (tone == .success ? "checkmark.circle" : "info.circle"))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(ink)
+            Text(hub.text(text))
+                .font(.chein(.footnote))
+                .foregroundStyle(ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let actionTitle, let action {
+                Button(action: action) {
+                    Text(hub.text(actionTitle))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(LanePressStyle())
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, AccountMetrics.tight)
+        .background(wash, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
     }
 }
