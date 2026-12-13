@@ -914,7 +914,7 @@ struct PrefKit: View {
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            KitHead(kicker: "装机校准 \(step) / 3", kickerEn: "Calibration \(step) / 3", title: titles[min(step, 3) - 1])
+            KitHead(kicker: "装机校准 \(step) / 3", kickerEn: "Setup calibration \(step) / 3", title: titles[min(step, 3) - 1])
                 .id(step)
                 .transition(.opacity)
             ForEach(options, id: \.self) { option in
