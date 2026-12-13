@@ -555,9 +555,7 @@ struct OnbHeroPage: View {
 
     private var cityChip: some View {
         HStack(spacing: 6) {
-            Image(systemName: "mappin")
-                .font(.chein(.caption, weight: .semibold))
-                .accessibilityHidden(true)
+            L01APin(style: .footnote)
             L01Text(CheinCopy(zh: "上海 · 316 格迷雾，一格都还没拨开", en: "Shanghai · 316 squares of fog, none cleared yet"))
                 .font(.chein(.footnote, weight: .semibold))
         }

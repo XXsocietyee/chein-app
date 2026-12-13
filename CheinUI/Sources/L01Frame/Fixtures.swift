@@ -236,7 +236,8 @@ enum L01Fixtures {
     }()
 
     static let continueTitle = CheinCopy(zh: "外滩夜行计划", en: "Bund Night Walk")
-    static let continueChapter = CheinCopy(zh: "继续游戏 · 第 3 章", en: "Continue game · Chapter 3")
+    /// proto.js mini player: `继续 · ` + mode name + ` · ` + chapter.
+    static let continueChapter = CheinCopy(zh: "继续 · 城市定向 · 第 3 章", en: "Continue · City Orienteering · Chapter 3")
 
     struct PassStat: Identifiable {
         let id: String
