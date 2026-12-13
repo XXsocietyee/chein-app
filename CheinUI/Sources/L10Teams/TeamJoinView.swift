@@ -214,7 +214,7 @@ struct TeamJoinView: View {
             .accessibilityLabel(Text(CheinCopy(zh: "查看已加入的队伍", en: "View joined teams").text(lang)))
         case "ticket-required":
             CheinButton(CheinCopy(zh: "去买这一场的票", en: "Buy tickets for this session").text(lang)) {
-                router.to(CheinLink.to("activity-detail"))
+                router.to(CheinLink.to("activity-detail"), params: ["id": "a1"])
             }
         case "full":
             CheinButton(

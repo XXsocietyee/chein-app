@@ -483,7 +483,7 @@ struct TopicStoryView: View {
         withAnimation(CheinMotion.push) { zoomID = play.id }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 360_000_000)
-            router.to(CheinLink.to("template-detail"))
+            router.to(CheinLink.to("template-detail"), params: ["id": "t1"])
             zoomID = nil
         }
     }

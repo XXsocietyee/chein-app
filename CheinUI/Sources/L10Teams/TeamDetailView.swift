@@ -419,7 +419,7 @@ struct TeamDetailView: View {
                         HStack(spacing: CheinRadius.s) {
                             L10Avatar(name: member.name.text(lang), diameter: CheinHit.minimum, picture: member.avatar)
                             Button {
-                                router.to(CheinLink.to("friend-profile"))
+                                router.to(CheinLink.to("friend-profile"), params: ["name": member.name.zh])
                             } label: {
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                     L10Text(copy: member.name, style: .body, weight: .semibold)
@@ -741,11 +741,15 @@ struct TeamDetailView: View {
     private var qrSheet: some View {
         VStack(spacing: CheinSpace.side) {
             L10SheetTitle(title: CheinCopy(zh: "队伍二维码", en: "Team QR code"))
+            // Prototype qr sheet: 200 pt white tile, radius 22, 150 pt black code centred.
             Image(systemName: "qrcode")
-                .font(.chein(.largeTitle))
+                .resizable()
+                .scaledToFit()
                 .foregroundStyle(CheinColor.primaryText)
-                .frame(width: L10Layout.mark, height: L10Layout.mark)
+                .frame(width: L10Layout.mark - CheinSpace.side * 2, height: L10Layout.mark - CheinSpace.side * 2)
+                .frame(width: L10Layout.mark + CheinSpace.side, height: L10Layout.mark + CheinSpace.side)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
+                .l10Settle()
                 .accessibilityLabel(Text(CheinCopy(zh: "队伍小程序码", en: "Team mini program code").text(lang)))
             L10Text(
                 copy: CheinCopy(zh: "长按保存，或让队友直接扫码", en: "Long-press to save, or let your teammates scan the code directly"),
