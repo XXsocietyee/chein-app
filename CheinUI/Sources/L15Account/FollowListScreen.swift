@@ -29,7 +29,8 @@ struct FollowListScreen: View {
 
     var body: some View {
         AccountScreen(ground: .content) {
-            AccountNav(title: who)
+            // proto nav title renders as the shell's large title (compare/proto/follow-list.jpg).
+            AccountNav(title: phase == "signed-out" ? who : nil)
             if phase == "signed-out" {
                 AccountStatus(
                     systemImage: "person",
@@ -39,6 +40,7 @@ struct FollowListScreen: View {
                 ) { hub.go("login") }
             } else {
                 ScrollView {
+                    AccountLargeTitle(title: who)
                     AccountTabs(
                         titles: [
                             C("关注 12", "Following 12"),
