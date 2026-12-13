@@ -196,7 +196,7 @@ struct JourneyReportPage: View {
                             note: { toast = $0 }
                         )
                     }
-                    L05Text(copy: headline, style: .title1, weight: .bold, align: .center)
+                    L05Text(copy: headline, style: .title2, weight: .bold, align: .center)
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, CheinRadius.xs / 2)

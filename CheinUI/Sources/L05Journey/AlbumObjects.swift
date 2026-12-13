@@ -1,0 +1,584 @@
+import SwiftUI
+import CheinDesign
+
+// p3-object-cards: the object pile (drop / gathered), category filter sheet, object coin sheet, layered rename sheet.
+// Prototype: proto/pages/roam-journey/p3.js.
+
+struct ObjectCardsPage: View {
+    @Binding var state: String
+    @Environment(\.l05) private var l05
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var sheet: ObjectSheet?
+    @State private var toast: CheinCopy?
+
+    private var filterKey: String {
+        if state == "filtered" { return "food" }
+        if state == "filtered-empty" { return "daily" }
+        return "all"
+    }
+    private var filterName: CheinCopy {
+        L05Objects.categories.first { $0.key == filterKey }?.name ?? CheinCopy(zh: "全部", en: "All")
+    }
+    private var objects: [L05Object] {
+        if state == "filtered" { return L05Objects.all.filter { $0.key == "food" } }
+        return L05Objects.all
+    }
+
+    var body: some View {
+        L05Screen(title: CheinCopy(zh: "收集册", en: "Collection")) {
+            VStack(spacing: 0) {
+                AlbumChips(active: "object") { tools }
+                ZStack(alignment: .top) {
+                    stateBody
+                        .id(state)
+                        .transition(.opacity)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .animation(reduce ? nil : CheinMotion.glass, value: state)
+            }
+        }
+        .overlay {
+            if case .categories = sheet {
+                L05SheetHost(full: false, token: "categories", onDismiss: { sheet = nil }) {
+                    L05AlbCategorySheet(current: filterKey) { key in
+                        if key == "all" { state = "normal" }
+                        else if key == "food" { state = "filtered" }
+                        else { state = "filtered-empty" }
+                    }
+                }
+            } else if sheet != nil {
+                ObjectSheetStack(sheet: $sheet) { toast = $0 }
+                    .transition(.opacity)
+            }
+        }
+        .l05Toast($toast)
+    }
+
+    /// §ahtools: category pill (white once filtered) + the 聚成一团 sparkle pill (white while gathered).
+    private var tools: some View {
+        HStack(spacing: CheinRadius.xs) {
+            L05AlbTap(scale: 0.96) { sheet = .categories } label: {
+                HStack(spacing: CheinRadius.xs * 0.75) {
+                    Image(systemName: L05Objects.categories.first { $0.key == filterKey }?.symbol ?? "square.grid.2x2")
+                        .font(.chein(.footnote, weight: .semibold))
+                    Text(filterName.text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(filterKey == "all" ? CheinColor.textPrimary : CheinColor.primaryText)
+                .padding(.horizontal, CheinRadius.s + 2)
+                .frame(minHeight: CheinSpace.titleToContent + CheinRadius.xs)
+                .background(filterKey == "all" ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())
+                .frame(minHeight: CheinSpace.hit)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text(CheinCopy(zh: "分类：\(filterName.zh)", en: "Category: \(filterName.en)").text(lang)))
+            if state == "normal" || state == "gathered" {
+                L05AlbTap(scale: 0.96) {
+                    state = state == "gathered" ? "normal" : "gathered"
+                } label: {
+                    Image(systemName: "sparkles")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(state == "gathered" ? CheinColor.primaryText : CheinColor.textPrimary)
+                        .padding(.horizontal, CheinRadius.s + 2)
+                        .frame(minHeight: CheinSpace.titleToContent + CheinRadius.xs)
+                        .background(state == "gathered" ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                        .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(CheinCopy(zh: "聚成一团", en: "Huddle up").text(lang)))
+                .accessibilityAddTraits(state == "gathered" ? .isSelected : [])
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var stateBody: some View {
+        switch state {
+        case "signed-out":
+            ScrollView {
+                L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看自己的册子", en: "Log in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Log in"), boxed: true) {
+                    l05.open(CheinLink.to("login"))
+                }
+            }
+        case "no-permission":
+            ScrollView {
+                L05Status(symbol: "lock", title: CheinCopy(zh: "当前身份不能查看", en: "Your current role can't view this"), boxed: true)
+            }
+        case "error":
+            ScrollView {
+                L05Status(
+                    symbol: "exclamationmark.triangle",
+                    title: CheinCopy(zh: "藏品册无法打开", en: "Couldn’t open the collection"),
+                    detail: CheinCopy(zh: "正在返回…", en: "Going back…"),
+                    boxed: true
+                )
+            }
+        case "loading":
+            ScrollView { L05AlbSkeletonCards() }
+                .scrollDisabled(true)
+        case "empty", "filtered-empty":
+            ScrollView {
+                ZStack(alignment: .top) {
+                    L05AlbGround()
+                    L05Status(
+                        symbol: "bag",
+                        title: state == "empty"
+                            ? CheinCopy(zh: "还没有收过东西", en: "You haven't collected anything yet")
+                            : CheinCopy(zh: "这一类还没收过东西", en: "You haven't collected anything in this category yet"),
+                        boxed: true
+                    )
+                }
+                .frame(height: L05AlbPile.height)
+                .padding(.horizontal, CheinSpace.side)
+            }
+        default:
+            ScrollView {
+                L05AlbPile(objects: objects, gathered: state == "gathered") { sheet = .card($0.id) }
+                    .padding(.horizontal, CheinSpace.side)
+            }
+        }
+    }
+}
+
+/// §ground: hairline 30 pt above the pile's bottom.
+private struct L05AlbGround: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            Rectangle()
+                .fill(CheinColor.textPrimary.opacity(0.15))
+                .frame(height: 1)
+                .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// §pile (520 pt, clipped). Objects drop from 120 pt above the pile, rotated −40°, with a 0.12 s stagger
+/// (rjdrop 0.9 s overshoot) onto `x = 10 + (i·97 % 260)`, `y = 400 − ⌊i/4⌋·70 − (i·31 % 30)`, `r = (i·53 % 50) − 25`;
+/// gathered: `x = 130 ± 20`, `y = 200 ± 20`, `r = i·51`.
+private struct L05AlbPile: View {
+    let objects: [L05Object]
+    let gathered: Bool
+    var tap: (L05Object) -> Void
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var dropped = false
+
+    static var height: CGFloat { CheinSpace.rowHeight * 8 + CheinSpace.titleToContent }
+    /// The pile's width in the prototype (402 − 2 × 16).
+    private let canvas: CGFloat = 370
+    private var tile: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent - 2 }
+
+    var body: some View {
+        GeometryReader { geo in
+            let scale = min(1, geo.size.width / canvas)
+            ZStack(alignment: .topLeading) {
+                L05AlbGround()
+                    .frame(width: geo.size.width, height: geo.size.height)
+                ForEach(Array(objects.enumerated()), id: \.element.id) { index, object in
+                    let place = spot(index)
+                    let down = dropped || reduce
+                    L05AlbTap(scale: 0.92) { tap(object) } label: {
+                        L05AlbObjectArt(object: object)
+                            .frame(width: tile, height: tile)
+                    }
+                    .rotationEffect(.degrees(down ? place.turn : -40))
+                    .offset(x: place.x * scale, y: down ? place.y : -(tile + CheinSpace.side * 2.25))
+                    .zIndex(Double(index))
+                    .animation(reduce ? nil : CheinMotion.pop.speed(0.55).delay(Double(index) * 0.12), value: dropped)
+                    .accessibilityLabel(Text(object.title.text(lang)))
+                }
+            }
+        }
+        .frame(height: Self.height)
+        .clipped()
+        .onAppear { dropped = true }
+    }
+
+    private func spot(_ index: Int) -> (x: CGFloat, y: CGFloat, turn: Double) {
+        if gathered {
+            let x = 130 + CGFloat((index * 13) % 40) - 20
+            let y = 200 + CGFloat((index * 17) % 40) - 20
+            return (x, y, Double(index * 51))
+        }
+        let x = 10 + CGFloat((index * 97) % 260)
+        let y = 400 - CGFloat(index / 4) * 70 - CGFloat((index * 31) % 30)
+        return (x, y, Double((index * 53) % 50) - 25)
+    }
+}
+
+/// Stand-in for the object photo (cat-*.png): the filled symbol in its tone with the 0 8 10 / .6 drop shadow.
+private struct L05AlbObjectArt: View {
+    let object: L05Object
+
+    var body: some View {
+        Image(systemName: object.symbol)
+            .resizable()
+            .symbolVariant(.fill)
+            .scaledToFit()
+            .foregroundStyle(L05Tone.color(object.tone))
+            .padding(CheinRadius.s)
+            .shadow(color: CheinColor.primaryText.opacity(0.6), radius: CheinRadius.xs * 0.625, y: CheinRadius.xs)
+    }
+}
+
+/// cats sheet: 分类 + 3-column grid of category tiles.
+private struct L05AlbCategorySheet: View {
+    let current: String
+    var pick: (String) -> Void
+    @Environment(\.l05DismissSheet) private var dismissSheet
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                L05AlbSheetTitle(copy: CheinCopy(zh: "分类", en: "Category"))
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinRadius.xs) {
+                    ForEach(L05Objects.categories) { category in
+                        tile(category)
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                Color.clear.frame(height: CheinRadius.s + CheinSpace.titleToContent)
+            }
+        }
+    }
+
+    private func tile(_ category: L05Category) -> some View {
+        let on = category.key == current
+        return L05AlbTap(scale: 0.96) {
+            pick(category.key)
+            dismissSheet()
+        } label: {
+            VStack(spacing: CheinRadius.xs * 0.75) {
+                Image(systemName: category.symbol)
+                    .symbolVariant(.fill)
+                    .font(.chein(.title2))
+                    .frame(width: CheinSpace.sectionTop + CheinRadius.xs - 1, height: CheinSpace.sectionTop + CheinRadius.xs - 1)
+                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                L05Text(copy: category.name, style: .footnote, color: on ? CheinColor.primaryText : CheinColor.textPrimary, align: .center)
+            }
+            .padding(.vertical, CheinRadius.s)
+            .padding(.horizontal, CheinRadius.xs * 0.75)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+            .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.s))
+        }
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+struct ObjectDetailSheet: View {
+    let object: L05Object
+    var rename: () -> Void
+    @Environment(\.l05) private var l05
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var angle = 0.0
+
+    private var coin: CGFloat { CheinSpace.rowHeight * 3 - 6 }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            L05AlbSheetTitle(copy: object.title)
+            VStack(spacing: CheinRadius.xs) {
+                L05AlbTap(scale: 0.96) {
+                    withAnimation(reduce ? nil : CheinMotion.pop.speed(0.6)) { angle += 180 }
+                } label: {
+                    ZStack {
+                        face.modifier(L05AlbSpin(angle: angle, back: false))
+                        reverse.modifier(L05AlbSpin(angle: angle, back: true))
+                    }
+                    .frame(width: coin, height: coin)
+                    .contentShape(Circle())
+                }
+                .accessibilityLabel(Text(object.title.text(lang)))
+                .accessibilityHint(Text(CheinCopy(zh: "点一下翻面", en: "Tap to flip").text(lang)))
+                L05Text(copy: CheinCopy(zh: "点一下翻面", en: "Tap to flip"), style: .caption, color: CheinColor.textTertiary, align: .center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, CheinRadius.s + 2)
+            L05Group {
+                L05HitButton(action: rename) {
+                    row(symbol: "pencil", tone: CheinColor.accent, title: CheinCopy(zh: "名称", en: "Name"), value: object.title)
+                }
+                divider
+                row(symbol: "line.3.horizontal.decrease", tone: CheinColor.warning, title: CheinCopy(zh: "分类", en: "Category"), value: object.category)
+            }
+            L05AlbGroupTitle(copy: CheinCopy(zh: "物品信息", en: "Item info"))
+                .padding(.top, -CheinSpace.cardGap)
+            L05Group {
+                L05HitButton { l05.open(CheinLink.to("poi-detail")) } label: {
+                    row(symbol: "mappin", tone: CheinColor.success, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+                }
+            }
+            if object.generating {
+                L05Text(copy: CheinCopy(zh: "3D 生成中", en: "Generating 3D"), style: .caption, color: CheinColor.textTertiary, align: .center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, -CheinRadius.xs + 2)
+            }
+            Color.clear.frame(height: CheinRadius.s + CheinSpace.titleToContent)
+        }
+    }
+
+    /// Front of the coin: radial #2a2a2e → #151517, the object at 70 %.
+    private var face: some View {
+        ZStack {
+            RadialGradient(
+                colors: [CheinColor.surface.opacity(0.95), CheinColor.ground],
+                center: .center,
+                startRadius: 0,
+                endRadius: coin * 0.6
+            )
+            L05AlbObjectArt(object: object)
+                .frame(width: coin * 0.7, height: coin * 0.7)
+        }
+        .clipShape(Circle())
+    }
+
+    private var reverse: some View {
+        ZStack {
+            L05AlbSilver()
+            L05Text(copy: object.place, style: .body, weight: .heavy, color: CheinColor.primaryText.opacity(0.8), align: .center)
+                .padding(CheinSpace.side)
+        }
+        .clipShape(Circle())
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(CheinColor.textTertiary.opacity(0.3))
+            .frame(height: 0.5)
+            .padding(.leading, CheinRadius.s + 2)
+    }
+
+    /// §ocrow: 52 pt, 14 pt inset, 26 pt tinted dot, value trailing in secondary ink.
+    private func row(symbol: String, tone: Color, title: CheinCopy, value: CheinCopy) -> some View {
+        HStack(spacing: CheinRadius.s) {
+            Image(systemName: symbol)
+                .font(.chein(.caption, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.titleToContent + 2, height: CheinSpace.titleToContent + 2)
+                .background(tone, in: Circle())
+                .accessibilityHidden(true)
+            L05Text(copy: title, style: .body)
+            Spacer(minLength: CheinRadius.xs)
+            L05Text(copy: value, style: .body, color: CheinColor.textSecondary, align: .trailing)
+        }
+        .padding(.horizontal, CheinRadius.s + 2)
+        .padding(.vertical, CheinRadius.xs / 2)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct RenameSheet: View {
+    let object: L05Object
+    var onDone: (CheinCopy) -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var name = ""
+    @State private var note = ""
+    @State private var saving = false
+    @State private var saveTask: Task<Void, Never>?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L05AlbSheetTitle(copy: CheinCopy(zh: "改名", en: "Rename"))
+            VStack(alignment: .leading, spacing: 0) {
+                L05Text(copy: CheinCopy(zh: "卡名", en: "Card name"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
+                    .padding(.horizontal, CheinRadius.xs / 2)
+                    .padding(.bottom, CheinRadius.xs * 0.75)
+                TextField(CheinCopy(zh: "给这张卡起个名字", en: "Name this card").text(lang), text: $name)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinSpace.cta)
+                    .background(note.isEmpty ? CheinColor.surface : CheinColor.sealInk.opacity(0.2), in: CheinRadius.continuous(CheinRadius.s))
+                    .animation(CheinMotion.glass, value: note.isEmpty)
+                    .disabled(saving)
+                    .onChange(of: name) { _, value in
+                        if value.count > 64 { name = String(value.prefix(64)) }
+                        if !note.isEmpty { note = "" }
+                    }
+                HStack(alignment: .top) {
+                    Text(note)
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.destructive)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: CheinRadius.xs)
+                    Text("\(name.count)/64")
+                        .font(.chein(.caption))
+                        .foregroundStyle(note.isEmpty ? CheinColor.textTertiary : CheinColor.destructive)
+                        .monospacedDigit()
+                }
+                .padding(.horizontal, CheinRadius.xs / 2)
+                .padding(.top, CheinRadius.xs * 0.75)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinRadius.s)
+            L05AlbPillButton(title: CheinCopy(zh: "保存", en: "Save"), busy: saving) { save() }
+                .padding(.horizontal, CheinSpace.side)
+            Spacer(minLength: 0)
+        }
+        .onAppear { if name.isEmpty { name = object.title.text(lang) } }
+        .onDisappear { saveTask?.cancel() }
+    }
+
+    private func save() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            note = CheinCopy(zh: "名字不能为空", en: "Name can't be empty").text(lang)
+            return
+        }
+        note = ""
+        saving = true
+        saveTask?.cancel()
+        saveTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled else { return }
+            onDone(CheinCopy(zh: "已改名为「\(trimmed)」", en: "Renamed to “\(trimmed)”"))
+        }
+    }
+}
+
+fileprivate enum ObjectSheet: Identifiable {
+    case categories
+    case card(String)
+    case rename(String)
+    var id: String {
+        switch self {
+        case .categories: "categories"
+        case .card(let id): "card-\(id)"
+        case .rename(let id): "rename-\(id)"
+        }
+    }
+}
+
+/// Object sheet with the rename sheet layered on top (the card sinks back, scaled and dimmed). Scrim tap or a drag
+/// past the projected half closes only the top layer; saving a new name closes every layer (P.closeOverlays).
+private struct ObjectSheetStack: View {
+    @Binding var sheet: ObjectSheet?
+    var onToast: (CheinCopy) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.cheinLang) private var lang
+    @State private var presented = false
+    @State private var drag: CGFloat = 0
+    @State private var closing = false
+    @State private var dismisses = 0
+
+    private var objectID: String? {
+        switch sheet {
+        case .card(let id), .rename(let id): id
+        default: nil
+        }
+    }
+    private var renameID: String? {
+        if case .rename(let id) = sheet { return id }
+        return nil
+    }
+    private var token: String { sheet?.id ?? "" }
+
+    var body: some View {
+        GeometryReader { geo in
+            let travel = max(geo.size.height - CheinSpace.cta - 2, 1)
+            let shift = presented ? L05SheetMath.rubber(drag) : travel
+            let fade = L05SheetMath.fade(shift, travel)
+            ZStack(alignment: .bottom) {
+                CheinColor.primaryText.opacity(0.5 * (renameID != nil ? 1 : fade))
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { close(travel) }
+                    .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                if let id = objectID {
+                    L05SheetPanel(full: true, sunk: renameID != nil, shift: renameID != nil ? 0 : shift, presented: presented || renameID != nil, travel: travel, enabled: renameID == nil, onDrag: follow, onRelease: { release($0, travel) }) {
+                        ScrollView {
+                            if let object = L05Objects.all.first(where: { $0.id == id }) {
+                                ObjectDetailSheet(object: object) { sheet = .rename(id) }
+                            }
+                        }
+                    }
+                    .zIndex(1)
+                }
+                if let id = renameID {
+                    L05SheetPanel(full: true, sunk: false, shift: shift, presented: presented, travel: travel, enabled: true, onDrag: follow, onRelease: { release($0, travel) }) {
+                        if let object = L05Objects.all.first(where: { $0.id == id }) {
+                            RenameSheet(object: object) { outcome in
+                                finish(outcome)
+                            }
+                        }
+                    }
+                    .zIndex(2)
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .cheinHaptic(.light, trigger: dismisses)
+        .onAppear { play() }
+        .onChange(of: token) { old, new in
+            if old.hasPrefix("rename-"), new.hasPrefix("card-") { return }
+            if new.isEmpty { return }
+            play()
+        }
+    }
+
+    private func follow(_ raw: CGFloat) {
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) { drag = raw }
+    }
+
+    private func release(_ predicted: CGFloat, _ travel: CGFloat) {
+        if predicted > travel * 0.45 {
+            close(travel)
+        } else {
+            withAnimation(reduce ? nil : CheinMotion.pop) { drag = 0 }
+        }
+    }
+
+    private func play() {
+        closing = false
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            presented = false
+            drag = 0
+        }
+        withAnimation(reduce ? nil : CheinMotion.sheet) { presented = true }
+    }
+
+    private func close(_ travel: CGFloat) {
+        guard !closing else { return }
+        closing = true
+        dismisses += 1
+        let next: ObjectSheet? = {
+            if case .rename(let id) = sheet { return .card(id) }
+            return nil
+        }()
+        withAnimation(reduce ? nil : CheinMotion.sheet, completionCriteria: .logicallyComplete) {
+            drag = travel
+            presented = false
+        } completion: {
+            guard let next else {
+                sheet = nil
+                return
+            }
+            var tx = Transaction()
+            tx.disablesAnimations = true
+            withTransaction(tx) {
+                drag = 0
+                presented = true
+                closing = false
+            }
+            sheet = next
+        }
+    }
+
+    private func finish(_ outcome: CheinCopy) {
+        guard !closing else { return }
+        closing = true
+        withAnimation(reduce ? nil : CheinMotion.glass) { sheet = nil }
+        onToast(outcome)
+    }
+}

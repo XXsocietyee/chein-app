@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 
+/// journey-settle (结算四步): normal → rank → rate (→ rated pop-up) → share. Prototype: roam-journey/journey.js.
 struct JourneySettlePage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
@@ -11,13 +12,15 @@ struct JourneySettlePage: View {
     @State private var tags: Set<Int> = []
     @State private var spoiler = false
     @State private var review = ""
-    @State private var story = false
+    @State private var shareTab = 0
     @State private var shownScore = 0.0
-    @State private var share = false
+    @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
     @State private var submitting = false
-    @State private var glow = false
-    @State private var risen = false
+    @State private var starTaps = 0
+    @State private var pickTaps = 0
+    @State private var toggleTaps = 0
+    @FocusState private var reviewFocused: Bool
 
     private let steps = ["normal", "rank", "rate", "share"]
     private let tagCopies: [CheinCopy] = [
@@ -33,6 +36,7 @@ struct JourneySettlePage: View {
         CheinCopy(zh: "互动玩法", en: "Interactive games"),
         CheinCopy(zh: "路线实景", en: "Route view")
     ]
+    private let reviewLimit = 200
 
     private var blocked: Bool {
         ["loading", "missing-param", "signed-out", "not-ended", "error"].contains(state)
@@ -41,66 +45,65 @@ struct JourneySettlePage: View {
         let key = state == "rated" ? "rate" : state
         return steps.firstIndex(of: key) ?? 0
     }
+    /// Centre column padding (`§center{padding:0 24px}`).
+    private var column: CGFloat { CheinSpace.titleToContent }
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "结算", en: "Checkout")) {
             if blocked {
-                blockedBody
+                ScrollView { blockedBody }
             } else {
                 ScrollView { live }
+                    .scrollDismissesKeyboard(.interactively)
                     .safeAreaInset(edge: .bottom, spacing: 0) { cta }
             }
         }
         .overlay {
             if state == "rated" {
-                thanks.transition(.opacity.combined(with: .scale(scale: 1.08)))
+                L05RptThanks { state = "share" }
+                    .transition(.opacity)
             }
         }
-        .animation(reduce ? nil : CheinMotion.pop, value: state == "rated")
+        .animation(reduce ? nil : CheinMotion.glass, value: state == "rated")
         .overlay {
-            if share {
-                L05SheetHost(full: false, token: "share", onDismiss: { share = false }) {
-                    L05ShareSheet { outcome in
-                        share = false
-                        toast = outcome
-                    }
+            L05SheetStack(covers: $covers) { cover in
+                if cover.kind == "share" {
+                    L05ShareSheet { toast = $0 }
                 }
             }
         }
         .l05Toast($toast)
-        .onAppear {
-            glow = true
-            risen = true
-            if state == "rated" { stars = 5 }
-            if state == "normal" { playScore() }
-        }
-        .onChange(of: state) { value in
-            if value == "rated" { stars = 5 }
-            if value == "normal" { playScore() }
-            if value != "rate" { submitting = false }
-        }
+        .cheinHaptic(.selection, trigger: starTaps)
+        .cheinHaptic(.selection, trigger: pickTaps)
+        .cheinHaptic(.selection, trigger: toggleTaps)
+        .onAppear { enter(state) }
+        .onChange(of: state) { _, value in enter(value) }
+        .task(id: state) { await countScore() }
     }
+
+    // MARK: states
 
     @ViewBuilder
     private var blockedBody: some View {
         switch state {
         case "loading":
-            L05Skeleton(rows: 4)
+            L05RptDetailSkeleton()
         case "missing-param":
-            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { l05.back() }
+            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case "signed-out":
-            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Log in to view settlements"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) { l05.open(CheinLink.to("login")) }
+            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Log in to view settlements"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { l05.open(CheinLink.to("login")) }
         case "not-ended":
-            L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This game isn't over yet"))
+            L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This game isn't over yet"), boxed: true)
         default:
-            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "结算暂未加载", en: "Settlement hasn’t loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) { state = "normal" }
+            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "结算暂未加载", en: "Settlement hasn’t loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) { state = "normal" }
         }
     }
 
     @ViewBuilder
     private var live: some View {
-        VStack(spacing: CheinSpace.cardGap) {
+        VStack(spacing: 0) {
             dots
+                .padding(.bottom, CheinRadius.s - 2)
             switch state {
             case "rank": rankBody
             case "rate", "rated": rateBody
@@ -108,40 +111,35 @@ struct JourneySettlePage: View {
             default: summaryBody
             }
         }
-        .padding(.bottom, CheinSpace.sectionTop)
+        .padding(.bottom, CheinSpace.side)
     }
 
+    /// `§dots`: four 22 × 4 bars, lit up to the current step (background .3 s).
     private var dots: some View {
-        HStack(spacing: CheinRadius.xs) {
+        HStack(spacing: CheinRadius.xs - 2) {
             ForEach(0..<steps.count, id: \.self) { index in
                 Capsule()
                     .fill(index <= stepIndex ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.2))
-                    .frame(width: CheinSpace.titleToContent, height: CheinRadius.xs / 2)
+                    .frame(width: CheinSpace.titleToContent - 2, height: CheinRadius.xs / 2)
             }
         }
+        .animation(reduce ? nil : CheinMotion.glass, value: stepIndex)
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(lang == .en ? "Step \(stepIndex + 1) of \(steps.count)" : "第 \(stepIndex + 1) 步，共 \(steps.count) 步"))
     }
 
+    // MARK: normal
+
     private var summaryBody: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [CheinColor.warning.opacity(0.35), .clear], center: .center, startRadius: 0, endRadius: CheinSpace.rowHeight))
-                    .frame(
-                        width: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + CheinRadius.xs / 4,
-                        height: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + CheinRadius.xs / 4
-                    )
-                    .scaleEffect(reduce ? 1 : (glow ? 1.06 : 1))
-                    .animation(reduce ? nil : CheinMotion.pop.repeatForever(autoreverses: true), value: glow)
-                Image(systemName: "medal")
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .scaleEffect(CheinSpace.rowHeight / CheinSpace.titleToContent)
-                    .foregroundStyle(CheinColor.warning)
-            }
-            L05Text(copy: CheinCopy(zh: "已通关", en: "Cleared"), style: .body, color: CheinColor.textSecondary)
-            L05Text(copy: L05ReportData.theme, style: .title2, weight: .bold, align: .center)
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+        VStack(spacing: 0) {
+            L05RptTrophy()
+            L05Text(copy: CheinCopy(zh: "已通关", en: "Cleared"), style: .subhead, color: CheinColor.textSecondary, align: .center)
+                .l05RptRise(1)
+            L05Text(copy: L05ReportData.theme, style: .title1, weight: .heavy, align: .center)
+                .padding(.top, CheinRadius.xs / 2)
+                .l05RptRise(2)
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
                 L05Text(copy: CheinCopy(zh: "本关", en: "This level"), style: .body)
                 Text(CheinCopy(zh: "第 3 名", en: "3rd place").text(lang))
                     .font(.chein(.title1, weight: .black))
@@ -149,254 +147,429 @@ struct JourneySettlePage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 0) {
-                VStack(spacing: CheinRadius.xs) {
-                    L05CountUp(value: shownScore)
-                    L05Text(copy: CheinCopy(zh: "分数", en: "Score"), style: .caption, color: CheinColor.textTertiary)
-                }
-                .frame(maxWidth: .infinity)
-                statDivider
-                statBlock("6/6", CheinCopy(zh: "节点", en: "Stop"))
-                statDivider
-                statBlock(CheinCopy(zh: "海报", en: "Poster").text(lang), CheinCopy(zh: "开局", en: "Round start"))
-            }
-            .padding(.vertical, CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            L05HitButton { state = "share" } label: { ticket(compact: true) }
-            L05HitButton { l05.open(CheinLink.to("market")) } label: {
-                HStack(spacing: CheinRadius.s) {
-                    Image(systemName: "ticket")
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    L05Text(copy: CheinCopy(zh: "城市通行证 · 30 天", en: "City Pass · 30 days"), style: .body, weight: .semibold)
-                    Spacer(minLength: CheinRadius.xs)
-                    Text("¥ 68")
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.warning)
-                    Image(systemName: "chevron.right")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
-                }
-                .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            }
+            .padding(.top, CheinRadius.xs / 2)
+            .accessibilityElement(children: .combine)
+            .l05RptRise(3)
+            summaryGrid
+                .padding(.vertical, CheinSpace.side)
+                .l05RptRise(4)
+            L05HitButton(action: { state = "share" }) { stubTicket }
+                .accessibilityLabel(Text(CheinCopy(zh: "点击放大 / 保存纪念票根", en: "Tap to enlarge / save the souvenir ticket stub").text(lang)))
+                .padding(.vertical, CheinSpace.side)
+                .l05RptRise(5)
+            L05HitButton(action: { l05.open(CheinLink.to("market")) }) { passRow }
+                .l05RptRise(6)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .opacity(reduce || risen ? 1 : 0)
-        .offset(y: reduce || risen ? 0 : CheinSpace.side)
-        .animation(reduce ? nil : CheinMotion.push, value: risen)
+        .padding(.horizontal, column)
+    }
+
+    private var summaryGrid: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: CheinRadius.xs / 2) {
+                Text("\(Int(shownScore.rounded()))")
+                    .font(.chein(.title2, weight: .heavy))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .contentTransition(.identity)
+                L05Text(copy: CheinCopy(zh: "分数", en: "Score"), style: .caption, color: CheinColor.textTertiary, align: .center)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(lang == .en ? "Score 905" : "分数 905"))
+            statDivider
+            statBlock("6/6", CheinCopy(zh: "节点", en: "Stop"))
+            statDivider
+            statBlock(CheinCopy(zh: "海报", en: "Poster").text(lang), CheinCopy(zh: "开局", en: "Round start"))
+        }
+        .padding(.vertical, CheinSpace.side + 2)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
     }
 
     private var statDivider: some View {
         Rectangle()
-            .fill(CheinColor.textTertiary.opacity(0.45))
-            .frame(width: 0.5, height: CheinSpace.titleToContent + CheinRadius.xs)
+            .fill(CheinColor.textPrimary.opacity(0.1))
+            .frame(width: 0.5, height: CheinSpace.titleToContent * 2)
     }
 
     private func statBlock(_ value: String, _ label: CheinCopy) -> some View {
-        VStack(spacing: CheinRadius.xs) {
+        VStack(spacing: CheinRadius.xs / 2) {
             Text(value)
-                .font(.chein(.title2, weight: .bold))
+                .font(.chein(.title2, weight: .heavy))
+                .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             L05Text(copy: label, style: .caption, color: CheinColor.textTertiary, align: .center)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// `§ticket` 200 wide: 90 pt photo + "点击放大 / 保存纪念票根".
+    private var stubTicket: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            photo(tone: 0)
+                .frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs / 2)
+            L05Text(copy: CheinCopy(zh: "点击放大 / 保存纪念票根", en: "Tap to enlarge / save the souvenir ticket stub"), style: .caption, color: CheinColor.primaryText)
+                .padding(CheinRadius.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(width: CheinSpace.rowHeight * 3 + CheinSpace.side - 2)
+        .background(L05RptPaper(warmth: 0.07))
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .shadow(color: CheinColor.settingsGround.opacity(0.5), radius: CheinSpace.side + CheinRadius.xs / 2, y: CheinSpace.side + CheinRadius.xs / 2)
+    }
+
+    private var passRow: some View {
+        HStack(spacing: CheinRadius.s) {
+            Image(systemName: "ticket")
+                .font(.chein(.title3))
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityHidden(true)
+            L05Text(copy: CheinCopy(zh: "城市通行证 · 30 天", en: "City Pass · 30 days"), style: .body, weight: .bold)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("¥ 68")
+                .font(.chein(.body))
+                .monospacedDigit()
+                .foregroundStyle(CheinColor.warning)
+            Image(systemName: "chevron.right")
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textTertiary)
+                .accessibilityHidden(true)
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: rank
+
+    private var rankBody: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L05Text(copy: L05ReportData.theme, style: .title3, weight: .bold)
+                .padding(.bottom, CheinRadius.s)
+            L05RankBoard()
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 9 + CheinRadius.xs / 4, alignment: .top)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinRadius.s)
+        .l05RptStagger(0)
+    }
+
+    // MARK: rate
+
+    private var rateBody: some View {
+        VStack(spacing: 0) {
+            L05Text(copy: CheinCopy(zh: "这一局怎么样？", en: "How was this game?"), style: .title2, weight: .heavy, align: .center)
+                .padding(.top, CheinRadius.s - 2)
+            starRow
+                .padding(.vertical, CheinSpace.side)
+            if stars > 0 {
+                VStack(spacing: 0) {
+                    ForEach(Array(dimensionCopies.enumerated()), id: \.offset) { index, copy in
+                        dimensionRow(index, copy)
+                    }
+                    L05RptFlow(spacing: CheinRadius.xs) {
+                        ForEach(Array(tagCopies.enumerated()), id: \.offset) { index, copy in
+                            tagButton(index, copy)
+                        }
+                    }
+                    .padding(.vertical, CheinRadius.s - 2)
+                }
+                .transition(.opacity)
+            }
+            spoilerRow
+                .padding(.vertical, CheinRadius.xs - 2)
+            reviewField
+                .padding(.vertical, CheinRadius.xs)
+        }
+        .padding(.horizontal, column)
+        .animation(reduce ? nil : CheinMotion.glass, value: stars > 0)
+    }
+
+    private var starRow: some View {
+        HStack(spacing: CheinRadius.s - 2) {
+            ForEach(1...5, id: \.self) { mark in
+                Button {
+                    stars = mark
+                    starTaps += 1
+                } label: {
+                    Image(systemName: "star.fill")
+                        .font(.chein(.largeTitle))
+                        .imageScale(.large)
+                        .foregroundStyle(mark <= stars ? CheinColor.warning : CheinColor.textPrimary.opacity(0.25))
+                        .scaleEffect(mark <= stars ? 1.1 : 1)
+                        .animation(reduce ? nil : CheinMotion.pop, value: stars)
+                        .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L05PressStyle())
+                .accessibilityLabel(Text(lang == .en ? (mark == 1 ? "1 star" : "\(mark) stars") : "\(mark)星"))
+                .accessibilityAddTraits(mark <= stars ? [.isSelected, .isButton] : [.isButton])
+            }
         }
         .frame(maxWidth: .infinity)
     }
 
-    private var rankBody: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L05Text(copy: L05ReportData.theme, style: .title3, weight: .bold)
-            L05RankBoard()
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 9, alignment: .top)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinRadius.s)
-    }
-
-    private var rateBody: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            L05Text(copy: CheinCopy(zh: "这一局怎么样？", en: "How was this game?"), style: .title2, weight: .bold, align: .center)
-                .padding(.top, CheinRadius.s)
-            HStack(spacing: CheinRadius.s) {
-                ForEach(1...5, id: \.self) { mark in
-                    L05HitButton { stars = mark } label: {
-                        Image(systemName: mark <= stars ? "star.fill" : "star")
-                            .font(.chein(.title1, weight: .bold))
-                            .foregroundStyle(mark <= stars ? CheinColor.warning : CheinColor.textPrimary.opacity(0.25))
-                            .frame(width: CheinSpace.hit, height: CheinSpace.hit)
-                            .scaleEffect(mark <= stars ? 1.1 : 1)
-                    }
-                    .accessibilityLabel(Text(CheinCopy(zh: "\(mark)星", en: mark == 1 ? "1 star" : "\(mark) stars").text(lang)))
-                }
-            }
-            .animation(reduce ? nil : CheinMotion.pop, value: stars)
-            if stars > 0 {
-                ForEach(Array(dimensionCopies.enumerated()), id: \.offset) { index, copy in
-                    dimensionRow(index, copy)
-                }
-                WrapTags(tags: tagCopies, selected: $tags)
-            }
-            L05HitButton { spoiler.toggle() } label: {
-                HStack(alignment: .top, spacing: CheinRadius.s) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                            .stroke(CheinColor.textTertiary, lineWidth: 1.5)
-                        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                            .fill(spoiler ? CheinColor.primaryFill : Color.clear)
-                        Image(systemName: "checkmark")
-                            .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .opacity(spoiler ? 1 : 0)
-                    }
-                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                    .frame(width: CheinSpace.hit, height: CheinSpace.hit)
-                    L05Text(copy: CheinCopy(zh: "含剧透内容（标记 [剧透] 折叠防误看）", en: "Contains spoilers (mark with [Spoiler] to fold and avoid accidents)"), style: .subhead, color: CheinColor.textSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            VStack(alignment: .trailing, spacing: CheinRadius.xs) {
-                TextField(CheinCopy(zh: "喜欢哪一站？", en: "Which stop did you like?").text(lang), text: $review, axis: .vertical)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(3...)
-                    .frame(minHeight: CheinSpace.fieldHeight)
-                    .padding(CheinSpace.side)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                    .onChange(of: review) { value in
-                        if value.count > 200 { review = String(value.prefix(200)) }
-                    }
-                Text("\(review.count) / 200")
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-    }
-
     private func dimensionRow(_ index: Int, _ copy: CheinCopy) -> some View {
-        let scores = HStack(spacing: CheinRadius.xs) {
+        let dot = CheinSpace.titleToContent + CheinRadius.xs * 0.75
+        let scores = HStack(spacing: 0) {
             ForEach(1...5, id: \.self) { mark in
-                L05HitButton { dimensions[index] = mark } label: {
+                let on = dimensions[index] == mark
+                Button {
+                    dimensions[index] = mark
+                    pickTaps += 1
+                } label: {
                     Text("\(mark)")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(dimensions[index] == mark ? CheinColor.primaryText : CheinColor.textSecondary)
-                        .frame(width: CheinSpace.hit, height: CheinSpace.hit)
-                        .background(dimensions[index] == mark ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Circle())
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .frame(width: dot, height: dot)
+                        .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.1), in: Circle())
+                        .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(L05PressStyle())
                 .accessibilityLabel(Text(lang == .en ? "\(copy.en) \(mark)" : "\(copy.zh) \(mark)"))
+                .accessibilityAddTraits(on ? [.isSelected, .isButton] : [.isButton])
             }
         }
         return ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: CheinRadius.s) {
-                L05Text(copy: copy, style: .subhead)
-                Spacer(minLength: CheinRadius.xs)
+                L05Text(copy: copy, style: .footnote)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 scores
             }
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                L05Text(copy: copy, style: .subhead)
+            VStack(alignment: .leading, spacing: 0) {
+                L05Text(copy: copy, style: .footnote)
                 scores
             }
         }
     }
 
-    private var shareBody: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            L05FillTabs(
-                titles: [CheinCopy(zh: "帖文", en: "Posts"), CheinCopy(zh: "故事", en: "Story")],
-                index: Binding(get: { story ? 1 : 0 }, set: { story = $0 == 1 })
-            )
-            if story {
-                storyCard
-            } else {
-                ticket(compact: false)
+    private func tagButton(_ index: Int, _ copy: CheinCopy) -> some View {
+        let on = tags.contains(index)
+        return Button {
+            if on { tags.remove(index) } else { tags.insert(index) }
+            toggleTaps += 1
+        } label: {
+            Text(copy.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, CheinRadius.s + 1)
+                .frame(minHeight: CheinSpace.titleToContent + CheinRadius.xs)
+                .background {
+                    Capsule().fill(on ? CheinColor.primaryFill : Color.clear)
+                }
+                .overlay {
+                    Capsule().stroke(on ? Color.clear : CheinColor.textPrimary.opacity(0.2), lineWidth: 0.5)
+                }
+                .frame(minHeight: CheinSpace.hit)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L05PressStyle())
+        .accessibilityAddTraits(on ? [.isSelected, .isButton] : [.isButton])
+    }
+
+    private var spoilerRow: some View {
+        Button {
+            spoiler.toggle()
+            toggleTaps += 1
+        } label: {
+            HStack(alignment: .center, spacing: CheinRadius.xs) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                        .fill(spoiler ? CheinColor.primaryFill : Color.clear)
+                    RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                        .stroke(spoiler ? CheinColor.primaryFill : CheinColor.textTertiary, lineWidth: 1.5)
+                    Image(systemName: "checkmark")
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .opacity(spoiler ? 1 : 0)
+                }
+                .frame(width: CheinSpace.titleToContent - CheinRadius.xs / 2, height: CheinSpace.titleToContent - CheinRadius.xs / 2)
+                .animation(CheinMotion.press, value: spoiler)
+                L05Text(copy: CheinCopy(zh: "含剧透内容（标记 [剧透] 折叠防误看）", en: "Contains spoilers (mark with [Spoiler] to fold and avoid accidents)"), style: .footnote, color: CheinColor.textSecondary)
             }
-            L05LinkButton(title: CheinCopy(zh: "保存纪念海报", en: "Save commemorative poster")) {
+            .frame(minHeight: CheinSpace.hit)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L05PressStyle())
+        .accessibilityAddTraits(spoiler ? [.isSelected, .isButton] : [.isButton])
+    }
+
+    private var reviewField: some View {
+        VStack(spacing: CheinRadius.xs) {
+            TextField(
+                "",
+                text: $review,
+                prompt: Text(CheinCopy(zh: "喜欢哪一站？", en: "Which stop did you like?").text(lang))
+                    .foregroundStyle(CheinColor.textTertiary),
+                axis: .vertical
+            )
+            .font(.chein(.body))
+            .foregroundStyle(CheinColor.textPrimary)
+            .focused($reviewFocused)
+            .lineLimit(3...8)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.titleToContent * 2 - (CheinSpace.side + 2) * 2, alignment: .topLeading)
+            .padding(CheinSpace.side + 2)
+            .background {
+                CheinRadius.continuous(CheinRadius.card)
+                    .fill(CheinColor.surface)
+                    .overlay {
+                        CheinRadius.continuous(CheinRadius.card)
+                            .fill(CheinColor.textPrimary.opacity(reviewFocused ? 0.12 : 0))
+                    }
+                    .animation(CheinMotion.glass, value: reviewFocused)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { reviewFocused = true }
+            .onChange(of: review) { _, value in
+                if value.count > reviewLimit { review = String(value.prefix(reviewLimit)) }
+            }
+            HStack {
+                Spacer(minLength: 0)
+                Text("\(min(review.count, reviewLimit)) / \(reviewLimit)")
+                    .font(.chein(.caption))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .padding(.horizontal, CheinRadius.xs - 2)
+        }
+    }
+
+    // MARK: share
+
+    private var shareBody: some View {
+        VStack(spacing: 0) {
+            L05RptTabs(
+                titles: [CheinCopy(zh: "帖文", en: "Posts"), CheinCopy(zh: "故事", en: "Story")],
+                index: $shareTab
+            )
+            .padding(.horizontal, CheinSpace.side)
+            Group {
+                if shareTab == 1 {
+                    storyTicket
+                } else {
+                    postTicket
+                }
+            }
+            .padding(.vertical, CheinSpace.side)
+            .frame(maxWidth: .infinity)
+            L05RptBusyLink(title: CheinCopy(zh: "保存纪念海报", en: "Save commemorative poster")) {
                 toast = CheinCopy(zh: "纪念海报已保存", en: "Souvenir poster saved")
             }
-            L05HitButton { l05.open(CheinLink.to("template-detail")) } label: {
+            L05HitButton(action: { l05.open(CheinLink.to("template-detail")) }) {
                 HStack(spacing: CheinRadius.s) {
-                    L05Text(copy: CheinCopy(zh: "推荐下一程", en: "Suggest the next leg"), style: .subhead, color: CheinColor.textSecondary)
-                    Spacer(minLength: CheinRadius.xs)
-                    L05Text(copy: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), style: .body, weight: .semibold, align: .trailing)
+                    L05Text(copy: CheinCopy(zh: "推荐下一程", en: "Suggest the next leg"), style: .footnote, color: CheinColor.textSecondary)
+                    L05Text(copy: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), style: .body, weight: .bold, align: .trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     Image(systemName: "chevron.right")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
                 }
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                .padding(.horizontal, CheinSpace.side)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .accessibilityElement(children: .combine)
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s + 2)
+            .l05RptStagger(0)
         }
     }
 
-    private var storyCard: some View {
+    /// `§ticket` 280 wide: 220 pt photo, ADMIT ONE, title, rank · score · date.
+    private var postTicket: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            photo(tone: 0)
+                .frame(height: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop + CheinRadius.xs / 2)
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                L05Text(copy: CheinCopy(zh: "ADMIT ONE · 城瘾", en: "ADMIT ONE · Chein"), style: .caption, color: CheinColor.primaryText.opacity(0.5))
+                L05Text(copy: L05ReportData.theme, style: .title3, weight: .heavy, color: CheinColor.primaryText)
+                HStack {
+                    L05Text(copy: CheinCopy(zh: "第 3 名", en: "3rd place"), style: .caption, color: CheinColor.primaryText)
+                    Spacer(minLength: CheinRadius.xs)
+                    L05Text(copy: CheinCopy(zh: "905 分", en: "905 pts"), style: .caption, color: CheinColor.primaryText)
+                    Spacer(minLength: CheinRadius.xs)
+                    Text("12.10")
+                        .font(.chein(.caption))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.primaryText)
+                }
+                .padding(.top, CheinRadius.xs - 2)
+            }
+            .padding(CheinRadius.s + 2)
+        }
+        .frame(width: CheinSpace.rowHeight * 4 + CheinSpace.titleToContent + CheinRadius.xs)
+        .background(L05RptPaper(warmth: 0.07))
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .shadow(color: CheinColor.settingsGround.opacity(0.5), radius: CheinSpace.side + CheinRadius.xs / 2, y: CheinSpace.side + CheinRadius.xs / 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Story pane: 220 × 390 photo with "我在外滩夜行拿了第 3 名" bottom-left.
+    private var storyTicket: some View {
         ZStack(alignment: .bottomLeading) {
-            L05Tone.color(1)
-            L05Text(copy: CheinCopy(zh: "我在外滩夜行拿了第 3 名", en: "I got 3rd place in Bund Night Walk"), style: .title3, weight: .bold)
+            photo(tone: 1)
+            LinearGradient(colors: [CheinColor.settingsGround.opacity(0), CheinColor.settingsGround.opacity(0.45)], startPoint: .center, endPoint: .bottom)
+            L05Text(copy: CheinCopy(zh: "我在外滩夜行拿了第 3 名", en: "I got 3rd place in Bund Night Walk"), style: .title3, weight: .heavy)
+                .shadow(color: CheinColor.settingsGround, radius: CheinRadius.xs, y: 2)
                 .padding(CheinSpace.side)
         }
-        .frame(width: CheinSpace.rowHeight * 3 + CheinSpace.side, height: CheinSpace.rowHeight * 6 + CheinRadius.m)
-        .clipShape(CheinRadius.continuous(CheinRadius.card))
-        .frame(maxWidth: .infinity)
+        .frame(
+            width: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop + CheinRadius.xs / 2,
+            height: CheinSpace.rowHeight * 6 + CheinSpace.side + 2
+        )
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .shadow(color: CheinColor.settingsGround.opacity(0.5), radius: CheinSpace.side + CheinRadius.xs / 2, y: CheinSpace.side + CheinRadius.xs / 2)
+        .accessibilityElement(children: .combine)
     }
 
-    private func ticket(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Rectangle()
-                .fill(L05Tone.color(0))
-                .frame(height: compact ? CheinSpace.rowHeight + CheinSpace.sectionTop : CheinSpace.rowHeight * 3 + CheinRadius.l)
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                if compact {
-                    L05Text(copy: CheinCopy(zh: "点击放大 / 保存纪念票根", en: "Tap to enlarge / save the souvenir ticket stub"), style: .caption, color: CheinColor.primaryText)
-                } else {
-                    L05Text(copy: CheinCopy(zh: "ADMIT ONE · 城瘾", en: "ADMIT ONE · Chein"), style: .caption, color: CheinColor.primaryText.opacity(0.45))
-                    L05Text(copy: L05ReportData.theme, style: .title3, weight: .bold, color: CheinColor.primaryText)
-                    HStack {
-                        L05Text(copy: CheinCopy(zh: "第 3 名", en: "3rd place"), style: .caption, color: CheinColor.primaryText)
-                        Spacer(minLength: CheinRadius.xs)
-                        L05Text(copy: CheinCopy(zh: "905 分", en: "905 pts"), style: .caption, weight: .semibold, color: CheinColor.primaryText)
-                        Spacer(minLength: CheinRadius.xs)
-                        Text("12.10")
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.primaryText)
-                    }
-                    .padding(.top, CheinRadius.xs)
-                }
-            }
-            .padding(compact ? CheinRadius.xs : CheinRadius.s)
+    private func photo(tone: Int) -> some View {
+        ZStack {
+            L05Tone.color(tone).opacity(0.55)
+            L05RptMap()
+                .opacity(0.6)
+            Image(systemName: "photo")
+                .font(.chein(.title2))
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
         }
-        .frame(maxWidth: compact ? CheinSpace.rowHeight * 3 + CheinRadius.s : CheinSpace.rowHeight * 4 + CheinRadius.l)
-        .background(CheinColor.primaryFill)
-        .clipShape(CheinRadius.continuous(CheinRadius.m))
-        .frame(maxWidth: .infinity)
+        .clipped()
+        .accessibilityHidden(true)
     }
+
+    // MARK: CTA
 
     @ViewBuilder
     private var cta: some View {
-        L05CTA {
-            switch state {
-            case "rank":
+        switch state {
+        case "rank":
+            L05RptCTA {
                 CheinButton(CheinCopy(zh: "评价与分享", en: "Reviews and sharing").text(lang)) { state = "rate" }
                 L05LinkButton(title: CheinCopy(zh: "完成", en: "Done")) { l05.back() }
-            case "rate", "rated":
-                CheinButton(
-                    submitting
-                        ? CheinCopy(zh: "正在提交", en: "Submitting").text(lang)
-                        : CheinCopy(zh: "提交", en: "Submit").text(lang),
-                    enabled: !submitting
+            }
+        case "rate", "rated":
+            L05RptCTA {
+                L05RptPrimary(
+                    title: CheinCopy(zh: "提交", en: "Submit"),
+                    busyTitle: CheinCopy(zh: "正在提交", en: "Submitting"),
+                    busy: submitting
                 ) { submit() }
                 L05LinkButton(title: CheinCopy(zh: "跳过", en: "Skip")) { state = "share" }
-            case "share":
-                HStack(spacing: CheinSpace.cardGap) {
-                    CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) { share = true }
-                    CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang), kind: .secondary) { l05.back() }
+            }
+        case "share":
+            L05RptCTA(vertical: false) {
+                CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) {
+                    covers.append(L05Cover(kind: "share", full: false, title: CheinCopy(zh: "分享", en: "Share")))
                 }
-            default:
+                CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang), kind: .secondary) { l05.back() }
+            }
+        default:
+            L05RptCTA {
                 CheinButton(CheinCopy(zh: "5 秒评价与分享", en: "5s Reviews and sharing").text(lang)) { state = "rate" }
                 HStack(spacing: CheinSpace.sectionTop) {
                     L05LinkButton(title: CheinCopy(zh: "看排行榜", en: "View leaderboard")) { state = "rank" }
@@ -406,116 +579,170 @@ struct JourneySettlePage: View {
         }
     }
 
-    private var thanks: some View {
-        ZStack {
-            CheinColor.primaryText.opacity(0.6).ignoresSafeArea()
-            VStack(spacing: CheinSpace.cardGap) {
-                Image(systemName: "star.fill")
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .scaleEffect(CheinSpace.rowHeight / CheinSpace.titleToContent)
-                    .foregroundStyle(CheinColor.warning)
-                    .frame(height: CheinSpace.rowHeight + CheinRadius.l)
-                L05Text(copy: CheinCopy(zh: "谢谢", en: "Thank you"), style: .title2, weight: .bold)
-                CheinButton(CheinCopy(zh: "去分享", en: "Share").text(lang)) { state = "share" }
-            }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: CheinSpace.rowHeight * 4 + CheinSpace.sectionTop)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(CheinSpace.side)
+    // MARK: behaviour
+
+    /// Every state renders fresh in the prototype: the rate form starts empty; `rated` shows five lit stars and the form.
+    private func enter(_ value: String) {
+        if value != "rate" && value != "rated" { submitting = false }
+        if value == "rate" || value == "rated" {
+            stars = value == "rated" ? 5 : 0
+            dimensions = [4, 4, 4]
+            tags = []
+            spoiler = false
+            review = ""
+            submitting = false
+            reviewFocused = false
+        }
+        if value == "share" { shareTab = 0 }
+        if value == "normal" { shownScore = 0 }
+    }
+
+    /// `data-count="905"`: 0 → 905 over 1.2 s, ease-out cubic.
+    private func countScore() async {
+        guard state == "normal" else { return }
+        await L05RptTween.run(seconds: 1.2, reduce: reduce) { k in
+            shownScore = 905 * L05RptTween.easeOutCubic(k)
         }
     }
 
-    private func playScore() {
-        shownScore = 0
-        withAnimation(reduce ? nil : CheinMotion.push) { shownScore = 905 }
-    }
-
+    /// `rateSubmit`: no stars → "先点一下星星"; otherwise the button goes busy ("正在提交") and 0.8 s later → rated.
     private func submit() {
         guard stars > 0 else {
             toast = CheinCopy(zh: "先点一下星星", en: "Tap the star first")
             return
         }
         guard !submitting else { return }
+        reviewFocused = false
         submitting = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 800_000_000)
-            submitting = false
             guard state == "rate" else { return }
             state = "rated"
         }
     }
 }
 
-struct L05CountUp: View, Animatable {
-    var value: Double
-    var animatableData: Double {
-        get { value }
-        set { value = newValue }
-    }
+/// `§trophy`: 150 pt radial gold glow breathing to ×1.06 every 2.4 s (rjglow ease-in-out), medal 90 pt.
+struct L05RptTrophy: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    private var size: CGFloat { CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + CheinRadius.xs / 4 }
 
     var body: some View {
-        Text("\(Int(value.rounded()))")
-            .font(.chein(.title2, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .monospacedDigit()
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduce)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let wave = reduce ? 0 : (1 - cos(t / 2.4 * 2 * Double.pi)) / 2
+            ZStack {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [CheinColor.warning.opacity(0.35), CheinColor.warning.opacity(0)],
+                            center: .center,
+                            startRadius: 0,
+                            endRadius: size * 0.35
+                        )
+                    )
+                Image(systemName: "medal.fill")
+                    .font(.chein(.largeTitle))
+                    .scaleEffect(CheinSpace.rowHeight / CheinSpace.titleToContent)
+                    .foregroundStyle(CheinColor.warning)
+            }
+            .frame(width: size, height: size)
+            .scaleEffect(1 + 0.06 * wave)
+        }
+        .accessibilityHidden(true)
     }
 }
 
-struct WrapTags: View {
-    let tags: [CheinCopy]
-    @Binding var selected: Set<Int>
+/// The `rated` pop-up: black .6 scrim, a 280 pt card that rises in (rjup .5 s spring) with a 90 pt star, 谢谢, 去分享.
+struct L05RptThanks: View {
+    var go: () -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var shown = false
+    @State private var arrived = 0
 
     var body: some View {
-        CenterFlow(spacing: CheinRadius.xs) {
-            ForEach(Array(tags.enumerated()), id: \.offset) { index, copy in
-                CheinChip(copy.text(lang), isOn: selected.contains(index)) {
-                    if selected.contains(index) { selected.remove(index) } else { selected.insert(index) }
-                }
+        ZStack {
+            CheinColor.settingsGround.opacity(0.6)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture {}
+            VStack(spacing: 0) {
+                Image(systemName: "star.fill")
+                    .font(.chein(.largeTitle))
+                    .scaleEffect(CheinSpace.rowHeight / CheinSpace.titleToContent)
+                    .foregroundStyle(CheinColor.warning)
+                    .frame(height: CheinSpace.rowHeight + CheinRadius.l)
+                    .accessibilityHidden(true)
+                L05Text(copy: CheinCopy(zh: "谢谢", en: "Thank you"), style: .title2, weight: .heavy, align: .center)
+                    .padding(.top, CheinRadius.xs - 2)
+                    .padding(.bottom, CheinSpace.side)
+                CheinButton(CheinCopy(zh: "去分享", en: "Share").text(lang), action: go)
             }
+            .padding(.vertical, CheinRadius.l)
+            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+            .frame(maxWidth: CheinSpace.rowHeight * 4 + CheinSpace.titleToContent + CheinRadius.xs)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(CheinSpace.side)
+            .offset(y: shown || reduce ? 0 : CheinSpace.sectionTop)
+            .opacity(shown || reduce ? 1 : 0)
+        }
+        .accessibilityAddTraits(.isModal)
+        .cheinHaptic(.success, trigger: arrived)
+        .onAppear {
+            arrived += 1
+            guard !reduce else { return }
+            withAnimation(CheinMotion.pop) { shown = true }
         }
     }
 }
 
-struct CenterFlow: Layout {
+/// Centred wrapping row (`§tagw{display:flex;flex-wrap:wrap;justify-content:center}`).
+struct L05RptFlow: Layout {
     var spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 0
-        let rows = rows(subviews, maxWidth: width)
+        let width = proposal.width ?? .infinity
+        let lines = lines(subviews, maxWidth: width)
         var height: CGFloat = 0
-        for row in rows { height += row.map(\.height).max() ?? 0 }
-        height += spacing * CGFloat(max(rows.count - 1, 0))
-        return CGSize(width: width, height: height)
+        var widest: CGFloat = 0
+        for line in lines {
+            height += line.map(\.height).max() ?? 0
+            let used = line.reduce(CGFloat.zero) { $0 + $1.width } + spacing * CGFloat(max(line.count - 1, 0))
+            widest = max(widest, used)
+        }
+        height += spacing * CGFloat(max(lines.count - 1, 0))
+        return CGSize(width: proposal.width ?? widest, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = bounds.minY
-        for row in rows(subviews, maxWidth: bounds.width) {
-            let rowWidth = row.reduce(CGFloat.zero) { $0 + $1.width } + spacing * CGFloat(max(row.count - 1, 0))
-            var x = bounds.midX - rowWidth / 2
-            let rowHeight = row.map(\.height).max() ?? 0
-            for item in row {
-                item.view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: item.width, height: item.height))
+        for line in lines(subviews, maxWidth: bounds.width) {
+            let lineWidth = line.reduce(CGFloat.zero) { $0 + $1.width } + spacing * CGFloat(max(line.count - 1, 0))
+            var x = bounds.midX - lineWidth / 2
+            let lineHeight = line.map(\.height).max() ?? 0
+            for item in line {
+                item.view.place(at: CGPoint(x: x, y: y + (lineHeight - item.height) / 2), proposal: ProposedViewSize(width: item.width, height: item.height))
                 x += item.width + spacing
             }
-            y += rowHeight + spacing
+            y += lineHeight + spacing
         }
     }
 
-    private func rows(_ subviews: Subviews, maxWidth: CGFloat) -> [[(view: LayoutSubview, width: CGFloat, height: CGFloat)]] {
-        var rows: [[(view: LayoutSubview, width: CGFloat, height: CGFloat)]] = [[]]
+    private func lines(_ subviews: Subviews, maxWidth: CGFloat) -> [[(view: LayoutSubview, width: CGFloat, height: CGFloat)]] {
+        var lines: [[(view: LayoutSubview, width: CGFloat, height: CGFloat)]] = [[]]
         var used: CGFloat = 0
         for view in subviews {
             let size = view.sizeThatFits(.unspecified)
             let width = min(size.width, maxWidth)
-            if used + width > maxWidth, !rows[rows.count - 1].isEmpty {
-                rows.append([])
+            if used + width > maxWidth, !lines[lines.count - 1].isEmpty {
+                lines.append([])
                 used = 0
             }
-            rows[rows.count - 1].append((view, width, size.height))
+            lines[lines.count - 1].append((view, width, size.height))
             used += width + spacing
         }
-        return rows
+        return lines
     }
 }
