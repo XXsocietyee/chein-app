@@ -194,7 +194,9 @@ struct L08RsWideButton: View {
             }
             .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill.opacity(0.6), in: Capsule())
+            .overlay(Capsule().stroke(primary ? Color.clear : CheinColor.secondaryFill, lineWidth: 0.5))
+            .contentShape(Capsule())
         }
         .buttonStyle(L08PressStyle())
         .cheinHaptic(haptic, trigger: taps)
@@ -840,5 +842,125 @@ struct L08RsActionCard: View {
     private func close() {
         closes += 1
         onCancel()
+    }
+}
+
+/// `.ios-sh`: glass ✕ on the left, 17 pt title, and a ✓ on the right that stays dim until `ready`.
+/// An early ✓ tap still calls `onOK` so the page can say what is missing.
+struct L08RsSheetHead: View {
+    @Environment(\.cheinLang) private var lang
+    let title: CheinCopy
+    let onClose: () -> Void
+    var ready: Bool = true
+    var onOK: (() -> Void)?
+    @State private var oks = 0
+
+    var body: some View {
+        HStack(spacing: CheinRadius.xs) {
+            CheinGlassClose(action: onClose)
+            Text(title.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .accessibilityAddTraits(.isHeader)
+            if let onOK {
+                Button {
+                    oks += 1
+                    onOK()
+                } label: {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.subhead, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background(CheinColor.primaryFill, in: Circle())
+                        .opacity(ready ? 1 : 0.35)
+                }
+                .buttonStyle(L08RsPress(scale: 0.88))
+                .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
+                .cheinHaptic(ready ? .medium : .warning, trigger: oks)
+            } else {
+                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            }
+        }
+        .padding(.horizontal, CheinRadius.s)
+        .padding(.top, CheinRadius.s)
+        .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+    }
+}
+
+/// `.field`: 13 pt grey label, 22 pt rounded input (58 pt tall) that turns red on error, hint row with message + counter.
+struct L08RsField: View {
+    @Environment(\.cheinLang) private var lang
+    let label: CheinCopy
+    let placeholder: CheinCopy
+    @Binding var text: String
+    var limit: Int = 30
+    var error: CheinCopy?
+    var multiline: Bool = false
+    var showsCount: Bool = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L08Text(copy: label, style: .footnote, weight: .medium, color: CheinColor.textTertiary)
+                .padding(.horizontal, CheinRadius.xs / 2)
+            input
+                .background(error == nil ? CheinColor.surface : CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.card))
+                .animation(CheinMotion.press, value: error == nil)
+                .onChange(of: text) { _, value in
+                    if value.count > limit { text = String(value.prefix(limit)) }
+                }
+                .accessibilityLabel(Text(label.text(lang)))
+            if showsCount || error != nil {
+                HStack(alignment: .top) {
+                    if let error {
+                        HStack(spacing: CheinRadius.xs / 2) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.chein(.caption))
+                            L08Text(copy: error, style: .caption, color: CheinColor.destructive)
+                        }
+                        .foregroundStyle(CheinColor.destructive)
+                        .transition(.opacity)
+                    }
+                    Spacer(minLength: CheinSpace.side)
+                    if showsCount {
+                        Text("\(text.count)/\(limit)")
+                            .font(.chein(.caption))
+                            .foregroundStyle(error == nil ? CheinColor.textTertiary : CheinColor.destructive)
+                            .contentTransition(.numericText())
+                    }
+                }
+                .padding(.horizontal, CheinRadius.xs / 2)
+            }
+        }
+    }
+
+    @ViewBuilder private var input: some View {
+        if multiline {
+            ZStack(alignment: .topLeading) {
+                if text.isEmpty {
+                    Text(placeholder.text(lang))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .padding(.horizontal, CheinRadius.m + CheinRadius.xs / 4)
+                        .padding(.vertical, CheinRadius.m + CheinRadius.xs / 4)
+                        .allowsHitTesting(false)
+                }
+                TextEditor(text: $text)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .scrollContentBackground(.hidden)
+                    .padding(.horizontal, CheinRadius.s)
+                    .padding(.vertical, CheinRadius.xs)
+                    .frame(minHeight: CheinSpace.rowHeight + CheinSpace.cta - CheinRadius.xs / 2)
+            }
+        } else {
+            TextField(placeholder.text(lang), text: $text)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.horizontal, CheinRadius.m + CheinRadius.xs / 4)
+                .frame(minHeight: CheinSpace.fieldHeight)
+        }
     }
 }

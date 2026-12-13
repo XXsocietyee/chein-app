@@ -510,6 +510,7 @@ struct ClubMinePage: View {
     }
 }
 
+/// 俱乐部勋章 (`proto/pages/clubs-a/ops.js` › club-badges).
 struct ClubBadgesPage: View {
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
@@ -539,12 +540,12 @@ struct ClubBadgesPage: View {
     var body: some View {
         L08RsPage(title: CheinCopy(zh: "俱乐部勋章", en: "Club badges"), subtitle: L08Data.bund.name) {
             if phase == "loading" {
-                L08RsSkeleton(rows: 3)
+                L08RsSkeleton()
             } else if phase == "error" {
                 L08RsRetryBox(
                     symbol: "exclamationmark.triangle",
                     title: CheinCopy(zh: "勋章列表没加载成功", en: "Couldn't load badges"),
-                    detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+                    detail: L08RsCopy.hiccup,
                     showsBack: true
                 ) {
                     phase = "normal"
@@ -553,6 +554,8 @@ struct ClubBadgesPage: View {
                 list
             }
         }
+        .animation(CheinMotion.push, value: stale)
+        .animation(CheinMotion.push, value: badges.map(\.id))
         .cheinHaptic(.success, trigger: created)
         .sheet(item: $sheet) { item in
             badgeSheet(item)
@@ -560,6 +563,7 @@ struct ClubBadgesPage: View {
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(CheinRadius.sheet)
                 .presentationBackground(CheinColor.ground)
+                .interactiveDismissDisabled(creating || granting != nil)
         }
     }
 
@@ -576,38 +580,47 @@ struct ClubBadgesPage: View {
             .transition(.opacity)
         }
         if owner {
-            L08RsWideButton(symbol: "plus", title: CheinCopy(zh: "创建勋章", en: "Create badge")) { openCreate() }
+            L08RsWideButton(symbol: "plus", title: CheinCopy(zh: "创建勋章", en: "Create badge"), haptic: .light) { openCreate() }
                 .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinRadius.xs / 2)
                 .l08RsRise()
         }
         if badges.isEmpty {
-            L08StateBox(symbol: "medal", title: CheinCopy(zh: "还没有俱乐部勋章", en: "No club badges yet"), detail: owner ? CheinCopy(zh: "创建一枚，颁给为俱乐部出力的成员", en: "Create one to award members who help the club") : nil)
-                .l08RsRise(1)
-                .transition(.opacity)
+            L08RsBox(
+                symbol: "medal",
+                title: CheinCopy(zh: "还没有俱乐部勋章", en: "No club badges yet"),
+                detail: owner ? CheinCopy(zh: "创建一枚，颁给为俱乐部出力的成员", en: "Create one to award members who help the club") : nil
+            )
+            .transition(.opacity)
         } else {
-            L08Text(copy: CheinCopy(zh: "全部勋章 · \(badges.count) 枚", en: "All badges · \(badges.count)"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+            Text(CheinCopy(zh: "全部勋章 · \(badges.count) 枚", en: "All badges · \(badges.count)").text(lang))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
                 .contentTransition(.numericText())
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.xs)
-            L08Group {
+                .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(badges.enumerated()), id: \.element.id) { index, badge in
                     if index > 0 {
-                        Divider().overlay(CheinColor.secondaryFill).padding(.leading, CheinSpace.side * 2 + CheinHit.minimum)
+                        Divider().overlay(CheinColor.secondaryFill).padding(.leading, CheinRadius.s + CheinRadius.xs / 4)
                     }
                     badgeRow(badge)
                         .l08RsRise(index)
                         .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
                 }
             }
+            .padding(.vertical, CheinRadius.xs * 0.75)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
         }
     }
 
+    /// `.clubs-a-badge`: 46 pt gold medal disc, name, "说明 · 已颁发 N 人", white 颁发 mini.
     private func badgeRow(_ badge: L08Badge) -> some View {
         HStack(spacing: CheinRadius.s) {
             Image(systemName: "medal.fill")
                 .font(.chein(.title3, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryText)
-                .frame(width: CheinHit.minimum + CheinRadius.xs / 4, height: CheinHit.minimum + CheinRadius.xs / 4)
+                .foregroundStyle(CheinColor.primaryText.opacity(0.8))
+                .frame(width: CheinHit.minimum + 2, height: CheinHit.minimum + 2)
                 .background(
                     LinearGradient(colors: [CheinColor.warning.opacity(0.7), CheinColor.warning], startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: Circle()
@@ -616,7 +629,7 @@ struct ClubBadgesPage: View {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 L08Text(copy: badge.name, style: .body, weight: .semibold)
                 Text(CheinCopy(zh: "\(badge.detail.zh)已颁发 \(badge.count) 人", en: "\(badge.detail.en)Awarded to \(badge.count)").text(lang))
-                    .font(.chein(.footnote))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.numericText())
@@ -633,9 +646,10 @@ struct ClubBadgesPage: View {
                 }
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinRadius.s + CheinRadius.xs / 4)
         .padding(.vertical, CheinRadius.s)
         .frame(minHeight: CheinSpace.rowHeight)
+        .accessibilityElement(children: .contain)
     }
 
     private func openCreate() {
@@ -654,106 +668,125 @@ struct ClubBadgesPage: View {
         }
     }
 
+    private var createReady: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && !creating
+    }
+
     private var createSheet: some View {
-        let complete = !name.trimmingCharacters(in: .whitespaces).isEmpty
-        return ScrollView {
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                L08Text(copy: CheinCopy(zh: "创建勋章", en: "Create badge"), style: .title3, weight: .bold)
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, CheinRadius.xs)
-                L08Text(copy: CheinCopy(zh: "勋章名", en: "Badge name"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
-                L08Field(title: CheinCopy(zh: "例如：开荒元老", en: "e.g. Founding veteran").text(lang), text: $name, limit: 12)
-                    .overlay {
-                        if nameError != nil {
-                            CheinRadius.continuous(CheinRadius.m).stroke(CheinColor.destructive, lineWidth: 1)
-                        }
-                    }
-                    .onChange(of: name) { _, _ in
-                        withAnimation(CheinMotion.press) { nameError = nil }
-                    }
-                    .accessibilityLabel(Text(CheinCopy(zh: "勋章名", en: "Badge name").text(lang)))
-                HStack(alignment: .top) {
-                    if let nameError {
-                        L08Text(copy: nameError, style: .footnote, color: CheinColor.destructive)
-                            .transition(.opacity)
-                    }
-                    Spacer(minLength: CheinSpace.side)
-                    Text("\(name.count)/12")
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .contentTransition(.numericText())
-                }
-                L08Text(copy: CheinCopy(zh: "说明（选填）", en: "Description (optional)"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
-                    .padding(.top, CheinRadius.xs)
-                L08Area(title: CheinCopy(zh: "这枚勋章颁给谁、为什么", en: "Who this badge is for and why").text(lang), text: $about, limit: 60)
-                    .accessibilityLabel(Text(CheinCopy(zh: "说明（选填）", en: "Description (optional)").text(lang)))
-                if createError {
-                    L08RsErrorNote(
-                        title: CheinCopy(zh: "勋章没有创建", en: "Badge wasn't created"),
-                        detail: CheinCopy(zh: "名称超过 6 个字时服务端拒绝了一次，请再试", en: "The server rejected a name over 6 characters once. Please try again.")
-                    )
-                    .padding(.horizontal, -CheinSpace.side)
-                }
-                L08ReadyButton(title: CheinCopy(zh: "创建", en: "Create"), ready: complete, busy: creating) { createBadge() }
-                    .padding(.top, CheinRadius.xs)
+        VStack(spacing: 0) {
+            L08RsSheetHead(title: CheinCopy(zh: "创建勋章", en: "Create badge"), onClose: { sheet = nil }, ready: createReady) {
+                createBadge()
             }
-            .padding(CheinSpace.side)
-            .padding(.top, CheinRadius.s)
-            .animation(CheinMotion.push, value: createError)
-            .animation(CheinMotion.push, value: nameError)
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    L08RsField(
+                        label: CheinCopy(zh: "勋章名", en: "Badge name"),
+                        placeholder: CheinCopy(zh: "例如：开荒元老", en: "e.g. Founding veteran"),
+                        text: $name,
+                        limit: 12,
+                        error: nameError
+                    )
+                    .onChange(of: name) { _, _ in
+                        if nameError != nil { withAnimation(CheinMotion.press) { nameError = nil } }
+                    }
+                    L08RsField(
+                        label: CheinCopy(zh: "说明（选填）", en: "Description (optional)"),
+                        placeholder: CheinCopy(zh: "这枚勋章颁给谁、为什么", en: "Who this badge is for and why"),
+                        text: $about,
+                        limit: 60,
+                        multiline: true,
+                        showsCount: false
+                    )
+                    if createError {
+                        L08RsErrorNote(
+                            title: CheinCopy(zh: "勋章没有创建", en: "Badge wasn't created"),
+                            detail: CheinCopy(zh: "名称超过 6 个字时服务端拒绝了一次，请再试", en: "The server rejected a name over 6 characters once. Please try again.")
+                        )
+                        .padding(.horizontal, -CheinSpace.side)
+                    }
+                    createButton
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
+                .animation(CheinMotion.push, value: createError)
+                .animation(CheinMotion.push, value: nameError)
+            }
+            .scrollDismissesKeyboard(.interactively)
         }
-        .scrollDismissesKeyboard(.interactively)
         .background(CheinColor.ground)
+    }
+
+    /// The sheet's `btn primary` 创建: spins for 900 ms (`A.busy`).
+    private var createButton: some View {
+        ZStack {
+            CheinButton(CheinCopy(zh: "创建", en: "Create").text(lang), haptic: createReady ? .medium : .warning) { createBadge() }
+                .opacity(creating ? 0 : (createReady ? 1 : 0.38))
+            if creating {
+                ProgressView()
+                    .tint(CheinColor.primaryText)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.primaryFill, in: Capsule())
+            }
+        }
+        .padding(.top, CheinRadius.xs / 2)
     }
 
     private func grantSheet(_ id: String) -> some View {
         let badge = badges.first(where: { $0.id == id })
-        return ScrollView {
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                L08Text(copy: CheinCopy(zh: "颁给谁？", en: "Award to whom?"), style: .title3, weight: .bold)
-                    .frame(maxWidth: .infinity)
-                if let badge {
-                    L08Text(copy: CheinCopy(zh: "勋章：\(badge.name.zh)", en: "Badge: \(badge.name.en)"), style: .subhead, color: CheinColor.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .multilineTextAlignment(.center)
-                }
-                VStack(spacing: 0) {
-                    ForEach(Array(L08Data.people.enumerated()), id: \.element.id) { index, person in
-                        if index > 0 {
-                            Divider().overlay(CheinColor.secondaryFill).padding(.leading, CheinSpace.side * 2 + CheinHit.minimum - CheinRadius.s)
-                        }
-                        Button { grant(id, to: person) } label: {
-                            HStack(spacing: CheinRadius.s) {
-                                L08RsAvatar(name: person.name, size: CheinHit.minimum - CheinRadius.s, path: person.avatar)
-                                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                                    L08Text(copy: person.name, style: .body, weight: .semibold)
-                                    L08Text(copy: person.role == "owner" ? L08Strings.host : person.joined, style: .footnote, color: CheinColor.textTertiary)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                if granting == person.id {
-                                    ProgressView().controlSize(.small).tint(CheinColor.textSecondary)
-                                } else {
-                                    Image(systemName: "chevron.right")
-                                        .font(.chein(.footnote, weight: .semibold))
-                                        .foregroundStyle(CheinColor.textTertiary)
-                                }
-                            }
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinSpace.rowHeight)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(L08PressStyle())
-                        .disabled(granting != nil)
-                        .accessibilityLabel(Text(CheinCopy(zh: "颁给 \(person.name.zh)", en: "Award to \(person.name.en)").text(lang)))
-                        .l08RsRise(index, step: 0.04)
+        return VStack(spacing: 0) {
+            L08RsSheetHead(title: CheinCopy(zh: "颁给谁？", en: "Award to whom?"), onClose: { sheet = nil })
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    if let badge {
+                        L08Text(copy: CheinCopy(zh: "勋章：\(badge.name.zh)", en: "Badge: \(badge.name.en)"), style: .subhead, color: CheinColor.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, -CheinRadius.xs)
                     }
+                    VStack(spacing: 0) {
+                        ForEach(Array(L08Data.people.enumerated()), id: \.element.id) { index, person in
+                            if index > 0 {
+                                Divider().overlay(CheinColor.secondaryFill).padding(.leading, CheinSpace.side * 2 + CheinHit.minimum - CheinRadius.s)
+                            }
+                            grantRow(id, person: person)
+                                .l08RsRise(index, step: 0.04)
+                        }
+                    }
+                    .padding(.vertical, CheinRadius.xs * 0.75)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
             }
-            .padding(CheinSpace.side)
-            .padding(.top, CheinRadius.s)
         }
         .background(CheinColor.ground)
+    }
+
+    private func grantRow(_ id: String, person: L08Person) -> some View {
+        Button { grant(id, to: person) } label: {
+            HStack(spacing: CheinRadius.s) {
+                L08RsAvatar(name: person.name, size: CheinHit.minimum - CheinRadius.s, path: person.avatar)
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                    L08Text(copy: person.name, style: .body, weight: .semibold)
+                    L08Text(copy: person.role == "owner" ? L08Strings.host : person.joined, style: .footnote, color: CheinColor.textTertiary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if granting == person.id {
+                    ProgressView().controlSize(.small).tint(CheinColor.textSecondary)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinSpace.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L08PressStyle())
+        .disabled(granting != nil)
+        .opacity(granting != nil && granting != person.id ? 0.6 : 1)
+        .accessibilityLabel(Text(CheinCopy(zh: "颁给 \(person.name.zh)", en: "Award to \(person.name.en)").text(lang)))
     }
 
     private func grant(_ id: String, to person: L08Person) {
@@ -777,11 +810,11 @@ struct ClubBadgesPage: View {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         let detail = about.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            nameError = CheinCopy(zh: "请填写勋章名", en: "Enter a badge name")
+            withAnimation(CheinMotion.press) { nameError = CheinCopy(zh: "请填写勋章名", en: "Enter a badge name") }
             return
         }
         if badges.contains(where: { $0.name.zh == trimmed || $0.name.en == trimmed }) {
-            nameError = CheinCopy(zh: "已有同名勋章", en: "A badge with this name already exists")
+            withAnimation(CheinMotion.press) { nameError = CheinCopy(zh: "已有同名勋章", en: "A badge with this name already exists") }
             return
         }
         createError = false
