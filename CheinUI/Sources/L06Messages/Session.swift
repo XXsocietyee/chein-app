@@ -11,6 +11,19 @@ struct L06Route: Identifiable {
     let id = UUID()
     let pageID: String
     let state: String
+    /// Context the page was opened with (handed to another lane's page as its prototype `params`).
+    var params: [String: String] = [:]
+
+    /// Prototype pages read `params.id`; this lane names it by kind (`topic`, `post`, `person`, `channel`, `peer` …).
+    var routedParams: [String: String] {
+        var out = params
+        if out["id"] == nil {
+            for key in ["topic", "post", "person", "channel", "club", "clubId", "peer", "activity", "ticket"] {
+                if let value = params[key] { out["id"] = value; break }
+            }
+        }
+        return out
+    }
 }
 
 struct L06Dialog: Identifiable {
@@ -121,7 +134,7 @@ final class L06Session: ObservableObject {
             withAnimation(CheinMotion.push) {
                 self.zoom = zoom
                 if let context { self.context = context }
-                stack.append(L06Route(pageID: id, state: state))
+                stack.append(L06Route(pageID: id, state: state, params: context ?? [:]))
             }
         } else {
             toast(outcome ?? L06Nav.opened(id), haptic: .selection)
