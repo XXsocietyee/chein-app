@@ -516,42 +516,6 @@ struct MerchantRateSheet: View {
     }
 }
 
-struct PlayCirclePage: View {
-    @EnvironmentObject private var session: L20Session
-
-    @ViewBuilder var body: some View {
-        PlayScreen(navTitle: "自由探索") {
-            switch session.state {
-            case "missing-param":
-                StateBox(system: "exclamationmark.triangle", title: "探索链接不完整", action: "返回首页") {
-                    session.open(CheinLink.to("home"))
-                }
-            case "loading":
-                VStack(spacing: CheinSpace.cardGap) {
-                    ProgressView().tint(CheinColor.textPrimary).frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    Txt("正在准备自由探索", weight: .bold, align: .center).frame(maxWidth: .infinity)
-                }
-                .padding(.top, CheinSpace.sectionTop)
-            case "normal":
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    Banner(zh: "旧版商圈探索已合并到「自由探索」，正在跳转…", role: .secondary, system: "info.circle")
-                    PButton("打开自由探索") { session.open(CheinLink.to("play-session"), state: "free", outcome: "已打开自由探索") }
-                }
-                .padding(.horizontal, CheinSpace.side)
-            default:
-                EmptyView()
-            }
-        }
-        .task(id: session.state) {
-            guard session.pageID == "play-circle", session.state == "normal" else { return }
-            try? await Task.sleep(nanoseconds: 1_200_000_000)
-            if Task.isCancelled { return }
-            guard session.pageID == "play-circle", session.state == "normal" else { return }
-            session.open(CheinLink.to("play-session"), state: "free")
-        }
-    }
-}
-
 /// `ui.group` row with the prototype's icon; `busy` rows spin for 0.9 s like `data-busy` before running.
 fileprivate struct FidCBusyRow: View {
     @Environment(\.cheinLang) private var lang
