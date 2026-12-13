@@ -235,7 +235,7 @@ struct RoamNearbyPage: View {
     }
 
     private var list: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: L03Measure.tight * 1.25) {
             if filter != 2 {
                 ForEach(L03Data.teams) { team in
                     Button { sheet = .team(team.id) } label: { teamRow(team) }
@@ -263,10 +263,17 @@ struct RoamNearbyPage: View {
                                 .l03Fit()
                         }
                         Spacer(minLength: L03Measure.tight)
-                        L03Tag(text: L03Text.placeGame.text(lang))
+                        // Prototype plain `.chip`.
+                        Text(L03Text.placeGame.text(lang))
+                            .font(.chein(.caption, weight: .medium))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .l03Fit()
+                            .padding(.horizontal, L03Measure.tight + 1)
+                            .padding(.vertical, L03Measure.tight / 2)
+                            .background(CheinColor.secondaryFill, in: Capsule())
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: CheinSpace.rowHeight)
+                    .modifier(L03NearbyCard())
                     .scaleEffect(zoomPlace ? 1.4 : 1)
                     .animation(CheinMotion.push, value: zoomPlace)
                 }
@@ -296,7 +303,7 @@ struct RoamNearbyPage: View {
                         Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: CheinSpace.rowHeight)
+                    .modifier(L03NearbyCard())
                     .scaleEffect(zoomActivity ? 1.4 : 1)
                     .animation(CheinMotion.push, value: zoomActivity)
                 }
@@ -322,17 +329,18 @@ struct RoamNearbyPage: View {
                     .l03Fit()
             }
             Spacer(minLength: L03Measure.tight)
+            // Prototype `.chip.blue`: tinted blue capsule, blue label (not a button).
             Text(L03Text.themeTeam.text(lang))
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .font(.chein(.caption, weight: .medium))
+                .foregroundStyle(CheinColor.accent)
                 .multilineTextAlignment(.center)
                 .l03Fit()
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.accent, in: Capsule())
+                .padding(.horizontal, L03Measure.tight + 1)
+                .padding(.vertical, L03Measure.tight / 2)
+                .background(CheinColor.accent.opacity(0.18), in: Capsule())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: CheinSpace.rowHeight)
+        .modifier(L03NearbyCard())
         .contentShape(Rectangle())
     }
 
@@ -448,5 +456,15 @@ struct RoamNearbyPage: View {
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.ground.ignoresSafeArea())
+    }
+}
+
+/// Prototype `.row.card`: each nearby result is its own elevated card (padding 16, radius 16).
+fileprivate struct L03NearbyCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(minHeight: CheinHit.minimum)
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
     }
 }
