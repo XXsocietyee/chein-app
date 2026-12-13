@@ -165,9 +165,7 @@ private struct L05AlbCollage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
                     .padding(.trailing, CheinRadius.xs)
-                if lang != .en {
-                    L05Text(copy: CheinCopy(zh: "枚", en: ""), style: .footnote, color: CheinColor.textSecondary)
-                }
+                L05Text(copy: CheinCopy(zh: "枚", en: "pcs"), style: .footnote, color: CheinColor.textSecondary)
             }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
             .padding(.bottom, CheinRadius.xs * 0.75)

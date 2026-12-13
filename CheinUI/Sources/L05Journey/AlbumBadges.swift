@@ -293,7 +293,7 @@ struct Badge3DPage: View {
     private var interactive: Bool { state == "normal" || state == "reduced" }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "徽章", en: "Badges"), showsLargeTitle: false) {
+        L05Screen(title: CheinCopy(zh: "徽章", en: "Badges")) {
             ZStack(alignment: .top) {
                 content
                     .id(state)
