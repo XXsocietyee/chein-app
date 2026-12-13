@@ -34,10 +34,12 @@ struct MarketGiftScreen: View {
     private var claimed: Bool { live == "claimed" }
 
     var body: some View {
-        L12Nav(title: (codeMode ? L12Copy.redeemCode : L12Copy.claimGift).text(lang), showsBack: showsBack) {
+        L12Nav(title: "", showsBack: showsBack) {
             Group {
                 if live == "missing-param" {
                     VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
+                        L12LargeTitle(text: pageTitle)
+                            .padding(.horizontal, CheinSpace.side)
                         L12Status(symbol: "exclamationmark.triangle", title: L12Copy.linkDead.text(lang), actionTitle: L12Copy.back.text(lang)) {
                             session.back()
                         }
@@ -47,6 +49,8 @@ struct MarketGiftScreen: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: CheinSpace.sectionTop + CheinSpace.side) {
+                            // proto: every non-hero page starts with the big top-left title (.lt)
+                            L12LargeTitle(text: pageTitle)
                             VStack(spacing: CheinSpace.side) {
                                 mark
                                 Text(headline)
@@ -66,7 +70,7 @@ struct MarketGiftScreen: View {
                             actions
                         }
                         .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, CheinSpace.sectionTop + CheinSpace.side)
+                        .padding(.top, L12Metric.tight)
                         .padding(.bottom, CheinSpace.sectionTop)
                         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
                     }
@@ -89,6 +93,10 @@ struct MarketGiftScreen: View {
             }
         }
         .l12EdgeBack(enabled: showsBack) { session.back() }
+    }
+
+    private var pageTitle: String {
+        return (codeMode ? L12Copy.redeemCode : L12Copy.claimGift).text(lang)
     }
 
     private var headline: String {
