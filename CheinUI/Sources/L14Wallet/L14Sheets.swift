@@ -183,9 +183,9 @@ struct L14SheetRouter: View {
             if let point = session.pickedPoint() {
                 L14Group(inset: false) {
                     L14KV(key: session.t(L14Copy.reason), value: session.t(point.reason))
-                    L14KV(key: session.t(L14Copy.time), value: session.t(point.time))
-                    L14KV(key: session.t(L14Copy.change), value: session.deltaText(point.delta), valueColor: point.delta > 0 ? CheinColor.success : CheinColor.textPrimary)
-                    L14KV(key: session.t(L14Copy.balanceAfter), value: "\(point.after)")
+                    L14KV(key: session.t(L14Copy.time), value: session.t(point.time), rule: true)
+                    L14KV(key: session.t(L14Copy.change), value: session.deltaText(point.delta), valueColor: point.delta > 0 ? CheinColor.success : CheinColor.textPrimary, rule: true)
+                    L14KV(key: session.t(L14Copy.balanceAfter), value: "\(point.after)", rule: true)
                 }
                 switch point.link {
                 case .order(let orderID):
