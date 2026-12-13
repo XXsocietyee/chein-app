@@ -216,7 +216,8 @@ struct L16Page<Content: View>: View {
                 .padding(.horizontal, CheinSpace.rowHeight)
                 .opacity(large ? (collapses ? scroll : 0) : 1)
         }
-        .frame(minHeight: CheinSpace.hit)
+        // Full width, so the back chevron and trailing actions sit at the screen edges, not around the title.
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
         .background {
             if collapses && scroll > 0 {
                 Rectangle().fill(.ultraThinMaterial)
