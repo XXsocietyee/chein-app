@@ -840,11 +840,11 @@ struct BlockedUsersView: View {
     private func row(_ person: L06PeopleBlocked, index: Int) -> some View {
         VStack(spacing: 0) {
             if index > 0 { L06PeopleHairline(inset: CheinSpace.side + CheinRadius.l + CheinRadius.xs + CheinRadius.s) }
-            HStack(spacing: CheinRadius.s) {
+            HStack(spacing: CheinRadius.m) {
                 L06PeopleAvatar(id: person.id, letter: person.letter, tint: person.tint)
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     L06Label(person.name, weight: .medium)
-                    L06Label(person.detail, style: .footnote, color: CheinColor.textSecondary)
+                    L06Label(person.detail, style: .subhead, color: CheinColor.textSecondary)
                 }
                 Spacer(minLength: CheinRadius.xs)
                 Button { remove(person, at: index) } label: {
@@ -858,7 +858,8 @@ struct BlockedUsersView: View {
                 .buttonStyle(L06ChannelViewsPressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "把 \(person.name.zh) 移出黑名单", en: "Remove \(person.name.en) from blocked list").text(lang)))
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.leading, CheinSpace.side + 2)
+            .padding(.trailing, CheinSpace.side)
             .padding(.vertical, CheinRadius.xs)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .accessibilityElement(children: .contain)
