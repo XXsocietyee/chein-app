@@ -19,11 +19,14 @@ struct TopicPricingScreen: View {
     @State private var toast: L18TpmToastItem?
     @State private var opened: String?
     @State private var partner: PartnerPick?
-    @State private var titleY: CGFloat = 0
+    @State private var titleFrame: CGRect = .zero
+    @State private var rootWidth: CGFloat = 0
     @State private var savedTick = 0
     @State private var pushed: L18Route?
 
-    private static let space = "tp-pricing-scroll"
+    private static let space = "tp-pricing-root"
+    /// proto.js `bindLargeTitle`: the large title morphs into the nav title over 56 pt of scroll.
+    private static let morphDistance: CGFloat = CheinSpace.rowHeight - CheinRadius.xs + 2
     private static let heading = CheinCopy(zh: "确认终价", en: "Confirm final price")
     private static let confirmTitle = CheinCopy(zh: "确认终价并提交开售审核", en: "Confirm final price and submit for sales review")
 
@@ -38,18 +41,33 @@ struct TopicPricingScreen: View {
 
     private var locked: Bool { live == "saved" || live == "submitting" }
 
+    /// Where the large title's top edge rests (nav height + `.lt` margin-top 8).
+    private var titleRest: CGFloat { CheinHit.minimum + CheinRadius.xs }
+    private var scrollY: CGFloat { titleFrame == .zero ? 0 : titleRest - titleFrame.minY }
+    private var morph: CGFloat { min(1, max(0, scrollY / Self.morphDistance)) }
+
     var body: some View {
         ZStack {
             CheinColor.ground.ignoresSafeArea()
-            VStack(spacing: 0) {
+            ZStack(alignment: .top) {
+                content
                 L18TpmNav(
                     title: Self.heading,
-                    showTitle: titleY < -CheinSpace.sectionTop,
-                    solid: titleY < -CheinSpace.sectionTop,
+                    showTitle: morph >= 0.92,
+                    solid: scrollY > 4,
                     onBack: goBack
                 )
-                content
+                morphTitle
             }
+            .coordinateSpace(name: Self.space)
+            .background {
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { rootWidth = geo.size.width }
+                        .onChange(of: geo.size.width) { _, width in rootWidth = width }
+                }
+            }
+            .onPreferenceChange(L18TprTitleKey.self) { titleFrame = $0 }
             .offset(x: partner == nil ? 0 : -CheinSpace.rowHeight * 1.5)
             .overlay {
                 CheinColor.ground
@@ -98,9 +116,10 @@ struct TopicPricingScreen: View {
         switch live {
         case "loading":
             scroll {
+                // `.sk` 130 pt and 180 pt, radius 22, 12 pt apart.
                 VStack(spacing: CheinRadius.s) {
-                    L18TpmSkeletonBlock(height: CheinSpace.rowHeight * 2)
-                    L18TpmSkeletonBlock(height: CheinSpace.rowHeight * 3)
+                    L18TpmSkeletonBlock(height: CheinSpace.rowHeight * 2 + 6)
+                    L18TpmSkeletonBlock(height: CheinSpace.rowHeight * 3 - 6)
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityElement(children: .ignore)
@@ -133,17 +152,44 @@ struct TopicPricingScreen: View {
     private func scroll<C: View>(@ViewBuilder _ inner: () -> C) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
+                // Placeholder that holds the `.lt` slot; the visible title is `morphTitle`, drawn above the nav.
                 L18Label(copy: Self.heading, style: .largeTitle, weight: .bold)
+                    .opacity(0)
+                    .background {
+                        GeometryReader { geo in
+                            Color.clear.preference(key: L18TprTitleKey.self, value: geo.frame(in: .named(Self.space)))
+                        }
+                    }
+                    .accessibilityHidden(true)
                     .padding(.horizontal, CheinSpace.side)
-                    .l18TpmTrackOffset(in: Self.space)
-                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, CheinRadius.xs)
+                    .padding(.bottom, CheinSpace.titleToContent - CheinRadius.s)
                 inner()
             }
+            .padding(.top, CheinHit.minimum)
             .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
         }
-        .coordinateSpace(name: Self.space)
-        .onPreferenceChange(L18TpmOffsetKey.self) { titleY = $0 }
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    /// The large title: as the page scrolls it slides to the nav's centre and shrinks to half size; at 92 %
+    /// it fades out and the nav title takes over (proto.js `bindLargeTitle`).
+    @ViewBuilder
+    private var morphTitle: some View {
+        if titleFrame != .zero {
+            let p: CGFloat = morph
+            let dx: CGFloat = (rootWidth / 2 - titleFrame.midX) * p
+            let endCentre: CGFloat = titleRest - Self.morphDistance + titleFrame.height / 2
+            let dy: CGFloat = (CheinHit.minimum / 2 - endCentre) * p
+            let fade: Double = p < 0.92 ? 1 : Double(max(0, (1 - p) / 0.08))
+            L18Label(copy: Self.heading, style: .largeTitle, weight: .bold)
+                .fixedSize()
+                .scaleEffect(1 - 0.5 * p)
+                .opacity(fade)
+                .position(x: titleFrame.midX + dx, y: titleFrame.midY + dy)
+                .allowsHitTesting(false)
+                .accessibilityAddTraits(.isHeader)
+        }
     }
 
     // MARK: form
@@ -589,6 +635,14 @@ struct PriceQuote {
             foot: CheinCopy(zh: "开售后阵容锁定，引流型合作不产生现金分成", en: "Lineup locks once on sale; promotional partnerships have no cash revenue share")
         )
     ]
+}
+
+fileprivate struct L18TprTitleKey: PreferenceKey {
+    static let defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next != .zero { value = next }
+    }
 }
 
 struct PartnerPick: Identifiable {
