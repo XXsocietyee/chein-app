@@ -95,7 +95,12 @@ struct L17MyProjects: View {
             } else {
                 VStack(spacing: L17Metric.stack) {
                     ForEach(Array(shelf.enumerated()), id: \.element.id) { index, item in
-                        Button(action: { session.go("topic-template-detail") }) {
+                        Button(action: {
+                            // projects.js topicTplCard: push topic-template-detail { id: t.id }; an id the
+                            // shelf does not know (tt1, tt-pj…) opens the default theme, like findTopicAny.
+                            L17TplHandoff.themeID = item.id
+                            session.go("topic-template-detail")
+                        }) {
                             topicTemplateCard(item)
                         }
                         .buttonStyle(L17ProjCardPress())
@@ -540,7 +545,7 @@ struct L17TemplateCard: View {
     private var market: String { session.market[project.id] ?? project.market }
 
     var body: some View {
-        Button(action: { session.go("template-detail") }) {
+        Button(action: open) {
             VStack(alignment: .leading, spacing: 0) {
                 header
                     .padding(.bottom, L17Metric.stack)
@@ -630,6 +635,12 @@ struct L17TemplateCard: View {
         list.append(L17ProjAction(id: "edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { session.go("template-editor") })
         list.append(L17ProjAction(id: "delete", title: L17Copy("删除", "Delete"), symbol: "trash", destructive: true) { askDelete() })
         return list
+    }
+
+    /// projects.js tplCard: push template-detail { id: 'g1', mine: p.id } (normal state, game g1).
+    private func open() {
+        L17TplHandoff.gameID = "g1"
+        session.go("template-detail")
     }
 
     private func setMarket(_ next: String, _ outcome: CheinCopy) {
