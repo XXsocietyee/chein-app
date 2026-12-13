@@ -4,6 +4,7 @@ import SwiftUI
 struct PlayLeadPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
+    @State private var arrivedTick = 0
 
     @ViewBuilder var body: some View {
         PlayScreen(navTitle: session.state == "member" ? "我的队伍" : "领队台", trailing: .chat) {
@@ -27,7 +28,10 @@ struct PlayLeadPage: View {
             bar
         }
         .onAppear { _ = CheinLink.to("channel-chat") }
-        .cheinHaptic(.success, trigger: session.state == "settled")
+        .onChange(of: session.state) { _, next in
+            if next == "settled" { arrivedTick += 1 }
+        }
+        .cheinHaptic(.success, trigger: arrivedTick)
         .modifier(LaneSwipeBack())
         .overlay {
             LaneLayer(owned: [.broadcast, .releaseStops])

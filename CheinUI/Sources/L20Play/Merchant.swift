@@ -5,6 +5,7 @@ struct PlayMerchantPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     @State private var scrolled = false
+    @State private var arrivedTick = 0
 
     @ViewBuilder var body: some View {
         ZStack(alignment: .top) {
@@ -34,7 +35,10 @@ struct PlayMerchantPage: View {
                 }
                 .animation(CheinMotion.glass, value: scrolled)
         }
-        .cheinHaptic(.success, trigger: session.state == "done")
+        .onChange(of: session.state) { _, next in
+            if next == "done" { arrivedTick += 1 }
+        }
+        .cheinHaptic(.success, trigger: arrivedTick)
         .modifier(LaneSwipeBack())
         .overlay {
             LaneLayer(owned: [.merchantGame, .merchantTask, .merchantMore, .merchantCode, .merchantRate])
