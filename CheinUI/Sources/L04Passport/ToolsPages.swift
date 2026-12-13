@@ -653,6 +653,8 @@ struct GoalsPage: View {
                 .foregroundStyle(CheinColor.primaryText)
                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                 .background(CheinColor.primaryFill, in: Circle())
+                // `.§fab`: box-shadow 0 8px 24px rgba(0,0,0,.5) — it floats over the goal cards.
+                .shadow(color: CheinColor.ground.opacity(0.5), radius: CheinRadius.s, y: CheinRadius.xs * 2)
         }
         .padding(CheinSpace.side)
         .accessibilityLabel(Text(L04Copy.newGoal.text(lang)))
