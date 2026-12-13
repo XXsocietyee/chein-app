@@ -18,7 +18,6 @@ struct TopicStoryView: View {
     @State private var place: PlaceSheet?
     @State private var reloading = false
     @State private var pressedID: String?
-    @State private var paneTick = 0
     @Namespace private var tabThumb
 
     init(state: String) {
@@ -155,7 +154,7 @@ struct TopicStoryView: View {
             Group {
                 if tab == 0 { route } else { play }
             }
-            .id("\(tab)-\(chapter)-\(paneTick)")
+            .id("\(tab)-\(chapter)")
         default:
             EmptyView()
         }
@@ -303,6 +302,7 @@ struct TopicStoryView: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.vertical, CheinRadius.xs / 2)
                 }
+                .onAppear { reader.scrollTo(chapter, anchor: .center) }
             }
             .padding(.top, CheinRadius.s)
             sectionHead(CheinCopy(zh: "本章剧情", en: "This chapter's story"), trailing: current.title)
