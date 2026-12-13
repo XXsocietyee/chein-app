@@ -16,6 +16,8 @@ struct L02MerchantIntro: View {
     @State private var rechecking = false
     /// proto `.screen.scrolled > .nav::before`: the nav gets its blurred gradient only once the page scrolls.
     @State private var scrolled = false
+    /// proto `<label class="mi-row">`: tapping anywhere on the row focuses its input.
+    @FocusState private var focus: String?
     @State private var nextTaps = 0
     @State private var failTaps = 0
     @State private var doneTaps = 0
@@ -389,7 +391,10 @@ struct L02MerchantIntro: View {
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
             .lineLimit(4...)
+            .focused($focus, equals: "desc")
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2 - CheinRadius.xs, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture().onEnded { focus = "desc" })
             .accessibilityLabel(Text(CheinCopy(zh: "店铺介绍", en: "Shop description").text(lang)))
             Text("\(draft.desc.count) / 200")
                 .font(.chein(.caption))
@@ -416,7 +421,8 @@ struct L02MerchantIntro: View {
             HStack(spacing: CheinRadius.s) {
                 labeled(CheinCopy(zh: "营业执照", en: "Business license"), bad: draft.errors["license"] != nil)
                 Spacer(minLength: CheinRadius.s)
-                tile(busy: draft.uploading == "license", filled: draft.license ? 0 : nil, license: true) {
+                // proto: while uploading the tile shows only the spinner, even over an existing license
+                tile(busy: draft.uploading == "license", filled: draft.license && draft.uploading != "license" ? 0 : nil, license: true) {
                     openMenu(.license)
                 }
                 .frame(width: L02MIMetric.box, height: L02MIMetric.box)
@@ -471,17 +477,16 @@ struct L02MerchantIntro: View {
                     }
                 }
                 if busy {
-                    CheinColor.ground.opacity(0.45)
+                    // proto `.mi-box .spin`: a white spinner on the dashed tile (no dimming layer)
                     ProgressView().tint(CheinColor.textPrimary)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(CheinRadius.continuous(CheinRadius.s))
             .overlay {
-                if filled == nil {
-                    CheinRadius.continuous(CheinRadius.s)
-                        .strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                }
+                // `.mi-box{border:1.5px dashed rgba(255,255,255,.28)}` — kept around a picked photo too
+                CheinRadius.continuous(CheinRadius.s)
+                    .strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
             }
             .contentShape(CheinRadius.continuous(CheinRadius.s))
         }
@@ -682,11 +687,15 @@ struct L02MerchantIntro: View {
                     .multilineTextAlignment(.trailing)
                     .l02miPhoneKeyboard(phone)
                     .autocorrectionDisabled()
+                    .focused($focus, equals: key)
+                    .submitLabel(.next)
                     .accessibilityLabel(Text(label.text(lang) + CheinCopy(zh: "，必填", en: ", required").text(lang)))
             }
             .padding(.horizontal, inset)
             .padding(.vertical, CheinRadius.s)
             .frame(minHeight: CheinSpace.cta)
+            .contentShape(Rectangle())
+            .onTapGesture { focus = key }
             errorLine(key, inset: inset)
         }
     }

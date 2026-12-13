@@ -27,7 +27,7 @@ enum L02MIText {
     }
 }
 
-/// proto `@keyframes rise` — fade + 14 px lift + .985 scale, spring, optional delay (intro button: .1 s).
+/// proto `@keyframes rise` — fade + 14 pt lift + .985 scale, spring, optional delay (intro button: .1 s).
 struct L02MIRise: ViewModifier {
     var delay: Double = 0
     @State private var on = false
@@ -35,7 +35,7 @@ struct L02MIRise: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(on ? 1 : 0)
-            .offset(y: on ? 0 : CheinSpace.side)
+            .offset(y: on ? 0 : CheinRadius.s + CheinRadius.xs / 4)
             .scaleEffect(on ? 1 : 0.985)
             .onAppear { withAnimation(CheinMotion.push.delay(delay)) { on = true } }
     }
@@ -363,13 +363,24 @@ struct L02MIStreet: View {
     private func sky(_ ctx: inout GraphicsContext, _ box: CGSize) {
         let rect = CGRect(origin: .zero, size: box)
         ctx.fill(Path(rect), with: .color(CheinColor.ground))
-        let glow = Gradient(stops: [
-            .init(color: CheinColor.accent.opacity(0.28), location: 0),
-            .init(color: CheinColor.sealInk.opacity(0.08), location: 0.6),
-            .init(color: CheinColor.ground.opacity(0), location: 1)
+        // `#mi-sky`: #3a2d52 → #1a1822 (.6) → #141418 — a dusk violet, mixed from the blue and seal-red tokens.
+        let center = CGPoint(x: box.width / 2, y: box.height * 0.2)
+        let blue = Gradient(stops: [
+            .init(color: CheinColor.accent.opacity(0.24), location: 0),
+            .init(color: CheinColor.accent.opacity(0.05), location: 0.6),
+            .init(color: CheinColor.accent.opacity(0.02), location: 1)
         ])
-        ctx.fill(Path(rect), with: .radialGradient(glow, center: CGPoint(x: box.width / 2, y: box.height * 0.2), startRadius: 0, endRadius: box.height * 0.8))
-        ctx.fill(Path(ellipseIn: CGRect(x: 294, y: 64, width: 52, height: 52)), with: .color(CheinColor.warning.opacity(0.75)))
+        let red = Gradient(stops: [
+            .init(color: CheinColor.sealInk.opacity(0.18), location: 0),
+            .init(color: CheinColor.sealInk.opacity(0.04), location: 0.6),
+            .init(color: CheinColor.sealInk.opacity(0.01), location: 1)
+        ])
+        ctx.fill(Path(rect), with: .radialGradient(blue, center: center, startRadius: 0, endRadius: box.height * 0.8))
+        ctx.fill(Path(rect), with: .radialGradient(red, center: center, startRadius: 0, endRadius: box.height * 0.8))
+        // moon: `<circle cx=320 cy=90 r=26 fill=#F6D88A opacity=.9>`
+        let moon = Path(ellipseIn: CGRect(x: 294, y: 64, width: 52, height: 52))
+        ctx.fill(moon, with: .color(CheinColor.textPrimary.opacity(0.9)))
+        ctx.fill(moon, with: .color(CheinColor.warning.opacity(0.35)))
     }
 
     private func front(_ ctx: inout GraphicsContext, x: CGFloat, base: CGFloat, tint: Color, glyph: String) {
@@ -386,7 +397,10 @@ struct L02MIStreet: View {
         }
         scallop.closeSubpath()
         ctx.fill(scallop, with: .color(tint))
-        ctx.fill(Path(roundedRect: CGRect(x: x + 12, y: base - 96, width: 54, height: 40), cornerRadius: 3), with: .color(CheinColor.warning.opacity(0.55)))
+        // lit window `#F6D88A` at .85: cream with a warm wash
+        let window = Path(roundedRect: CGRect(x: x + 12, y: base - 96, width: 54, height: 40), cornerRadius: 3)
+        ctx.fill(window, with: .color(CheinColor.textPrimary.opacity(0.85)))
+        ctx.fill(window, with: .color(CheinColor.warning.opacity(0.35)))
         ctx.fill(Path(roundedRect: CGRect(x: x + 28, y: base - 48, width: 22, height: 48), cornerRadius: 2), with: .color(CheinColor.ground))
         ctx.fill(Path(ellipseIn: CGRect(x: x + 24, y: base - 183, width: 30, height: 30)), with: .color(CheinColor.textPrimary))
         let mark = ctx.resolve(Text(glyph).font(.system(size: 16, weight: .bold)).foregroundColor(tint))
